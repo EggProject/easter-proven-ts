@@ -3,10 +3,12 @@
   "steps": [
     {
       "exit": 0,
+      "contains": ["[CP201]"],
       "command": ["ttsc", "check"]
     },
     {
       "exit": 0,
+      "contains": ["[CP201]"],
       "absent": ["left untransformed"],
       "command": ["vite", "build"]
     },

@@ -1,10 +1,10 @@
-// Runs ttsc on a fixture and parses the diagnostics it prints. tests/fixtures.test.mjs uses it to compare a fixture with its expect.json, and tests/coverage.test.mjs reads the same expect.json types.
+// Runs ttsc on a fixture and parses the diagnostics it prints. tests/fixtures.test.mjs uses it to compare a fixture with its expect.json (tests/expected-diagnostics.mjs), and tests/coverage.test.mjs reads the same expect.json types.
 import { EMPTY_LENGTH, NO_LINE, TTSC_PATH } from "./settings.mjs";
 import { runCaptured } from "./child-process.mjs";
 
 /**
- * A diagnostic an expect.json requires.
- * @typedef {{ readonly code: string, readonly file?: string, readonly line?: number, readonly contains?: readonly string[] }} ExpectedDiagnostic
+ * A diagnostic an expect.json requires: an error, or a warning when severity says so. A warning does not change the exit code.
+ * @typedef {{ readonly code: string, readonly severity?: "warning", readonly file?: string, readonly line?: number, readonly contains?: readonly string[] }} ExpectedDiagnostic
  */
 
 /**
@@ -18,15 +18,15 @@ import { runCaptured } from "./child-process.mjs";
  */
 
 /**
- * A diagnostic printed by ttsc: its code (CPnnn or TSnnnn), file, line and text with its detail lines.
- * @typedef {{ readonly code: string, readonly file: string, readonly line: number, readonly text: string }} PrintedDiagnostic
+ * A diagnostic printed by ttsc: its code (CPnnn or TSnnnn), severity, file, line and text with its detail lines.
+ * @typedef {{ readonly code: string, readonly severity: "error" | "warning", readonly file: string, readonly line: number, readonly text: string }} PrintedDiagnostic
  */
 
-// The three forms ttsc prints a diagnostic in: "src/a.ts:4:10 - error TS100: [CP100] ...", "  - error TS900: [CP900] ..." and "src/a.ts(4,10): error TS100: ...".
+// The three forms ttsc prints a diagnostic in: "src/a.ts:4:10 - error TS100: [CP100] ...", "  - error TS900: [CP900] ..." and "src/a.ts(4,10): error TS100: ...". A warning has the word warning in place of error.
 const headerPatterns = [
-  /^(?<file>\S+?):(?<line>\d+):\d+ - error TS(?<code>\d+): (?<text>.*)$/u,
-  /^\s+- error TS(?<code>\d+): (?<text>.*)$/u,
-  /^(?<file>\S+?)\((?<line>\d+),\d+\): error TS(?<code>\d+): (?<text>.*)$/u,
+  /^(?<file>\S+?):(?<line>\d+):\d+ - (?<severity>error|warning) TS(?<code>\d+): (?<text>.*)$/u,
+  /^\s+- (?<severity>error|warning) TS(?<code>\d+): (?<text>.*)$/u,
+  /^(?<file>\S+?)\((?<line>\d+),\d+\): (?<severity>error|warning) TS(?<code>\d+): (?<text>.*)$/u,
 ];
 
 /**
@@ -64,6 +64,7 @@ const parseHeader = (line) => {
       code,
       file: "file" in groups ? groups.file : "",
       line: "line" in groups ? Number(groups.line) : NO_LINE,
+      severity: groups.severity === "warning" ? "warning" : "error",
       text,
     },
   ];
@@ -92,7 +93,7 @@ const diagnosticBlocks = (output) => {
     } else if (
       current.length > EMPTY_LENGTH &&
       /^ {2}\S/u.test(line) &&
-      !/^ {2}- error/u.test(line)
+      !/^ {2}- (?:error|warning)/u.test(line)
     ) {
       current.push(line);
     } else {
@@ -114,6 +115,7 @@ const parseDiagnostics = (output) => {
         code: diagnostic.code,
         file: diagnostic.file,
         line: diagnostic.line,
+        severity: diagnostic.severity,
         text: [diagnostic.text, ...details].join("\n"),
       };
     });

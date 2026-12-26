@@ -19,8 +19,9 @@ import { test } from "node:test";
  */
 const wholeWord = (name) => new RegExp(String.raw`\b${name}\b`, "gu");
 
-// The lines of a diagnostic: its header ("src/main.ts:8:10 - error TS200: [CP200] ...") and its detail lines ("  reason:      ..."). The source excerpt below them is left out, because the underline is as long as the renamed code.
-const diagnosticLine = /^(?:\S+:\d+:\d+ - error | {2}[a-z]+: )/u;
+// The lines of a diagnostic: its header ("src/main.ts:8:10 - error TS200: [CP200] ...") and its detail lines ("  reason:      ..."). The source excerpt below them is left out, because the underline is as long as the renamed code. So is the column of a header, which moves when the renamed identifier stands before the diagnostic in its line ("const current = await ...").
+const diagnosticLine = /^(?:\S+:\d+:\d+ - (?:error|warning) | {2}[a-z]+: )/u;
+const headerColumn = /^(?<place>\S+:\d+):\d+(?= - )/u;
 
 /**
  * Writes a copy of the fixture in which the renamed identifier has another name.
@@ -44,7 +45,7 @@ const writeRenamedCopy = async (renaming, name, copy) => {
  * Checks a copy of the fixture in which the renamed identifier has another name.
  * @param {RenamingCase} renaming - The fixture and the renamed identifier.
  * @param {string} name - The name the identifier gets.
- * @returns {Promise<{ status: number, diagnostics: string[] }>} The exit status and the lines of the diagnostics without terminal colors, with the name written back as the original identifier.
+ * @returns {Promise<{ status: number, diagnostics: string[] }>} The exit status and the lines of the diagnostics without terminal colors and columns, with the name written back as the original identifier.
  */
 const checkRenamed = async (renaming, name) => {
   const copy = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-rename-${name}-`));
@@ -58,6 +59,7 @@ const checkRenamed = async (renaming, name) => {
     const lines = result.output.replaceAll(/\u{1B}\[[\d;]*m/gu, "").split("\n");
     const diagnostics = lines
       .filter((line) => diagnosticLine.test(line))
+      .map((line) => line.replace(headerColumn, "$<place>"))
       .map((line) => line.replaceAll(wholeWord(name), () => renaming.renamedIdentifier));
     return { diagnostics, status: result.status };
   } finally {

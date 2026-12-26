@@ -139,6 +139,18 @@
         "file": "src/module-code-loop.ts",
         "line": 8,
         "contains": ["Contract not proven for value assigned to price in module top level"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/dynamic-import.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/dynamic-import.ts",
+        "line": 11
       }
     ]
   }

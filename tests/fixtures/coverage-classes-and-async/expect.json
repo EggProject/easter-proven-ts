@@ -663,6 +663,144 @@
         "file": "src/virtual-call-in-constructor.ts",
         "line": 19,
         "contains": ["Contract not proven for return value of made"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/array-from-async.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-generator-return-and-throw.ts",
+        "line": 8
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-generator-return-and-throw.ts",
+        "line": 12
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-iterator-from-generator.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/await-using-declaration.ts",
+        "line": 4
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awaited-rejection.ts",
+        "line": 8
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awaited-rejection.ts",
+        "line": 15
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awaited-value.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awaited-value.ts",
+        "line": 10
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/change-during-await.ts",
+        "line": 9
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/disposable-stack.ts",
+        "line": 16
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/disposal-methods.ts",
+        "line": 10
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/for-await-array.ts",
+        "line": 8
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/for-await-loop.ts",
+        "line": 8
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/never-settling-promise.ts",
+        "line": 4
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-all-keyed.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-all-keyed.ts",
+        "line": 8
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-all-settled.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-all.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-any.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-race.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/shared-state-after-await.ts",
+        "line": 8
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/thenable.ts",
+        "line": 7
       }
     ]
   }

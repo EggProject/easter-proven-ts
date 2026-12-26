@@ -1,7 +1,14 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-with-resolvers-value.ts",
+        "line": 6
+      }
+    ]
   },
   "build": {
     "exit": 0

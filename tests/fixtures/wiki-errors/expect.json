@@ -369,6 +369,12 @@
         "contains": [
           "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:16.\n  at:          src/used-after-move.ts:17\n  function:    priceAfterAdding\n  suggestion:  use the value the callee returns, or pass a new value instead of item"
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/after-await.ts",
+        "line": 2
       }
     ]
   }

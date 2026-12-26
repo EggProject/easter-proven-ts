@@ -7,6 +7,7 @@ What a `CP` code means, which code produces it, and which code passes. Go to the
 | [CP020](#cp020) | a condition is declared outside the library                           |
 | [CP100](#cp100) | a value breaks its condition, and the message shows the input         |
 | [CP200](#cp200) | not proven: the code can be right or wrong                            |
+| [CP201](#cp201) | a warning: not proven that an awaited `Promise` settles               |
 | [CP300](#cp300) | a condition inside the library is invalid                             |
 | [CP401](#cp401) | a value is used after it was given away                               |
 | [CP402](#cp402) | a value that is only borrowed is given away                           |
@@ -22,6 +23,7 @@ flowchart TD
   B -->|"CP001, CP002, CP020, CP404"| C["Change the declaration"]
   B -->|CP100| D["Put the values of the counterexample into the function and find the first wrong result"]
   B -->|CP200| E["Read the line reason and find it in the table or the headings of CP200"]
+  B -->|CP201| N["A warning, which leaves the exit code at 0: change nothing for it"]
   B -->|"CP401, CP402, CP403"| F["Find who else holds the object"]
   B -->|CP300| L["Correct the condition in the library"]
   B -->|CP900| G["Repair what the message names: the configuration, the source or the installation"]
@@ -38,7 +40,7 @@ flowchart TD
   J -->|"no, no idea is left"| M["Leave the build red and report"]
 ```
 
-- An error starts with `file:line:column - error TS100: [CP100]`. The number after `TS` is the number of the `CP` code. `CP900` has a file and a line only when one import or one file is the reason.
+- An error starts with `file:line:column - error TS100: [CP100]`. The number after `TS` is the number of the `CP` code. A warning has the word `warning` in place of `error`; [CP201](#cp201) is the only one of the plugin. `CP900` has a file and a line only when one import or one file is the reason.
 - The part that breaks is named by its path: `return value.items[].quantity of addItem` is the field `quantity` of any element, `argument prices[1] of count in countNegative` is the second listed element.
 - `hypotheses` lists what the plugin knows about the inputs. A fact you expect and do not find there is the fact to add, as a type or as a guard.
 - After `CP001` or `CP002` is repaired, new `CP100` and `CP200` errors can appear: a function is proven only when its types are complete.
@@ -567,6 +569,28 @@ Source: [the forms of a name](https://github.com/EggProject/easter-proven-ts/blo
 The z3 binary did not run. Reinstall the plugin with its optional dependencies.
 
 Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/report.go).
+
+## CP201
+
+A warning at every `await`, `for await` and `await using`, except the call of `runForever` of the library, which goes on for ever on purpose. The program goes on behind such a place only when a `Promise` settles, and the plugin does not prove that one settles. The build does not fail: with this warning alone the exit code is 0 and the JavaScript is written. The value that arrives is proven as everywhere else.
+
+```ts
+const current = await lookupPrice(price);
+```
+
+```text
+[CP201] Not proven that discounted goes on after this await.
+  at:        src/main.ts:14
+  function:  discounted
+  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this
+  awaited:   lookupPrice(price)
+```
+
+When a program waits for ever, look at the `Promise` that `awaited` names.
+
+**Never** remove an `await` to silence it: the code behind it then runs before the work is done.
+
+Source: [every form with its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-await-warnings/expect.json), [the program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-await-warnings/src/main.ts), [the rule](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/settling.go).
 
 ## CP300
 

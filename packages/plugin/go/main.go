@@ -227,7 +227,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, result, binary)
+	code := write(command, commandFlags, result, binary, warningsOf(typeScriptDiagnostics, pluginDiagnostics))
 	if code != exitSuccess {
 		return code
 	}
@@ -237,6 +237,19 @@ func execute(command string, arguments []string) int {
 	}
 
 	return exitSuccess
+}
+
+// warningsOf returns the diagnostics that a successful transform hands to a
+// bundler: those of the plugin, which are only warnings where a command writes.
+// ttsc shows nothing else of a transform that succeeds. With an error of
+// TypeScript the command fails after it wrote; ttsc then shows the printed
+// output with every diagnostic, but only while the envelope has none.
+func warningsOf(typeScriptDiagnostics, pluginDiagnostics []driver.Diagnostic) []driver.Diagnostic {
+	if driver.CountErrors(typeScriptDiagnostics) > noErrors {
+		return nil
+	}
+
+	return pluginDiagnostics
 }
 
 // stoppingOutput returns the diagnostics whose errors stop a command before it
@@ -317,12 +330,13 @@ func write(
 	commandFlags flags,
 	result *analyze.Result,
 	binary *solvers.Binary,
+	warnings []driver.Diagnostic,
 ) int {
 	switch command {
 	case buildCommand:
 		return emit(commandFlags, result)
 	case "transform":
-		return transform(commandFlags, result, binary)
+		return transform(commandFlags, result, binary, warnings)
 	}
 
 	return exitSuccess
@@ -375,22 +389,59 @@ func emit(commandFlags flags, result *analyze.Result) int {
 	return exitSuccess
 }
 
+// warningCategory is the severity of a warning in the envelope of a transform.
+const warningCategory = "warning"
+
+// envelopeDiagnostic is a warning in the envelope of a transform, in the form
+// ttsc reads (ITtscCompilerDiagnostic).
+type envelopeDiagnostic struct {
+	Start     *int   `json:"start,omitempty"`
+	Length    *int   `json:"length,omitempty"`
+	File      string `json:"file"`
+	Category  string `json:"category"`
+	Message   string `json:"messageText"`
+	Line      int    `json:"line,omitempty"`
+	Character int    `json:"character,omitempty"`
+	Code      int32  `json:"code"`
+}
+
+// envelopeWarnings writes warnings in the form of the envelope.
+func envelopeWarnings(warnings []driver.Diagnostic) []envelopeDiagnostic {
+	written := make([]envelopeDiagnostic, settings.EmptyLength, len(warnings))
+	for _, warning := range warnings {
+		written = append(written, envelopeDiagnostic{
+			Start:     warning.Start,
+			Length:    warning.Length,
+			File:      warning.File,
+			Category:  warningCategory,
+			Message:   warning.Message,
+			Line:      warning.Line,
+			Character: warning.Column,
+			Code:      warning.Code,
+		})
+	}
+
+	return written
+}
+
 // transform prints the source-to-source envelope used by bundler adapters. It
 // declares the files of the solver binary as host inputs with their digests
 // and real paths, the proof ttsc asks of a host input, so a bundler that keeps
 // transform results runs the plugin again, and checks the binary again, when
 // one of them changes.
-func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary) int {
+func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary, warnings []driver.Diagnostic) int {
 	envelope := struct {
-		TypeScript         map[string]string `json:"typescript"`
-		HostInputHashes    map[string]string `json:"hostInputHashes"`
-		HostInputRealpaths map[string]string `json:"hostInputRealpaths"`
-		HostInputs         []string          `json:"hostInputs"`
+		TypeScript         map[string]string    `json:"typescript"`
+		HostInputHashes    map[string]string    `json:"hostInputHashes"`
+		HostInputRealpaths map[string]string    `json:"hostInputRealpaths"`
+		HostInputs         []string             `json:"hostInputs"`
+		Diagnostics        []envelopeDiagnostic `json:"diagnostics"`
 	}{
 		TypeScript:         map[string]string{},
 		HostInputHashes:    binary.Digests,
 		HostInputRealpaths: binary.RealPaths,
 		HostInputs:         slices.Sorted(maps.Keys(binary.Digests)),
+		Diagnostics:        envelopeWarnings(warnings),
 	}
 	// Every analysed file is listed, unchanged ones with their own text:
 	// bundler adapters treat a missing entry as a file outside the program
