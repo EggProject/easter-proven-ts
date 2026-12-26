@@ -13,6 +13,6 @@ export async function f(): Promise<void> {
 export function shown(rows: readonly number[]): string {
   return rows.toLocaleString();
 }
-export function both(left: ReadonlySet<number>, right: ReadonlySet<number>): Set<number> {
-  return left.union(right);
+export function both(left: ReadonlySet<number>, right: ReadonlySet<number>): number {
+  return left.union(right).size;
 }

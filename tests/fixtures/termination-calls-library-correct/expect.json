@@ -1,6 +1,14 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/own-then.ts",
+        "line": 11,
+        "contains": ["Not proven that f goes on after this await."]
+      }
+    ]
   }
 }
