@@ -9,6 +9,8 @@ Every setup has the same `tsconfig.json` entry, see [Getting started](https://gi
 | [react-vite](https://github.com/EggProject/easter-proven-ts/tree/main/examples/react-vite)     | `ttsc check && vite build` | `vite build` ends with exit code 1 |
 | [nextjs](https://github.com/EggProject/easter-proven-ts/tree/main/examples/nextjs)             | `ttsc check && next build` | `ttsc check` ends with exit code 2 |
 
+**`ttsc check` of a project with React ends with exit code 2 at the moment, also for right code.** The plugin has to prove that every call ends, and it does not read the code of packages yet ([#47](https://github.com/EggProject/easter-proven-ts/issues/47)). So each call of a hook such as `useState`, `createRoot` and each JSX element is `CP200`: 12 messages in react-vite and 3 in nextjs. The projects without React pass.
+
 ## Vite
 
 `@ttsc/unplugin/vite` runs the plugin on every TypeScript module inside the Vite build:
