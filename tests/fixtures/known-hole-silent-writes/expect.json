@@ -1,7 +1,14 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readonly-view-changed.ts",
+        "line": 17
+      }
+    ]
   },
   "build": {
     "exit": 0

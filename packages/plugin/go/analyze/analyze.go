@@ -178,6 +178,7 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.checkModuleOwnership(file)
 		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
+		analyzer.warnAwaits(file)
 
 		if len(edits.edits) > settings.EmptyLength {
 			result.Rewritten[string(file.FileName())] = edits.render()
@@ -232,7 +233,7 @@ func (analyzer *Analyzer) report(file *shimast.SourceFile, node *shimast.Node, c
 
 	analyzer.diagnostics = append(
 		analyzer.diagnostics,
-		driver.NewLintDiagnostic(file, start, end, int32(code), driver.SeverityError, message),
+		driver.NewLintDiagnostic(file, start, end, int32(code), code.Severity(), message),
 	)
 }
 

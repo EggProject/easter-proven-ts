@@ -1,7 +1,26 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/after-await.ts",
+        "line": 3
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/after-await.ts",
+        "line": 9
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/captured-parameter.ts",
+        "line": 12
+      }
+    ]
   },
   "build": {
     "exit": 0

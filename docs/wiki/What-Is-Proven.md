@@ -8,6 +8,7 @@ It does not show:
 
 - that the condition is the one you need. A function that returns `0` for every input is a proven `PositiveOrZeroNumber`. Tests stay necessary.
 - that a function ends. The condition of a value after an endless loop counts as proven.
+- that an awaited `Promise` settles. Each `await` is the warning [CP201](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp201), and the build does not fail for it.
 - which values are thrown. A path that throws only ends.
 - a change of an object by code the plugin does not see: a package, plain JavaScript that kept a reference, or a variable of the module that holds the same object. The next check at run time finds a broken value.
 - the values of JSX attributes, see [Use it in your project](https://github.com/EggProject/easter-proven-ts/wiki/Use-It-in-Your-Project#code-that-the-frameworks-ask-for).
