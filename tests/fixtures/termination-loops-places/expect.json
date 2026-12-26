@@ -1,0 +1,319 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/conditional.ts",
+        "line": 4,
+        "contains": [
+          "end of the while loop in module top level",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditional.ts",
+        "line": 9,
+        "contains": [
+          "end of the do...while loop in module top level",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 6,
+        "contains": [
+          "end of the while loop in arrow",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 10,
+        "contains": [
+          "end of the for loop in method",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": [
+          "end of the for loop in accessor",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 16,
+        "contains": [
+          "end of the for loop in accessor",
+          "runForever of @easter-proven-ts/types",
+          "the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 20,
+        "contains": [
+          "end of the for loop in inner",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 27,
+        "contains": [
+          "end of the for loop in started",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 31,
+        "contains": [
+          "end of the for loop in field",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 35,
+        "contains": [
+          "end of the for loop in Machine.constructor",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 39,
+        "contains": [
+          "end of the for loop in Machine.create",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 43,
+        "contains": [
+          "end of the for loop in Machine.state",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 47,
+        "contains": [
+          "end of the for loop in Machine.state",
+          "runForever of @easter-proven-ts/types",
+          "the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 51,
+        "contains": [
+          "end of the for loop in Machine.run",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 55,
+        "contains": [
+          "end of the for loop in (anonymous function)",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 65,
+        "contains": [
+          "end of the for loop in run",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 71,
+        "contains": [
+          "end of the for loop in inner",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 78,
+        "contains": [
+          "end of the for loop in (anonymous function)",
+          "runForever of @easter-proven-ts/types",
+          "value = NaN => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 84,
+        "contains": [
+          "end of the while loop in eachCallback",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 90,
+        "contains": [
+          "end of the for loop in (anonymous function)",
+          "runForever of @easter-proven-ts/types",
+          "left = NaN, right = NaN => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 96,
+        "contains": [
+          "end of the for loop in (anonymous function)",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 104,
+        "contains": [
+          "end of the for loop in (anonymous function)",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 110,
+        "contains": ["end of the for loop in insideTry", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 112,
+        "contains": ["end of the for loop in insideTry", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 114,
+        "contains": ["end of the for loop in insideTry", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 121,
+        "contains": ["end of the for loop in insideSwitch", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 123,
+        "contains": [
+          "end of the while loop in insideSwitch",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 129,
+        "contains": [
+          "end of the while loop in insideLoops",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 132,
+        "contains": [
+          "end of the do...while loop in insideLoops",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 138,
+        "contains": [
+          "end of the for loop in asynchronous",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 142,
+        "contains": [
+          "end of the for loop in generic",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 146,
+        "contains": ["end of the for loop in labeled", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 155,
+        "contains": [
+          "end of the for loop in run",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module.ts",
+        "line": 5,
+        "contains": [
+          "end of the for loop in module top level",
+          "runForever of @easter-proven-ts/types"
+        ]
+      }
+    ]
+  }
+}
