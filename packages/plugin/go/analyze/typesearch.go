@@ -47,13 +47,31 @@ func (search *typeSearch) enter(current *shimchecker.Type) {
 	}
 }
 
+// leaves reports whether the search does not go into a type, because it is no
+// object or was entered before.
+func (search *typeSearch) leaves(current *shimchecker.Type) bool {
+	return search.seen[current] || search.isNoObject(current)
+}
+
+// isNoObject reports whether no value of a type is an object. It measures such a
+// type, because a text can be twice as long at every step.
+func (search *typeSearch) isNoObject(current *shimchecker.Type) bool {
+	if search.analyzer.isReferenceType(current) {
+		return false
+	}
+
+	search.measure(current, settings.EmptyLength)
+
+	return true
+}
+
 // measure counts the parts of a type: its list of type arguments, of the types
-// of a union or of a template, and the length of a text, with those of the type
-// arguments. A type that is longer at every step takes gigabytes before the
-// search is in the ten thousandth one, which the number of types does not show.
-// It returns how many types stand in one another in the type. The parts of one
-// type can have no end themselves, as in type Nest<Value> = Nest<Value[]>[], so
-// level counts the types around it. A type inside of itself does not count again.
+// of a union or of a template, and the length of each text among them. A type
+// that is longer at every step takes gigabytes before the search is in the ten
+// thousandth one, which the number of types does not show. It returns how many
+// types stand in one another in the type. The parts of one type can have no end
+// themselves, as in type Nest<Value> = Nest<Value[]>[], so level counts the
+// types around it. A type inside of itself does not count again.
 func (search *typeSearch) measure(current *shimchecker.Type, level int) int {
 	known, found := search.measured[current]
 	if found || current == nil || search.isEndless() {
@@ -65,9 +83,15 @@ func (search *typeSearch) measure(current *shimchecker.Type, level int) int {
 	search.parts += len(parts) + lengthOfTexts(current)/settings.CharactersOfAPart
 	search.deep = level > settings.MaximumTypeDepth
 
+	// A union is no further level: it stands beside the types in it.
+	step := incrementStep
+	if current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags {
+		step = settings.EmptyLength
+	}
+
 	deepest := settings.EmptyLength
 	for _, part := range parts {
-		deepest = max(deepest, search.measure(part, level+incrementStep)+incrementStep)
+		deepest = max(deepest, search.measure(part, level+step)+step)
 	}
 
 	search.measured[current] = deepest
@@ -87,12 +111,44 @@ func (search *typeSearch) enterAll(forms *typeForms) {
 	}
 }
 
-// partsOfType are the types that a type is written with: its type arguments, and
-// the types of a union or of a template.
+// partsOfType are the types that a type is written with: the types of a union or
+// of a template, its type arguments, and what is inside of an object type or a
+// function type that is written in a generic one, such as { inner: Value }. The
+// arguments of an alias stand first: a longer text among them ends the search
+// before it asks for the next type.
 func (analyzer *Analyzer) partsOfType(current *shimchecker.Type) []*shimchecker.Type {
-	parts := slices.Concat(analyzer.typeArguments(current), current.Alias().TypeArguments())
-	if current.Flags()&(shimchecker.TypeFlagsUnionOrIntersection|shimchecker.TypeFlagsTemplateLiteral) != noFlags {
+	const (
+		listed  = shimchecker.TypeFlagsUnionOrIntersection | shimchecker.TypeFlagsTemplateLiteral
+		written = shimchecker.ObjectFlagsAnonymous | shimchecker.ObjectFlagsInstantiated
+	)
+
+	parts := slices.Concat(current.Alias().TypeArguments(), analyzer.typeArguments(current))
+
+	switch {
+	case current.Flags()&listed != noFlags:
 		parts = append(parts, current.Types()...)
+	case current.Flags()&shimchecker.TypeFlagsObject != noFlags && current.ObjectFlags()&written == written:
+		parts = append(parts, analyzer.writtenParts(current)...)
+	default:
+	}
+
+	return parts
+}
+
+// writtenParts are the types of the members of an object type, and of what a
+// function type gets and returns.
+func (analyzer *Analyzer) writtenParts(current *shimchecker.Type) []*shimchecker.Type {
+	symbols := shimchecker.Checker_getPropertiesOfType(analyzer.checker, current)
+
+	parts := make([]*shimchecker.Type, settings.EmptyLength, len(symbols))
+
+	for _, signature := range analyzer.callSignatures(current) {
+		parts = append(parts, shimchecker.Checker_getReturnTypeOfSignature(analyzer.checker, signature))
+		symbols = slices.Concat(symbols, signature.Parameters())
+	}
+
+	for _, symbol := range symbols {
+		parts = append(parts, shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol))
 	}
 
 	return parts

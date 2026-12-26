@@ -35,7 +35,7 @@ func (search *typeSearch) isReadonly(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return false
-	case search.seen[current], !search.analyzer.isReferenceType(current):
+	case search.leaves(current):
 		return true
 	case search.isEndless():
 		return false

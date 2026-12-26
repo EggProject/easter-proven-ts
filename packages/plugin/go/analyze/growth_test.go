@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"runtime/debug"
 	"runtime/metrics"
 	"strconv"
 	"strings"
@@ -29,7 +30,7 @@ const (
 	largestGrowth = 1.5
 	// The number of steps after which a doubling walk needs more memory than the
 	// rest of the analysis.
-	fewSteps  = 10
+	fewSteps  = 14
 	manySteps = 18
 	// distance makes the second bound of a step larger than the first one.
 	distance = 100
@@ -180,8 +181,12 @@ func allocated(test *testing.T, source string) uint64 {
 }
 
 // allocatedSoFar is the memory in bytes that the process allocated since it
-// started, also what is free again.
+// started, also what is free again. The allocator counts small objects only when
+// the garbage collector runs: without it the same program gives numbers that
+// differ by half.
 func allocatedSoFar() uint64 {
+	debug.FreeOSMemory()
+
 	samples := []metrics.Sample{{Name: "/gc/heap/allocs:bytes", Value: metrics.Value{}}}
 	metrics.Read(samples)
 

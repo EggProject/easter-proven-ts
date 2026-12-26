@@ -170,7 +170,7 @@ func (search *hiddenFunctionSearch) anyPlace(first formsPair, wanted comparison)
 		types.enterAll(pair.left)
 		types.enterAll(pair.right)
 
-		if types.isEndless() || walk.matchesHere(pair) {
+		if types.isEndless() || len(walk.seen) > settings.MaximumSearchedTypes || walk.matchesHere(pair) {
 			return true
 		}
 	}

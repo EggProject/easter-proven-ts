@@ -75,8 +75,8 @@ const (
 	// same number of instantiations in one another (TS2589).
 	MaximumTypeDepth = 100
 	// CharactersOfAPart is how many characters of a text count as one part: they
-	// take about as much memory as one type.
-	CharactersOfAPart = 100
+	// take about as much memory as one entry in a list of types.
+	CharactersOfAPart = 10
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8

@@ -184,7 +184,7 @@ func (analyzer *Analyzer) holdsFunctions(brought *shimchecker.Type) bool {
 		current := open[settings.FirstElement]
 		open = open[singleArgument:]
 
-		if search.seen[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
+		if hidesObject(current) || search.leaves(current) {
 			continue
 		}
 
@@ -428,7 +428,7 @@ func (analyzer *Analyzer) crosses(first crossing) {
 		open = open[singleArgument:]
 
 		switch {
-		case index.crossed[current], current.current != nil && !analyzer.isReferenceType(current.current):
+		case index.crossed[current], search.isNoObject(current.current):
 		case search.isEndless():
 			analyzer.markCrossed(anyName, first)
 

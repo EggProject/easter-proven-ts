@@ -327,7 +327,7 @@ func (search *typeSearch) holds(container *shimchecker.Type, wanted func(part *s
 		return true
 	case container.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(container.Types(), inside)
-	case container.Flags()&referenceFlags == noFlags:
+	case search.leaves(container):
 		return false
 	}
 

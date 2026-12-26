@@ -46,7 +46,7 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 
 		index.bringsUnknown = index.bringsUnknown || current.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags
 
-		if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
+		if index.readsBrought[current] || hidesObject(current) || search.isNoObject(current) {
 			continue
 		}
 
