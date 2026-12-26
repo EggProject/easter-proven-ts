@@ -1,0 +1,377 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/a-callback-gets-a-field-with-a-hash.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.#items.push(value) at src/a-callback-gets-a-field-with-a-hash.ts:9 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-class-that-extends-it.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/a-class-that-extends-it.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-decorator-on-the-method-add.ts",
+        "line": 10,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for @wrap in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-decorator-on-the-method-add.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.#add(value) at src/a-decorator-on-the-method-add.ts:15 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-field-with-a-function-gets-this.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/a-field-with-a-function-gets-this.ts:10 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-field-with-a-hash-gets-the-list.ts",
+        "line": 5,
+        "contains": ["values is stored in this.#items: values is a parameter without Owned."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-field-with-a-hash-gets-the-list.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.#items.push(value) at src/a-field-with-a-hash-gets-the-list.ts:7 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-field-with-a-hash-is-an-argument.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.#items.push(value) at src/a-field-with-a-hash-is-an-argument.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-field-with-a-hash-is-an-argument.ts",
+        "line": 10,
+        "contains": [
+          "this and this.#items are passed to this.addAll together, and parameter this of this.addAll can change them."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-field-with-a-hash-is-returned.ts",
+        "line": 5,
+        "contains": ["this.#items is returned: this is an implicit parameter without Owned."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-field-with-a-hash-is-returned.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.#items.push(value) at src/a-field-with-a-hash-is-returned.ts:9 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-generator-hands-out-a-field-with-a-hash.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.#items.push(value) at src/a-generator-hands-out-a-field-with-a-hash.ts:9 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-method-hands-out-this.ts",
+        "line": 5,
+        "contains": ["this is returned: this is an implicit parameter without Owned."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-method-hands-out-this.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/a-method-hands-out-this.ts:9 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-method-returns-this-and-its-list.ts",
+        "line": 5,
+        "contains": ["this is returned: this is an implicit parameter without Owned."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-method-returns-this-and-its-list.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.push(value) at src/a-method-returns-this-and-its-list.ts:9 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-public-add-that-a-subclass-replaces.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.add(value) at src/a-public-add-that-a-subclass-replaces.ts:10 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-public-add-that-a-subclass-replaces.ts",
+        "line": 20,
+        "contains": [
+          "list is used after it was captured by the function at src/a-public-add-that-a-subclass-replaces.ts:14, which can run after the module top level ends."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/another-object-of-the-class.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over other.#items in Basket.addFrom",
+          "this.#items.push(value) at src/another-object-of-the-class.ts:6 can add an element to other.#items during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/another-program-can-read-a-private-set.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/another-program-can-read-a-private-set.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/another-program-can-replace-a-private-method-with-an-index.ts",
+        "line": 8,
+        "contains": [
+          "end of the for loop in Basket.addAll.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/another-program-can-replace-a-private-method.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.add(value) at src/another-program-can-replace-a-private-method.ts:9 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-class-is-exported-later.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-class-is-exported-later.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-class-is-given-away.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-class-is-given-away.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-constant-is-exported-later.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-constant-is-exported-later.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-constant-is-exported.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-constant-is-exported.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-constructor-stores-this.ts",
+        "line": 6,
+        "contains": ["this is stored in kept: this is an implicit parameter without Owned."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-constructor-stores-this.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-constructor-stores-this.ts:10 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-initial-value-is-a-list-of-the-module.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.#items.push(value) at src/the-initial-value-is-a-list-of-the-module.ts:7 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-initial-value-is-a-list-of-the-module.ts",
+        "line": 12,
+        "contains": [
+          "shared is used after it was captured by the function at src/the-initial-value-is-a-list-of-the-module.ts:3, which can run after the module top level ends."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-method-is-taken-without-a-call.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-method-is-taken-without-a-call.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-object-goes-into-a-list.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-object-goes-into-a-list.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-object-with-a-list-is-given-away.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.push(value) at src/the-object-with-a-list-is-given-away.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-private-list-is-returned.ts",
+        "line": 5,
+        "contains": ["this.items is returned: this is an implicit parameter without Owned."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-private-list-is-returned.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-private-list-is-returned.ts:9 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-private-set-is-read-through-brackets.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-private-set-is-read-through-brackets.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-private-set-is-read-through-brackets.ts",
+        "line": 12,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-private-set-is-read-through-object-values.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-private-set-is-read-through-object-values.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-private-set-is-read-through-object-values.ts",
+        "line": 15,
+        "contains": ["Contract not proven for argument values of basket.addAll in f."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-private-set-is-read-through-object-values.ts",
+        "line": 15,
+        "contains": [
+          "basket and first are passed to basket.addAll together, and parameter this of basket.addAll can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-private-set-of-another-this.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.items.add(value + 1) at src/the-private-set-of-another-this.ts:6 can add an element to values during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      }
+    ]
+  }
+}

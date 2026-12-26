@@ -471,7 +471,12 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 		return
 	}
 
-	if function := growth.analyzer.calledFunction(call, callee); function != nil {
+	function := growth.analyzer.calledFunction(call, callee)
+	if function == nil {
+		function = growth.analyzer.ownMethod(callee)
+	}
+
+	if function != nil {
 		growth.inFunction(call, function)
 
 		return
@@ -710,12 +715,12 @@ func (growth *growthSearch) isMadeAfter(expression *shimast.Node) bool {
 	return isInside(growth.whole, function) && growth.analyzer.isMadeIn(expression, function)
 }
 
-// isOnlyInField reports whether an expression reads a private field of this whose
+// isOnlyInField reports whether an expression reads a hidden field of this whose
 // value nothing else holds, and another expression does not read the same field, of
 // this or of another object.
 func (analyzer *Analyzer) isOnlyInField(expression, other *shimast.Node) bool {
 	field := analyzer.ownListField(expression)
-	if field == nil {
+	if field == nil || !analyzer.isHiddenMember(field.ValueDeclaration()) {
 		return false
 	}
 

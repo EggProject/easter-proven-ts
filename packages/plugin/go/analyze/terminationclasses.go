@@ -27,7 +27,7 @@ type constructionCode struct {
 func constructionOf(class *shimast.Node) (constructionCode, bool) {
 	code := constructionCode{initializers: nil, constructor: nil, fields: nil}
 
-	if contains(class, func(part *shimast.Node) bool { return part.Kind == shimast.KindDecorator }) {
+	if isDecorated(class) {
 		return code, false
 	}
 

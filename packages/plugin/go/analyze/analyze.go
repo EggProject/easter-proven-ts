@@ -110,6 +110,8 @@ type Analyzer struct {
 	// accessors are the places that give a member code of its own, by its name, once
 	// read.
 	accessors map[string][]memberCode
+	// hiding says for a class whether other code can get one of its objects (hidesObjects).
+	hiding map[*shimast.Node]bool
 	// listOperations are the places that replace an operation of a list, once
 	// searched (replacedListOperation).
 	listOperations *listReplacements
@@ -158,6 +160,7 @@ func New(
 		growths:          map[*shimast.Node]*growth{},
 		uses:             map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
 		accessors:        nil,
+		hiding:           map[*shimast.Node]bool{},
 		listOperations:   nil,
 		executions:       map[*shimast.Node]executionResult{},
 		endingLoops:      map[*shimast.Node]bool{},

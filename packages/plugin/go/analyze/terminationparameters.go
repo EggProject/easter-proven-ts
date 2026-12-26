@@ -238,9 +238,9 @@ func (analyzer *Analyzer) everyNode(accepts func(node *shimast.Node) bool) bool 
 	return accepted
 }
 
-// ownMethod is the private method that a call such as this.add(value) runs, or nil.
-// No class can replace a private member of another one, and no code of the program
-// writes this one.
+// ownMethod is the method that a call such as this.#add(value) runs, or nil. Only the
+// code of the class can name a hidden member, and no code of the program writes this
+// one.
 func (analyzer *Analyzer) ownMethod(callee *shimast.Node) *shimast.Node {
 	if callee.Kind != shimast.KindPropertyAccessExpression ||
 		skipOuter(callee.Expression()).Kind != shimast.KindThisKeyword {
@@ -255,7 +255,7 @@ func (analyzer *Analyzer) ownMethod(callee *shimast.Node) *shimast.Node {
 	declaration := symbol.ValueDeclaration()
 	name := nameText(callee.Name())
 
-	if declaration.Kind != shimast.KindMethodDeclaration || !isPrivateMember(declaration) ||
+	if declaration.Kind != shimast.KindMethodDeclaration || !analyzer.isHiddenMember(declaration) ||
 		!analyzer.everyNode(func(node *shimast.Node) bool {
 			return !isNamed(node, name) || !givesMember(node) || !analyzer.canStandFor(node, declaration)
 		}) {
