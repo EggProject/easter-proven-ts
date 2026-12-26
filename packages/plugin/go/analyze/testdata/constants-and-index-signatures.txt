@@ -178,3 +178,9 @@ export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; c
 === control readonly texts
 class Shop { public constructor(private readonly all: { readonly [key: string]: string }) {} public run(): string | undefined { return this.all["a"]; } }
 export function use(): string { const item = { a: "b" }; const shop = new Shop(item); shop.run(); return item.a; }
+
+=== a constant that its valueOf gives back
+want: Contract not proven for return value of read
+const shared: Good = { price: 1 };
+export function spoil(): void { const alias = shared.valueOf() as Item; alias.price = -1; }
+export function read(): PositiveOrZeroNumber { return shared.price; }

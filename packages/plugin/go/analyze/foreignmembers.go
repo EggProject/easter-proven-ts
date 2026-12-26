@@ -294,7 +294,7 @@ func (analyzer *Analyzer) foreignMember(
 // they run count by their names.
 func objectMethods() []string {
 	return []string{
-		convertMethod, localeTextMethod, "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable",
+		convertMethod, localeTextMethod, valueOfMethod, "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable",
 	}
 }
 

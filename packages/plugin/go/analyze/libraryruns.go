@@ -54,7 +54,7 @@ const (
 
 func conversionNames() []string {
 	return []string{
-		symbolNameSign + "toPrimitive", convertMethod, "valueOf", localeTextMethod, "toISOString", joinMethod,
+		symbolNameSign + "toPrimitive", convertMethod, valueOfMethod, localeTextMethod, "toISOString", joinMethod,
 	}
 }
 
