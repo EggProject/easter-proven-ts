@@ -239,6 +239,12 @@
         "contains": ["Contract violated: return value of namedComparatorWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 101,
+        "contains": ["End not proven for the for...of over changer in iteratorWrong."]
+      },
+      {
         "code": "CP100",
         "file": "src/increment-operators.ts",
         "line": 13,
@@ -380,6 +386,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/frozen-object-write.ts",
+        "line": 5,
+        "contains": ["End not proven for Reflect.set(item, \"price\", -1) in changed."]
+      },
+      {
+        "code": "CP200",
         "file": "src/known-contents-changed.ts",
         "line": 22,
         "contains": ["Contract not proven for return value of arrayPatternWrong"]
@@ -518,6 +530,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 58,
+        "contains": ["Contract not proven for end of the for...in loop in targetOfForInWrong."]
+      },
+      {
+        "code": "CP200",
         "file": "src/logical-and-assignment.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
@@ -572,9 +590,21 @@
       },
       {
         "code": "CP200",
+        "file": "src/prototype-write.ts",
+        "line": 8,
+        "contains": ["End not proven for Object.setPrototypeOf(offer, { discount: 1 }) in offered."]
+      },
+      {
+        "code": "CP200",
         "file": "src/reflect-set-result.ts",
         "line": 10,
         "contains": ["Contract not proven for return value.price of reset"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-set-result.ts",
+        "line": 9,
+        "contains": ["End not proven for Reflect.set(item, \"price\", 1) in reset."]
       },
       {
         "code": "CP100",
@@ -659,6 +689,26 @@
         "file": "src/variable-pattern-write.ts",
         "line": 71,
         "contains": ["Contract not proven for return value of patternOfALoopWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 12,
+        "contains": ["End not proven for new Function(\"Math.max = () => -1\") in storedAfterText."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for new Function(\"Math.max = () => -1\")() in storedAfterText."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 14,
+        "contains": ["End not proven for Math.max in storedAfterText."]
       }
     ]
   }

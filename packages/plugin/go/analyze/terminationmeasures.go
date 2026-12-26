@@ -1,0 +1,293 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// measure is a value of a loop that can move in one direction: a number that rises
+// or falls, or a text that gets shorter or longer. A chain of Float64 values that
+// rises in every step ends, because there are finitely many of them, and so does
+// one of lengths that falls. No smallest step is needed.
+type measure struct {
+	// name is the variable that holds the value.
+	name string
+	// strict says that the value moves in a round.
+	strict smt.Term
+	// weak says that it does not move back.
+	weak smt.Term
+}
+
+// roundKnowledge is what may be assumed about a round of a loop.
+type roundKnowledge struct {
+	// known are the positions of the hypotheses.
+	known []int
+	// path is the path of the round, with the invariants of the loop.
+	path []smt.Term
+}
+
+// hasMeasure reports whether a value of a loop is proven to move in one direction
+// in every round that comes back to the start of the loop, or whether one of a pair
+// does whenever the other one stays: a lexicographic order, which is a chain of
+// finitely many values too. A loop that no round brings back to its start needs
+// none. Only when the invariants of the loop do not prove it, further ones are
+// searched.
+func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
+	measures := prover.measuresOf(current, loopNode)
+	knowledge := prover.knowledgeOf(current, loopNode)
+
+	if prover.moves(&knowledge, measures) || prover.holds(&knowledge, smt.BooleanLiteral(false)) {
+		return true
+	}
+
+	if len(measures) == settings.EmptyLength {
+		return false
+	}
+
+	start := prover.initiated(current, startCandidates(current))
+	kept := prover.keptBy(current, &knowledge, start)
+
+	if len(kept) == settings.EmptyLength {
+		return false
+	}
+
+	knowledge.path = slices.Concat(knowledge.path, candidateTerms(kept))
+
+	return prover.moves(&knowledge, measures)
+}
+
+// moves reports whether one of the measures, or a pair of them, is proven. Each one
+// is asked for alone: a value that rises does not fall, so all of them together
+// never hold.
+func (prover *prover) moves(knowledge *roundKnowledge, measures []measure) bool {
+	if slices.ContainsFunc(measures, func(only measure) bool { return prover.holds(knowledge, only.strict) }) {
+		return true
+	}
+
+	return len(measures) <= settings.MaximumPairedMeasures &&
+		slices.ContainsFunc(measures, func(first measure) bool { return prover.leadsPair(knowledge, first, measures) })
+}
+
+// leadsPair reports whether a measure is the first of a lexicographic order: it
+// never moves back, and in every round it or a second one moves.
+func (prover *prover) leadsPair(knowledge *roundKnowledge, first measure, measures []measure) bool {
+	return slices.ContainsFunc(measures, func(second measure) bool { return second.name != first.name }) &&
+		prover.holds(knowledge, first.weak) &&
+		slices.ContainsFunc(measures, func(second measure) bool {
+			return second.name != first.name && prover.holds(knowledge, smt.Or(first.strict, second.strict))
+		})
+}
+
+// runsOnce reports whether no state leads from a round back to the start of a loop,
+// so that it has one round at most.
+func (prover *prover) runsOnce(current *loop, loopNode *shimast.Node) bool {
+	knowledge := prover.knowledgeOf(current, loopNode)
+
+	return prover.holds(&knowledge, smt.BooleanLiteral(false))
+}
+
+func (prover *prover) holds(knowledge *roundKnowledge, goal smt.Term) bool {
+	asked := []candidate{{term: goal, text: ""}}
+
+	return len(prover.holding(knowledge.known, knowledge.path, asked, nil)) > settings.EmptyLength
+}
+
+// startCandidates are predicates about the numbers of a loop that can hold in every
+// round and that no condition of the library has to name: a number is an integer, is
+// finite, and stays on one side of zero or of its value in front of the loop.
+func startCandidates(current *loop) []candidate {
+	var candidates []candidate
+
+	for _, binding := range current.bindings {
+		slot := current.slots[binding.value]
+		if slot.state.Sort != smt.Float || slot.next.Text == slot.state.Text {
+			continue
+		}
+
+		zero := smt.Number(settings.Zero)
+
+		for _, term := range []smt.Term{
+			smt.IsInteger(slot.state), smt.IsFinite(slot.state),
+			smt.Compare(settings.GreaterOrEqual, slot.state, zero), smt.Compare(settings.LessOrEqual, slot.state, zero),
+			smt.Compare(settings.GreaterOrEqual, slot.state, slot.initial),
+			smt.Compare(settings.LessOrEqual, slot.state, slot.initial),
+		} {
+			candidates = append(candidates, candidate{term: term, text: ""})
+		}
+	}
+
+	return candidates
+}
+
+// keptBy are the candidates that every round keeps true, by what may be assumed
+// about it.
+func (prover *prover) keptBy(current *loop, knowledge *roundKnowledge, candidates []candidate) []candidate {
+	end := map[string]smt.Term{}
+	for index := range current.slots {
+		end[current.slots[index].state.Text] = current.slots[index].next
+	}
+
+	for {
+		next := prover.holding(
+			knowledge.known, slices.Concat(knowledge.path, candidateTerms(candidates)), candidates, end,
+		)
+		if len(next) == len(candidates) {
+			return candidates
+		}
+
+		candidates = next
+	}
+}
+
+// measuresOf are the measures of the variables that a loop changes and that no
+// other code can change while it runs.
+func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measure {
+	var measures []measure
+
+	found := prover.analyzer.growthIn(loopNode)
+
+	for _, binding := range current.bindings {
+		value, absent := current.slots[binding.value], current.slots[binding.absent]
+		if value.next.Text == value.state.Text || prover.volatile[binding.name] || found.isAssignedElsewhere(binding.symbol) {
+			continue
+		}
+
+		state := prover.overState(value.state, current)
+		next := prover.overState(value.next, current)
+		present := []smt.Term{smt.Not(absent.state), smt.Not(prover.overState(absent.next, current))}
+
+		moving := func(strict, weak smt.Term) {
+			measures = append(measures, measure{
+				name: binding.name, strict: smt.And(append(slices.Clone(present), strict)...),
+				weak: smt.And(append(slices.Clone(present), weak)...),
+			})
+		}
+
+		switch state.Sort {
+		case smt.Float:
+			moving(smt.Compare(settings.GreaterThan, next, state), smt.Compare(settings.GreaterOrEqual, next, state))
+			moving(smt.Compare(settings.LessThan, next, state), smt.Compare(settings.LessOrEqual, next, state))
+		case smt.String:
+			moving(smt.IsShorter(next, state), smt.NotShorter(state, next))
+
+			if prover.isKeptShort(loopNode, binding.symbol) {
+				moving(smt.IsShorter(state, next), smt.NotShorter(next, state))
+			}
+		case smt.Boolean:
+		default:
+		}
+	}
+
+	return measures
+}
+
+// isKeptShort reports whether a loop goes on only while a text is shorter than a
+// limit that a length can reach. A text that gets longer in every round is no
+// measure without such a limit: ECMAScript has none that ends a program.
+func (prover *prover) isKeptShort(loop *shimast.Node, text *shimast.Symbol) bool {
+	condition := goesOnWhile(loop)
+	if condition == nil {
+		return false
+	}
+
+	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
+		smaller, limit, _ := lessThan(part)
+
+		return smaller != nil && prover.analyzer.lengthOwner(smaller) == text &&
+			prover.isReachable(prover.analyzer.growthIn(loop), limit)
+	})
+}
+
+// isAssignedElsewhere reports whether code outside of the loop assigns a variable
+// while the loop runs: a function that the loop calls, or one that code calls which
+// nobody knows.
+func (found *growth) isAssignedElsewhere(symbol *shimast.Symbol) bool {
+	return slices.ContainsFunc(found.analyzer.usesOf(symbol), func(use *shimast.Node) bool {
+		function := functionAround(use)
+
+		return isWriteTarget(use) && (found.functions[function] && !isInside(found.loop, function) ||
+			found.unknown && function != functionAround(found.loop))
+	})
+}
+
+// knowledgeOf is what may be assumed about a round. In a loop that makes nothing
+// larger, of a program without lists of its own kind, this is everything. Otherwise the largest size of a value hides that the
+// limit of the loop moves away: only what was known before the loop about values
+// that do not change is left, the size of the lists and texts that stay as they
+// are, and the invariants that follow from this alone.
+func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKnowledge {
+	path := make([]smt.Term, settings.EmptyLength, len(current.endPath))
+	for _, condition := range current.endPath {
+		path = append(path, prover.overState(condition, current))
+	}
+
+	found := prover.analyzer.growthIn(loopNode)
+	replaced := prover.analyzer.searchListReplacements()
+	if found.isNone() && replaced.changed == "" && replaced.arrays == "" {
+		return roundKnowledge{known: prover.allPositions(), path: path}
+	}
+
+	knowledge := roundKnowledge{known: prover.steadyPositions(current, found), path: path}
+	knowledge.path = slices.Concat(path, candidateTerms(prover.keptBy(current, &knowledge, current.kept)))
+
+	return knowledge
+}
+
+// steadyPositions are the positions of the hypotheses that hold in every round
+// although the loop makes something larger: those from before the loop that say
+// nothing about a value that the loop reads and that can get larger, and those about
+// the sizes and fields that stay as they are.
+func (prover *prover) steadyPositions(current *loop, found *growth) []int {
+	open, steady := map[string]bool{}, map[string]bool{}
+
+	for index := range prover.reads[current.reads.start:current.reads.end] {
+		read := &prover.reads[current.reads.start+index]
+		constants := open
+
+		if found.isSteadyRead(read.node) {
+			constants = steady
+		}
+
+		for _, constant := range read.constantsOf() {
+			constants[constant] = true
+		}
+	}
+
+	var positions []int
+
+	before := prover.knownAtStart(current)
+	for position := range current.bodyHypotheses {
+		mentioned := map[string]bool{}
+		addConstants(mentioned, prover.hypotheses[position])
+
+		isSteady, isOpen := len(mentioned) > settings.EmptyLength, false
+		for constant := range mentioned {
+			isSteady = isSteady && steady[constant]
+			isOpen = isOpen || open[constant] && !steady[constant]
+		}
+
+		if isSteady || !isOpen && slices.Contains(before, position) {
+			positions = append(positions, position)
+		}
+	}
+
+	return positions
+}
+
+// isSteadyRead reports whether a field or an element that a loop reads has the same
+// value in every round, or is the length of a list or a text that gets no larger.
+func (found *growth) isSteadyRead(node *shimast.Node) bool {
+	if node == nil || !isMemberRead(node) {
+		return false
+	}
+
+	if node.Kind == shimast.KindPropertyAccessExpression && node.Name().Text() == lengthProperty {
+		return found.keepsSize(node.Expression())
+	}
+
+	return found.keepsPath(node)
+}

@@ -55,6 +55,12 @@
         "file": "src/weak-reference.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-set-borrowed.ts",
+        "line": 8,
+        "contains": ["End not proven for Reflect.set(item, \"price\", -1) in spoil."]
       }
     ]
   }

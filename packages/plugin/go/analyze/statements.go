@@ -1,8 +1,6 @@
 package analyze
 
 import (
-	"slices"
-
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -12,7 +10,15 @@ import (
 // executeStatements runs statements in order and reports whether every path
 // through them stopped (return, throw, break or continue).
 func (prover *prover) executeStatements(statements []*shimast.Node) bool {
-	return slices.ContainsFunc(statements, prover.executeStatement)
+	for index, statement := range statements {
+		if prover.executeStatement(statement) {
+			prover.skip(statements[index+singleArgument:])
+
+			return true
+		}
+	}
+
+	return false
 }
 
 func (prover *prover) executeStatement(statement *shimast.Node) bool {
@@ -42,7 +48,9 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		shimast.KindImportEqualsDeclaration: noEffect,
 		shimast.KindDebuggerStatement:       noEffect,
 		shimast.KindBreakStatement:          stops,
-		shimast.KindContinueStatement:       stops,
+		shimast.KindContinueStatement:       prover.executeContinue,
+		shimast.KindLabeledStatement:        prover.executeLabeled,
+		shimast.KindForInStatement:          prover.executeForIn,
 		shimast.KindReturnStatement: func(statement *shimast.Node) bool {
 			if expression := statement.AsReturnStatement().Expression; expression != nil {
 				prover.returnValue(expression)
@@ -65,6 +73,7 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		},
 		shimast.KindVariableStatement: func(statement *shimast.Node) bool {
 			prover.declare(statement.AsVariableStatement().DeclarationList)
+			prover.recordPatterns(statement.AsVariableStatement().DeclarationList)
 
 			return false
 		},

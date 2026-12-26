@@ -3,6 +3,7 @@ package analyze_test
 import (
 	"maps"
 	"path"
+	"slices"
 	"testing"
 )
 
@@ -239,7 +240,8 @@ const (
 	importSourceOption = "jsxImportSource"
 
 	pageFile   = "src/page.tsx"
-	pageText   = "export const view: string = <p>hello</p>;\n"
+	paragraph  = "<p>hello</p>"
+	pageText   = "export const view: string = " + paragraph + ";\n"
 	ownFolder  = "own"
 	linkedOwn  = "node_modules/own"
 	helpersOwn = "node_modules/tslib"
@@ -273,16 +275,18 @@ func TestImportsTypeScriptAdds(test *testing.T) {
 	}{
 		"the JSX runtime of a linked folder": {
 			folder: ownFolder, links: map[string]string{linkedOwn: ownFolder}, options: ownRuntime,
-			file: pageFile, text: pageText, want: []string{notProvenImport("own/jsx-runtime")},
+			file: pageFile, text: pageText,
+			want: []string{notProvenImport("own/jsx-runtime"), notProvenEnd(paragraph)},
 		},
 		"the JSX runtime that a comment names by its path": {
 			folder: "src/node_modules/own", links: nil, options: map[string]any{jsxOption: automaticJSX},
 			file: pageFile,
 			text: "/** @jsxImportSource ./node_modules/own */\n" + pageText,
-			want: []string{notProvenImport("./node_modules/own/jsx-runtime")},
+			want: []string{notProvenImport("./node_modules/own/jsx-runtime"), notProvenEnd(paragraph)},
 		},
 		"the JSX runtime of an installed package": {
-			folder: linkedOwn, links: nil, options: ownRuntime, file: pageFile, text: pageText, want: nil,
+			folder: linkedOwn, links: nil, options: ownRuntime, file: pageFile, text: pageText,
+			want: []string{notProvenEnd(paragraph)},
 		},
 		// TypeScript adds the import only to a file with JSX in it.
 		"a file without JSX": {
@@ -397,7 +401,8 @@ const (
 	ownByPath           = "./own"
 	createElement       = "export function createElement(): string { return \"\"; }\n"
 	spreadObject        = "const more: { id: string } = { id: \"a\" };\n"
-	elementWithKey      = spreadObject + "export const view: string = <p {...more} key=\"b\" />;\n"
+	keyAfterSpread      = "<p {...more} key=\"b\" />"
+	elementWithKey      = spreadObject + "export const view: string = " + keyAfterSpread + ";\n"
 )
 
 // createElementMessages analyses a project whose page calls the runtime of JSX
@@ -420,6 +425,10 @@ func createElementMessages(
 
 	return analyzeProject(test, project)
 }
+
+// notProvenEnd is the message for an element or a call that runs code which the prover
+// does not read, so that nothing shows its end.
+func notProvenEnd(code string) string { return "End not proven for " + code }
 
 // notProvenElement is the message for createElement of a module.
 func notProvenElement(source string) string {
@@ -469,7 +478,7 @@ func TestCreateElementOfTheProject(test *testing.T) {
 			expectMessages(test, createElementMessages(test, temporaryProject{
 				files: map[string]string{ownSource + one.module: one.text},
 				links: nil, options: one.options, roots: one.roots, exclude: nil,
-			}, ownSource, ownByPath, elementWithKey), one.want...)
+			}, ownSource, ownByPath, elementWithKey), append(slices.Clone(one.want), notProvenEnd(keyAfterSpread))...)
 		})
 	}
 }
@@ -513,7 +522,7 @@ func TestCreateElementOfAPackage(test *testing.T) {
 			expectMessages(test, createElementMessages(test, temporaryProject{
 				files: map[string]string{one.folder + one.module: createElement},
 				links: one.links, options: nil, roots: nil, exclude: one.exclude,
-			}, one.folder, one.source, elementWithKey), one.want...)
+			}, one.folder, one.source, elementWithKey), append(slices.Clone(one.want), notProvenEnd(keyAfterSpread))...)
 		})
 	}
 }
@@ -542,7 +551,8 @@ func TestElementsWithAKeyAfterASpread(test *testing.T) {
 			expectMessages(test, createElementMessages(test, temporaryProject{
 				files: map[string]string{ownSource + indexInJavaScript: patch},
 				links: nil, options: nil, roots: nil, exclude: nil,
-			}, ownSource, ownByPath, spreadObject+"export const view: string = "+one.element+";\n"), one.want...)
+			}, ownSource, ownByPath, spreadObject+"export const view: string = "+one.element+";\n"),
+				append(slices.Clone(one.want), notProvenEnd(one.element))...)
 		})
 	}
 }
@@ -563,7 +573,8 @@ func TestSecondCopyOfJavaScript(test *testing.T) {
 		main string
 		want []string
 	}{
-		"by its name": {main: byName, want: nil},
+		// Nothing shows that the function of a package ends, in either file.
+		"by its name": {main: byName, want: []string{notProvenEnd(callOfLowest), notProvenEnd(callOfLowest)}},
 		"by its path": {
 			main: callLowest(pathOfInstalledShop),
 			want: []string{

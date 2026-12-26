@@ -1,0 +1,553 @@
+package analyze
+
+import (
+	"slices"
+	"strings"
+)
+
+// callbackWay is what a function of the library does with the functions that it
+// gets.
+type callbackWay int
+
+const (
+	// runsCallbacks calls them before it returns, or in the queue of microtasks,
+	// which is emptied before a timer gets its turn.
+	runsCallbacks callbackWay = iota
+	// keepsCallbacks stores them like every other value and calls none.
+	keepsCallbacks
+	// defersCallbacks lets a timer or an event call them: other work gets its turn
+	// before. An event is raised by functions that are not in the list.
+	defersCallbacks
+)
+
+// endingFunction is a function of ECMAScript or of the platform that ends by its
+// specification, apart from the code of the project that it runs, and from an
+// iterable that it reads: whether that one ends is decided where iterables are.
+type endingFunction struct {
+	// clause is the clause of the specification that shows it: a clause of
+	// ECMAScript (https://tc39.es/ecma262/), or a full address.
+	clause    string
+	callbacks callbackWay
+	// converts says that it converts or reads what it gets, so that toString,
+	// valueOf, toJSON, an accessor or an iterator of the project runs.
+	converts bool
+	// overrides says that it calls other methods of the object, which a class of
+	// the project can override.
+	overrides bool
+	// species says that it makes a new object with the constructor of the object.
+	species bool
+	// deep says that it reads the members of the members too.
+	deep bool
+	// held says that it also calls the functions that the object keeps.
+	held bool
+	// named says that the object it makes can have members of any name.
+	named bool
+	// reveals says that it gives what no edge shows, such as the prototype.
+	reveals bool
+	// simple says that a member of the object that it makes gives what the arguments
+	// hold, and never this object again.
+	simple bool
+	// calls are the names of the methods that it calls on what it gets.
+	calls string
+	// flattens says that it reads lists inside of lists as deep as its argument says.
+	flattens bool
+}
+
+// endingGroup are functions of the same interfaces that behave alike. The clause
+// of each one is the prefix and its name in small letters.
+type endingGroup struct {
+	owners, prefix, names string
+	behaviour             endingFunction
+}
+
+// The ways in which the functions of the list behave.
+func (function endingFunction) converting() endingFunction {
+	function.converts = true
+
+	return function
+}
+
+func (function endingFunction) runningOwn() endingFunction {
+	function.converts, function.overrides = true, true
+
+	return function
+}
+
+func (function endingFunction) makingSame() endingFunction {
+	function.species = true
+
+	return function
+}
+
+func (function endingFunction) readingTrees() endingFunction {
+	function.deep = true
+
+	return function
+}
+
+func (function endingFunction) runningHeld() endingFunction {
+	function.held = true
+
+	return function
+}
+
+func (function endingFunction) naming() endingFunction {
+	function.named = true
+
+	return function
+}
+
+func (function endingFunction) revealing() endingFunction {
+	function.converts, function.reveals = true, true
+
+	return function
+}
+
+func (function endingFunction) makingSimple() endingFunction {
+	function.simple = true
+
+	return function
+}
+
+func (function endingFunction) calling(names string) endingFunction {
+	function.calls = names
+
+	return function
+}
+
+func (function endingFunction) flattening() endingFunction {
+	function.flattens = true
+
+	return function
+}
+
+func (function endingFunction) overriding() endingFunction {
+	function.overrides = true
+
+	return function
+}
+
+func behaving(way callbackWay) endingFunction {
+	return endingFunction{
+		clause: "", callbacks: way, converts: false, overrides: false, species: false, deep: false, held: false,
+		named: false, reveals: false, simple: false, calls: "", flattens: false,
+	}
+}
+
+// endingFunctions are the functions that end, by the name that libraryName gives.
+// A function that is missing is undecided. dispatchEvent, abort, emit and click
+// are missing on purpose: they run the listeners before they return.
+func endingFunctions() map[string]endingFunction {
+	functions := map[string]endingFunction{}
+
+	for _, group := range slices.Concat(
+		listFunctions(), collectionFunctions(), bufferFunctions(), textFunctions(), languageFunctions(),
+		objectFunctions(), promiseFunctions(), webFunctions(),
+	) {
+		for owner := range strings.FieldsSeq(group.owners) {
+			for name := range strings.FieldsSeq(group.names) {
+				function := group.behaviour
+				function.clause = group.prefix + strings.ToLower(name)
+				functions[owner+"."+name] = function
+			}
+		}
+	}
+
+	for _, function := range slices.Concat(
+		constructingFunctions(), symbolFunctions(), plainFunctions(), platformFunctions(), webConstructors(),
+	) {
+		for name := range strings.FieldsSeq(function.names) {
+			listed := function.behaviour
+			listed.clause = function.prefix
+			functions[name] = listed
+		}
+	}
+
+	return functions
+}
+
+func listFunctions() []endingGroup {
+	const lists, array = "Array ReadonlyArray", "sec-array.prototype."
+
+	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
+
+	return []endingGroup{
+		{lists, array, "at entries every find findIndex findLast findLastIndex forEach includes indexOf keys " +
+			"lastIndexOf reduce reduceRight some toReversed values", runs},
+		{lists, array, "toSorted", runs.converting()},
+		{"Array", array, "sort", runs.converting()},
+		{"Array", array, "copyWithin fill pop push reverse shift unshift", keeps},
+		{"Array", array, "splice", keeps.makingSame()},
+		{lists, array, "concat toSpliced with", keeps.makingSame()},
+		{lists, array, "filter flatMap map slice", runs.makingSame()},
+		{lists, array, "flat", runs.makingSame().flattening()},
+		{lists, array, "join toString", runs.runningOwn()},
+		{lists, array, "toLocaleString", runs.runningOwn().readingTrees().calling("toLocaleString")},
+		{"ArrayConstructor", "sec-array.", "from", runs.converting()},
+		{"ArrayConstructor", "sec-array.", "fromAsync", runs.converting().calling(thenMethod)},
+		{"IteratorObject", "sec-iterator.prototype.", "drop every filter find flatMap forEach map reduce some take toArray",
+			runs.overriding().calling("next return")},
+		{"ArrayConstructor", "sec-array.", "isArray of", keeps},
+		{"IteratorConstructor", "sec-iterator.", "concat from zip zipKeyed", runs.converting()},
+		{"Generator", "sec-generator.prototype.", "next return throw", keeps},
+		{"AsyncGenerator", "sec-asyncgenerator-prototype-", "next return throw", keeps},
+	}
+}
+
+// collectionFunctions are the functions of the collections with keys, and of what
+// keeps functions or objects.
+func collectionFunctions() []endingGroup {
+	runs, keeps, defers := behaving(runsCallbacks), behaving(keepsCallbacks), behaving(defersCallbacks)
+
+	return []endingGroup{
+		{"Map", "sec-map.prototype.", "clear delete entries get has keys set values", keeps},
+		{"ReadonlyMap", "sec-map.prototype.", "entries get has keys values", keeps},
+		{"Map ReadonlyMap", "sec-map.prototype.", "forEach", runs},
+		{"WeakMap", "sec-weakmap.prototype.", "delete get has set", keeps},
+		{"Set", "sec-set.prototype.", "add clear delete entries has keys values", keeps},
+		{"ReadonlySet", "sec-set.prototype.", "entries has keys values", keeps},
+		{"Set ReadonlySet", "sec-set.prototype.", "forEach", runs},
+		{"Set ReadonlySet", "sec-set.prototype.", "difference intersection isDisjointFrom isSubsetOf isSupersetOf " +
+			"symmetricDifference union", keeps.runningOwn().calling("has keys next")},
+		{"WeakSet", "sec-weakset.prototype.", "add delete has", keeps},
+		{"WeakRef", "sec-weak-ref.prototype.", "deref", keeps},
+		{"DisposableStack", "sec-disposablestack.prototype.", "adopt defer move use", keeps},
+		{"DisposableStack", "sec-disposablestack.prototype.", "dispose", keeps.runningHeld()},
+		{"AsyncDisposableStack", "sec-asyncdisposablestack.prototype.", "adopt defer move use", keeps},
+		{"AsyncDisposableStack", "sec-asyncdisposablestack.prototype.", "disposeAsync", keeps.runningHeld()},
+		{"Map", "sec-map.prototype.", "getOrInsert", keeps},
+		{"Map", "sec-map.prototype.", "getOrInsertComputed", runs},
+		{"WeakMap", "sec-weakmap.prototype.", "getOrInsert", keeps},
+		{"WeakMap", "sec-weakmap.prototype.", "getOrInsertComputed", runs},
+		{"FinalizationRegistry", "sec-finalization-registry.prototype.", "register unregister", defers},
+	}
+}
+
+// typedArrays are the interfaces of the lists of numbers in a buffer.
+const typedArrays = "Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array " +
+	"Float16Array Float32Array Float64Array BigInt64Array BigUint64Array"
+
+// bufferFunctions are the functions of buffers and of the lists over them.
+// Atomics.wait is missing on purpose: it waits until another thread wakes it.
+func bufferFunctions() []endingGroup {
+	const clause = "sec-%typedarray%.prototype."
+
+	converting := behaving(runsCallbacks).converting()
+
+	return []endingGroup{
+		{typedArrays, clause, "at copyWithin entries every fill find findIndex findLast findLastIndex forEach includes " +
+			"indexOf keys lastIndexOf reduce reduceRight reverse set some sort toReversed toSorted values with", converting},
+		{typedArrays, clause, "filter map slice subarray", converting.makingSame()},
+		{typedArrays, clause, "join toLocaleString toString", converting.runningOwn()},
+		{named(typedArrays, "Constructor"), "sec-%typedarray%.", "from of", converting},
+		{"Uint8Array", "sec-uint8array.prototype.", "setFromBase64 setFromHex toBase64 toHex", converting},
+		{"Uint8ArrayConstructor", "sec-uint8array.", "fromBase64 fromHex", converting},
+		{"ArrayBuffer", "sec-arraybuffer.prototype.", "resize slice transfer transferToFixedLength",
+			converting.makingSame()},
+		{"ArrayBufferConstructor", "sec-arraybuffer.", "isView", converting},
+		{"SharedArrayBuffer", "sec-sharedarraybuffer.prototype.", "grow slice", converting.makingSame()},
+		{"DataView", "sec-dataview.prototype.", "getBigInt64 getBigUint64 getFloat16 getFloat32 getFloat64 getInt16 " +
+			"getInt32 getInt8 getUint16 getUint32 getUint8 setBigInt64 setBigUint64 setFloat16 setFloat32 setFloat64 " +
+			"setInt16 setInt32 setInt8 setUint16 setUint32 setUint8", converting},
+		{"Atomics", "sec-atomics.", "add and compareExchange exchange isLockFree load notify or pause store sub " +
+			"waitAsync xor", converting},
+	}
+}
+
+// named adds the same text to every name of a list.
+func named(names, added string) string {
+	return strings.ReplaceAll(names, " ", added+" ") + added
+}
+
+func textFunctions() []endingGroup {
+	converting := behaving(runsCallbacks).converting()
+
+	return []endingGroup{
+		{"String", "sec-string.prototype.", "at charAt charCodeAt codePointAt concat endsWith includes indexOf " +
+			"isWellFormed lastIndexOf localeCompare match matchAll normalize padEnd padStart repeat replace replaceAll " +
+			"search slice split startsWith substr substring toLocaleLowerCase toLocaleUpperCase toLowerCase toString " +
+			"toUpperCase toWellFormed trim trimEnd trimStart valueOf", converting.runningOwn()},
+		{"StringConstructor", "sec-string.", "fromCharCode fromCodePoint raw", converting},
+		{"NumberConstructor", "sec-number.", "isFinite isInteger isNaN isSafeInteger parseFloat parseInt", converting},
+		{"Number", "sec-number.prototype.", "toExponential toFixed toLocaleString toPrecision toString valueOf", converting},
+		{"Math", "sec-math.", "abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 floor fround " +
+			"hypot imul log log10 log1p log2 max min pow random round sign sin sinh sqrt tan tanh trunc", converting},
+		{"BigInt", "sec-bigint.prototype.", "toLocaleString toString valueOf", converting},
+		{"BigIntConstructor", "sec-bigint.", "asIntN asUintN", converting},
+		{"SymbolConstructor", "sec-symbol.", "for keyFor", converting},
+		{"Symbol", "sec-symbol.prototype.", "toString valueOf", converting},
+		{"RegExp", "sec-regexp.prototype.", "exec test toString", converting.runningOwn()},
+		{"DateConstructor", "sec-date.", "now parse UTC", converting},
+		{"Date", "sec-date.prototype.", "getDate getDay getFullYear getHours getMilliseconds getMinutes getMonth " +
+			"getSeconds getTime getTimezoneOffset getUTCDate getUTCDay getUTCFullYear getUTCHours getUTCMilliseconds " +
+			"getUTCMinutes getUTCMonth getUTCSeconds setDate setFullYear setHours setMilliseconds setMinutes setMonth " +
+			"setSeconds setTime setUTCDate setUTCFullYear setUTCHours setUTCMilliseconds setUTCMinutes setUTCMonth " +
+			"setUTCSeconds toDateString toISOString toJSON toLocaleDateString toLocaleString toLocaleTimeString toString " +
+			"toTimeString toUTCString valueOf", converting.runningOwn()},
+	}
+}
+
+// languageFunctions are the functions of ECMA-402, the internationalization of
+// ECMAScript, and of Temporal.
+func languageFunctions() []endingGroup {
+	const clause = "https://tc39.es/ecma402/#sec-intl."
+
+	converting := behaving(runsCallbacks).converting()
+
+	return []endingGroup{
+		{"Intl", clause, "getCanonicalLocales supportedValuesOf", converting},
+		{"NumberFormat", clause + "numberformat.prototype.",
+			"format formatRange formatRangeToParts formatToParts resolvedOptions", converting},
+		{"DateTimeFormat", clause + "datetimeformat.prototype.",
+			"format formatRange formatRangeToParts formatToParts resolvedOptions", converting},
+		{"DurationFormat", clause + "durationformat.prototype.", "format formatToParts resolvedOptions", converting},
+		{"RelativeTimeFormat", clause + "relativetimeformat.prototype.", "format formatToParts resolvedOptions",
+			converting},
+		{"ListFormat", clause + "listformat.prototype.", "format formatToParts resolvedOptions", converting},
+		{"Collator", clause + "collator.prototype.", "compare resolvedOptions", converting},
+		{"PluralRules", clause + "pluralrules.prototype.", "resolvedOptions select selectRange", converting},
+		{"DisplayNames", clause + "displaynames.prototype.", "of resolvedOptions", converting},
+		{"Segmenter", clause + "segmenter.prototype.", "resolvedOptions segment", converting},
+		{"Locale", clause + "locale.prototype.", "maximize minimize toString", converting},
+		{"Now", "https://tc39.es/proposal-temporal/#sec-temporal.now.",
+			"instant plainDateISO plainDateTimeISO plainTimeISO timeZoneId zonedDateTimeISO", converting},
+	}
+}
+
+func objectFunctions() []endingGroup {
+	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
+
+	return []endingGroup{
+		{"ObjectConstructor", "sec-object.", "getOwnPropertyDescriptor getOwnPropertyDescriptors getPrototypeOf",
+			keeps.revealing()},
+		{"Reflect", "sec-reflect.", "get getOwnPropertyDescriptor getPrototypeOf", keeps.revealing()},
+		{"Reflect", "sec-reflect.", "has isExtensible ownKeys preventExtensions", keeps.converting()},
+		{"ErrorConstructor", "sec-error.", "isError", keeps},
+		{"JSON", "sec-json.", "isRawJSON rawJSON", runs.converting()},
+		{"ObjectConstructor", "sec-object.", "assign entries getOwnPropertyNames getOwnPropertySymbols " +
+			"hasOwn is isExtensible isFrozen isSealed keys values", keeps.converting()},
+		{"ObjectConstructor", "sec-object.", "fromEntries", keeps.converting().naming()},
+		{"ObjectConstructor", "sec-object.", "freeze preventExtensions seal", keeps},
+		{"ObjectConstructor", "sec-object.", "groupBy", runs.converting().naming()},
+		{"MapConstructor", "sec-map.", "groupBy", runs.converting()},
+		{"Object", "sec-object.prototype.", "hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString " +
+			"valueOf", runs.runningOwn()},
+		{"Boolean", "sec-boolean.prototype.", "valueOf", runs},
+		{"Function", "sec-function.prototype.", "toString", runs},
+		{"JSON", "sec-json.", "parse stringify", runs.runningOwn().readingTrees()},
+		{"Error", "sec-error.prototype.", "toString", runs.runningOwn()},
+	}
+}
+
+func promiseFunctions() []endingGroup {
+	running := behaving(runsCallbacks).runningOwn().calling(thenMethod)
+
+	return []endingGroup{
+		{"PromiseConstructor", "sec-promise.", "all allSettled any race", running.makingSame()},
+		{"PromiseConstructor", "sec-promise.", "reject resolve try", running.makingSame()},
+		{"Promise", "sec-promise.prototype.", "catch finally then", running.makingSame()},
+		{"PromiseLike", "sec-promise.prototype.", "then", running.makingSame()},
+		{"PromiseConstructor", "https://tc39.es/proposal-await-dictionary/#sec-promise.", "allKeyed allSettledKeyed",
+			running.makingSame()},
+	}
+}
+
+// constructingFunctions are the constructors, also called without new. The prefix
+// is the whole clause.
+func constructingFunctions() []endingGroup {
+	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
+
+	return []endingGroup{
+		{"", "sec-string-constructor-string-value", "StringConstructor.call StringConstructor.new", runs.runningOwn()},
+		{"", "sec-number-constructor-number-value", "NumberConstructor.call NumberConstructor.new", runs.runningOwn()},
+		{"", "sec-boolean-constructor-boolean-value", "BooleanConstructor.call BooleanConstructor.new", keeps},
+		{"", "sec-bigint-constructor-number-value", "BigIntConstructor.call", runs.runningOwn()},
+		{"", "sec-symbol-description", "SymbolConstructor.call", runs.converting()},
+		{"", "sec-array", "ArrayConstructor.call ArrayConstructor.new", keeps},
+		{"", "sec-object-value", "ObjectConstructor.call ObjectConstructor.new", keeps},
+		{"", "sec-map-iterable", "MapConstructor.new", keeps.runningOwn()},
+		{"", "sec-weakmap-iterable", "WeakMapConstructor.new", keeps.runningOwn()},
+		{"", "sec-set-iterable", "SetConstructor.new", keeps.runningOwn()},
+		{"", "sec-weakset-iterable", "WeakSetConstructor.new", keeps.runningOwn()},
+		{"", "sec-promise-executor", "PromiseConstructor.new", runs.calling(thenMethod)},
+		{"", "sec-promise.withResolvers", "PromiseConstructor.withResolvers", runs},
+		{"", "sec-weak-ref-target", "WeakRefConstructor.new", keeps},
+		{"", "sec-disposablestack", "DisposableStackConstructor.new", keeps},
+		{"", "sec-asyncdisposablestack", "AsyncDisposableStackConstructor.new", keeps},
+		{"", "sec-finalization-registry-cleanup-callback", "FinalizationRegistryConstructor.new",
+			behaving(defersCallbacks)},
+		{"", "sec-suppressederror", "SuppressedErrorConstructor.call SuppressedErrorConstructor.new", keeps.converting()},
+		{"", "sec-typedarray-constructors", named(typedArrays, "Constructor.new"), runs.converting()},
+		{"", "sec-arraybuffer-length", "ArrayBufferConstructor.new", runs.converting()},
+		{"", "sec-sharedarraybuffer-length", "SharedArrayBufferConstructor.new", runs.converting()},
+		{"", "sec-dataview-buffer-byteoffset-bytelength", "DataViewConstructor.new", runs.converting()},
+		{"", "https://tc39.es/ecma402/#constructor-properties-of-the-intl-object", named(
+			"Collator DateTimeFormat DisplayNames DurationFormat ListFormat Locale NumberFormat PluralRules "+
+				"RelativeTimeFormat Segmenter", "Constructor.new",
+		), runs.converting()},
+		{"", "https://tc39.es/ecma402/#constructor-properties-of-the-intl-object",
+			"DateTimeFormatConstructor.call NumberFormatConstructor.call", runs.converting()},
+		{"", "sec-date", "DateConstructor.call DateConstructor.new", runs.runningOwn()},
+		{"", "sec-regexp-pattern-flags", "RegExpConstructor.call RegExpConstructor.new", runs.runningOwn()},
+		{"", "sec-error-message", "ErrorConstructor.call ErrorConstructor.new", runs.converting().makingSimple()},
+		{"", "sec-aggregate-error", "AggregateErrorConstructor.call AggregateErrorConstructor.new", keeps.converting()},
+		{"", "sec-nativeerror", "EvalErrorConstructor.call EvalErrorConstructor.new RangeErrorConstructor.call " +
+			"RangeErrorConstructor.new ReferenceErrorConstructor.call ReferenceErrorConstructor.new " +
+			"SyntaxErrorConstructor.call SyntaxErrorConstructor.new TypeErrorConstructor.call TypeErrorConstructor.new " +
+			"URIErrorConstructor.call URIErrorConstructor.new", runs.converting().makingSimple()},
+	}
+}
+
+// symbolFunctions are the functions whose name is a symbol of ECMAScript.
+func symbolFunctions() []endingGroup {
+	const iterators = "ArrayIterator AsyncIteratorObject BuiltinIterator Generator IteratorObject MapIterator " +
+		"RegExpStringIterator SetIterator StringIterator"
+
+	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
+
+	return []endingGroup{
+		{"", "sec-array.prototype-%symbol.iterator%", named("Array ReadonlyArray", iteratorSuffix), keeps},
+		{"", "sec-%typedarray%.prototype-%symbol.iterator%", named(typedArrays, iteratorSuffix), keeps},
+		{"", "sec-string.prototype-%symbol.iterator%", named("String", iteratorSuffix), keeps},
+		{"", "sec-map.prototype-%symbol.iterator%", named("Map ReadonlyMap", iteratorSuffix), keeps},
+		{"", "sec-set.prototype-%symbol.iterator%", named("Set ReadonlySet", iteratorSuffix), keeps},
+		{"", "sec-%iteratorprototype%-%symbol.iterator%", named(iterators, iteratorSuffix), keeps},
+		{"", "sec-regexp.prototype-%symbol.match%", "RegExp.[Symbol.match]", runs.runningOwn()},
+		{"", "sec-regexp-prototype-%symbol.matchall%", "RegExp.[Symbol.matchAll]", runs.runningOwn()},
+		{"", "sec-regexp.prototype-%symbol.replace%", "RegExp.[Symbol.replace]", runs.runningOwn()},
+		{"", "sec-regexp.prototype-%symbol.search%", "RegExp.[Symbol.search]", runs.runningOwn()},
+		{"", "sec-regexp.prototype-%symbol.split%", "RegExp.[Symbol.split]", runs.runningOwn()},
+		{"", "sec-symbol.prototype-%symbol.toprimitive%", "Symbol.[Symbol.toPrimitive]", keeps},
+		{"", "sec-date.prototype-%symbol.toprimitive%", "Date.[Symbol.toPrimitive]", runs.runningOwn()},
+		{"", "sec-function.prototype-%symbol.hasinstance%", "Function.[Symbol.hasInstance]", keeps.converting()},
+		{"", "sec-disposablestack.prototype-%symbol.dispose%", "DisposableStack.[Symbol.dispose]", keeps.runningHeld()},
+		{"", "sec-asyncdisposablestack.prototype-%symbol.asyncdispose%", "AsyncDisposableStack.[Symbol.asyncDispose]",
+			keeps.runningHeld()},
+	}
+}
+
+// iteratorSuffix is the name of the method that gives the iterator of a value.
+const iteratorSuffix = ".[Symbol.iterator]"
+
+// plainFunctions are the functions of the global object of ECMAScript.
+func plainFunctions() []endingGroup {
+	converting := behaving(runsCallbacks).converting()
+
+	return []endingGroup{
+		{"", "sec-parsefloat-string", "parseFloat", converting},
+		{"", "sec-parseint-string-radix", "parseInt", converting},
+		{"", "sec-isnan-number", "isNaN", converting},
+		{"", "sec-isfinite-number", "isFinite", converting},
+		{"", "sec-encodeuri-uri", "encodeURI", converting},
+		{"", "sec-encodeuricomponent-uricomponent", "encodeURIComponent", converting},
+		{"", "sec-decodeuri-encodeduri", "decodeURI", converting},
+		{"", "sec-decodeuricomponent-encodeduricomponent", "decodeURIComponent", converting},
+	}
+}
+
+// protocols are the interfaces that the library only describes: what implements
+// them is code of the project, which the graph finds by the value, or a value from
+// outside.
+func protocols() map[string]bool {
+	return map[string]bool{
+		"Iterator": true, "AsyncIterator": true, "Iterable": true, "AsyncIterable": true, "IterableIterator": true,
+		"AsyncIterableIterator": true, "Disposable": true, "AsyncDisposable": true, "PromiseLike": true,
+	}
+}
+
+// platformFunctions are functions of browsers and of Node.js, recognised by their
+// declaration in the library of TypeScript or in the types of Node.js. A timer
+// lets other work get its turn before it calls the function that it got, and a
+// listener runs when something raises its event; the queues of queueMicrotask and
+// process.nextTick let nothing else in.
+//
+// Missing on purpose, because they run code of the project before they return:
+// dispatchEvent, abort, click and emit; on, once and off of an EventEmitter, which
+// raise newListener and removeListener; createElement, setAttribute, append and
+// everything else that runs the reactions of a custom element.
+func platformFunctions() []endingGroup {
+	const (
+		timers = "https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html"
+		frames = "https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html"
+		node   = "https://nodejs.org/api/"
+		events = "https://dom.spec.whatwg.org/"
+	)
+
+	runs, keeps, defers := behaving(runsCallbacks), behaving(keepsCallbacks), behaving(defersCallbacks)
+
+	return []endingGroup{
+		{"", timers + "#dom-settimeout", "setTimeout", defers},
+		{"", timers + "#dom-setinterval", "setInterval", defers},
+		{"", timers + "#dom-cleartimeout", "clearTimeout", keeps},
+		{"", timers + "#dom-clearinterval", "clearInterval", keeps},
+		{"", timers + "#dom-queuemicrotask", "queueMicrotask", runs},
+		{"", frames + "#dom-animationframeprovider-requestanimationframe", "requestAnimationFrame " +
+			"AnimationFrameProvider.requestAnimationFrame", defers},
+		{"", frames + "#dom-animationframeprovider-cancelanimationframe", "cancelAnimationFrame " +
+			"AnimationFrameProvider.cancelAnimationFrame", keeps},
+		{"", node + "timers.html#setimmediatecallback-args", "setImmediate", defers},
+		{"", node + "timers.html#clearimmediateimmediate", "clearImmediate", keeps},
+		{"", node + "process.html#processnexttickcallback-args", "Process.nextTick", runs},
+		{"", events + "#dom-eventtarget-addeventlistener", listenerPrefix + "addEventListener", defers.converting()},
+		{"", events + "#dom-eventtarget-removeeventlistener", listenerPrefix + "removeEventListener", keeps.converting()},
+		{"", events + "#dom-eventtarget-eventtarget", "EventTarget.new", keeps},
+		{"", events + "#dom-event-event", "Event.new", keeps.converting()},
+	}
+}
+
+// listenerPrefix is the interface that every object with listeners inherits from.
+const listenerPrefix = "EventTarget."
+
+// listedName is the name under which a function of the library stands in the list.
+// The library of TypeScript declares addEventListener again for each interface.
+func listedName(name string) string {
+	method := name[strings.LastIndex(name, ".")+singleMember:]
+	if method == "addEventListener" || method == "removeEventListener" {
+		return listenerPrefix + method
+	}
+
+	return name
+}
+
+// webFunctions are functions of browsers that Node.js mostly has too.
+func webFunctions() []endingGroup {
+	const (
+		document = "https://dom.spec.whatwg.org/#dom-"
+		address  = "https://url.spec.whatwg.org/#dom-"
+		fetching = "https://fetch.spec.whatwg.org/#"
+	)
+
+	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
+
+	return []endingGroup{
+		{"Console", "https://console.spec.whatwg.org/#", "assert clear count countReset debug dir dirxml error group " +
+			"groupCollapsed groupEnd info log table time timeEnd timeLog trace warn", runs.runningOwn().readingTrees()},
+		{"ParentNode", document + "parentnode-", "querySelector querySelectorAll", keeps.converting()},
+		{"Document NonElementParentNode", document + "nonelementparentnode-", "getElementById", keeps.converting()},
+		{"URLSearchParams", address + "urlsearchparams-", "append delete get getAll has set size sort",
+			keeps.converting()},
+		{"Body", fetching + "dom-body-", "arrayBuffer blob formData json text", keeps},
+		{"Performance", "https://w3c.github.io/hr-time/#dom-performance-", "now", keeps},
+	}
+}
+
+// webConstructors are the constructors and the plain functions of webFunctions.
+// The prefix is the whole address.
+func webConstructors() []endingGroup {
+	const (
+		address  = "https://url.spec.whatwg.org/#"
+		fetching = "https://fetch.spec.whatwg.org/#"
+	)
+
+	keeps := behaving(keepsCallbacks)
+
+	return []endingGroup{
+		{"", address + "dom-url-url", "URL.new", keeps.converting()},
+		{"", address + "dom-urlsearchparams-urlsearchparams", "URLSearchParams.new", keeps.runningOwn()},
+		{"", fetching + "dom-response", "Response.new", keeps.runningOwn()},
+		{"", fetching + "dom-response-json", "Response.json", keeps.runningOwn().readingTrees()},
+		{"", fetching + "dom-global-fetch", "fetch", keeps.runningOwn()},
+		{"", "https://html.spec.whatwg.org/multipage/structured-data.html#dom-structuredclone", "structuredClone",
+			keeps.converting().readingTrees()},
+	}
+}

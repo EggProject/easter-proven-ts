@@ -14,10 +14,28 @@
       },
       {
         "code": "CP200",
+        "file": "src/handlers.tsx",
+        "line": 12,
+        "contains": [
+          "End not proven for <input onChange={changed} /> in Field",
+          "a package creates and renders the element"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/list.tsx",
         "line": 3,
         "contains": [
           "[CP200] Contract not proven for import of \"fake-jsx/jsx-runtime\" in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list.tsx",
+        "line": 3,
+        "contains": [
+          "End not proven for <li>{name}</li> in Item",
+          "a package creates and renders the element"
         ]
       }
     ]

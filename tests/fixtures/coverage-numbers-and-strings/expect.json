@@ -388,6 +388,15 @@
       },
       {
         "code": "CP200",
+        "file": "src/date-conversion.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for new Date(5).toTemporalInstant() in instant",
+          "Date.toTemporalInstant is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/date-parts.ts",
         "line": 5,
         "contains": ["Contract not proven for return value of year"]
@@ -443,8 +452,26 @@
       {
         "code": "CP200",
         "file": "src/escape-functions.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for escape(\"tea\") in escaped",
+          "escape is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/escape-functions.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of unescaped"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/escape-functions.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for unescape(\"tea\") in unescaped",
+          "unescape is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -476,6 +503,15 @@
       {
         "code": "CP200",
         "file": "src/intl-formatters.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for new Intl.ListFormat(\"en\") in listed",
+          "ListFormat.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of plural"]
       },
@@ -488,8 +524,26 @@
       {
         "code": "CP200",
         "file": "src/intl-formatters.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for new Intl.RelativeTimeFormat(\"en\") in relative",
+          "RelativeTimeFormat.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
         "line": 16,
         "contains": ["Contract not proven for return value of named"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for new Intl.DisplayNames(\"en\", { type: \"region\" }) in named",
+          "DisplayNames.new is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -500,8 +554,26 @@
       {
         "code": "CP200",
         "file": "src/intl-formatters.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for new Intl.DurationFormat(\"en\") in lasting",
+          "DurationFormat.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
         "line": 22,
         "contains": ["Contract not proven for return value of locale"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 22,
+        "contains": [
+          "End not proven for new Intl.Locale(\"en\") in locale",
+          "Locale.new is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -518,8 +590,35 @@
       {
         "code": "CP200",
         "file": "src/intl-formatters.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for the spread of new Intl.Segmenter(\"en\").segment(\"tea\") in segmented",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for new Intl.Segmenter(\"en\") in segmented",
+          "Segmenter.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
         "line": 31,
         "contains": ["Contract not proven for return value of compared"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 31,
+        "contains": [
+          "End not proven for new Intl.Collator(\"en\") in compared",
+          "CollatorConstructor.call is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -559,9 +658,27 @@
       },
       {
         "code": "CP200",
+        "file": "src/math-narrow-floats.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for Math.f16round(Math.min(value, 100)) in narrowed",
+          "Math.f16round is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/math-precise-sum.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of total"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-precise-sum.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for Math.sumPrecise([Math.min(value, 100), 1]) in total",
+          "Math.sumPrecise is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -704,6 +821,15 @@
       {
         "code": "CP200",
         "file": "src/regular-expression-hooks.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the spread of /a/gu[Symbol.matchAll](\"a\") in matchedAll",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-hooks.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of replaced"]
       },
@@ -724,6 +850,15 @@
         "file": "src/regular-expression-legacy-members.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of compiled"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-legacy-members.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for /a/u.compile(\"b\") in compiled",
+          "RegExp.compile is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -772,6 +907,15 @@
         "file": "src/regular-expression-members.ts",
         "line": 14,
         "contains": ["Contract not proven for return value of escaped"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-members.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for RegExp.escape(\"a\") in escaped",
+          "RegExpConstructor.escape is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -866,8 +1010,26 @@
       {
         "code": "CP200",
         "file": "src/string-legacy-methods.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for \"tea\".anchor(\"a\") in anchorText",
+          "String.anchor is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of bigText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for \"tea\".big() in bigText",
+          "String.big is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -878,8 +1040,26 @@
       {
         "code": "CP200",
         "file": "src/string-legacy-methods.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for \"tea\".blink() in blinkText",
+          "String.blink is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
         "line": 13,
         "contains": ["Contract not proven for return value of boldText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for \"tea\".bold() in boldText",
+          "String.bold is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -890,8 +1070,26 @@
       {
         "code": "CP200",
         "file": "src/string-legacy-methods.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for \"tea\".fontcolor(\"red\") in fontcolorText",
+          "String.fontcolor is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
         "line": 19,
         "contains": ["Contract not proven for return value of fontsizeText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for \"tea\".fontsize(1) in fontsizeText",
+          "String.fontsize is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -902,8 +1100,26 @@
       {
         "code": "CP200",
         "file": "src/string-legacy-methods.ts",
+        "line": 22,
+        "contains": [
+          "End not proven for \"tea\".fixed() in fixedText",
+          "String.fixed is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
         "line": 25,
         "contains": ["Contract not proven for return value of italicsText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for \"tea\".italics() in italicsText",
+          "String.italics is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -914,8 +1130,26 @@
       {
         "code": "CP200",
         "file": "src/string-legacy-methods.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for \"tea\".link(\"a\") in linkText",
+          "String.link is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
         "line": 31,
         "contains": ["Contract not proven for return value of smallText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 31,
+        "contains": [
+          "End not proven for \"tea\".small() in smallText",
+          "String.small is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -926,14 +1160,41 @@
       {
         "code": "CP200",
         "file": "src/string-legacy-methods.ts",
+        "line": 34,
+        "contains": [
+          "End not proven for \"tea\".strike() in strikeText",
+          "String.strike is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
         "line": 37,
         "contains": ["Contract not proven for return value of subText"]
       },
       {
         "code": "CP200",
         "file": "src/string-legacy-methods.ts",
+        "line": 37,
+        "contains": [
+          "End not proven for \"tea\".sub() in subText",
+          "String.sub is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
         "line": 40,
         "contains": ["Contract not proven for return value of supText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 40,
+        "contains": [
+          "End not proven for \"tea\".sup() in supText",
+          "String.sup is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",
@@ -950,8 +1211,26 @@
       {
         "code": "CP200",
         "file": "src/string-legacy-methods.ts",
+        "line": 46,
+        "contains": [
+          "End not proven for \"tea\".trimLeft() in trimLeftText",
+          "String.trimLeft is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
         "line": 49,
         "contains": ["Contract not proven for return value of trimRightText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 49,
+        "contains": [
+          "End not proven for \"tea\".trimRight() in trimRightText",
+          "String.trimRight is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP200",

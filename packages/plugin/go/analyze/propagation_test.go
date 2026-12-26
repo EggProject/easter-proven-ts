@@ -15,7 +15,9 @@ import (
 )
 
 // analyzeSource analyses one TypeScript module held in memory, in a virtual
-// project inside the repository so that @easter-proven-ts/types resolves.
+// project inside the repository so that @easter-proven-ts/types resolves. It
+// returns the messages of the errors: the warning of an await has tests of its
+// own (settling_internal_test.go).
 func analyzeSource(test *testing.T, source string) []string {
 	test.Helper()
 
@@ -23,7 +25,9 @@ func analyzeSource(test *testing.T, source string) []string {
 
 	messages := make([]string, settings.EmptyLength, len(result.Diagnostics))
 	for _, reported := range result.Diagnostics {
-		messages = append(messages, reported.Message)
+		if reported.IsError() {
+			messages = append(messages, reported.Message)
+		}
 	}
 
 	return messages
@@ -279,6 +283,8 @@ export function loop(amount: PositiveOrZeroNumber, limit: number): PositiveOrZer
 		test,
 		messages,
 		"[CP100] Contract violated: return value of minus",
+		// Twice zero is zero, so the loop never reaches a limit above it.
+		"[CP100] Contract violated: end of the while loop in loop",
 		"[CP100] Contract violated: return value of loop",
 	)
 }

@@ -25,6 +25,18 @@
         "file": "src/main.ts",
         "line": 31,
         "contains": ["return value of largestOf", "resolved.length"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 12
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 30
       }
     ]
   }

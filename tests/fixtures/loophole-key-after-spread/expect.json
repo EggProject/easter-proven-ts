@@ -9,6 +9,42 @@
         "contains": [
           "[CP200] Contract not proven for import of createElement from \"./own\" in module top level.\n  at:          src/after.tsx:4\n  function:    module top level\n  obligation:  import of createElement from \"./own\"\n  condition:   the module belongs to an installed package or is source that the prover reads\n  hypotheses:  (none)\n  reason:      unsupported construct: for a key after a spread TypeScript calls createElement of this module, whose code the prover does not read\n  suggestion:  write the key before the spread; when the object that is spread has a key too, take it out first, as in const { key, ...rest } = object"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/after.tsx",
+        "line": 4,
+        "contains": [
+          "End not proven for <p {...title} key=\"b\" /> in module top level",
+          "a package creates and renders the element"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/before.tsx",
+        "line": 5,
+        "contains": [
+          "End not proven for <p key=\"b\" {...title} /> in module top level",
+          "a package creates and renders the element"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/before.tsx",
+        "line": 6,
+        "contains": [
+          "End not proven for <p key={key} {...unkeyed} /> in module top level",
+          "a package creates and renders the element"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/before.tsx",
+        "line": 7,
+        "contains": [
+          "End not proven for <p {...{ title: \"a\" }} key=\"b\" /> in module top level",
+          "a package creates and renders the element"
+        ]
       }
     ]
   },

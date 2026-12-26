@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 102
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 111
+      }
+    ]
+  }
+}

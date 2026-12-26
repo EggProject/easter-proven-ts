@@ -1,4 +1,4 @@
-import type { Contract } from "./internal";
+import type { Contract } from "./internal.d.ts";
 
 /**
  * An integer greater than zero and at most 2^53 - 1: above it a number cannot represent every integer (9007199254740992 + 1 === 9007199254740992).
@@ -69,6 +69,18 @@ type Percent = Contract<number, "value >= 0 && value <= 100">;
  */
 type Owned<Value> = Value;
 
+/**
+ * Runs a round of work again and again, without an end: it calls the callback, waits for its Promise and calls it again. It is for work that is endless on purpose, such as the main loop of a server that takes one request after the other.
+ *
+ * It adds no pause between the rounds. An asynchronous function without an await ends before a timer or a request gets its turn, so every path on which a round ends normally needs an await of something from outside, such as the next request.
+ *
+ * It handles no error. When a round throws or its Promise is rejected, no further round runs, and the returned Promise is rejected with the same error. This is the only way in which it ends.
+ * @param round - One round of the work.
+ * @returns A Promise that only an error of a round settles.
+ */
+declare function runForever(round: () => Promise<void>): Promise<never>;
+
+export { runForever };
 export type {
   NegativeInteger,
   NegativeNumber,

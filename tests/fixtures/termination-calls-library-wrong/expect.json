@@ -1,0 +1,255 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/clone-new.ts",
+        "line": 9,
+        "contains": ["End not proven for the recursion next -> next."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/cyclic-tree.ts",
+        "line": 4,
+        "contains": [
+          "{ children: this.children } is returned: this is an implicit parameter without Owned."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cyclic-tree.ts",
+        "line": 10,
+        "contains": ["End not proven for the recursion Branch.toJSON -> Branch.toJSON."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/flat-map-iterable.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/flat-of-itself.ts",
+        "line": 4,
+        "contains": ["End not proven for rows.flat(Infinity) in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/from-of-own-list.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion new Stack -> new Stack."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-new.ts",
+        "line": 9,
+        "contains": ["End not proven for the recursion next -> next."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/import-itself.ts",
+        "line": 1,
+        "contains": ["End not proven for import("]
+      },
+      {
+        "code": "CP200",
+        "file": "src/index-object.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion Index.valueOf -> Index.valueOf."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/locale-of-list.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion Row.toLocaleString -> Row.toLocaleString."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-adder.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion new Prices -> Prices.set -> new Prices."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-iterator.ts",
+        "line": 1,
+        "contains": ["End not proven for Iterator<number> in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-iterator.ts",
+        "line": 3,
+        "contains": ["End not proven for the call new Numbers().toArray(...) in Numbers.next."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-iterator.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion Numbers.next -> Numbers.next."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-iterator.ts",
+        "line": 8,
+        "contains": ["End not proven for the call new Numbers().toArray(...) in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replacer-new.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/require-itself.js",
+        "line": 2,
+        "contains": ["End not proven for require("]
+      },
+      {
+        "code": "CP200",
+        "file": "src/second-class-species.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion new Stack -> new Stack."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-keys.ts",
+        "line": 7,
+        "contains": ["End not proven for the recursion Keys.keys -> Keys.keys."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-keys.ts",
+        "line": 7,
+        "contains": ["End not proven for the call new Set([1]).union(...) in Keys.keys."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-keys.ts",
+        "line": 12,
+        "contains": ["End not proven for the call new Set([1]).union(...) in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-like.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Keys.has -> Keys.has."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-like.ts",
+        "line": 4,
+        "contains": ["End not proven for the call new Set([value]).isSubsetOf(...) in Keys.has."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-like.ts",
+        "line": 11,
+        "contains": ["End not proven for the call new Set([1]).isSubsetOf(...) in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/static-resolve.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion Slow.resolve -> Slow.resolve."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/static-resolve.ts",
+        "line": 4,
+        "contains": [
+          "super.resolve(value as Value) is returned: value is a parameter without Owned."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/then-in-all.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Row.then -> Row.then."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/then-in-all.ts",
+        "line": 8,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/then-of-literal.ts",
+        "line": 8,
+        "contains": ["End not proven for the recursion then -> then."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/then-of-literal.ts",
+        "line": 13,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/then-of-resolved.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Row.then -> Row.then."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/then-of-resolved.ts",
+        "line": 8,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/then-returns.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Row.then -> Row.then."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/then-returns.ts",
+        "line": 8,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/to-json-list.ts",
+        "line": 8,
+        "contains": ["End not proven for the recursion Row.toJSON -> Row.toJSON."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/to-json-literal.ts",
+        "line": 8,
+        "contains": ["End not proven for the recursion toJSON -> toJSON."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/to-json-new.ts",
+        "line": 7,
+        "contains": ["End not proven for the recursion Row.toJSON -> Row.toJSON."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/flat-map-iterable.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call [1].values().flatMap((): Numbers => new Numbers()).toArray(...) in f"
+        ]
+      },
+      {
+        "code": "CP900",
+        "file": "src/require-itself.js",
+        "line": 1,
+        "contains": ["TypeScript does not check the types of this JavaScript file"]
+      }
+    ]
+  }
+}

@@ -62,6 +62,11 @@ func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shima
 
 	found := findModule(analyzer.program, file, specifier)
 
+	// checkLibraryScripts compares the JavaScript of the library.
+	if analyzer.isLibraryFile(found.file) && slices.Contains(file.Imports(), specifier) {
+		return
+	}
+
 	unread := cmp.Or(analyzer.unreadJavaScript(file, found), analyzer.ownHelpers(file, specifier, found))
 	if unread == "" && !analyzer.describesJavaScript(file, found) {
 		return
@@ -318,7 +323,7 @@ func (*Analyzer) isValue(symbol *shimast.Symbol) bool {
 // describesJavaScript reports whether an import finds a declaration file of the
 // project that describes JavaScript whose behaviour the proofs would have to
 // believe. The import runs that JavaScript, whatever the file exports; the
-// library is no exception, because it has no JavaScript. An import of another
+// library, whose JavaScript the plugin knows, does not come here (checkImport). An import of another
 // kind of file, such as a stylesheet, can bring data; but only the values in its
 // declaration file show it, because Node.js runs a file with an unknown extension
 // as JavaScript.

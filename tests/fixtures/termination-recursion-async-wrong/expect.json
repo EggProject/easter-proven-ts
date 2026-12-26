@@ -1,0 +1,61 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/async-self.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/microtask-self.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> (anonymous function) -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/not-awaited.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/returns-own-promise.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/then-self.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion f -> (anonymous function) -> f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-self.ts",
+        "line": 3
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-self.ts",
+        "line": 3
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/not-awaited.ts",
+        "line": 1
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/returns-own-promise.ts",
+        "line": 4
+      }
+    ]
+  }
+}

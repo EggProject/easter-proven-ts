@@ -1,0 +1,11 @@
+{
+  "name": "loophole-library-javascript",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#forever": {
+      "types": "@easter-proven-ts/types",
+      "default": "./vendor/fake.js"
+    }
+  }
+}

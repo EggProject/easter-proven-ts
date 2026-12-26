@@ -1,0 +1,34 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/other-lists.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over values in copy",
+          "target.push(value) at src/other-lists.ts:8 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/other-lists.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for the for...of over values in Basket.addAll",
+          "this.add(value) at src/other-lists.ts:29 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/other-lists.ts",
+        "line": 55,
+        "contains": [
+          "End not proven for the for...of over orders in lastName",
+          "order.name at src/other-lists.ts:56 can add an element to orders during the traversal, and every added element is read too"
+        ]
+      }
+    ]
+  }
+}

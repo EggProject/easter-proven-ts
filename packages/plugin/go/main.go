@@ -18,6 +18,7 @@ import (
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
@@ -227,7 +228,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, result, binary)
+	code := write(command, commandFlags, result, binary, warningsOf(typeScriptDiagnostics, pluginDiagnostics))
 	if code != exitSuccess {
 		return code
 	}
@@ -237,6 +238,19 @@ func execute(command string, arguments []string) int {
 	}
 
 	return exitSuccess
+}
+
+// warningsOf returns the diagnostics that a successful transform hands to a
+// bundler: those of the plugin, which are only warnings where a command writes.
+// ttsc shows nothing else of a transform that succeeds. With an error of
+// TypeScript the command fails after it wrote; ttsc then shows the printed
+// output with every diagnostic, but only while the envelope has none.
+func warningsOf(typeScriptDiagnostics, pluginDiagnostics []driver.Diagnostic) []driver.Diagnostic {
+	if driver.CountErrors(typeScriptDiagnostics) > noErrors {
+		return nil
+	}
+
+	return pluginDiagnostics
 }
 
 // stoppingOutput returns the diagnostics whose errors stop a command before it
@@ -317,23 +331,26 @@ func write(
 	commandFlags flags,
 	result *analyze.Result,
 	binary *solvers.Binary,
+	warnings []driver.Diagnostic,
 ) int {
 	switch command {
 	case buildCommand:
 		return emit(commandFlags, result)
 	case "transform":
-		return transform(commandFlags, result, binary)
+		return transform(commandFlags, result, binary, warnings)
 	}
 
 	return exitSuccess
 }
 
 // withoutSolverFailures drops the per-obligation solver failures of a solver
-// that is missing or not the pinned one, which is reported once as CP900.
+// that is missing or not the pinned one, which is reported once as CP900. Only an
+// obligation can fail so: the message of another code can show source text with
+// the same words.
 func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic {
 	kept := make([]driver.Diagnostic, settings.EmptyLength, len(diagnostics))
 	for _, reported := range diagnostics {
-		if !strings.Contains(reported.Message, "the solver failed") {
+		if reported.Code != int32(diagnostic.Unproven) || !strings.Contains(reported.Message, "the solver failed") {
 			kept = append(kept, reported)
 		}
 	}
@@ -375,22 +392,63 @@ func emit(commandFlags flags, result *analyze.Result) int {
 	return exitSuccess
 }
 
+// envelopeDiagnostic is a diagnostic in the envelope of a transform, in the form
+// ttsc reads (ITtscCompilerDiagnostic).
+type envelopeDiagnostic struct {
+	Start     *int   `json:"start,omitempty"`
+	Length    *int   `json:"length,omitempty"`
+	File      string `json:"file"`
+	Category  string `json:"category"`
+	Message   string `json:"messageText"`
+	Line      int    `json:"line,omitempty"`
+	Character int    `json:"character,omitempty"`
+	Code      int32  `json:"code"`
+}
+
+// envelopeDiagnostics writes diagnostics in the form of the envelope. The category
+// follows from the severity, because ttsc fails a build only for an error: one
+// that is written as a warning would pass.
+func envelopeDiagnostics(reported []driver.Diagnostic) []envelopeDiagnostic {
+	written := make([]envelopeDiagnostic, settings.EmptyLength, len(reported))
+	for _, one := range reported {
+		category := "warning"
+		if one.IsError() {
+			category = "error"
+		}
+
+		written = append(written, envelopeDiagnostic{
+			Start:     one.Start,
+			Length:    one.Length,
+			File:      one.File,
+			Category:  category,
+			Message:   one.Message,
+			Line:      one.Line,
+			Character: one.Column,
+			Code:      one.Code,
+		})
+	}
+
+	return written
+}
+
 // transform prints the source-to-source envelope used by bundler adapters. It
 // declares the files of the solver binary as host inputs with their digests
 // and real paths, the proof ttsc asks of a host input, so a bundler that keeps
 // transform results runs the plugin again, and checks the binary again, when
 // one of them changes.
-func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary) int {
+func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary, warnings []driver.Diagnostic) int {
 	envelope := struct {
-		TypeScript         map[string]string `json:"typescript"`
-		HostInputHashes    map[string]string `json:"hostInputHashes"`
-		HostInputRealpaths map[string]string `json:"hostInputRealpaths"`
-		HostInputs         []string          `json:"hostInputs"`
+		TypeScript         map[string]string    `json:"typescript"`
+		HostInputHashes    map[string]string    `json:"hostInputHashes"`
+		HostInputRealpaths map[string]string    `json:"hostInputRealpaths"`
+		HostInputs         []string             `json:"hostInputs"`
+		Diagnostics        []envelopeDiagnostic `json:"diagnostics"`
 	}{
 		TypeScript:         map[string]string{},
 		HostInputHashes:    binary.Digests,
 		HostInputRealpaths: binary.RealPaths,
 		HostInputs:         slices.Sorted(maps.Keys(binary.Digests)),
+		Diagnostics:        envelopeDiagnostics(warnings),
 	}
 	// Every analysed file is listed, unchanged ones with their own text:
 	// bundler adapters treat a missing entry as a file outside the program

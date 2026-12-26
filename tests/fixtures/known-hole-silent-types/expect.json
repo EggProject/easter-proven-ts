@@ -1,7 +1,14 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/generic-standard-type.ts",
+        "line": 13
+      }
+    ]
   },
   "build": {
     "exit": 0

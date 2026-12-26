@@ -273,10 +273,10 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `NamespaceExport`                              | [module-re-exports.ts](../../tests/fixtures/coverage-modules/src/module-re-exports.ts)                                |
 | `ExportSpecifier`                              | [module-re-exports.ts](../../tests/fixtures/coverage-modules/src/module-re-exports.ts)                                |
 | `ExternalModuleReference`                      | [import-equals.ts](../../tests/fixtures/coverage-modules/src/import-equals.ts)                                        |
-| `JsxElement`                                   | [jsx-intrinsic-element.tsx](../../tests/fixtures/known-hole-silent-jsx-and-packages/src/jsx-intrinsic-element.tsx)    |
-| `JsxSelfClosingElement`                        | [jsx-component-as-value.tsx](../../tests/fixtures/known-hole-silent-jsx-and-packages/src/jsx-component-as-value.tsx)  |
-| `JsxOpeningElement`                            | [jsx-intrinsic-element.tsx](../../tests/fixtures/known-hole-silent-jsx-and-packages/src/jsx-intrinsic-element.tsx)    |
-| `JsxClosingElement`                            | [jsx-intrinsic-element.tsx](../../tests/fixtures/known-hole-silent-jsx-and-packages/src/jsx-intrinsic-element.tsx)    |
+| `JsxElement`                                   | [jsx-intrinsic-element.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-intrinsic-element.tsx)             |
+| `JsxSelfClosingElement`                        | [jsx-component-as-value.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-component-as-value.tsx)           |
+| `JsxOpeningElement`                            | [jsx-intrinsic-element.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-intrinsic-element.tsx)             |
+| `JsxClosingElement`                            | [jsx-intrinsic-element.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-intrinsic-element.tsx)             |
 | `JsxFragment`                                  | [jsx-fragment.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-fragment.tsx)                               |
 | `JsxOpeningFragment`                           | [jsx-fragment.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-fragment.tsx)                               |
 | `JsxClosingFragment`                           | [jsx-fragment.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-fragment.tsx)                               |
@@ -284,7 +284,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `JsxAttributes`                                | [jsx-attribute.tsx](../../tests/fixtures/coverage-runtime-only-jsx-and-packages/src/jsx-attribute.tsx)                |
 | `JsxSpreadAttribute`                           | [jsx-spread-attribute.tsx](../../tests/fixtures/coverage-runtime-only-jsx-and-packages/src/jsx-spread-attribute.tsx)  |
 | `JsxExpression`                                | [jsx-fragment.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-fragment.tsx)                               |
-| `JsxNamespacedName`                            | [jsx-namespaced-name.tsx](../../tests/fixtures/known-hole-silent-jsx-and-packages/src/jsx-namespaced-name.tsx)        |
+| `JsxNamespacedName`                            | [jsx-namespaced-name.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-namespaced-name.tsx)                 |
 | `CaseClause`                                   | [switch-statement.ts](../../tests/fixtures/coverage-control-flow/src/switch-statement.ts)                             |
 | `DefaultClause`                                | [switch-statement.ts](../../tests/fixtures/coverage-control-flow/src/switch-statement.ts)                             |
 | `HeritageClause`                               | [inherited-method.ts](../../tests/fixtures/coverage-classes-and-async/src/inherited-method.ts)                        |

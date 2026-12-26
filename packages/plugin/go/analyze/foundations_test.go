@@ -319,6 +319,20 @@ func TestSourceOfASecondCopyOfAPackage(test *testing.T) {
 	}
 }
 
+// weakerIndex is index.d.ts of the library with a condition that allows more.
+func weakerIndex(test *testing.T) string {
+	test.Helper()
+
+	index := libraryFile(test, libraryIndex)
+
+	weaker := strings.Replace(index, "value >= 0", "value >= -9", settings.EveryMatch)
+	if weaker == index {
+		test.Fatal("packages/types/index.d.ts has no condition \"value >= 0\"")
+	}
+
+	return weaker
+}
+
 const (
 	secondFolder  = "two"
 	marketFolder  = "node_modules/market"
@@ -366,7 +380,7 @@ func TestSecondCopyOfTheLibrary(test *testing.T) {
 	test.Parallel()
 
 	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
-	weaker := strings.Replace(index, "value >= 0", "value >= -9", settings.EveryMatch)
+	weaker := weakerIndex(test)
 	reported := []string{secondFolder + secondLibrary}
 
 	for name, one := range map[string]struct {
@@ -386,6 +400,30 @@ func TestSecondCopyOfTheLibrary(test *testing.T) {
 			test.Parallel()
 
 			project := withSecondLibrary(test, secondFolder, one.index, one.internal, one.exclude)
+			expectMessages(test, analyzeProject(test, project), one.want...)
+		})
+	}
+}
+
+// The declarations for ES modules count when the copy has them, whichever of the two
+// files TypeScript leaves out.
+func TestSecondCopyWithOtherDeclarationsForModules(test *testing.T) {
+	test.Parallel()
+
+	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
+
+	for name, one := range map[string]struct {
+		modules string
+		want    []string
+	}{
+		"the same text":      {modules: index, want: nil},
+		"a weaker condition": {modules: weakerIndex(test), want: []string{secondFolder + secondLibrary}},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := withSecondLibrary(test, secondFolder, index, internal, nil)
+			project.files[secondFolder+"/node_modules/"+settings.LibraryPackage+"/"+libraryModuleIndex] = one.modules
 			expectMessages(test, analyzeProject(test, project), one.want...)
 		})
 	}
@@ -428,10 +466,19 @@ func TestLibraryDigests(test *testing.T) {
 	test.Parallel()
 
 	for name, want := range map[string]string{
-		libraryIndex:    settings.LibraryIndexDigest,
-		libraryInternal: settings.LibraryInternalDigest,
+		libraryIndex:       settings.LibraryIndexDigest,
+		libraryModuleIndex: settings.LibraryIndexDigest,
+		libraryInternal:    settings.LibraryInternalDigest,
+		libraryScript:      settings.LibraryScriptDigest,
+		libraryModule:      settings.LibraryModuleDigest,
+		projectManifest:    settings.LibraryManifestDigest,
 	} {
-		if got := analyze.LibraryDigest(libraryFile(test, name)); got != want {
+		got := analyze.LibraryDigest(libraryFile(test, name))
+		if name == projectManifest {
+			got = analyze.LibraryManifestDigest(libraryFile(test, name))
+		}
+
+		if got != want {
 			test.Errorf("packages/types/%s changed: its digest in settings.go is %s and has to be %s", name, want, got)
 		}
 	}
@@ -446,10 +493,7 @@ func TestLibraryIsKnownByItsContent(test *testing.T) {
 
 	const notTheLibrary = "which is not the library of this plugin"
 
-	weaker := strings.Replace(index, "value >= 0", "value >= -9", settings.EveryMatch)
-	if weaker == index {
-		test.Fatal("packages/types/index.d.ts has no condition \"value >= 0\"")
-	}
+	weaker := weakerIndex(test)
 
 	for name, one := range map[string]struct {
 		files map[string]string
@@ -468,7 +512,7 @@ func TestLibraryIsKnownByItsContent(test *testing.T) {
 		},
 		"a copy with another internal file": {
 			files: map[string]string{copiedIndex: index, copiedInternal: internal + "\n"},
-			want:  []string{"\"./internal\" is declared in copy/internal.d.ts, " + notTheLibrary},
+			want:  []string{"\"./internal.d.ts\" is declared in copy/internal.d.ts, " + notTheLibrary},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -536,8 +580,8 @@ func TestConditionInADeclarationFileOfTheProject(test *testing.T) {
 	}
 }
 
-// The library has no JavaScript, so an import of it that stays at run time runs
-// something else, or fails.
+// An import of the library that stays at run time has to run the JavaScript of the
+// library. TestJavaScriptOfAnInstalledLibrary and the tests after it have the other ways to replace it.
 func TestImportOfTheLibraryThatStaysAtRunTime(test *testing.T) {
 	test.Parallel()
 
@@ -554,10 +598,10 @@ func TestImportOfTheLibraryThatStaysAtRunTime(test *testing.T) {
 	}{
 		"a copy without a name": {
 			main: "import \"" + pathOfCopy + ".js\";\nexport const one: number = 1;\n",
-			want: []string{notProvenImport(pathOfCopy + ".js")},
+			want: []string{copiedJavaScript + notOfTheLibrary},
 		},
 		"everything of a copy": {
-			main: "export * from \"" + pathOfCopy + endOfImport, want: []string{notProvenImport(pathOfCopy)},
+			main: "export * from \"" + pathOfCopy + endOfImport, want: []string{pathOfCopy + notOfTheLibrary},
 		},
 		"the types of a copy": {
 			main: "import type { PositiveOrZeroNumber } from \"" + pathOfCopy + endOfImport +
@@ -566,7 +610,7 @@ func TestImportOfTheLibraryThatStaysAtRunTime(test *testing.T) {
 		},
 		"the linked library itself": {
 			main: "export * from \"" + settings.LibraryPackage + endOfImport,
-			want: []string{notProvenImport(settings.LibraryPackage)},
+			want: nil,
 		},
 	} {
 		test.Run(name, func(test *testing.T) {

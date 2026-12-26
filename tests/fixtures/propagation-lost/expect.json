@@ -9,6 +9,15 @@
         "contains": ["untracked(raw) (its declared type has no contract)"]
       },
       {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 17,
+        "contains": [
+          "Contract not proven for end of the for loop in assignedInLoop",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 20,

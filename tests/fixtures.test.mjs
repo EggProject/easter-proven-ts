@@ -1,14 +1,9 @@
 // Fixture-based integration tests: every directory under tests/fixtures with an expect.json is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
-// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
-import {
-  FIXTURES_PATH,
-  NODE_MODULES_PATH,
-  NOT_FOUND,
-  NO_LINE,
-  PROJECT_NAME,
-} from "#scripts/settings.mjs";
-import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+// The expect.json of a fixture has check (exit, diagnostics: code, severity, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (severity, code, file, line), where severity is "warning" for a warning, which leaves the exit code at 0, and is left out for an error; build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
+import { FIXTURES_PATH, NODE_MODULES_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
+import { assertDiagnostics, compareText } from "./expected-diagnostics.mjs";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import { suite, test } from "node:test";
 import assert from "node:assert/strict";
@@ -18,60 +13,12 @@ import { pathToFileURL } from "node:url";
 import vm from "node:vm";
 
 /**
- * @typedef {import("#scripts/ttsc-diagnostics.mjs").ExpectedDiagnostic} ExpectedDiagnostic
  * @typedef {import("#scripts/ttsc-diagnostics.mjs").RuntimeCall} RuntimeCall
  * @typedef {import("#scripts/ttsc-diagnostics.mjs").Expectation} Expectation
- * @typedef {import("#scripts/ttsc-diagnostics.mjs").PrintedDiagnostic} PrintedDiagnostic
  */
 
-const SINGLE_ELEMENT = 1;
 // Bytes as two hexadecimal digits each, for example {{E9}} or {{ED A0 80}}. No file of the repository holds bytes that are not valid UTF-8: an editor can replace them, and the CodeQL extractor, a required check, crashed on a file with such bytes.
 const BYTE_MARKER = /\{\{(?<bytes>[\dA-F]{2}(?: [\dA-F]{2})*)\}\}/gu;
-
-/**
- * Orders text by UTF-16 code units, like the default sort of an array.
- * @param {string} first - A text.
- * @param {string} second - Another text.
- * @returns {number} Negative, zero or positive.
- */
-const compareText = (first, second) => Number(first > second) - Number(first < second);
-
-/**
- * The key a diagnostic is matched by: its code, file and line.
- * @param {{ readonly code: string, readonly file?: string, readonly line?: number }} diagnostic - The diagnostic.
- * @returns {string} The key.
- */
-const keyOf = (diagnostic) =>
-  `${diagnostic.code} ${diagnostic.file ?? ""}:${diagnostic.line ?? NO_LINE}`;
-
-/**
- * Compares the printed diagnostics with the expected ones: the same multiset of keys, and every expected text in its diagnostic.
- * @param {readonly PrintedDiagnostic[]} actual - The printed diagnostics.
- * @param {readonly ExpectedDiagnostic[]} expected - The expected diagnostics.
- * @param {string} output - The output, for the failure message.
- */
-const assertDiagnostics = (actual, expected, output) => {
-  assert.deepEqual(
-    actual.map((diagnostic) => keyOf(diagnostic)).toSorted(compareText),
-    expected.map((diagnostic) => keyOf(diagnostic)).toSorted(compareText),
-    `diagnostics differ.\n--- output ---\n${output}`,
-  );
-  // Several diagnostics can share a code, file and line (a return value and a borrowed parameter when the function returns): each expected one is matched with a printed one of its own that contains all its texts.
-  const unmatched = [...actual];
-  for (const diagnostic of expected) {
-    const texts = diagnostic.contains ?? [];
-    const candidates = unmatched.filter((candidate) => keyOf(candidate) === keyOf(diagnostic));
-    const index = unmatched.findIndex((candidate) => {
-      const containsAll = texts.every((text) => candidate.text.includes(text));
-      return keyOf(candidate) === keyOf(diagnostic) && containsAll;
-    });
-    assert.ok(
-      index !== NOT_FOUND,
-      `${keyOf(diagnostic)} should contain ${JSON.stringify(texts)}, printed:\n${candidates.map((candidate) => candidate.text).join("\n")}`,
-    );
-    unmatched.splice(index, SINGLE_ELEMENT);
-  }
-};
 
 /**
  * Checks the promise a call returns: it resolves to the expected value, or it rejects with the expected error.
@@ -236,7 +183,46 @@ const checkDirectory = async (expectation, name, directory) => {
 };
 
 /**
- * Checks one fixture, in a copy when its files have markers for bytes.
+ * Writes the packages that expect.json holds into the folder above the copy of a fixture. TypeScript and Node.js look there after the node_modules of the copy, which are those of the repository.
+ * @param {Readonly<Record<string, Readonly<Record<string, string>>>>} packages - The files of each package and their texts.
+ * @param {string} parent - The folder above the copy.
+ */
+const writePackages = async (packages, parent) => {
+  await Promise.all(
+    Object.entries(packages).map(async ([packageName, files]) => {
+      const directory = path.join(parent, "node_modules", packageName);
+      await mkdir(directory, { recursive: true });
+      await Promise.all(
+        Object.entries(files).map(async ([file, text]) =>
+          writeFile(path.join(directory, file), text),
+        ),
+      );
+    }),
+  );
+};
+
+/**
+ * Checks a copy of a fixture, with the bytes its markers name and the packages its expect.json holds.
+ * @param {Expectation} expectation - The expect.json of the fixture.
+ * @param {string} name - The fixture.
+ * @param {string} directory - The fixture directory.
+ * @returns {Promise<void>} When every check passed.
+ */
+const checkCopy = async (expectation, name, directory) => {
+  const packages = expectation.packages ?? {};
+  const parent = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-copy-`));
+  const copy = path.join(parent, name);
+  try {
+    await writePackages(packages, parent);
+    await writeCopyWithBytes(directory, copy);
+    await checkDirectory(expectation, name, copy);
+  } finally {
+    await rm(parent, { force: true, recursive: true });
+  }
+};
+
+/**
+ * Checks one fixture, in a copy when its files have markers for bytes or its expect.json holds packages.
  * @param {string} name - The fixture.
  * @returns {Promise<void>} When every check passed.
  */
@@ -245,17 +231,9 @@ const checkFixture = async (name) => {
   const expectation = /** @type {Expectation} */ (
     JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
   );
-  if (!(expectation.hasByteMarkers ?? false)) {
-    await checkDirectory(expectation, name, directory);
-    return;
-  }
-  const copy = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-bytes-`));
-  try {
-    await writeCopyWithBytes(directory, copy);
-    await checkDirectory(expectation, name, copy);
-  } finally {
-    await rm(copy, { force: true, recursive: true });
-  }
+  const check =
+    (expectation.hasByteMarkers ?? "packages" in expectation) ? checkCopy : checkDirectory;
+  await check(expectation, name, directory);
 };
 
 // A fixture uses about one processor, for ttsc and z3, so as many fixtures run side by side as there are processors.

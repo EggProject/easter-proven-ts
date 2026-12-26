@@ -196,7 +196,7 @@ func (manifests *packageManifests) packageFolders(module *importedModule) []stri
 
 	var found []string
 
-	for folder, below := module.folder, ""; folder != below; folder, below = path.Dir(folder), folder {
+	for _, folder := range foldersAbove(module.folder) {
 		if one := path.Join(folder, settings.NodeModules, module.packageName); folderExists(program, one) {
 			found = append(found, one)
 		}

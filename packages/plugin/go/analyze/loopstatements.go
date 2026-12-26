@@ -63,11 +63,19 @@ func hasJump(node *shimast.Node) bool {
 // is not analysed: what it assigns is unknown.
 func (prover *prover) executeLoopStatement(statement *shimast.Node) bool {
 	if hasJump(statement) || isForAwait(statement) {
-		prover.executeUnknownBecause(statement, jumpReason)
+		prover.judgeApart(statement)
+		prover.withoutJudging(func() { prover.executeUnknownBecause(statement, jumpReason) })
 
 		return false
 	}
 
+	prover.runLoopStatement(statement)
+
+	return false
+}
+
+// runLoopStatement runs a for, while, do...while or for...of statement as a loop.
+func (prover *prover) runLoopStatement(statement *shimast.Node) {
 	switch statement.Kind {
 	case shimast.KindForStatement:
 		prover.executeFor(statement)
@@ -82,8 +90,6 @@ func (prover *prover) executeLoopStatement(statement *shimast.Node) bool {
 	default:
 		prover.executeForOf(statement)
 	}
-
-	return false
 }
 
 // isForAwait reports whether a statement is for await...of.
@@ -98,7 +104,7 @@ func (prover *prover) statementLoop(
 	guard, body *shimast.Node,
 ) *loopSpecification {
 	return &loopSpecification{
-		iteration:       func() bool { return prover.executeStatement(body) },
+		iteration:       func() bool { return prover.runRound(statement, body) },
 		iterationLength: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
 		carried: prover.carriedBy(statement), guardAfterBody: false,
 	}
@@ -118,7 +124,7 @@ func (prover *prover) executeFor(statement *shimast.Node) {
 
 	specification := prover.statementLoop(statement, "for loop", loop.Condition, loop.Statement)
 	specification.iteration = func() bool {
-		if prover.executeStatement(loop.Statement) {
+		if prover.runRound(statement, loop.Statement) {
 			return true
 		}
 
@@ -136,6 +142,12 @@ func (prover *prover) executeFor(statement *shimast.Node) {
 func (prover *prover) executeForOf(statement *shimast.Node) {
 	loop := statement.AsForInOrOfStatement()
 	iterable := prover.value(loop.Expression)
+	prover.iterated[statement] = iterable
+
+	if isForAwait(statement) {
+		iterable = unknownValue()
+	}
+
 	label := "element of " + nodeText(prover.file, loop.Expression)
 
 	specification := prover.statementLoop(statement, "for...of loop", nil, loop.Statement)
@@ -161,7 +173,7 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 			}
 		}
 
-		return prover.executeStatement(loop.Statement)
+		return prover.runRound(statement, loop.Statement)
 	}
 	prover.runLoop(specification)
 }
@@ -302,6 +314,7 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 		carried: prover.carriedBy(callback), guardAfterBody: false,
 	}
 	prover.iterate(specification, receiver)
+	prover.iterated[node] = receiver
 	prover.runLoop(specification)
 
 	return absentValue()

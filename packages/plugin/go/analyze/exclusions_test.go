@@ -195,7 +195,8 @@ func TestTypesOfAnExcludedPackage(test *testing.T) {
 			want: []string{unknown + shopPackage},
 		},
 		"another package": {
-			folder: linkOfTypes, link: "", specifier: shopPackage, exclude: "some__shop", want: nil,
+			folder: linkOfTypes, link: "", specifier: shopPackage, exclude: "some__shop",
+			want: []string{notProvenEnd(callOfLowest)},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {

@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ESNext"],
+    "module": "commonjs",
+    "strict": true,
+    "allowJs": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "plugins": [
+      {
+        "transform": "@easter-proven-ts/plugin"
+      }
+    ],
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

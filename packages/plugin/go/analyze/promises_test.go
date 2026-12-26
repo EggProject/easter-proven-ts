@@ -175,6 +175,8 @@ export async function before(cart: Cart): Promise<number> {
 			"which runs after aliased returns: cart is a parameter without Owned",
 		"[CP402] cart cannot be moved into the part of looped after the await at src/main.ts:15, "+
 			"which runs after looped returns, in an earlier iteration of the loop: cart is a parameter without Owned",
+		// The parameter count can be Infinity.
+		"[CP200] Contract not proven for end of the for loop in looped",
 		"[CP402] this cannot be moved into the part of Basket.clear after the await at src/main.ts:19, "+
 			"which runs after Basket.clear returns: this is an implicit parameter without Owned",
 	)

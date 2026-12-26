@@ -7,6 +7,7 @@ What a `CP` code means, which code produces it, and which code passes. Go to the
 | [CP020](#cp020) | a condition is declared outside the library                           |
 | [CP100](#cp100) | a value breaks its condition, and the message shows the input         |
 | [CP200](#cp200) | not proven: the code can be right or wrong                            |
+| [CP201](#cp201) | a warning: not proven that an awaited `Promise` settles               |
 | [CP300](#cp300) | a condition inside the library is invalid                             |
 | [CP401](#cp401) | a value is used after it was given away                               |
 | [CP402](#cp402) | a value that is only borrowed is given away                           |
@@ -22,6 +23,7 @@ flowchart TD
   B -->|"CP001, CP002, CP020, CP404"| C["Change the declaration"]
   B -->|CP100| D["Put the values of the counterexample into the function and find the first wrong result"]
   B -->|CP200| E["Read the line reason and find it in the table or the headings of CP200"]
+  B -->|CP201| N["A warning, which leaves the exit code at 0: change nothing for it"]
   B -->|"CP401, CP402, CP403"| F["Find who else holds the object"]
   B -->|CP300| L["Correct the condition in the library"]
   B -->|CP900| G["Repair what the message names: the configuration, the source or the installation"]
@@ -38,7 +40,7 @@ flowchart TD
   J -->|"no, no idea is left"| M["Leave the build red and report"]
 ```
 
-- An error starts with `file:line:column - error TS100: [CP100]`. The number after `TS` is the number of the `CP` code. `CP900` has a file and a line only when one import or one file is the reason.
+- An error starts with `file:line:column - error TS100: [CP100]`. The number after `TS` is the number of the `CP` code. A warning has the word `warning` in place of `error`; [CP201](#cp201) is the only one of the plugin. `CP900` has a file and a line only when one import or one file is the reason.
 - The part that breaks is named by its path: `return value.items[].quantity of addItem` is the field `quantity` of any element, `argument prices[1] of count in countNegative` is the second listed element.
 - `hypotheses` lists what the plugin knows about the inputs. A fact you expect and do not find there is the fact to add, as a type or as a guard.
 - After `CP001` or `CP002` is repaired, new `CP100` and `CP200` errors can appear: a function is proven only when its types are complete.
@@ -329,6 +331,38 @@ export function loweredPrice(item: Item): PositiveOrZeroNumber {
 
 Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/called-function.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/called-function.ts).
 
+### A loop or a recursion never ends
+
+With the values in `counterexample` the code comes back to a state that it had before, so it goes on for ever. For a loop the line ends with `=> the loop never ends`, and `every value` stands there when no input ends it.
+
+```ts
+export function countDown(count: number): number {
+  return count === 0 ? 0 : countDown(count - 1);
+}
+```
+
+```text
+[CP100] Endless recursion: countDown -> countDown calls itself again with the same arguments.
+  at:              src/endless-recursion.ts:2
+  function:        countDown
+  counterexample:  count = NaN
+  suggestion:      let an argument fall in every call and stop below a limit; work that is endless on purpose is written with runForever of @easter-proven-ts/types
+```
+
+`NaN - 1` is `NaN`, so the test for `0` never holds. It does not hold for `-1` or `0.5` either. Correct, with a type that has none of these values:
+
+```ts
+export function countDown(count: PositiveOrZeroInteger): number {
+  return count === 0 ? 0 : countDown(count - 1);
+}
+```
+
+A test with `count <= 0` alone leaves the error: `NaN <= 0` is `false`.
+
+A loop gets this error when its step can be `0`, as in [this loop over pages](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/page-count.ts). With the type [`PositiveInteger`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/page-count.ts) for the step it passes.
+
+Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/endless-recursion.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/endless-recursion.ts), [the proof that every function ends](https://github.com/EggProject/easter-proven-ts/blob/main/docs/termination.md).
+
 ## CP200
 
 The plugin could not decide. The code can be right or wrong, and the build fails in both cases. The line `reason` names what is missing. A full message:
@@ -472,6 +506,97 @@ Keep each number the loop changes inside a condition of the library after every 
 
 Source: [loops that are not proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-unproven/src/main.ts), [a result tested after the loop](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/paired-counts.ts), [loops that are proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-proven/src/main.ts), [the search](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/invariants.go).
 
+### The end of a loop or a recursion is not proven
+
+The plugin proves that every loop, every recursion and every reading of a list, a `Set`, a `Map`, a generator or another iterable ends. The first line of the message names the place, such as `end of the for loop in takeOrders` or `End not proven for the recursion levelOf -> levelOf`. Find its `reason`:
+
+| `reason`                                                                                                            | A form that passes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `every round waits for something outside the loop, and nothing shows that it comes: the input can be endless`       | a limit for the rounds and an `Error` behind the loop, or `runForever` for work that is meant to go on: [Work without an end](https://github.com/EggProject/easter-proven-ts/wiki/Work-Without-an-End)                                                                                                                                                                                                                                                                                                                                                                 |
+| `no number and no text of the loop is proven to rise or to fall in every round`                                     | a number that each round moves to a fixed limit. [This loop](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/price-steps.ts) adds `0.1` until the price equals the limit, and the sum can miss it: `0.1 + 0.1 + 0.1` is `0.30000000000000004`. [A counter of whole steps](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/price-steps.ts) passes                                                                                                                                      |
+| `no variable of the loop changes in a way that brings its end closer: it only waits until something else changes`   | a limit for the rounds. In a loop without an `await` no other code runs, so nothing else changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `... can add an element to ... during the traversal, and every added element is read too`                           | [a loop over an index with a limit](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/growing-set.ts) in place of [the loop over the `Set` that it fills](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/growing-set.ts), or a copy such as `[...names]` when the added elements do not have to be read. A function that you get as a parameter counts as code that can add, so a loop that calls it needs the copy too, and so does a loop that reads one parameter and fills another |
+| `other code runs at each await of the traversal, and it can add an element to ...`                                  | a copy, made in front of the loop: `for (const name of [...names])`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls` | a parameter with the number of calls that are left, as below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `the code that gives its elements is not known, so it may never say that it is done`                                | a list: `readonly string[]` in place of `Iterable<string>`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+```ts
+export function levelOf(category: Category): number {
+  return category.parent === undefined ? 0 : levelOf(category.parent) + 1;
+}
+```
+
+```text
+[CP200] End not proven for the recursion levelOf -> levelOf.
+  at:          src/category-level.ts:7
+  function:    levelOf
+  reason:      no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls
+  suggestion:  let a parameter fall in every call and stop below a limit, for example count - 1 with count: PositiveOrZeroInteger; work that is endless on purpose is written with runForever of @easter-proven-ts/types
+```
+
+The type does not say that the row of parents ends: a category can stand below itself. Correct:
+
+```ts
+export function levelOf(category: Category, limit: PositiveOrZeroInteger): number {
+  if (category.parent === undefined) {
+    return 0;
+  }
+  if (limit === 0) {
+    throw new RangeError("The categories go on above the limit.");
+  }
+  return levelOf(category.parent, limit - 1) + 1;
+}
+```
+
+When the reason is `... is not in the list of the functions that end` or `no analysis of the package shows that ... ends`, the call leads to a function of the platform or of a package whose code the plugin does not read ([#47](https://github.com/EggProject/easter-proven-ts/issues/47)). No other form of the same call passes: leave the build red and report the function.
+
+Source: failing [service](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/endless-service.ts), [recursion](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/category-level.ts) and [`Set`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/growing-set.ts), correct [service](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/endless-service.ts), [recursion](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/category-level.ts) and [list](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/growing-set.ts), [the loops](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/termination.go), [the recursion](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/recursion.go), [the iterables](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/traversal.go), [the method](https://github.com/EggProject/easter-proven-ts/blob/main/docs/termination.md).
+
+### A round of `runForever` waits for nothing
+
+```ts
+export async function closeWhenAsked(
+  isAsked: () => boolean,
+  close: () => Promise<void>,
+): Promise<never> {
+  return await runForever(async (): Promise<void> => {
+    if (isAsked()) {
+      await close();
+    }
+  });
+}
+```
+
+```text
+[CP200] Wait not proven: a round of runForever in closeWhenAsked may let no other code run.
+  at:          src/silent-round.ts:7
+  function:    closeWhenAsked
+  reason:      a path through the round ends without an await that can wait for something from outside, so between two rounds no timer and no request gets its turn
+  suggestion:  await something from outside on every path of the round, such as the next request or a timer
+```
+
+`runForever` adds no pause. While `isAsked` answers `false`, one round follows the other, no timer and no request gets its turn, and nothing can ever change the answer. Correct, with a timer in each round:
+
+```ts
+export async function closeWhenAsked(
+  isAsked: () => boolean,
+  close: () => Promise<void>,
+): Promise<never> {
+  return await runForever(async (): Promise<void> => {
+    if (isAsked()) {
+      await close();
+    }
+    await new Promise<void>((resolve: () => void): void => {
+      setTimeout(resolve, 1000);
+    });
+  });
+}
+```
+
+The reason `the round is not written in the call, so it is not known what it waits for` asks for the form `runForever(async (): Promise<void> => { ... })`, with the round between the parentheses.
+
+Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/silent-round.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/silent-round.ts), [every form of a round](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-run-forever-rules/src/silent-rounds.ts), [the rule](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foreverrules.go), [Work without an end](https://github.com/EggProject/easter-proven-ts/wiki/Work-Without-an-End).
+
 ### The reason is `z3 answered unknown`
 
 The solver did not decide the query within its fixed limit. Give a partial result a name and a guard, or move it into a function with a condition as its return type. See [Speed](https://github.com/EggProject/easter-proven-ts/wiki/Speed).
@@ -567,6 +692,30 @@ Source: [the forms of a name](https://github.com/EggProject/easter-proven-ts/blo
 The z3 binary did not run. Reinstall the plugin with its optional dependencies.
 
 Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/report.go).
+
+## CP201
+
+A warning at every `await`, `for await` and `await using`, except the call of `runForever` of the library, which goes on for ever on purpose. An async generator awaits by itself too: at a `yield` and a `return` of a value that can be a `Promise`, and at every `yield*`. The program goes on behind such a place only when a `Promise` settles, and the plugin does not prove that one settles. The build does not fail: with this warning alone the exit code is 0 and the JavaScript is written. The value that arrives is proven as everywhere else.
+
+```ts
+const current = await lookupPrice(price);
+```
+
+```text
+[CP201] Not proven that discounted goes on after this await.
+  at:        src/main.ts:14
+  function:  discounted
+  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this
+  awaited:   lookupPrice(price)
+```
+
+The first line names the place: `await`, `yield`, `yield*` or `return`. A `yield` or a `return` of an object has the warning also when its type is no `Promise`, because a type can leave out the method `then` of an object. It has none for a number, a text and every other value that is no object, for an array or an object without `then` that is written there, and for what an `await` gives.
+
+When a program waits for ever, look at the `Promise` that `awaited` names.
+
+**Never** remove an `await` to silence it: the code behind it then runs before the work is done.
+
+Source: [every form with its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-await-warnings/expect.json), [the program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-await-warnings/src/main.ts), [the rule](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/settling.go).
 
 ## CP300
 
@@ -745,29 +894,32 @@ Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests
 
 The plugin entry in `tsconfig.json` is wrong, the configuration names no source to prove, the configuration or a file of the project takes away something the proofs rely on, or the installation is wrong. The message has a file and a line only when one import or one file is the reason.
 
-| Message                                                                                                                      | Repair                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unknown option(s) ...; known options: exclude`                                                                              | correct the name or remove the option; `rlimit` and `z3Path` do not exist                                                                                                                                                                                                                                                                                                                                    |
-| `option "exclude" must be an array of package names`                                                                         | write `"exclude": ["package-name"]`                                                                                                                                                                                                                                                                                                                                                                          |
-| `option "exclude" must not contain empty names`                                                                              | remove the empty name                                                                                                                                                                                                                                                                                                                                                                                        |
-| `the TypeScript configuration names no source to prove; ...`                                                                 | with `references`, run each command the message names in the folder of that `tsconfig.json`, and write these commands in your scripts and in the CI in place of the one that failed; without `references`, name the sources in `files` or `include`                                                                                                                                                          |
-| `the TypeScript configuration switches off ...`                                                                              | set `"strict": true` and remove every option the message names                                                                                                                                                                                                                                                                                                                                               |
-| `the TypeScript configuration sets "noEmitHelpers": true ...`                                                                | remove `noEmitHelpers`                                                                                                                                                                                                                                                                                                                                                                                       |
-| `"@easter-proven-ts/types" is declared in ..., which is not the library of this plugin ...`, or the same with `"./internal"` | install the library from the same release as the plugin; remove the `paths` entry, the `declare module` or the copy the message names; when the import stands in an installed package, name that package in `exclude`, and name the new entry in your report                                                                                                                                                 |
-| `TypeScript does not check the types of this JavaScript file ...`                                                            | set `"checkJs": true`, or write the file in TypeScript                                                                                                                                                                                                                                                                                                                                                       |
-| `... is JavaScript that this import runs, and TypeScript does not read it ...`                                               | write the file in TypeScript, or set `"allowJs": true` and `"checkJs": true`; in a folder named `node_modules` TypeScript also needs [`maxNodeModuleJsDepth`](https://www.typescriptlang.org/tsconfig/maxNodeModuleJsDepth.html)                                                                                                                                                                             |
-| `... is JavaScript that this import runs, and TypeScript reads ... in its place, a file of another package ...`              | write the package or the file that the message names first in TypeScript, and remove other types of it in a nearer folder, such as `src/node_modules/@types`; `allowJs` does not help, because TypeScript prefers the other types; for a nearer package that should run see [which package can run](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-declaration-file-of-the-project) |
-| `... is a file that a program can run as JavaScript, ...`                                                                    | write it in TypeScript, or let every condition of the entry in `imports` lead to a file with the same extension whose declaration has only plain data                                                                                                                                                                                                                                                        |
-| `... is TypeScript outside of the program that this import runs, ...`                                                        | add the file to `include` or `files`                                                                                                                                                                                                                                                                                                                                                                         |
-| `"..." is a path that programs read in different ways, ...`                                                                  | rename the file or the folder, or repair the name in the import or in the `package.json`: [these characters](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-declaration-file-of-the-project) are read alike by every program                                                                                                                                                        |
-| `... is a source of the project in place of the package tslib ...`                                                           | install `tslib`, or remove `importHelpers`                                                                                                                                                                                                                                                                                                                                                                   |
-| `... is the source of a second copy of a package, and TypeScript reads only ...`                                             | remove one of the two copies, or set `"deduplicatePackages": false`, with which TypeScript reads both; without either, nobody proves the copy the message names first                                                                                                                                                                                                                                        |
-| `... belongs to a copy of @easter-proven-ts/types that is not the library of this plugin, and TypeScript reads only ...`     | remove the copy the message names first, or install the library from the same release as the plugin in its place; when an installed package brings the copy, name that package in `exclude`, and name the new entry in your report                                                                                                                                                                           |
-| `z3 solver unavailable: the package ... is not installed`                                                                    | install again with the optional dependencies                                                                                                                                                                                                                                                                                                                                                                 |
-| `z3 solver unavailable: no ... binary is pinned for ...`                                                                     | the platform is not supported; run the check on a supported one                                                                                                                                                                                                                                                                                                                                              |
-| `z3 solver unavailable: ... cannot be read`                                                                                  | reinstall the package the message names                                                                                                                                                                                                                                                                                                                                                                      |
-| `z3 solver unavailable: ... is not the file the plugin was built with`                                                       | reinstall the package the message names                                                                                                                                                                                                                                                                                                                                                                      |
+| Message                                                                                                                           | Repair                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unknown option(s) ...; known options: exclude`                                                                                   | correct the name or remove the option; `rlimit` and `z3Path` do not exist                                                                                                                                                                                                                                                                                                                                    |
+| `option "exclude" must be an array of package names`                                                                              | write `"exclude": ["package-name"]`                                                                                                                                                                                                                                                                                                                                                                          |
+| `option "exclude" must not contain empty names`                                                                                   | remove the empty name                                                                                                                                                                                                                                                                                                                                                                                        |
+| `the TypeScript configuration names no source to prove; ...`                                                                      | with `references`, run each command the message names in the folder of that `tsconfig.json`, and write these commands in your scripts and in the CI in place of the one that failed; without `references`, name the sources in `files` or `include`                                                                                                                                                          |
+| `the TypeScript configuration switches off ...`                                                                                   | set `"strict": true` and remove every option the message names                                                                                                                                                                                                                                                                                                                                               |
+| `the TypeScript configuration sets "noEmitHelpers": true ...`                                                                     | remove `noEmitHelpers`                                                                                                                                                                                                                                                                                                                                                                                       |
+| `"@easter-proven-ts/types" is declared in ..., which is not the library of this plugin ...`, or the same with `"./internal.d.ts"` | install the library from the same release as the plugin; remove the `paths` entry, the `declare module` or the copy the message names; when the import stands in an installed package, name that package in `exclude`, and name the new entry in your report                                                                                                                                                 |
+| `the import of ... can load ..., which does not belong to the library of this plugin ...`                                         | the message names the first file, or the name of a module, that the import can load in place of the JavaScript of the library: install the library from the same release as the plugin, and remove the copy, or the entry of `paths` or of the `package.json` that leads there; import the library as `@easter-proven-ts/types`                                                                              |
+| `declare module ... adds to the library ...`                                                                                      | remove the `declare module`                                                                                                                                                                                                                                                                                                                                                                                  |
+| `... exports ... of the library again, and nobody reads the JavaScript that decides what this name is ...`                        | import the name from `@easter-proven-ts/types`, or use `import type` when only types are needed                                                                                                                                                                                                                                                                                                              |
+| `TypeScript does not check the types of this JavaScript file ...`                                                                 | set `"checkJs": true`, or write the file in TypeScript                                                                                                                                                                                                                                                                                                                                                       |
+| `... is JavaScript that this import runs, and TypeScript does not read it ...`                                                    | write the file in TypeScript, or set `"allowJs": true` and `"checkJs": true`; in a folder named `node_modules` TypeScript also needs [`maxNodeModuleJsDepth`](https://www.typescriptlang.org/tsconfig/maxNodeModuleJsDepth.html)                                                                                                                                                                             |
+| `... is JavaScript that this import runs, and TypeScript reads ... in its place, a file of another package ...`                   | write the package or the file that the message names first in TypeScript, and remove other types of it in a nearer folder, such as `src/node_modules/@types`; `allowJs` does not help, because TypeScript prefers the other types; for a nearer package that should run see [which package can run](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-declaration-file-of-the-project) |
+| `... is a file that a program can run as JavaScript, ...`                                                                         | write it in TypeScript, or let every condition of the entry in `imports` lead to a file with the same extension whose declaration has only plain data                                                                                                                                                                                                                                                        |
+| `... is TypeScript outside of the program that this import runs, ...`                                                             | add the file to `include` or `files`                                                                                                                                                                                                                                                                                                                                                                         |
+| `"..." is a path that programs read in different ways, ...`                                                                       | rename the file or the folder, or repair the name in the import or in the `package.json`: [these characters](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-declaration-file-of-the-project) are read alike by every program                                                                                                                                                        |
+| `... is a source of the project in place of the package tslib ...`                                                                | install `tslib`, or remove `importHelpers`                                                                                                                                                                                                                                                                                                                                                                   |
+| `... is the source of a second copy of a package, and TypeScript reads only ...`                                                  | remove one of the two copies, or set `"deduplicatePackages": false`, with which TypeScript reads both; without either, nobody proves the copy the message names first                                                                                                                                                                                                                                        |
+| `... belongs to a copy of @easter-proven-ts/types that is not the library of this plugin, and TypeScript reads only ...`          | remove the copy the message names first, or install the library from the same release as the plugin in its place; when an installed package brings the copy, name that package in `exclude`, and name the new entry in your report                                                                                                                                                                           |
+| `z3 solver unavailable: the package ... is not installed`                                                                         | install again with the optional dependencies                                                                                                                                                                                                                                                                                                                                                                 |
+| `z3 solver unavailable: no ... binary is pinned for ...`                                                                          | the platform is not supported; run the check on a supported one                                                                                                                                                                                                                                                                                                                                              |
+| `z3 solver unavailable: ... cannot be read`                                                                                       | reinstall the package the message names                                                                                                                                                                                                                                                                                                                                                                      |
+| `z3 solver unavailable: ... is not the file the plugin was built with`                                                            | reinstall the package the message names                                                                                                                                                                                                                                                                                                                                                                      |
 
-**Never** put another z3 on `PATH` or into the package: the plugin compares the SHA-256 of its own files and runs nothing else. It compares the text of the library in the same way. An unchanged copy with the same file names works, and so does a symbolic link to the library. A changed copy is `CP900` at an import of `@easter-proven-ts/types` that finds it, or in the `index.d.ts` of the copy when only another file of it is changed, and [`CP020`](#cp020) at its conditions when it is a file of the project.
+**Never** put another z3 on `PATH` or into the package: the plugin compares the SHA-256 of its own files and runs nothing else. It compares the text of the library in the same way. An unchanged copy with the same file names works, and so does a symbolic link to the library. A changed copy is `CP900` at an import of `@easter-proven-ts/types` that finds it, or in the `index.d.ts` of the copy when only another file of it is changed, and [`CP020`](#cp020) at its conditions when it is a file of the project. The `index.js`, the `index.mjs` and the `package.json` of the library are compared too, at each import that stays in the JavaScript; of the `package.json` only the version can differ.
 
-Source: [the options](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/configuration/configuration.go), [the TypeScript settings and the library](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations.go), [the package with a library of its own](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go), [JavaScript that TypeScript does not read](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-unread-javascript/expect.json), [only `references`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-only-references/expect.json), [the solver messages](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers.go), [the test with another z3](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver.test.mjs).
+Source: [the options](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/configuration/configuration.go), [the TypeScript settings and the library](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations.go), [the JavaScript of the library](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/runtimelibrary_test.go), [an entry of `imports` and a `declare module`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-library-javascript/expect.json), [the package with a library of its own](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go), [JavaScript that TypeScript does not read](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-unread-javascript/expect.json), [only `references`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-only-references/expect.json), [the solver messages](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers.go), [the test with another z3](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver.test.mjs).

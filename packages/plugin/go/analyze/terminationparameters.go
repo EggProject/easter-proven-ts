@@ -1,0 +1,407 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// areTwoLists reports whether two parameters of a function never hold the same
+// list: every call shows it by itself (showsTwoLists), and all calls stand in the
+// program. Nothing checks at the entry of a function that two lists differ, so one
+// that other programs can call stays open.
+func (analyzer *Analyzer) areTwoLists(first, second *shimast.Symbol) bool {
+	function := functionOfParameter(first)
+
+	return function != nil && first != second && function == functionOfParameter(second) &&
+		!analyzer.isAssignedIn(second, function) && analyzer.everyCall(first, func(call *shimast.Node) bool {
+		return analyzer.showsTwoLists(argumentFor(call, first), argumentFor(call, second))
+	})
+}
+
+// getsOwnLists reports whether every call gives a parameter a list that the call
+// makes, or that only one variable of the caller holds.
+func (analyzer *Analyzer) getsOwnLists(parameter *shimast.Symbol) bool {
+	return functionOfParameter(parameter) != nil && analyzer.everyCall(parameter, func(call *shimast.Node) bool {
+		argument := argumentFor(call, parameter)
+
+		return argument != nil && (analyzer.makesValue(argument) || analyzer.namesOnlyHolder(argument))
+	})
+}
+
+// everyCall reports whether a condition holds for every call of the function of a
+// parameter, and whether the parameter keeps the value that the call gives.
+func (analyzer *Analyzer) everyCall(parameter *shimast.Symbol, shows func(call *shimast.Node) bool) bool {
+	function := functionOfParameter(parameter)
+
+	return !analyzer.isAssignedIn(parameter, function) && !mentionsArguments(function) &&
+		analyzer.runsOnlyByName(function, shows)
+}
+
+// argumentFor is what a call gives a parameter, or nil when it gives nothing.
+func argumentFor(call *shimast.Node, parameter *shimast.Symbol) *shimast.Node {
+	declaration := parameter.ValueDeclaration()
+
+	position := slices.Index(argumentParameters(declaration.Parent), declaration)
+	if position < settings.FirstArgument || position >= len(call.Arguments()) {
+		return nil
+	}
+
+	return call.Arguments()[position]
+}
+
+// showsTwoLists reports whether two arguments of a call are different lists: the
+// call makes one of them, or only one variable holds one, and the other argument
+// does not name this variable.
+func (analyzer *Analyzer) showsTwoLists(first, second *shimast.Node) bool {
+	return first != nil && second != nil &&
+		(analyzer.makesValue(first) || analyzer.makesValue(second) ||
+			analyzer.namesOnlyHolder(first) && !analyzer.names(second, first) ||
+			analyzer.namesOnlyHolder(second) && !analyzer.names(first, second))
+}
+
+// names reports whether an expression names the variable of another one.
+func (analyzer *Analyzer) names(expression, variable *shimast.Node) bool {
+	symbol := analyzer.variableOf(variable)
+	isVariable := func(part *shimast.Node) bool { return analyzer.variableOf(part) == symbol }
+
+	return isVariable(expression) || contains(expression, isVariable)
+}
+
+// namesOnlyHolder reports whether an argument is a variable that is the only holder of
+// the new list of its declaration: every use of it reads the list, calls a method of
+// the library on it, returns it, or lends it to a function that does no more. While
+// the list is lent, a parameter names it too, so the call has to stand where the
+// variable is declared and not in a function that can run meanwhile.
+func (analyzer *Analyzer) namesOnlyHolder(argument *shimast.Node) bool {
+	symbol := analyzer.variableOf(argument)
+	if symbol == nil || outerAssertion(argument) != nil || !analyzer.isNewValue(symbol) ||
+		isExportedVariable(symbol.ValueDeclaration()) || !analyzer.runsWith(argument, symbol.ValueDeclaration()) {
+		return false
+	}
+
+	lent := map[*shimast.Node]bool{}
+
+	return !slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
+		return !analyzer.keepsHolder(use, symbol.ValueDeclaration()) && !analyzer.lendsList(use, lent)
+	})
+}
+
+// lendsList reports whether a use of a list is an argument of a function of the
+// program whose parameter gives the list to nothing else, also not to its caller.
+func (analyzer *Analyzer) lendsList(use *shimast.Node, lent map[*shimast.Node]bool) bool {
+	use = withOuter(use)
+
+	call := use.Parent
+	if call.Kind != shimast.KindCallExpression || hidesArguments(call) || outerAssertion(use) != nil {
+		return false
+	}
+
+	function := analyzer.calledFunction(call, skipOuter(call.Expression()))
+	position := slices.Index(call.Arguments(), use)
+
+	if function == nil || position < settings.FirstArgument || !isPlainFunction(function) || mentionsArguments(function) ||
+		position >= len(argumentParameters(function)) {
+		return false
+	}
+
+	parameter := argumentParameters(function)[position]
+	if lent[parameter] {
+		return true
+	}
+
+	lent[parameter] = true
+
+	return parameter.Symbol() != nil && parameter.Name().Kind == shimast.KindIdentifier &&
+		parameter.AsParameterDeclaration().DotDotDotToken == nil &&
+		!slices.ContainsFunc(analyzer.usesOf(parameter.Symbol()), func(inner *shimast.Node) bool {
+			return withOuter(inner).Parent.Kind == shimast.KindReturnStatement ||
+				!analyzer.keepsHolder(inner, parameter) && !analyzer.lendsList(inner, lent)
+		})
+}
+
+// hidesArguments reports whether a spread hides which values the parameters of a call
+// get.
+func hidesArguments(call *shimast.Node) bool {
+	return slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
+		return argument.Kind == shimast.KindSpreadElement
+	})
+}
+
+// functionOfParameter is the function that gets the value of a variable from its
+// caller, or nil. A default value can be the value of another parameter.
+func functionOfParameter(symbol *shimast.Symbol) *shimast.Node {
+	declaration := symbol.ValueDeclaration()
+	if declaration == nil || declaration.Kind != shimast.KindParameter || declaration.Initializer() != nil ||
+		declaration.AsParameterDeclaration().DotDotDotToken != nil {
+		return nil
+	}
+
+	return declaration.Parent
+}
+
+// runsOnlyByName reports whether the program calls a function only directly by its
+// name, and whether a condition holds for each of these calls. Another way to run
+// it, such as call, apply, a callback or an interface with the same member, hides
+// the arguments.
+func (analyzer *Analyzer) runsOnlyByName(function *shimast.Node, shows func(call *shimast.Node) bool) bool {
+	declaration := declarationOfFunction(function)
+	if declaration == nil || isVisibleOutside(declaration) {
+		return false
+	}
+
+	name := declaration.Name()
+
+	return analyzer.everyNode(func(node *shimast.Node) bool {
+		return node == name || !isNamed(node, nameText(name)) || isCalledName(node, shows) ||
+			declaration.Kind == shimast.KindMethodDeclaration && declaresName(node) ||
+			declaration.Kind != shimast.KindMethodDeclaration && !analyzer.canStandFor(node, declaration)
+	})
+}
+
+// isVisibleOutside reports whether another program can call a function by its name:
+// it is exported, it is a method without a private name, or its file is no module, so
+// that its name is known everywhere. TypeScript lets another program call a method
+// with the modifier private as list["add"](1). A name in an export specifier or in
+// export = is a mention that is no call.
+func isVisibleOutside(declaration *shimast.Node) bool {
+	switch declaration.Kind {
+	case shimast.KindMethodDeclaration:
+		return declaration.Name().Kind != shimast.KindPrivateIdentifier
+	case shimast.KindVariableDeclaration:
+		return isExportedVariable(declaration) || isGlobalName(declaration)
+	default:
+		return declaration.ModifierFlags()&shimast.ModifierFlagsExport != noFlags || isGlobalName(declaration)
+	}
+}
+
+// isGlobalName reports whether a declaration stands at the top of a file that is no
+// module.
+func isGlobalName(declaration *shimast.Node) bool {
+	return functionAround(declaration) == nil && sourceFileOf(declaration).ExternalModuleIndicator == nil
+}
+
+// declaresName reports whether a name is that of another declaration, which takes
+// no value from the method of the same name. An interface or a class can stand for
+// the class of the method, so the calls of every method with this name count.
+func declaresName(name *shimast.Node) bool {
+	switch parent := name.Parent; parent.Kind {
+	case shimast.KindMethodDeclaration, shimast.KindMethodSignature, shimast.KindPropertyDeclaration,
+		shimast.KindPropertySignature, shimast.KindFunctionDeclaration, shimast.KindVariableDeclaration,
+		shimast.KindParameter, shimast.KindGetAccessor, shimast.KindSetAccessor:
+		return parent.Name() == name
+	default:
+		return false
+	}
+}
+
+// canStandFor reports whether a name stands for a declaration, or for something that is
+// not known.
+func (analyzer *Analyzer) canStandFor(name, declaration *shimast.Node) bool {
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+	if name.Parent.Kind == shimast.KindShorthandPropertyAssignment {
+		symbol = analyzer.checker.GetShorthandAssignmentValueSymbol(name.Parent)
+	}
+
+	if symbol == nil {
+		return true
+	}
+
+	found := analyzer.checker.SkipAlias(symbol).ValueDeclaration()
+
+	return found == nil || found == declaration
+}
+
+// everyNode reports whether a condition holds for every node of the program that is
+// no declaration, also of a file that the configuration excludes.
+func (analyzer *Analyzer) everyNode(accepts func(node *shimast.Node) bool) bool {
+	accepted := true
+
+	var visit func(node *shimast.Node) bool
+
+	visit = func(node *shimast.Node) bool {
+		if accepted = accepts(node); accepted {
+			node.ForEachChild(visit)
+		}
+
+		return !accepted
+	}
+
+	for _, file := range analyzer.program.SourceFiles() {
+		if accepted && !file.IsDeclarationFile {
+			file.AsNode().ForEachChild(visit)
+		}
+	}
+
+	return accepted
+}
+
+// ownMethod is the private method that a call such as this.add(value) runs, or nil.
+// No class can replace a private member of another one, and no code of the program
+// writes this one.
+func (analyzer *Analyzer) ownMethod(callee *shimast.Node) *shimast.Node {
+	if callee.Kind != shimast.KindPropertyAccessExpression ||
+		skipOuter(callee.Expression()).Kind != shimast.KindThisKeyword {
+		return nil
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(callee.Name())
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return nil
+	}
+
+	declaration := symbol.ValueDeclaration()
+	name := nameText(callee.Name())
+
+	if declaration.Kind != shimast.KindMethodDeclaration || !isPrivateMember(declaration) ||
+		!analyzer.everyNode(func(node *shimast.Node) bool {
+			return !isNamed(node, name) || !givesMember(node) || !analyzer.canStandFor(node, declaration)
+		}) {
+		return nil
+	}
+
+	return declaration
+}
+
+// isPrivateMember reports whether only the class of a member can name it.
+func isPrivateMember(member *shimast.Node) bool {
+	return member.ModifierFlags()&shimast.ModifierFlagsPrivate != noFlags ||
+		member.Name().Kind == shimast.KindPrivateIdentifier
+}
+
+// givesMember reports whether a name can be that of a member that gets another
+// value: it stands behind a point or in brackets where a value is written.
+func givesMember(name *shimast.Node) bool {
+	access := name.Parent
+
+	switch access.Kind {
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		return access.Expression() != name && isWriteTarget(access)
+	default:
+		return name.Kind == shimast.KindStringLiteral || name.Kind == shimast.KindNoSubstitutionTemplateLiteral
+	}
+}
+
+// declarationOfFunction is what gives a function its name: a function declaration,
+// a method of a class, or the constant that holds a function expression.
+func declarationOfFunction(function *shimast.Node) *shimast.Node {
+	switch function.Kind {
+	case shimast.KindFunctionDeclaration:
+		if function.Name() != nil {
+			return function
+		}
+	case shimast.KindMethodDeclaration:
+		if isClass(function.Parent) && function.Name().Kind != shimast.KindComputedPropertyName {
+			return function
+		}
+	case shimast.KindArrowFunction, shimast.KindFunctionExpression:
+		parent := withOuter(function).Parent
+		if parent.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(parent) &&
+			parent.Name().Kind == shimast.KindIdentifier {
+			return parent
+		}
+	default:
+	}
+
+	return nil
+}
+
+// isNamed reports whether a node is a name, or a text that can be one.
+func isNamed(node *shimast.Node, name string) bool {
+	switch node.Kind {
+	case shimast.KindIdentifier, shimast.KindPrivateIdentifier, shimast.KindStringLiteral,
+		shimast.KindNoSubstitutionTemplateLiteral:
+		return nameText(node) == name
+	default:
+		return false
+	}
+}
+
+// isCalledName reports whether a name is that of the function that a call runs whose
+// arguments are visible and pass a condition.
+func isCalledName(name *shimast.Node, shows func(call *shimast.Node) bool) bool {
+	if parent := name.Parent; parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == name {
+		name = parent
+	}
+
+	callee := withOuter(name)
+	call := callee.Parent
+
+	return call.Kind == shimast.KindCallExpression && call.Expression() == callee && !hidesArguments(call) && shows(call)
+}
+
+// ownListField is the field that an expression such as this.items reads, when the
+// list of the field is made with the object and nothing else ever holds it, or nil.
+func (analyzer *Analyzer) ownListField(expression *shimast.Node) *shimast.Symbol {
+	expression = skipOuter(expression)
+	if expression.Kind != shimast.KindPropertyAccessExpression ||
+		skipOuter(expression.Expression()).Kind != shimast.KindThisKeyword {
+		return nil
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(expression.Name())
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return nil
+	}
+
+	declaration := symbol.ValueDeclaration()
+	if declaration.Kind != shimast.KindPropertyDeclaration || !isPrivateMember(declaration) ||
+		declaration.Initializer() == nil || !analyzer.makesValue(declaration.Initializer()) ||
+		!analyzer.keepsField(declaration) {
+		return nil
+	}
+
+	return symbol
+}
+
+// keepsField reports whether every use of the name of a private field reads this
+// field of this, or calls a method of the library on it that does not give the list
+// away. A use under the same name that is something else counts as one that does.
+func (analyzer *Analyzer) keepsField(declaration *shimast.Node) bool {
+	name := declaration.Name()
+
+	return analyzer.everyNode(func(node *shimast.Node) bool {
+		return node == name || !isNamed(node, nameText(name)) || analyzer.keepsListOf(node, declaration)
+	})
+}
+
+// keepsListOf reports whether a name is that of something else than the field, or a
+// use of the field that gives its list to nothing else.
+func (analyzer *Analyzer) keepsListOf(name, declaration *shimast.Node) bool {
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return false
+	}
+
+	access := name.Parent
+	if access.Kind != shimast.KindPropertyAccessExpression || access.Name() != name {
+		// A pattern reads the field under a name of its own.
+		return symbol.ValueDeclaration() != declaration && access.Kind != shimast.KindBindingElement &&
+			(access.Parent == nil || access.Parent.Kind != shimast.KindObjectLiteralExpression ||
+				!isAssignmentTarget(access.Parent))
+	}
+
+	if symbol.ValueDeclaration() != declaration {
+		return true
+	}
+
+	use := withOuter(access)
+
+	switch parent := use.Parent; parent.Kind {
+	case shimast.KindSpreadElement:
+		return true
+	case shimast.KindForOfStatement:
+		return parent.Expression() == use
+	case shimast.KindElementAccessExpression:
+		return parent.Expression() == use && callOf(parent) == nil
+	case shimast.KindPropertyAccessExpression:
+		call := callOf(parent)
+
+		return call == nil || call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&
+			!analyzer.givesReceiver(call, parent.Name().Text())
+	default:
+		return false
+	}
+}

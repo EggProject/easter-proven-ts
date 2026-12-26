@@ -28,6 +28,7 @@ const (
 	pathsOption    = "paths"
 	endOfImport    = "\";\n"
 	unprovenPrice  = "Contract not proven for return value of price"
+	callOfLowest   = "lowest()"
 	hiddenErrors   = "// @ts-nocheck\n"
 	anyModule      = "export const one: number = 1;\n"
 	emptyModule    = "export {};\n"
@@ -74,20 +75,22 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 	}{
 		"a real folder by its path": {
 			folder: realFolder, links: nil, options: nil,
-			specifier: pathOfShop, exclude: nil, want: []string{notProvenImport(pathOfShop)},
+			specifier: pathOfShop, exclude: nil, want: []string{notProvenImport(pathOfShop), notProvenEnd(callOfLowest)},
 		},
 		// Nothing tells such a folder from an installed package.
 		"a real folder by its name": {
 			folder: realFolder, links: nil, options: nil,
-			specifier: shopPackage, exclude: nil, want: nil,
+			specifier: shopPackage, exclude: nil, want: []string{notProvenEnd(callOfLowest)},
 		},
 		"a linked folder": {
 			folder: shopPackage, links: linked, options: nil,
-			specifier: shopPackage, exclude: nil, want: []string{notProvenImport(shopPackage)},
+			specifier: shopPackage, exclude: nil,
+			want: []string{notProvenImport(shopPackage), notProvenEnd(callOfLowest)},
 		},
 		"a linked folder with preserveSymlinks": {
 			folder: shopPackage, links: linked, options: map[string]any{preserveLinksOption: true},
-			specifier: shopPackage, exclude: nil, want: []string{notProvenImport(shopPackage)},
+			specifier: shopPackage, exclude: nil,
+			want: []string{notProvenImport(shopPackage), notProvenEnd(callOfLowest)},
 		},
 		"a linked folder that is excluded": {
 			folder: shopPackage, links: map[string]string{"node_modules/@market/shop": shopPackage}, options: nil,
@@ -817,9 +820,13 @@ func TestImportsThatStayAtRunTime(test *testing.T) {
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(
-				test, analyzeTypesImport(test, one.file, one.text, one.options), notProvenImport("./types"),
-			)
+
+			want := []string{notProvenImport("./types")}
+			if strings.Contains(one.text, callOfLowest) {
+				want = append(want, notProvenEnd(callOfLowest))
+			}
+
+			expectMessages(test, analyzeTypesImport(test, one.file, one.text, one.options), want...)
 		})
 	}
 }
@@ -877,7 +884,7 @@ func TestInstalledPackageWithItsOwnLibrary(test *testing.T) {
 	}
 
 	expectMessages(test, analyzeProject(test, project),
-		"or name the installed package that brings its own copy in \"exclude\"")
+		"or name the installed package that brings its own copy in \"exclude\"", notProvenEnd(callOfLowest))
 
 	project.exclude = []string{shopPackage}
 	expectMessages(test, analyzeProject(test, project))

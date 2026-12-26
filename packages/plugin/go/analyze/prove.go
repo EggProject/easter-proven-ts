@@ -93,10 +93,26 @@ type prover struct {
 	// exposingUnanalysed is set while values are exposed to code the prover
 	// does not analyse.
 	exposingUnanalysed bool
+	// scope is the code that is proven.
+	scope []*shimast.Node
+	// judged are the loops of the scope whose end is decided.
+	judged map[*shimast.Node]bool
+	// iterated are the values whose elements the loops take.
+	iterated map[*shimast.Node]value
+	// rounds are the rounds that are being run, the innermost at the end.
+	rounds []*loopRound
+	// reads are the values of the fields, elements and calls read so far.
+	reads []readValue
+	// inputs is the number of constants of the parameters.
+	inputs int
+	// unjudged says that the loops that run now are judged by another run.
+	unjudged bool
 	// resolves marks a function whose declared return type is Promise<Type>:
 	// returnShape is Type, and a returned expression is proven by the value
 	// it resolves to.
 	resolves bool
+	// code is the function that is executed, or the class for its constructor.
+	code *shimast.Node
 }
 
 // newProver makes the prover of the code in scope, whose nodes can be nil.
@@ -143,8 +159,12 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		exposingUnanalysed: false,
 
 		unrolledPosition: notUnrolling,
+
+		scope: scope, judged: map[*shimast.Node]bool{}, iterated: map[*shimast.Node]value{},
+		rounds: nil, reads: nil, inputs: noVariables, unjudged: false,
+		code: nil,
 	}
-	prover.expressions = prover.expressionEvaluators()
+	prover.expressions = prover.recordingReads(prover.expressionEvaluators())
 	prover.statements = prover.statementExecutors()
 
 	return prover
@@ -235,6 +255,9 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 		prover.bindParameter(parameter)
 	}
 
+	prover.inputs = len(prover.declarations)
+	prover.startCode(function)
+
 	body := function.Body()
 	if body.Kind != shimast.KindBlock {
 		prover.returnValue(body)
@@ -248,6 +271,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 		prover.obligateBorrowedAtExit(end)
 	}
 
+	prover.judgeSkippedLoops()
 	analyzer.finish(prover)
 }
 
@@ -261,6 +285,7 @@ func (analyzer *Analyzer) proveStatements(
 ) {
 	prover := analyzer.newProver(file, name, scope)
 	prover.executeStatements(statements)
+	prover.judgeSkippedLoops()
 	analyzer.finish(prover)
 }
 
@@ -280,6 +305,7 @@ func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *s
 		})
 	}
 
+	prover.judgeSkippedLoops()
 	analyzer.finish(prover)
 }
 

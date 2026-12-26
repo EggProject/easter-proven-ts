@@ -23,6 +23,15 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 34,
+        "contains": [
+          "Contract not proven for end of the for loop in movedInALoop",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/main.ts",
         "line": 35,

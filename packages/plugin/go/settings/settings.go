@@ -18,6 +18,9 @@ const (
 	// LibraryPackage is the package of the library: only a contract declared
 	// in it is accepted.
 	LibraryPackage = NpmScope + "/types"
+	// RunForever is the function of the library for work that is endless on
+	// purpose: every message about a loop that is not proven to end names it.
+	RunForever = "runForever"
 	// PluginVersion is the version that "plugin version" prints. It is a
 	// placeholder, the same as in every package.json in packages/: no file
 	// states the version of a release after 0.2.3, its tag and its GitHub
@@ -28,10 +31,17 @@ const (
 // The SHA-256 digests of the files of the library. The plugin knows the library
 // by its content, because a project can write a file with any name and any
 // package.json beside it. A change of packages/types changes them too;
-// TestLibraryDigests in package analyze prints the new ones.
+// TestLibraryDigests in package analyze prints the new ones. LibraryIndexDigest is
+// that of index.d.ts and of index.d.mts, LibraryScriptDigest that of index.js,
+// LibraryModuleDigest that of index.mjs, and LibraryManifestDigest that of what
+// package.json says without the version, because it names the file that an import
+// loads.
 const (
-	LibraryIndexDigest    = "bc8cf09f315c161f4c6fa88280c92603dd0aba50787426afa47e44f297fd8833"
+	LibraryIndexDigest    = "6894ac1a12993ad8b6ebc136ce91dced6316baa060e8026df9915b1ac010a212"
 	LibraryInternalDigest = "0cd8e7fdb1c1412bc27647410d046fcdd824abc1397d216bdc8a4cd47c537e21"
+	LibraryScriptDigest   = "9cbf95a4956813d24a934c59d7ec630a3d0f0193b52aa677f865341496a948bf"
+	LibraryModuleDigest   = "05c297f487f6a3c865a7427a0ea3e1349c0134cf6ef2f226589fcce0b6968d11"
+	LibraryManifestDigest = "38c44b72743481e7df914e86c7b787c481ca703ae6f40367b54c7af8d190324d"
 )
 
 // The limits of the proofs. They are deterministic: none of them depends on
@@ -50,12 +60,28 @@ const (
 	// the queries of tests/fixtures z3 5.5.0 decides, the largest needs 278
 	// (docs/performance.md).
 	MemoryLimit = 512
+	// SizeChangeLimit is how many compositions of size changes the proof that a
+	// recursion ends keeps: a part of the call graph that needs more is undecided.
+	SizeChangeLimit = 2000
+	// RepeatedChainLimit is how many functions a chain of calls can have in which
+	// the plugin searches for arguments that repeat for ever.
+	RepeatedChainLimit = 4
 	// MaximumUnrolledIterations is how many iterations bounded unrolling
 	// follows a loop for a counterexample. The fixtures with loops and folds
 	// need two: with one, three of their disproofs are lost, and three to six
 	// find no more than two. Each further iteration adds a query for every
 	// obligation that no iteration breaks.
 	MaximumUnrolledIterations = 3
+	// MaximumPairedMeasures is the number of measures of a loop up to which pairs
+	// of them are tried: each number that a loop changes gives two, and every
+	// further one adds a query for each other one.
+	MaximumPairedMeasures = 8
+	// ExecutionStepLimit is how many steps an execution of code takes before its
+	// end counts as not proven: each expression, each statement and every 16 bytes
+	// of a compared state are one.
+	ExecutionStepLimit = 100_000
+	// ExecutionDepthLimit is how many calls an execution nests.
+	ExecutionDepthLimit = 200
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.

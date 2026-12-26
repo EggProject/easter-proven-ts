@@ -1,17 +1,19 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readonly-view-changed.ts",
+        "line": 17
+      }
+    ]
   },
   "build": {
     "exit": 0
   },
   "runtime": [
-    {
-      "module": "code-from-text.js",
-      "expression": "module.storedAfterText(5)",
-      "returns": -1
-    },
     {
       "module": "module-variable-write.js",
       "expression": "(module.subtract(1), module.current())",

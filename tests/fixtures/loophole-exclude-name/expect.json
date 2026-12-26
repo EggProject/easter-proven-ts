@@ -14,6 +14,15 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for scale(value) in guarded",
+          "no analysis of the package shows that scale ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
         "line": 11,
         "contains": [
           "depends on values the prover does not analyse: scale(value) (its declared type has no contract)",
@@ -21,10 +30,28 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for scale(value) in unguarded",
+          "no analysis of the package shows that scale ends"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/main.ts",
         "line": 17,
         "contains": ["keep(item) is returned: item is a parameter without Owned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for keep(item) in kept",
+          "no analysis of the package shows that keep ends"
+        ]
       }
     ]
   }

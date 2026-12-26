@@ -74,6 +74,8 @@ export function reassigned(): number {
 		"[CP401] item is used after it was moved into parameter item of consume at src/main.ts:13",
 		"[CP401] item is used after it was moved into parameter item of consume at src/main.ts:17 "+
 			"in an earlier iteration of the loop",
+		// The parameter count can be Infinity.
+		"[CP200] Contract not proven for end of the for loop in inLoop",
 	)
 }
 
@@ -349,6 +351,8 @@ func TestLaterFunctionHoldsWhatItCaptures(test *testing.T) {
 			"which can run after capturedTwice returns",
 		"[CP403] cart is used after it was captured by the function at src/main.ts:38, "+
 			"which can run after inALoop returns, in an earlier iteration of the loop",
+		// The parameter count can be Infinity.
+		"[CP200] Contract not proven for end of the for loop in inALoop",
 		"[CP402] cart cannot be moved into the function at src/main.ts:42, which can run after borrowed returns: "+
 			"cart is a parameter without Owned",
 		"[CP403] cart is used after it was captured by the function at src/main.ts:57, "+

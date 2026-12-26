@@ -93,6 +93,8 @@ type loop struct {
 	obligations    span
 	// changes says that an iteration can change an object or an array.
 	changes bool
+	// reads are the positions of what a round reads.
+	reads span
 }
 
 // loopSpecification describes a loop to runLoop.
@@ -132,6 +134,7 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 
 	prover.loops = append(prover.loops, current)
 	prover.inferInvariant(current)
+	prover.judgeLoop(current, specification)
 	prover.unroll(current, specification)
 	prover.leaveLoop(current, exit)
 }
@@ -171,6 +174,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		bodyHypotheses:   settings.EmptyLength,
 		observeStart:     len(prover.observe),
 		obligations:      span{start: settings.EmptyLength, end: settings.EmptyLength},
+		reads:            span{start: len(prover.reads), end: len(prover.reads)},
 	}
 
 	current.changes = prover.analyzer.changesInLoop(specification.node)
@@ -229,6 +233,7 @@ func (prover *prover) runMainIteration(current *loop, specification *loopSpecifi
 	current.obligations.end = len(prover.obligations)
 	current.bodyEnd = len(prover.declarations)
 	current.bodyHypotheses = len(prover.hypotheses)
+	current.reads.end = len(prover.reads)
 
 	if specification.guard != nil && !specification.guardAfterBody {
 		current.guard, current.guardText = &guard, nodeText(prover.file, specification.guard)

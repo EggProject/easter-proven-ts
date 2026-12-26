@@ -31,6 +31,18 @@
         "file": "src/import-source.ts",
         "line": 5,
         "contains": ["Contract not proven for return value of known"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/top-level-await.ts",
+        "line": 6
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/top-level-await.ts",
+        "line": 7
       }
     ]
   }

@@ -1,4 +1,4 @@
-import { Children } from "#react";
+import { version } from "#react";
 export function stored(): number {
-  return Children.count(["tea"]);
+  return version.length;
 }
