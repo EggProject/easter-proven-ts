@@ -27,8 +27,13 @@ func isStandardLibraryFile(file *shimast.SourceFile) bool {
 	return file != nil && file.IsDeclarationFile && strings.HasPrefix(string(file.FileName()), bundledPrefix)
 }
 
-// moduleDeclarations ends the name of the declarations of an ES module.
-const moduleDeclarations = ".d.mts"
+const (
+	// moduleDeclarations ends the name of the declarations of an ES module.
+	moduleDeclarations = ".d.mts"
+	// internalDeclarations is the file from which the other declarations of the library
+	// take what makes a condition.
+	internalDeclarations = "internal.d.ts"
+)
 
 // libraryDigests are the digests of the declarations of the library by their names.
 // Those of the ES module and of the CommonJS module have the same text.
@@ -36,7 +41,7 @@ func libraryDigests() map[string]string {
 	return map[string]string{
 		"index.d.ts":                   settings.LibraryIndexDigest,
 		indexName + moduleDeclarations: settings.LibraryIndexDigest,
-		"internal.d.ts":                settings.LibraryInternalDigest,
+		internalDeclarations:           settings.LibraryInternalDigest,
 	}
 }
 
