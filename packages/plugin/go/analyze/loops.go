@@ -184,7 +184,7 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 		exit    loopExit
 	)
 
-	prover.runRepeated(func() {
+	prover.runRepeated(specification.node, func() {
 		prover.readByIndex = false
 		current = prover.startLoop(specification)
 		exit = prover.runMainIteration(current, specification)
@@ -206,13 +206,14 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 	prover.leaveLoop(current, specification, exit)
 }
 
-// runRepeated runs code of a loop. When it gave an object from before the loop to
+// runRepeated runs the code of a loop. When it gave an object from before the loop to
 // a name of a weaker type, it runs again from the same state, until no other
 // object is given away, and what the run before recorded is dropped: a later
-// iteration sees the object as the one before left it. For an object that went
-// into code the prover does not analyse, the ownership rules report the use in
-// the next iteration.
-func (prover *prover) runRepeated(run func()) {
+// iteration sees the object as the one before left it. In a loop that changes no
+// object, the weaker name breaks nothing. For an object that went into code the
+// prover does not analyse, the ownership rules report the use in the next
+// iteration.
+func (prover *prover) runRepeated(code *shimast.Node, run func()) {
 	before, path := prover.state, prover.path
 	loops, obligations := len(prover.loops), len(prover.obligations)
 	observe, text := len(prover.observe), len(prover.hypothesisText)
@@ -222,7 +223,7 @@ func (prover *prover) runRepeated(run func()) {
 
 		run()
 
-		if !exposesOneOf(before, prover.exposures[exposed:]) {
+		if !exposesOneOf(before, prover.exposures[exposed:]) || !prover.analyzer.canChange(code) {
 			return
 		}
 

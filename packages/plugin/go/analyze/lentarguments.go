@@ -325,8 +325,13 @@ func (walker *ownershipWalker) lentPair(together, calleeName string, first, seco
 	}
 
 	how := parameterOf(changing.parameter, calleeName) + " can change them"
-	if changing.callback {
-		how = "the function passed as " + parameterOf(changing.parameter, calleeName) + " can change them"
+
+	switch {
+	case changing.callback:
+		how = "the function passed as " + how
+	case changing.readonly && !changing.promised:
+		how += ": readonly in a function type does not bind the function behind it"
+	default:
 	}
 
 	walker.report(second.node, diagnostic.SecondHolder,
@@ -564,6 +569,9 @@ func (walker *ownershipWalker) lentReceiver(
 
 	lent.node = callee.Expression()
 	lent.holders = unionOfHolders(walker.holdersOf(lent.node), walker.declarationHolders(lent.node))
+
+	lent.readonly = !walker.analyzer.isMisled(lent.node) &&
+		walker.analyzer.readonlyThroughout(walker.analyzer.checker.GetTypeAtLocation(lent.node))
 
 	if parameter != nil {
 		lent.declared = walker.analyzer.shapeOf(parameter.Type())

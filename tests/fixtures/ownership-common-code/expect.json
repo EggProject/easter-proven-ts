@@ -75,6 +75,48 @@
         "file": "src/results-of-unseen-functions.ts",
         "line": 47,
         "contains": ["Contract violated: return value of resultRead can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 51,
+        "contains": [
+          "counting and counting are passed to Promise.all together, and parameter this of counting.next can change them"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 83,
+        "contains": [
+          "view and view are passed to Promise.all together, and parameter this of view.lower can change them"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 93,
+        "contains": [
+          "names and names are passed to use together, and parameter first of use can change them: readonly in a function type does not bind the function behind it"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 45,
+        "contains": ["Contract not proven for value assigned to last in lastPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50,
+        "contains": ["Contract not proven for parameter item.price of lastPrice when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50,
+        "contains": ["Contract not proven for return value of lastPrice"]
       }
     ]
   }

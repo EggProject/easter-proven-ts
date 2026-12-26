@@ -255,7 +255,7 @@ func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string)
 	prover.havoc(statement, why)
 
 	if isLoop(statement) {
-		prover.runRepeated(func() { prover.executeParts(statement, why) })
+		prover.runRepeated(statement, func() { prover.executeParts(statement, why) })
 	} else {
 		prover.executeParts(statement, why)
 	}

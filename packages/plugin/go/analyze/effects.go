@@ -770,7 +770,7 @@ func anyEffects() *functionEffects {
 		disturbed: anyDisturbance(), byLibrary: anyDisturbance(), unknown: true, callsBack: true,
 		surrounding: noEffect(),
 	}
-	effects.receiver.changed, effects.receiver.written = true, true
+	effects.receiver.changed = true
 
 	return effects
 }
