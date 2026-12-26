@@ -1,0 +1,8 @@
+{
+  "name": "@easter-proven-ts/fixture-loops-wrong",
+  "private": true,
+  "scripts": {
+    "check:renaming": "node ../../../scripts/run-task.mjs node --test ../../renaming.test.mjs",
+    "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
+  }
+}

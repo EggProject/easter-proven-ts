@@ -1,0 +1,545 @@
+{
+  "$schema": "./node_modules/turbo/schema.json",
+  "cacheDir": ".turbo/cache",
+  "cacheMaxAge": "7d",
+  "cacheMaxSize": "2GB",
+  "futureFlags": {
+    "affectedUsingTaskInputs": true
+  },
+  "globalDependencies": [
+    "**/.gitattributes",
+    "!.cache/**",
+    ".npmrc",
+    ".github/actions/**",
+    ".github/workflows/ci.yml",
+    "turbo-cache-key.json",
+    "scripts/cache-key.mjs",
+    "scripts/cache-server.mjs",
+    "scripts/child-process.mjs",
+    "scripts/comparison.mjs",
+    "scripts/current-packages.mjs",
+    "scripts/go-environment.mjs",
+    "scripts/golangci-lint.mjs",
+    "scripts/repository-files.mjs",
+    "scripts/run-task.mjs",
+    "scripts/settings.mjs",
+    "scripts/setup.sh",
+    "scripts/statement.mjs",
+    "scripts/surroundings.mjs",
+    "scripts/system-calls.mjs",
+    "scripts/test.mjs",
+    "scripts/trace.mjs",
+    "scripts/trace-exceptions.mjs",
+    "{go.mod,go.sum,default.pgo}",
+    "packages/{go.mod,go.sum,default.pgo}",
+    "packages/plugin/{go.mod,go.sum,default.pgo}",
+    "packages/plugin/go/**/{go.mod,go.sum,default.pgo}",
+    "packages/z3-*/package.json",
+    "vendor/**",
+    "{scripts,tests,tests/fixtures}/package.json",
+    "pnpm-workspace.yaml",
+    "{packages,tests,tests/fixtures}/pnpm-workspace.yaml"
+  ],
+  "globalPassThroughEnv": [
+    "GOCACHE",
+    "GOMODCACHE",
+    "GONOPROXY",
+    "GONOSUMDB",
+    "GOPATH",
+    "GOPRIVATE",
+    "GOPROXY",
+    "GOSUMDB",
+    "HTTPS_PROXY",
+    "NODE_USE_ENV_PROXY",
+    "NO_PROXY",
+    "NPM_CONFIG_REGISTRY",
+    "SSL_CERT_FILE",
+    "https_proxy",
+    "no_proxy",
+    "npm_config_https_proxy",
+    "npm_config_noproxy",
+    "npm_config_registry"
+  ],
+  "remoteCache": {
+    "signature": true,
+    "timeout": 240,
+    "uploadTimeout": 240
+  },
+  "tasks": {
+    "check:fixtures": {
+      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ttsc-diagnostics.mjs",
+        "$TURBO_ROOT$/tests/fixtures.test.mjs",
+        "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ],
+      "outputLogs": "new-only"
+    },
+    "check:renaming": {
+      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "inputs": [
+        "src/main.ts",
+        "tsconfig.json",
+        "$TURBO_ROOT$/tests/renaming-cases.mjs",
+        "$TURBO_ROOT$/tests/renaming.test.mjs",
+        "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+
+        "$TURBO_ROOT$/scripts/build-plugin.mjs",
+        "$TURBO_ROOT$/tests/fixtures/steel-thread-fixed/{package.json,pnpm-workspace.yaml,tsconfig.json}"
+      ],
+      "outputs": ["$TURBO_ROOT$/.cache/ttsc/plugins/**"],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#build:z3": {
+      "cache": false,
+      "inputs": [
+        "go/solvers/binaries.json",
+        "$TURBO_ROOT$/scripts/build-solver-packages.mjs",
+        "$TURBO_ROOT$/scripts/zip.mjs"
+      ],
+      "outputs": ["$TURBO_ROOT$/packages/z3-*/bin/**"],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#build:z3-packages": {
+      "cache": false,
+      "dependsOn": ["build:z3"],
+      "inputs": [
+        "go/solvers/binaries.json",
+        "$TURBO_ROOT$/scripts/build-solver-packages.mjs",
+        "$TURBO_ROOT$/scripts/zip.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#check:lint-go": {
+      "inputs": [
+        "go/**",
+        "$TURBO_ROOT$/.golangci.yml",
+        "$TURBO_ROOT$/scripts/lint-go.mjs",
+        "$TURBO_ROOT$/mise.lock",
+        "$TURBO_ROOT$/mise.toml"
+      ],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#check:vet": {
+      "inputs": ["go/**"],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#check:go:analyze": {
+      "dependsOn": ["build:z3"],
+      "inputs": [
+        "go/analyze/*.go",
+        "go/configuration/*.go",
+        "go/diagnostic/*.go",
+        "go/internal/testenvironment/*.go",
+        "go/predicate/*.go",
+        "go/settings/*.go",
+        "go/smt/*.go",
+        "go/solvers/*.go",
+        "!go/configuration/*_test.go",
+        "!go/diagnostic/*_test.go",
+        "!go/internal/testenvironment/*_test.go",
+        "!go/predicate/*_test.go",
+        "!go/settings/*_test.go",
+        "!go/smt/*_test.go",
+        "!go/solvers/*_test.go",
+        "go/solvers/binaries.json",
+        "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/types/package.json",
+        "$TURBO_ROOT$/tests/go-virtual-project/**",
+        "$TURBO_ROOT$/tests/package.json"
+      ],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#check:go:configuration": {
+      "inputs": ["go/configuration/*.go", "go/settings/*.go", "!go/settings/*_test.go"],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#check:go:diagnostic": {
+      "inputs": [
+        "go/configuration/*.go",
+        "go/diagnostic/*.go",
+        "go/internal/testenvironment/*.go",
+        "go/settings/*.go",
+        "go/solvers/*.go",
+        "!go/configuration/*_test.go",
+        "!go/internal/testenvironment/*_test.go",
+        "!go/settings/*_test.go",
+        "!go/solvers/*_test.go",
+        "go/solvers/binaries.json",
+        "$TURBO_ROOT$/README.md"
+      ],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#check:go:predicate": {
+      "inputs": [
+        "go/internal/testenvironment/*.go",
+        "go/predicate/*.go",
+        "go/settings/*.go",
+        "go/solvers/*.go",
+        "!go/internal/testenvironment/*_test.go",
+        "!go/settings/*_test.go",
+        "!go/solvers/*_test.go",
+        "go/solvers/binaries.json",
+        "$TURBO_ROOT$/packages/types/index.d.ts"
+      ],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#check:go:smt": {
+      "dependsOn": ["build:z3"],
+      "inputs": [
+        "go/internal/testenvironment/*.go",
+        "go/predicate/*.go",
+        "go/settings/*.go",
+        "go/smt/*.go",
+        "go/solvers/*.go",
+        "!go/internal/testenvironment/*_test.go",
+        "!go/predicate/*_test.go",
+        "!go/settings/*_test.go",
+        "!go/solvers/*_test.go",
+        "go/solvers/binaries.json"
+      ],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#check:go:solvers": {
+      "dependsOn": ["build:z3"],
+      "inputs": [
+        "go/internal/testenvironment/*.go",
+        "go/settings/*.go",
+        "go/solvers/*.go",
+        "!go/internal/testenvironment/*_test.go",
+        "!go/settings/*_test.go",
+        "go/solvers/binaries.json"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:format": {
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputLogs": "new-only"
+    },
+    "//#check:lint-typescript": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!.claude/**",
+        "!.idea/**",
+        "!docs/**",
+        "!tests/fixtures/**",
+        "!**/*.md",
+        "!packages/plugin/go/**",
+        ".oxlintrc.json"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:audit": {
+      "inputs": [
+        ".github/workflows/audit.yml",
+        ".github/workflows/daily-audit.yml",
+        "{examples,packages,scripts,tests/fixtures}/*/{.npmrc,npm-shrinkwrap.json,package-lock.json,package.json}",
+        "package-lock.json",
+        "scripts/audit.mjs",
+        "scripts/entries.mjs",
+        "scripts/git-objects.mjs",
+        "scripts/installed-packages.mjs",
+        "scripts/lock-files.mjs",
+        "scripts/npm-parts.mjs",
+        "scripts/npm-program.mjs",
+        "scripts/own-packages.mjs",
+        "scripts/sources.mjs",
+        "scripts/tracked-files.mjs",
+        "tests/audit*.mjs",
+        "tests/entries.test.mjs",
+        "tests/fake-npm.mjs",
+        "tests/fake-server.mjs",
+        "tests/installed-packages.test.mjs",
+        "tests/lock-files.test.mjs",
+        "tests/own-packages.test.mjs",
+        "tests/peer-dependencies.test.mjs",
+        "tests/setup-fakes.mjs",
+        "tests/sources.test.mjs",
+        "tests/tracked-files.test.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:container": {
+      "inputs": [
+        "scripts/**",
+        "tests/container.test.mjs",
+        "tests/setup-fakes.mjs",
+        "tests/setup.test.mjs",
+        "!scripts/release/node_modules/**"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:coverage": {
+      "inputs": [
+        "docs/coverage-elements/**",
+        "docs/coverage.md",
+        "docs/coverage/**",
+        "tests/coverage-probes.mjs",
+        "tests/coverage.test.mjs",
+        "tests/elements.test.mjs",
+        "tests/fixtures/{coverage,known-hole}-*/expect.json",
+        "tests/fixtures/{coverage,known-hole}-*/src/**"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:evidence": {
+      "inputs": [
+        ".github/workflows/title.yml",
+        "scripts/evidence-check.mjs",
+        "scripts/evidence-text.mjs",
+        "tests/evidence-*.mjs",
+        "tests/fake-github.mjs",
+        "tests/fake-server.mjs",
+        "tests/home-folder-repository.mjs",
+        "tests/home-folder-workflows.mjs",
+        "tests/release-history.mjs",
+        "tests/setup-fakes.mjs",
+        "scripts/git-objects.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:home-folder": {
+      "inputs": [
+        ".github/workflows/{ci,main,reviews,text,title}.yml",
+        "lefthook.yml",
+        "scripts/evidence-check.mjs",
+        "scripts/evidence-text.mjs",
+        "scripts/home-folder-check.mjs",
+        "tests/fake-github.mjs",
+        "tests/fake-server.mjs",
+        "tests/home-folder-*.mjs",
+        "tests/release-history.mjs",
+        "tests/setup-fakes.mjs",
+        "scripts/git-objects.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:linters": {
+      "inputs": [
+        ".golangci.yml",
+        ".oxlintrc.json",
+        "tests/linters.test.mjs",
+        "tests/setup-fakes.mjs",
+        ".eslintignore",
+        "oxlint-suppressions.json",
+        "mise.lock",
+        "mise.toml"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:release": {
+      "inputs": [
+        ".config/**",
+        ".github/workflows/{release,title}.yml",
+        ".releaserc.json",
+        "scripts/publish-missing-release.mjs",
+        "scripts/release/**",
+        "tests/fake-github.mjs",
+        "tests/fake-server.mjs",
+        "tests/release-history.mjs",
+        "tests/release-runs.test.mjs",
+        "tests/setup-fakes.mjs",
+        "!scripts/release/node_modules/**",
+        "package.yaml"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:repository": {
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:documentation": {
+      "inputs": [
+        ".gitignore",
+        ".oxlintrc.json",
+        "LICENSE",
+        "packages/{plugin,types}/**",
+        "!packages/{plugin,types}/LICENSE",
+        "tests/scripts.test.mjs",
+        "tests/setup-fakes.mjs",
+        ".npmrc",
+        "!packages/{plugin,types}/.turbo/**"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:solver-packages": {
+      "dependsOn": ["@easter-proven-ts/plugin#build:z3-packages"],
+      "inputs": [
+        "package.json",
+        "packages/plugin/go/solvers/binaries.json",
+        "packages/plugin/package.json",
+        "packages/z3-*/*",
+        "scripts/build-solver-packages.mjs",
+        "scripts/zip.mjs",
+        "tests/solver-download.test.mjs",
+        "tests/solver-packages.test.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:tasks": {
+      "inputs": [
+        "scripts/**",
+        "!scripts/release/node_modules/**",
+        "tests/cache-server.test.mjs",
+        "tests/current-packages.test.mjs",
+        "tests/run-task.test.mjs",
+        "tests/runner.test.mjs",
+        "tests/setup-fakes.mjs",
+        "tests/surroundings.test.mjs",
+        "tests/trace.test.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:skill-engineering-principles": {
+      "inputs": [".agents/skills/engineering-principles/**"],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:skill-github-issue-flow": {
+      "inputs": [".agents/skills/github-issue-flow/scripts/**"],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:skill-github-issues-api": {
+      "inputs": [".agents/skills/github-issues-api/scripts/**"],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:skill-clean": {
+      "env": ["HAS_ZSH", "RUNS_AS_ROOT"],
+      "inputs": [".agents/skills/clean/scripts/**"],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:skill-prover": {
+      "inputs": [
+        ".agents/skills/prover/scripts/**",
+        "packages/plugin/go/**",
+        "!packages/plugin/go/**/*_test.go",
+        "scripts/container.mjs",
+        "scripts/ttsc-diagnostics.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:skill-skill-authoring": {
+      "env": ["RUNS_AS_ROOT"],
+      "inputs": [
+        ".agents/skills/skill-authoring/scripts/**",
+        "!.agents/skills/skill-authoring/scripts/test/fixtures/text-lint/.hidden/**",
+        "!.agents/skills/skill-authoring/scripts/test/support/record-*"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:solver": {
+      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "inputs": [
+        "scripts/build-solver-packages.mjs",
+        "scripts/zip.mjs",
+        "tests/fixtures/steel-thread-buggy/**",
+        "!tests/fixtures/steel-thread-buggy/.turbo/**",
+        "tests/solver.test.mjs",
+        "packages/types/*.{ts,tsx}",
+        "packages/types/package.json"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:fixtures:output-folder": {
+      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "inputs": ["scripts/ttsc-diagnostics.mjs", "tests/output-folder.test.mjs"],
+      "outputLogs": "new-only"
+    },
+    "//#check:examples:nextjs": {
+      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "inputs": [
+        "{browserslist,.browserslistrc}",
+        "{lerna,now}.json",
+        "examples/{lerna,now}.json",
+        "examples/nextjs/**",
+        "!examples/**/{.next,.turbo,dist,node_modules}/**",
+        "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
+        "examples/{package.json,pnpm-workspace.yaml}",
+        "examples/*/example.json",
+        "examples/{.browserslistrc,browserslist}",
+        "packages/types/**",
+        "!packages/types/LICENSE",
+        "tests/examples.test.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:examples:node-cli": {
+      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "inputs": [
+        "examples/node-cli/**",
+        "!examples/**/{.next,.turbo,dist,node_modules}/**",
+        "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
+        "examples/{package.json,pnpm-workspace.yaml}",
+        "examples/*/example.json",
+        "packages/types/**",
+        "!packages/types/LICENSE",
+        "tests/examples.test.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:examples:react-vite": {
+      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "inputs": [
+        "jsconfig.json",
+        "lerna.json",
+        "examples/lerna.json",
+        "examples/{deno.json,deno.jsonc}",
+        "examples/react-vite/**",
+        "!examples/**/{.next,.turbo,dist,node_modules}/**",
+        "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
+        "examples/{package.json,pnpm-workspace.yaml}",
+        "examples/*/example.json",
+        "tsconfig.json",
+        "examples/{jsconfig,tsconfig}.json",
+        "{.postcssrc,postcss.config}",
+        "{.postcssrc,postcss.config}.*",
+        "examples/{.postcssrc,postcss.config}",
+        "examples/{.postcssrc,postcss.config}.*",
+        "packages/types/**",
+        "!packages/types/LICENSE",
+        "tests/examples.test.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:examples:vanilla-vite": {
+      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "inputs": [
+        "jsconfig.json",
+        "lerna.json",
+        "examples/lerna.json",
+        "examples/{deno.json,deno.jsonc}",
+        "examples/vanilla-vite/**",
+        "!examples/**/{.next,.turbo,dist,node_modules}/**",
+        "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
+        "examples/{package.json,pnpm-workspace.yaml}",
+        "examples/*/example.json",
+        "tsconfig.json",
+        "examples/{jsconfig,tsconfig}.json",
+        "{.postcssrc,postcss.config}",
+        "{.postcssrc,postcss.config}.*",
+        "examples/{.postcssrc,postcss.config}",
+        "examples/{.postcssrc,postcss.config}.*",
+        "packages/types/**",
+        "!packages/types/LICENSE",
+        "tests/examples.test.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:skill-pull-requests": {
+      "inputs": [".agents/skills/pull-requests/scripts/**"],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:skill-wiki": {
+      "inputs": [".agents/skills/wiki/scripts/**"],
+      "outputLogs": "new-only"
+    }
+  }
+}

@@ -2,13 +2,18 @@ name: ci
 
 # A draft starts no job. Ready for review starts the run, and each later push replaces the run before it. A merge starts no run on main: main.yml says why.
 #
-# A job first looks whether the change affects anything that it runs, and leaves out its other steps only when the answer is "false" (docs/ci.md): GitHub gives an empty text for an answer that got lost, and then the job runs. The job itself always runs, so a job that is skipped is never taken for one that has nothing to do. A run that somebody starts by hand runs everything.
+# Every job runs its checks with Turborepo, which leaves out what the change does not affect and takes a result that is already stored from the cache on the server (docs/ci.md). The job itself always runs, so a job that is skipped is never taken for one that has nothing to do. A run that somebody starts by hand looks at no change, and with the input fresh at no stored result.
 on:
   pull_request:
     # Another base branch would give these files other results, and a change of the base branch starts no run. Without a run the checks that main requires are missing, and the merge waits.
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: Run every check again, also those with a stored result.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,7 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: the next step reads every commit of the pull request.
+          # The whole history: the next steps read every commit of the pull request, and Turborepo looks for the commit where the branch left main.
           fetch-depth: 0
       - uses: ./.github/actions/setup
       # The message and the changed files of each commit, also of a merge commit and of one whose change a later commit takes back: the history of a branch is public.
@@ -41,11 +46,19 @@ jobs:
           BASE: refs/remotes/origin/main
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/home-folder-check.mjs range "$BASE" "$HEAD"
-      # Called by itself, not by "npm test": a defect in the selection could leave out its own test too, and then every job would be green without a test.
-      - name: Test what selects, runs and traces the steps, and the workflows
-        run: node --test tests/affected.test.mjs tests/run.test.mjs tests/steps.test.mjs tests/trace.test.mjs tests/workflows.test.mjs
+      # Called by itself, not by "npm test": a defect in what runs the checks could leave out its own test too, and then every job would be green without a test.
+      - name: Test what selects, runs and traces the checks, and the workflows
+        run: node --test tests/affected.test.mjs tests/cache-server.test.mjs tests/run-task.test.mjs tests/runner.test.mjs tests/surroundings.test.mjs tests/tasks.test.mjs tests/trace.test.mjs tests/workflows.test.mjs
       - name: Check the formatting with the pinned Oxfmt 0.84.0
-        run: npm test -- --trace format
+        run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} format
+        # The cache on our server, which a run only reads: what a pull request could store there, every later run would trust. Only this step gets the variables. A pull request from a fork gets no secret, and then Turborepo uses no server.
+        env: &cache
+          TURBO_API: ${{ secrets.TURBO_API }}
+          TURBO_CACHE: local:rw,remote:r
+          TURBO_FORCE: ${{ inputs.fresh == true }}
+          TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
+          TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
   lint-typescript:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -55,17 +68,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: the next step looks for the commit where the branch left main.
+          # The whole history: Turborepo looks for the commit where the branch left main.
           fetch-depth: 0
-      - id: affected
-        uses: ./.github/actions/affected
-        with:
-          steps: lint-typescript
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/setup
+      - uses: ./.github/actions/setup
       - name: Lint JavaScript and TypeScript with the pinned Oxlint 1.99.0, type-aware
-        if: steps.affected.outputs.affected != 'false'
-        run: npm test -- --trace lint-typescript
+        run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} lint-typescript
+        env: *cache
 
   test-scripts:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -75,26 +83,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: the next step looks for the commit where the branch left main.
+          # The whole history: Turborepo looks for the commit where the branch left main.
           fetch-depth: 0
-      - id: affected
-        uses: ./.github/actions/affected
-        with:
-          steps: scripts
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/setup
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/caches
-        with:
-          solvers: "true"
-      - name: Build or verify the z3 5.5.0 platform packages of every platform (SHA-256)
-        if: steps.affected.outputs.affected != 'false'
-        run: npm run solvers:build
+      - uses: ./.github/actions/setup
       - name: Test the scripts, those of the skills too, the wiki and the coverage document
-        if: steps.affected.outputs.affected != 'false'
-        run: npm test -- --trace scripts
+        run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} scripts
+        env: *cache
 
-  # The other jobs do not wait for it: each one builds the plugin itself when main has not saved it yet. The ruleset of main requires this name.
+  # The other jobs do not wait for it: each one builds the plugin itself when no result is stored yet. The ruleset of main requires this name.
   build-plugin:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
@@ -103,19 +99,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: the next step looks for the commit where the branch left main.
+          # The whole history: Turborepo looks for the commit where the branch left main.
           fetch-depth: 0
-      - id: affected
-        uses: ./.github/actions/affected
-        with:
-          steps: fixtures solver renaming examples
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/setup
-      - name: Build the plugin, unless main has saved it
-        if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/caches
-        with:
-          plugin: "true"
+      - uses: ./.github/actions/setup
+      - name: Build the plugin and the z3 5.5.0 packages of every platform (SHA-256)
+        run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} build
+        env: *cache
 
   lint-go:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -125,21 +114,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: the next step looks for the commit where the branch left main.
+          # The whole history: Turborepo looks for the commit where the branch left main.
           fetch-depth: 0
-      - id: affected
-        uses: ./.github/actions/affected
-        with:
-          steps: lint-go
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/setup
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/caches
-        with:
-          go-objects: "true"
-      - name: Lint Go with the pinned golangci-lint 2.16.0 (SHA-256 verified)
-        if: steps.affected.outputs.affected != 'false'
-        run: npm test -- --trace lint-go
+      - uses: ./.github/actions/setup
+      - name: Lint Go with the pinned golangci-lint 2.16.0
+        run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} lint-go
+        env: *cache
 
   test-go:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -149,47 +129,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: the next step looks for the commit where the branch left main.
+          # The whole history: Turborepo looks for the commit where the branch left main.
           fetch-depth: 0
-      - id: affected
-        uses: ./.github/actions/affected
-        with:
-          steps: vet go
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/setup
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/caches
-        with:
-          solvers: "true"
-          go-objects: "true"
+      - uses: ./.github/actions/setup
       - name: Run go vet and the Go tests
-        if: steps.affected.outputs.affected != 'false'
-        run: npm test -- --trace vet go
+        run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} vet go
+        env: *cache
 
   test-fixtures:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: the next step looks for the commit where the branch left main.
+          # The whole history: Turborepo looks for the commit where the branch left main.
           fetch-depth: 0
-      - id: affected
-        uses: ./.github/actions/affected
-        with:
-          steps: fixtures solver
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/setup
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/caches
-        with:
-          solvers: "true"
-          plugin: "true"
+      - uses: ./.github/actions/setup
       - name: Test the fixtures and the bundled solver
-        if: steps.affected.outputs.affected != 'false'
-        run: npm test -- --trace fixtures solver
+        run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} fixtures solver
+        env: *cache
 
   test-renaming:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -199,22 +159,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: the next step looks for the commit where the branch left main.
+          # The whole history: Turborepo looks for the commit where the branch left main.
           fetch-depth: 0
-      - id: affected
-        uses: ./.github/actions/affected
-        with:
-          steps: renaming
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/setup
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/caches
-        with:
-          solvers: "true"
-          plugin: "true"
+      - uses: ./.github/actions/setup
       - name: Test that no proof depends on a name in the source
-        if: steps.affected.outputs.affected != 'false'
-        run: npm test -- --trace renaming
+        run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} renaming
+        env: *cache
 
   test-examples:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -224,22 +174,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: the next step looks for the commit where the branch left main.
+          # The whole history: Turborepo looks for the commit where the branch left main.
           fetch-depth: 0
-      - id: affected
-        uses: ./.github/actions/affected
-        with:
-          steps: examples
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/setup
-      - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/caches
-        with:
-          solvers: "true"
-          plugin: "true"
+      - uses: ./.github/actions/setup
       - name: Test the example projects
-        if: steps.affected.outputs.affected != 'false'
-        run: npm test -- --trace examples
+        run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} examples
+        env: *cache
 
   # Green only when every other job succeeded. A job that is skipped counts as passed for the ruleset; this one fails then, and also when a job was cancelled.
   test:

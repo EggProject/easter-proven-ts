@@ -92,17 +92,6 @@ const usersOf = (action) => {
 };
 
 /**
- * The step that builds what no cache has given.
- * @param {string} name - The input of the action, which is also the name of the step that restores.
- * @returns {{ readonly condition: string, readonly run: string }} Its condition and its command.
- */
-const buildOf = (name) => {
-  const missing = `steps.${name}.outputs.cache-hit != 'true'`;
-  const condition = `inputs.${name} == 'true' && inputs.lookup-only != 'true' && ${missing}`;
-  return { condition, run: `npm run ${name}:build` };
-};
-
-/**
  * Asks the action cache-trust, as a run of GitHub does.
  * @param {Situation} situation - The reference of the run, and what GitHub answers.
  * @returns {Promise<{ readonly answer: string, readonly calls: string }>} What the action gives, and what it asked GitHub.
@@ -170,11 +159,11 @@ await test("a run trusts no cache when its pull request has saved one, or when G
 
 await test("no cache is restored without that trust", () => {
   const restoring = everyFile.filter(({ steps }) =>
-    steps.some(({ uses = "", with: inputs = {} }) => uses.startsWith(RESTORE) || "cache" in inputs),
+    steps.some(({ uses = "" }) => uses.startsWith(RESTORE)),
   );
   assert.deepEqual(
     restoring.map(({ file }) => file),
-    ["caches", "setup"].map((name) => path.join(ACTIONS, name, "action.yml")),
+    [path.join(ACTIONS, "caches", "action.yml")],
   );
   for (const { file, steps } of restoring) {
     const [first, ...rest] = steps;
@@ -186,15 +175,14 @@ await test("no cache is restored without that trust", () => {
   }
 });
 
-await test("the packages of npm come from a cache only with that trust", () => {
+await test("no action that installs programs restores a cache", () => {
   const steps = everyFile.flatMap((file) => file.steps);
-  const installing = steps.filter(({ uses = "" }) => uses.startsWith("actions/setup-node@"));
-  const inputs = installing.map(({ with: values = {} }) => values);
-  assert.deepEqual(
-    inputs.filter((values) => "cache" in values).map(({ cache }) => cache),
-    [["$", `{{ ${TRUSTED} && 'npm' || '' }}`].join("")],
-  );
-  // Otherwise setup-node restores a cache that nobody asked for once package.json names its package manager.
+  const inputs = steps
+    .filter(({ uses = "" }) => uses.startsWith("actions/setup-node@"))
+    .map(({ with: values = {} }) => values);
+  assert.notEqual(inputs.length, EMPTY_LENGTH);
+  // Without the second one, setup-node restores a cache that nobody asked for, because package.json names its package manager.
+  assert.ok(inputs.every((values) => !("cache" in values)));
   assert.ok(inputs.every((values) => values["package-manager-cache"] === false));
 });
 
@@ -208,21 +196,8 @@ await test("CodeQL restores no cache of its own", async () => {
   assert.ok(starts.every(({ with: inputs = {} }) => inputs["trap-caching"] === false));
 });
 
-await test("what no trusted cache holds is built", async () => {
-  const { steps } = await readAction("caches");
-  const builds = steps.filter(({ run = "" }) => run !== "");
-  // Behind every restore, so that a run that is still going on has little time to save an entry after the question.
-  assert.deepEqual(steps.slice(-builds.length), builds);
-  assert.deepEqual(
-    builds.map(({ if: condition, run }) => ({ condition, run })),
-    ["solvers", "plugin"].map((name) => buildOf(name)),
-  );
-});
-
 await test("only main saves caches", () => {
-  const build = path.join(ACTIONS, "build-plugin", "action.yml");
-  assert.deepEqual(usersOf(SAVE), [build]);
-  assert.deepEqual(usersOf("./.github/actions/build-plugin"), [path.join(WORKFLOWS, "main.yml")]);
+  assert.deepEqual(usersOf(SAVE), [path.join(WORKFLOWS, "main.yml")]);
   // The action that restores and saves in one.
   assert.deepEqual(usersOf("actions/cache@"), []);
   // Without this mode an action could also save a cache of its own.

@@ -8,7 +8,7 @@ import {
   TTSC_MODULE,
   TTSC_PACKAGE_PATH,
 } from "./settings.mjs";
-import { access, readFile, readdir, writeFile } from "node:fs/promises";
+import { access, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -63,7 +63,30 @@ const replaceDirective = async (directory) => {
 };
 
 /**
- * Writes the go.work of the repository.
+ * The go.work that is in place.
+ * @returns {Promise<string>} Its text; empty when there is none.
+ */
+const currentGoWork = async () => {
+  try {
+    return await readFile(GO_WORK_PATH, "utf8");
+  } catch {
+    return "";
+  }
+};
+
+/**
+ * Replaces the go.work in one step: tasks run side by side, and Go must never read a file that another one has begun to write.
+ * @param {string} text - The new text.
+ * @returns {Promise<void>} When it is in place.
+ */
+const replaceGoWork = async (text) => {
+  const written = `${GO_WORK_PATH}.${String(process.pid)}`;
+  await writeFile(written, text);
+  await rename(written, GO_WORK_PATH);
+};
+
+/**
+ * Writes the go.work of the repository when its text is another one. The build of the plugin looks at this file, and ttsc discards a build during which it is replaced.
  * @returns {Promise<string>} Its path.
  */
 const writeGoWork = async () => {
@@ -77,10 +100,10 @@ const writeGoWork = async () => {
   const sorted = directives.toSorted(
     (first, second) => Number(first > second) - Number(first < second),
   );
-  await writeFile(
-    GO_WORK_PATH,
-    `go ${GO_VERSION}\n\nuse (\n\t${PLUGIN_GO_PATH}\n\t${TTSC_PACKAGE_PATH}\n)\n\n${sorted.join("\n")}\n`,
-  );
+  const text = `go ${GO_VERSION}\n\nuse (\n\t${PLUGIN_GO_PATH}\n\t${TTSC_PACKAGE_PATH}\n)\n\n${sorted.join("\n")}\n`;
+  if ((await currentGoWork()) !== text) {
+    await replaceGoWork(text);
+  }
   return GO_WORK_PATH;
 };
 

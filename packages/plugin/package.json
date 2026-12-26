@@ -10,7 +10,18 @@
   ],
   "main": "plugin.cjs",
   "scripts": {
-    "prepack": "node -e \"fs.copyFileSync('../../LICENSE', 'LICENSE')\""
+    "prepack": "node -e \"fs.copyFileSync('../../LICENSE', 'LICENSE')\"",
+    "build": "node ../../scripts/run-task.mjs node ../../scripts/build-plugin.mjs",
+    "build:z3": "node ../../scripts/run-task.mjs node ../../scripts/build-solver-packages.mjs current",
+    "build:z3-packages": "node ../../scripts/run-task.mjs node ../../scripts/build-solver-packages.mjs",
+    "check:lint-go": "node ../../scripts/run-task.mjs node ../../scripts/lint-go.mjs",
+    "check:vet": "node ../../scripts/run-task.mjs go -C go vet ./...",
+    "check:go:analyze": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./analyze",
+    "check:go:configuration": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./configuration",
+    "check:go:diagnostic": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./diagnostic",
+    "check:go:predicate": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./predicate",
+    "check:go:smt": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./smt",
+    "check:go:solvers": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./solvers"
   },
   "peerDependencies": {
     "@easter-proven-ts/types": "0.0.0-development"

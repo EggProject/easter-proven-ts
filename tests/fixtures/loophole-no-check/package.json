@@ -1,0 +1,7 @@
+{
+  "name": "@easter-proven-ts/fixture-loophole-no-check",
+  "private": true,
+  "scripts": {
+    "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
+  }
+}

@@ -1,7 +1,7 @@
 // What the tests of docs/coverage and of docs/coverage-elements share: the probes, and how a row of a table is read.
 import { FIXTURES_PATH, KNOWN_HOLE_PREFIX } from "#scripts/settings.mjs";
+import { glob, readdir } from "node:fs/promises";
 import path from "node:path";
-import { readdir } from "node:fs/promises";
 
 const COVERAGE_PREFIX = "coverage-";
 
@@ -27,17 +27,17 @@ const cellsOf = (line) => {
 
 /**
  * Every probe of the coverage and known-hole fixtures, as absolute paths.
+ * @param {string} [directory] - The folder of the fixtures.
  * @returns {Promise<string[]>} The probes.
  */
-const allProbes = async () => {
-  const entries = await readdir(FIXTURES_PATH, { withFileTypes: true });
-  const fixtures = entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter((name) => name.startsWith(COVERAGE_PREFIX) || name.startsWith(KNOWN_HOLE_PREFIX));
+const allProbes = async (directory = FIXTURES_PATH) => {
+  // Turborepo leaves the folder of its logs behind when Git removes a fixture.
+  const pattern = `{${COVERAGE_PREFIX},${KNOWN_HOLE_PREFIX}}*/expect.json`;
+  const expectations = await Array.fromAsync(glob(pattern, { cwd: directory }));
+  const fixtures = expectations.map((file) => path.dirname(file));
   const probesOfFixtures = await Promise.all(
-    fixtures.map(async (fixture) => {
-      const sources = path.join(FIXTURES_PATH, fixture, "src");
+    fixtures.toSorted(compareText).map(async (fixture) => {
+      const sources = path.join(directory, fixture, "src");
       const files = await readdir(sources);
       return files.map((file) => path.join(sources, file));
     }),

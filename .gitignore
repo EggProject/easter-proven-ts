@@ -1,7 +1,7 @@
 node_modules/
 .tools/
 dist/
-go.work.sum
+go.work.*
 *.log
 .cache/
 go.work
@@ -15,3 +15,7 @@ packages/plugin/LICENSE
 packages/types/LICENSE
 # The local cache of the script github-issue-flow.
 .github-issue-flow/
+# The local cache of Turborepo.
+.turbo/
+# What tells the results of one kind of computer from those of another (scripts/test.mjs).
+turbo-cache-key.json

@@ -1,21 +1,25 @@
-// Tests of the workflows: the jobs of the CI run every test and every check, each in one job, a job leaves its steps out only when the change affects nothing that it runs, and no failure is ignored.
-import { EMPTY_LENGTH, REPOSITORY_ROOT, TESTS_PATH, WORKFLOWS_PATH } from "#scripts/settings.mjs";
+// Tests of the workflows: the jobs of the CI run every kind of task, each in one job, no step is left out and no failure is ignored, and the CI only reads the cache of Turborepo.
+import {
+  EMPTY_LENGTH,
+  REPOSITORY_ROOT,
+  TURBOREPO_CONFIGURATION_PATH,
+  WORKFLOWS_PATH,
+} from "#scripts/settings.mjs";
 import { readFile, readdir } from "node:fs/promises";
-import { allSteps } from "#scripts/steps.mjs";
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import { parse } from "yaml";
 import path from "node:path";
-import { repositoryFiles } from "#scripts/changes.mjs";
 import { test } from "node:test";
 
 /**
  * A step of a job, as far as the tests below read it.
- * @typedef {{ readonly id?: string, readonly uses?: string, readonly run?: string, readonly if?: string, readonly with?: Readonly<Record<string, string | number | boolean>>, readonly "continue-on-error"?: unknown }} JobStep
+ * @typedef {{ readonly id?: string, readonly uses?: string, readonly run?: string, readonly if?: string, readonly with?: Readonly<Record<string, string | number | boolean>>, readonly env?: Readonly<Record<string, string>>, readonly "continue-on-error"?: unknown }} JobStep
  */
 
 /**
  * A job of a workflow, as far as the tests below read it.
- * @typedef {{ readonly name?: string, readonly if?: string, readonly needs?: readonly string[], readonly "timeout-minutes"?: number, readonly "continue-on-error"?: unknown, readonly steps: readonly JobStep[] }} WorkflowJob
+ * @typedef {{ readonly name?: string, readonly if?: string, readonly needs?: readonly string[], readonly "timeout-minutes"?: number, readonly "continue-on-error"?: unknown, readonly env?: Readonly<Record<string, string>>, readonly steps: readonly JobStep[] }} WorkflowJob
  */
 
 /**
@@ -25,7 +29,7 @@ import { test } from "node:test";
 
 /**
  * A workflow, as far as the tests below read it.
- * @typedef {{ readonly on: Readonly<Record<string, Trigger>>, readonly jobs: Readonly<Record<string, WorkflowJob>> }} Workflow
+ * @typedef {{ readonly on: Readonly<Record<string, Trigger>>, readonly env?: Readonly<Record<string, string>>, readonly jobs: Readonly<Record<string, WorkflowJob>> }} Workflow
  */
 
 // The condition of every job: only a draft starts none.
@@ -43,15 +47,18 @@ const nameOutsideOfDrafts = (name) =>
   ["$", `{{ github.event.pull_request.draft && '${name}-draft' || '${name}' }}`].join("");
 
 const FINAL_NAME = nameOutsideOfDrafts(FINAL_JOB);
-// The job that runs without the selection: it also checks every commit of the pull request.
-const UNSELECTED_JOB = "format";
-// A defect in what they test could leave out its own test, and then every job would be green without a test.
-const UNSELECTED_TESTS = ["affected", "run", "steps", "trace", "workflows"].map(
-  (name) => `tests/${name}.test.mjs`,
-);
-const BUILDING_JOB = "build-plugin";
-const SELECTION = "./.github/actions/affected";
-const WHEN_AFFECTED = "steps.affected.outputs.affected != 'false'";
+// A defect in what they test could leave out its own test, and then every job would be green without a test. The job format runs them without Turborepo.
+const TESTED_OUTSIDE = [
+  "affected",
+  "cache-server",
+  "run-task",
+  "runner",
+  "surroundings",
+  "tasks",
+  "trace",
+  "workflows",
+].map((name) => `tests/${name}.test.mjs`);
+const TEST_COMMAND = "npm test -- ";
 const CHECKOUT = "actions/checkout";
 const WHOLE_HISTORY = 0;
 
@@ -66,66 +73,79 @@ const readWorkflow = async (file) => {
 };
 
 /**
- * The steps of the repository that the commands of a job run.
- * @param {WorkflowJob} job - The job.
- * @returns {string[]} Their names.
+ * An expression of GitHub.
+ * @param {string} text - What stands between the brackets.
+ * @returns {string} The expression.
  */
-const namesRunBy = ({ steps }) => {
-  const commands = steps.map(({ run = "" }) => run).filter((run) => run.startsWith("npm test"));
-  return commands.flatMap((command) => command.replace(/^npm test -- --trace /u, "").split(" "));
+const expression = (text) => ["$", `{{ ${text} }}`].join("");
+/**
+ * Sorts names.
+ * @param {readonly string[]} names - The names.
+ * @returns {string[]} The sorted names.
+ */
+const sorted = (names) => names.toSorted((first, second) => first.localeCompare(second, "en"));
+/**
+ * The variables of a workflow, of its jobs and of the steps that run no task.
+ * @param {Workflow} workflow - The workflow.
+ * @returns {(Readonly<Record<string, string>> | undefined)[]} The variables of each.
+ */
+const otherVariables = ({ env, jobs: every }) => {
+  const list = Object.values(every);
+  const steps = list.flatMap((job) => job.steps);
+  const others = steps.filter(({ run = "" }) => !run.startsWith(TEST_COMMAND));
+  return [env, ...[...list, ...others].map((one) => one.env)];
+};
+
+const EVERYTHING_BY_HAND = expression("github.event_name == 'workflow_dispatch' && '--all' || ''");
+// What a job needs for the cache on the server. The token in the secrets can only read, and the mode says the same, so that Turborepo does not try to write.
+const CACHE = {
+  TURBO_API: expression("secrets.TURBO_API"),
+  TURBO_CACHE: "local:rw,remote:r",
+  TURBO_FORCE: expression("inputs.fresh == true"),
+  TURBO_REMOTE_CACHE_SIGNATURE_KEY: expression("secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY"),
+  TURBO_TEAM: expression("secrets.TURBO_TEAM"),
+  TURBO_TOKEN: expression("secrets.TURBO_TOKEN"),
 };
 
 const { jobs, on } = await readWorkflow("ci.yml");
-const repositorySteps = await allSteps(await repositoryFiles());
+const running = Object.values(jobs)
+  .flatMap(({ steps }) => steps)
+  .filter(({ run = "" }) => run.startsWith(TEST_COMMAND));
 
-await test("the selected steps of the CI are those of the repository, each in one job and under the trace", () => {
-  const names = new Set(repositorySteps.map(({ name }) => name));
-  assert.deepEqual(
-    Object.values(jobs)
-      .flatMap((job) => namesRunBy(job))
-      .toSorted((first, second) => first.localeCompare(second, "en")),
-    [...names].toSorted((first, second) => first.localeCompare(second, "en")),
+await test("the CI runs every kind of task, each in one job, and everything when somebody starts it", async () => {
+  const { tasks } = /** @type {{ tasks: Readonly<Record<string, unknown>> }} */ (
+    JSON.parse(await readFile(TURBOREPO_CONFIGURATION_PATH, "utf8"))
   );
+  const kinds = Object.keys(tasks).map((name) => {
+    return name
+      .replace(/^.*#/u, "")
+      .replace(/^check:/u, "")
+      .replace(/:.*$/u, "");
+  });
+  const commands = running.map(({ run = "" }) => run.slice(TEST_COMMAND.length));
+  assert.ok(commands.every((command) => command.startsWith(`${EVERYTHING_BY_HAND} `)));
+  const named = commands.map((command) => command.slice(`${EVERYTHING_BY_HAND} `.length));
+  assert.deepEqual(sorted(named.flatMap((names) => names.split(" "))), sorted([...new Set(kinds)]));
 });
 
-await test("every test file of tests/ belongs to a step", async () => {
-  const files = await readdir(TESTS_PATH);
-  const run = new Set(repositorySteps.flatMap(({ command }) => command));
-  const folder = path.relative(REPOSITORY_ROOT, TESTS_PATH);
-  assert.deepEqual(
-    files.filter((file) => file.endsWith(".test.mjs") && !run.has(path.join(folder, file))),
-    [],
+await test("a job that runs tasks has the whole history, from which Turborepo sees the change", () => {
+  const selecting = Object.entries(jobs).filter(([, { steps }]) =>
+    steps.some((step) => running.includes(step)),
   );
-});
-
-await test("a job asks whether what it runs is affected before it does anything else", () => {
-  const selected = Object.entries(jobs).filter(
-    ([name]) => name !== FINAL_JOB && name !== UNSELECTED_JOB,
-  );
-  for (const [name, job] of selected) {
-    const [checkout, selection, ...rest] = job.steps;
+  assert.equal(selecting.length, Object.keys(jobs).filter((name) => name !== FINAL_JOB).length);
+  for (const [name, { steps }] of selecting) {
+    const [checkout] = steps;
     assert.ok(checkout.uses?.startsWith(CHECKOUT) ?? false, `${name} begins with the checkout`);
     assert.equal(checkout.with?.["fetch-depth"], WHOLE_HISTORY, `${name} has the whole history`);
-    assert.equal(selection.uses, SELECTION, name);
-    assert.equal(selection.id, "affected", name);
-    assert.ok(
-      rest.every((step) => step.if === WHEN_AFFECTED),
-      `every other step of ${name} runs exactly when something is affected`,
-    );
   }
 });
 
-await test("a job asks for the steps that it runs, and the one that builds the plugin for those of every job that uses it", () => {
-  const users = Object.values(jobs).filter(({ steps }) =>
-    steps.some(({ with: inputs = {} }) => inputs.plugin === "true"),
-  );
-  for (const [name, job] of Object.entries(jobs)) {
-    const { steps = "" } = job.steps.find(({ uses }) => uses === SELECTION)?.with ?? {};
-    const expected =
-      name === BUILDING_JOB ? users.flatMap((one) => namesRunBy(one)) : namesRunBy(job);
-    const isSelected = name !== FINAL_JOB && name !== UNSELECTED_JOB;
-    assert.equal(steps, isSelected ? expected.join(" ") : "", name);
-  }
+await test("the CI reads the cache on the server and never writes to it, and no other step gets its variables", async () => {
+  const files = await readdir(WORKFLOWS_PATH);
+  const workflows = await Promise.all(files.map(async (file) => readWorkflow(file)));
+  assert.ok(running.every(({ env }) => isDeepStrictEqual(env, CACHE)));
+  const text = JSON.stringify(workflows.flatMap((workflow) => otherVariables(workflow)));
+  assert.ok(!text.includes("TURBO_"), "the variables stand only in the steps that run the tasks");
 });
 
 await test("the last job needs every other one and runs also when one of them failed", () => {
@@ -144,30 +164,13 @@ await test("the last job accepts nothing but success", () => {
   );
 });
 
-await test("what selects, runs and traces the steps is tested without asking the selection", () => {
-  const command = `node --test ${UNSELECTED_TESTS.join(" ")}`;
-  const step = jobs[UNSELECTED_JOB].steps.find(({ run }) => run === command);
-  assert.ok(step, `${UNSELECTED_JOB} runs ${command}`);
-  assert.ok(!("if" in step) && !("continue-on-error" in step));
+await test("what selects, runs and traces the tasks is tested outside of the tasks", () => {
+  const command = `node --test ${TESTED_OUTSIDE.join(" ")}`;
+  const step = jobs.format.steps.find(({ run }) => run === command);
+  assert.ok(step, `format runs ${command}`);
 });
 
-await test("the answer of the selection reaches the job, and a selection that fails makes its job fail", async () => {
-  const file = path.join(REPOSITORY_ROOT, SELECTION, "action.yml");
-  const { outputs, runs } =
-    /** @type {{ outputs: Readonly<Record<string, { value: string }>>, runs: { steps: readonly JobStep[] } }} */ (
-      parse(await readFile(file, "utf8"))
-    );
-  const [selection, ...others] = runs.steps.filter(({ run = "" }) => run !== "");
-  assert.deepEqual(others, []);
-  assert.equal(selection.run, "node scripts/affected.mjs $STEPS");
-  assert.equal(
-    outputs.affected.value,
-    ["$", `{{ steps.${selection.id ?? ""}.outputs.affected }}`].join(""),
-  );
-  assert.ok(runs.steps.every((step) => !("if" in step) && !("continue-on-error" in step)));
-});
-
-await test("npm test is the program that runs the steps, and nothing hides its exit status", async () => {
+await test("npm test is the program that runs the tasks, and nothing hides its exit status", async () => {
   const manifest = /** @type {{ scripts: Readonly<Record<string, string>> }} */ (
     JSON.parse(await readFile(path.join(REPOSITORY_ROOT, "package.json"), "utf8"))
   );
@@ -197,8 +200,8 @@ await test("only a draft skips a job, and no failure is ignored", async () => {
       `no step of ${name} ignores a failure`,
     );
     assert.ok(
-      job.steps.every((step) => (step.if ?? WHEN_AFFECTED) === WHEN_AFFECTED),
-      `${name} skips a step only when nothing is affected`,
+      job.steps.every((step) => !("if" in step)),
+      `${name} skips no step`,
     );
   }
 });
@@ -234,12 +237,12 @@ await test("no check that ran against another base branch counts for main", asyn
   }
 });
 
-await test("a merge tests nothing again, and saves the caches for the next pull requests", async () => {
+await test("a merge tests nothing again, and saves the compiled Go packages for the next pull requests", async () => {
   const merged = await readWorkflow("main.yml");
   assert.deepEqual(Object.keys(on), ["pull_request", "workflow_dispatch"]);
   assert.deepEqual(merged.on.push, { branches: ["main"] });
   const steps = Object.values(merged.jobs).flatMap((job) => job.steps);
-  assert.ok(steps.some(({ uses }) => uses === "./.github/actions/build-plugin"));
+  assert.ok(steps.some(({ uses }) => uses?.startsWith("actions/cache/save@") ?? false));
   // A run on main with the name of a required check would stand for that check.
   const checks = await Promise.all(CHECKS.map(async (file) => readWorkflow(file)));
   const required = new Set(checks.flatMap((workflow) => Object.keys(workflow.jobs)));

@@ -1,5 +1,6 @@
 {
-  "name": "shop",
+  "name": "@easter-proven-ts/fixture-known-hole-silent-package-modules",
+  "private": true,
   "type": "module",
   "browser": {
     "effect": "./own/effect.mjs"
@@ -9,5 +10,8 @@
       "browser": "./own/react",
       "default": "react"
     }
+  },
+  "scripts": {
+    "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
   }
 }

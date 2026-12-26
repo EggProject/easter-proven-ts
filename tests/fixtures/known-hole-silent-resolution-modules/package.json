@@ -1,5 +1,6 @@
 {
   "name": "shop",
+  "private": true,
   "imports": {
     "#lowest": {
       "types": "./modules/right.ts",
@@ -16,5 +17,8 @@
       "source": "./modules/right.ts",
       "default": "./modules/wrong.js"
     }
+  },
+  "scripts": {
+    "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
   }
 }

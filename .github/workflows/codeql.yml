@@ -59,8 +59,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/caches
-        with:
-          go-objects: "true"
       # CodeQL watches the go it finds on PATH, so the toolchain ttsc builds the plugin with has to be there before it starts.
       - name: Put the Go toolchain of ttsc on PATH and write go.work
         run: |
