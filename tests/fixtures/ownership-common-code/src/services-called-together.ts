@@ -206,3 +206,14 @@ export function decorated(): Comparing {
 export function compared(comparing: Comparing, item: { readonly price: number }): number {
   return comparing.compare(item, item);
 }
+
+class Lengths {
+  // A list has a method of the same name.
+  concat(first: readonly string[], second: readonly string[]): number {
+    return first.length + second.length;
+  }
+}
+
+export function lengthOfBoth(lengths: Lengths, names: readonly string[]): number {
+  return lengths.concat(names, names);
+}
