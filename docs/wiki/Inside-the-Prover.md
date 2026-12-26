@@ -141,7 +141,7 @@ Tests: [loops-proven](https://github.com/EggProject/easter-proven-ts/blob/main/t
 - **An answer that only the code of the program supports needs a check.** `growthOf` and `isSteadyRead` search the program. Where `runsNoOtherCode` finds anything but comparisons by identity, assignments and jumps, their answer counts only together with a check in the emitted code, and without a place for one it is `CP200`. The types do not decide this, because a value behind `as` can be another one.
 - **A kind of syntax that a search does not know** counts as code that can do everything, so a new one gives `CP200` and never silence.
 
-Tests: the fixtures whose name begins with [termination-](https://github.com/EggProject/easter-proven-ts/tree/main/tests/fixtures), and the files `generators_internal_test.go`, `recursion_internal_test.go`, `endingfunctions_internal_test.go` `traversalruns_internal_test.go` and `sizeguards_test.go` in [analyze](https://github.com/EggProject/easter-proven-ts/tree/main/packages/plugin/go/analyze).
+Tests: the fixtures whose name begins with [termination-](https://github.com/EggProject/easter-proven-ts/tree/main/tests/fixtures), and the files `generators_internal_test.go`, `recursion_internal_test.go`, `endingfunctions_internal_test.go`, `traversalruns_internal_test.go` and `sizeguards_test.go` in [analyze](https://github.com/EggProject/easter-proven-ts/tree/main/packages/plugin/go/analyze).
 
 ## Promises
 

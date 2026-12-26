@@ -11,7 +11,7 @@
       "module": "rounds.js",
       "expression": "(() => { const all = new Set([1, 2]); module.countIn(all, { get count() { return 0; }, set count(value) { all.add(all.size + 1); } }); })()",
       "throws": "ContractViolation",
-      "message": "the loop that reads from (src/rounds.ts:10) was stopped: other code changes its size while the loop runs"
+      "message": "[easter-proven-ts] the loop that reads from (src/rounds.ts:10) was stopped: other code changes its size while the loop runs, so the loop may never end"
     },
     {
       "module": "rounds.js",
@@ -22,7 +22,7 @@
       "module": "rounds.js",
       "expression": "(() => { const all = new Set([1]); module.countIn(all, { get count() { return 0; }, set count(value) { all.delete(value); all.add(value); } }); })()",
       "throws": "ContractViolation",
-      "message": "the loop that reads from (src/rounds.ts:10) was stopped: other code changes its size while the loop runs"
+      "message": "[easter-proven-ts] the loop that reads from (src/rounds.ts:10) was stopped: other code changes its size while the loop runs, so the loop may never end"
     },
     {
       "module": "rounds.js",
