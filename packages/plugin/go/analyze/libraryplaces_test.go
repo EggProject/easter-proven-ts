@@ -6,9 +6,23 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
+const (
+	// A script in JavaScript with JSX that has the name of the one of the library.
+	scriptWithJSX = copyFolder + "index.jsx"
+	// The script of the library in a copy, and another file in its folder.
+	scriptOfCopy = "./" + copyFolder + libraryScript
+	roundOfCopy  = "./" + copyFolder + "round.js"
+)
+
 // pathsToLibrary is "paths" with these targets for the library.
 func pathsToLibrary(targets ...string) map[string]any {
 	return map[string]any{settings.LibraryPackage: targets}
+}
+
+// manifestForBrowsers is a package.json that gives a bundler another file in the place
+// of a script.
+func manifestForBrowsers(script string) string {
+	return "{ \"browser\": { \"" + script + "\": \"./" + fakeFile + "\" } }"
 }
 
 // Of "paths" TypeScript takes the first target that has types. esbuild passes over a
@@ -17,29 +31,35 @@ func pathsToLibrary(targets ...string) map[string]any {
 func TestPathsThatLeadToOtherJavaScriptThanTheLibrary(test *testing.T) {
 	test.Parallel()
 
-	const copied = "./" + copiedIndex
+	const (
+		copied      = "./" + copiedIndex
+		withoutKind = "./copy/index"
+		shopFolder  = "./shop"
+	)
 
 	led := func(targets []string, want ...string) *replacement {
-		return replacementIn(copyFolder, importOfLibrary, want...).withOption(pathsOption, pathsToLibrary(targets...))
+		return replacementIn(copyFolder, importOfLibrary, want...).
+			withOption(pathsOption, pathsToLibrary(targets...)).withFile(fakeFile, fakeJavaScript)
 	}
 
 	checkReplacements(test, map[string]*replacement{
-		"a script after the declarations": led([]string{copied, "./" + fakeFile}, fakeFile+notOfTheLibrary).
-			withFile(fakeFile, fakeJavaScript),
-		"a target after the declarations that is missing": led([]string{copied, "./" + fakeFile}),
-		"a script beside a name without its extension": led(
-			[]string{"./copy/index"}, copyFolder+"index.jsx"+notOfTheLibrary,
-		).withFile(copyFolder+"index.jsx", fakeJavaScript),
-		"a name without its extension":              led([]string{"./copy/index"}),
-		"a folder with a script of another kind":    led([]string{"./copy"}, copyFolder+"index.cjs"+notOfTheLibrary).withFile(copyFolder+"index.cjs", fakeJavaScript),
-		"a folder":                                  led([]string{"./copy"}),
-		"a second folder with another package":      led([]string{copied, "./shop"}, "shop/package.json"+notOfTheLibrary).withFile("shop/"+projectManifest, "{ \"main\": \"start.js\" }"),
-		"a second folder that holds something else": led([]string{copied, "./shop"}).withFile("shop/price.ts", "export {};\n"),
+		"a script after the declarations": led([]string{copied, "./" + fakeFile}, fakeFile+notOfTheLibrary),
+		"a missing target after them":     led([]string{copied, "./missing.js"}),
+		"a script beside a name without its extension": led([]string{withoutKind}, scriptWithJSX+notOfTheLibrary).
+			withFile(scriptWithJSX, fakeJavaScript),
+		"a name without its extension": led([]string{withoutKind}),
+		"a folder with a script of another kind": led([]string{"./copy"}, "copy/index.cjs"+notOfTheLibrary).
+			withFile("copy/index.cjs", fakeJavaScript),
+		"a folder": led([]string{"./copy"}),
+		"a second folder with another package": led(
+			[]string{copied, shopFolder}, "shop/package.json"+notOfTheLibrary,
+		).withFile("shop/package.json", "{ \"main\": \"start.js\" }"),
+		"a second folder with something else": led([]string{copied, shopFolder}).
+			withFile("shop/price.ts", "export {};\n"),
 		"a file for browsers in place of the copy": led([]string{copied}, projectManifest+notOfTheLibrary).
-			withFile(fakeFile, fakeJavaScript).
-			withFile(projectManifest, "{ \"browser\": { \"./copy/index.js\": \"./"+fakeFile+"\" } }"),
+			withFile(projectManifest, manifestForBrowsers(scriptOfCopy)),
 		"a file for browsers in place of another file": led([]string{copied}).
-			withFile(projectManifest, "{ \"browser\": { \"./copy/other.js\": \"./"+fakeFile+"\" } }"),
+			withFile(projectManifest, manifestForBrowsers(roundOfCopy)),
 	})
 }
 
@@ -56,8 +76,8 @@ func TestSourceThatIsWrittenOverTheLibrary(test *testing.T) {
 	}
 
 	checkReplacements(test, map[string]*replacement{
-		"a source with the name of the script": withSource(copyFolder+"index.jsx", copyFolder+"index.jsx"+notOfTheLibrary),
-		"a source with another name":           withSource(copyFolder + "round.jsx"),
+		"with the name of the script": withSource(scriptWithJSX, scriptWithJSX+notOfTheLibrary),
+		"with another name":           withSource(copyFolder + "round.jsx"),
 	})
 }
 
@@ -69,14 +89,15 @@ func TestFileForBrowsersInThePackageOfACopy(test *testing.T) {
 	const contracts = "contracts/"
 
 	besideCopy := func(replaced string, want ...string) *replacement {
-		return replacementIn(contracts+copyFolder, "export { runForever } from \"../contracts/copy/index.js\";\n", want...).
-			withFile(contracts+fakeFile, fakeJavaScript).
-			withFile(contracts+projectManifest, "{ \"browser\": { \""+replaced+"\": \"./"+fakeFile+"\" } }")
+		return replacementIn(
+			contracts+copyFolder, "export { runForever } from \"../contracts/copy/index.js\";\n", want...,
+		).withFile(contracts+fakeFile, fakeJavaScript).
+			withFile(contracts+projectManifest, manifestForBrowsers(replaced))
 	}
 
 	checkReplacements(test, map[string]*replacement{
-		"for the copy":     besideCopy("./copy/index.js", contracts+projectManifest+notOfTheLibrary),
-		"for another file": besideCopy("./copy/round.js"),
+		"for the copy":     besideCopy(scriptOfCopy, contracts+projectManifest+notOfTheLibrary),
+		"for another file": besideCopy(roundOfCopy),
 	})
 }
 
@@ -85,7 +106,11 @@ func TestFileForBrowsersInThePackageOfACopy(test *testing.T) {
 func TestJavaScriptOfTheLibraryForEachKindOfModule(test *testing.T) {
 	test.Parallel()
 
-	const nearModule = nearFolder + libraryModule
+	const (
+		nearModule   = nearFolder + libraryModule
+		importOfPart = "export { runForever } from \"../copy/index.mjs\";\n"
+		moduleType   = "{ \"type\": \"module\" }"
+	)
 
 	near := func(want ...string) *replacement {
 		return replacementIn(nearFolder, importOfLibrary, want...).withOption(moduleOption, moduleOfNode)
@@ -93,17 +118,15 @@ func TestJavaScriptOfTheLibraryForEachKindOfModule(test *testing.T) {
 
 	checkReplacements(test, map[string]*replacement{
 		"another index.mjs": near(nearModule+notOfTheLibrary).withFile(nearModule, fakeJavaScript),
-		"another index.mjs, an ES module": near(nearModule+notOfTheLibrary).withFile(nearModule, fakeJavaScript).
-			withFile(projectManifest, "{ \"type\": \"module\" }"),
-		"an unchanged copy, an ES module": near().withFile(projectManifest, "{ \"type\": \"module\" }"),
+		"another index.mjs, in an ES module": near(nearModule+notOfTheLibrary).
+			withFile(nearModule, fakeJavaScript).withFile(projectManifest, moduleType),
+		"an unchanged copy, in an ES module": near().withFile(projectManifest, moduleType),
 		"another target for import": near(nearFolder+projectManifest+notOfTheLibrary).
 			withFile(nearFolder+fakeFile, fakeJavaScript).
 			withFile(nearFolder+projectManifest, changedManifest(test, "\"./index.mjs\"", "\"./"+fakeFile+"\"")),
 		"a copy with another index.mjs by its path": replacementIn(
-			copyFolder, "export { runForever } from \"../copy/index.mjs\";\n", copyFolder+libraryModule+notOfTheLibrary,
+			copyFolder, importOfPart, copyFolder+libraryModule+notOfTheLibrary,
 		).withFile(copyFolder+libraryModule, fakeJavaScript),
-		"an unchanged copy by the path of its ES module": replacementIn(
-			copyFolder, "export { runForever } from \"../copy/index.mjs\";\n",
-		),
+		"an unchanged copy by its path": replacementIn(copyFolder, importOfPart),
 	})
 }

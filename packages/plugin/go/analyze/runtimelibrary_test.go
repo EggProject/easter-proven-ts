@@ -299,12 +299,13 @@ func TestValueOfTheLibraryFromElsewhere(test *testing.T) {
 	test.Parallel()
 
 	const (
-		shopManifest = "node_modules/shop/package.json"
-		shopIndex    = "node_modules/shop/index.d.ts"
-		shopScript   = "node_modules/shop/index.js"
-		importOfShop = "export { runForever } from \"shop\";\n"
-		again        = " of the library again, and nobody reads the JavaScript"
-		addition     = "adds to the library"
+		shopManifest  = "node_modules/shop/package.json"
+		shopIndex     = "node_modules/shop/index.d.ts"
+		shopScript    = "node_modules/shop/index.js"
+		importOfShop  = "export { runForever } from \"shop\";\n"
+		again         = " of the library again, and nobody reads the JavaScript"
+		functionAgain = "runForever" + again
+		addition      = "adds to the library"
 
 		everything        = "export * from \"" + settings.LibraryPackage + "\";"
 		everythingAndMore = everything + "\nexport declare const count: number;\n"
@@ -324,16 +325,16 @@ func TestValueOfTheLibraryFromElsewhere(test *testing.T) {
 	}
 
 	checkReplacements(test, map[string]*replacement{
-		"a package that exports it again": shop(importOfShop, importOfLibrary, "runForever"+again),
+		"a package that exports it again": shop(importOfShop, importOfLibrary, functionAgain),
 		"a package that exports everything under a name": shop(
 			"export { library } from \"shop\";\n",
 			"export * as library from \""+settings.LibraryPackage+endOfImport, "everything"+again,
 		),
 		"a package that is the whole library": shop(
 			importOfShop, "import library = require(\""+settings.LibraryPackage+"\");\nexport = library;\n",
-			"runForever"+again,
+			functionAgain,
 		),
-		"a declare module that exports it again": ambient("export { runForever } from \"forever\";\n", "runForever"+again),
+		"a declare module that exports it again": ambient("export { runForever } from \"forever\";\n", functionAgain),
 		"a type of a declare module":             ambient("export type { PositiveNumber } from \"forever\";\n"),
 		"another value of a package that exports everything": shop(
 			"export { count } from \"shop\";\n", everythingAndMore,
@@ -342,7 +343,7 @@ func TestValueOfTheLibraryFromElsewhere(test *testing.T) {
 			"import * as shop from \"shop\";\nexport const price: number = shop.count;\n", everythingAndMore,
 		),
 		"such a package, run for its effect": shop("import \"shop\";\nexport {};\n", everythingAndMore),
-		"JavaScript of a package that TypeScript reads": replacementIn("", importOfShop, "runForever"+again).
+		"JavaScript of a package that TypeScript reads": replacementIn("", importOfShop, functionAgain).
 			withFile(shopScript, importOfLibrary).
 			withFile(shopManifest, "{ \"name\": \"shop\", \"main\": \"index.js\" }").
 			withOption(allowJavaScriptOption, true).withOption(moduleDepthOption, deepestModule),

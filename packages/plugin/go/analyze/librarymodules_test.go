@@ -17,7 +17,8 @@ func TestLibraryInEveryKindOfModule(test *testing.T) {
 		moduleOfECMAScript = "esnext"
 		importOfTypes      = "import type { PositiveNumber } from \"" + settings.LibraryPackage + endOfImport +
 			"export type Price = PositiveNumber;\n"
-		required = "import library = require(\"" + settings.LibraryPackage + "\");\nexport const start = library.runForever;\n"
+		required = "import library = require(\"" + settings.LibraryPackage + "\");\n" +
+			"export const start = library.runForever;\n"
 	)
 
 	projects := map[string]*replacement{}
@@ -25,16 +26,18 @@ func TestLibraryInEveryKindOfModule(test *testing.T) {
 	for _, module := range []string{
 		"commonjs", "node16", "node18", "node20", moduleOfNode, moduleOfECMAScript, "preserve",
 	} {
-		in := func(main string) *replacement { return replacementIn("", main).withOption(moduleOption, module) }
+		inModule := func(main string) *replacement {
+			return replacementIn("", main).withOption(moduleOption, module)
+		}
 
-		projects[module+", only types"] = in(importOfTypes)
-		projects[module+", runForever"] = in(importOfLibrary)
-		projects[module+", an ES module"] = in(importOfTypes+importOfLibrary).
+		projects[module+", only types"] = inModule(importOfTypes)
+		projects[module+", runForever"] = inModule(importOfLibrary)
+		projects[module+", an ES module"] = inModule(importOfTypes+importOfLibrary).
 			withFile(projectManifest, "{ \"type\": \"module\" }")
 
 		// TS1202 refuses "import x = require()" in the output of ES modules.
 		if module != moduleOfECMAScript {
-			projects[module+", require()"] = in(importOfTypes + required)
+			projects[module+", require()"] = inModule(importOfTypes + required)
 		}
 	}
 
@@ -52,19 +55,19 @@ func TestLibraryThatIsLinkedIntoAWorkspace(test *testing.T) {
 	)
 
 	for name, one := range map[string]struct {
-		preserved bool
 		changed   map[string]string
 		want      []string
+		preserved bool
 	}{
-		"links followed": {preserved: false, changed: nil, want: nil},
-		"links kept":     {preserved: true, changed: nil, want: nil},
+		"links followed": {changed: nil, want: nil, preserved: false},
+		"links kept":     {changed: nil, want: nil, preserved: true},
 		"links followed to another index.js": {
-			preserved: false, changed: map[string]string{store + libraryScript: fakeJavaScript},
-			want: []string{libraryScript + notOfTheLibrary},
+			changed: map[string]string{store + libraryScript: fakeJavaScript},
+			want:    []string{libraryScript + notOfTheLibrary}, preserved: false,
 		},
 		"links kept to another index.mjs": {
-			preserved: true, changed: map[string]string{store + libraryModule: fakeJavaScript},
-			want: []string{libraryModule + notOfTheLibrary},
+			changed: map[string]string{store + libraryModule: fakeJavaScript},
+			want:    []string{libraryModule + notOfTheLibrary}, preserved: true,
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
