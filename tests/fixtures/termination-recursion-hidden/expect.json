@@ -47,6 +47,12 @@
         "contains": ["End not proven for the recursion f -> (anonymous function) -> f."]
       },
       {
+        "code": "CP200",
+        "file": "src/reviver-cycle.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
         "code": "CP403",
         "file": "src/reviver-cycle.ts",
         "line": 6,
