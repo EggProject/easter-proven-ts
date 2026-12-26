@@ -686,6 +686,9 @@ func (walker *ownershipWalker) assignedName(target, value *shimast.Node) {
 		walker.holdsParts(target, value)
 	default:
 		walker.storedOutside(value, target.Text()+", a variable declared outside this function", current.declared)
+		// What a captured variable held is no part of its new value.
+		walker.state.holders.remove(symbol)
+		walker.state.reached.remove(symbol)
 	}
 }
 
@@ -825,13 +828,15 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 		return
 	}
 
+	walker.namesCaptured(containers)
+
+	own := walker.ownHolders(container, containers)
 	if slices.ContainsFunc(containers, func(current *holder) bool { return current.kind != holderLocal }) {
-		walker.keptInside(containers, added, placedValue{declared: declared, at: value, into: place})
+		walker.keptInside(containers, own, added, placedValue{declared: declared, at: value, into: place})
 	}
 
-	if name := skipOuter(container); name.Kind == shimast.KindIdentifier {
-		// The value goes into this object, and not into those stored in it.
-		containers = walker.state.reachedBy(walker.symbolOf(name))
+	if skipOuter(container).Kind == shimast.KindIdentifier {
+		containers = own
 	}
 
 	if walker.summary == nil {
@@ -841,11 +846,40 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 	walker.state.stores(containers, added)
 }
 
-// keptInside records that a container that lives on holds a value.
-func (walker *ownershipWalker) keptInside(containers, added []*holder, place placedValue) {
+// namesCaptured gives the captured variables among the holders of a container an
+// entry in the state: the variable holds from now on what is stored in it, as
+// every other name of the container does.
+func (walker *ownershipWalker) namesCaptured(containers []*holder) {
+	for _, current := range containers {
+		if current.isCaptured() && !walker.state.holders.has(current.symbol) {
+			walker.state.holders.set(current.symbol, listOf([]*holder{current}))
+		}
+	}
+}
+
+// ownHolders are the holders of a container without those of the values stored in
+// it: a value goes into this object, and not into the others.
+func (walker *ownershipWalker) ownHolders(container *shimast.Node, containers []*holder) []*holder {
+	name, _ := walker.pathTo(container)
+	if name == nil {
+		return containers
+	}
+
+	return walker.state.reachedBy(walker.symbolOf(name))
+}
+
+// keptInside records that a container that lives on holds a value. own are the
+// holders of the container itself. A captured one also has a place for a value
+// that it already holds, because no other rule sees the two places together.
+func (walker *ownershipWalker) keptInside(containers, own, added []*holder, place placedValue) {
 	walker.keep(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
 		return slices.Contains(containers, current) && !walker.isLoosened(current, place.declared)
 	}), walker.placeOf(place.at), place.declared)
+
+	if slices.ContainsFunc(own, (*holder).isCaptured) {
+		containers = own
+	}
+
 	walker.places(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
 		return slices.Contains(containers, current)
 	}), place)
@@ -866,7 +900,7 @@ func mayHold(containers, added []*holder) bool {
 		return false
 	}
 
-	captured := slices.ContainsFunc(containers, func(current *holder) bool { return current.kind == holderCaptured })
+	captured := slices.ContainsFunc(containers, (*holder).isCaptured)
 	if captured && slices.ContainsFunc(added, (*holder).heldElsewhere) {
 		return false
 	}
@@ -883,7 +917,12 @@ func mayHold(containers, added []*holder) bool {
 // heldElsewhere reports whether something other than the function, the
 // function around it or the object a constructor makes holds the value.
 func (current *holder) heldElsewhere() bool {
-	return !current.owned() && current.kind != holderCaptured && current.kind != holderConstructed
+	return !current.owned() && !current.isCaptured() && current.kind != holderConstructed
+}
+
+// isCaptured reports whether this function took the value from the one around it.
+func (current *holder) isCaptured() bool {
+	return current.kind == holderCaptured
 }
 
 // nested walks a nested function or class: what it captures is used at this

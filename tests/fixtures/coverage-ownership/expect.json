@@ -197,6 +197,22 @@
         "contains": ["Contract not proven for return value of leasedPriceWrong"]
       },
       {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 29,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:28"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 30,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:28"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/value-under-a-key.ts",
         "line": 22,

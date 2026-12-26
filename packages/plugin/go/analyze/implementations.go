@@ -564,8 +564,9 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
-		searched: map[*shimchecker.Type]bool{}, readsBrought: map[*shimchecker.Type]bool{}, bringsNone: map[*shimchecker.Type]bool{},
-		sends: false, bringsAll: false, bringsUnknown: false,
+		searched: map[*shimchecker.Type]bool{}, readsBrought: map[*shimchecker.Type]bool{},
+		bringsNone: map[*shimchecker.Type]bool{},
+		sends:      false, bringsAll: false, bringsUnknown: false,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {

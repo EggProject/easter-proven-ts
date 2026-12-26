@@ -149,6 +149,21 @@ func TestObjectsBesideOneThatIsGivenAway(test *testing.T) {
 	expectPrograms(test, "objects-given-away.txt")
 }
 
+// TestValuesInACapturedContainer verifies that a function that runs later knows
+// what it stored in an object it captured, under every name of that object.
+func TestValuesInACapturedContainer(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "captured-containers.txt")
+}
+
+// TestNamesOfAnotherTypeThanTheirObject verifies that a function that names an
+// object is seen to hold it, also when the type of the name shows a number or a
+// text there.
+func TestNamesOfAnotherTypeThanTheirObject(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "names-of-another-type.txt")
+}
+
 // TestPackagesAsObjects verifies that a constant that is not exported stays
 // trusted when a package is taken as an object.
 func TestPackagesAsObjects(test *testing.T) {

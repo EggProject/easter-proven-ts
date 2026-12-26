@@ -60,6 +60,7 @@ flowchart TD
 - **An order that changes the counterexample:** a shorter formula with the parts in another order gives z3 another search. A proven function became `CP200` with `:named`, and one query needed 41 percent more steps with `define-fun`. Keep the order of the parts, and compare the steps of every query, not only the sum.
 - **Two maps that do not come from one map:** each `newSharedMap` numbers its own keys, and `differences` reads both maps with the numbers of the first. So it pairs the values of different keys, and a wrong program can pass. Compare or join only states that come from one state, and get an empty one with `emptied`, not from `newSharedMap`.
 - **A generator that measures TypeScript:** long chains of conditions or of `+` in one function spend most of the time in the checker of TypeScript itself. Look at a profile before you blame or change our code.
+- **A quick answer from the type or from one function:** a test that skips a walk because a name has the type of a number, or because the state of this function does not know the variable, loses a check. A type assertion or a type predicate gives an object such a type, and a captured variable is known only outside. Ask which holders the name has (`canBeObject`, `ownHolders`), and use the type only to say yes sooner, never to say no alone.
 - **A gain that removes a check:** the wrong program next to the generated one still has to be reported. Write it for every gain that skips a question or shares a state.
 
 ## Checks

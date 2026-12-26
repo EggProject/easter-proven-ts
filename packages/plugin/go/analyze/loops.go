@@ -238,14 +238,7 @@ func (prover *prover) runRepeated(run func()) {
 // exposesOneOf reports whether one of the exposures gave an object that the
 // variables of a state hold to a name of a weaker type.
 func exposesOneOf(before *sharedMap[*shimast.Symbol, value], exposures []exposure) bool {
-	exposed := map[*identity]bool{}
-
-	for _, before := range exposures {
-		if before.aliasedSince == notExposed && before.object.aliasedSince != notExposed {
-			exposed[before.object] = true
-		}
-	}
-
+	exposed := exposedSince(exposures)
 	if len(exposed) == settings.EmptyLength {
 		return false
 	}
@@ -257,6 +250,19 @@ func exposesOneOf(before *sharedMap[*shimast.Symbol, value], exposures []exposur
 	}
 
 	return false
+}
+
+// exposedSince are the objects that were exposed after the exposures were noted.
+func exposedSince(exposures []exposure) map[*identity]bool {
+	exposed := map[*identity]bool{}
+
+	for _, noted := range exposures {
+		if noted.aliasedSince == notExposed && noted.object.aliasedSince != notExposed {
+			exposed[noted.object] = true
+		}
+	}
+
+	return exposed
 }
 
 func holdsIdentity(values []value, wanted map[*identity]bool) bool {

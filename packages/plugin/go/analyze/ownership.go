@@ -561,6 +561,8 @@ type ownershipWalker struct {
 	laterFunctions map[*shimast.Node]*laterCode
 	// namingObjects remembers namesObjects.
 	namingObjects map[*shimast.Node]bool
+	// holdingNames are the names that hold an object although their type has none.
+	holdingNames map[*shimast.Symbol]bool
 	// stores are the places a summary has recorded as storing an argument.
 	stores map[*shimast.Node]bool
 	name   string
@@ -603,7 +605,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		thrown: nil, unnamed: map[*shimast.Symbol]bool{}, finishing: settings.EmptyLength, moves: settings.EmptyLength,
 		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{}, abandoned: map[*holder]startedUse{},
 		capturedNames: map[*shimast.Node][]capturedName{}, laterFunctions: map[*shimast.Node]*laterCode{},
-		namingObjects: map[*shimast.Node]bool{},
+		namingObjects: map[*shimast.Node]bool{}, holdingNames: map[*shimast.Symbol]bool{},
 		functionNames: map[*shimast.Node]*functionNames{}, sharedParts: map[*shimast.Node]*holder{},
 	}
 	walker.thrown = walker.unnamedValue()
@@ -1025,9 +1027,10 @@ func (analyzer *Analyzer) mutableType(current *shimchecker.Type) bool {
 	}
 }
 
-// isLocal reports whether a symbol is a binding of the function walked.
+// isLocal reports whether a symbol is a binding of the function walked. The state
+// has a captured variable, too, once the function stored a value in it.
 func (walker *ownershipWalker) isLocal(symbol *shimast.Symbol) bool {
-	return walker.state.holders.has(symbol)
+	return walker.state.holders.has(symbol) && !walker.holderOf(symbol).isCaptured()
 }
 
 // bindTo binds every name of a declaration name or pattern to its own holder
@@ -1084,6 +1087,10 @@ func (walker *ownershipWalker) bindName(name *shimast.Node, from []*holder) {
 
 	if held, rebound := walker.state.holders.get(symbol); rebound {
 		from = walker.rebinds(name, symbol, held.elements, from)
+	}
+
+	if len(from) > settings.EmptyLength {
+		walker.holdsObject(symbol)
 	}
 
 	walker.state.holders.set(symbol, listOf(append([]*holder{own}, from...)))
