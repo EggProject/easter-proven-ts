@@ -36,8 +36,8 @@ func waitingEnd(reason string) loopEnd {
 
 // The reasons the end of a loop is not proven.
 const (
-	noMeasure    = "no number and no text of the loop is proven to rise or to fall in every round"
-	notRun       = "the prover does not run the code around the loop, so nothing is known about its rounds"
+	noMeasure      = "no number and no text of the loop is proven to rise or to fall in every round"
+	notRun         = "the prover does not run the code around the loop, so nothing is known about its rounds"
 	waitsUnchanged = "no variable of the loop changes in a way that brings its end closer: it only waits until something " +
 		"else changes"
 	waitsOutside = "every round waits for something outside the loop, and nothing shows that it comes: the input can be " +

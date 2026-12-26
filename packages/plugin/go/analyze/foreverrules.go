@@ -263,7 +263,7 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 		analyzer.reportRepetition(file, inner, &diagnostic.RepetitionReport{
 			Location: analyzer.location(file, inner), Function: enclosingName(call), Repetition: roundOfRunForever,
 			State: "", MustWait: false,
-			Reason: "the round waits here for another " + settings.RunForever + ", which never ends, so there is no second round",
+			Reason:     "the round waits here for another " + settings.RunForever + ", which never ends, so there is no second round",
 			Suggestion: "start both side by side, for example with Promise.all, or do the inner work once in each round",
 		})
 
