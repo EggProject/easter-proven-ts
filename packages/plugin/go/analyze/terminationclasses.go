@@ -88,7 +88,7 @@ func (analyzer *Analyzer) constructsPlainly(base *shimast.Node, arguments []*shi
 		return analyzer.arePrimitive(arguments) && !slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
 			return outerAssertion(argument) != nil
 		})
-	case arrayTypeName, mapTypeName, "Set":
+	case arrayTypeName, mapTypeName, setTypeName:
 		return len(arguments) == settings.EmptyLength
 	default:
 		return false

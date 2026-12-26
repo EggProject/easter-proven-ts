@@ -9,8 +9,8 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// movesList reports whether a loop empties or fills a list that only one variable
-// holds: its condition asks for an element and every round takes one away, or its
+// movesList reports whether a loop goes through a text (movesPosition), or empties or
+// fills a list that only one variable holds: its condition asks for an element and every round takes one away, or its
 // condition keeps the length below a limit and every round adds an element. pop and
 // shift of an empty list take nothing away, and push without an argument or with a
 // spread can add nothing
@@ -22,6 +22,10 @@ func (prover *prover) movesList(loop *shimast.Node) bool {
 	}
 
 	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
+		if prover.movesPosition(loop, part) {
+			return true
+		}
+
 		if list := prover.analyzer.askedElement(part); list != nil {
 			return prover.emptiesList(loop, list)
 		}

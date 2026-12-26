@@ -26,6 +26,9 @@ type listReplacements struct {
 	// prototypes says that the program can give a class another base class than the one
 	// that it names.
 	prototypes bool
+	// texts says that the program can give every text or every regular expression
+	// another method.
+	texts bool
 }
 
 // replacedListOperation is the first place where the program gives a list of the
@@ -90,7 +93,7 @@ func (analyzer *Analyzer) searchListReplacements() *listReplacements {
 		return analyzer.listOperations
 	}
 
-	found := &listReplacements{arrays: "", collections: "", changed: "", prototypes: false}
+	found := &listReplacements{arrays: "", collections: "", changed: "", prototypes: false, texts: false}
 	analyzer.listOperations = found
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -122,6 +125,7 @@ func (analyzer *Analyzer) collectReplacements(
 	}
 
 	found.prototypes = found.prototypes || analyzer.changesPrototype(node)
+	found.texts = found.texts || analyzer.reachesTexts(node)
 
 	node.ForEachChild(func(part *shimast.Node) bool {
 		analyzer.collectReplacements(file, part, found)
@@ -219,6 +223,50 @@ func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
 
 	return call == nil || len(call.Arguments()) == settings.EmptyLength ||
 		!analyzer.isOfOwnClass(call.Arguments()[settings.FirstArgument])
+}
+
+// reachesTexts reports whether a node can give the object that every text or every
+// regular expression takes its methods from: it names prototype of something else than
+// another class, or getPrototypeOf, or changesPrototype holds.
+func (analyzer *Analyzer) reachesTexts(node *shimast.Node) bool {
+	const prototypeName = "prototype"
+
+	switch node.Kind {
+	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
+		if node.Text() == "getPrototypeOf" {
+			return true
+		}
+
+		if node.Text() != prototypeName {
+			return analyzer.changesPrototype(node)
+		}
+
+		access := node.Parent
+		if access.Kind != shimast.KindPropertyAccessExpression || access.Name() != node {
+			return true
+		}
+
+		class := skipOuter(access.Expression())
+
+		return class.Kind != shimast.KindIdentifier || class.Text() == stringObject || class.Text() == "RegExp" ||
+			!analyzer.isGlobalLibrary(class) && analyzer.declaredClass(class) == nil
+	case shimast.KindElementAccessExpression:
+		if analyzer.changesPrototype(node) {
+			return true
+		}
+
+		index := skipOuter(node.AsElementAccessExpression().ArgumentExpression)
+		if index.Kind == shimast.KindStringLiteral || index.Kind == shimast.KindNoSubstitutionTemplateLiteral ||
+			index.Kind == shimast.KindNumericLiteral {
+			return false
+		}
+
+		object := analyzer.checker.GetTypeAtLocation(node.Expression())
+
+		return object == nil || analyzer.checker.GetPropertyOfType(object, prototypeName) != nil
+	default:
+		return false
+	}
 }
 
 // changesPrototype reports whether a node can give a class another base class: it names

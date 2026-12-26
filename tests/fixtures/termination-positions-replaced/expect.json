@@ -1,0 +1,37 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/another-exec-through-the-prototype.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for prototype.exec in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/another-exec-through-the-prototype.ts",
+        "line": 9,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-exec.ts",
+        "line": 2,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for RegExp.prototype.exec in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-exec.ts",
+        "line": 8,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      }
+    ]
+  }
+}
