@@ -15,6 +15,7 @@ func (analyzer *Analyzer) trapEffects(trap *shimast.Node) *functionEffects {
 	effects := anyEffects()
 	if trap == nil {
 		effects.receiver = anyEffect()
+		effects.receiver.written = true
 
 		return effects
 	}

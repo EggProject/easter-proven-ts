@@ -83,6 +83,18 @@ func (walker *ownershipWalker) changesLent(node *shimast.Node, holders []*holder
 	walker.changesPending(node, holders, declared)
 }
 
+// changeLent applies the change a callee makes to one argument. A call that was
+// started before is disturbed only by a change that changes confirms.
+func (walker *ownershipWalker) changeLent(node *shimast.Node, lent *lentArgument) {
+	walker.changedHolders(lent.holders, lent.changes())
+
+	if lent.changes() && !walker.isStartedElement(node) {
+		walker.disturbsStarted(node, lent.holders)
+	}
+
+	walker.changesPending(node, lent.holders, lent.placed())
+}
+
 // applyEffect applies what a callee does to one argument.
 func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgument) {
 	if lent.callback {
@@ -94,8 +106,7 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 	}
 
 	if lent.effect.changed && len(lent.holders) > settings.EmptyLength {
-		walker.changedHolders(lent.holders, lent.changes())
-		walker.changesLent(node, lent.holders, lent.placed())
+		walker.changeLent(node, lent)
 	}
 
 	if lent.effect.thrown {

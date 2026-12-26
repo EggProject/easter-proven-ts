@@ -206,6 +206,7 @@ func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 func (analyzer *Analyzer) unknownEffects() *functionEffects {
 	effects := anyEffects()
 	effects.receiver = effects.receiver.joined(analyzer.detachedReceiver())
+	effects.further.written = true
 
 	return effects
 }

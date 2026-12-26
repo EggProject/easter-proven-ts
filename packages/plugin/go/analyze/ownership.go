@@ -1188,6 +1188,7 @@ func (walker *ownershipWalker) usesArguments(identifier *shimast.Node) {
 	}
 
 	effect := anyEffect()
+	effect.written = true
 	effect.kept = walker.placeOf(identifier)
 	walker.summary.onEveryArgument(effect)
 }

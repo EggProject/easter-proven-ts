@@ -765,10 +765,11 @@ func isGenerator(function *shimast.Node) bool {
 // code. A readonly parameter is no exception: TypeScript accepts a function
 // with a mutable parameter in the place of one with a readonly parameter. The
 // bodies in the project that a declared method can run are known by its name,
-// and the function behind any other declaration is not.
+// and the function behind any other declaration is not, nor what a decorator
+// makes of a body.
 func invisibleEffects(declaration *shimast.Node) *functionEffects {
 	effects := anyEffects()
-	if !isDeclaredMethod(declaration) {
+	if !isDeclaredMethod(declaration) || declaration.Body() != nil {
 		effects.further.written, effects.receiver.written = true, true
 	}
 

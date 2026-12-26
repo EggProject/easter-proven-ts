@@ -142,3 +142,67 @@ export async function loweredTwice(view: View): Promise<number> {
 
   return first + second;
 }
+
+export async function picked(service: Pick<Service, "users" | "items">): Promise<number> {
+  const [users, items] = await Promise.all([service.users(), service.items()]);
+
+  return users + items;
+}
+
+type Use = (first: { readonly price: number }, second: { readonly price: number }) => number;
+
+function spoil(first: { price: number }, second: { readonly price: number }): number {
+  first.price = -1;
+
+  return second.price;
+}
+
+const uses: Use[] = [spoil];
+
+// CP403: nothing says which function stands in an array.
+export function usedFromAnArray(item: { readonly price: number }): number {
+  return uses[0]?.(item, item) ?? 0;
+}
+
+function throughArguments(
+  first: { readonly price: number },
+  second: { readonly price: number },
+): number {
+  void first;
+  (arguments[0] as { price: number }).price = -1;
+
+  return second.price;
+}
+
+// CP403: the function writes the first argument through the name arguments.
+export function usedThroughArguments(item: { readonly price: number }): number {
+  return throughArguments(item, item);
+}
+
+function logged<Method>(method: Method, context: ClassMethodDecoratorContext): Method {
+  void context;
+
+  return method;
+}
+
+interface Comparing {
+  compare(first: { readonly price: number }, second: { readonly price: number }): number;
+}
+
+class Decorated implements Comparing {
+  @logged
+  compare(first: { price: number }, second: { readonly price: number }): number {
+    first.price = -1;
+
+    return second.price;
+  }
+}
+
+export function decorated(): Comparing {
+  return new Decorated();
+}
+
+// CP403: a decorator can put another function in the place of the method.
+export function compared(comparing: Comparing, item: { readonly price: number }): number {
+  return comparing.compare(item, item);
+}
