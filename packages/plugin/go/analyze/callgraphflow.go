@@ -219,18 +219,30 @@ func (flow *valueFlow) listOf(node *shimast.Node, elements *valueCell) *entity {
 // symbolValue is the value of a name: what was written to the variable, and the
 // declarations of the name.
 func (flow *valueFlow) symbolValue(node *shimast.Node, symbol *shimast.Symbol, into *valueCell) {
-	flow.move(flow.variable(symbol), into)
+	flow.moveDeclared(node, flow.variable(symbol), into)
 
 	for _, declaration := range symbol.Declarations() {
 		switch {
 		case isPlatformFile(sourceFileOf(declaration)):
 			flow.libraryValue(node, declaration, into)
 		case flow.isForeign(declaration):
-			flow.put(into, flow.foreign(declaration))
+			if !flow.graph.analyzer.isPrimitive(node) {
+				flow.put(into, flow.foreign(declaration))
+			}
 		default:
 			flow.declaredValue(declaration, into)
 		}
 	}
+}
+
+// moveDeclared is move, but a value of a package that the place declares as a
+// number, a text or a boolean is no entity.
+func (flow *valueFlow) moveDeclared(node *shimast.Node, from, into *valueCell) {
+	flow.each(from, func(held *entity) {
+		if held.kind != packageEntity || !flow.graph.analyzer.isPrimitive(node) {
+			flow.put(into, held)
+		}
+	})
 }
 
 // declaredValue is the value that a declaration of the project itself gives.

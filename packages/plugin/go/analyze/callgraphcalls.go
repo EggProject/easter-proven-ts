@@ -295,7 +295,10 @@ func (flow *valueFlow) enterPackage(call *callFlow, target *entity) {
 		})
 	}
 
-	flow.put(call.result, target)
+	if !flow.graph.analyzer.isPrimitive(call.site) {
+		flow.put(call.result, target)
+	}
+
 	flow.giveAway(call)
 }
 
@@ -326,7 +329,11 @@ func (flow *valueFlow) enterFunction(call *callFlow, target *entity) {
 	passing := *call
 	passing.direct, passing.spread = call.direct && !target.bound, call.spread || target.bound
 	call.known = true
-	flow.graph.add(codeRun{from: call.runner, code: target.node, site: call.site, direct: passing.direct})
+
+	if target.node != nearestFunction(call.site) || !flow.startsNewTurn(call.site) {
+		flow.graph.add(codeRun{from: call.runner, code: target.node, site: call.site, direct: passing.direct})
+	}
+
 	flow.pass(&passing, made)
 
 	switch {
@@ -392,7 +399,7 @@ func (flow *valueFlow) runMember(
 	site *shimast.Node, receivers *valueCell, name string, arguments []*valueCell, result *valueCell,
 ) {
 	use := flow.newUse(site, receivers, newCell())
-	use.name, use.named = name, true
+	use.name, use.named, use.hidden = name, true, true
 
 	flow.each(receivers, func(held *entity) {
 		if held.kind != outsideEntity && held.kind != libraryEntity {
@@ -412,9 +419,13 @@ func (flow *valueFlow) runHidden(
 	flow.enter(call, target)
 
 	if call.unknown || len(call.missing) > settings.EmptyLength {
-		flow.undecideOnce(site, !call.unknown, "it runs code that is not known")
+		flow.undecideOnce(site, !call.unknown, hiddenRun)
 	}
 }
+
+// hiddenRun is the reason for a place that runs a function which is not known
+// without a call in the source.
+const hiddenRun = "it runs code that is not known"
 
 // decide tells the graph why the target or the end of a call is not known.
 func (flow *valueFlow) decide(call *callFlow) {
@@ -463,6 +474,10 @@ func libraryName(declaration *shimast.Node) string {
 	return ownerPrefix(declaration.Parent) + name
 }
 
+// globalScope is the name of the block in which a module declares names that are
+// known everywhere: declare global.
+const globalScope = "global"
+
 // ownerPrefix is the name of the interface, the class or the object type around a
 // declaration, followed by a point, or nothing.
 func ownerPrefix(owner *shimast.Node) string {
@@ -473,8 +488,9 @@ func ownerPrefix(owner *shimast.Node) string {
 		if owner.Name() != nil {
 			return owner.Name().Text() + "."
 		}
-	case (owner.Kind == shimast.KindTypeLiteral || owner.Kind == shimast.KindModuleBlock) && owner.Parent != nil &&
-		owner.Parent.Name() != nil:
+	case owner.Kind == shimast.KindTypeLiteral && owner.Parent != nil && owner.Parent.Name() != nil:
+		return owner.Parent.Name().Text() + "."
+	case owner.Kind == shimast.KindModuleBlock && owner.Parent.Name().Text() != globalScope:
 		return owner.Parent.Name().Text() + "."
 	default:
 	}

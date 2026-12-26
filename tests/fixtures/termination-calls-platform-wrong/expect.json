@@ -1,0 +1,63 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/dispatched.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for target.dispatchEvent(new Event(\"go\")) in send."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/emitted.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for new EventEmitter() in send."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/emitted.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for emitter.on(\"go\", (): void => { in send."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/emitted.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the recursion send -> (anonymous function) -> send."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/emitted.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for emitter.emit(\"go\") in send."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/next-tick-self.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the recursion again -> (anonymous function) -> again."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-set-timeout.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the recursion setTimeout -> (anonymous function) -> again -> setTimeout."
+        ]
+      }
+    ]
+  }
+}

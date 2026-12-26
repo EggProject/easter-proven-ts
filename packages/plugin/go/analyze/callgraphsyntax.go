@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimscanner "github.com/microsoft/typescript-go/shim/scanner"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -211,6 +212,10 @@ func (flow *valueFlow) binary(node *shimast.Node, into *valueCell) {
 		flow.move(flow.of(left), into)
 		flow.move(flow.of(right), into)
 	case shimast.KindEqualsEqualsEqualsToken, shimast.KindExclamationEqualsEqualsToken:
+	case shimast.KindInKeyword:
+		if left.Kind != shimast.KindPrivateIdentifier {
+			flow.convert(node, left)
+		}
 	case shimast.KindInstanceOfKeyword:
 		flow.runMember(node, flow.of(right), symbolMember("hasInstance"), []*valueCell{flow.of(left)}, newCell())
 	default:
@@ -394,10 +399,14 @@ func (flow *valueFlow) yield(node *shimast.Node, into *valueCell) {
 	}
 }
 
-// jsx is an element: a package creates it and runs the component.
+// jsx is an element: a package creates it and runs the component. The elements
+// inside of an element belong to its report.
 func (flow *valueFlow) jsx(node *shimast.Node, into *valueCell) {
 	flow.put(into, flow.foreign(node))
-	flow.undecideOnce(node, true, "a package creates and renders the element")
+
+	if !isInsideElement(node) {
+		flow.undecideOnce(node, true, "a package creates and renders the element")
+	}
 
 	tag := node
 	if node.Kind == shimast.KindJsxElement {
@@ -409,13 +418,27 @@ func (flow *valueFlow) jsx(node *shimast.Node, into *valueCell) {
 	}
 
 	component := tag.TagName()
-	if component.Kind != shimast.KindIdentifier && component.Kind != shimast.KindPropertyAccessExpression {
+	if component.Kind != shimast.KindPropertyAccessExpression &&
+		(component.Kind != shimast.KindIdentifier || shimscanner.IsIntrinsicJsxName(component.Text())) {
 		return
 	}
 
 	flow.each(flow.of(component), func(target *entity) {
 		flow.runHidden(node, target, newCell(), []*valueCell{flow.singleValue(flow.outside)}, newCell())
 	})
+}
+
+// isInsideElement reports whether an element is a part of another element, and no
+// function stands between them.
+func isInsideElement(node *shimast.Node) bool {
+	for parent := node.Parent; parent != nil && !isCode(parent); parent = parent.Parent {
+		if parent.Kind == shimast.KindJsxElement || parent.Kind == shimast.KindJsxSelfClosingElement ||
+			parent.Kind == shimast.KindJsxFragment {
+			return true
+		}
+	}
+
+	return false
 }
 
 // visit follows a node and everything in it. Types and declarations of what
