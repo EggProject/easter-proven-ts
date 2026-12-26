@@ -105,3 +105,21 @@ export function take(value: Same): void { pass(value); }
 		test.Errorf(allocatesTooMuch, used)
 	}
 }
+
+// TestAPartOfATypeCanHaveNoEnd verifies that the analysis ends early at an alias
+// whose type argument is an array of the alias: each of them is a new type. It
+// took 1.4 GB.
+//
+//nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
+func TestAPartOfATypeCanHaveNoEnd(test *testing.T) {
+	const mostMemory = 100_000_000
+
+	used := allocated(test, `
+type Nest<Value> = Value | Nest<Value[]>[];
+declare function send(value: Nest<string>): void;
+export function pass(value: Nest<string>): void { send(value); }
+`)
+	if used > mostMemory {
+		test.Errorf(allocatesTooMuch, used)
+	}
+}

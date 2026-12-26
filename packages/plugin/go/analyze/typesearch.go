@@ -16,10 +16,11 @@ import (
 // search does not depend on the ones before it.
 type typeSearch struct {
 	analyzer *Analyzer
-	// seen are the types the search has entered, and measured those whose parts it
-	// has counted.
-	seen, measured map[*shimchecker.Type]bool
-	parts          int
+	seen     map[*shimchecker.Type]bool
+	// measured are the types whose parts the search has counted, with the number of
+	// types that stand in one another in them: two for Box<Box<string>>.
+	measured map[*shimchecker.Type]int
+	parts    int
 	// deep is whether type arguments went further into one another than
 	// settings.MaximumTypeDepth.
 	deep bool
@@ -27,7 +28,7 @@ type typeSearch struct {
 
 func (analyzer *Analyzer) newTypeSearch() *typeSearch {
 	return &typeSearch{
-		analyzer: analyzer, seen: map[*shimchecker.Type]bool{}, measured: map[*shimchecker.Type]bool{},
+		analyzer: analyzer, seen: map[*shimchecker.Type]bool{}, measured: map[*shimchecker.Type]int{},
 		parts: settings.EmptyLength, deep: false,
 	}
 }
@@ -38,34 +39,41 @@ func (search *typeSearch) isEndless() bool {
 		search.parts > settings.MaximumSearchedParts
 }
 
-// enter records a type, and counts its parts: its list of type arguments, of the
-// types of a union or of a template, and the length of a text, with those of
-// the type arguments. A type that is longer at every step takes gigabytes before
-// the search is in the ten thousandth one, which the number of types does not
-// show.
+// enter records a type and measures it.
 func (search *typeSearch) enter(current *shimchecker.Type) {
-	if search.seen[current] {
-		return
+	if !search.seen[current] {
+		search.seen[current] = true
+		search.measure(current, settings.EmptyLength)
+	}
+}
+
+// measure counts the parts of a type: its list of type arguments, of the types
+// of a union or of a template, and the length of a text, with those of the type
+// arguments. A type that is longer at every step takes gigabytes before the
+// search is in the ten thousandth one, which the number of types does not show.
+// It returns how many types stand in one another in the type. The parts of one
+// type can have no end themselves, as in type Nest<Value> = Nest<Value[]>[], so
+// level counts the types around it. A type inside of itself does not count again.
+func (search *typeSearch) measure(current *shimchecker.Type, level int) int {
+	known, found := search.measured[current]
+	if found || current == nil || search.isEndless() {
+		return known
 	}
 
-	search.seen[current] = true
-	search.deep = search.deep || search.analyzer.depth(current) > settings.MaximumTypeDepth
-	open := []*shimchecker.Type{current}
+	search.measured[current] = settings.EmptyLength
+	parts := search.analyzer.partsOfType(current)
+	search.parts += len(parts) + lengthOfTexts(current)/settings.CharactersOfAPart
+	search.deep = level > settings.MaximumTypeDepth
 
-	for len(open) > settings.EmptyLength && !search.isEndless() {
-		next := open[settings.FirstElement]
-		open = open[singleArgument:]
-
-		if next == nil || search.measured[next] {
-			continue
-		}
-
-		search.measured[next] = true
-
-		parts := search.analyzer.partsOfType(next)
-		search.parts += len(parts) + lengthOfTexts(next)/settings.CharactersOfAPart
-		open = append(open, parts...)
+	deepest := settings.EmptyLength
+	for _, part := range parts {
+		deepest = max(deepest, search.measure(part, level+incrementStep)+incrementStep)
 	}
+
+	search.measured[current] = deepest
+	search.deep = search.deep || deepest > settings.MaximumTypeDepth
+
+	return deepest
 }
 
 // enterAll records the types that have some forms.
@@ -88,30 +96,6 @@ func (analyzer *Analyzer) partsOfType(current *shimchecker.Type) []*shimchecker.
 	}
 
 	return parts
-}
-
-// depth is how many types stand in one another in the parts of a type: two for
-// Box<Box<string>>. A type that is a part of itself does not count again.
-func (analyzer *Analyzer) depth(current *shimchecker.Type) int {
-	if current == nil {
-		return settings.EmptyLength
-	}
-
-	known, found := analyzer.depths[current]
-	if found {
-		return known
-	}
-
-	analyzer.depths[current] = settings.EmptyLength
-
-	deepest := settings.EmptyLength
-	for _, part := range analyzer.partsOfType(current) {
-		deepest = max(deepest, analyzer.depth(part)+incrementStep)
-	}
-
-	analyzer.depths[current] = deepest
-
-	return deepest
 }
 
 // typePair is a question about two types.
