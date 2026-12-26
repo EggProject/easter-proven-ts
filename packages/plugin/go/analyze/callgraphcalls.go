@@ -76,7 +76,7 @@ func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
 	call.constructs = node.Kind == shimast.KindNewExpression || callee.Kind == shimast.KindSuperKeyword
 	call.direct = true
 	flow.calls = append(flow.calls, call)
-	flow.passArguments(call, node)
+	flow.passArguments(call, node.Arguments())
 
 	if callee.Kind == shimast.KindSuperKeyword {
 		flow.superCall(call, node)
@@ -86,7 +86,7 @@ func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
 
 	flow.receive(call, callee)
 
-	if flow.callsThrough(call, callee) {
+	if flow.callsIndirectly(call, callee) {
 		return
 	}
 
@@ -96,8 +96,8 @@ func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
 
 // passArguments are the values of the arguments of a call. After a spread the
 // positions are not known.
-func (flow *valueFlow) passArguments(call *callFlow, node *shimast.Node) {
-	for _, argument := range node.Arguments() {
+func (flow *valueFlow) passArguments(call *callFlow, arguments []*shimast.Node) {
+	for _, argument := range arguments {
 		if argument.Kind == shimast.KindSpreadElement {
 			call.spread, call.direct = true, false
 			call.arguments = append(call.arguments, flow.iterate(argument, flow.of(argument.Expression())))
@@ -190,7 +190,7 @@ func (flow *valueFlow) callsThrough(call *callFlow, callee *shimast.Node) bool {
 	}
 
 	binds := callee.Name().Text() == "bind"
-	if !binds && callee.Name().Text() != "call" && callee.Name().Text() != "apply" {
+	if !binds && callee.Name().Text() != "call" && callee.Name().Text() != applyMethod {
 		return false
 	}
 
@@ -211,6 +211,89 @@ func (flow *valueFlow) callsThrough(call *callFlow, callee *shimast.Node) bool {
 		} else {
 			flow.enter(call, target)
 		}
+	})
+
+	return true
+}
+
+// callsIndirectly follows a call whose function is an argument or the receiver of another
+// one, and reports whether it is such a call.
+func (flow *valueFlow) callsIndirectly(call *callFlow, callee *shimast.Node) bool {
+	return flow.callsReflected(call, callee) || flow.callsThrough(call, callee)
+}
+
+// The arguments of Reflect.apply and of Reflect.construct in front of the list: the
+// function, and for apply the value of this.
+const (
+	reflectObject     = "Reflect"
+	applyMethod       = "apply"
+	constructFunction = "construct"
+	listOfConstruct   = 1
+	listOfApply       = 2
+)
+
+// reflectedList is the list of arguments that a call of Reflect.apply or of
+// Reflect.construct gives its first argument, or nil. A list that is written in the call
+// has no getter, no length and no iterator of its own, so nothing else runs
+// (https://tc39.es/ecma262/multipage/reflection.html#sec-reflect.apply). Every other list,
+// a spread in front of it, and a third argument of construct, whose prototype is read,
+// leave the end of the call unknown.
+func (flow *valueFlow) reflectedList(call *callFlow, callee *shimast.Node) *shimast.Node {
+	analyzer := flow.graph.analyzer
+	if callee.Kind != shimast.KindPropertyAccessExpression || !analyzer.callsPlatform(call.site) || call.spread {
+		return nil
+	}
+
+	object := skipOuter(callee.Expression())
+	if object.Kind != shimast.KindIdentifier || object.Text() != reflectObject || !analyzer.isGlobalLibrary(object) {
+		return nil
+	}
+
+	position, isKnown := map[string]int{
+		applyMethod: listOfApply, constructFunction: listOfConstruct,
+	}[callee.Name().Text()]
+	if !isKnown || len(call.arguments) != position+singleArgument {
+		return nil
+	}
+
+	list := skipOuter(call.site.Arguments()[position])
+	if list.Kind != shimast.KindArrayLiteralExpression {
+		return nil
+	}
+
+	return list
+}
+
+// callsReflected follows Reflect.apply and Reflect.construct, which run their first
+// argument with the elements of a list.
+func (flow *valueFlow) callsReflected(call *callFlow, callee *shimast.Node) bool {
+	list := flow.reflectedList(call, callee)
+	if list == nil {
+		return false
+	}
+
+	reflected := flow.newCall(call.site, call.result)
+	reflected.constructs = callee.Name().Text() == constructFunction
+	flow.passArguments(reflected, list.AsArrayLiteralExpression().Elements.Nodes)
+
+	if !reflected.constructs {
+		reflected.receiver = call.arguments[settings.SecondArgument]
+	}
+
+	flow.each(call.arguments[settings.FirstElement], func(target *entity) {
+		if target.kind != functionEntity && target.kind != classEntity {
+			flow.enter(call, flow.unknown)
+
+			return
+		}
+
+		if !call.known {
+			flow.calls = append(flow.calls, reflected)
+		}
+
+		call.known = true
+
+		flow.enter(reflected, target)
 	})
 
 	return true

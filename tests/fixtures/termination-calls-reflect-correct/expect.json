@@ -1,0 +1,11 @@
+{
+  "check": { "exit": 0, "diagnostics": [] },
+  "build": { "exit": 0 },
+  "runtime": [
+    { "module": "reflect.js", "expression": "module.applied()", "returns": 1 },
+    { "module": "reflect.js", "expression": "module.made().price", "returns": 2 },
+    { "module": "reflect.js", "expression": "module.method()", "returns": 3 },
+    { "module": "reflect.js", "expression": "module.several()", "returns": 4 },
+    { "module": "reflect.js", "expression": "module.arrow()", "returns": 5 }
+  ]
+}

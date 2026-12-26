@@ -153,6 +153,12 @@ A function that is given away runs at once or later:
 
 **A call whose target is not known is `CP200`.** The field-based call graphs of the literature leave out computed names, `call`, `apply` and reflection on purpose and are incomplete by design. Here each of them has to be an edge or `CP200`.
 
+`Reflect.apply(walk, undefined, [value])` and `Reflect.construct(Item, [value])` are edges like `walk.apply(undefined, [value])` and `new Item(value)`, because both [call the function with the elements of the list](https://tc39.es/ecma262/multipage/reflection.html#sec-reflect.apply) and do nothing else that can run code. They count only when nothing is hidden: `Reflect` is the global one and the program does not write to it, the function is code of the project, and the list is an array literal in the call. **Everything else stays `CP200`:**
+
+- a list in a variable, because [its `length` and its elements are read](https://tc39.es/ecma262/multipage/abstract-operations.html#sec-createlistfromarraylike) and a getter can stand behind them,
+- a third argument of `Reflect.construct`, because its `prototype` is read,
+- a function from outside or of the library.
+
 ### The arguments become smaller around every circle
 
 Only functions that can come back to themselves matter: the strongly connected parts of the graph. For each call inside such a part the plugin asks z3 how each argument relates to each parameter of the caller at its entry: strictly smaller, smaller or equal, or neither. The same is asked for strictly larger. That gives one small graph for each call.

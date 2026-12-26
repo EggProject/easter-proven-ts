@@ -1,0 +1,52 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/lists.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for Reflect.apply(kept, undefined, getter) in throughGetter.",
+          "the function that it calls is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists.ts",
+        "line": 21,
+        "contains": [
+          "End not proven for Reflect.apply(kept, undefined, size) in throughLength.",
+          "the function that it calls is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for Reflect.apply(kept, undefined, list) in givenList.",
+          "the function that it calls is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for the call Reflect.apply(...) in givenList.",
+          "kept at src/lists.ts:25 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for Reflect.apply in module top level.",
+          "it changes an object of the library or of a package"
+        ]
+      }
+    ]
+  }
+}
