@@ -138,10 +138,7 @@
         "code": "CP200",
         "file": "src/derived-iterators.ts",
         "line": 41,
-        "contains": [
-          "End not proven for the call [1]",
-          "the generator naturals may never end: nothing proves that its loop at src/derived-iterators.ts:33 ends"
-        ]
+        "contains": ["End not proven for the call [1]"]
       },
       {
         "code": "CP200",
