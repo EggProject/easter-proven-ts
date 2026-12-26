@@ -1,6 +1,6 @@
 // The linter of the Go code, which mise installs (mise.toml).
 import { GOLANGCI_LINT_VERSION, SUCCESS } from "./settings.mjs";
-import { runCaptured } from "./child-process.mjs";
+import { runCapturedBytes } from "./child-process.mjs";
 
 const GOLANGCI_LINT = "golangci-lint";
 
@@ -10,7 +10,7 @@ const GOLANGCI_LINT = "golangci-lint";
  * @throws {Error} When there is none, or another version: its result would be stored as the one of the pinned version.
  */
 const pinnedGolangciLint = async () => {
-  const { output, status } = await runCaptured(GOLANGCI_LINT, ["version", "--short"], {});
+  const { output, status } = await runCapturedBytes(GOLANGCI_LINT, ["version", "--short"], {});
   if (status !== SUCCESS || output.trim() !== GOLANGCI_LINT_VERSION) {
     const found = status === SUCCESS ? `version ${output.trim()}` : "none";
     throw new Error(

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 # Prints a constant of scripts/settings.mjs, where the settings of the scripts stand. Node.js, which could import it, is what this script installs.
 setting() {
-  value=$(sed -n "s/^const $1 = \"\(.*\)\";\$/\1/p" scripts/settings.mjs)
+  value=$(sed -n "s/^const $1 = \"\{0,1\}\([^\"]*\)\"\{0,1\};\$/\1/p" scripts/settings.mjs)
   if [ -z "$value" ]; then
     echo "setup: scripts/settings.mjs has no line that sets $1" >&2
     exit 1
@@ -38,7 +38,8 @@ if ! echo "$digest  $mise" | sha256sum --check --status 2>/dev/null; then
   temporary=$(mktemp -d "${TMPDIR:-/tmp}/$project-XXXXXX")
   trap 'rm -rf "$temporary"' EXIT
   trap 'exit 1' HUP INT TERM
-  curl --fail --silent --show-error --location --proto '=https' --output "$temporary/mise" \
+  curl --fail --silent --show-error --location --proto '=https' \
+    --retry "$(setting DOWNLOAD_RETRIES)" --retry-all-errors --output "$temporary/mise" \
     "$(setting MISE_RELEASES_ADDRESS)/v$version/mise-v$version-$platform"
   echo "$digest  $temporary/mise" | sha256sum --check --quiet
   chmod +x "$temporary/mise"

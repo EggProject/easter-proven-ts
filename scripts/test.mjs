@@ -3,19 +3,19 @@
 // Turborepo leaves out what the change does not affect, compared with the commit where the branch left main, and takes a result that it has already from its cache. --all does not look at the change. The cache on the server is used when the environment has its variables (README.md, Development).
 import {
   EMPTY_LENGTH,
-  MAIN_BRANCH,
   NO_TELEMETRY,
   REPOSITORY_ROOT,
   SUCCESS,
   TURBOREPO_CONFIGURATION_PATH,
   TURBOREPO_PATH,
 } from "./settings.mjs";
-import { currentSettings, packageSettings, writeCacheKey } from "./cache-key.mjs";
-import { runCaptured, runCapturedBytes, runInherited } from "./child-process.mjs";
+import { runCapturedBytes, runInherited } from "./child-process.mjs";
+import { comparisonOf } from "./comparison.mjs";
 import os from "node:os";
 import { parseArgs as parseArguments } from "node:util";
 import { readFile } from "node:fs/promises";
 import { tasksWithoutSolver } from "./missing-solver.mjs";
+import { writeCacheKey } from "./cache-key.mjs";
 import { writeGoWork } from "./go-environment.mjs";
 
 const KIND = /(?:^|#)(?:check:)?(?<kind>[^#:]+)(?=:|$)/u;
@@ -36,23 +36,6 @@ const readTasks = async () => {
       JSON.parse(await readFile(TURBOREPO_CONFIGURATION_PATH, "utf8"))
     );
   return tasks;
-};
-
-/**
- * Why Turborepo cannot leave out what the change does not affect.
- * @param {string} base - The commit that the change is compared with. The container has a checkout without a history.
- * @returns {Promise<string>} The reason; empty when it can.
- */
-const reasonForEverything = async (base) => {
-  const before = await runCaptured("git", ["show", `${base}:package.json`], {
-    directory: REPOSITORY_ROOT,
-  });
-  if (before.status !== SUCCESS) {
-    return `Git does not have ${base}`;
-  }
-  return packageSettings(before.output) === (await currentSettings())
-    ? ""
-    : `package.json has other settings than in ${base}`;
 };
 
 /**
@@ -112,25 +95,6 @@ const plannedTasks = async (tasks, { base, options }) => {
   }
   const plan = /** @type {{ tasks: { taskId: string }[] }} */ (JSON.parse(output));
   return plan.tasks.map(({ taskId }) => taskId);
-};
-
-/**
- * What a run compares the change with.
- * @param {boolean} isEverything - Whether the run does not look at the change.
- * @returns {Promise<{ readonly base: string, readonly options: readonly string[] }>} The commit, and the option of Turborepo.
- */
-const comparisonOf = async (isEverything) => {
-  const { TURBO_SCM_BASE: given = "" } = process.env;
-  const base = given === "" ? MAIN_BRANCH : given;
-  if (isEverything) {
-    return { base, options: [] };
-  }
-  const reason = await reasonForEverything(base);
-  if (reason === "") {
-    return { base, options: ["--affected"] };
-  }
-  console.log(`${reason}, so nothing is left out.`);
-  return { base, options: [] };
 };
 
 /**

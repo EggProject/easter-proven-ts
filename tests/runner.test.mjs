@@ -83,7 +83,7 @@ const writeCopy = async (directory, { before, hasBase, hasStrace, programs }) =>
     symlink("/bin/sh", path.join(programs, "sh")),
     writeExecutable(
       path.join(programs, "git"),
-      `#!/bin/sh\necho '${before}'\nexit ${hasBase ? SUCCESS : COMMAND_FAILED}\n`,
+      `#!/bin/sh\ncase "$*" in merge-base*) echo commit ;; *lock.json) echo '${LOCKED}' ;; *) echo '${before}' ;; esac\nexit ${hasBase ? SUCCESS : COMMAND_FAILED}\n`,
     ),
     writeExecutable(path.join(directory, "node_modules", ".bin", "turbo"), FAKE_TURBOREPO),
     ...(hasStrace

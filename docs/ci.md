@@ -28,14 +28,16 @@ flowchart TD
 
 Turborepo makes a hash of the content of every file that a task states, of its command and of the hashes of the tasks that it needs, and stores the result under it ([Turborepo on caching](https://turborepo.dev/docs/crafting-your-repository/caching)). A result is found only when all of them are the same. These count for every task:
 
-- **The npm packages of the root.** When one of them changes, everything runs.
+- **The npm packages of the root.** Turborepo counts them in the hash of every task, but with `--affected` it selects only the tasks of the root for a new version ([how it detects that](https://github.com/vercel/turborepo/blob/main/crates/turborepo-task-filter/src/task_change_detector.rs)). [scripts/comparison.mjs](../scripts/comparison.mjs) therefore leaves nothing out when an entry of a downloaded package in `package-lock.json` differs.
 - **What runs the tasks:** the files in `globalDependencies` of `turbo.json`, among them the workflow `ci.yml` and what prepares its jobs.
-- **The settings of the root:** Turborepo itself looks at the packages, the commands and the workspaces in `package.json`. For a change of another field, for example `imports`, `npm test` leaves nothing out ([scripts/cache-key.mjs](../scripts/cache-key.mjs)).
+- **The settings of the root:** Turborepo itself looks at the packages, the commands and the workspaces in `package.json`. For a change of another field, for example `imports`, `npm test` leaves nothing out either.
 - **The computer:** `npm test` writes the system, its version, the processor, the version of Node.js, whether strace works and which programs are missing, without which a test skips itself, into `turbo-cache-key.json`, which Git ignores. A result from macOS therefore never stands for one from Linux, and one without a trace never for one with it. Two tests of a file that cannot be read skip themselves for root, who reads everything, so their two tasks also state `RUNS_AS_ROOT`, which `npm test` sets.
 
 A change of a Go test also runs what uses the plugin: ttsc names a built plugin after every file in its folder, the tests too, and would build a stored one again when one of them differs. It names it after the C compiler as well, which can differ between two computers, so the tasks run without one (`NO_C_COMPILER` in [scripts/settings.mjs](../scripts/settings.mjs)).
 
 A file that a task reads and does not state would bring back an old green result after a change of that file. Turborepo does not notice that itself ([its notes on undeclared inputs](https://github.com/vercel/turborepo/blob/6a2f50cb98c6b9e18f317bb0a7076bddf67f251e/skills/turborepo/references/caching/gotchas.md)), so the trace makes the task fail, and Turborepo stores no result of a task that fails. The trace also fails a task that states a file it does not read, because that file would run it for nothing, and one whose files changed while it ran.
+
+[tests/affected.test.mjs](../tests/affected.test.mjs) changes files in a copy of the repository and asks the installed Turborepo which tasks it would run: not one less and not one more than those that read the file.
 
 [tests/tasks.test.mjs](../tests/tasks.test.mjs) finds a test, a fixture, a Go package or an example that no task runs. It also fails for a new file that no task states except those that read every file, until the file has a test or stands in its list `UNTESTED`. It refuses what neither Turborepo nor the trace can judge: a symbolic link other than the one to the skills, a submodule, and a control character or a line break in the name of a file.
 
@@ -53,7 +55,7 @@ The results are also stored on a server of the owner, a [DuckTors cache server](
 
 - **The CI never writes.** What a pull request could store, every later run would trust. Its token can only read, and `TURBO_CACHE=local:rw,remote:r` in [ci.yml](../.github/workflows/ci.yml) keeps Turborepo from trying.
 - **Every result is signed** (`signature` in `turbo.json`), and Turborepo ignores one whose signature is wrong ([Turborepo on signatures](https://turborepo.dev/docs/core-concepts/remote-caching#artifact-integrity-and-authenticity-verification)).
-- **Only the step that runs the tasks gets the variables,** and [scripts/run-task.mjs](../scripts/run-task.mjs) takes them away again before a command of a task starts.
+- **Only the step that runs the tasks gets the variables,** and [scripts/run-task.mjs](../scripts/run-task.mjs) leaves them out of the environment of every command. That keeps them out of the output and out of what a program reads by accident. It is no protection against a hostile one: it runs as the same user as Turborepo and could read them there. So a dependency that runs in a task is trusted like the code of the repository, and a pull request from a fork gets no variables at all.
 - **Without the server everything still works.** Turborepo then runs what it does not find. A wrong token shows itself only in that: every task says `cache miss`.
 
 | Message of Turborepo or the server | Meaning                                                                 |

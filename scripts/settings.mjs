@@ -21,6 +21,8 @@ const GOLANGCI_LINT_VERSION = "2.16.0";
 // The program mise, which scripts/setup.sh downloads: the newest release, with the digests it publishes in SHASUMS256.txt.
 const MISE_VERSION = "2026.12.18";
 const MISE_RELEASES_ADDRESS = "https://github.com/jdx/mise/releases/download";
+// How often scripts/setup.sh repeats a download that failed.
+const DOWNLOAD_RETRIES = 3;
 const MISE_LINUX_X64_SHA256 = "a893a2fe6f59886986587b6aaa982cd0d7f978eba68b30a5e0959ad564183438";
 const MISE_LINUX_ARM64_SHA256 = "e8588cfda7830a6970146e1de6d23dd4d8f5d8ad03c29555df485cec5ab64c67";
 // Where scripts/setup.sh puts everything that it installs, from the root of a checkout: Git ignores the directory, so the copy into the container neither brings nor deletes it. scripts/container-entrypoint.sh and .gitignore repeat it.
@@ -160,6 +162,7 @@ export {
   DIRECTORIES_ADDRESS,
   EMPTY_LENGTH,
   EXAMPLES_PATH,
+  DOWNLOAD_RETRIES,
   EXECUTABLE_MODE,
   FILES_ADDRESS,
   FILE_MODE,

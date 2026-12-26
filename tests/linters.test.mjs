@@ -1,19 +1,21 @@
 // Tests that the linters reject what the rules of the repository forbid: each lints a text with a deliberate error, with the configuration of the repository.
 import {
+  GOLANGCI_LINT_VERSION,
   GO_LINT_CONFIGURATION_PATH,
   GO_VERSION,
   OXLINT_CONFIGURATION_PATH,
   OXLINT_PATH,
   REPOSITORY_ROOT,
+  SCRIPTS_PATH,
   SUCCESS,
 } from "#scripts/settings.mjs";
+import { withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import assert from "node:assert/strict";
 import { bundledGo } from "#scripts/go-environment.mjs";
 import path from "node:path";
 import { pinnedGolangciLint } from "#scripts/golangci-lint.mjs";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
-import { withDirectory } from "./setup-fakes.mjs";
 import { writeFile } from "node:fs/promises";
 
 /**
@@ -51,6 +53,20 @@ await test("Oxlint rejects a number without a name", async () => {
   );
   assert.notEqual(status, SUCCESS, output);
   assert.match(output, /no-magic-numbers\)?: .*4321/u);
+});
+
+await test("a warning of golangci-lint does not count as its version", async () => {
+  const { output, status } = await withDirectory(async (directory) => {
+    const linter = `#!/bin/sh\necho "a warning" >&2\necho ${GOLANGCI_LINT_VERSION}\n`;
+    await writeExecutable(path.join(directory, "golangci-lint"), linter);
+    const program = `import { pinnedGolangciLint } from ${JSON.stringify(path.join(SCRIPTS_PATH, "golangci-lint.mjs"))}; await pinnedGolangciLint();`;
+    const found = `${directory}${path.delimiter}${process.env.PATH ?? ""}`;
+    const result = await runCaptured(process.execPath, ["--input-type=module", "--eval", program], {
+      environment: { ...process.env, PATH: found },
+    });
+    return result;
+  });
+  assert.equal(status, SUCCESS, output);
 });
 
 /**

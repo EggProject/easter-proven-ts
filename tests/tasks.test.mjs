@@ -94,12 +94,11 @@ const isTask = (name) => /^(?:build|check:)/u.test(name);
 /**
  * The names in the folder of a path that contain a file.
  * @param {string} folder - The absolute path of the folder.
- * @param {string} [ending] - How the path of a file ends that counts.
  * @returns {string[]} The names.
  */
-const namesIn = (folder, ending = "") => {
+const namesIn = (folder) => {
   const start = `${path.relative(REPOSITORY_ROOT, folder)}/`;
-  const below = files.filter((one) => one.startsWith(start) && one.endsWith(ending));
+  const below = files.filter((one) => one.startsWith(start));
   const inside = below
     .map((one) => one.slice(start.length).split("/"))
     .filter(({ length }) => length > ONCE);
@@ -130,7 +129,7 @@ await test("no task leaves out its inputs, only z3 is not stored, and the result
 });
 
 await test("every file is stated by a task that does not read them all, or is listed with the reason", () => {
-  const fixtures = namesIn(FIXTURES_PATH, "/package.json").map((name) => `tests/fixtures/${name}`);
+  const fixtures = namesIn(FIXTURES_PATH).map((name) => `tests/fixtures/${name}`);
   const folders = new Map([
     ["//", [""]],
     [PLUGIN, ["packages/plugin"]],
@@ -220,15 +219,14 @@ await test("every example has a task", () => {
 });
 
 await test("every package of Go with a test has a task that names it", () => {
-  const packages = namesIn(PLUGIN_GO_PATH, "_test.go");
+  const start = path.relative(REPOSITORY_ROOT, PLUGIN_GO_PATH);
+  const tests = files.filter((one) => one.startsWith(`${start}/`) && one.endsWith("_test.go"));
+  const folders = tests.map((one) => path.relative(start, path.dirname(one)));
   const named = Object.entries(plugin.scripts).filter(([name]) => name.startsWith("check:go:"));
   assert.deepEqual(
-    sorted(named.map(([name]) => name)),
-    packages.map((name) => `check:go:${name}`),
+    sorted(named.map(([, command]) => command.split(" ").at(-ONCE) ?? "")),
+    sorted([...new Set(folders)].map((folder) => `./${folder}`)),
   );
-  for (const [name, command] of named) {
-    assert.ok(command.endsWith(` ./${name.slice("check:go:".length)}`), name);
-  }
 });
 
 // What a link leads to changes without a change of the link, and .gitmodules can hide a new commit of a submodule from Git. A pattern does not match a line break in a name.

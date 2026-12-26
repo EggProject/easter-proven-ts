@@ -154,7 +154,7 @@
     "check:scripts:home-folder": "node scripts/run-task.mjs node --test tests/home-folder-check.test.mjs tests/home-folder-hooks.test.mjs tests/home-folder-places.test.mjs tests/home-folder-reviews.test.mjs tests/home-folder-submodules.test.mjs",
     "check:scripts:linters": "node scripts/run-task.mjs node --test tests/linters.test.mjs",
     "check:scripts:release": "node scripts/run-task.mjs node --test tests/release-runs.test.mjs",
-    "check:scripts:repository": "node scripts/run-task.mjs node --test tests/caches.test.mjs tests/release.test.mjs tests/settings.test.mjs tests/tasks.test.mjs tests/text-files.test.mjs tests/wiki.test.mjs tests/workflows.test.mjs",
+    "check:scripts:repository": "node scripts/run-task.mjs node --test tests/affected.test.mjs tests/caches.test.mjs tests/release.test.mjs tests/settings.test.mjs tests/tasks.test.mjs tests/text-files.test.mjs tests/wiki.test.mjs tests/workflows.test.mjs",
     "check:scripts:solver-packages": "node scripts/run-task.mjs node --test tests/solver-packages.test.mjs",
     "check:scripts:tasks": "node scripts/run-task.mjs node --test tests/current-packages.test.mjs tests/run-task.test.mjs tests/runner.test.mjs tests/trace.test.mjs",
     "check:scripts:skill-clean": "node scripts/run-task.mjs node --test .agents/skills/clean/scripts/test/*.test.mjs",

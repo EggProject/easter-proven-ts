@@ -1,5 +1,10 @@
 // The directories, the programs and the fakes of tests/setup.test.mjs. A fake stands in for every program that names the system, uses the network or changes a repository; the others are the real ones.
-import { EXECUTABLE_MODE, PROJECT_NAME, SCRIPTS_PATH } from "#scripts/settings.mjs";
+import {
+  DOWNLOAD_RETRIES,
+  EXECUTABLE_MODE,
+  PROJECT_NAME,
+  SCRIPTS_PATH,
+} from "#scripts/settings.mjs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -14,8 +19,9 @@ const FAKE_UNAME = `#!/bin/sh
 if [ "$1" = -s ]; then echo "$FAKE_SYSTEM"; else echo "$FAKE_MACHINE"; fi
 `;
 
-// Writes FAKE_MISE as the download and logs the address. With FAKE_DOWNLOAD set to "failed" it fails after that, with "interrupted" it sends SIGTERM to the script that called it.
+// Writes FAKE_MISE as the download and logs the address. Without the repetitions it fails at once. With FAKE_DOWNLOAD set to "failed" it fails after that, with "interrupted" it sends SIGTERM to the script that called it.
 const FAKE_CURL = `#!/bin/sh
+case "$*" in *" --retry ${String(DOWNLOAD_RETRIES)} --retry-all-errors "*) ;; *) exit ${DOWNLOAD_FAILED} ;; esac
 for argument; do
   if [ "$previous" = --output ]; then cp "$FAKE_MISE" "$argument"; fi
   previous=$argument
