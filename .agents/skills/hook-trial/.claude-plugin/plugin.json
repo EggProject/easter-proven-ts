@@ -1,0 +1,5 @@
+{
+  "name": "hook-trial",
+  "version": "0.0.0",
+  "description": "Trial, taken out again after it: shows whether a hook of a plugin in this repository runs in a cloud thread of a project."
+}

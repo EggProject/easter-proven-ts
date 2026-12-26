@@ -1,6 +1,11 @@
 // What the tests of the workflows that check a text on GitHub share: a fake of the program gh, the run of a step that asks GitHub, and the reading of a workflow.
+import {
+  COMMAND_FAILED,
+  EXECUTABLE_MODE,
+  REPOSITORY_ROOT,
+  WORKFLOWS_PATH,
+} from "#scripts/settings.mjs";
 import { ENVIRONMENT, PERSON } from "./home-folder-repository.mjs";
-import { EXECUTABLE_MODE, REPOSITORY_ROOT, WORKFLOWS_PATH } from "#scripts/settings.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
@@ -58,6 +63,8 @@ const runWithGitHub = async (workflow, name, input) => {
     await writeFile(calls, "");
     await writeFile(eventFile, JSON.stringify(event ?? {}));
     await writeFile(path.join(directory, "gh"), FAKE_GH, { mode: EXECUTABLE_MODE });
+    // Settings for bash that would end the step before it checks anything: no step may read them.
+    await writeFile(path.join(directory, ".bashrc"), `exit ${String(COMMAND_FAILED)}\n`);
     const { output, status } = await runStep(workflow, name, {
       directory: checkout,
       environment: {
@@ -66,6 +73,7 @@ const runWithGitHub = async (workflow, name, input) => {
         GITHUB_EVENT_PATH: eventFile,
         GITHUB_REPOSITORY: "owner/repository",
         GITHUB_WORKSPACE: REPOSITORY_ROOT,
+        HOME: directory,
         PATH: [directory, path.dirname(process.execPath), ENVIRONMENT.PATH].join(path.delimiter),
         RUNNER_TEMP: directory,
         ...variables,
