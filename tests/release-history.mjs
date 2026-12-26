@@ -74,7 +74,8 @@ const runStep = async (workflow, name, options) => {
   const steps = await stepsOf(workflow, options.job);
   const script = steps.find((step) => step.name === name)?.run ?? "";
   assert.notEqual(script, "", `${workflow} has no step ${name}`);
-  const result = await runCaptured("bash", ["-e", "-c", script], options);
+  // For a command whose input is a socket, as from Node.js, bash reads the settings of the person, because it takes itself for one that a remote shell started. GitHub hands over a file, for which it does not.
+  const result = await runCaptured("bash", ["--norc", "-e", "-c", script], options);
   return result;
 };
 
