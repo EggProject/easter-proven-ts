@@ -30,7 +30,10 @@ Turborepo makes a hash of the content of every file that a task states, of its c
 
 - **The npm packages of the root.** When one of them changes, everything runs.
 - **What runs the tasks:** the files in `globalDependencies` of `turbo.json`.
-- **The computer:** `npm test` writes the system, its version, the processor, the version of Node.js and whether strace is there into `turbo-cache-key.json`, which Git ignores. A result from macOS therefore never stands for one from Linux, and one without a trace never for one with it.
+- **The settings of the root:** Turborepo itself looks at the packages, the commands and the workspaces in `package.json`. For a change of another field, for example `imports`, `npm test` leaves nothing out ([scripts/cache-key.mjs](../scripts/cache-key.mjs)).
+- **The computer:** `npm test` writes the system, its version, the processor, the version of Node.js, whether strace is there and, without strace, the missing programs that make a test skip itself into `turbo-cache-key.json`, which Git ignores. A result from macOS therefore never stands for one from Linux, and one without a trace never for one with it.
+
+A change of a Go test also runs what uses the plugin: ttsc names a built plugin after every file in its folder, the tests too, and would build a stored one again when one of them differs. It names it after the C compiler as well, which can differ between two computers, so the tasks run without one (`NO_C_COMPILER` in [scripts/settings.mjs](../scripts/settings.mjs)).
 
 A file that a task reads and does not state would bring back an old green result after a change of that file. Turborepo does not notice that itself ([its notes on undeclared inputs](https://github.com/vercel/turborepo/blob/6a2f50cb98c6b9e18f317bb0a7076bddf67f251e/skills/turborepo/references/caching/gotchas.md)), so the trace makes the task fail, and Turborepo stores no result of a task that fails. The trace also fails a task that states a file it does not read, because that file would run it for nothing, and one whose files changed while it ran.
 

@@ -1,4 +1,4 @@
-// Builds the platform packages of the solvers the plugin ships (packages/<solver>-<platform>, for example packages/z3-linux-x64). For each platform it downloads the pinned wheel from PyPI, checks the wheel's SHA-256, extracts the pinned files and checks each file's SHA-256. The pins are packages/plugin/go/solvers/binaries.json, the same digests the plugin checks at every run. A package whose files already match is left as it is, and the wheels are handled one after the other, so only one is in memory at a time. Arguments: the platforms to build (linux-x64, darwin-arm64, ..., or current for the one of this computer); without arguments every platform is built. See docs/wiki/Inside-the-Solver.md for why z3 is a pinned binary over stdin.
+// Builds the platform packages of the solvers the plugin ships (packages/<solver>-<platform>, for example packages/z3-linux-x64). For each platform it downloads the pinned wheel from PyPI, checks the wheel's SHA-256, extracts the pinned files and checks each file's SHA-256. The pins are packages/plugin/go/solvers/binaries.json, the same digests the plugin checks at every run. A package whose files already match is left as it is, and the wheels are handled one after the other, so only one is in memory at a time. Arguments: the platforms to build (linux-x64, darwin-arm64, ..., or current for the one of this computer, which deletes the others); without arguments every platform is built. See docs/wiki/Inside-the-Solver.md for why z3 is a pinned binary over stdin.
 import {
   ARGUMENTS_START,
   BINARIES_PATH,
@@ -7,7 +7,7 @@ import {
   FILE_MODE,
   PACKAGES_PATH,
 } from "./settings.mjs";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { extractMember } from "./zip.mjs";
 import path from "node:path";
@@ -198,8 +198,30 @@ const plannedBuilds = (pinned, platforms) => {
 const buildSolverPackages = async (platforms) =>
   buildInOrder(plannedBuilds(await pinnedSolvers(), platforms));
 
+/**
+ * Deletes what an earlier run has left for other platforms: Turborepo stores the folders of every platform as the result.
+ * @returns {Promise<void>} When it is deleted.
+ */
+const removeOthers = async () => {
+  const pinned = await pinnedSolvers();
+  const others = plannedBuilds(pinned, []).filter(
+    ({ platformName }) => platformName !== currentPlatform(),
+  );
+  await Promise.all(
+    others.map(async ({ platform, platformName, solver }) => {
+      const directory = packageDirectory(solver, platformName);
+      await Promise.all(
+        platform.files.map(async (file) => rm(path.join(directory, file.path), { force: true })),
+      );
+    }),
+  );
+};
+
 if (import.meta.main) {
   const platforms = process.argv.slice(ARGUMENTS_START);
+  if (platforms.includes(CURRENT)) {
+    await removeOthers();
+  }
   const built = await buildSolverPackages(
     platforms.map((platform) => (platform === CURRENT ? currentPlatform() : platform)),
   );

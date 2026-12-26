@@ -1,7 +1,7 @@
 // Runs the command of a task of Turborepo. Every task of turbo.json starts it, from the scripts of package.json: node scripts/run-task.mjs <program> <arguments>. The program go is the toolchain that comes with ttsc.
 //
 // Turborepo stores a result under what turbo.json states that the task reads. A file that the task reads and turbo.json does not state would bring back an old green result, so on Linux the command runs under strace, and the task fails, which stores nothing, when the two differ (scripts/trace.mjs). A traced task runs as in continuous integration (CI is set), where a missing tool fails a test: a test that skipped itself must not be stored as one that passed.
-import { ARGUMENTS_START, CACHE_KEY_PATH, PROJECT_NAME } from "./settings.mjs";
+import { ARGUMENTS_START, CACHE_KEY_PATH, NO_C_COMPILER, PROJECT_NAME } from "./settings.mjs";
 import { bundledGo, writeGoWork } from "./go-environment.mjs";
 import { ROOT_PACKAGE } from "./statement.mjs";
 import { readFile } from "node:fs/promises";
@@ -15,12 +15,13 @@ const TURBOREPO_VARIABLES = "TURBO_";
 /**
  * The environment of the command.
  * @param {Readonly<Record<string, string | undefined>>} environment - The one of this process.
- * @returns {Record<string, string | undefined>} The same without the variables of Turborepo.
+ * @returns {Record<string, string | undefined>} The same without the variables of Turborepo, and without a C compiler.
  */
-const withoutTurborepo = (environment) => {
-  return Object.fromEntries(
-    Object.entries(environment).filter(([name]) => !name.startsWith(TURBOREPO_VARIABLES)),
+const environmentOf = (environment) => {
+  const others = Object.entries(environment).filter(
+    ([name]) => !name.startsWith(TURBOREPO_VARIABLES),
   );
+  return { ...Object.fromEntries(others), ...NO_C_COMPILER };
 };
 
 /**
@@ -56,7 +57,7 @@ const programOf = async (name) => {
  * @returns {Promise<number>} The exit status.
  */
 const runTask = async ([started = "", ...commandArguments]) => {
-  const environment = withoutTurborepo(process.env);
+  const environment = environmentOf(process.env);
   const options = { directory: process.cwd(), environment };
   const program = await programOf(started);
   if (!(await isTraced())) {

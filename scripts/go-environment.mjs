@@ -8,7 +8,7 @@ import {
   TTSC_MODULE,
   TTSC_PACKAGE_PATH,
 } from "./settings.mjs";
-import { access, readFile, readdir, writeFile } from "node:fs/promises";
+import { access, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -77,10 +77,11 @@ const writeGoWork = async () => {
   const sorted = directives.toSorted(
     (first, second) => Number(first > second) - Number(first < second),
   );
-  await writeFile(
-    GO_WORK_PATH,
-    `go ${GO_VERSION}\n\nuse (\n\t${PLUGIN_GO_PATH}\n\t${TTSC_PACKAGE_PATH}\n)\n\n${sorted.join("\n")}\n`,
-  );
+  const text = `go ${GO_VERSION}\n\nuse (\n\t${PLUGIN_GO_PATH}\n\t${TTSC_PACKAGE_PATH}\n)\n\n${sorted.join("\n")}\n`;
+  // Tasks run side by side, and Go must never read a file that another one has begun to write.
+  const written = `${GO_WORK_PATH}.${String(process.pid)}`;
+  await writeFile(written, text);
+  await rename(written, GO_WORK_PATH);
   return GO_WORK_PATH;
 };
 

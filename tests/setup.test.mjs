@@ -23,6 +23,7 @@ import { test } from "node:test";
 const INTERRUPTED = 1;
 const GIT_FAILED = 128;
 const INSTALL_PACKAGES = "npm ci --no-audit --no-fund";
+const BUILD_SOLVER = "npm run --silent solvers:build -- current";
 const INSTALL_TOOLS = [
   "mise install --locked",
   "mise where node",
@@ -45,6 +46,7 @@ await test("setup.sh installs the mise of the processor, the tools and the packa
             `curl ${MISE_RELEASES_ADDRESS}/v${MISE_VERSION}/mise-v${MISE_VERSION}-${platform}`,
             ...INSTALL_TOOLS,
             INSTALL_PACKAGES,
+            BUILD_SOLVER,
           ]);
           const programs = path.join(checkout, TOOLS_DIRECTORY, "bin");
           assert.deepEqual(new Set(await readdir(programs)), new Set([...LINKS, "mise"]));
@@ -70,10 +72,10 @@ await test("setup.sh installs the packages again only after a change of their fi
           await setup({});
           const unchanged = await setup({});
           assert.equal(unchanged.status, SUCCESS, unchanged.output);
-          assert.deepEqual(unchanged.calls, INSTALL_TOOLS);
+          assert.deepEqual(unchanged.calls, [...INSTALL_TOOLS, BUILD_SOLVER]);
           await writeFile(path.join(checkout, file), '{ "changed": true }\n');
           const changed = await setup({});
-          assert.deepEqual(changed.calls, [...INSTALL_TOOLS, INSTALL_PACKAGES]);
+          assert.deepEqual(changed.calls, [...INSTALL_TOOLS, INSTALL_PACKAGES, BUILD_SOLVER]);
         });
       });
     }),

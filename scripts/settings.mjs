@@ -97,6 +97,18 @@ const WORKFLOWS_PATH = path.join(REPOSITORY_ROOT, ".github", "workflows");
 const GO_WORK_PATH = path.join(REPOSITORY_ROOT, "go.work");
 // Turborepo: its tasks, and the file by which it tells the results of one kind of computer from those of another (scripts/test.mjs writes it).
 const TURBOREPO_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, "turbo.json");
+// The programs without which a test skips itself on a computer of a developer.
+const SKIPPED_WITHOUT = ["golangci-lint", "jq", "python3"];
+// The plugin and the tests need no C compiler. ttsc names a built plugin after the content of these programs, which two computers with the same system can have in different versions, and would then build a stored plugin again.
+const NO_C_COMPILER = {
+  AR: "none",
+  CC: "none",
+  CGO_ENABLED: "0",
+  CXX: "none",
+  FC: "none",
+  GCCGO: "none",
+  PKG_CONFIG: "none",
+};
 const CACHE_KEY_PATH = path.join(REPOSITORY_ROOT, "turbo-cache-key.json");
 const GO_LINT_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, ".golangci.yml");
 const OXLINT_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, ".oxlintrc.json");
@@ -134,6 +146,8 @@ export {
   BINARIES_PATH,
   BUNDLED_MODULE_VERSION,
   CACHE_KEY_PATH,
+  NO_C_COMPILER,
+  SKIPPED_WITHOUT,
   COMMAND_FAILED,
   CONTAINER_CHECKOUT_PATH,
   CONTAINER_COMMAND,

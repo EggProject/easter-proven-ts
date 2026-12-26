@@ -1,0 +1,94 @@
+// Writes turbo-cache-key.json, which turbo.json names as a file that every task reads: what a result depends on and no file of a task states. scripts/test.mjs writes it before Turborepo starts.
+import { CACHE_KEY_PATH, REPOSITORY_ROOT, SKIPPED_WITHOUT, SUCCESS } from "./settings.mjs";
+import { readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { runCaptured } from "./child-process.mjs";
+
+// The name and the version of a Linux distribution. The number of a smaller release is left out: GitHub and we get those at different times.
+const SYSTEM_LINE = /^(?:ID|VERSION_ID)=.*$/gmu;
+// Turborepo looks at these fields of the package.json of the root itself, and runs only what a change of them affects.
+const FIELDS_OF_TURBOREPO = new Set([
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "scripts",
+  "workspaces",
+]);
+
+/**
+ * The system that the programs of this computer come from.
+ * @returns {Promise<string>} Its name and version.
+ */
+const systemVersion = async () => {
+  if (process.platform === "linux") {
+    const description = await readFile("/etc/os-release", "utf8");
+    return (description.match(SYSTEM_LINE) ?? []).join(" ");
+  }
+  return os.release();
+};
+
+/**
+ * Whether a program is installed.
+ * @param {string} program - Its name.
+ * @returns {Promise<boolean>} True when it starts.
+ */
+const isInstalled = async (program) => {
+  const { status } = await runCaptured(program, ["--version"], {});
+  return status === SUCCESS;
+};
+
+/**
+ * The settings in a package.json of the root that count for every task, for example its imports. Turborepo runs only the tasks of the root for a change of them.
+ * @param {string} text - The package.json.
+ * @returns {string} The fields that Turborepo does not look at itself.
+ */
+const packageSettings = (text) => {
+  const content = /** @type {Readonly<Record<string, unknown>>} */ (JSON.parse(text));
+  const fields = Object.entries(content).filter(([name]) => !FIELDS_OF_TURBOREPO.has(name));
+  return JSON.stringify(Object.fromEntries(fields));
+};
+
+/**
+ * The settings in the package.json of the root as it is now.
+ * @returns {Promise<string>} The settings.
+ */
+const currentSettings = async () =>
+  packageSettings(await readFile(path.join(REPOSITORY_ROOT, "package.json"), "utf8"));
+
+/**
+ * The programs that are missing and without which a test skips itself. A traced task fails without them.
+ * @returns {Promise<string[]>} Their names.
+ */
+const missingPrograms = async () => {
+  const answers = await Promise.all(
+    SKIPPED_WITHOUT.map(async (program) => ({ isThere: await isInstalled(program), program })),
+  );
+  return answers.filter(({ isThere }) => !isThere).map(({ program }) => program);
+};
+
+/**
+ * Writes the file.
+ * @returns {Promise<void>} When it is written.
+ * @throws {Error} When continuous integration has no strace: its results have to be traced.
+ */
+const writeCacheKey = async () => {
+  const hasStrace = await isInstalled("strace");
+  const { CI = "", GITHUB_ACTIONS = "" } = process.env;
+  if (!hasStrace && CI + GITHUB_ACTIONS !== "") {
+    throw new Error("strace is missing, and without it no task proves what it reads");
+  }
+  const isTraced = process.platform === "linux" && hasStrace;
+  const key = {
+    architecture: process.arch,
+    missing: isTraced ? [] : await missingPrograms(),
+    node: process.version,
+    package: await currentSettings(),
+    platform: process.platform,
+    system: await systemVersion(),
+    traced: isTraced,
+  };
+  await writeFile(CACHE_KEY_PATH, `${JSON.stringify(key)}\n`);
+};
+
+export { currentSettings, packageSettings, writeCacheKey };

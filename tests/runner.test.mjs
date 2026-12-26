@@ -24,6 +24,7 @@ const TASKS = [
 const CONFIGURATION = JSON.stringify({
   tasks: Object.fromEntries(TASKS.map((task) => [task, {}])),
 });
+const MANIFEST = JSON.stringify({ imports: { "#a": "./a.mjs" }, scripts: { one: "one" } });
 // Logs the base of the comparison and the arguments, and fails for a task that FAKE_FAILURE names.
 const FAKE_TURBOREPO = `#!/bin/sh
 echo "$TURBO_SCM_BASE $*" >>"$FAKE_LOG"
@@ -35,12 +36,12 @@ const AFFECTED = "--affected";
 /**
  * Runs "npm test" in a folder of its own.
  * @param {readonly string[]} given - Its arguments.
- * @param {{ readonly failure?: string, readonly hasBase?: boolean, readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The task that fails, whether Git has the commit to compare with, whether there is a strace, and more variables of the environment.
+ * @param {{ readonly before?: string, readonly failure?: string, readonly hasBase?: boolean, readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, whether Git has the commit to compare with, whether there is a strace, and more variables of the environment.
  * @returns {Promise<Run>} The result.
  */
 const runTests = async (
   given,
-  { failure = "none", hasBase = true, hasStrace = true, variables = {} } = {},
+  { before = MANIFEST, failure = "none", hasBase = true, hasStrace = true, variables = {} } = {},
 ) => {
   return withDirectory(async (directory) => {
     const programs = path.join(directory, "programs");
@@ -55,13 +56,14 @@ const runTests = async (
       symlink("/bin/sh", path.join(programs, "sh")),
       writeExecutable(
         path.join(programs, "git"),
-        `#!/bin/sh\nexit ${hasBase ? SUCCESS : COMMAND_FAILED}\n`,
+        `#!/bin/sh\necho '${before}'\nexit ${hasBase ? SUCCESS : COMMAND_FAILED}\n`,
       ),
       writeExecutable(path.join(directory, "node_modules", ".bin", "turbo"), FAKE_TURBOREPO),
       ...(hasStrace
         ? [writeExecutable(path.join(programs, "strace"), "#!/bin/sh\necho strace\n")]
         : []),
       writeFile(path.join(directory, "turbo.json"), CONFIGURATION),
+      writeFile(path.join(directory, "package.json"), MANIFEST),
       writeFile(log, ""),
     ]);
     const { output, status } = await runCaptured(
@@ -136,6 +138,14 @@ await test("without the commit to compare with nothing is left out", async () =>
     calls.map((call) => askedBy(call)),
     [["//#check:scripts:one"]],
   );
+});
+
+await test("the settings of the root count for every task, but not its commands, which Turborepo sees", async () => {
+  const other = await runTests(["scripts"], { before: '{"imports":{"#a":"./b.mjs"}}' });
+  assert.match(other.output, /^package\.json has other settings than in /mu);
+  assert.ok(other.calls.every((call) => !call.includes(AFFECTED)));
+  const same = await runTests(["scripts"], { before: '{"imports":{"#a":"./a.mjs"}}' });
+  assert.ok(same.calls.every((call) => call.includes(AFFECTED)));
 });
 
 await test("a failed task fails the run, in either call, and the second call still runs", async () => {

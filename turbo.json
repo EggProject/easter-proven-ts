@@ -1,6 +1,8 @@
 {
   "$schema": "./node_modules/turbo/schema.json",
   "cacheDir": ".turbo/cache",
+  "cacheMaxAge": "7d",
+  "cacheMaxSize": "2GB",
   "futureFlags": {
     "affectedUsingTaskInputs": true
   },
@@ -69,7 +71,7 @@
     "@easter-proven-ts/plugin#build": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "!go/**/*_test.go",
+
         "$TURBO_ROOT$/scripts/build-plugin.mjs",
         "$TURBO_ROOT$/tests/fixtures/steel-thread-fixed/{package.json,pnpm-workspace.yaml,tsconfig.json}"
       ],

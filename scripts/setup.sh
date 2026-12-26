@@ -64,4 +64,5 @@ if ! sha256sum --check --status "$stamp" 2>/dev/null; then
   npm ci --no-audit --no-fund
   sha256sum package.json package-lock.json packages/*/package.json >"$stamp"
 fi
+npm run --silent solvers:build -- current
 echo "setup: ready. Node.js and golangci-lint stand in $tools/bin; put it on PATH."

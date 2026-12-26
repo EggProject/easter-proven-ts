@@ -14,12 +14,12 @@ const READ_WITHOUT_EFFECT = [
   {
     file: /^package(?:-lock)?\.json$/u,
     reason:
-      "Turborepo runs the tasks of the root when they change, and every task when an npm package of the root does",
+      "Turborepo runs what a change of their packages and commands affects, and scripts/cache-key.mjs has the rest of package.json",
   },
   {
     file: new RegExp(String.raw`^${PLUGIN}/.*_test\.go$`, "u"),
-    reason:
-      "Go and ttsc list the test files of every package, and compile only those of the tested one",
+    reason: "Go lists the test files of every package, and compiles only those of the tested one",
+    task: /#check:go:/u,
   },
   {
     file: /^\.claude\/(?:skills)?$/u,

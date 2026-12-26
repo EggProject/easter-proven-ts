@@ -2,7 +2,6 @@
 //
 // Turborepo leaves out what the change does not affect, compared with the commit where the branch left main, and takes a result that it has already from its cache. --all does not look at the change. The cache on the server is used when the environment has its variables (README.md, Development).
 import {
-  CACHE_KEY_PATH,
   EMPTY_LENGTH,
   MAIN_BRANCH,
   REPOSITORY_ROOT,
@@ -10,10 +9,11 @@ import {
   TURBOREPO_CONFIGURATION_PATH,
   TURBOREPO_PATH,
 } from "./settings.mjs";
-import { readFile, writeFile } from "node:fs/promises";
+import { currentSettings, packageSettings, writeCacheKey } from "./cache-key.mjs";
 import { runCaptured, runInherited } from "./child-process.mjs";
 import os from "node:os";
 import { parseArgs as parseArguments } from "node:util";
+import { readFile } from "node:fs/promises";
 
 const KIND = /(?:^|#)(?:check:)?(?<kind>[^#:]+)(?=:|$)/u;
 // They run only when their name is given.
@@ -21,21 +21,6 @@ const NO_TESTS = new Set(["build", "format", "lint-go", "lint-typescript"]);
 // Each of these uses every processor by itself, and the linter of TypeScript needs the packages of the examples, which their tests install again.
 const ALONE = new Set(["lint-go", "lint-typescript", "renaming", "solver"]);
 const ONE_AT_A_TIME = 1;
-
-// The name and the version of a Linux distribution. The number of a smaller release is left out: GitHub and we get those at different times.
-const SYSTEM_LINE = /^(?:ID|VERSION_ID)=.*$/gmu;
-
-/**
- * The system that the programs of this computer come from.
- * @returns {Promise<string>} Its name and version.
- */
-const systemVersion = async () => {
-  if (process.platform === "linux") {
-    const description = await readFile("/etc/os-release", "utf8");
-    return (description.match(SYSTEM_LINE) ?? []).join(" ");
-  }
-  return os.release();
-};
 
 /**
  * The tasks of turbo.json by their kind.
@@ -49,36 +34,20 @@ const tasksByKind = async () => {
 };
 
 /**
- * Writes what tells the results of this computer from those of another: a stored result is valid only for the same system and the same Node.js, and one of a task that was not traced never stands for one that was (scripts/run-task.mjs).
- * @returns {Promise<void>} When it is written.
- * @throws {Error} When continuous integration has no strace: its results have to be traced.
+ * Why Turborepo cannot leave out what the change does not affect.
+ * @param {string} base - The commit that the change is compared with. The container has a checkout without a history.
+ * @returns {Promise<string>} The reason; empty when it can.
  */
-const writeCacheKey = async () => {
-  const { status } = await runCaptured("strace", ["--version"], {});
-  const { CI = "", GITHUB_ACTIONS = "" } = process.env;
-  if (status !== SUCCESS && CI + GITHUB_ACTIONS !== "") {
-    throw new Error("strace is missing, and without it no task proves what it reads");
-  }
-  const key = {
-    architecture: process.arch,
-    node: process.version,
-    platform: process.platform,
-    system: await systemVersion(),
-    traced: process.platform === "linux" && status === SUCCESS,
-  };
-  await writeFile(CACHE_KEY_PATH, `${JSON.stringify(key)}\n`);
-};
-
-/**
- * Whether Git has the commit that the change is compared with. The container has a checkout without a history.
- * @param {string} base - The name of the commit.
- * @returns {Promise<boolean>} True when it does.
- */
-const hasCommit = async (base) => {
-  const { status } = await runCaptured("git", ["rev-parse", "--verify", `${base}^0`], {
+const reasonForEverything = async (base) => {
+  const before = await runCaptured("git", ["show", `${base}:package.json`], {
     directory: REPOSITORY_ROOT,
   });
-  return status === SUCCESS;
+  if (before.status !== SUCCESS) {
+    return `Git does not have ${base}`;
+  }
+  return packageSettings(before.output) === (await currentSettings())
+    ? ""
+    : `package.json has other settings than in ${base}`;
 };
 
 /**
@@ -110,10 +79,11 @@ const comparisonOf = async (isEverything) => {
   if (isEverything) {
     return { base, options: [] };
   }
-  if (await hasCommit(base)) {
+  const reason = await reasonForEverything(base);
+  if (reason === "") {
     return { base, options: ["--affected"] };
   }
-  console.log(`Git does not have ${base}, so nothing is left out.`);
+  console.log(`${reason}, so nothing is left out.`);
   return { base, options: [] };
 };
 
@@ -144,6 +114,10 @@ const tests = kinds
   .filter((kind) => !NO_TESTS.has(kind))
   .toArray();
 const chosen = positionals.length === EMPTY_LENGTH ? tests : positionals;
+if (chosen === tests) {
+  const others = [...NO_TESTS].join(" ");
+  console.log(`These are the tests. The other checks run with: npm test -- ${others}`);
+}
 const tasks = Map.groupBy(new Set(chosen), (kind) => ALONE.has(kind));
 /**
  * The tasks of the chosen kinds that run together with others, or alone.
