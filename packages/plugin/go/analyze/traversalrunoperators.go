@@ -13,12 +13,7 @@ func (run *execution) evaluateBinary(node *shimast.Node) (executedValue, bool) {
 
 	switch operator := expression.OperatorToken.Kind; operator {
 	case shimast.KindEqualsToken:
-		assigned, known := run.evaluate(expression.Right)
-		if !known {
-			return assigned, false
-		}
-
-		return assigned, run.assign(expression.Left, assigned)
+		return run.evaluateAssignment(expression)
 	case shimast.KindCommaToken:
 		if left, known := run.evaluate(expression.Left); !known {
 			return left, false
@@ -32,6 +27,27 @@ func (run *execution) evaluateBinary(node *shimast.Node) (executedValue, bool) {
 	default:
 		return run.evaluateOperator(expression)
 	}
+}
+
+func (run *execution) evaluateAssignment(expression *shimast.BinaryExpression) (executedValue, bool) {
+	pattern := skipOuter(expression.Left)
+	if pattern.Kind == shimast.KindArrayLiteralExpression {
+		assigned, known := run.evaluate(expression.Right)
+
+		return assigned, known && run.assignElements(pattern, assigned)
+	}
+
+	place, known := run.placeOf(expression.Left)
+	if !known {
+		return unknownExecuted(), false
+	}
+
+	assigned, known := run.evaluate(expression.Right)
+	if known {
+		place.write(assigned)
+	}
+
+	return assigned, known
 }
 
 func (run *execution) evaluateLogical(expression *shimast.BinaryExpression) (executedValue, bool) {
@@ -82,13 +98,13 @@ func (run *execution) evaluateEquality(expression *shimast.BinaryExpression) (ex
 	return booleanValue(same == (expression.OperatorToken.Kind == shimast.KindEqualsEqualsEqualsToken)), true
 }
 
-// evaluateOperator is an operator of numbers and texts, also in an assignment.
+// evaluateOperator is an operator of numbers and texts.
 func (run *execution) evaluateOperator(expression *shimast.BinaryExpression) (executedValue, bool) {
-	operator, assigns := compoundOperators()[expression.OperatorToken.Kind]
-	if !assigns {
-		operator = arithmeticOperators()[expression.OperatorToken.Kind] + relationOperators()[expression.OperatorToken.Kind]
+	if operator, assigns := compoundOperators()[expression.OperatorToken.Kind]; assigns {
+		return run.evaluateCompound(expression, operator)
 	}
 
+	operator := arithmeticOperators()[expression.OperatorToken.Kind] + relationOperators()[expression.OperatorToken.Kind]
 	if operator == "" {
 		return run.stop()
 	}
@@ -103,10 +119,31 @@ func (run *execution) evaluateOperator(expression *shimast.BinaryExpression) (ex
 		return right, false
 	}
 
-	result := operate(operator, left, right)
-	if assigns {
-		return result, run.assign(expression.Left, result)
+	return operate(operator, left, right), true
+}
+
+// evaluateCompound is an assignment such as +=, which reads its place first.
+func (run *execution) evaluateCompound(
+	expression *shimast.BinaryExpression,
+	operator string,
+) (executedValue, bool) {
+	place, known := run.placeOf(expression.Left)
+	if !known {
+		return unknownExecuted(), false
 	}
+
+	left := place.read()
+	if !run.isOperand(expression.Left, left) {
+		return run.stop()
+	}
+
+	right, known := run.evaluatePrimitive(expression.Right)
+	if !known {
+		return right, false
+	}
+
+	result := operate(operator, left, right)
+	place.write(result)
 
 	return result, true
 }

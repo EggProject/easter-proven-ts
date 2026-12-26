@@ -219,7 +219,7 @@ func (run *execution) runGenerator(
 	switch {
 	case last.kind == endsUndecided:
 		return last, unknownExecuted()
-	case last.kind == endsWithThrow:
+	case last.kind == endsWithThrow && !(reader.closes && reader.left.kind == endsWithThrow):
 		return last, unknownExecuted()
 	case reader.closes:
 		return reader.left, unknownExecuted()
@@ -329,8 +329,13 @@ func (run *execution) eachStep(
 
 	open := len(run.iterators)
 	run.iterators = append(run.iterators, iterator)
+	// An error would call the method return of the iterator.
+	run.guarded++
 
-	defer func() { run.iterators = run.iterators[:open] }()
+	defer func() {
+		run.iterators = run.iterators[:open]
+		run.guarded--
+	}()
 
 	for rounds := newRepetition(place); ; {
 		if !run.goesOn(rounds) {
