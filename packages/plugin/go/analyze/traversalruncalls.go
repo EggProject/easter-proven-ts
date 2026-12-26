@@ -27,7 +27,7 @@ func (run *execution) evaluateCall(node *shimast.Node) (executedValue, bool) {
 	switch {
 	case node.AsCallExpression().QuestionDotToken != nil:
 		return run.stop()
-	case run.analyzer.isRunForever(callee):
+	case run.isForever(callee):
 		return run.evaluateForever(node, isAwaited)
 	case callee.Kind == shimast.KindPropertyAccessExpression:
 		return run.evaluateMethod(node, callee, isAwaited)
@@ -53,6 +53,16 @@ func (run *execution) evaluateCall(node *shimast.Node) (executedValue, bool) {
 	return run.call(called, arguments, isAwaited)
 }
 
+func (run *execution) isForever(callee *shimast.Node) bool {
+	known, found := run.forever[callee]
+	if !found {
+		known = run.analyzer.isRunForever(callee)
+		run.forever[callee] = known
+	}
+
+	return known
+}
+
 // call runs a function. An asynchronous one goes on after its first await only
 // when its caller waits, so every other call of it stops the run.
 func (run *execution) call(called executedValue, arguments []executedValue, isAwaited bool) (executedValue, bool) {
@@ -69,12 +79,12 @@ func (run *execution) call(called executedValue, arguments []executedValue, isAw
 	}
 
 	leave := run.enter(called.object.scope)
-	reader, awaited := run.reader, run.awaited
-	run.reader, run.awaited = nil, nil
+	reader, awaited, waits := run.reader, run.awaited, run.waits
+	run.reader, run.awaited, run.waits = nil, nil, isAwaited
 
 	defer func() {
 		run.depth--
-		run.reader, run.awaited = reader, awaited
+		run.reader, run.awaited, run.waits = reader, awaited, waits
 
 		leave()
 	}()
@@ -202,11 +212,9 @@ func (run *execution) evaluateNew(node *shimast.Node) (executedValue, bool) {
 	case "Map":
 		return run.fill(node, newObject(mapForm))
 	case "Error", "RangeError", "TypeError":
-		if _, known := run.evaluateAll(node.Arguments()); !known {
-			return unknownExecuted(), false
-		}
+		_, known := run.evaluateAll(node.Arguments())
 
-		return valueOfObject(newObject(plainForm)), true
+		return unknownExecuted(), known
 	default:
 		return run.stop()
 	}
@@ -255,6 +263,11 @@ func (run *execution) fill(node *shimast.Node, collection *executedObject) (exec
 // set adds an entry or replaces the content of the one that has the key. It
 // reports whether the keys are known.
 func (object *executedObject) set(key, content executedValue) bool {
+	if key.kind == numberKind && key.number == 0 {
+		// The key -0 becomes 0.
+		key.number = 0
+	}
+
 	entry, known := object.find(key)
 	if !known {
 		return false

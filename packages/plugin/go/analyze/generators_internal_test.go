@@ -12,9 +12,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// proverOf loads a module and returns the prover of its function generator,
-// which has not run.
-func proverOf(test *testing.T, source string) (*prover, *shimast.Node) {
+// functionOf loads a module and returns its function with a name, and an analyzer
+// that has not run.
+func functionOf(test *testing.T, source, name string) (*Analyzer, *shimast.Node) {
 	test.Helper()
 
 	// The temporary directory of macOS is a symbolic link; TypeScript names the
@@ -27,7 +27,7 @@ func proverOf(test *testing.T, source string) (*prover, *shimast.Node) {
 	configurationPath := filepath.Join(directory, "tsconfig.json")
 
 	for path, content := range map[string]string{
-		configurationPath: `{"compilerOptions": {"target": "ESNext", "strict": true}, "files": ["main.ts"]}`,
+		configurationPath: `{"compilerOptions": {"target": "ESNext", "strict": true, "types": []}, "files": ["main.ts"]}`,
 		filepath.Join(directory, "main.ts"): source,
 	} {
 		if writeError := os.WriteFile(path, []byte(content), settings.PrivateFileMode); writeError != nil {
@@ -48,6 +48,10 @@ func proverOf(test *testing.T, source string) (*prover, *shimast.Node) {
 		}
 	})
 
+	for _, typeScriptDiagnostic := range program.Diagnostics() {
+		test.Fatalf("TypeScript error in the test source: %s", typeScriptDiagnostic.Message)
+	}
+
 	analyzer := New(program, directory, configuration.Defaults(), nil)
 
 	for _, file := range program.SourceFiles() {
@@ -56,14 +60,14 @@ func proverOf(test *testing.T, source string) (*prover, *shimast.Node) {
 		}
 
 		for _, statement := range file.Statements.Nodes {
-			if statement.Kind == shimast.KindFunctionDeclaration && statement.Name().Text() == "generator" &&
+			if statement.Kind == shimast.KindFunctionDeclaration && statement.Name().Text() == name &&
 				statement.Body() != nil {
-				return analyzer.newProver(file, "generator", statement), statement
+				return analyzer, statement
 			}
 		}
 	}
 
-	test.Fatal("the module has no function generator")
+	test.Fatalf("the module has no function %s", name)
 
 	return nil, nil
 }
@@ -136,7 +140,8 @@ func TestGeneratorLoopEnds(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			prover, function := proverOf(test, current.source)
+			analyzer, function := functionOf(test, current.source, "generator")
+			prover := analyzer.newProver(sourceFileOf(function), "generator", function)
 
 			var loop *shimast.Node
 

@@ -39,8 +39,14 @@ type execution struct {
 	// are written by hand.
 	positions []func() int
 	iterators []executedValue
-	// awaited is the expression whose promise an await waits for.
+	// awaited is the expression whose promise an await waits for, and waits says
+	// that the caller waits for the promise that the function returns.
 	awaited *shimast.Node
+	waits   bool
+	// guarded counts the open places that an error would lead to other code.
+	guarded int
+	// forever keeps which called expressions are runForever.
+	forever map[*shimast.Node]bool
 	steps   int
 	depth   int
 }
@@ -99,7 +105,7 @@ func (analyzer *Analyzer) newExecution(started *shimast.Node) *execution {
 	run := &execution{
 		analyzer: analyzer, statements: nil, expressions: nil, started: started, pending: normalCompletion(), endless: nil,
 		scope: outer, outer: outer, active: []*executionScope{outer}, reader: nil, traversals: nil, positions: nil,
-		iterators: nil, awaited: nil, steps: 0, depth: 0,
+		iterators: nil, awaited: nil, waits: true, guarded: 0, forever: map[*shimast.Node]bool{}, steps: 0, depth: 0,
 	}
 	run.statements = run.statementExecutors()
 	run.expressions = run.expressionEvaluators()
@@ -305,11 +311,8 @@ func (run *execution) variable(symbol *shimast.Symbol) *executedVariable {
 // declared by the run itself, and before that JavaScript throws.
 func (run *execution) isOutside(declaration *shimast.Node) bool {
 	home := enclosingFunction(declaration)
-	if home == nil {
-		return run.started.Kind != shimast.KindSourceFile || sourceFileOf(declaration).AsNode() != run.started
-	}
 
-	return home != run.started && inside(run.started, home) && !inside(declaration, run.started)
+	return !inside(declaration, run.started) && (home == nil || inside(run.started, home))
 }
 
 // outerValue is the value of a variable outside of the code that runs, where no
@@ -409,9 +412,9 @@ func (run *execution) goesOn(current *repetition) bool {
 	return true
 }
 
-// stateText writes down everything that the code of a loop can read: the
-// variables of every scope that has not ended, with the objects behind them, and
-// what the traversals have counted.
+// stateText writes down everything that decides what the code of a loop does: the
+// variables of every scope that has not ended, with the objects behind them, what
+// the traversals have counted, and which readers have left their generator.
 type stateText struct {
 	run     *execution
 	builder strings.Builder
@@ -436,6 +439,10 @@ func (state *stateText) text() string {
 
 	for _, iterator := range state.run.iterators {
 		state.value(iterator)
+	}
+
+	for reader := state.run.reader; reader != nil; reader = reader.outer {
+		fmt.Fprintf(&state.builder, "|%t", reader.closes)
 	}
 
 	return state.builder.String()

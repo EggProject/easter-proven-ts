@@ -93,9 +93,18 @@ func (run *execution) executeBody(function *shimast.Node) completion {
 	return completion{target: nil, value: returned, kind: endsWithReturn}
 }
 
-// evaluateReturned is a returned value: an asynchronous function waits for the
-// promise that it returns.
+// evaluateReturned is a returned value. A caller that waits for the call waits for
+// the promise that it returns, too.
 func (run *execution) evaluateReturned(expression *shimast.Node) (executedValue, bool) {
+	if !run.waits {
+		return run.evaluate(expression)
+	}
+
+	return run.evaluateAwaited(expression)
+}
+
+// evaluateAwaited evaluates an expression whose promise the code waits for.
+func (run *execution) evaluateAwaited(expression *shimast.Node) (executedValue, bool) {
 	awaited := run.awaited
 	run.awaited = skipOuter(expression)
 
@@ -230,7 +239,10 @@ func (run *execution) selectClause(clauses []*shimast.Node, selected executedVal
 
 func (run *execution) executeTry(node *shimast.Node) completion {
 	statement := node.AsTryStatement()
+
+	run.guarded++
 	last := run.execute(statement.TryBlock)
+	run.guarded--
 
 	if last.kind == endsWithThrow && statement.CatchClause != nil {
 		last = run.executeCatch(statement.CatchClause.AsCatchClause(), last.value)

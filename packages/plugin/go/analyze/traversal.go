@@ -149,8 +149,8 @@ func (analyzer *Analyzer) checkClosing(file *shimast.SourceFile, node *shimast.N
 		return
 	}
 
-	iterable = skipOuter(iterable)
-	if iterable.Kind != shimast.KindCallExpression || analyzer.calledGenerator(iterable) == nil {
+	// The steps of an array, a Set, a Map and a text run no code of the project.
+	if analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(iterable)) != noCollection {
 		return
 	}
 
