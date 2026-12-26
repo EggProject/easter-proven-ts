@@ -30,8 +30,8 @@ flowchart TD
     E -->|no| F["Find the cause; the input of the test stays"]
     F --> L{"Did a second repair of the same defect fail?"}
     L -->|no| C
-    L -->|yes| N{"Does the base branch have the defect too, and is this work not about it?"}
-    N -->|yes| O["Take both repairs out, and give the defect an issue"]
+    L -->|yes| N{"Does the base branch have the defect too, and does this work not have to repair it?"}
+    N -->|yes| O["Take both repairs out, with their tests, and give the defect an issue"]
     O --> D
     N -->|no| M["Stop, and search again with other words"]
     M --> C
