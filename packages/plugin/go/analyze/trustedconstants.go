@@ -307,7 +307,7 @@ func (analyzer *Analyzer) projectCallKeeps(call, given *shimast.Node, disturbed 
 // escapesFrom reports whether something can hold a value a call got after it.
 func (analyzer *Analyzer) escapesFrom(call *shimast.Node, value valueDisturbance) bool {
 	return value.held || value.asserted || value.returned && !isDropped(call) ||
-		value.later && !settlesHere(analyzer, call, functionAround(call))
+		value.outlasts(analyzer, call, functionAround(call))
 }
 
 // isDropped reports whether nothing uses the result of a call.

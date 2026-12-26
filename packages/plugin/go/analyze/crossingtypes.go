@@ -437,10 +437,19 @@ func (analyzer *Analyzer) crosses(first crossing) {
 			index.replaced[anyName] = true
 		case !hidesObject(current.current):
 			search.enter(current.current)
-			index.crossed[current] = true
+			analyzer.markSearched(current)
 			open = append(open, analyzer.crossingParts(current)...)
 		default:
 		}
+	}
+}
+
+// markSearched records that an object of a type crossed the border.
+func (analyzer *Analyzer) markSearched(found crossing) {
+	analyzer.effects.members.crossed[found] = true
+
+	if !found.outward && !found.uncertain {
+		analyzer.collectUnseen(found.current)
 	}
 }
 
