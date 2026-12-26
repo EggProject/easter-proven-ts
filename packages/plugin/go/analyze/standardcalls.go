@@ -405,8 +405,13 @@ type argumentWrite struct {
 // stores its third argument, in the fourth one when there is one, which a
 // setter behind the member gets.
 func writtenArguments(function standardFunction, arguments []*shimast.Node) argumentWrite {
-	if len(arguments) == settings.EmptyLength || isSpread(arguments[settings.FirstElement]) {
-		return argumentWrite{targets: nil, values: arguments}
+	if len(arguments) == settings.EmptyLength {
+		return argumentWrite{targets: nil, values: nil}
+	}
+
+	if isSpread(arguments[settings.FirstElement]) {
+		// The first element is written, and the others are stored in it.
+		return argumentWrite{targets: arguments[:singleArgument], values: arguments}
 	}
 
 	written := argumentWrite{targets: arguments[:singleArgument], values: arguments[singleArgument:]}

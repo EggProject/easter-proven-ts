@@ -33,6 +33,12 @@
         "contains": ["Contract not proven for return value of changed"]
       },
       {
+        "code": "CP200",
+        "file": "src/array-given-to-its-callback.ts",
+        "line": 11,
+        "contains": ["Contract not proven for parameter items[] of countWrong when it returns."]
+      },
+      {
         "code": "CP100",
         "file": "src/arrow-function.ts",
         "line": 4,

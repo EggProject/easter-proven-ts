@@ -177,10 +177,7 @@ func (walker *ownershipWalker) loop(statement *shimast.Node) {
 		// A loop asks for its iterator once.
 		iterated := statement.AsForInOrOfStatement().Expression
 		walker.expression(iterated)
-
-		if statement.Kind == shimast.KindForOfStatement {
-			walker.iterated(iterated)
-		}
+		walker.implicitCode(statement)
 	default:
 	}
 
@@ -234,10 +231,14 @@ func (walker *ownershipWalker) iteration(loop *shimast.ForInOrOfStatement) {
 		walker.assigned(loop.Initializer, loop.Expression)
 	}
 
-	walker.loopBody(loop.Statement)
-
 	if last := walker.disposal(loop.Initializer); last != nil {
-		last.walk()
+		walker.guarded(func() bool {
+			walker.loopBody(loop.Statement)
+
+			return false
+		}, nil, last)
+	} else {
+		walker.loopBody(loop.Statement)
 	}
 }
 
@@ -283,19 +284,6 @@ func (walker *ownershipWalker) expressionWalkers() map[shimast.Kind]func(express
 		},
 		shimast.KindPropertyAccessExpression: func(expression *shimast.Node) {
 			walker.expression(expression.Expression())
-			walker.accessed(expression, getterMember, nil)
-		},
-		shimast.KindElementAccessExpression: func(expression *shimast.Node) {
-			walker.parts(expression)
-			walker.accessed(expression, getterMember, nil)
-		},
-		shimast.KindTemplateExpression: func(expression *shimast.Node) {
-			walker.parts(expression)
-			walker.converted(templateValues(expression)...)
-		},
-		shimast.KindSpreadElement: func(expression *shimast.Node) {
-			walker.parts(expression)
-			walker.iterated(expression.Expression())
 		},
 		shimast.KindYieldExpression:          walker.yieldExpression,
 		shimast.KindCallExpression:           walker.call,
@@ -360,11 +348,11 @@ func (walker *ownershipWalker) expression(node *shimast.Node) {
 
 	if walk, found := walker.expressionKinds[node.Kind]; found {
 		walk(node)
-
-		return
+	} else {
+		walker.parts(node)
 	}
 
-	walker.parts(node)
+	walker.implicitCode(node)
 }
 
 // parts walks the parts of an expression in order.
@@ -459,23 +447,10 @@ func (walker *ownershipWalker) binary(node *shimast.Node) {
 	default:
 		walker.expression(expression.Left)
 		walker.expression(expression.Right)
-		walker.operates(expression)
-	}
-}
 
-// operates handles the code an operator runs for its operands, and what it
-// writes.
-func (walker *ownershipWalker) operates(expression *shimast.BinaryExpression) {
-	operator := expression.OperatorToken.Kind
-
-	if walker.analyzer.convertsOperands(expression) {
-		walker.converted(expression.Left, expression.Right)
-	} else if operator == shimast.KindInstanceOfKeyword {
-		walker.testedInstance(expression)
-	}
-
-	if isAssignmentOperator(operator) {
-		walker.written(expression.Left)
+		if isAssignmentOperator(operator) {
+			walker.changedMember(expression.Left)
+		}
 	}
 }
 
@@ -485,11 +460,21 @@ func (walker *ownershipWalker) changed(node *shimast.Node) {
 	walker.expression(operand)
 
 	switch {
-	case node.Kind == shimast.KindDeleteExpression || isIncrement(node):
+	case node.Kind == shimast.KindDeleteExpression:
 		walker.written(operand)
-	case node.AsPrefixUnaryExpression().Operator != shimast.KindExclamationToken:
-		walker.converted(operand)
+	case isIncrement(node):
+		walker.changedMember(operand)
 	default:
+	}
+}
+
+// changedMember handles a write of a value that is no object: it runs the setter
+// behind the member.
+func (walker *ownershipWalker) changedMember(target *shimast.Node) {
+	walker.written(target)
+
+	if target = skipOuter(target); isMemberAccess(target) {
+		walker.accessed(target, setterMember, nil)
 	}
 }
 
@@ -522,7 +507,7 @@ func (walker *ownershipWalker) objectLiteral(node *shimast.Node) {
 
 	for _, property := range node.Properties() {
 		if name := property.Name(); name != nil && name.Kind == shimast.KindComputedPropertyName {
-			walker.expression(name.Expression())
+			walker.expression(name)
 		}
 
 		switch property.Kind {
@@ -532,7 +517,7 @@ func (walker *ownershipWalker) objectLiteral(node *shimast.Node) {
 			walker.expression(property)
 		case shimast.KindSpreadAssignment:
 			walker.expression(property.Expression())
-			walker.readFields(property)
+			walker.implicitCode(property)
 		default:
 			walker.nested(property)
 		}
@@ -652,6 +637,10 @@ func (walker *ownershipWalker) targetParts(target *shimast.Node) {
 	for _, part := range targetPartsOf(target) {
 		walker.expression(part)
 	}
+
+	if target.Kind == shimast.KindElementAccessExpression {
+		walker.converted(target.AsElementAccessExpression().ArgumentExpression)
+	}
 }
 
 // assigned walks the target of an assignment of value.
@@ -755,7 +744,7 @@ func (walker *ownershipWalker) assignedPart(target, value *shimast.Node) {
 		walker.assignedPart(binary.Left, binary.Right)
 	default:
 		if !walker.analyzer.isReferenceType(walker.analyzer.checker.GetTypeAtLocation(target)) {
-			walker.written(target)
+			walker.changedMember(target)
 
 			return
 		}

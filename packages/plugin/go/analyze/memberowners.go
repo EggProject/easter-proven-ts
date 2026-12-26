@@ -181,7 +181,8 @@ func (analyzer *Analyzer) implicitMembers(
 }
 
 func (analyzer *Analyzer) conversionFunctions(value *shimast.Node) []memberFunction {
-	return analyzer.conversionsOf(analyzer.checker.GetTypeAtLocation(value))
+	// An assertion gives the value another type and no other functions.
+	return analyzer.conversionsOf(analyzer.checker.GetTypeAtLocation(skipOuter(value)))
 }
 
 // conversionsOf are the functions that converting a value of a type can run.

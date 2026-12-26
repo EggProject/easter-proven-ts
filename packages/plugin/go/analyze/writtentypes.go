@@ -19,6 +19,13 @@ func (analyzer *Analyzer) writtenType(expression *shimast.Node) *shape {
 	}
 
 	expression = skipOuter(expression)
+	if analyzer.resolvingTypes[expression] {
+		// first = this.second; second = this.first: no annotation shows the type.
+		return nil
+	}
+
+	analyzer.resolvingTypes[expression] = true
+	defer delete(analyzer.resolvingTypes, expression)
 
 	switch expression.Kind {
 	case shimast.KindIdentifier:

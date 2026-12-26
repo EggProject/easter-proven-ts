@@ -99,9 +99,15 @@ func (analyzer *Analyzer) provesPredicate(function *shimast.Node) bool {
 		return false
 	}
 
+	name := predicate.AsTypePredicateNode().ParameterName
+	if name.Kind != shimast.KindIdentifier {
+		// A predicate about this says nothing about what the body tests.
+		return false
+	}
+
 	promised := analyzer.checker.GetTypeAtLocation(predicate.AsTypePredicateNode().Type)
 
-	return tested.value.Text() == predicate.AsTypePredicateNode().ParameterName.Text() &&
+	return tested.value.Text() == name.Text() &&
 		analyzer.checker.TypeToString(promised) == tested.name.Text()
 }
 

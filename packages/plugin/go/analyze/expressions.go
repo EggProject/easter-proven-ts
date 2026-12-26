@@ -97,6 +97,7 @@ func (prover *prover) value(node *shimast.Node) value {
 	}
 
 	prover.walk(node)
+	prover.implicitRun(node)
 	prover.nextEpoch()
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
@@ -149,7 +150,15 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 func (prover *prover) deleteExpression(node *shimast.Node) value {
 	operand := skipOuter(node.Expression())
 	if operand.Kind == shimast.KindPropertyAccessExpression || operand.Kind == shimast.KindElementAccessExpression {
-		prover.exposeValue(prover.value(operand.Expression()))
+		object := prover.value(operand.Expression())
+
+		if operand.Kind == shimast.KindElementAccessExpression {
+			key := operand.AsElementAccessExpression().ArgumentExpression
+			prover.value(key)
+			prover.runsImplicitly(key, implicitRun{act: converts, value: key})
+		}
+
+		prover.exposeValue(object)
 	} else {
 		prover.value(operand)
 	}

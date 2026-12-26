@@ -15,3 +15,8 @@ export function lowered(item: Item): void {
 export function spoilElements(prices: PositiveOrZeroNumber[]): void {
   Object.assign(prices, [-1]);
 }
+
+export function spoilFromAPair(item: Item): void {
+  const pair: readonly [{ price: number }, { price: number }] = [item, { price: -1 }];
+  Object.assign(...pair);
+}

@@ -97,6 +97,22 @@
         "contains": ["Contract not proven for parameter prices[] of spoilElements when it returns"]
       },
       {
+        "code": "CP200",
+        "file": "src/object-assign-borrowed.ts",
+        "line": 21,
+        "contains": [
+          "Contract not proven for parameter item.price of spoilFromAPair when it calls Object.assign."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-assign-borrowed.ts",
+        "line": 21,
+        "contains": [
+          "Contract not proven for parameter item.price of spoilFromAPair when it returns."
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/one-object-in-two-parts.ts",
         "line": 16,

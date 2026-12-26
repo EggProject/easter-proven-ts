@@ -15,42 +15,33 @@ func (reader *groupReader) formReaders() map[shimast.Kind]func(node *shimast.Nod
 	component := func(*shimast.Node) { reader.unseen() }
 
 	return map[shimast.Kind]func(node *shimast.Node){
-		shimast.KindFunctionDeclaration:     function,
-		shimast.KindFunctionExpression:      function,
-		shimast.KindMethodDeclaration:       function,
-		shimast.KindConstructor:             function,
-		shimast.KindGetAccessor:             function,
-		shimast.KindSetAccessor:             function,
-		shimast.KindArrowFunction:           reader.arrowFunction,
-		shimast.KindParameter:               reader.parameter,
-		shimast.KindVariableDeclarationList: reader.declarationList,
-		shimast.KindVariableDeclaration:     reader.declaration,
-		shimast.KindBindingElement:          reader.bindingElement,
-		shimast.KindPropertyDeclaration:     reader.field,
-		shimast.KindReturnStatement:         reader.returnStatement,
-		shimast.KindThrowStatement:          reader.throwStatement,
-		shimast.KindCatchClause:             reader.catchClause,
-		shimast.KindForOfStatement:          reader.iteration,
-		shimast.KindForInStatement:          reader.iteration,
-		shimast.KindBinaryExpression:        reader.binary,
-		shimast.KindPrefixUnaryExpression:   reader.unary,
-		shimast.KindPostfixUnaryExpression: func(node *shimast.Node) {
-			reader.converted(node.AsPostfixUnaryExpression().Operand)
-			reader.write(node.AsPostfixUnaryExpression().Operand)
-		},
-		shimast.KindComputedPropertyName:     func(node *shimast.Node) { reader.converted(node.Expression()) },
+		shimast.KindFunctionDeclaration:      function,
+		shimast.KindFunctionExpression:       function,
+		shimast.KindMethodDeclaration:        function,
+		shimast.KindConstructor:              function,
+		shimast.KindGetAccessor:              function,
+		shimast.KindSetAccessor:              function,
+		shimast.KindArrowFunction:            reader.arrowFunction,
+		shimast.KindParameter:                reader.parameter,
+		shimast.KindVariableDeclarationList:  reader.declarationList,
+		shimast.KindVariableDeclaration:      reader.declaration,
+		shimast.KindBindingElement:           reader.bindingElement,
+		shimast.KindPropertyDeclaration:      reader.field,
+		shimast.KindReturnStatement:          reader.returnStatement,
+		shimast.KindThrowStatement:           reader.throwStatement,
+		shimast.KindCatchClause:              reader.catchClause,
+		shimast.KindForOfStatement:           reader.iteration,
+		shimast.KindForInStatement:           reader.iteration,
+		shimast.KindBinaryExpression:         reader.binary,
+		shimast.KindPrefixUnaryExpression:    reader.unary,
+		shimast.KindPostfixUnaryExpression:   reader.unary,
 		shimast.KindHeritageClause:           reader.heritage,
 		shimast.KindDeleteExpression:         func(node *shimast.Node) { reader.write(node.Expression()) },
-		shimast.KindPropertyAccessExpression: reader.access,
-		shimast.KindElementAccessExpression:  reader.access,
 		shimast.KindCallExpression:           call,
 		shimast.KindNewExpression:            call,
 		shimast.KindTaggedTemplateExpression: call,
 		shimast.KindAsExpression:             func(node *shimast.Node) { reader.groupOf(node) },
 		shimast.KindTypeAssertionExpression:  func(node *shimast.Node) { reader.groupOf(node) },
-		shimast.KindTemplateExpression:       reader.template,
-		shimast.KindSpreadElement:            reader.spread,
-		shimast.KindSpreadAssignment:         reader.spreadFields,
 		shimast.KindAwaitExpression:          reader.await,
 		shimast.KindYieldExpression:          reader.yield,
 		shimast.KindJsxExpression:            reader.element,
@@ -62,8 +53,8 @@ func (reader *groupReader) formReaders() map[shimast.Kind]func(node *shimast.Nod
 	}
 }
 
-// evaluatedForms do nothing but evaluate their parts, and choose which of
-// them run.
+// evaluatedForms do nothing but evaluate their parts, choose which of them run,
+// and run what implicitForms says.
 func evaluatedForms() []shimast.Kind {
 	return []shimast.Kind{
 		shimast.KindSourceFile, shimast.KindEndOfFile, shimast.KindBlock, shimast.KindModuleBlock,
@@ -82,7 +73,9 @@ func evaluatedForms() []shimast.Kind {
 		shimast.KindObjectLiteralExpression, shimast.KindPropertyAssignment,
 		shimast.KindShorthandPropertyAssignment, shimast.KindOmittedExpression,
 		shimast.KindObjectBindingPattern, shimast.KindArrayBindingPattern, shimast.KindTemplateSpan,
-		shimast.KindMetaProperty,
+		shimast.KindMetaProperty, shimast.KindComputedPropertyName, shimast.KindPropertyAccessExpression,
+		shimast.KindElementAccessExpression, shimast.KindTemplateExpression, shimast.KindSpreadElement,
+		shimast.KindSpreadAssignment,
 		shimast.KindJsxOpeningElement, shimast.KindJsxClosingElement,
 		shimast.KindJsxOpeningFragment, shimast.KindJsxClosingFragment, shimast.KindJsxAttributes,
 		shimast.KindJsxAttribute, shimast.KindJsxText, shimast.KindJsxTextAllWhiteSpaces,
@@ -111,6 +104,7 @@ func (reader *groupReader) read(node *shimast.Node) {
 		reader.unknownForm(node)
 	}
 
+	reader.implicitCode(node)
 	reader.readParts(node)
 }
 
@@ -157,10 +151,6 @@ func (reader *groupReader) identifier(node *shimast.Node) {
 			entry.lost(reader.unproven(node))
 		}
 	}
-
-	disturbed := reader.analyzer.disturbedByGlobal(node)
-	reader.others = reader.others || disturbed.others
-	reader.throws = reader.throws || disturbed.throws
 }
 
 func (reader *groupReader) parameter(node *shimast.Node) {
@@ -310,8 +300,6 @@ func (reader *groupReader) iteration(node *shimast.Node) {
 
 	if node.Kind == shimast.KindForOfStatement {
 		group = reader.elementOf(loop.Expression)
-	} else {
-		reader.ranByLibrary([]*shimast.Node{loop.Expression}, proxyMember)
 	}
 
 	if isForAwait(node) {
@@ -332,7 +320,7 @@ func (reader *groupReader) iteration(node *shimast.Node) {
 // elementOf is the group of what iterating a value gives.
 func (reader *groupReader) elementOf(value *shimast.Node) *valueGroup {
 	group := reader.groupOf(value)
-	disturbed := reader.iterated(value)
+	disturbed := reader.analyzer.disturbedByIteration(value)
 
 	if group == nil {
 		return nil
@@ -341,7 +329,6 @@ func (reader *groupReader) elementOf(value *shimast.Node) *valueGroup {
 	element := newValueGroup()
 	joinGroups(element, group)
 	reader.partOf(group, element)
-	reader.implicitly(group, reader.analyzer.iterationFunctions(value))
 
 	if !disturbed.changesNothing() {
 		// The iterator can give a value that comes from anywhere.
@@ -377,31 +364,17 @@ func (reader *groupReader) binary(node *shimast.Node) {
 	switch {
 	case operator == shimast.KindEqualsToken, isLogicalAssignment(operator):
 		reader.assign(expression.Left, reader.groupOf(expression.Right), expression.Right)
-
-		return
-	case operator == shimast.KindInstanceOfKeyword:
-		reader.ranByLibrary([]*shimast.Node{expression.Left, expression.Right}, instanceMember)
-		reader.testedInstance(expression)
-
-		return
-	case operator == shimast.KindInKeyword:
-		reader.converted(expression.Left)
-		reader.ranByLibrary([]*shimast.Node{expression.Right}, proxyMember)
-
-		return
 	case isAssignmentOperator(operator):
 		reader.write(expression.Left)
 	default:
-	}
-
-	if reader.analyzer.convertsOperands(expression) {
-		reader.converted(expression.Left, expression.Right)
 	}
 }
 
 // testedInstance applies what Symbol.hasInstance does with the value it
 // tests.
 func (reader *groupReader) testedInstance(expression *shimast.BinaryExpression) {
+	reader.ranByLibrary([]*shimast.Node{expression.Left, expression.Right}, instanceMember)
+
 	tested := reader.groupOf(expression.Left)
 
 	for _, member := range reader.analyzer.instanceTests() {
@@ -412,15 +385,8 @@ func (reader *groupReader) testedInstance(expression *shimast.BinaryExpression) 
 }
 
 func (reader *groupReader) unary(node *shimast.Node) {
-	unary := node.AsPrefixUnaryExpression()
-
-	switch {
-	case isIncrement(node):
-		reader.converted(unary.Operand)
-		reader.write(unary.Operand)
-	case unary.Operator != shimast.KindExclamationToken:
-		reader.converted(unary.Operand)
-	default:
+	if isIncrement(node) {
+		reader.write(unaryOperand(node))
 	}
 }
 
@@ -458,11 +424,9 @@ func (reader *groupReader) ranFor(values []*shimast.Node, disturbed *disturbance
 	}
 }
 
-func (reader *groupReader) iterated(value *shimast.Node) *disturbance {
+func (reader *groupReader) iterated(value *shimast.Node) {
 	disturbed := reader.analyzer.disturbedByIteration(value)
 	reader.ranFor([]*shimast.Node{value}, &disturbed)
-
-	return &disturbed
 }
 
 // heritage handles the class or the other expression a class extends: only a
@@ -624,15 +588,6 @@ func (reader *groupReader) write(target *shimast.Node) {
 	}
 }
 
-// access handles what reading a member runs.
-func (reader *groupReader) access(node *shimast.Node) {
-	reader.accessor(node, getterMember)
-
-	if node.Kind == shimast.KindElementAccessExpression {
-		reader.converted(node.AsElementAccessExpression().ArgumentExpression)
-	}
-}
-
 // accessor handles the getters or setters of the project that can be behind
 // a member.
 func (reader *groupReader) accessor(node *shimast.Node, kind memberKind) {
@@ -674,20 +629,11 @@ func (reader *groupReader) ranAccessor(object *valueGroup, disturbed *disturbanc
 	}
 }
 
-func (reader *groupReader) template(node *shimast.Node) {
-	reader.converted(templateValues(node)...)
-}
-
-func (reader *groupReader) spread(node *shimast.Node) {
-	reader.iterated(node.Expression())
-	reader.implicitly(reader.groupOf(node.Expression()), reader.analyzer.iterationFunctions(node.Expression()))
-}
-
-func (reader *groupReader) spreadFields(node *shimast.Node) {
-	reader.ranByLibrary(
-		[]*shimast.Node{node.Expression()}, reader.analyzer.unnamedMembers(node.Expression(), getterMember))
-	reader.implicitly(reader.groupOf(node.Expression()), reader.analyzer.copiedAccessors(
-		reader.analyzer.checker.GetTypeAtLocation(node.Expression())))
+// readsFields handles a spread of a value into an object.
+func (reader *groupReader) readsFields(value *shimast.Node) {
+	reader.ranByLibrary([]*shimast.Node{value}, reader.analyzer.unnamedMembers(value, getterMember))
+	reader.implicitly(reader.groupOf(value), reader.analyzer.copiedAccessors(
+		reader.analyzer.checker.GetTypeAtLocation(value)))
 }
 
 func (reader *groupReader) await(node *shimast.Node) {
@@ -733,7 +679,6 @@ func (reader *groupReader) yield(node *shimast.Node) {
 
 		if node.AsYieldExpression().AsteriskToken != nil {
 			reader.unseen(reader.groupOf(yielded))
-			reader.implicitly(reader.groupOf(yielded), reader.analyzer.iterationFunctions(yielded))
 		}
 	}
 }

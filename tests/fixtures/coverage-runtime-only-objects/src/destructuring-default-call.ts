@@ -11,9 +11,6 @@ export function derived(): object {
   class Local extends baseOf(-1) {}
   return new Local();
 }
-export function deleted(record: Record<string, number>): void {
-  delete record[need(-1)];
-}
 
 export function offeredToCallback(prices: readonly (number | undefined)[]): void {
   prices.forEach((_price: number | undefined = need(-1)): void => {});

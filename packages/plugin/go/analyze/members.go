@@ -23,7 +23,9 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	case shimast.KindElementAccessExpression:
 		prover.assignElement(assigned, stored)
 	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression:
+		prover.patternRun(assigned)
 		prover.assignPattern(assigned, stored)
+		prover.patternRun(assigned)
 	default:
 	}
 
@@ -214,10 +216,7 @@ func (prover *prover) assignPropertyPart(property *shimast.Node, stored value) {
 		prover.standsIn(property.AsShorthandPropertyAssignment().ObjectAssignmentInitializer)
 		prover.assignPart(property.Name(), stored)
 	case shimast.KindPropertyAssignment:
-		if name := property.Name(); name.Kind == shimast.KindComputedPropertyName {
-			prover.value(name.Expression())
-		}
-
+		prover.implicitName(property.Name())
 		prover.assignPart(property.Initializer(), stored)
 	default:
 		prover.assignPart(property.Expression(), stored)

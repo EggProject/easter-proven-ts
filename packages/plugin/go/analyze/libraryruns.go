@@ -321,6 +321,11 @@ func (analyzer *Analyzer) kindsRunFor(values []*shimast.Node, kinds []memberKind
 
 // isMadeInPlace reports whether a value has only the members the library gave it.
 func (analyzer *Analyzer) isMadeInPlace(value *shimast.Node) bool {
+	if isAssignedPattern(value) || inAssignmentPattern(value) {
+		// ({ name } = value): a pattern looks like a literal and reads another value.
+		return false
+	}
+
 	return analyzer.runsNothing(value) || analyzer.functionValue(value) != nil && !analyzer.returnsObject(value)
 }
 

@@ -6748,6 +6748,2255 @@
         }
       },
       "refused": []
+    },
+    "hidden-code-at-every-form": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "const state: { price: number } = { price: 1 };",
+        "const pool: { price: number }[] = [];",
+        "let accepted = 0;",
+        "function accept(price: PositiveOrZeroNumber): void { accepted = price; }",
+        "function spoil(): void { const weak = pool[0]; if (weak !== undefined) { weak.price = -1; } }",
+        "{source}",
+        "{async}function{star} step(source: Source): {done} { {form} }",
+        "{async}function{star} body(source: Source): {done} { {body} }",
+        "export {outer}function use(): {finished} { const source: Source = {create}; {runBody} return accepted; }",
+        ""
+      ],
+      "axes": {
+        "form": {
+          "spreadInArray": {
+            "kind": "SpreadElement",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "const result: unknown = [...source];",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "spreadInCall": {
+            "kind": "SpreadElement",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "Math.max(...source);",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "spreadInNew": {
+            "kind": "SpreadElement",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "const result: unknown = new Array<number>(...source);",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "spreadInProjectCall": {
+            "kind": "SpreadElement",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "((...values: number[]): number => values.length)(...source);",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "loopOf": {
+            "kind": "ForOfStatement",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "for (const value of source) { }",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "loopOfTarget": {
+            "kind": "ForOfStatement",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "let value = 0; for (value of source) { }",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "loopOfAwait": {
+            "kind": "ForOfStatement",
+            "source": "type Source = { {part}[Symbol.asyncIterator](): AsyncGenerator<number> };",
+            "form": "for await (const value of source) { }",
+            "create": "{ {given}async *[Symbol.asyncIterator](): AsyncGenerator<number> { {hidden} yield 1; } }",
+            "async": "async ",
+            "star": "",
+            "done": "Promise<void>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "await step(source);",
+            "runBody": "await body(source);"
+          },
+          "loopOfAwaitSync": {
+            "kind": "ForOfStatement",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "for await (const value of source) { }",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "async ",
+            "star": "",
+            "done": "Promise<void>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "await step(source);",
+            "runBody": "await body(source);"
+          },
+          "loopIn": {
+            "kind": "ForInStatement",
+            "source": "type Source = { {part}x: number };",
+            "form": "for (const name in source) { }",
+            "create": "new Proxy({ {given}x: 1 }, { ownKeys(): string[] { {hidden} return [\"x\"]; } })",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "yieldAll": {
+            "kind": "YieldExpression",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "yield* source;",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "*",
+            "done": "Generator<number>",
+            "outer": "",
+            "finished": "number",
+            "runStep": "for (const value of step(source)) { }",
+            "runBody": "for (const value of body(source)) { }"
+          },
+          "yieldAllAsync": {
+            "kind": "YieldExpression",
+            "source": "type Source = { {part}[Symbol.asyncIterator](): AsyncGenerator<number> };",
+            "form": "yield* source;",
+            "create": "{ {given}async *[Symbol.asyncIterator](): AsyncGenerator<number> { {hidden} yield 1; } }",
+            "async": "async ",
+            "star": "*",
+            "done": "AsyncGenerator<number>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "for await (const value of step(source)) { }",
+            "runBody": "for await (const value of body(source)) { }"
+          },
+          "yieldAllSync": {
+            "kind": "YieldExpression",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "yield* source;",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "async ",
+            "star": "*",
+            "done": "AsyncGenerator<number>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "for await (const value of step(source)) { }",
+            "runBody": "for await (const value of body(source)) { }"
+          },
+          "yieldAllInside": {
+            "kind": "YieldExpression",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "for (const value of (function* (): Generator<number> { yield* source; })()) { }",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "listPattern": {
+            "kind": "ArrayBindingPattern",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "const [first] = source;",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "listPatternNested": {
+            "kind": "ArrayBindingPattern",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "const [[first]] = [source];",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "listPatternInObject": {
+            "kind": "ArrayBindingPattern",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "const { all: [first] } = { all: source };",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "listPatternParameter": {
+            "kind": "ArrayBindingPattern",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "(([first]: Iterable<number>): void => { })(source);",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "listPatternLoop": {
+            "kind": "ArrayBindingPattern",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "for (const [first] of [source]) { }",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "listPatternAssigned": {
+            "kind": "ArrayLiteralExpression",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "let first: number | undefined = 0; [first] = source;",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "listPatternAssignedLoop": {
+            "kind": "ArrayLiteralExpression",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "let first: number | undefined = 0; for ([first] of [source]) { }",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "listPatternEmpty": {
+            "kind": "ArrayBindingPattern",
+            "source": "type Source = { {part}[Symbol.iterator](): Iterator<number> };",
+            "form": "const [] = source;",
+            "create": "{ {given}[Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldPattern": {
+            "kind": "ObjectBindingPattern",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "const { size } = source;",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldPatternRenamed": {
+            "kind": "ObjectBindingPattern",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "const { size: first } = source;",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldPatternRest": {
+            "kind": "ObjectBindingPattern",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "const { ...rest } = source;",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldPatternNested": {
+            "kind": "ObjectBindingPattern",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "const { inner: { size } } = { inner: source };",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldPatternParameter": {
+            "kind": "ObjectBindingPattern",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "(({ size }: Source): void => { })(source);",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldPatternLoop": {
+            "kind": "ObjectBindingPattern",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "for (const { size } of [source]) { }",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldPatternAssigned": {
+            "kind": "ObjectLiteralExpression",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "let size = 0; ({ size } = source);",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldPatternAssignedKey": {
+            "kind": "ObjectLiteralExpression",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "let first = 0; ({ size: first } = source);",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldPatternAssignedRest": {
+            "kind": "ObjectLiteralExpression",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "let rest: unknown = 0; ({ ...rest } = source);",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "spreadInObject": {
+            "kind": "SpreadAssignment",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "const result: unknown = { ...source };",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldRead": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "const result: unknown = source.size;",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldReadOptional": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "const chosen: Source | undefined = source; const result: unknown = chosen?.size;",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldReadInType": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "const result: unknown = (typeof source.size);",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "elementRead": {
+            "kind": "ElementAccessExpression",
+            "source": "type Source = { {part}readonly size: number };",
+            "form": "const result: unknown = source[\"size\"];",
+            "create": "{ {given}get size(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "elementReadUnknownKey": {
+            "kind": "ElementAccessExpression",
+            "source": "type Source = { {part}readonly size: number; readonly other: number };",
+            "form": "const key: \"size\" | \"other\" = accepted < 5 ? \"size\" : \"other\"; const result: unknown = source[key];",
+            "create": "{ {given}get size(): number { {hidden} return 1; }, other: 1 }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldWritten": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}size: number };",
+            "form": "source.size = 2;",
+            "create": "{ {given}get size(): number { return 1; }, set size(value: number) { {hidden}  } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "elementWritten": {
+            "kind": "ElementAccessExpression",
+            "source": "type Source = { {part}size: number };",
+            "form": "source[\"size\"] = 2;",
+            "create": "{ {given}get size(): number { return 1; }, set size(value: number) { {hidden}  } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldChanged": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}size: number };",
+            "form": "source.size += 2;",
+            "create": "{ {given}get size(): number { return 1; }, set size(value: number) { {hidden}  } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldIncremented": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}size: number };",
+            "form": "source.size++;",
+            "create": "{ {given}get size(): number { return 1; }, set size(value: number) { {hidden}  } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldWrittenByPattern": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}size: number };",
+            "form": "[source.size] = [2];",
+            "create": "{ {given}get size(): number { return 1; }, set size(value: number) { {hidden}  } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldWrittenByLoop": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}size: number };",
+            "form": "for (source.size of [2]) { }",
+            "create": "{ {given}get size(): number { return 1; }, set size(value: number) { {hidden}  } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldReadByIncrement": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}size: number };",
+            "form": "source.size++;",
+            "create": "{ {given}get size(): number { {hidden} return 1; }, set size(value: number) { } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "fieldReadByChange": {
+            "kind": "PropertyAccessExpression",
+            "source": "type Source = { {part}size: number };",
+            "form": "source.size += 1;",
+            "create": "{ {given}get size(): number { {hidden} return 1; }, set size(value: number) { } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "template": {
+            "kind": "TemplateExpression",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const result: unknown = `${ source }`;",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "templateSecond": {
+            "kind": "TemplateExpression",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const result: unknown = `${ 1 } ${ source }`;",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "joined": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const result: unknown = (\"\" + source);",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "joinedLeft": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const result: unknown = (source + \"\");",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "joinedAssigned": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "let text = \"\"; text += source;",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "minus": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose - 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "times": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose * 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "divided": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose / 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "rest": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose % 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "power": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose ** 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "less": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose < 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "lessOrEqual": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose <= 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "greater": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose > 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "greaterOrEqual": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose >= 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "shiftLeft": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose << 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "shiftRight": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose >> 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "shiftRightZero": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose >>> 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "bitAnd": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose & 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "bitOr": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose | 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "bitXor": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose ^ 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "equal": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose == 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "notEqual": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const loose: any = source; const result: unknown = (loose != 2);",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "minusAssigned": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "let number = 1; const loose: any = source; number -= loose;",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "plusSign": {
+            "kind": "PrefixUnaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const result: unknown = +source;",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "minusSign": {
+            "kind": "PrefixUnaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const result: unknown = -source;",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "bitNot": {
+            "kind": "PrefixUnaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "const result: unknown = ~source;",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "incrementBefore": {
+            "kind": "PrefixUnaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "let loose: any = source; ++loose;",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "incrementAfter": {
+            "kind": "PostfixUnaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "let loose: any = source; loose++;",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "decrementAfter": {
+            "kind": "PostfixUnaryExpression",
+            "source": "type Source = { {part}valueOf(): number };",
+            "form": "let loose: any = source; loose--;",
+            "create": "{ {given}valueOf(): number { {hidden} return 1; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyInObject": {
+            "kind": "ComputedPropertyName",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const result: unknown = { [source as unknown as string]: 1 };",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyOfMethod": {
+            "kind": "ComputedPropertyName",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const result: unknown = { [source as unknown as string](): number { return 1; } };",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyOfGetter": {
+            "kind": "ComputedPropertyName",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const result: unknown = { get [source as unknown as string](): number { return 1; } };",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyInClass": {
+            "kind": "ComputedPropertyName",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "class Other { [source as unknown as string](): number { return 1; } }",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyOfStaticMethod": {
+            "kind": "ComputedPropertyName",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "class Other { static [source as unknown as string](): number { return 1; } }",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyInClassExpression": {
+            "kind": "ComputedPropertyName",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const result = class { [source as unknown as string](): number { return 1; } };",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyInPattern": {
+            "kind": "ComputedPropertyName",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const table: Record<string, number> = { a: 1 }; const { [source as unknown as string]: first } = table;",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyInAssignedPattern": {
+            "kind": "ComputedPropertyName",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const table: Record<string, number> = { a: 1 }; let first: number | undefined = 0; ({ [source as unknown as string]: first } = table);",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyRead": {
+            "kind": "ElementAccessExpression",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const table: Record<string, number> = { a: 1 }; const result: unknown = table[source as unknown as string];",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyWritten": {
+            "kind": "ElementAccessExpression",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const table: Record<string, number> = { a: 1 }; table[source as unknown as string] = 2;",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyDeleted": {
+            "kind": "ElementAccessExpression",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const table: Record<string, number> = { a: 1 }; delete table[source as unknown as string];",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "keyAsked": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}toString(): string };",
+            "form": "const table: Record<string, number> = { a: 1 }; const result: unknown = ((source as unknown as string) in table);",
+            "create": "{ {given}toString(): string { {hidden} return \"a\"; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "instanceTest": {
+            "kind": "BinaryExpression",
+            "source": "type Source = { {part}[Symbol.hasInstance](value: unknown): boolean };",
+            "form": "const loose: unknown = 1; const result: unknown = (loose instanceof source);",
+            "create": "{ {given}[Symbol.hasInstance](value: unknown): boolean { {hidden} return value === this; } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "awaited": {
+            "kind": "AwaitExpression",
+            "source": "type Source = { {part}then(done: (value: number) => void): void };",
+            "form": "await source;",
+            "create": "{ {given}then(done: (value: number) => void): void { {hidden} done(1); } }",
+            "async": "async ",
+            "star": "",
+            "done": "Promise<void>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "await step(source);",
+            "runBody": "await body(source);"
+          },
+          "returnedPromise": {
+            "kind": "ReturnStatement",
+            "source": "type Source = { {part}then(done: (value: number) => void): void };",
+            "form": "await (async (): Promise<number> => { return source; })();",
+            "create": "{ {given}then(done: (value: number) => void): void { {hidden} done(1); } }",
+            "async": "async ",
+            "star": "",
+            "done": "Promise<void>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "await step(source);",
+            "runBody": "await body(source);"
+          },
+          "returnedPromiseArrow": {
+            "kind": "ArrowFunction",
+            "source": "type Source = { {part}then(done: (value: number) => void): void };",
+            "form": "await (async (): Promise<number> => source)();",
+            "create": "{ {given}then(done: (value: number) => void): void { {hidden} done(1); } }",
+            "async": "async ",
+            "star": "",
+            "done": "Promise<void>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "await step(source);",
+            "runBody": "await body(source);"
+          },
+          "using": {
+            "kind": "VariableDeclarationList",
+            "source": "type Source = { {part}[Symbol.dispose](): void };",
+            "form": "{ using held = source; }",
+            "create": "{ {given}[Symbol.dispose](): void { {hidden} } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "usingInLoop": {
+            "kind": "VariableDeclarationList",
+            "source": "type Source = { {part}[Symbol.dispose](): void };",
+            "form": "for (using held of [source]) { }",
+            "create": "{ {given}[Symbol.dispose](): void { {hidden} } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "usingInForLoop": {
+            "kind": "VariableDeclarationList",
+            "source": "type Source = { {part}[Symbol.dispose](): void };",
+            "form": "for (using held = source; accepted > 5; ) { }",
+            "create": "{ {given}[Symbol.dispose](): void { {hidden} } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "usingInSwitch": {
+            "kind": "VariableDeclarationList",
+            "source": "type Source = { {part}[Symbol.dispose](): void };",
+            "form": "switch (accepted) { default: { using held = source; } }",
+            "create": "{ {given}[Symbol.dispose](): void { {hidden} } }",
+            "async": "",
+            "star": "",
+            "done": "void",
+            "outer": "",
+            "finished": "number",
+            "runStep": "step(source);",
+            "runBody": "body(source);"
+          },
+          "usingAwait": {
+            "kind": "VariableDeclarationList",
+            "source": "type Source = { {part}[Symbol.asyncDispose](): Promise<void> };",
+            "form": "{ await using held = source; }",
+            "create": "{ {given}async [Symbol.asyncDispose](): Promise<void> { {hidden} } }",
+            "async": "async ",
+            "star": "",
+            "done": "Promise<void>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "await step(source);",
+            "runBody": "await body(source);"
+          },
+          "usingAwaitSync": {
+            "kind": "VariableDeclarationList",
+            "source": "type Source = { {part}[Symbol.dispose](): void };",
+            "form": "{ await using held = source; }",
+            "create": "{ {given}[Symbol.dispose](): void { {hidden} } }",
+            "async": "async ",
+            "star": "",
+            "done": "Promise<void>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "await step(source);",
+            "runBody": "await body(source);"
+          },
+          "usingAwaitInLoop": {
+            "kind": "VariableDeclarationList",
+            "source": "type Source = { {part}[Symbol.asyncDispose](): Promise<void> };",
+            "form": "for (await using held of [source]) { }",
+            "create": "{ {given}async [Symbol.asyncDispose](): Promise<void> { {hidden} } }",
+            "async": "async ",
+            "star": "",
+            "done": "Promise<void>",
+            "outer": "async ",
+            "finished": "Promise<number>",
+            "runStep": "await step(source);",
+            "runBody": "await body(source);"
+          }
+        },
+        "effect": {
+          "state": {
+            "hidden": "state.price = -1;",
+            "twinHidden": "",
+            "part": "",
+            "given": "",
+            "body": "if (state.price >= 0 && state.price < 9) { {form} accept(state.price); }"
+          },
+          "stateInFunction": {
+            "hidden": "state.price = -1;",
+            "twinHidden": "",
+            "part": "",
+            "given": "",
+            "body": "if (state.price >= 0 && state.price < 9) { {runStep} accept(state.price); }"
+          },
+          "object": {
+            "hidden": "pool.push(this);",
+            "twinHidden": "",
+            "part": "price: PositiveOrZeroNumber; ",
+            "given": "price: 1, ",
+            "body": "{form} spoil(); accept(source.price);"
+          },
+          "objectInFunction": {
+            "hidden": "pool.push(this);",
+            "twinHidden": "",
+            "part": "price: PositiveOrZeroNumber; ",
+            "given": "price: 1, ",
+            "body": "{runStep} spoil(); accept(source.price);"
+          }
+        }
+      },
+      "refused": [
+        {
+          "form": "spreadInArray"
+        },
+        {
+          "form": "spreadInCall"
+        },
+        {
+          "form": "spreadInNew"
+        },
+        {
+          "form": "spreadInProjectCall"
+        },
+        {
+          "form": "loopOf"
+        },
+        {
+          "form": "loopOfTarget"
+        },
+        {
+          "form": "loopOfAwait"
+        },
+        {
+          "form": "loopOfAwaitSync"
+        },
+        {
+          "form": "loopIn"
+        },
+        {
+          "form": "yieldAll"
+        },
+        {
+          "form": "yieldAllAsync"
+        },
+        {
+          "form": "yieldAllSync"
+        },
+        {
+          "form": "yieldAllInside"
+        },
+        {
+          "form": "listPattern"
+        },
+        {
+          "form": "listPatternNested"
+        },
+        {
+          "form": "listPatternInObject"
+        },
+        {
+          "form": "listPatternParameter"
+        },
+        {
+          "form": "listPatternLoop"
+        },
+        {
+          "form": "listPatternAssigned"
+        },
+        {
+          "form": "listPatternEmpty"
+        },
+        {
+          "form": "keyInClass"
+        },
+        {
+          "form": "keyOfStaticMethod"
+        },
+        {
+          "form": "keyInClassExpression"
+        },
+        {
+          "form": "keyInAssignedPattern"
+        },
+        {
+          "form": "keyWritten"
+        },
+        {
+          "form": "keyDeleted"
+        },
+        {
+          "form": "returnedPromise"
+        },
+        {
+          "form": "returnedPromiseArrow"
+        },
+        {
+          "form": "using"
+        },
+        {
+          "form": "usingInLoop"
+        },
+        {
+          "form": "usingInForLoop"
+        },
+        {
+          "form": "usingInSwitch"
+        },
+        {
+          "form": "usingAwait"
+        },
+        {
+          "form": "usingAwaitSync"
+        },
+        {
+          "form": "usingAwaitInLoop"
+        },
+        {
+          "form": "listPatternAssignedLoop",
+          "effect": "state"
+        },
+        {
+          "form": "listPatternAssignedLoop",
+          "effect": "object"
+        },
+        {
+          "form": "listPatternAssignedLoop",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "fieldPatternAssigned",
+          "effect": "state"
+        },
+        {
+          "form": "fieldPatternAssignedKey",
+          "effect": "state"
+        },
+        {
+          "form": "fieldPatternAssignedRest",
+          "effect": "state"
+        },
+        {
+          "form": "fieldReadInType",
+          "effect": "state"
+        },
+        {
+          "form": "fieldWritten",
+          "effect": "state"
+        },
+        {
+          "form": "fieldWritten",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "elementWritten",
+          "effect": "state"
+        },
+        {
+          "form": "elementWritten",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "fieldChanged",
+          "effect": "state"
+        },
+        {
+          "form": "fieldChanged",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "fieldIncremented",
+          "effect": "state"
+        },
+        {
+          "form": "fieldIncremented",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "fieldWrittenByPattern",
+          "effect": "state"
+        },
+        {
+          "form": "fieldWrittenByPattern",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "fieldWrittenByLoop",
+          "effect": "state"
+        },
+        {
+          "form": "fieldWrittenByLoop",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "fieldReadByIncrement",
+          "effect": "state"
+        },
+        {
+          "form": "fieldReadByIncrement",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "fieldReadByChange",
+          "effect": "state"
+        },
+        {
+          "form": "fieldReadByChange",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "template",
+          "effect": "state"
+        },
+        {
+          "form": "template",
+          "effect": "object"
+        },
+        {
+          "form": "templateSecond",
+          "effect": "state"
+        },
+        {
+          "form": "templateSecond",
+          "effect": "object"
+        },
+        {
+          "form": "minus",
+          "effect": "object"
+        },
+        {
+          "form": "times",
+          "effect": "object"
+        },
+        {
+          "form": "divided",
+          "effect": "object"
+        },
+        {
+          "form": "rest",
+          "effect": "object"
+        },
+        {
+          "form": "power",
+          "effect": "object"
+        },
+        {
+          "form": "less",
+          "effect": "object"
+        },
+        {
+          "form": "lessOrEqual",
+          "effect": "object"
+        },
+        {
+          "form": "greater",
+          "effect": "object"
+        },
+        {
+          "form": "greaterOrEqual",
+          "effect": "object"
+        },
+        {
+          "form": "shiftLeft",
+          "effect": "object"
+        },
+        {
+          "form": "shiftRight",
+          "effect": "object"
+        },
+        {
+          "form": "shiftRightZero",
+          "effect": "object"
+        },
+        {
+          "form": "bitAnd",
+          "effect": "object"
+        },
+        {
+          "form": "bitOr",
+          "effect": "object"
+        },
+        {
+          "form": "bitXor",
+          "effect": "object"
+        },
+        {
+          "form": "equal",
+          "effect": "object"
+        },
+        {
+          "form": "notEqual",
+          "effect": "object"
+        },
+        {
+          "form": "minusAssigned",
+          "effect": "object"
+        },
+        {
+          "form": "incrementBefore",
+          "effect": "object"
+        },
+        {
+          "form": "incrementAfter",
+          "effect": "object"
+        },
+        {
+          "form": "decrementAfter",
+          "effect": "object"
+        },
+        {
+          "form": "keyInObject",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "keyInObject",
+          "effect": "object"
+        },
+        {
+          "form": "keyInObject",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "keyOfMethod",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "keyOfMethod",
+          "effect": "object"
+        },
+        {
+          "form": "keyOfMethod",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "keyOfGetter",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "keyOfGetter",
+          "effect": "object"
+        },
+        {
+          "form": "keyOfGetter",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "keyInPattern",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "keyInPattern",
+          "effect": "object"
+        },
+        {
+          "form": "keyInPattern",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "keyRead",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "keyRead",
+          "effect": "object"
+        },
+        {
+          "form": "keyRead",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "keyAsked",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "keyAsked",
+          "effect": "object"
+        },
+        {
+          "form": "keyAsked",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "instanceTest",
+          "effect": "object"
+        },
+        {
+          "form": "instanceTest",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "awaited",
+          "effect": "state"
+        },
+        {
+          "form": "awaited",
+          "effect": "stateInFunction"
+        }
+      ],
+      "skip": [
+        {
+          "form": "loopIn",
+          "effect": "object"
+        },
+        {
+          "form": "loopIn",
+          "effect": "objectInFunction"
+        }
+      ]
+    },
+    "hidden-code-before-the-next-part": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "const state: { price: number } = { price: 1 };",
+        "let accepted = 0;",
+        "function taken(price: PositiveOrZeroNumber): number { accepted = price; return 1; }",
+        "{source}",
+        "{async}function body(source: Source): {done} { if (state.price >= 0 && state.price < 9) { {form} } }",
+        "export {async}function use(): {finished} { const source: Source = {create}; {wait}body(source); return accepted; }",
+        ""
+      ],
+      "axes": {
+        "form": {
+          "spreadInArray": {
+            "source": "type Source = { [Symbol.iterator](): Iterator<number> };",
+            "create": "{ [Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "form": "const result: unknown = [...source, taken(state.price)];",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "spreadInCall": {
+            "source": "type Source = { [Symbol.iterator](): Iterator<number> };",
+            "create": "{ [Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "form": "Math.max(...source, taken(state.price));",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "spreadInNew": {
+            "source": "type Source = { [Symbol.iterator](): Iterator<number> };",
+            "create": "{ [Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "form": "const result: unknown = new Array<number>(...source, taken(state.price));",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "spreadInProjectCall": {
+            "source": "type Source = { [Symbol.iterator](): Iterator<number> };",
+            "create": "{ [Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "form": "((...values: number[]): number => values.length)(...source, taken(state.price));",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "spreadInMethodCall": {
+            "source": "type Source = { [Symbol.iterator](): Iterator<number> };",
+            "create": "{ [Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "form": "[1].concat(...source, taken(state.price));",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "spreadInObject": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "const result: unknown = { ...source, other: taken(state.price) };",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "keyInObject": {
+            "source": "type Source = { toString(): string };",
+            "create": "{ toString(): string { {hidden} return \"a\"; } }",
+            "form": "const result: unknown = { [source as unknown as string]: taken(state.price) };",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "keyThenNext": {
+            "source": "type Source = { toString(): string };",
+            "create": "{ toString(): string { {hidden} return \"a\"; } }",
+            "form": "const result: unknown = { [source as unknown as string]: 1, other: taken(state.price) };",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "template": {
+            "source": "type Source = { toString(): string };",
+            "create": "{ toString(): string { {hidden} return \"a\"; } }",
+            "form": "const result: unknown = `${ source }${ taken(state.price) }`;",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "sum": {
+            "source": "type Source = { valueOf(): number };",
+            "create": "{ valueOf(): number { {hidden} return 1; } }",
+            "form": "const result: unknown = +source + taken(state.price);",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "joined": {
+            "source": "type Source = { toString(): string };",
+            "create": "{ toString(): string { {hidden} return \"a\"; } }",
+            "form": "const result: unknown = \"\" + source + taken(state.price);",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "field": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "const result: unknown = source.size + taken(state.price);",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "fieldArgument": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "Math.max(source.size, taken(state.price));",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "fieldTarget": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "const list = [1, 2]; list[source.size] = taken(state.price);",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "element": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "const result: unknown = [source[\"size\"], taken(state.price)];",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "pattern": {
+            "source": "type Source = { [Symbol.iterator](): Iterator<number> };",
+            "create": "{ [Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "form": "const [first = 1] = source, other = taken(state.price);",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "patternDefault": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "const { size, other = taken(state.price) }: { size: number; other?: number } = source;",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "patternAssigned": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "let size = 0; let other: number | undefined = 0; const wide: { size: number; other?: number } = source; ({ size, other = taken(state.price) } = wide);",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "patternAssignedList": {
+            "source": "type Source = { [Symbol.iterator](): Iterator<number> };",
+            "create": "{ [Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "form": "let first: number | undefined = 0; let other = 0; [first] = source, other = taken(state.price);",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "loopBody": {
+            "source": "type Source = { [Symbol.iterator](): Iterator<number> };",
+            "create": "{ [Symbol.iterator](): Iterator<number> { {hidden} return [1][Symbol.iterator](); } }",
+            "form": "for (const value of source) { taken(state.price); }",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "instance": {
+            "source": "type Source = { [Symbol.hasInstance](value: unknown): boolean };",
+            "create": "{ [Symbol.hasInstance](value: unknown): boolean { {hidden} return value === this; } }",
+            "form": "const loose: unknown = 1; const result: unknown = [loose instanceof source, taken(state.price)];",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "asked": {
+            "source": "type Source = { toString(): string };",
+            "create": "{ toString(): string { {hidden} return \"a\"; } }",
+            "form": "const table: Record<string, number> = { a: 1 }; const result: unknown = [(source as unknown as string) in table, taken(state.price)];",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "computedNames": {
+            "source": "type Source = { toString(): string };",
+            "create": "{ toString(): string { {hidden} return \"a\"; } }",
+            "form": "class Other { [source as unknown as string](): number { return 1; } static last: number = taken(state.price); }",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "awaited": {
+            "source": "type Source = { then(done: (value: number) => void): void };",
+            "create": "{ then(done: (value: number) => void): void { {hidden} done(1); } }",
+            "form": "const result: unknown = [await source, taken(state.price)];",
+            "async": "async ",
+            "done": "Promise<void>",
+            "finished": "Promise<number>",
+            "wait": "await "
+          },
+          "using": {
+            "source": "type Source = { [Symbol.dispose](): void };",
+            "create": "{ [Symbol.dispose](): void { {hidden} } }",
+            "form": "{ { using held = source; } taken(state.price); }",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "setter": {
+            "source": "type Source = { size: number };",
+            "create": "{ get size(): number { return 1; }, set size(value: number) { {hidden}  } }",
+            "form": "const result: unknown = [source.size = 2, taken(state.price)];",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "increment": {
+            "source": "type Source = { size: number };",
+            "create": "{ get size(): number { return 1; }, set size(value: number) { {hidden}  } }",
+            "form": "const result: unknown = [source.size++, taken(state.price)];",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "condition": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "const result: unknown = source.size > 0 && taken(state.price);",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "chosen": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "const result: unknown = source.size > 0 ? taken(state.price) : 1;",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "switchValue": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "switch (source.size) { case taken(state.price): break; }",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "whileCondition": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "while (source.size > 5) { } taken(state.price);",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          },
+          "loopCondition": {
+            "source": "type Source = { readonly size: number };",
+            "create": "{ get size(): number { {hidden} return 1; } }",
+            "form": "for (let index = 0; index < source.size; index += 1) { taken(state.price); }",
+            "async": "",
+            "done": "void",
+            "finished": "number",
+            "wait": ""
+          }
+        },
+        "hidden": {
+          "change": {
+            "hidden": "state.price = -1;",
+            "twinHidden": ""
+          }
+        }
+      },
+      "refused": [
+        {
+          "form": "spreadInArray"
+        },
+        {
+          "form": "spreadInCall"
+        },
+        {
+          "form": "spreadInNew"
+        },
+        {
+          "form": "spreadInProjectCall"
+        },
+        {
+          "form": "spreadInMethodCall"
+        },
+        {
+          "form": "template"
+        },
+        {
+          "form": "pattern"
+        },
+        {
+          "form": "patternAssignedList"
+        },
+        {
+          "form": "loopBody"
+        },
+        {
+          "form": "computedNames"
+        },
+        {
+          "form": "awaited"
+        },
+        {
+          "form": "using"
+        },
+        {
+          "form": "setter"
+        },
+        {
+          "form": "increment"
+        },
+        {
+          "form": "switchValue"
+        },
+        {
+          "form": "loopCondition"
+        }
+      ]
+    },
+    "array-that-a-callback-gets": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function change(items: Good[]): void { {call} }",
+        "export function use(): PositiveOrZeroNumber { const good: Good = { price: 1 }; const items: Good[] = [good]; change(items); const first = items[0]; return first === undefined ? 0 : first.price; }",
+        ""
+      ],
+      "axes": {
+        "call": {
+          "forEach": {
+            "call": "items.forEach({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "void",
+            "end": " ",
+            "at": "2"
+          },
+          "map": {
+            "call": "items.map({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "number",
+            "end": " return 1; ",
+            "at": "2"
+          },
+          "filter": {
+            "call": "items.filter({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "boolean",
+            "end": " return true; ",
+            "at": "2"
+          },
+          "some": {
+            "call": "items.some({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "boolean",
+            "end": " return false; ",
+            "at": "2"
+          },
+          "every": {
+            "call": "items.every({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "boolean",
+            "end": " return true; ",
+            "at": "2"
+          },
+          "find": {
+            "call": "items.find({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "boolean",
+            "end": " return false; ",
+            "at": "2"
+          },
+          "findIndex": {
+            "call": "items.findIndex({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "boolean",
+            "end": " return false; ",
+            "at": "2"
+          },
+          "findLast": {
+            "call": "items.findLast({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "boolean",
+            "end": " return false; ",
+            "at": "2"
+          },
+          "findLastIndex": {
+            "call": "items.findLastIndex({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "boolean",
+            "end": " return false; ",
+            "at": "2"
+          },
+          "flatMap": {
+            "call": "items.flatMap({callback});",
+            "before": "_item: {type}, _index: number, ",
+            "result": "number[]",
+            "end": " return []; ",
+            "at": "2"
+          },
+          "reduce": {
+            "call": "items.reduce<number>({callback}, 0);",
+            "before": "_sum: number, _item: {type}, _index: number, ",
+            "result": "number",
+            "end": " return 1; ",
+            "at": "3"
+          },
+          "reduceRight": {
+            "call": "items.reduceRight<number>({callback}, 0);",
+            "before": "_sum: number, _item: {type}, _index: number, ",
+            "result": "number",
+            "end": " return 1; ",
+            "at": "3"
+          }
+        },
+        "way": {
+          "arrow": {
+            "callback": "({before}all: {type}[]): {result} => { const first = all[0]; if (first !== undefined) { first.price = {low}; }{end}}"
+          },
+          "function": {
+            "callback": "function ({before}all: {type}[]): {result} { const first = all[0]; if (first !== undefined) { first.price = {low}; }{end}}"
+          },
+          "pattern": {
+            "callback": "({before}[first]: {type}[]): {result} => { if (first !== undefined) { first.price = {low}; }{end}}"
+          },
+          "rest": {
+            "callback": "(...given: any[]): {result} => { const all: {type}[] = given[{at}]; const first = all[0]; if (first !== undefined) { first.price = {low}; }{end}}"
+          },
+          "unknownRest": {
+            "callback": "(...given: unknown[]): {result} => { const all = given[{at}] as {type}[]; const first = all[0]; if (first !== undefined) { first.price = {low}; }{end}}"
+          },
+          "arguments": {
+            "callback": "function (): {result} { const all: {type}[] = arguments[{at}]; const first = all[0]; if (first !== undefined) { first.price = {low}; }{end}}"
+          }
+        },
+        "type": {
+          "weaker": {
+            "type": "{ price: number }",
+            "twinType": "Good",
+            "low": "-1",
+            "twinLow": "2"
+          }
+        }
+      },
+      "refused": [
+        {
+          "way": "rest"
+        },
+        {
+          "way": "unknownRest"
+        },
+        {
+          "way": "arguments"
+        }
+      ]
+    },
+    "written-argument-in-a-spread": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function change(item: Good): void { {way} }",
+        "export function use(): PositiveOrZeroNumber { const good: Good = { price: 1 }; change(good); return good.price; }",
+        ""
+      ],
+      "axes": {
+        "way": {
+          "pair": {
+            "way": "const pair: [{type}, {type}] = [item, { price: {low} }]; Object.assign(...pair);"
+          },
+          "pairAndMore": {
+            "way": "const one: [{type}] = [item]; Object.assign(...one, { price: {low} });"
+          },
+          "list": {
+            "way": "const pair: {type}[] = [item, { price: {low} }]; Object.assign(...(pair as [{type}, {type}]));"
+          },
+          "define": {
+            "way": "const one: [{type}, string, PropertyDescriptor] = [item, \"price\", { value: {low} }]; Object.defineProperty(...one);"
+          },
+          "set": {
+            "way": "const one: [{type}, string, number] = [item, \"price\", {low}]; Reflect.set(...one);"
+          },
+          "inPlace": {
+            "way": "Object.assign(...([item, { price: {low} }] as const));"
+          }
+        },
+        "type": {
+          "weaker": {
+            "type": "{ price: number }",
+            "twinType": "Good",
+            "low": "-1",
+            "twinLow": "2"
+          }
+        }
+      },
+      "refused": [
+        {
+          "way": "pair"
+        },
+        {
+          "way": "pairAndMore"
+        },
+        {
+          "way": "list"
+        },
+        {
+          "way": "define"
+        },
+        {
+          "way": "set"
+        },
+        {
+          "way": "inPlace"
+        }
+      ]
     }
   }
 }

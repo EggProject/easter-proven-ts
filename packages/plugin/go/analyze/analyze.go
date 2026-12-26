@@ -31,7 +31,7 @@ const (
 	// incrementStep is what ++ adds and -- subtracts.
 	incrementStep = 1
 	noVariables   = 0
-	// noPosition orders a binding without a declaration before every other.
+	// noPosition is the place of what has none: it orders before every other.
 	noPosition = -1
 	// noFlags is a flag set with none of the flags tested.
 	noFlags = 0
@@ -97,6 +97,8 @@ type Analyzer struct {
 	// bindingTypes those through which variables and parameters are written.
 	classShapes  map[*shimast.Node]*shape
 	bindingTypes map[*shimast.Symbol]*shape
+	// resolvingTypes are the expressions whose writtenType is being found.
+	resolvingTypes map[*shimast.Node]bool
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -104,7 +106,9 @@ type Analyzer struct {
 	eitherShapes map[*shape][]*shape
 	// readonlyTypes remembers readonlyThroughout.
 	readonlyTypes map[*shimchecker.Type]bool
-	conditions    map[*shape]bool
+	// implicit are the forms that run code without a call (implicitForms).
+	implicit   map[shimast.Kind]func(node *shimast.Node) []implicitRun
+	conditions map[*shape]bool
 	// analysed holds the answers of isAnalysed.
 	analysed map[*shape]bool
 	reported map[string]bool
@@ -159,6 +163,7 @@ func New(
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
 		bindingTypes:      map[*shimast.Symbol]*shape{},
+		resolvingTypes:    map[*shimast.Node]bool{},
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
@@ -166,6 +171,7 @@ func New(
 		analysed:          map[*shape]bool{},
 		reported:          map[string]bool{},
 		forms:             nil,
+		implicit:          nil,
 		effects:           newEffectsInference(),
 		escapingFunctions: map[*shimast.Node]map[*shimast.Symbol]bool{},
 		trusted:           map[*shimast.Symbol]bool{},
