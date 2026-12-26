@@ -236,7 +236,9 @@
         "code": "CP200",
         "file": "src/jsx-class-component.tsx",
         "line": 5,
-        "contains": ["End not proven for Component in module top level."]
+        "contains": [
+          "End not proven for Component<{ readonly price: PositiveOrZeroNumber }> in module top level."
+        ]
       },
       {
         "code": "CP200",
