@@ -180,7 +180,7 @@
         "code": "CP200",
         "file": "src/undefined-in-loop.ts",
         "line": 21,
-        "contains": ["Contract not proven for end of the for...of loop in presentText."]
+        "contains": ["End not proven for the for...of over names in presentText."]
       },
       {
         "code": "CP100",
@@ -192,13 +192,13 @@
         "code": "CP200",
         "file": "src/using-in-loop.ts",
         "line": 8,
-        "contains": ["Contract not proven for end of the for...of loop in largest."]
+        "contains": ["End not proven for the for...of over resources in largest."]
       },
       {
         "code": "CP200",
         "file": "src/using-in-loop.ts",
         "line": 15,
-        "contains": ["Contract not proven for end of the for...of loop in largestWrong."]
+        "contains": ["End not proven for the for...of over resources in largestWrong."]
       },
       {
         "code": "CP100",
