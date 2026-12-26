@@ -133,7 +133,7 @@ func (found *growth) inNode(node *shimast.Node) {
 	case shimast.KindNewExpression:
 		found.unknown = found.unknown || !analyzer.makesPlainObject(node)
 	case shimast.KindPropertyAccessExpression:
-		found.inMember(node.Name())
+		found.inMember(node)
 	case shimast.KindElementAccessExpression, shimast.KindSpreadAssignment:
 		found.inMembers(node.Expression())
 	case shimast.KindObjectBindingPattern:
@@ -149,20 +149,28 @@ func (found *growth) inNode(node *shimast.Node) {
 
 // inMember searches the getters and setters that reading or writing a field can
 // run. An interface does not say whether the object has one, so every one of the
-// program with this name counts.
-func (found *growth) inMember(name *shimast.Node) {
-	symbol := found.analyzer.checker.GetSymbolAtLocation(name)
+// program with this name counts. The code of a package is not known, and neither is
+// what a field of the platform does when it is written.
+func (found *growth) inMember(access *shimast.Node) {
+	analyzer := found.analyzer
+	object, name := access.Expression(), access.Name()
+
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
 	if symbol == nil {
 		found.unknown = true
 
 		return
 	}
 
-	if declaration := symbol.ValueDeclaration(); declaration != nil && isStandardLibraryFile(sourceFileOf(declaration)) {
-		return
+	switch {
+	case analyzer.isPrimitive(object) || analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(object)):
+	case !isDeclaredOutside(symbol):
+		found.inAccessors(name.Text())
+	case callOf(access) != nil:
+	default:
+		found.unknown = found.unknown || isWriteTarget(access) || !analyzer.isGlobalLibrary(name) ||
+			len(analyzer.accessorsNamed(name.Text())) > settings.EmptyLength
 	}
-
-	found.inAccessors(name.Text())
 }
 
 func (found *growth) inAccessors(name string) {
@@ -184,9 +192,19 @@ func (found *growth) inMembers(object *shimast.Node) {
 		return
 	}
 
+	found.inAccessors(calculatedName)
+
 	for _, property := range found.analyzer.checker.GetPropertiesOfType(current) {
+		found.unknown = found.unknown || isDeclaredOutside(property)
 		found.inAccessors(property.Name())
 	}
+}
+
+// isDeclaredOutside reports whether a member is one of the platform or of a package.
+func isDeclaredOutside(member *shimast.Symbol) bool {
+	return slices.ContainsFunc(member.Declarations(), func(declaration *shimast.Node) bool {
+		return sourceFileOf(declaration).IsDeclarationFile
+	})
 }
 
 // makesPlainObject reports whether new makes an object of the library without
@@ -407,20 +425,39 @@ func (found *growth) inCall(call *shimast.Node) {
 	}
 
 	name := accessedName(callee)
+	if name == nil {
+		// A global function such as Number or parseInt gets no object of the
+		// program. The type of list.push.bind(list) is that of push, so any other
+		// name can stand for a method that holds a list.
+		found.unknown = found.unknown || callee.Kind != shimast.KindIdentifier || !analyzer.isGlobalLibrary(callee) ||
+			analyzer.isReplaced(callee.Text()) || !analyzer.arePrimitive(call.Arguments())
+
+		return
+	}
+
+	object := callee.Expression()
 
 	switch {
-	case name == nil:
-		// A global function such as Number or parseInt gets no object of the
-		// program.
-		found.unknown = found.unknown || !analyzer.arePrimitive(call.Arguments())
-	case analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(callee.Expression())):
-		found.inListMethod(call, callee.Expression(), name.Text())
-	case analyzer.isPrimitive(callee.Expression()):
-	case analyzer.isKeyedCollection(callee.Expression()):
+	case analyzer.replacedOperationOf(object) != "":
+		found.unknown = true
+	case analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(object)):
+		found.inListMethod(call, object, name.Text())
+	case analyzer.isPrimitive(object):
+		found.unknown = found.unknown || slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
+			return !analyzer.isPrimitive(argument) && !isFunctionExpression(skipOuter(argument)) &&
+				skipOuter(argument).Kind != shimast.KindRegularExpressionLiteral
+		})
+	case analyzer.isKeyedCollection(object):
 		found.replaced = true
 	default:
-		found.unknown = found.unknown || !analyzer.isPlainFunctionOf(callee.Expression(), call)
+		found.unknown = found.unknown || analyzer.isReplaced(name.Text()) || !analyzer.isPlainFunctionOf(object, call)
 	}
+}
+
+// isReplaced reports whether the program gives a member of the platform with this name
+// another value.
+func (analyzer *Analyzer) isReplaced(name string) bool {
+	return len(analyzer.accessorsByName()[name]) > settings.EmptyLength
 }
 
 // runsNoCode reports whether a call is one of a function of the platform, such as
@@ -434,6 +471,10 @@ func (analyzer *Analyzer) runsNoCode(call *shimast.Node) bool {
 
 	symbol := analyzer.variableOf(object)
 	signature := analyzer.checker.GetResolvedSignature(call)
+
+	if name := accessedName(skipOuter(call.Expression())); name != nil && analyzer.isReplaced(name.Text()) {
+		return false
+	}
 
 	if symbol == nil || signature == nil || signature.Declaration() == nil || !analyzer.arePrimitive(call.Arguments()) ||
 		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
@@ -497,7 +538,12 @@ func (found *growth) inListMethod(call, list *shimast.Node, method string) {
 	case "join", "toString", "toLocaleString", sortMethod, toSortedMethod:
 		found.unknown = found.unknown || len(call.Arguments()) == settings.EmptyLength &&
 			!analyzer.holdsPrimitives(list)
+	case "at", "concat", "copyWithin", "entries", "every", "fill", "filter", "find", "findIndex", "findLast",
+		"findLastIndex", "flat", "flatMap", forEachMethod, "includes", "indexOf", "keys", "lastIndexOf", "map", "reduce",
+		"reduceRight", "reverse", sliceMethod, "some", "toReversed", "toSpliced", "values", "with":
+		// These make no list longer that was there before.
 	default:
+		found.unknown = true
 	}
 }
 
@@ -585,8 +631,48 @@ func (analyzer *Analyzer) accessorsNamed(name string) []*shimast.Node {
 	return slices.Concat(accessors[name], accessors[calculatedName])
 }
 
-// accessorsByName are the getters and setters of the program that is no
-// declaration.
+// givenMember is the name of a member that a node can give code which reading, writing
+// or calling it runs: a getter, a setter, or another value for a member of the
+// platform. A Proxy, a decorator and a function that defines members can do so for
+// every name.
+func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, bool) {
+	switch node.Kind {
+	case shimast.KindGetAccessor, shimast.KindSetAccessor:
+		if node.Name().Kind == shimast.KindComputedPropertyName {
+			return calculatedName, true
+		}
+
+		return nameText(node.Name()), true
+	case shimast.KindDecorator:
+		return calculatedName, true
+	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
+		return calculatedName, slices.Contains([]string{
+			"Proxy", "defineProperty", "defineProperties", "__defineGetter__", "__defineSetter__",
+		}, node.Text()) || node.Text() == "create" && definesMembers(node)
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		name := accessedName(node)
+		if name == nil || !isWriteTarget(node) {
+			return calculatedName, false
+		}
+
+		symbol := analyzer.checker.GetSymbolAtLocation(name)
+
+		return name.Text(), symbol == nil || isDeclaredOutside(symbol)
+	default:
+		return calculatedName, false
+	}
+}
+
+// definesMembers reports whether a name is that of Object.create with the members of
+// the new object.
+func definesMembers(name *shimast.Node) bool {
+	call := callOf(name.Parent)
+
+	return call == nil || len(call.Arguments()) > settings.SecondArgument
+}
+
+// accessorsByName are the places of the program, by the names of the members, that
+// give a member code of its own.
 func (analyzer *Analyzer) accessorsByName() map[string][]*shimast.Node {
 	if analyzer.accessors != nil {
 		return analyzer.accessors
@@ -597,12 +683,7 @@ func (analyzer *Analyzer) accessorsByName() map[string][]*shimast.Node {
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindGetAccessor || node.Kind == shimast.KindSetAccessor {
-			name := calculatedName
-			if node.Name().Kind != shimast.KindComputedPropertyName {
-				name = nameText(node.Name())
-			}
-
+		if name, isFound := analyzer.givenMember(node); isFound {
 			analyzer.accessors[name] = append(analyzer.accessors[name], node)
 		}
 
