@@ -393,6 +393,30 @@
         "severity": "warning",
         "file": "src/readers.ts",
         "line": 24
+      },
+      {
+        "code": "CP200",
+        "file": "src/closing.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in closes"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 15,
+        "contains": ["End not proven for the recursion startsItself -> startsItself"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 19,
+        "contains": ["End not proven for the recursion readsItself -> readsItself"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 25,
+        "contains": ["End not proven for the recursion startsOther -> startsFirst -> startsOther"]
       }
     ]
   }

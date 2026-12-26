@@ -1,7 +1,26 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 8
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 16
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/plain.ts",
+        "line": 6
+      }
+    ]
   },
   "build": {
     "exit": 0

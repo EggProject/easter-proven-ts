@@ -109,6 +109,14 @@
           "Endless: the for...of over endless in ownIteratorInLoop never ends",
           "a round at src/own-iterator.ts:16, and nothing has changed after a further round"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 70,
+        "contains": [
+          "End not proven for Reflect.apply(list.push, list, [item]) in growingArrayByReflection"
+        ]
       }
     ]
   }

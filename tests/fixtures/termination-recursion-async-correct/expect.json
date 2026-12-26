@@ -1,6 +1,19 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-falling.ts",
+        "line": 2
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-falling.ts",
+        "line": 2
+      }
+    ]
   }
 }

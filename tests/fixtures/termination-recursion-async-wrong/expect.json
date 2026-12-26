@@ -31,6 +31,30 @@
         "file": "src/then-self.ts",
         "line": 3,
         "contains": ["End not proven for the recursion f -> (anonymous function) -> f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-self.ts",
+        "line": 3
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-self.ts",
+        "line": 3
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/not-awaited.ts",
+        "line": 1
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/returns-own-promise.ts",
+        "line": 4
       }
     ]
   }

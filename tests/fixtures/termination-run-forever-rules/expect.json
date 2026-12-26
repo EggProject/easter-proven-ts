@@ -172,6 +172,152 @@
           "Endless without a wait: a round of runForever in throughNamespace lets no other code run",
           "a round at src/silent-rounds.ts:88, and nothing has changed after a further round"
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/hidden-rounds.ts",
+        "line": 10
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/hidden-rounds.ts",
+        "line": 21
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/hidden-rounds.ts",
+        "line": 29
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-rounds.ts",
+        "line": 29,
+        "contains": [
+          "End not proven for declared.runForever(async (): Promise<void> => {}) in declaredValue"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 10
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 30
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 37
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 39
+      },
+      {
+        "code": "CP200",
+        "file": "src/right-rounds.ts",
+        "line": 49,
+        "contains": ["End not proven for check() in (anonymous function)"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 53
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 58
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 60
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 63
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 10
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 18
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 25
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 12
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 18
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 30
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 36
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 51
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 60
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 71,
+        "contains": ["End not proven for check() in (anonymous function)"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 72
       }
     ]
   }
