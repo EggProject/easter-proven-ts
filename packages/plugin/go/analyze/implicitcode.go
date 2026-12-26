@@ -388,14 +388,13 @@ func (analyzer *Analyzer) nestedPatternRuns(pattern *shimast.Node) bool {
 
 // readFields handles a spread of a value into an object, which reads every
 // field of the value.
-func (walker *ownershipWalker) readFields(spread *shimast.Node) {
-	value := spread.Expression()
+func (walker *ownershipWalker) readFields(value *shimast.Node) {
 	if walker.summary != nil && walker.analyzer.fieldsRun(value) {
 		walker.unanalysedCall()
 	}
 
 	current := walker.analyzer.checker.GetTypeAtLocation(value)
-	walker.implicitly(value, walker.analyzer.copiedAccessors(current), nodeText(walker.file, spread))
+	walker.implicitly(value, walker.analyzer.copiedAccessors(current), nodeText(walker.file, value.Parent))
 }
 
 // fieldsRun reports whether reading the fields of a value can run a getter of
@@ -403,106 +402,6 @@ func (walker *ownershipWalker) readFields(spread *shimast.Node) {
 // every such getter counts, unless the value is an array.
 func (analyzer *Analyzer) fieldsRun(value *shimast.Node) bool {
 	return analyzer.libraryRuns([]*shimast.Node{value}, analyzer.unnamedMembers(value, getterMember))
-}
-
-// implicitRun applies what evaluating an expression runs without a call: a
-// getter, the conversion of an object to a number or a string, or the
-// iterator of an object. That code can change what other references see, like
-// a call.
-func (prover *prover) implicitRun(node *shimast.Node) {
-	if !prover.analyzer.ownership {
-		return
-	}
-
-	effects, runs := prover.analyzer.implicitEffects(node)
-	if !runs {
-		return
-	}
-
-	prover.obligateBorrowedDuring(node, nodeText(prover.file, node), effects)
-	prover.nextEpoch()
-}
-
-// implicitEffects is what evaluating an expression runs without a call, nil
-// when that is not known, and false when it runs nothing that changes a
-// value.
-func (analyzer *Analyzer) implicitEffects(node *shimast.Node) (*functionEffects, bool) {
-	switch node.Kind {
-	case shimast.KindElementAccessExpression:
-		if analyzer.conversionRuns(node.AsElementAccessExpression().ArgumentExpression) {
-			return nil, true
-		}
-
-		return analyzer.getterEffects(node)
-	case shimast.KindPropertyAccessExpression:
-		return analyzer.getterEffects(node)
-	case shimast.KindIdentifier:
-		disturbed := analyzer.disturbedByGlobal(node)
-
-		return nil, !disturbed.changesNothing()
-	case shimast.KindBinaryExpression:
-		return nil, analyzer.operatorRuns(node.AsBinaryExpression())
-	case shimast.KindPostfixUnaryExpression:
-		return nil, analyzer.conversionRuns(node.AsPostfixUnaryExpression().Operand)
-	case shimast.KindPrefixUnaryExpression:
-		unary := node.AsPrefixUnaryExpression()
-
-		return nil, unary.Operator != shimast.KindExclamationToken && analyzer.conversionRuns(unary.Operand)
-	default:
-		return nil, analyzer.partsSpread(node)
-	}
-}
-
-// partsSpread reports whether a part that an array, an object or a call
-// spreads runs code of the project that changes something.
-func (analyzer *Analyzer) partsSpread(node *shimast.Node) bool {
-	switch node.Kind {
-	case shimast.KindArrayLiteralExpression:
-		return slices.ContainsFunc(node.Elements(), analyzer.spreadRuns)
-	case shimast.KindCallExpression, shimast.KindNewExpression:
-		return slices.ContainsFunc(node.Arguments(), analyzer.spreadRuns)
-	case shimast.KindObjectLiteralExpression:
-		return slices.ContainsFunc(node.Properties(), analyzer.spreadFieldsRun)
-	default:
-		return false
-	}
-}
-
-// operatorRuns reports whether an operator runs code of the project that changes
-// something: in converts its left side to a name, instanceof asks the right side.
-func (analyzer *Analyzer) operatorRuns(expression *shimast.BinaryExpression) bool {
-	switch expression.OperatorToken.Kind {
-	case shimast.KindInKeyword:
-		return analyzer.conversionRuns(expression.Left) ||
-			analyzer.libraryRuns([]*shimast.Node{expression.Right}, proxyMember)
-	case shimast.KindInstanceOfKeyword:
-		return analyzer.libraryRuns([]*shimast.Node{expression.Left, expression.Right}, instanceMember)
-	default:
-		return analyzer.convertsOperands(expression) && analyzer.conversionRuns(expression.Left, expression.Right)
-	}
-}
-
-func (analyzer *Analyzer) spreadRuns(element *shimast.Node) bool {
-	return element.Kind == shimast.KindSpreadElement && analyzer.iterationRuns(element.Expression())
-}
-
-func (analyzer *Analyzer) spreadFieldsRun(property *shimast.Node) bool {
-	return property.Kind == shimast.KindSpreadAssignment && analyzer.fieldsRun(property.Expression()) ||
-		property.Name() != nil && analyzer.nameConverts(property.Name())
-}
-
-// getterEffects is what reading a member runs, and false when no getter of
-// the project that changes something can be behind it.
-func (analyzer *Analyzer) getterEffects(node *shimast.Node) (*functionEffects, bool) {
-	name, known := analyzer.accessedName(node)
-	if !known {
-		return nil, analyzer.libraryRuns(
-			[]*shimast.Node{node.Expression()}, analyzer.membersBehind(node, getterMember))
-	}
-
-	effects := analyzer.accessorEffects(node, name, getterMember)
-
-	return effects, effects != nil && !effects.disturbed.changesNothing()
 }
 
 // disposedNames are the names of a using declaration whose disposal does more

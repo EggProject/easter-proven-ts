@@ -122,7 +122,7 @@ func analyzeModules(
 	overlay.Set(
 		filepath.Join(directory, "tsconfig.json"),
 		`{"compilerOptions":{"strict":true,"skipDefaultLibCheck":true,"target":"ES2022","lib":["ESNext","DOM"],`+
-			`"module":"commonjs","rootDir":"src"},`+
+			`"module":"commonjs","jsx":"preserve","rootDir":"src"},`+
 			`"files":[`+strings.Join(names, ",")+`]}`,
 	)
 

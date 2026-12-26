@@ -995,7 +995,7 @@ func (walker *ownershipWalker) bindTo(name *shimast.Node, from []*holder) {
 // expressions.
 func (walker *ownershipWalker) bindElement(element *shimast.Node, from []*holder) {
 	if key := element.PropertyName(); key != nil && key.Kind == shimast.KindComputedPropertyName {
-		walker.expression(key.Expression())
+		walker.expression(key)
 	}
 
 	walker.bindTo(element.Name(), walker.withDefault(from, element.Initializer()))

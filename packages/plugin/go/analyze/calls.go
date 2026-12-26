@@ -80,7 +80,7 @@ func (prover *prover) plainCall(
 	declaration := resolved.declaration
 	effects := prover.projectEffects(node, declaration)
 
-	if !isErrorConstructor(declaration) {
+	if !prover.analyzer.makesOnlyError(declaration, argumentNodes) {
 		prover.obligateBorrowedBefore(node, effects)
 	}
 
@@ -145,11 +145,17 @@ func (prover *prover) changedByCall(effects *functionEffects, lent lending) {
 	prover.lend(lent)
 }
 
-// isErrorConstructor reports whether a declaration makes an error of the
-// standard library: it runs no other code and does not throw.
-func isErrorConstructor(declaration *shimast.Node) bool {
-	return isStandardLibraryFile(sourceFileOf(declaration)) &&
-		strings.HasSuffix(standardFunctionOf(declaration).owner, "ErrorConstructor")
+// makesOnlyError reports whether a declaration makes an error of the standard
+// library and runs no other code for these arguments. AggregateError steps
+// through its first argument, and every error reads the cause of its options and
+// makes a text of its message.
+func (analyzer *Analyzer) makesOnlyError(declaration *shimast.Node, arguments []*shimast.Node) bool {
+	owner := standardFunctionOf(declaration).owner
+
+	return isStandardLibraryFile(sourceFileOf(declaration)) && strings.HasSuffix(owner, "ErrorConstructor") &&
+		owner != "AggregateErrorConstructor" && all(arguments, func(argument *shimast.Node) bool {
+		return !analyzer.canBeObject(argument) || analyzer.isMadeInPlace(argument)
+	})
 }
 
 // projectEffects is what a call of a function of the project does, or nil
@@ -194,24 +200,81 @@ func (prover *prover) exposeWritten(function standardFunction, nodes []*shimast.
 	}
 }
 
-// elementsGiven exposes the elements of an array that a method of it gives to
-// the functions among its arguments.
+// elementsGiven exposes what a method of an array gives to the functions among
+// its arguments: the elements, and the array itself.
 func (prover *prover) elementsGiven(node *shimast.Node, handle *arrayHandle) {
-	for _, argument := range node.Arguments() {
-		for _, parameter := range prover.analyzer.callbackParameters(argument) {
-			prover.exposeElements(parameter, handle)
+	for index, argument := range node.Arguments() {
+		whole := prover.analyzer.wholeArrayPosition(node, index)
+
+		for _, parameters := range prover.analyzer.callbackParameters(argument) {
+			for position, parameter := range parameters {
+				prover.givenTo(parameter, position == whole, handle)
+			}
 		}
 	}
 }
 
-// callbackParameters are the parameters of the function a value stands for
-// when the function can change what it gets.
-func (analyzer *Analyzer) callbackParameters(argument *shimast.Node) []*shimast.Node {
+// givenTo exposes what a parameter of a callback gets: the array as a whole, one
+// element, or both in the array of a rest parameter.
+func (prover *prover) givenTo(parameter *shimast.Node, isWhole bool, handle *arrayHandle) {
+	switch {
+	case isRestParameter(parameter):
+		element := prover.restElement(parameter)
+		prover.exposeElements(element, handle)
+		prover.exposeArrayTo(element, handle)
+	case isWhole:
+		prover.exposeArrayTo(prover.annotatedShape(parameter), handle)
+	default:
+		prover.exposeElements(prover.annotatedShape(parameter), handle)
+	}
+}
+
+// wholeArrayPosition is the position at which the function that is the argument
+// at index gets the array the method belongs to, as the library declares it:
+// (value: Type, index: number, array: Type[]) => void.
+func (analyzer *Analyzer) wholeArrayPosition(call *shimast.Node, index int) int {
+	declaration := analyzer.checker.GetResolvedSignature(call).Declaration()
+	if declaration == nil {
+		return noPosition
+	}
+
+	parameters := argumentParameters(declaration)
+	if index >= len(parameters) || parameters[index].Type() == nil ||
+		parameters[index].Type().Kind != shimast.KindFunctionType {
+		return noPosition
+	}
+
+	return slices.IndexFunc(argumentParameters(parameters[index].Type()), isWrittenArray)
+}
+
+// isWrittenArray reports whether a parameter is declared as Type[],
+// readonly Type[] or this.
+func isWrittenArray(parameter *shimast.Node) bool {
+	written := parameter.Type()
+	if written != nil && written.Kind == shimast.KindTypeOperator {
+		written = written.AsTypeOperatorNode().Type
+	}
+
+	return written != nil && (written.Kind == shimast.KindArrayType || written.Kind == shimast.KindThisType)
+}
+
+// restElement is the type of each argument that a rest parameter gets.
+func (prover *prover) restElement(parameter *shimast.Node) *shape {
+	if element := prover.analyzer.elementType(prover.annotatedShape(parameter)); element != nil {
+		return element
+	}
+
+	return anythingShape()
+}
+
+// callbackParameters are the parameters of the functions a value stands for
+// when they can change what they get, by function.
+func (analyzer *Analyzer) callbackParameters(argument *shimast.Node) [][]*shimast.Node {
 	if !analyzer.isCallable(argument) {
 		return nil
 	}
 
-	var parameters []*shimast.Node
+	var parameters [][]*shimast.Node
 
 	for _, signature := range analyzer.callSignatures(analyzer.checker.GetTypeAtLocation(argument)) {
 		declaration := signature.Declaration()
@@ -221,7 +284,7 @@ func (analyzer *Analyzer) callbackParameters(argument *shimast.Node) []*shimast.
 
 		if function := analyzer.functionValue(argument); function == nil ||
 			analyzer.effectsOf(function).onAnyArgument().changed {
-			parameters = append(parameters, argumentParameters(declaration)...)
+			parameters = append(parameters, argumentParameters(declaration))
 		}
 	}
 
@@ -230,9 +293,7 @@ func (analyzer *Analyzer) callbackParameters(argument *shimast.Node) []*shimast.
 
 // exposeElements exposes an array whose elements a function gets through a
 // parameter of a type that does not keep their conditions.
-func (prover *prover) exposeElements(parameter *shimast.Node, handle *arrayHandle) {
-	declared := prover.annotatedShape(parameter)
-
+func (prover *prover) exposeElements(declared *shape, handle *arrayHandle) {
 	if handle.element == nil {
 		// Each element of a literal has a type of its own.
 		prover.exposeArrayTo(newShape(shapeArray, handle.label, declared), handle)
@@ -380,6 +441,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 	for index, node := range nodes {
 		if node.Kind == shimast.KindSpreadElement {
 			spread := prover.value(node.Expression())
+			prover.implicitRun(node)
 			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
 			prover.nextEpoch()
 			evaluated[index] = prover.opaqueOf(node, nodeText(prover.file, node))

@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -94,4 +95,110 @@ export function use(outer: Outer): PositiveOrZeroNumber {
 }
 `, want: []string{"Contract not proven for return value of use"}},
 	})
+}
+
+// TestSpreadAttributesAreRead verifies that the getter behind a spread attribute
+// of an element is seen by the function that writes the element, and by its
+// caller.
+func TestSpreadAttributesAreRead(test *testing.T) {
+	test.Parallel()
+
+	programs := map[string]string{
+		"in place":          `const view = <p {...source} />; accept(state.price);`,
+		"in a function":     `render(source); accept(state.price);`,
+		"in a child":        `const view = <p><p {...source} /></p>; accept(state.price);`,
+		"in a component":    `const view = <Show {...source} />; accept(state.price);`,
+		"before its sister": `const view = <p {...source} title={taken(state.price)} />;`,
+	}
+
+	for name, statement := range programs {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			messages := projectMessages(test, []moduleFile{{name: "main.tsx", text: libraryImport + `
+declare global { namespace JSX { type Element = object; 
+  interface IntrinsicElements { p: { title?: string; id?: string; children?: object } }
+} }
+const state: { price: number } = { price: 1 };
+type Source = { readonly id: string };
+function accept(price: PositiveOrZeroNumber): void { state.price; }
+function taken(price: PositiveOrZeroNumber): string { return "a"; }
+function Show(given: Source): JSX.Element { return given; }
+function render(source: Source): JSX.Element { return <p {...source} />; }
+function body(source: Source): void { if (state.price >= 0 && state.price < 9) { ` + statement + ` } }
+export function use(): void { body({ get id(): string { state.price = -1; return "a"; } }); }
+`}})
+
+			if len(messages) == settings.EmptyLength {
+				test.Error("want a diagnostic for a value that a getter changed before it is used")
+			}
+		})
+	}
+}
+
+// TestErrorsThatRunCode verifies that making an error counts as a call that can
+// see the borrowed object when it steps through a value or reads options, and
+// as none for a plain message.
+func TestErrorsThatRunCode(test *testing.T) {
+	test.Parallel()
+
+	const (
+		borrowed = libraryImport + `
+const shelf: { item: { price: PositiveOrZeroNumber } } = { item: { price: 1 } };
+let seen: PositiveOrZeroNumber = 0;
+class Errors { *[Symbol.iterator](): Generator<Error> { seen = shelf.item.price; } }
+class Options { get cause(): number { seen = shelf.item.price; return 1; } }
+export function step(item: { price: PositiveOrZeroNumber }, errors: Errors, options: Options): void {
+  const loose: { price: number } = item;
+  loose.price = -1;
+`
+		end = `
+  loose.price = 1;
+}
+`
+	)
+
+	errors := map[string]struct {
+		made string
+		want bool
+	}{
+		"a plain message":     {made: `new Error("a");`, want: false},
+		"options in place":    {made: `new TypeError("a", { cause: 1 });`, want: false},
+		"options of a class":  {made: `new Error("a", options);`, want: true},
+		"a list of errors":    {made: `new AggregateError(errors);`, want: true},
+		"an error in a list":  {made: `new AggregateError([new Error("a")]);`, want: true},
+		"spread options":      {made: `new Error(...(["a", options] as const));`, want: true},
+		"an error by a call":  {made: `Error("a", options);`, want: true},
+		"a call with no more": {made: `Error("a");`, want: false},
+	}
+
+	for name, one := range errors {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			messages := projectMessages(test, []moduleFile{{name: "main.ts", text: borrowed + one.made + end}})
+			if found := strings.Contains(strings.Join(messages, "\n"), "when it calls "); found != one.want {
+				test.Errorf("a message at the call: %t, want %t in %q", found, one.want, messages)
+			}
+		})
+	}
+}
+
+// TestPredicateOfThisIsUnknown verifies that a method whose predicate is about
+// this is no proof of it, and does not stop the analysis.
+func TestPredicateOfThisIsUnknown(test *testing.T) {
+	test.Parallel()
+
+	messages := projectMessages(test, []moduleFile{{name: "main.ts", text: libraryImport + `
+class Client {
+  price: number = -1;
+  isReady(): this is Ready { const token: unknown = "a"; return typeof token === "string"; }
+}
+interface Ready extends Client { price: PositiveOrZeroNumber }
+export function use(): PositiveOrZeroNumber { const one: Client = new Client(); return one.isReady() ? one.price : 0; }
+`}})
+
+	if len(messages) == settings.EmptyLength {
+		test.Error("want a diagnostic for a predicate that is wrong")
+	}
 }

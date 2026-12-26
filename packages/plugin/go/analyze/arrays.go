@@ -454,6 +454,8 @@ func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, smt.Te
 		}, smt.Number(firstLength), false
 	case shimast.KindSpreadElement:
 		spread := prover.value(element.Expression())
+		prover.implicitRun(element)
+
 		if spread.array == nil || spread.mayBeAbsent() {
 			return arrayPart{
 				spread: nil, copied: nil, value: unknownValue(), epoch: prover.epoch,
