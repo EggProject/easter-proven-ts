@@ -94,9 +94,10 @@ type Analyzer struct {
 	openShapes     *openShapes
 	scalarShapes   map[string]*shape
 	// classShapes are the types of this in the classes of the project, and
-	// bindingTypes those through which variables and parameters are written.
+	// writtenTypes those through which variables, parameters and fields are
+	// written.
 	classShapes  map[*shimast.Node]*shape
-	bindingTypes map[*shimast.Symbol]*shape
+	writtenTypes *typeAnswers
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -158,7 +159,7 @@ func New(
 		openShapes:        &openShapes{waiting: map[*shape][]*filledShape{}, filled: nil},
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
-		bindingTypes:      map[*shimast.Symbol]*shape{},
+		writtenTypes:      newTypeAnswers(),
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},

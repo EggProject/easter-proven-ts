@@ -453,8 +453,9 @@ func (prover *prover) renew(current value, before int, seen map[*identity]bool) 
 
 func (prover *prover) renewObject(object *objectValue, before int, seen map[*identity]bool) {
 	if object.merged != nil {
-		prover.renewObject(object.merged.whenTrue, before, seen)
-		prover.renewObject(object.merged.whenFalse, before, seen)
+		for _, choice := range object.choices() {
+			prover.renewObject(choice, before, seen)
+		}
 
 		return
 	}

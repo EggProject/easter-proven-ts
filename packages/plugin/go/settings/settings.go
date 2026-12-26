@@ -64,6 +64,13 @@ const (
 	// makes a new type at every step. An ended search counts as the strict
 	// answer: no fact is kept.
 	MaximumSearchedTypes = 100
+	// MaximumFormSteps ends the search for the functions inside of one type
+	// (collectForms), whose ways double where two of its parts have the same type.
+	// An ended search counts as the strict answer: a function or an object.
+	MaximumFormSteps = 10_000
+	// MaximumNestedTypes is how many types of one declaration can be around a
+	// type before it counts as one that never ends. TypeScript has the same number.
+	MaximumNestedTypes = 3
 	// MaximumBroughtTypes ends the search in the types of the objects that the
 	// packages of a project give it, all together. An ended search counts as the
 	// strict answer: every member can be a getter of such an object. Two calls

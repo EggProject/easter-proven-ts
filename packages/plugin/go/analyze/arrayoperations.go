@@ -596,13 +596,18 @@ func (prover *prover) quantified(
 	result := prover.freshVariable(smt.Boolean)
 	guard := kind.guard(result)
 
+	// The witness exists when the guard does not hold, so the new fact says
+	// nothing about it. Reading it after the fact would run the callback for the
+	// witness a second time, and a quantifier in it twice at every level.
+	read := slices.Clone(prover.snapshotOf(operation.source).read)
+	witness, facts := prover.elementWhen(operation.source, nil, text, smt.Not(guard))
+
 	prover.addQuantified(operation.source, quantifiedFact{guard: guard, holds: func(element value) (smt.Term, bool) {
 		condition, known := holds(element)
 
 		return kind.expected(condition), known
-	}}, "every element when "+text+" is "+kind.guardText)
+	}}, read, "every element when "+text+" is "+kind.guardText)
 
-	witness, facts := prover.elementWhen(operation.source, nil, text, smt.Not(guard))
 	if condition, known := holds(witness); known {
 		prover.assume(
 			[]smt.Term{implies(smt.Not(guard), smt.And(append(facts, smt.Not(kind.expected(condition)))...))},

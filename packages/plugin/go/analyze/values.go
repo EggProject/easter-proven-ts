@@ -203,6 +203,37 @@ type mergedObject struct {
 	whenTrue  *objectValue
 	whenFalse *objectValue
 	condition smt.Term
+	// choices are the answer of objectValue.choices, once it was asked for.
+	choices []*objectValue
+}
+
+// choices are the objects that conditions choose from, each of them once. They
+// are in the order in which a walk through the conditions meets them.
+func (object *objectValue) choices() []*objectValue {
+	if object.merged == nil {
+		return []*objectValue{object}
+	}
+
+	if object.merged.choices == nil {
+		object.merged.choices = object.addChoices(nil, map[*objectValue]bool{})
+	}
+
+	return object.merged.choices
+}
+
+// addChoices adds the choices of an object that the walk did not visit yet.
+func (object *objectValue) addChoices(choices []*objectValue, visited map[*objectValue]bool) []*objectValue {
+	if visited[object] {
+		return choices
+	}
+
+	visited[object] = true
+
+	if object.merged == nil {
+		return append(choices, object)
+	}
+
+	return object.merged.whenFalse.addChoices(object.merged.whenTrue.addChoices(choices, visited), visited)
 }
 
 func literalObject(fields []objectField, label string, epoch int) *objectValue {
@@ -349,7 +380,7 @@ func mergeObjects(condition smt.Term, whenTrue, whenFalse *objectValue) *objectV
 	}
 
 	merged := shapedObject(nil, whenTrue.label)
-	merged.merged = &mergedObject{condition: condition, whenTrue: whenTrue, whenFalse: whenFalse}
+	merged.merged = &mergedObject{condition: condition, whenTrue: whenTrue, whenFalse: whenFalse, choices: nil}
 
 	return merged
 }

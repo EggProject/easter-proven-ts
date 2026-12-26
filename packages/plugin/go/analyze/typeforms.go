@@ -174,6 +174,7 @@ func (search *hiddenFunctionSearch) forms(current *shimchecker.Type) typeForms {
 	}
 
 	forms := typeForms{}
+	search.steps = noSteps
 	search.collectForms(forms, "", current, nil)
 	search.known[current] = forms
 	search.collectMembers(current)
@@ -181,8 +182,8 @@ func (search *hiddenFunctionSearch) forms(current *shimchecker.Type) typeForms {
 	return forms
 }
 
-// collectForms adds the forms of a type. A type that is inside of itself can
-// be everything there.
+// collectForms adds the forms of a type. A type that is inside of itself, or
+// that a search does not get to the end of, can be everything there.
 func (search *hiddenFunctionSearch) collectForms(
 	forms typeForms, path string, current *shimchecker.Type, outer []*shimchecker.Type,
 ) {
@@ -191,7 +192,7 @@ func (search *hiddenFunctionSearch) collectForms(
 	switch {
 	case unspoken != noForm:
 		forms[path] |= unspoken
-	case slices.Contains(outer, current) || len(outer) > settings.MaximumSearchedTypes:
+	case search.isLeft(current, outer):
 		forms[path] |= functionForm | objectForm
 	case search.isFunctionByParts(current):
 		forms[path] |= functionForm
@@ -205,6 +206,37 @@ func (search *hiddenFunctionSearch) collectForms(
 		search.collectObjectForms(forms, path, current, append(slices.Clone(outer), current))
 	default:
 	}
+}
+
+// isLeft counts one more type and reports whether the search does not go into
+// it.
+func (search *hiddenFunctionSearch) isLeft(current *shimchecker.Type, outer []*shimchecker.Type) bool {
+	search.steps++
+
+	return search.steps > settings.MaximumFormSteps || slices.Contains(outer, current) ||
+		isDeeplyNested(current, outer)
+}
+
+// isDeeplyNested reports whether a type has more types of its own declaration
+// around it, each made later than the one before: Pipe<Pipe<Pipe<...>>> never
+// ends. The checker of TypeScript has the same rule (isDeeplyNestedType).
+func isDeeplyNested(current *shimchecker.Type, outer []*shimchecker.Type) bool {
+	if current.Symbol() == nil {
+		return false
+	}
+
+	var previous *shimchecker.Type
+
+	around := settings.EmptyLength
+
+	for _, container := range outer {
+		if container.Symbol() == current.Symbol() && (previous == nil || container.Id() > previous.Id()) {
+			previous = container
+			around++
+		}
+	}
+
+	return around >= settings.MaximumNestedTypes
 }
 
 // isFunctionByParts reports whether a type is an intersection that can be called.

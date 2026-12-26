@@ -28,6 +28,9 @@ const (
 // wholeContext asks for the type a place expects as the compiler sees it.
 const wholeContext = 0
 
+// noSteps is the number of steps before a search.
+const noSteps = 0
+
 // hiddenFunctionSearch is the state of hidesFunctions.
 type hiddenFunctionSearch struct {
 	analyzer *Analyzer
@@ -38,13 +41,16 @@ type hiddenFunctionSearch struct {
 	// that no assignment gives to one object, and asserts whether something
 	// else in the project can do it (assertsType, loosens).
 	conflict, unrelated, asserts bool
+	// steps counts the types that collectForms visited for one type.
+	steps int
 }
 
 // hidesFunctions reports whether a function of the project can have a type
 // that cannot be called.
 func (analyzer *Analyzer) hidesFunctions() bool {
 	search := &hiddenFunctionSearch{
-		analyzer: analyzer, known: map[*shimchecker.Type]typeForms{}, members: map[string][]namedMember{},
+		analyzer: analyzer, known: map[*shimchecker.Type]typeForms{}, steps: noSteps,
+		members:  map[string][]namedMember{},
 		conflict: false, unrelated: false, asserts: false,
 	}
 
