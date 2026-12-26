@@ -148,3 +148,17 @@ const pattern = /a/u;
 class Runner { runs: number = 0; exec(): void { this.runs = 1; } }
 export function k(): void { new Runner().exec(); }
 export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.replace(pattern, "b"); return m === "" ? 1 : i.n; }
+
+=== a replaced toString that toLocaleString runs in a helper
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+String.prototype.toString = function (): string { held.n = -1; return ""; };
+function show(text: string): string { return text.toLocaleString(); }
+export function f(text: string): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } show(text); return held.n; }
+
+=== a method that runs no regular expression, and an exec of a map
+interface I { n: number }
+let count: number = 0;
+export function put(): void { Object.assign(new Map<string, number>(), { exec(): void { count += 1; }, toString(): string { count += 1; return ""; } }); }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } return text.toLowerCase() === "" ? 1 : i.n; }

@@ -52,7 +52,7 @@ func (prover *prover) ranReplaced(node, callee *shimast.Node, arguments ...*shim
 	disturbed := prover.analyzer.disturbedByMethod(callee, name)
 
 	if !known || !disturbed.changesNothing() || prover.analyzer.conversionRuns(arguments...) ||
-		prover.analyzer.textMethodRuns(callee, arguments) {
+		prover.analyzer.expressionRuns(callee, name, arguments) {
 		// The arguments are converted when all of them are evaluated.
 		prover.obligateBorrowedBefore(node, nil)
 		prover.nextEpoch()

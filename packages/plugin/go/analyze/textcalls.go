@@ -164,7 +164,7 @@ func (analyzer *Analyzer) callsTextMethod(node, callee *shimast.Node) bool {
 	disturbed := analyzer.disturbedByMethod(callee, name)
 
 	return disturbed.changesNothing() && !analyzer.conversionRuns(callee.Expression()) &&
-		!analyzer.textMethodRuns(callee, node.Arguments()) &&
+		!analyzer.expressionRuns(callee, name, node.Arguments()) &&
 		all(node.Arguments(), func(argument *shimast.Node) bool {
 			return analyzer.regularExpression(argument) != nil || !analyzer.conversionRuns(argument)
 		})
@@ -177,21 +177,18 @@ func (analyzer *Analyzer) isOfText(callee *shimast.Node) bool {
 	return isScalar
 }
 
-// textMethodRuns reports whether a method of a text or a number can run a function
-// of the project that changes something and stands under another name than the
-// method: exec, the flags and the symbols by which replace, match, matchAll,
-// search and split reach a regular expression, which match also makes from a
-// text, and toString, which toLocaleString runs (ECMAScript, RegExpExec, GetMethod,
-// Object.prototype.toLocaleString).
-func (analyzer *Analyzer) textMethodRuns(callee *shimast.Node, arguments []*shimast.Node) bool {
-	if !analyzer.isOfText(callee) {
-		return false
-	}
+// expressionRuns reports whether a method of a text can run a function of the project
+// that changes something where it reaches a regular expression: exec, the flags and
+// the symbols. The method asks a text for its symbol too, and match makes a regular
+// expression from a text (ECMAScript, RegExpExec, GetMethod).
+func (analyzer *Analyzer) expressionRuns(callee *shimast.Node, name string, arguments []*shimast.Node) bool {
+	return analyzer.isOfText(callee) && slices.Contains(patternMethods(), name) &&
+		analyzer.libraryRuns(slices.Concat([]*shimast.Node{callee.Expression()}, arguments), matchMember, speciesMember)
+}
 
-	converted := analyzer.disturbedByMethod(callee, convertMethod)
-	values := slices.Concat([]*shimast.Node{callee.Expression()}, arguments)
-
-	return !converted.changesNothing() || analyzer.libraryRuns(values, matchMember, speciesMember)
+// patternMethods are the methods of a text that take a regular expression.
+func patternMethods() []string {
+	return []string{"match", "matchAll", "replace", "replaceAll", "search", splitMethod}
 }
 
 // arePlainArguments reports whether every argument is a number, a text,

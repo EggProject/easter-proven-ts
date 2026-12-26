@@ -858,6 +858,7 @@ func (reader *groupReader) ranByLibraryUnder(call *groupCall, kind memberKind, n
 // disturbedByMethod is what the functions of the project do that can be in the
 // place of a method of the library. A method of a global object of the
 // library, or of a text or a number, is replaced only by a function put there.
+// toLocaleString of a text runs its toString (ECMAScript, Object.prototype.toLocaleString).
 func (analyzer *Analyzer) disturbedByMethod(callee *shimast.Node, name string) disturbance {
 	kind := libraryMember
 	if !isMemberAccess(callee) || analyzer.isNamespace(callee) || !analyzer.canBeObject(callee.Expression()) {
@@ -865,6 +866,11 @@ func (analyzer *Analyzer) disturbedByMethod(callee *shimast.Node, name string) d
 	}
 
 	disturbed := analyzer.disturbanceByName(memberKey{name: name, kind: kind})
+	if name == localeTextMethod {
+		converted := analyzer.disturbanceByName(memberKey{name: convertMethod, kind: kind})
+		disturbed = disturbed.joined(&converted)
+	}
+
 	disturbed.others = disturbed.others ||
 		disturbed.closes && (!isMemberAccess(callee) || analyzer.holdsMembers(callee.Expression()))
 
