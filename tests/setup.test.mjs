@@ -24,13 +24,7 @@ const INTERRUPTED = 1;
 const GIT_FAILED = 128;
 const INSTALL_PACKAGES = "npm ci --no-audit --no-fund";
 const BUILD_SOLVER = "npm run --silent solvers:build -- current";
-const INSTALL_TOOLS = [
-  "mise install --locked",
-  "mise where node",
-  "mise where node",
-  "mise where node",
-  "mise which golangci-lint",
-];
+const INSTALL_TOOLS = ["mise install --locked", "mise where node", "mise which golangci-lint"];
 const LINKS = ["golangci-lint", "node", "npm", "npx"];
 
 await test("setup.sh installs the mise of the processor, the tools and the packages", async (context) => {
@@ -80,6 +74,18 @@ await test("setup.sh installs the packages again only after a change of their fi
       });
     }),
   );
+});
+
+await test("setup.sh stops when mise does not say where a program is", async () => {
+  await withDirectory(async (directory) => {
+    const { checkout, setup } = await setupCheckout(directory, { isPinned: true });
+    for (const failure of ["where", "which"]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- both runs work on one checkout
+      const { status } = await setup({ failure });
+      assert.notEqual(status, SUCCESS, failure);
+    }
+    assert.deepEqual(await readdir(path.join(checkout, TOOLS_DIRECTORY, "bin")), ["mise"]);
+  });
 });
 
 await test("setup.sh replaces another mise", async () => {

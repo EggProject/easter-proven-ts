@@ -31,6 +31,7 @@ esac
 const FAKE_MISE = `#!/bin/sh
 echo "mise $*" >>"$FAKE_LOG"
 installed="$MISE_DATA_DIR/installs"
+[ "$1" = "$FAKE_MISE_FAILURE" ] && exit 1
 case "$1" in
   install)
     mkdir -p "$installed/node/bin"
@@ -156,8 +157,8 @@ const writeCheckout = async (directory, isPinned) => {
 };
 
 /**
- * What the fakes answer: the system, the processor and how the download ends.
- * @typedef {{ readonly system?: string, readonly machine?: string, readonly download?: "failed" | "interrupted" }} FakeAnswers
+ * What the fakes answer: the system, the processor, how the download ends and the command of mise that fails.
+ * @typedef {{ readonly system?: string, readonly machine?: string, readonly download?: "failed" | "interrupted", readonly failure?: string }} FakeAnswers
  */
 
 /**
@@ -192,6 +193,7 @@ const setupCheckout = async (directory, { isPinned }) => {
         FAKE_LOG: log,
         FAKE_MACHINE: answers.machine ?? "x86_64",
         FAKE_MISE: mise,
+        FAKE_MISE_FAILURE: answers.failure ?? "",
         FAKE_SYSTEM: answers.system ?? "Linux",
         PATH: pathWith(fakes),
         TMPDIR: temporary,

@@ -51,11 +51,13 @@ export MISE_DATA_DIR="$tools/mise" MISE_CACHE_DIR="$tools/mise/cache" MISE_STATE
 export MISE_CONFIG_DIR="$tools/mise/config" MISE_SYSTEM_CONFIG_DIR="$tools/mise/config"
 export MISE_TRUSTED_CONFIG_PATHS="$PWD" MISE_CEILING_PATHS="${PWD%/*}"
 "$mise" install --locked
-# The place of the installed programs has their versions in it, these links have not.
-ln -sfn "$("$mise" where node)/bin/node" "$tools/bin/node"
-ln -sfn "$("$mise" where node)/bin/npm" "$tools/bin/npm"
-ln -sfn "$("$mise" where node)/bin/npx" "$tools/bin/npx"
-ln -sfn "$("$mise" which golangci-lint)" "$tools/bin/golangci-lint"
+# The place of the installed programs has their versions in it, these links have not. A failure inside the arguments of ln would not stop the script, so the places are read first.
+node=$("$mise" where node)
+linter=$("$mise" which golangci-lint)
+ln -sfn "$node/bin/node" "$tools/bin/node"
+ln -sfn "$node/bin/npm" "$tools/bin/npm"
+ln -sfn "$node/bin/npx" "$tools/bin/npx"
+ln -sfn "$linter" "$tools/bin/golangci-lint"
 PATH="$tools/bin:$PATH"
 export PATH
 
