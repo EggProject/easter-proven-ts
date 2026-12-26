@@ -2,7 +2,7 @@
 //
 // The expect.json of a fixture has check (exit, diagnostics: code, severity, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (severity, code, file, line), where severity is "warning" for a warning, which leaves the exit code at 0, and is left out for an error; build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
 import { FIXTURES_PATH, NODE_MODULES_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
-import { assertDiagnostics, compareText } from "./expected-diagnostics.mjs";
+import { assertDiagnostics } from "./expected-diagnostics.mjs";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import assert from "node:assert/strict";
