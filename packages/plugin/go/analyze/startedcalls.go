@@ -49,6 +49,15 @@ func (walker *ownershipWalker) abandons(node *shimast.Node, lent *lentArgument) 
 	}
 }
 
+// goesOnInto adds what the abandoned calls still use to the state behind an error.
+func (walker *ownershipWalker) goesOnInto(thrown *ownershipState) {
+	for current, use := range walker.abandoned {
+		if !thrown.started.has(current) {
+			thrown.started.set(current, use)
+		}
+	}
+}
+
 // canAbandon reports whether a call that is awaited where it is written can
 // still run after that await failed. Promise.all is rejected with the first
 // error and does not wait for the other promises, and when an element behind
@@ -75,15 +84,21 @@ func isFailureSeen(node *shimast.Node) bool {
 
 // isFailureIgnored reports whether the function around a node can end without
 // an error after the node failed.
-func isFailureIgnored(node *shimast.Node) bool {
+func (analyzer *Analyzer) isFailureIgnored(node *shimast.Node) bool {
 	return afterFailure(node, func(block *shimast.Node) bool {
+		leaves, known := analyzer.leavingBlocks[block]
+		if !known {
+			leaves = leavesEarly(block)
+			analyzer.leavingBlocks[block] = leaves
+		}
+
 		if block.Parent.Kind == shimast.KindTryStatement {
-			return leavesEarly(block)
+			return leaves
 		}
 
 		statements := block.Statements()
 
-		return leavesEarly(block) || len(statements) == settings.EmptyLength ||
+		return leaves || len(statements) == settings.EmptyLength ||
 			statements[len(statements)-singleArgument].Kind != shimast.KindThrowStatement
 	})
 }

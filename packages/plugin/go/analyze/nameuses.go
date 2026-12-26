@@ -12,6 +12,9 @@ import (
 type nameUses struct {
 	// places are where the code names a binding, in the order of the file.
 	places map[*shimast.Symbol][]*shimast.Node
+	// written are all identifiers outside of types by their text, also those that
+	// declare a binding or name a member.
+	written map[string][]*shimast.Node
 	// escaping are the bindings named somewhere other than as the function that a
 	// call calls.
 	escaping map[*shimast.Symbol]bool
@@ -28,7 +31,7 @@ func (analyzer *Analyzer) usesIn(file *shimast.SourceFile) *nameUses {
 
 	uses := &nameUses{
 		places: map[*shimast.Symbol][]*shimast.Node{}, escaping: map[*shimast.Symbol]bool{},
-		kept: map[*shimast.Symbol]bool{},
+		kept: map[*shimast.Symbol]bool{}, written: map[string][]*shimast.Node{},
 	}
 	analyzer.nameUses[file] = uses
 
@@ -40,8 +43,8 @@ func (analyzer *Analyzer) usesIn(file *shimast.SourceFile) *nameUses {
 			return false
 		}
 
-		if node.Kind == shimast.KindIdentifier && !isDeclarationName(node) {
-			uses.add(analyzer.valueSymbol(node), node)
+		if node.Kind == shimast.KindIdentifier {
+			analyzer.addUse(uses, node)
 		}
 
 		node.ForEachChild(read)
@@ -51,6 +54,14 @@ func (analyzer *Analyzer) usesIn(file *shimast.SourceFile) *nameUses {
 	file.AsNode().ForEachChild(read)
 
 	return uses
+}
+
+func (analyzer *Analyzer) addUse(uses *nameUses, name *shimast.Node) {
+	uses.written[name.Text()] = append(uses.written[name.Text()], name)
+
+	if !isDeclarationName(name) {
+		uses.add(analyzer.valueSymbol(name), name)
+	}
 }
 
 func (uses *nameUses) add(symbol *shimast.Symbol, name *shimast.Node) {

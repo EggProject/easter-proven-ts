@@ -127,6 +127,8 @@ type Analyzer struct {
 	// (writtenVariables).
 	noVariables *sharedMap[*shimast.Symbol, bool]
 	objectNames map[objectName]bool
+	// leavingBlocks are the answers of leavesEarly for the blocks behind a try.
+	leavingBlocks map[*shimast.Node]bool
 	// trusted remembers for each constant of a module whether its declared type
 	// always holds (trustedConstant).
 	trusted map[*shimast.Symbol]bool
@@ -188,6 +190,7 @@ func New(
 		symbols:          map[*shimast.Node]*shimast.Symbol{},
 		noVariables:      newSharedMap[*shimast.Symbol, bool](),
 		objectNames:      map[objectName]bool{},
+		leavingBlocks:    map[*shimast.Node]bool{},
 		trusted:          map[*shimast.Symbol]bool{},
 		constants:        nil,
 		unchanged:        map[*shimast.Symbol]bool{},

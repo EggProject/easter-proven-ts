@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -68,6 +69,19 @@ func chainedPrograms() []growingProgram {
 	}
 }
 
+// namesakePrograms have many methods of one name.
+func namesakePrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "classes and interfaces with a method of the same name", steps: hundredsSteps, start: "",
+			step: "interface Like# { price: number; lower(): void }\n" +
+				"class Shelf# { price: number = 1; lower(): void { this.price = 2; } }\n" +
+				"export function use#(shelf: Shelf#, like: Like#): void { shelf.lower(); like.lower(); }\n",
+			end: "",
+		},
+	}
+}
+
 // repeatingPrograms have a step that is written many times.
 func repeatingPrograms() []growingProgram {
 	return []growingProgram{
@@ -89,6 +103,16 @@ func repeatingPrograms() []growingProgram {
 			step: "    await load(#);\n", end: "  });\n}\n",
 		},
 		{
+			name: "calls that can go on after an error", steps: hundredsSteps,
+			start: "interface Item { price: number }\nasync function change(item: Item): Promise<number> {\n" +
+				"  await Promise.resolve(1);\n  item.price = 2;\n  return 1;\n}\n" +
+				"export async function run(): Promise<void> {\n",
+			step: "  const item#: Item = { price: 1 };\n" +
+				"  try { await Promise.all([change(item#), change({ price: 1 })]); }\n" +
+				"  catch { throw new Error(\"#\"); }\n",
+			end: "}\n",
+		},
+		{
 			name: "variables and conditions", steps: hundredsSteps,
 			start: "export function run(first: number, act: (value: number) => void): void {\n",
 			step:  "  const name#: number = first;\n  if (name# > 0) { act(first); }\n", end: "}\n",
@@ -105,7 +129,7 @@ func repeatingPrograms() []growingProgram {
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
-	programs := append(repeatingPrograms(), chainedPrograms()...)
+	programs := slices.Concat(repeatingPrograms(), chainedPrograms(), namesakePrograms())
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 
 	empty := allocated(test, "")
