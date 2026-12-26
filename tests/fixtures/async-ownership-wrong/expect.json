@@ -73,6 +73,15 @@
         "severity": "warning",
         "file": "src/main.ts",
         "line": 57
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 38,
+        "contains": [
+          "End not proven for the for...of over prices in addEach",
+          "other code runs at each await of the traversal, and it can add an element to prices"
+        ]
       }
     ]
   }
