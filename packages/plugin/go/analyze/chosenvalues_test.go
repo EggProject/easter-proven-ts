@@ -337,6 +337,13 @@ func TestConstantsAndIndexSignatures(test *testing.T) {
 	expectPrograms(test, "constants-and-index-signatures.txt")
 }
 
+// TestMethodsOfTexts verifies that a method of a text or a number ends no fact when it
+// can change no object, and that a variable of a namespace may be given away.
+func TestMethodsOfTexts(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "methods-of-texts.txt")
+}
+
 // TestFieldsOfThis verifies that a method proves a field of its object again when it gave
 // what the field holds to a weaker type.
 func TestFieldsOfThis(test *testing.T) {

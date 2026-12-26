@@ -92,7 +92,11 @@ func (prover *prover) plainCall(
 	prover.libraryWrites(node, callee, declaration, receiver, arguments)
 
 	prover.exposeReceiver(node, effects, receiver)
-	prover.changedByCall(effects, lent)
+
+	if !prover.analyzer.callsTextMethod(node, callee) {
+		prover.changedByCall(effects, lent)
+	}
+
 	prover.exposeAddedArguments(node, callee, receiver, arguments)
 	prover.obligateSettled(then)
 

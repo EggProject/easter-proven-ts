@@ -253,6 +253,9 @@ func (analyzer *Analyzer) memberType(symbol *shimast.Symbol) *shape {
 		return analyzer.writtenType(declaration.Initializer())
 	case shimast.KindShorthandPropertyAssignment:
 		return analyzer.bindingType(analyzer.checker.GetShorthandAssignmentValueSymbol(declaration))
+	case shimast.KindVariableDeclaration:
+		// The variable of a namespace is read as its member.
+		return analyzer.bindingType(symbol)
 	default:
 		return nil
 	}

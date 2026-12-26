@@ -53,7 +53,7 @@ export function priceOf(product: Product): Price {
 
 - **Every function has explicit types** for its parameters and its return value, inline callbacks too. A missing one is `CP001` or `CP002`.
 - **An alias keeps the condition:** `Price` is proven like `PositiveOrZeroNumber`.
-- **Prefer `readonly` fields and `readonly` arrays.** A readonly field keeps its proven value across calls, also when another name of the object changes it ([#34](https://github.com/EggProject/easter-proven-ts/issues/34)); a mutable one is read again after the next call or write and then has only the condition of its type.
+- **Prefer `readonly` fields and `readonly` arrays.** A readonly field keeps its proven value across calls, until the function stores the object under a name that can write the field; a change through such a name of the caller is not seen ([#34](https://github.com/EggProject/easter-proven-ts/issues/34)). A mutable one is read again after the next call or write and then has only the condition of its type.
 - **Write an optional field with `?` and an optional parameter as `Type | undefined`.** A parameter with `?` is [`CP200`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/optional-parameter.ts) where its value needs a condition, and so is a union with `null`, which is not analysed. A wrong value added to an array of such a type gets no error ([#35](https://github.com/EggProject/easter-proven-ts/issues/35)).
 - **Give a helper the condition as its return type.** A caller knows the declared return type of a function, not its body. The one exception is a helper whose result can leave an integer type, see [Calculate with an integer](#calculate-with-an-integer).
 

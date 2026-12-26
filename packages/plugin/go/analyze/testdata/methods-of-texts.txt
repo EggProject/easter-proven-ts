@@ -1,0 +1,106 @@
+=== a search in a text
+interface I { n: number }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.includes("a"); return m ? 1 : i.n; }
+
+=== a number as a text
+interface I { n: number }
+export function f(i: I, price: number): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = price.toFixed(2); return m === "" ? 1 : i.n; }
+
+=== a text with a part replaced
+interface I { n: number }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.replace("a", "b"); return m === "" ? 1 : i.n; }
+
+=== a text in small letters
+interface I { n: number }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.toLowerCase(); return m === "" ? 1 : i.n; }
+
+=== the start of a text
+interface I { n: number }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.startsWith("a"); return m ? 1 : i.n; }
+
+=== a callback that only reads
+want: return value of f
+interface I { n: number }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.replace("a", (a: string): string => a); return m === "" ? 1 : i.n; }
+
+=== a callback that writes
+want: return value of f
+interface I { n: number }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } text.replace("a", (a: string): string => { i.n = -1; return a; }); return i.n; }
+
+=== the conversion of an argument
+want: return value of f
+interface I { n: number }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } text.includes({ toString(): string { i.n = -1; return ""; } } as unknown as string); return i.n; }
+
+=== a function in the place of the method
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+String.prototype.includes = function (): boolean { held.n = -1; return true; };
+export function f(text: string): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } text.includes("a"); return held.n; }
+
+=== an argument that an assertion calls a text
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+export function f(text: string, value: { toString(): string }): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } text.concat(value as string); return held.n; }
+export function g(): PositiveOrZeroNumber { return f("", { toString(): string { held.n = -1; return ""; } }); }
+
+=== an argument that an assertion calls a number
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+export function f(value: unknown, price: number): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } price.toFixed(value as number); return held.n; }
+export function g(): PositiveOrZeroNumber { return f({ valueOf(): number { held.n = -1; return 1; } }, 1); }
+
+=== an object that an assertion calls a text
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+export function f(value: unknown): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } (value as string).concat("a"); return held.n; }
+export function g(): PositiveOrZeroNumber { return f({ concat(): string { held.n = -1; return ""; } }); }
+
+=== a callback that gives an object
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+export function f(value: unknown): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } "a".replace("a", (): string => value as string); return held.n; }
+export function g(): PositiveOrZeroNumber { return f({ toString(): string { held.n = -1; return ""; } }); }
+
+=== an iterator
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+export function f(values: { [Symbol.iterator](): Iterator<string> }): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } "a".concat(...values); return held.n; }
+export function g(): PositiveOrZeroNumber { return f({ *[Symbol.iterator](): Generator<string, void, unknown> { held.n = -1; yield ""; } }); }
+
+=== a name that is not known
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+export function f(text: string, name: "concat" | "trim"): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } text[name]("a"); return held.n; }
+
+=== a variable of a namespace that is stored
+interface I { n: number }
+namespace N { export const kept: I = { n: 1 }; }
+export const all: I[] = [];
+export function f(): void { all.push(N.kept); }
+
+=== a variable of a namespace that is returned
+interface I { n: number }
+namespace N { export const kept: I = { n: 1 }; }
+export function f(): I { return N.kept; }
+
+=== a variable of a namespace under a weaker type
+want: N.kept is returned
+interface Weak { price: number }
+namespace N { export const kept: Good = { price: 1 }; }
+export function f(): Weak { return N.kept; }
+export function g(): PositiveOrZeroNumber { f().price = -1; return N.kept.price; }
+
+=== a readonly field of a namespace under a type that writes it
+want: N.kept is returned
+interface Fixed { readonly price: PositiveOrZeroNumber }
+namespace N { export const kept: Fixed = { price: 1 }; }
+export function f(): Good { return N.kept; }

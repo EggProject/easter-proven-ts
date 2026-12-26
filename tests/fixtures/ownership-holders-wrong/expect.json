@@ -423,6 +423,12 @@
         "contains": ["Shop.kept is returned: Shop is declared outside this function"]
       },
       {
+        "code": "CP403",
+        "file": "src/static-field-given-away.ts",
+        "line": 29,
+        "contains": ["Store.kept is returned: Store is declared outside this function"]
+      },
+      {
         "code": "CP100",
         "file": "src/tagged-template-result.ts",
         "line": 3,

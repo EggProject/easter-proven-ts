@@ -146,6 +146,29 @@ func (prover *prover) excludes(condition smt.Term) bool {
 	return slices.ContainsFunc(prover.path, func(known smt.Term) bool { return known.Text == negated.Text })
 }
 
+// callsTextMethod reports whether a call runs a method of a text or a number of
+// the standard library that changes no object. A function put in the place of the
+// method can change one, and so can the conversion of a value to a text or a
+// number, also of one whose type an assertion gives, and a callback.
+func (analyzer *Analyzer) callsTextMethod(node, callee *shimast.Node) bool {
+	if !isMemberAccess(callee) || !analyzer.callsStandardLibrary(node) ||
+		!analyzer.arePlainArguments(node.Arguments()) {
+		return false
+	}
+
+	name, known := analyzer.accessedName(callee)
+	if _, isScalar := analyzer.sortOfType(callee.Expression()); !known || !isScalar {
+		return false
+	}
+
+	disturbed := analyzer.disturbedByMethod(callee, name)
+
+	return disturbed.changesNothing() && !analyzer.conversionRuns(callee.Expression()) &&
+		all(node.Arguments(), func(argument *shimast.Node) bool {
+			return analyzer.regularExpression(argument) != nil || !analyzer.conversionRuns(argument)
+		})
+}
+
 // arePlainArguments reports whether every argument is a number, a text,
 // undefined or a regular expression literal, whose conversion runs no code of
 // the program.
