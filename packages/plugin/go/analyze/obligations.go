@@ -124,6 +124,8 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		return
 	}
 
+	inner = prover.analyzer.provenMember(inner, stored)
+
 	switch inner.kind {
 	case shapeScalar:
 		prover.obligateScalar(inner, stored, where)
@@ -136,6 +138,19 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 			" value the prover does not analyse)")
 	}
 }
+
+// provenMember leaves the function types out of a union for a known value: a
+// number, string, boolean, object or array is none, so another member has to
+// hold for it (the initial state S | (() => S) of a React hook).
+func (analyzer *Analyzer) provenMember(declared *shape, stored value) *shape {
+	if !stored.isKnown() || declared.kind != shapeUnion || !slices.ContainsFunc(declared.members, isFunctionShape) {
+		return declared
+	}
+
+	return analyzer.unionOf(slices.DeleteFunc(slices.Clone(declared.members), isFunctionShape))
+}
+
+func isFunctionShape(current *shape) bool { return current.kind == shapeFunction }
 
 // acceptsUndefined reports whether undefined is a value of a shape: a shape
 // that asks for no check (unknown, any, a type declared outside the
