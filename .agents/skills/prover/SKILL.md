@@ -30,7 +30,10 @@ flowchart TD
     E -->|no| F["Find the cause; the input of the test stays"]
     F --> L{"Did a second repair of the same defect fail?"}
     L -->|no| C
-    L -->|yes| M["Stop, and search again with other words"]
+    L -->|yes| N{"Does the base branch have the defect too, and is this work not about it?"}
+    N -->|yes| O["Take both repairs out, and give the defect an issue"]
+    O --> D
+    N -->|no| M["Stop, and search again with other words"]
     M --> C
     E -->|yes| G["Probe and row in docs/coverage"]
     G --> H["node --test tests/coverage.test.mjs"]
@@ -44,7 +47,7 @@ flowchart TD
 2. **Two programs.** Write the smallest correct program and the smallest wrong one, and run the plugin on both. The output shows which of the two it gets wrong today.
 3. **A failing test first.** Put both into a fixture, `tests/fixtures/<name>/`, whose `expect.json` lists every expected diagnostic with code, file and line. It fails before the change.
 4. **The change.** What the prover does not model stays an unknown value of its TypeScript type, so that what depends on it is `CP200`. A contract type stays a plain alias, never a brand (`number & { __brand: ... }`): two brands with the same key and different values combine to `never`. TypeScript drops the alias of a primitive type, so the plugin reads the contract from the type annotation in the source.
-5. **The tests:** `npm test -- go fixtures renaming`. When the second repair of the same defect has failed, stop: search again as in step 1, with other words, before you write a third one.
+5. **The tests:** `npm test -- go fixtures renaming`. When the second repair of the same defect has failed, stop: search again as in step 1, with other words, before you write a third one. "Evidence in the texts" of the skill `pull-requests` says when both repairs leave the work instead, and the defect gets an issue.
 6. **The coverage.** The probe of the construct stands in the fixture of its result and topic: `coverage-<topic>`, `coverage-runtime-only-<topic>`, or `known-hole-*` for a wrong result that is not repaired yet. `docs/coverage.md` lists the topics and says what a row that starts with `Evidence:` has to name. A probe in `known-hole-*` needs an open issue with the proof, and its row links it: when there is none, write it in the same work, one for all defects with the same cause, with the reason why the defect is not repaired now, and never put the defect into the wiki instead. When the status changes, the probe, every `expect.json` it touches and the row in `docs/coverage/<topic>.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree, and the row of a defect without an issue.
 7. **The cost.** When the change alters the number, the content or the order of the queries, count their steps before and after it with [scripts/count-solver-steps.mjs](scripts/count-solver-steps.mjs): [references/solver-steps.md](references/solver-steps.md).
 
