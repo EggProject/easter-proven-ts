@@ -414,7 +414,7 @@ func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node 
 func (prover *prover) arrayLiteral(node *shimast.Node) value {
 	elements := node.AsArrayLiteralExpression().Elements.Nodes
 	parts := make([]arrayPart, settings.EmptyLength, len(elements))
-	length := smt.Number(float64(settings.EmptyLength))
+	listed, spread := settings.EmptyLength, []smt.Term(nil)
 	known := true
 
 	for _, element := range elements {
@@ -422,7 +422,12 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		known = known && partKnown
 
 		parts = append(parts, part)
-		length = smt.Arithmetic(addition, length, partLength)
+
+		if part.spread == nil {
+			listed++
+		} else {
+			spread = append(spread, partLength)
+		}
 	}
 
 	label := nodeText(prover.file, node)
@@ -430,8 +435,11 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		return arrayOf(prover.unknownArray(label))
 	}
 
-	if len(parts) == len(elements) && !hasSpread(parts) {
-		length = smt.Number(float64(len(parts)))
+	// The elements written one by one are one number: a sum of ones has a term
+	// for every element, and each of them holds all the ones before it.
+	length := smt.Number(float64(listed))
+	for _, more := range spread {
+		length = smt.Arithmetic(addition, length, more)
 	}
 
 	return arrayOf(&arrayHandle{

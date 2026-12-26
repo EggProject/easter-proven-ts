@@ -103,8 +103,8 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 		declared = anythingShape()
 	}
 
-	if _, local := prover.state[symbol]; local {
-		prover.state[symbol] = prover.bound(stored, declared, assigned.Text())
+	if prover.state.has(symbol) {
+		prover.state.set(symbol, prover.bound(stored, declared, assigned.Text()))
 		prover.escape(assigned.Text(), stored)
 	}
 }
@@ -399,7 +399,7 @@ func (prover *prover) logical(node *shimast.Node) value {
 		prover.path = appendTerm(path, rightRuns(expression, decided))
 	}
 
-	before := copyState(prover.state)
+	before := prover.state.copied()
 	right := prover.value(expression.Right)
 	after := prover.state
 
@@ -481,7 +481,7 @@ func (prover *prover) nullish(node *shimast.Node) value {
 		ran = prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term
 	}
 
-	before := copyState(prover.state)
+	before := prover.state.copied()
 	prover.path = appendTerm(path, ran)
 	right := prover.value(expression.Right)
 	prover.state, prover.path = mergeState(ran, prover.state, before), path
@@ -497,11 +497,11 @@ func (prover *prover) nullish(node *shimast.Node) value {
 func (prover *prover) conditional(node *shimast.Node) value {
 	expression := node.AsConditionalExpression()
 	condition := prover.condition(expression.Condition)
-	before, path := copyState(prover.state), prover.path
+	before, path := prover.state.copied(), prover.path
 	prover.path = appendTerm(path, condition)
 	whenTrue := prover.value(expression.WhenTrue)
 	trueState := prover.state
-	prover.state, prover.path = copyState(before), appendTerm(path, smt.Not(condition))
+	prover.state, prover.path = before.copied(), appendTerm(path, smt.Not(condition))
 	whenFalse := prover.value(expression.WhenFalse)
 
 	prover.state, prover.path = mergeState(condition, trueState, prover.state), path

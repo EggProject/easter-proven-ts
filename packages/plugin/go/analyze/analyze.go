@@ -118,11 +118,17 @@ type Analyzer struct {
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
 	forms   map[shimast.Kind]bool
-	// escapingFunctions remembers for each function walked the bindings that are
-	// used in it other than by calling them. A function is walked again in every
-	// round of effectsInference and to report, and the answer is the same each
-	// time.
-	escapingFunctions map[*shimast.Node]map[*shimast.Symbol]bool
+	// nameUses remembers for each file what its names are used for (usesIn), and
+	// objectNames the answers of givesObject.
+	nameUses map[*shimast.SourceFile]*nameUses
+	// symbols are the answers of valueSymbol.
+	symbols map[*shimast.Node]*shimast.Symbol
+	// noVariables is the empty set that the sets of written variables come from
+	// (writtenVariables).
+	noVariables *sharedMap[*shimast.Symbol, bool]
+	objectNames map[objectName]bool
+	// leavingBlocks are the answers of leavesEarly for the blocks behind a try.
+	leavingBlocks map[*shimast.Node]bool
 	// trusted remembers for each constant of a module whether its declared type
 	// always holds (trustedConstant).
 	trusted map[*shimast.Symbol]bool
@@ -152,41 +158,45 @@ func New(
 	solver *smt.Solver,
 ) *Analyzer {
 	return &Analyzer{
-		program:           program,
-		checker:           program.Checker,
-		workingDirectory:  workingDirectory,
-		options:           options,
-		solver:            solver,
-		libraryFiles:      map[*shimast.SourceFile]bool{},
-		projectFiles:      findProjectFiles(program, options),
-		contracts:         map[*shimast.Node]*Contract{},
-		shapes:            map[*shimast.Node]*shape{},
-		declaredShapes:    map[*shimast.Node]*shape{},
-		openShapes:        &openShapes{waiting: map[*shape][]*filledShape{}, filled: nil},
-		scalarShapes:      map[string]*shape{},
-		classShapes:       map[*shimast.Node]*shape{},
-		writtenTypes:      newTypeAnswers(),
-		typeTrusts:        map[*shimast.Symbol]typeTrust{},
-		eitherShapes:      map[*shape][]*shape{},
-		readonlyTypes:     map[*shimchecker.Type]bool{},
-		foreignTypes:      map[*shimchecker.Type]bool{},
-		occurring:         map[typePair]bool{},
-		fitting:           map[typePair]bool{},
-		conditions:        map[*shape]bool{},
-		analysed:          map[*shape]bool{},
-		reported:          map[string]bool{},
-		forms:             nil,
-		implicit:          nil,
-		effects:           newEffectsInference(),
-		escapingFunctions: map[*shimast.Node]map[*shimast.Symbol]bool{},
-		trusted:           map[*shimast.Symbol]bool{},
-		constants:         nil,
-		unchanged:         map[*shimast.Symbol]bool{},
-		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
-		ownership:         true,
-		library:           nil,
-		diagnostics:       nil,
-		proved:            noneProved,
+		program:          program,
+		checker:          program.Checker,
+		workingDirectory: workingDirectory,
+		options:          options,
+		solver:           solver,
+		libraryFiles:     map[*shimast.SourceFile]bool{},
+		projectFiles:     findProjectFiles(program, options),
+		contracts:        map[*shimast.Node]*Contract{},
+		shapes:           map[*shimast.Node]*shape{},
+		declaredShapes:   map[*shimast.Node]*shape{},
+		openShapes:       &openShapes{waiting: map[*shape][]*filledShape{}, filled: nil},
+		scalarShapes:     map[string]*shape{},
+		classShapes:      map[*shimast.Node]*shape{},
+		writtenTypes:     newTypeAnswers(),
+		typeTrusts:       map[*shimast.Symbol]typeTrust{},
+		eitherShapes:     map[*shape][]*shape{},
+		readonlyTypes:    map[*shimchecker.Type]bool{},
+		foreignTypes:     map[*shimchecker.Type]bool{},
+		occurring:        map[typePair]bool{},
+		fitting:          map[typePair]bool{},
+		conditions:       map[*shape]bool{},
+		analysed:         map[*shape]bool{},
+		reported:         map[string]bool{},
+		forms:            nil,
+		implicit:         nil,
+		effects:          newEffectsInference(),
+		nameUses:         map[*shimast.SourceFile]*nameUses{},
+		symbols:          map[*shimast.Node]*shimast.Symbol{},
+		noVariables:      newSharedMap[*shimast.Symbol, bool](),
+		objectNames:      map[objectName]bool{},
+		leavingBlocks:    map[*shimast.Node]bool{},
+		trusted:          map[*shimast.Symbol]bool{},
+		constants:        nil,
+		unchanged:        map[*shimast.Symbol]bool{},
+		reportedPlaces:   map[*shimast.Node]map[*shimast.Node]bool{},
+		ownership:        true,
+		library:          nil,
+		diagnostics:      nil,
+		proved:           noneProved,
 	}
 }
 

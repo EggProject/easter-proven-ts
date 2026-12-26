@@ -25,7 +25,7 @@ func (prover *prover) carriedBy(node *shimast.Node) []*shimast.Symbol {
 
 	var carried []*shimast.Symbol
 
-	for _, symbol := range inDeclarationOrder(prover.state) {
+	for _, symbol := range inDeclarationOrder(prover.state.entries()) {
 		if assigned[symbol.Name()] {
 			carried = append(carried, symbol)
 		}
@@ -182,7 +182,7 @@ func (prover *prover) bindIteration(target *shimast.Node, iterable value, label 
 	prover.observeValue(label, element)
 
 	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state[symbol] = element
+		prover.state.set(symbol, element)
 	}
 }
 
@@ -387,6 +387,6 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 	}
 
 	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state[symbol] = element
+		prover.state.set(symbol, element)
 	}
 }

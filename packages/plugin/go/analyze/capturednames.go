@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"iter"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -25,14 +26,31 @@ func (walker *ownershipWalker) captures(node *shimast.Node) []capturedName {
 
 	var found []capturedName
 
-	walker.reached(node, nil, map[*shimast.Node]bool{node: true}, func(function, at *shimast.Node) {
-		for _, name := range walker.namesIn(function).bindings {
-			if isThisOrSuper(name) || walker.isDeclaredAround(walker.symbolOf(name), node) {
-				found = append(found, capturedName{name: name, at: eitherNode(at, name)})
-			}
+	walker.reached(node, nil, map[*shimast.Node]bool{node: true}, func(function, through *shimast.Node) bool {
+		if !walker.namesObjects(function) {
+			return false
 		}
+
+		found = append(found, walker.namesFromAround(function, node, through)...)
+
+		return true
 	})
 	walker.capturedNames[node] = found
+
+	return found
+}
+
+// namesFromAround are the names in a function that stand for something declared
+// around a nested function. through is the name by which the nested one reaches
+// the function, or nil.
+func (walker *ownershipWalker) namesFromAround(function, nested, through *shimast.Node) []capturedName {
+	var found []capturedName
+
+	for _, name := range walker.namesIn(function).bindings {
+		if isThisOrSuper(name) || walker.isDeclaredAround(walker.symbolOf(name), nested) {
+			found = append(found, capturedName{name: name, at: eitherNode(through, name)})
+		}
+	}
 
 	return found
 }
@@ -95,11 +113,15 @@ func (walker *ownershipWalker) namesIn(function *shimast.Node) *functionNames {
 
 // reached visits a nested function and the local functions it names, itself or
 // through others. through is the name by which the first one reaches the code
-// visited, or nil in its own code.
+// visited, or nil in its own code. visit reports whether to go on to the local
+// functions that the code names.
 func (walker *ownershipWalker) reached(
-	function, through *shimast.Node, seen map[*shimast.Node]bool, visit func(function, through *shimast.Node),
+	function, through *shimast.Node, seen map[*shimast.Node]bool,
+	visit func(function, through *shimast.Node) bool,
 ) {
-	visit(function, through)
+	if !visit(function, through) {
+		return
+	}
 
 	for _, local := range walker.namesIn(function).functions {
 		if !seen[local.function] {
@@ -107,6 +129,65 @@ func (walker *ownershipWalker) reached(
 			walker.reached(local.function, eitherNode(through, local.name), seen, visit)
 		}
 	}
+}
+
+// namesObjects reports whether a nested function, or a local function it names,
+// also through others, names something that can be an object. The rules say
+// nothing about numbers and texts, and many functions that name one another
+// need not be walked for each of them to find that. A summary counts every name:
+// it records what happens to each argument.
+func (walker *ownershipWalker) namesObjects(function *shimast.Node) bool {
+	if walker.summary != nil {
+		return true
+	}
+
+	if known, found := walker.namingObjects[function]; found {
+		return known
+	}
+
+	searchComponents(function, walker.functionsNamedIn,
+		func(current *shimast.Node) bool {
+			_, found := walker.namingObjects[current]
+
+			return found
+		},
+		func(component []*shimast.Node) {
+			names := slices.ContainsFunc(component, func(member *shimast.Node) bool {
+				others := walker.namesIn(member).functions
+
+				return slices.ContainsFunc(walker.namesIn(member).bindings, walker.canBeObject) ||
+					slices.ContainsFunc(others, func(other localName) bool {
+						return walker.namingObjects[other.function]
+					})
+			})
+			for _, member := range component {
+				walker.namingObjects[member] = names
+			}
+		})
+
+	return walker.namingObjects[function]
+}
+
+func (walker *ownershipWalker) functionsNamedIn(function *shimast.Node) iter.Seq[*shimast.Node] {
+	return func(yield func(*shimast.Node) bool) {
+		for _, local := range walker.namesIn(function).functions {
+			if !yield(local.function) {
+				return
+			}
+		}
+	}
+}
+
+// canBeObject reports whether the variable that a name stands for can hold an
+// object.
+func (walker *ownershipWalker) canBeObject(name *shimast.Node) bool {
+	if isThisOrSuper(name) {
+		return true
+	}
+
+	symbol := walker.symbolOf(name)
+
+	return symbol == nil || walker.analyzer.isReferenceType(walker.analyzer.checker.GetTypeOfSymbol(symbol))
 }
 
 func isThisOrSuper(node *shimast.Node) bool {
@@ -201,7 +282,7 @@ func (walker *ownershipWalker) reaches(function, other *shimast.Node) bool {
 	}
 
 	seen := map[*shimast.Node]bool{}
-	walker.reached(function, nil, seen, func(*shimast.Node, *shimast.Node) {})
+	walker.reached(function, nil, seen, func(*shimast.Node, *shimast.Node) bool { return true })
 
 	return seen[other]
 }
@@ -252,7 +333,7 @@ func (walker *ownershipWalker) usedThrough(name, captured, function *shimast.Nod
 	}
 
 	for _, current := range holders {
-		record, moved := walker.state.moved[current]
+		record, moved := walker.state.moved.get(current)
 		if moved && !walker.holdsAlready(function, record.by) && !holdsThrough(holders, record.element) {
 			walker.reportUseAfterMove(name, nodeText(walker.file, captured)+", which "+
 				nodeText(walker.file, name)+" uses,", &record)
@@ -281,13 +362,13 @@ type releasedVariable struct {
 // declaration makes a new variable, which a function captured only when it was
 // written before the declaration, and not in an earlier iteration of a loop.
 func (walker *ownershipWalker) capturedAgain(name *shimast.Node, symbol *shimast.Symbol) {
-	variable, released := walker.state.released[symbol]
+	variable, released := walker.state.released.get(symbol)
 	if !released {
 		return
 	}
 
 	if declaration := symbol.ValueDeclaration(); declaration.Name() == name && comesBefore(name, variable.place) {
-		delete(walker.state.released, symbol)
+		walker.state.released.remove(symbol)
 
 		return
 	}

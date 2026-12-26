@@ -139,6 +139,8 @@ type groupReader struct {
 	results map[*shimast.Node]*valueGroup
 	// callbacks are the nested functions whose arguments are known.
 	callbacks map[*shimast.Node]bool
+	// suspended are the nested functions at an await of which other code runs.
+	suspended map[*shimast.Node]bool
 	readers   map[shimast.Kind]func(node *shimast.Node)
 
 	receiver *valueGroup
@@ -173,9 +175,10 @@ func (analyzer *Analyzer) groupsOf(scope *shimast.Node) *groupReader {
 	reader := &groupReader{
 		analyzer: analyzer, scope: scope, symbols: map[*shimast.Symbol]*valueGroup{},
 		values: map[*shimast.Node]*valueGroup{}, results: map[*shimast.Node]*valueGroup{},
-		callbacks: map[*shimast.Node]bool{}, nested: nil, receiver: newValueGroup(), parameters: nil,
-		further: newValueGroup(), outside: newValueGroup(), readers: nil, others: false, gives: false, throws: false,
-		rebinds: false, thrown: newValueGroup(), containers: map[*valueGroup][]*valueGroup{}, awaits: nil,
+		callbacks: map[*shimast.Node]bool{}, suspended: map[*shimast.Node]bool{}, nested: nil,
+		receiver: newValueGroup(), parameters: nil, further: newValueGroup(), outside: newValueGroup(),
+		readers: nil, others: false, gives: false, throws: false, rebinds: false,
+		thrown: newValueGroup(), containers: map[*valueGroup][]*valueGroup{}, awaits: nil,
 		closes: false, yields: false, hands: false, reassigns: false,
 	}
 	reader.outside.outside = true
@@ -419,7 +422,19 @@ func (reader *groupReader) symbolOf(identifier *shimast.Node) *shimast.Symbol {
 
 // valueSymbol is the variable, parameter or function an identifier names;
 // the name of a shorthand property names one, too, and not the property.
+// TypeScript looks for the name in one scope after the other on every question,
+// and every rule asks for the same names again.
 func (analyzer *Analyzer) valueSymbol(identifier *shimast.Node) *shimast.Symbol {
+	if known, found := analyzer.symbols[identifier]; found {
+		return known
+	}
+
+	analyzer.symbols[identifier] = analyzer.resolvedSymbol(identifier)
+
+	return analyzer.symbols[identifier]
+}
+
+func (analyzer *Analyzer) resolvedSymbol(identifier *shimast.Node) *shimast.Symbol {
 	if parent := identifier.Parent; parent != nil && parent.Kind == shimast.KindShorthandPropertyAssignment &&
 		parent.Name() == identifier {
 		return analyzer.withoutAlias(analyzer.checker.GetShorthandAssignmentValueSymbol(parent))

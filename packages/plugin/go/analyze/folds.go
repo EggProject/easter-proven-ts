@@ -106,7 +106,7 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 			true
 	}
 
-	prover.state[symbol] = initial
+	prover.state.set(symbol, initial)
 	label := "element of " + nodeText(prover.file, callee.Expression())
 
 	specification := &loopSpecification{
@@ -133,8 +133,8 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 
 	prover.runLoop(specification)
 
-	result := prover.state[symbol]
-	delete(prover.state, symbol)
+	result := prover.state.at(symbol)
+	prover.state.remove(symbol)
 
 	return result, true
 }
@@ -185,7 +185,7 @@ func (prover *prover) foldIteration(callback *shimast.Node, receiver value, labe
 
 	if accumulator.Type() != nil {
 		text := accumulator.Name().Text()
-		prover.obligateShape(prover.analyzer.shapeOf(accumulator.Type()), prover.state[symbol], place{
+		prover.obligateShape(prover.analyzer.shapeOf(accumulator.Type()), prover.state.at(symbol), place{
 			node:      accumulator,
 			target:    target("argument "+text, " of the "+method+" callback", "passes "+text, equalsText),
 			path:      "",
@@ -196,7 +196,7 @@ func (prover *prover) foldIteration(callback *shimast.Node, receiver value, labe
 	}
 
 	prover.bindElementParameter(parameters[singleArgument], receiver, label, method)
-	prover.state[symbol] = prover.foldResult(callback)
+	prover.state.set(symbol, prover.foldResult(callback))
 }
 
 // foldResult is the result of a reduce callback: its expression evaluated

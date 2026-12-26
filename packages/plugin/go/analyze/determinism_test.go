@@ -195,12 +195,26 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 	}
 }
 
+// manyVariables changes some of many variables in one branch of a condition, so
+// a join meets more than one difference.
+const manyVariables = `
+export function joined(flag: boolean, price: number, amount: number): PositiveOrZeroNumber {
+  let first = price;
+  let second = amount;
+  let third = price;
+  let fourth = amount;
+  if (flag) { first = 1; second = 2; third = 3; fourth = 4; } else { third = 5; second = 6; }
+  if (first < 0 || second < 0 || third < 0 || fourth < 0) { return 0; }
+  return flag ? first : fourth;
+}
+`
+
 // TestQueriesAreTheSameOnEveryRun verifies that analysing the same source
 // again gives byte-identical queries (no Go map iteration order reaches them).
 func TestQueriesAreTheSameOnEveryRun(test *testing.T) {
 	test.Parallel()
 
-	source := loopSource + foldSource + conditionsInARow(namedParts)
+	source := loopSource + foldSource + conditionsInARow(namedParts) + manyVariables
 	baseline := queriesOf(test, source)
 
 	for run := range settings.DeterminismRuns {

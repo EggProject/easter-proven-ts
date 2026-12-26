@@ -264,7 +264,7 @@ func (prover *prover) exposeSourceTo(declared *shape, source *shimast.Node) {
 		return
 	}
 
-	for symbol, current := range prover.state {
+	for symbol, current := range prover.state.entries() {
 		prover.exposeBehind(declared, source, symbol, current)
 	}
 }

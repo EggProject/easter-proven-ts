@@ -141,6 +141,36 @@
         "contains": ["Contract violated: return value of parsedWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/undefined-after-unknown-condition.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of untouchedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/undefined-after-unknown-condition.ts",
+        "line": 31,
+        "contains": ["Contract violated: return value of untouchedByMemberWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/undefined-after-unknown-condition.ts",
+        "line": 43,
+        "contains": ["Contract violated: return value of untouchedByRandomWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/undefined-after-unknown-condition.ts",
+        "line": 53,
+        "contains": ["Contract violated: return value of untouchedByVariableWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/undefined-after-unknown-condition.ts",
+        "line": 77,
+        "contains": ["Contract violated: return value of comparedWithNothingWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/undefined-in-loop.ts",
         "line": 34,

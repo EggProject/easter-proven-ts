@@ -39,13 +39,13 @@ func (walker *ownershipWalker) places(holders []*holder, place placedValue) {
 		if current.mutable {
 			walker.reportSecondPlace(current, place)
 			walker.reportRepeated(current, parts, place)
-			walker.state.addPlaced(map[*holder][]placedValue{current: {place}})
+			addTo(walker.state.placed, current, place)
 		}
 	}
 }
 
 func (walker *ownershipWalker) reportSecondPlace(current *holder, place placedValue) {
-	known := walker.state.placed[current]
+	known := walker.state.placed.at(current).elements
 
 	index := slices.IndexFunc(known, func(other placedValue) bool {
 		return other.at != place.at && !walker.analyzer.canShare(other.declared, place.declared, current.declared)
@@ -84,32 +84,17 @@ func (analyzer *Analyzer) canShare(first, second, value *shape) bool {
 	return analyzer.keepsConditions(first, reliedSecond) && analyzer.keepsConditions(second, reliedFirst)
 }
 
-// addPlaced joins the places of another path into those of this one.
-func (state *ownershipState) addPlaced(placed map[*holder][]placedValue) bool {
-	grown := false
-
-	for current, others := range placed {
-		for _, other := range others {
-			if !slices.Contains(state.placed[current], other) {
-				state.placed[current] = append(slices.Clone(state.placed[current]), other)
-				grown = true
-			}
-		}
-	}
-
-	return grown
-}
-
 // replacePlaced puts another holder in the place of one.
 func (state *ownershipState) replacePlaced(old, replacement *holder) {
-	if places, found := state.placed[old]; found {
-		delete(state.placed, old)
-		state.addPlaced(map[*holder][]placedValue{replacement: places})
-	}
+	moveList(state.placed, old, replacement)
+	moveList(state.loosened, old, replacement)
+}
 
-	if changes, found := state.loosened[old]; found {
-		delete(state.loosened, old)
-		state.addLoosened(map[*holder][]looseChange{replacement: changes})
+// moveList adds the list of a holder to that of another one.
+func moveList[Element comparable](lists *sharedMap[*holder, sharedList[Element]], old, replacement *holder) {
+	if list, found := lists.get(old); found {
+		lists.remove(old)
+		addTo(lists, replacement, list.elements...)
 	}
 }
 
@@ -144,25 +129,11 @@ func (walker *ownershipWalker) resultShape() *shape {
 // and writes plain values of it, and not known when it gives an object away.
 func (walker *ownershipWalker) capturedType(function, name *shimast.Node) *shape {
 	symbol := walker.symbolOf(name)
-	if symbol == nil || walker.givesObject(function, symbol) {
+	if symbol == nil || walker.analyzer.givesObject(function, symbol) {
 		return nil
 	}
 
 	return walker.analyzer.writtenType(name)
-}
-
-// givesObject reports whether a node names a variable for an object, and not
-// for a number, a text or another value that is none.
-func (walker *ownershipWalker) givesObject(node *shimast.Node, symbol *shimast.Symbol) bool {
-	if node.Kind == shimast.KindIdentifier && !isDeclarationName(node) && walker.symbolOf(node) == symbol {
-		for isMemberAccess(node.Parent) && node.Parent.Expression() == node && !isCallee(node.Parent) {
-			node = node.Parent
-		}
-
-		return walker.analyzer.isReference(node)
-	}
-
-	return node.ForEachChild(func(child *shimast.Node) bool { return walker.givesObject(child, symbol) })
 }
 
 // throwsValue records that whoever catches an error holds what is in it.
@@ -217,7 +188,7 @@ func (walker *ownershipWalker) sharesParts(pattern *shimast.Node, names []*shima
 	shared := walker.sharedPart(pattern)
 	for _, name := range sharing {
 		symbol := walker.symbolOf(name)
-		walker.state.holders[symbol] = unionOfHolders(walker.state.holders[symbol], []*holder{shared})
+		addTo(walker.state.holders, symbol, shared)
 	}
 }
 
@@ -283,22 +254,6 @@ type looseChange struct {
 	declared *shape
 }
 
-// addLoosened adds the changes of another path.
-func (state *ownershipState) addLoosened(loosened map[*holder][]looseChange) bool {
-	grown := false
-
-	for current, changes := range loosened {
-		for _, change := range changes {
-			if known := state.loosened[current]; !slices.Contains(known, change) {
-				state.loosened[current] = append(slices.Clone(known), change)
-				grown = true
-			}
-		}
-	}
-
-	return grown
-}
-
 // repeats reports whether two changes are one, found again in a loop: the type
 // can be made anew every time.
 func (analyzer *Analyzer) repeats(change, known looseChange) bool {
@@ -316,12 +271,23 @@ func (walker *ownershipWalker) loosens(node *shimast.Node, holders []*holder, de
 	change := looseChange{at: node, declared: declared}
 
 	for _, current := range holders {
-		if current.shared && !slices.ContainsFunc(walker.state.loosened[current], func(known looseChange) bool {
-			return walker.analyzer.repeats(change, known)
+		known := walker.state.loosened.at(current).elements
+		if current.shared && !slices.ContainsFunc(known, func(before looseChange) bool {
+			return walker.analyzer.repeats(change, before)
 		}) {
-			walker.state.addLoosened(map[*holder][]looseChange{current: {change}})
+			addTo(walker.state.loosened, current, change)
 		}
 	}
+}
+
+// changesOf are the recorded changes of holders.
+func (state *ownershipState) changesOf(holders []*holder) []looseChange {
+	lists := make([][]looseChange, len(holders))
+	for index, current := range holders {
+		lists[index] = state.loosened.at(current).elements
+	}
+
+	return slices.Concat(lists...)
 }
 
 // usedLoosened reports a name of a pattern that is used after its value can
@@ -329,10 +295,7 @@ func (walker *ownershipWalker) loosens(node *shimast.Node, holders []*holder, de
 func (walker *ownershipWalker) usedLoosened(identifier *shimast.Node, holders []*holder) {
 	own := walker.holderOf(walker.symbolOf(identifier))
 
-	var changes []looseChange
-	for _, current := range holders {
-		changes = append(changes, walker.state.loosened[current]...)
-	}
+	changes := walker.state.changesOf(holders)
 
 	index := slices.IndexFunc(changes, func(change looseChange) bool {
 		return own != nil && !walker.analyzer.keepsConditions(change.declared, own.declared)

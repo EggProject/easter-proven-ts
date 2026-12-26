@@ -80,10 +80,11 @@ func anyEffect() parameterEffect {
 // know instead of a marker in the signature. Everything but disturbed names
 // what the body was seen to do, and the ownership rules report it.
 type functionEffects struct {
-	// written are the variables declared outside the function that it can
-	// change.
-	written  map[*shimast.Symbol]bool
-	receiver parameterEffect
+	// written are the variables of a function around it, and the values without
+	// a name, that it can change. variables are those of the modules.
+	written   map[*shimast.Symbol]bool
+	variables *writtenVariables
+	receiver  parameterEffect
 	// surrounding is what the call does with the values that its body names and
 	// that the code around the function declares.
 	surrounding parameterEffect
@@ -111,6 +112,7 @@ type functionEffects struct {
 func noEffects(declaration *shimast.Node) *functionEffects {
 	return &functionEffects{
 		written:    map[*shimast.Symbol]bool{},
+		variables:  newWrittenVariables(),
 		parameters: make([]parameterEffect, singleParameters(declaration)),
 		further:    noEffect(),
 		receiver:   noEffect(),
@@ -187,7 +189,9 @@ func (effects *functionEffects) onAnyArgument() parameterEffect {
 
 // joined is the effect of a call that can have either effect. Of two places
 // and of two awaits it names the first in the project (firstPlace), so that
-// the message does not depend on the order in which effects are joined.
+// the message does not depend on the order in which effects are joined. Functions
+// that call one another name the first place of the round that found one
+// (settle).
 func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
 	effect = effect.changing(other)
 	effect.kept = firstPlace(effect.kept, other.kept)
@@ -259,6 +263,7 @@ func comesBefore(node, other *shimast.Node) bool {
 // include adds what a call can do when it can run another function, too.
 func (effects *functionEffects) include(other *functionEffects) {
 	maps.Copy(effects.written, other.written)
+	effects.variables = effects.variables.joinedWith(other.variables)
 
 	for index := len(effects.parameters); index < len(other.parameters); index++ {
 		effects.parameters = append(effects.parameters, effects.further)
@@ -287,6 +292,8 @@ func (effects *functionEffects) copied() *functionEffects {
 	return &result
 }
 
+// equal compares what a proof and a rule use of two effects. The variables of
+// the modules are found when the rounds are over.
 func (effects *functionEffects) equal(other *functionEffects) bool {
 	return effects.receiver == other.receiver && effects.further == other.further &&
 		effects.surrounding == other.surrounding &&
@@ -614,6 +621,8 @@ func (analyzer *Analyzer) effectsRound(open []*shimast.Node) []*shimast.Node {
 
 		inference.asking = inference.asking[:len(inference.asking)-singleArgument]
 
+		next.settle(before)
+
 		if !before.equal(next) {
 			changed[member] = next
 		}
@@ -640,6 +649,39 @@ func (analyzer *Analyzer) effectsRound(open []*shimast.Node) []*shimast.Node {
 
 		return singleArgument
 	})
+}
+
+// settle keeps the places that the round before found, because only a message
+// names them, and the variables, which every round adds to. The first place of all
+// goes one call further in each round, so that every function of a component
+// would be walked as often as there are functions.
+func (effects *functionEffects) settle(before *functionEffects) {
+	settlePlaces(&effects.receiver, &before.receiver)
+	settlePlaces(&effects.further, &before.further)
+	settlePlaces(&effects.surrounding, &before.surrounding)
+
+	for index := range before.parameters {
+		settlePlaces(&effects.parameters[index], &before.parameters[index])
+	}
+
+	before.variables.joins(effects.variables)
+	effects.variables = before.variables
+}
+
+func settlePlaces(effect, before *parameterEffect) {
+	effect.kept = settledPlace(before.kept, effect.kept)
+	effect.escaped = settledPlace(before.escaped, effect.escaped)
+	effect.awaited = cmp.Or(before.awaited, effect.awaited)
+}
+
+// settledPlace is the place found before, unless the new one says something else
+// about the value: that it is stored, where before the analysis lost sight of it.
+func settledPlace(before, place *keptPlace) *keptPlace {
+	if before != nil && (before.node == nil) == (place.node == nil) && before.unproven == place.unproven {
+		return before
+	}
+
+	return place
 }
 
 // visibleBody reports whether the body of a function of the project is
@@ -766,9 +808,9 @@ func invisibleEffects(declaration *shimast.Node) *functionEffects {
 // anyEffects are the effects of a function nobody knows.
 func anyEffects() *functionEffects {
 	effects := &functionEffects{
-		written: map[*shimast.Symbol]bool{}, receiver: noEffect(), further: anyEffect(), parameters: nil,
-		disturbed: anyDisturbance(), byLibrary: anyDisturbance(), unknown: true, callsBack: true,
-		surrounding: noEffect(),
+		written: map[*shimast.Symbol]bool{}, variables: newWrittenVariables(), receiver: noEffect(),
+		further: anyEffect(), parameters: nil, disturbed: anyDisturbance(), byLibrary: anyDisturbance(),
+		unknown: true, callsBack: true, surrounding: noEffect(),
 	}
 	effects.receiver.changed, effects.receiver.written = true, true
 

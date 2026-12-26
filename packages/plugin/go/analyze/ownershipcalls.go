@@ -632,8 +632,8 @@ func (walker *ownershipWalker) identifierHolders(identifier *shimast.Node) []*ho
 
 // symbolHolders are the holders of the value of the binding a symbol names.
 func (walker *ownershipWalker) symbolHolders(symbol *shimast.Symbol) []*holder {
-	if holders, found := walker.state.holders[symbol]; found {
-		return slices.Clone(holders)
+	if holders, found := walker.state.holders.get(symbol); found {
+		return slices.Clone(holders.elements)
 	}
 
 	if outer := walker.holderOf(symbol); outer != nil {
@@ -749,7 +749,7 @@ func (walker *ownershipWalker) resultHolders(node *shimast.Node) []*holder {
 // this function has to a value that it did.
 func (walker *ownershipWalker) keptBack(holders []*holder, call *shimast.Node) []*holder {
 	return slices.DeleteFunc(slices.Clone(holders), func(current *holder) bool {
-		record, moved := walker.state.moved[current]
+		record, moved := walker.state.moved.get(current)
 
 		return moved && !record.later && record.at.Parent == call
 	})

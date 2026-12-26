@@ -433,14 +433,14 @@ func (prover *prover) bindArrayElement(element *shimast.Node, position int, init
 
 	if element.AsBindingElement().DotDotDotToken == nil && element.Initializer() == nil {
 		if taken, known := prover.takenPart(initial, position, name); known {
-			prover.state[symbol] = taken
+			prover.state.set(symbol, taken)
 
 			return
 		}
 	}
 
 	prover.standsIn(element.Initializer())
-	prover.state[symbol] = prover.destructured(name, initial)
+	prover.state.set(symbol, prover.destructured(name, initial))
 }
 
 // bindObjectElement binds one element of an object destructuring pattern.
@@ -468,7 +468,7 @@ func (prover *prover) bindObjectElement(element *shimast.Node, object *objectVal
 	}
 
 	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state[symbol] = prover.readField(object, fieldNameText, name)
+		prover.state.set(symbol, prover.readField(object, fieldNameText, name))
 	}
 }
 
@@ -519,6 +519,6 @@ func (prover *prover) bindUnknownElement(element *shimast.Node) {
 // bindDestructured binds a name of a destructuring pattern.
 func (prover *prover) bindDestructured(name *shimast.Node) {
 	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state[symbol] = prover.opaqueOf(name, name.Text()+" (destructured)")
+		prover.state.set(symbol, prover.opaqueOf(name, name.Text()+" (destructured)"))
 	}
 }

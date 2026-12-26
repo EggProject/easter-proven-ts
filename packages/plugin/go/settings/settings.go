@@ -77,6 +77,11 @@ const (
 	// CharactersOfAPart is how many characters of a text count as one part: they
 	// take about as much memory as one entry in a list of types.
 	CharactersOfAPart = 10
+	// SharedMapBits is how many bits of the number of a key choose the branch at one
+	// level of a map whose copies share their parts, and SharedMapBranches the
+	// number of branches. A change copies one part of this size at every level.
+	SharedMapBits     = 4
+	SharedMapBranches = 1 << SharedMapBits
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8

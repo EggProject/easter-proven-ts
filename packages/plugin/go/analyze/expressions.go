@@ -221,7 +221,7 @@ func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbo
 		return prover.opaqueOf(identifier, name+" (assigned in a nested function)")
 	}
 
-	if current, found := prover.state[symbol]; found && symbol != nil {
+	if current, found := prover.state.get(symbol); found && symbol != nil {
 		return current
 	}
 

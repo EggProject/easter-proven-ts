@@ -323,23 +323,39 @@ func (analyzer *Analyzer) effectsOfMember(
 		asked.foreign = receiver
 	}
 
+	if asked.resolved == nil && asked.foreign == nil {
+		return analyzer.effects.joinedOnce(asked, func() *functionEffects {
+			return analyzer.effectsByName(key, receiver)
+		})
+	}
+
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
 		result := noEffects(declaration)
 		analyzer.includeResolved(result, key, declaration)
+		result.include(analyzer.effectsOfMember(key, nil, receiver, nil))
 
-		others := slices.DeleteFunc(slices.Concat(analyzer.named(key, receiver), foreign),
-			func(member memberFunction) bool {
-				return member.declaration != nil && member.declaration == declaration
-			})
-		for _, member := range others {
+		for _, member := range foreign {
 			result.include(analyzer.effectsBehind(member))
 		}
 
-		named := analyzer.disturbanceByName(key)
-		result.disturbed = result.disturbed.joined(&named)
-
 		return result
 	})
+}
+
+// effectsByName joins what every function does that a member with a name can
+// run. All members of that name share the result: joining the functions again for
+// each of them takes the square of the time.
+func (analyzer *Analyzer) effectsByName(key memberKey, receiver *shimchecker.Type) *functionEffects {
+	result := noEffects(nil)
+
+	for _, member := range analyzer.named(key, receiver) {
+		result.include(analyzer.effectsBehind(member))
+	}
+
+	named := analyzer.disturbanceByName(key)
+	result.disturbed = result.disturbed.joined(&named)
+
+	return result
 }
 
 // includeResolved adds what the member does that TypeScript resolves, and the
