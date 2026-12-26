@@ -86,7 +86,7 @@ The results are also stored on a server of the owner, a [DuckTors cache server](
 npm test                 # the tests that the change affects, compared with the commit where the branch left main
 npm test -- fixtures     # of those, only the ones of one kind
 npm test -- --all        # every test, whatever changed; a stored result still counts
-npm test -- format       # these run only by their name: build, format, lint-go, lint-typescript
+npm test -- format       # these run only by their name: format, lint-go, lint-typescript; and build, where no chosen task needs it
 ```
 
 - **Compared with another commit:** set `TURBO_SCM_BASE` to it.
