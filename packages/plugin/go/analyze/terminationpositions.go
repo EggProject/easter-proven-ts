@@ -57,9 +57,15 @@ func (prover *prover) askedPosition(condition *shimast.Node) *shimast.Symbol {
 		return nil
 	}
 
+	return prover.analyzer.differentFromNothingFound(condition)
+}
+
+// differentFromNothingFound is the variable that a condition compares with -1 by !== or
+// !=, or nil.
+func (analyzer *Analyzer) differentFromNothingFound(condition *shimast.Node) *shimast.Symbol {
 	for _, pair := range differentSides(condition) {
 		if number, isNumber := signedNumber(pair[settings.SecondArgument]); isNumber && number == nothingFound {
-			return prover.analyzer.writtenVariable(pair[settings.FirstArgument])
+			return analyzer.writtenVariable(pair[settings.FirstArgument])
 		}
 	}
 
@@ -122,27 +128,13 @@ func signedNumber(expression *shimast.Node) (float64, bool) {
 // loop has no other write of it and no other function writes it, or nil. The condition
 // asks for each result then, before the next one replaces it.
 func (analyzer *Analyzer) onlyWrite(loop *shimast.Node, variable *shimast.Symbol) *shimast.Node {
-	var search *shimast.Node
-
 	declaration := variable.ValueDeclaration()
-	if declaration == nil || functionAround(declaration) != functionAround(loop) || repeatsIn(loop, declaration) ||
-		len(variable.Declarations()) != singleDeclaration {
+	if declaration == nil || !standsBeside(loop, declaration) || len(variable.Declarations()) != singleDeclaration {
 		return nil
 	}
 
-	for _, use := range analyzer.usesOf(variable) {
-		switch assignment := withOuter(use).Parent; {
-		case !isWriteTarget(use) || functionAround(use) == functionAround(loop) && !repeatsIn(loop, use):
-		case functionAround(use) != functionAround(loop) || search != nil ||
-			assignment.Kind != shimast.KindBinaryExpression ||
-			assignment.AsBinaryExpression().OperatorToken.Kind != shimast.KindEqualsToken:
-			return nil
-		default:
-			search = assignment
-		}
-	}
-
-	if search == nil || !analyzer.everyRound(loop, func(node *shimast.Node) bool { return node == search }) {
+	search := analyzer.onlyAssignment(loop, variable)
+	if search == nil || !everyRound(loop, func(node *shimast.Node) bool { return node == search }) {
 		return nil
 	}
 
@@ -153,6 +145,35 @@ func (analyzer *Analyzer) onlyWrite(loop *shimast.Node, variable *shimast.Symbol
 	}
 
 	return call
+}
+
+// onlyAssignment is the assignment with = in the rounds of a loop that gives a variable
+// its value, when no other code writes the variable while the loop runs, or nil.
+func (analyzer *Analyzer) onlyAssignment(loop *shimast.Node, variable *shimast.Symbol) *shimast.Node {
+	var search *shimast.Node
+
+	for _, use := range analyzer.usesOf(variable) {
+		if !isWriteTarget(use) || standsBeside(loop, use) {
+			continue
+		}
+
+		assignment := withOuter(use).Parent
+		if functionAround(use) != functionAround(loop) || search != nil ||
+			assignment.Kind != shimast.KindBinaryExpression ||
+			assignment.AsBinaryExpression().OperatorToken.Kind != shimast.KindEqualsToken {
+			return nil
+		}
+
+		search = assignment
+	}
+
+	return search
+}
+
+// standsBeside reports whether code of the function around a loop runs outside of the
+// rounds of the loop.
+func standsBeside(loop, code *shimast.Node) bool {
+	return functionAround(code) == functionAround(loop) && !repeatsIn(loop, code)
 }
 
 // repeatsIn reports whether code belongs to the rounds of a loop. What a for statement
@@ -176,21 +197,27 @@ func (analyzer *Analyzer) searchesBehind(loop, call *shimast.Node, position *shi
 		return false
 	}
 
-	start := skipOuter(call.Arguments()[settings.SecondArgument])
-	if start.Kind != shimast.KindBinaryExpression ||
-		start.AsBinaryExpression().OperatorToken.Kind != shimast.KindPlusToken {
-		return false
-	}
-
-	sides := start.AsBinaryExpression()
-	if (analyzer.variableOf(sides.Left) != position || !analyzer.isStep(sides.Right)) &&
-		(analyzer.variableOf(sides.Right) != position || !analyzer.isStep(sides.Left)) {
+	if !analyzer.isBehind(skipOuter(call.Arguments()[settings.SecondArgument]), position) {
 		return false
 	}
 
 	analyzer.guardType(skipOuter(call.Expression()).Expression(), isText)
 
 	return true
+}
+
+// isBehind reports whether an expression is the sum of a position and a step of at
+// least 1, in any order.
+func (analyzer *Analyzer) isBehind(start *shimast.Node, position *shimast.Symbol) bool {
+	if start.Kind != shimast.KindBinaryExpression ||
+		start.AsBinaryExpression().OperatorToken.Kind != shimast.KindPlusToken {
+		return false
+	}
+
+	sides := start.AsBinaryExpression()
+
+	return analyzer.variableOf(sides.Left) == position && analyzer.isStep(sides.Right) ||
+		analyzer.variableOf(sides.Right) == position && analyzer.isStep(sides.Left)
 }
 
 // isStep reports whether an expression is a number of at least 1 that is known: a
@@ -208,6 +235,14 @@ func (analyzer *Analyzer) isStep(expression *shimast.Node) bool {
 	return isNumber && number >= smallestStep
 }
 
+// isNamedConstant reports whether a declaration, which can be nil, gives a constant with
+// a name of its own a value.
+func isNamedConstant(declaration *shimast.Node) bool {
+	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
+		isConstantDeclaration(declaration) && declaration.Name().Kind == shimast.KindIdentifier &&
+		declaration.Initializer() != nil
+}
+
 // lengthOfConstant is the length of the text of a literal, or of a constant that a
 // literal gives its value, and 0 for everything else.
 func (analyzer *Analyzer) lengthOfConstant(expression *shimast.Node) int {
@@ -215,9 +250,7 @@ func (analyzer *Analyzer) lengthOfConstant(expression *shimast.Node) int {
 
 	if symbol := analyzer.variableOf(expression); symbol != nil {
 		declaration := symbol.ValueDeclaration()
-		if declaration == nil || declaration.Kind != shimast.KindVariableDeclaration ||
-			!isConstantDeclaration(declaration) || declaration.Name().Kind != shimast.KindIdentifier ||
-			declaration.Initializer() == nil {
+		if !isNamedConstant(declaration) {
 			return settings.EmptyLength
 		}
 
@@ -252,32 +285,35 @@ func (analyzer *Analyzer) matchesBehind(loop, call *shimast.Node) bool {
 		return false
 	}
 
-	receiver := skipOuter(call.Expression()).Expression()
-
-	pattern := analyzer.variableOf(receiver)
-	if pattern == nil || pattern.ValueDeclaration() == nil {
-		return false
-	}
-
-	declaration := pattern.ValueDeclaration()
-	if declaration.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(declaration) ||
-		declaration.Name().Kind != shimast.KindIdentifier || declaration.Initializer() == nil ||
-		skipOuter(declaration.Initializer()).Kind != shimast.KindRegularExpressionLiteral ||
-		functionAround(declaration) != functionAround(loop) || repeatsIn(loop, declaration) {
-		return false
-	}
-
-	if !alwaysMoves(skipOuter(declaration.Initializer()).Text()) ||
-		!analyzer.everyUse(pattern, func(use *shimast.Node) bool {
-			return use == declaration.Name() || use == skipOuter(receiver) ||
-				functionAround(use) == functionAround(loop) && !repeatsIn(loop, use) && keepsPattern(use)
-		}) {
+	if !analyzer.isOwnPattern(loop, skipOuter(call.Expression()).Expression()) {
 		return false
 	}
 
 	analyzer.guardType(call.Arguments()[settings.FirstArgument], isText)
 
 	return true
+}
+
+// isOwnPattern reports whether an expression in a loop names a constant in front of it
+// with a regular expression that never matches the empty text, and nothing else in the
+// loop uses this constant.
+func (analyzer *Analyzer) isOwnPattern(loop, receiver *shimast.Node) bool {
+	pattern := analyzer.variableOf(receiver)
+	if pattern == nil || !isNamedConstant(pattern.ValueDeclaration()) {
+		return false
+	}
+
+	declaration := pattern.ValueDeclaration()
+	expression := skipOuter(declaration.Initializer())
+
+	if expression.Kind != shimast.KindRegularExpressionLiteral || !standsBeside(loop, declaration) {
+		return false
+	}
+
+	return alwaysMoves(expression.Text()) && analyzer.everyUse(pattern, func(use *shimast.Node) bool {
+		return use == declaration.Name() || use == skipOuter(receiver) ||
+			standsBeside(loop, use) && keepsPattern(use)
+	})
 }
 
 // keepsPattern reports whether a use of a regular expression gives it to nothing and

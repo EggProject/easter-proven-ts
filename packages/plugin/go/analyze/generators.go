@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -94,10 +95,7 @@ func (search *traversalSearch) endOfGenerator(function *shimast.Node, arguments 
 
 	inner := *search
 	inner.generators = map[*shimast.Node]bool{function: true}
-
-	for known := range search.generators {
-		inner.generators[known] = true
-	}
+	maps.Copy(inner.generators, search.generators)
 
 	inner.lent = search.withArguments(function, arguments)
 	inner.others = search.others || function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags &&
@@ -125,9 +123,7 @@ func (search *traversalSearch) withArguments(
 	arguments []*shimast.Node,
 ) map[*shimast.Symbol]*shimast.Node {
 	lent := map[*shimast.Symbol]*shimast.Node{}
-	for parameter, argument := range search.lent {
-		lent[parameter] = argument
-	}
+	maps.Copy(lent, search.lent)
 
 	for position, parameter := range function.Parameters() {
 		if position < len(arguments) && parameter.Symbol() != nil &&
@@ -177,28 +173,26 @@ func (analyzer *Analyzer) yieldsInEveryRound(loop *shimast.Node) bool {
 	return function != nil && makesGenerator(function) && newPathSearch(analyzer.givesElement).everyRound(loop)
 }
 
-// generatorLoopEnds answers for a loop that belongs directly to a generator
-// whether every step of the generator through it ends. It decides two cases: every
+// generatorLoopEnds reports whether a loop belongs directly to a generator and every
+// step of the generator through it is proven to end. It decides two cases: every
 // round that another one follows gives an element, or the loop reads a value to
 // which neither its own code nor a reader of the generator can add. Every other
 // loop is not decided here and has to end by the rules for all loops. A loop
 // without an end is right only for a reader that stops, so this is no answer to
 // the question whether the generator can be read to its end: endOfGenerator asks
 // that for each reader.
-func (prover *prover) generatorLoopEnds(loop *shimast.Node) (decided, ends bool, reason string) {
+func (prover *prover) generatorLoopEnds(loop *shimast.Node) bool {
 	analyzer := prover.analyzer
 
 	function := enclosingFunction(loop)
 	if !isLoop(loop) || function == nil || !makesGenerator(function) {
-		return false, false, ""
+		return false
 	}
 
 	analyzer.endingLoops[loop] = prover.endsByMeasure(loop)
 
-	covered := analyzer.endingLoops[loop] || analyzer.yieldsInEveryRound(loop) ||
+	return analyzer.endingLoops[loop] || analyzer.yieldsInEveryRound(loop) ||
 		analyzer.endsForEveryReader(loop, function)
-
-	return covered, covered, ""
 }
 
 // endsByMeasure reports whether the loop that the prover runs ends by the rules for
@@ -208,7 +202,7 @@ func (prover *prover) endsByMeasure(loop *shimast.Node) bool {
 		return false
 	}
 
-	if !prover.movesList(loop) && !prover.hasMeasure(prover.loops[len(prover.loops)-1], loop) {
+	if !prover.movesList(loop) && !prover.hasMeasure(prover.loops[len(prover.loops)-singleMember], loop) {
 		return false
 	}
 
@@ -226,18 +220,24 @@ func (analyzer *Analyzer) endsForEveryReader(loop, function *shimast.Node) bool 
 	}
 
 	viewed, _ := analyzer.viewOf(loop.Expression())
-	if analyzer.makesCollection(viewed) ||
-		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(viewed)) == fixedCollection {
-		return true
-	}
 
+	return analyzer.makesCollection(viewed) ||
+		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(viewed)) == fixedCollection ||
+		analyzer.isBeyondReaders(viewed) ||
+		analyzer.everyReaderEnds(function, &readerSearch{visited: map[*shimast.Node]bool{}, allowsOthers: false})
+}
+
+// isBeyondReaders reports whether no reader of a generator can add an element to a
+// value: a constant of a module that nothing makes larger, or one of the generator
+// that nothing else holds.
+func (analyzer *Analyzer) isBeyondReaders(viewed *shimast.Node) bool {
 	root := analyzer.rootOf(viewed)
-	if root.symbol != nil && !root.isPath && (root.origin == moduleOrigin && analyzer.neverGrows(root.symbol) ||
-		root.origin == newOrigin && analyzer.holdsAlone(root.symbol)) {
-		return true
+	if root.symbol == nil || root.isPath {
+		return false
 	}
 
-	return analyzer.everyReaderEnds(function, &readerSearch{visited: map[*shimast.Node]bool{}, allowsOthers: false})
+	return root.origin == moduleOrigin && analyzer.neverGrows(root.symbol) ||
+		analyzer.isHeldAlone(root)
 }
 
 // readerSearch looks at the readers of a generator, and at those of the generators
@@ -259,35 +259,42 @@ func (analyzer *Analyzer) everyReaderEnds(function *shimast.Node, search *reader
 
 	search.visited[function] = true
 
-	symbol := function.Symbol()
-	if symbol == nil || function.Name() == nil || function.Kind != shimast.KindFunctionDeclaration ||
-		!search.allowsOthers && function.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
-		return false
-	}
-
-	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		if mention.Parent == function || search.allowsOthers &&
-			keepsName(mention) {
-			return true
-		}
-
-		call := withOuter(mention).Parent
-
-		return call != nil && call.Kind == shimast.KindCallExpression && call.Expression() == withOuter(mention) &&
-			analyzer.readerEnds(call, search)
+	return search.knowsReaders(function) && analyzer.everyUse(function.Symbol(), func(mention *shimast.Node) bool {
+		return mention.Parent == function || search.allowsOthers && keepsName(mention) ||
+			analyzer.mentionEnds(mention, search)
 	})
+}
+
+// knowsReaders reports whether every reader of a generator that counts names it.
+func (search *readerSearch) knowsReaders(function *shimast.Node) bool {
+	return function.Symbol() != nil && function.Name() != nil && function.Kind == shimast.KindFunctionDeclaration &&
+		(search.allowsOthers || function.ModifierFlags()&shimast.ModifierFlagsExport == noFlags)
+}
+
+// mentionEnds reports whether a name of a generator stands in a call whose reader
+// comes to its end.
+func (analyzer *Analyzer) mentionEnds(mention *shimast.Node, search *readerSearch) bool {
+	call := withOuter(mention).Parent
+
+	return call != nil && call.Kind == shimast.KindCallExpression && call.Expression() == withOuter(mention) &&
+		analyzer.readerEnds(call, search)
 }
 
 // readerEnds reports whether the code that reads the generator of a call comes to
 // its end. A generator that reads it has readers of its own.
 func (analyzer *Analyzer) readerEnds(call *shimast.Node, search *readerSearch) bool {
-	place := withOuter(call).Parent
-	file := sourceFileOf(call)
-
-	if around := enclosingFunction(call); around != nil && makesGenerator(around) &&
-		!analyzer.everyReaderEnds(around, search) {
+	around := enclosingFunction(call)
+	if around != nil && makesGenerator(around) && !analyzer.everyReaderEnds(around, search) {
 		return false
 	}
+
+	return analyzer.readEnds(call, withOuter(call).Parent)
+}
+
+// readEnds reports whether what stands around the call of a generator reads it and
+// comes to its end.
+func (analyzer *Analyzer) readEnds(call, place *shimast.Node) bool {
+	file := sourceFileOf(call)
 
 	switch place.Kind {
 	case shimast.KindYieldExpression:
@@ -295,24 +302,20 @@ func (analyzer *Analyzer) readerEnds(call *shimast.Node, search *readerSearch) b
 	case shimast.KindForOfStatement:
 		return leavesFirstRound(place) || analyzer.endOfTraversal(analyzer.loopTraversal(file, place)) == ""
 	case shimast.KindVariableDeclaration:
-		pattern := place.Name()
-		if pattern.Kind != shimast.KindArrayBindingPattern {
-			return false
-		}
-
-		return analyzer.everyEnds(patternTraversal(file, pattern))
+		return place.Name().Kind == shimast.KindArrayBindingPattern &&
+			analyzer.everyEnds(patternTraversal(file, place.Name()))
 	case shimast.KindSpreadElement, shimast.KindCallExpression, shimast.KindNewExpression:
 		found := analyzer.traversalsOf(file, place)
 
-		return slices.ContainsFunc(found, func(read traversal) bool { return skipOuter(read.iterable) == call }) &&
+		return slices.ContainsFunc(found, func(read *traversal) bool { return skipOuter(read.iterable) == call }) &&
 			analyzer.everyEnds(found)
 	default:
 		return false
 	}
 }
 
-func (analyzer *Analyzer) everyEnds(traversals []traversal) bool {
-	return !slices.ContainsFunc(traversals, func(read traversal) bool { return analyzer.endOfTraversal(read) != "" })
+func (analyzer *Analyzer) everyEnds(traversals []*traversal) bool {
+	return !slices.ContainsFunc(traversals, func(read *traversal) bool { return analyzer.endOfTraversal(read) != "" })
 }
 
 // givesElement reports whether a node is a yield, or a yield* of a written array
@@ -353,22 +356,28 @@ func (analyzer *Analyzer) startOf(function, wanted *shimast.Node, visited map[*s
 		return node.Kind == shimast.KindYieldExpression && node.AsYieldExpression().AsteriskToken == nil
 	})
 	search.reached = func(node *shimast.Node) {
-		for _, iterable := range startedIterables(node) {
-			started := skipOuter(iterable)
-			if started.Kind != shimast.KindCallExpression {
-				continue
-			}
-
-			generator := analyzer.calledGenerator(started)
-			if found == nil && generator != nil &&
-				(generator == wanted || analyzer.startOf(generator, wanted, visited) != nil) {
-				found = node
-			}
+		if slices.ContainsFunc(startedIterables(node), func(iterable *shimast.Node) bool {
+			return found == nil && analyzer.leadsTo(iterable, wanted, visited)
+		}) {
+			found = node
 		}
 	}
 	search.in(function.Body())
 
 	return found
+}
+
+// leadsTo reports whether an iterable is a generator that starts the wanted one
+// before it gives an element, or is that one.
+func (analyzer *Analyzer) leadsTo(iterable, wanted *shimast.Node, visited map[*shimast.Node]bool) bool {
+	started := skipOuter(iterable)
+	if started.Kind != shimast.KindCallExpression {
+		return false
+	}
+
+	generator := analyzer.calledGenerator(started)
+
+	return generator != nil && (generator == wanted || analyzer.startOf(generator, wanted, visited) != nil)
 }
 
 // givesBetween reports whether the codes of a part are generators that start each

@@ -15,62 +15,83 @@ import (
 // state, the first one of the loop, when a round gives back exactly the same bits:
 // 0 and -0 are not the same, because 1 / value tells them apart. Only the variables
 // that decide whether the loop goes on have to come back. The other one is every
-// state that the invariants allow, when all of them lead into the next round. The code in front of the loop and in it must be known exactly: the result
-// of a call, a field, or what an earlier loop leaves is one of many values for the
-// prover, and only one of them is real.
+// state that the invariants allow, when all of them lead into the next round. The code in
+// front of the loop and in it must be known exactly: the result of a call, a field, or
+// what an earlier loop leaves is one of many values for the prover, and only one of them
+// is real.
 func (prover *prover) endlessValues(current *loop, node *shimast.Node) (string, bool) {
 	if !prover.isReachedExactly(node) || !prover.isExactLoop(node) {
 		return "", false
 	}
 
-	initial := map[string]smt.Term{}
-
-	var (
-		next  []smt.Term
-		same  []smt.Term
-		exact = slices.Clone(current.entryPath)
-	)
-
-	for index := range current.slots {
-		slot := &current.slots[index]
-		initial[slot.state.Text] = slot.initial
-		next = append(next, prover.overState(slot.next, current))
-		exact = append(exact, slot.initial)
-	}
-
-	round := make([]smt.Term, settings.EmptyLength, len(current.endPath))
-	for _, condition := range current.endPath {
-		round = append(round, prover.overState(condition, current))
-	}
-
-	if !prover.areExact(current, slices.Concat(exact, next, round)) {
+	round, isExact := prover.roundOf(current)
+	if !isExact {
 		return "", false
 	}
 
-	path := slices.Clone(current.entryPath)
-	for _, condition := range round {
-		path = append(path, smt.Substitute(condition, initial))
-	}
-
-	deciding, isKnown := decidingSlots(current, next, round)
-	for _, index := range deciding {
-		same = append(same, smt.Equal(smt.Substitute(next[index], initial), current.slots[index].initial))
-	}
-
+	deciding, isKnown := decidingSlots(current, round)
 	if !isKnown {
 		return "", false
 	}
 
-	if values, found := prover.reachable(current, path, smt.Not(smt.And(same...))); found {
+	if values, found := prover.repeatsState(current, round, deciding); found {
 		return values, true
 	}
 
 	invariants := slices.Concat(current.entryPath, candidateTerms(current.kept))
-	if !prover.proves(prover.allPositions(), invariants, smt.And(round...)) {
+	if !prover.proves(prover.allPositions(), invariants, smt.And(round.conditions...)) {
 		return "", false
 	}
 
 	return prover.reachable(current, current.entryPath, smt.BooleanLiteral(false))
+}
+
+// exactRound is one round of a loop in terms of the state at its start.
+type exactRound struct {
+	// next are the values of the state at the end of the round.
+	next []smt.Term
+	// conditions are those under which another round follows.
+	conditions []smt.Term
+}
+
+// roundOf is a round of a loop, and whether the prover knows everything in it and in
+// front of it exactly.
+func (prover *prover) roundOf(current *loop) (*exactRound, bool) {
+	round := &exactRound{next: nil, conditions: nil}
+	terms := slices.Clone(current.entryPath)
+
+	for index := range current.slots {
+		slot := &current.slots[index]
+		round.next = append(round.next, prover.overState(slot.next, current))
+		terms = append(terms, slot.initial)
+	}
+
+	for _, condition := range current.endPath {
+		round.conditions = append(round.conditions, prover.overState(condition, current))
+	}
+
+	return round, prover.areExact(current, slices.Concat(terms, round.next, round.conditions))
+}
+
+// repeatsState gives the values with which the first round of a loop gives back the
+// parts of the state that decide whether the loop goes on, and whether there are any.
+func (prover *prover) repeatsState(current *loop, round *exactRound, deciding []int) (string, bool) {
+	initial := map[string]smt.Term{}
+	for index := range current.slots {
+		initial[current.slots[index].state.Text] = current.slots[index].initial
+	}
+
+	path := slices.Clone(current.entryPath)
+	for _, condition := range round.conditions {
+		path = append(path, smt.Substitute(condition, initial))
+	}
+
+	same := make([]smt.Term, settings.EmptyLength, len(deciding))
+	for _, index := range deciding {
+		same = append(same, smt.Equal(smt.Substitute(round.next[index], initial), current.slots[index].initial))
+	}
+
+	return prover.reachable(current, path, smt.Not(smt.And(same...)))
 }
 
 // decidingSlots are the parts of the state that decide whether a loop goes on: those
@@ -78,24 +99,8 @@ func (prover *prover) endlessValues(current *loop, node *shimast.Node) (string, 
 // one that such a part is calculated from. The others never reach an exit. It is
 // not known when another one is a text, because a text that gets longer in every
 // round ends the program at the limit of the engine.
-func decidingSlots(current *loop, next, round []smt.Term) ([]int, bool) {
-	names := map[string]bool{}
-	for _, condition := range round {
-		addConstants(names, condition)
-	}
-
-	deciding := map[int]bool{}
-
-	for changed := true; changed; {
-		changed = false
-
-		for index := range current.slots {
-			if !deciding[index] && names[current.slots[index].state.Text] {
-				deciding[index], changed = true, true
-				addConstants(names, next[index])
-			}
-		}
-	}
+func decidingSlots(current *loop, round *exactRound) ([]int, bool) {
+	deciding := namedSlots(current, round)
 
 	var positions []int
 
@@ -105,13 +110,44 @@ func decidingSlots(current *loop, next, round []smt.Term) ([]int, bool) {
 		switch {
 		case deciding[index]:
 			positions = append(positions, index)
-		case slot.state.Sort == smt.String && next[index].Text != slot.state.Text:
+		case slot.state.Sort == smt.String && round.next[index].Text != slot.state.Text:
 			return nil, false
 		default:
 		}
 	}
 
 	return positions, true
+}
+
+// namedSlots are the parts of the state that the conditions of a round mention, and
+// those that such a part is calculated from.
+func namedSlots(current *loop, round *exactRound) map[int]bool {
+	names := map[string]bool{}
+	for _, condition := range round.conditions {
+		addConstants(names, condition)
+	}
+
+	named := map[int]bool{}
+	for changed := true; changed; {
+		changed = round.addNamed(current, named, names)
+	}
+
+	return named
+}
+
+// addNamed adds the parts of the state with one of the names, and the names that such a
+// part is calculated from, and reports whether there was one.
+func (round *exactRound) addNamed(current *loop, named map[int]bool, names map[string]bool) bool {
+	changed := false
+
+	for index := range current.slots {
+		if !named[index] && names[current.slots[index].state.Text] {
+			named[index], changed = true, true
+			addConstants(names, round.next[index])
+		}
+	}
+
+	return changed
 }
 
 // reachable asks for the values in front of a loop with which a path is taken and a
@@ -160,23 +196,7 @@ func (prover *prover) isReachedExactly(node *shimast.Node) bool {
 	for ; ; node = node.Parent {
 		parent := node.Parent
 
-		switch parent.Kind {
-		case shimast.KindBlock, shimast.KindSourceFile:
-			for _, statement := range statementsOf(parent) {
-				if statement == node {
-					break
-				}
-
-				if !prover.isExactStatement(statement) {
-					return false
-				}
-			}
-		case shimast.KindIfStatement:
-			if !prover.isExactExpression(parent.AsIfStatement().Expression) {
-				return false
-			}
-		case shimast.KindLabeledStatement:
-		default:
+		if !prover.entersExactly(node) {
 			return false
 		}
 
@@ -188,6 +208,37 @@ func (prover *prover) isReachedExactly(node *shimast.Node) bool {
 			return hasExactStart(parent.Parent)
 		}
 	}
+}
+
+// entersExactly reports whether the prover knows exactly under which condition a run
+// that reaches the statement around a node reaches the node.
+func (prover *prover) entersExactly(node *shimast.Node) bool {
+	switch parent := node.Parent; parent.Kind {
+	case shimast.KindBlock, shimast.KindSourceFile:
+		return prover.followsExactly(node, statementsOf(parent))
+	case shimast.KindIfStatement:
+		return prover.isExactExpression(parent.AsIfStatement().Expression)
+	case shimast.KindLabeledStatement:
+		return true
+	default:
+		return false
+	}
+}
+
+// followsExactly reports whether only exact statements stand in front of one of the
+// statements of a block.
+func (prover *prover) followsExactly(node *shimast.Node, statements []*shimast.Node) bool {
+	for _, statement := range statements {
+		if statement == node {
+			break
+		}
+
+		if !prover.isExactStatement(statement) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // statementsOf are the statements of a block or of a module.
@@ -252,13 +303,15 @@ func (prover *prover) isExactStatement(statement *shimast.Node) bool {
 	case shimast.KindVariableStatement:
 		return prover.areExactDeclarations(statement.AsVariableStatement().DeclarationList)
 	case shimast.KindIfStatement:
-		branches := statement.AsIfStatement()
-
-		return prover.isExactExpression(branches.Expression) && prover.isExactStatement(branches.ThenStatement) &&
-			(branches.ElseStatement == nil || prover.isExactStatement(branches.ElseStatement))
+		return prover.isExactIf(statement.AsIfStatement())
 	default:
 		return false
 	}
+}
+
+func (prover *prover) isExactIf(branches *shimast.IfStatement) bool {
+	return prover.isExactExpression(branches.Expression) && prover.isExactStatement(branches.ThenStatement) &&
+		(branches.ElseStatement == nil || prover.isExactStatement(branches.ElseStatement))
 }
 
 // areExactDeclarations reports whether each variable of a declaration list has a
@@ -279,40 +332,47 @@ func (prover *prover) isExactExpression(expression *shimast.Node) bool {
 
 	switch expression.Kind {
 	case shimast.KindNumericLiteral, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
-		shimast.KindTrueKeyword, shimast.KindFalseKeyword:
-		return true
-	case shimast.KindArrowFunction, shimast.KindFunctionExpression:
-		// It runs only when it is called, and an exact loop calls nothing.
+		shimast.KindTrueKeyword, shimast.KindFalseKeyword,
+		// A function runs only when it is called, and an exact loop calls nothing.
+		shimast.KindArrowFunction, shimast.KindFunctionExpression:
 		return true
 	case shimast.KindIdentifier:
 		return !prover.volatile[expression.Text()] && prover.analyzer.isPrimitive(expression)
-	case shimast.KindPrefixUnaryExpression:
-		return prover.isExactExpression(expression.AsPrefixUnaryExpression().Operand)
-	case shimast.KindPostfixUnaryExpression:
-		return prover.isExactExpression(expression.AsPostfixUnaryExpression().Operand)
+	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression:
+		return prover.isExactExpression(unaryOperand(expression))
 	case shimast.KindBinaryExpression:
 		sides := expression.AsBinaryExpression()
 
-		return prover.isExactExpression(sides.Left) && prover.isExactExpression(sides.Right) &&
-			prover.analyzer.isPrimitive(sides.Left) && prover.analyzer.isPrimitive(sides.Right)
+		return prover.areExactParts(sides.Left, sides.Right) &&
+			prover.analyzer.arePrimitive([]*shimast.Node{sides.Left, sides.Right})
 	case shimast.KindConditionalExpression:
 		branches := expression.AsConditionalExpression()
 
-		return prover.isExactExpression(branches.Condition) && prover.isExactExpression(branches.WhenTrue) &&
-			prover.isExactExpression(branches.WhenFalse)
-	case shimast.KindPropertyAccessExpression:
-		return expression.Name().Text() == lengthProperty && prover.isExactExpression(expression.Expression())
-	case shimast.KindCallExpression:
-		return isMethodCall(expression, sliceMethod) && prover.analyzer.callsStandardLibrary(expression) &&
-			prover.isExactExpression(skipOuter(expression.Expression()).Expression()) &&
-			!slices.ContainsFunc(expression.Arguments(), func(argument *shimast.Node) bool {
-				_, isNumber := literalNumber(argument)
-
-				return !isNumber
-			})
+		return prover.areExactParts(branches.Condition, branches.WhenTrue, branches.WhenFalse)
+	case shimast.KindPropertyAccessExpression, shimast.KindCallExpression:
+		return prover.isExactRead(expression)
 	default:
 		return false
 	}
+}
+
+func (prover *prover) areExactParts(parts ...*shimast.Node) bool {
+	return !slices.ContainsFunc(parts, func(part *shimast.Node) bool { return !prover.isExactExpression(part) })
+}
+
+// isExactRead is isExactExpression for the length and for a part of a text.
+func (prover *prover) isExactRead(expression *shimast.Node) bool {
+	if expression.Kind == shimast.KindPropertyAccessExpression {
+		return expression.Name().Text() == lengthProperty && prover.isExactExpression(expression.Expression())
+	}
+
+	return isMethodCall(expression, sliceMethod) && prover.analyzer.callsStandardLibrary(expression) &&
+		prover.isExactExpression(skipOuter(expression.Expression()).Expression()) &&
+		!slices.ContainsFunc(expression.Arguments(), func(argument *shimast.Node) bool {
+			_, isNumber := literalNumber(argument)
+
+			return !isNumber
+		})
 }
 
 // sliceMethod is the method that gives a part of a text.

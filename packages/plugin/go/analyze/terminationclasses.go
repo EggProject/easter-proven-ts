@@ -27,35 +27,57 @@ type constructionCode struct {
 func constructionOf(class *shimast.Node) (constructionCode, bool) {
 	code := constructionCode{initializers: nil, constructor: nil, fields: nil}
 
-	if isDecorated(class) {
+	if isDecorated(class) || slices.ContainsFunc(class.Members(), hasCalculatedName) {
 		return code, false
 	}
 
 	for _, member := range class.Members() {
-		switch {
-		case member.Kind == shimast.KindConstructor && member.Body() != nil:
-			code.constructor = member
-
-			for _, parameter := range member.Parameters() {
-				if parameter.ModifierFlags()&shimast.ModifierFlagsParameterPropertyModifier != noFlags {
-					code.fields = append(code.fields, nameText(parameter.Name()))
-				}
-			}
-		case member.Kind == shimast.KindPropertyDeclaration &&
-			member.ModifierFlags()&shimast.ModifierFlagsStatic == noFlags:
-			if member.Name().Kind == shimast.KindComputedPropertyName {
-				return code, false
-			}
-
-			code.fields = append(code.fields, nameText(member.Name()))
-			if member.Initializer() != nil {
-				code.initializers = append(code.initializers, member.Initializer())
-			}
-		default:
-		}
+		code.add(member)
 	}
 
 	return code, true
+}
+
+// add records what a member of the class runs when an object is made.
+func (code *constructionCode) add(member *shimast.Node) {
+	if member.Kind == shimast.KindConstructor && member.Body() != nil {
+		code.constructor = member
+		code.fields = append(code.fields, fieldsOfParameters(member)...)
+	}
+
+	if !isFieldOfObject(member) {
+		return
+	}
+
+	code.fields = append(code.fields, nameText(member.Name()))
+	if member.Initializer() != nil {
+		code.initializers = append(code.initializers, member.Initializer())
+	}
+}
+
+// isFieldOfObject reports whether a member is a field that every object of its class
+// gets.
+func isFieldOfObject(member *shimast.Node) bool {
+	return member.Kind == shimast.KindPropertyDeclaration &&
+		member.ModifierFlags()&shimast.ModifierFlagsStatic == noFlags
+}
+
+func hasCalculatedName(member *shimast.Node) bool {
+	return isFieldOfObject(member) && member.Name().Kind == shimast.KindComputedPropertyName
+}
+
+// fieldsOfParameters are the names of the parameters of a constructor that are fields
+// of the class, such as in constructor(readonly name: string).
+func fieldsOfParameters(constructor *shimast.Node) []string {
+	var fields []string
+
+	for _, parameter := range constructor.Parameters() {
+		if parameter.ModifierFlags()&shimast.ModifierFlagsParameterPropertyModifier != noFlags {
+			fields = append(fields, nameText(parameter.Name()))
+		}
+	}
+
+	return fields
 }
 
 // callsBaseClass reports whether a call runs the constructor of the base class.
@@ -84,7 +106,7 @@ func (analyzer *Analyzer) constructsPlainly(base *shimast.Node, arguments []*shi
 	}
 
 	switch base.Text() {
-	case errorTypeName, "RangeError", "SyntaxError", "TypeError":
+	case errorTypeName, rangeErrorTypeName, "SyntaxError", typeErrorTypeName:
 		return analyzer.arePrimitive(arguments) && !slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
 			return outerAssertion(argument) != nil
 		})

@@ -12,7 +12,7 @@ import (
 // callTraversals are the iterables that a call or a new reads to the end. The
 // code of a library is not read, so every iterable that it gets counts as read,
 // and only what ECMAScript itself states is excepted.
-func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast.Node) []traversal {
+func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast.Node) []*traversal {
 	signature := analyzer.checker.GetResolvedSignature(call)
 	if signature != nil && signature.Declaration() != nil &&
 		analyzer.isProjectFile(sourceFileOf(signature.Declaration())) {
@@ -20,43 +20,79 @@ func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast
 	}
 
 	callee := skipOuter(call.Expression())
-	name := accessedName(callee)
 	isStandard := analyzer.callsStandardLibrary(call)
 
 	if !isStandard && analyzer.isUndecidedCall(call) {
 		return nil
 	}
 
-	var found []traversal
+	arguments := analyzer.argumentTraversals(file, call, signature)
 
-	if isStandard && name != nil && call.Kind == shimast.KindCallExpression {
-		if isLazy(name.Text(), analyzer.checker.GetTypeAtLocation(call)) {
-			return analyzer.derivedTraversal(file, call, callee)
-		}
-
-		found = append(found, analyzer.receiverTraversal(file, call, callee)...)
+	name := accessedName(callee)
+	if !isStandard || name == nil || call.Kind != shimast.KindCallExpression {
+		return arguments
 	}
 
-	what := "the call " + nodeText(file, callee) + "(...)"
+	if isLazy(name.Text(), analyzer.checker.GetTypeAtLocation(call)) {
+		return derivedTraversal(file, call, callee)
+	}
+
+	return append(analyzer.receiverTraversal(file, call, callee), arguments...)
+}
+
+// calledWithArguments follows the name of a called function in a message.
+const calledWithArguments = "(...)"
+
+// argumentTraversals are the arguments of a call or a new that it reads to the end.
+func (analyzer *Analyzer) argumentTraversals(
+	file *shimast.SourceFile,
+	call *shimast.Node,
+	signature *shimchecker.Signature,
+) []*traversal {
+	what := nodeText(file, skipOuter(call.Expression())) + calledWithArguments
 	if call.Kind == shimast.KindNewExpression {
-		what = "new " + nodeText(file, callee) + "(...)"
+		what = "new " + what
+	} else {
+		what = "the call " + what
 	}
+
+	var found []*traversal
+
+	method := analyzer.standardMethod(call)
+	isStandard := analyzer.callsStandardLibrary(call)
 
 	for position, argument := range call.Arguments() {
-		if argument.Kind == shimast.KindSpreadElement || !analyzer.isIterable(argument) &&
-			!(isStandard && name != nil && slices.Contains(setComparisons(), name.Text())) ||
-			isStandard && !analyzer.walksParameter(signature, position) {
+		if !analyzer.isReadArgument(argument, method) || isStandard && !analyzer.walksParameter(signature, position) {
 			continue
 		}
 
 		read := traversalOf(argument, argument, what)
 		read.whole = call
 		read.code = otherFunctions(call.Arguments(), argument)
-		read.waits = isStandard && name != nil && name.Text() == "fromAsync"
+		read.waits = method == "fromAsync"
 		found = append(found, read)
 	}
 
 	return found
+}
+
+// standardMethod is the name of the method of the standard library that a call or a
+// new names, or "".
+func (analyzer *Analyzer) standardMethod(call *shimast.Node) string {
+	name := accessedName(skipOuter(call.Expression()))
+	if name == nil || !analyzer.callsStandardLibrary(call) {
+		return ""
+	}
+
+	return name.Text()
+}
+
+// isReadArgument reports whether a call can read the elements of an argument: an
+// iterable, or what a method that compares sets gets. A spread is a traversal of its
+// own.
+func (analyzer *Analyzer) isReadArgument(argument *shimast.Node, method string) bool {
+	return argument.Kind != shimast.KindSpreadElement &&
+		(analyzer.isIterable(argument) || slices.Contains(setComparisons(), method))
 }
 
 // isUndecidedCall reports whether the proof that calls end reports a call already,
@@ -109,9 +145,10 @@ func (analyzer *Analyzer) isWalked(declared *shimchecker.Type) bool {
 	case declared.Flags()&shimchecker.TypeFlagsObject == noFlags:
 		return false
 	default:
-		return analyzer.hasIterator(declared) || analyzer.checker.GetPropertyOfType(declared, lengthProperty) != nil ||
-			analyzer.checker.GetPropertyOfType(declared, keysMethod) != nil ||
-			analyzer.checker.GetPropertyOfType(declared, nextMember) != nil
+		return analyzer.hasIterator(declared) ||
+			slices.ContainsFunc([]string{lengthProperty, keysMethod, nextMember}, func(name string) bool {
+				return analyzer.checker.GetPropertyOfType(declared, name) != nil
+			})
 	}
 }
 
@@ -119,10 +156,10 @@ func (analyzer *Analyzer) isWalked(declared *shimchecker.Type) bool {
 // whose type is no iterable.
 func setComparisons() []string {
 	return []string{
-		"union",
-		"intersection",
+		unionMethod,
+		intersectionMethod,
 		differenceMethod,
-		"symmetricDifference",
+		symmetricDifferenceMethod,
 		"isSubsetOf",
 		"isSupersetOf",
 		"isDisjointFrom",
@@ -169,7 +206,7 @@ func isLazy(name string, returned *shimchecker.Type) bool {
 // iterator that is made from them can read them to the end: filter and flatMap
 // skip every element that gives none, and drop skips a number of them. A step of
 // map and of take reads one element.
-func (analyzer *Analyzer) derivedTraversal(file *shimast.SourceFile, call, callee *shimast.Node) []traversal {
+func derivedTraversal(file *shimast.SourceFile, call, callee *shimast.Node) []*traversal {
 	name := accessedName(callee).Text()
 	arguments := call.Arguments()
 
@@ -182,13 +219,13 @@ func (analyzer *Analyzer) derivedTraversal(file *shimast.SourceFile, call, calle
 	read := traversalOf(callee.Expression(), callee.Expression(), "one step of "+nodeText(file, call))
 	read.whole, read.code = call, arguments
 
-	return []traversal{read}
+	return []*traversal{read}
 }
 
 // receiverTraversal is the traversal of a method that reads its object: forEach
 // of a Set and a Map, and the methods of an iterator that give a value. The
 // methods of an array read its length once and end.
-func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, callee *shimast.Node) []traversal {
+func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, callee *shimast.Node) []*traversal {
 	receiver := callee.Expression()
 	name := accessedName(callee).Text()
 	current := analyzer.checker.GetTypeAtLocation(receiver)
@@ -200,55 +237,46 @@ func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, call
 		return nil
 	}
 
-	read := traversalOf(receiver, receiver, "the call "+nodeText(file, callee)+"(...)")
+	read := traversalOf(receiver, receiver, "the call "+nodeText(file, callee)+calledWithArguments)
 	read.whole, read.code = call, call.Arguments()
 
 	if kind != keyedCollection || len(call.Arguments()) == settings.EmptyLength {
-		return []traversal{read}
+		return []*traversal{read}
 	}
 
 	callback := skipOuter(call.Arguments()[settings.FirstArgument])
 	if !isFunctionExpression(callback) {
-		return []traversal{read}
+		return []*traversal{read}
 	}
 
-	_, read.values = parametersOfForEach(callback, isMapType(current))
+	read.values = collectionParameters(callback)
 
-	return []traversal{read}
+	return []*traversal{read}
 }
 
-// parametersOfForEach are the names of the parameters that stand for the key,
-// and the parameters that stand for the collection: a Set gives its element
-// twice, a Map its value and its key, and both give themselves at last.
-func parametersOfForEach(callback *shimast.Node, isMap bool) (keys, values []*shimast.Node) {
-	const (
-		keyPosition        = 1
-		collectionPosition = 2
-	)
+// collectionParameters are the parameters of a callback of forEach that stand for
+// the collection, which a Set and a Map give last.
+func collectionParameters(callback *shimast.Node) []*shimast.Node {
+	const collectionPosition = 2
 
-	for position, parameter := range callback.Parameters() {
-		switch {
-		case parameter.AsParameterDeclaration().DotDotDotToken != nil:
-		case position == collectionPosition:
-			values = append(values, parameter)
-		case position == keyPosition || !isMap:
-			keys = append(keys, parameter.Name())
-		default:
-		}
+	parameters := callback.Parameters()
+	if len(parameters) <= collectionPosition ||
+		parameters[collectionPosition].AsParameterDeclaration().DotDotDotToken != nil {
+		return nil
 	}
 
-	return keys, values
+	return []*shimast.Node{parameters[collectionPosition]}
 }
 
 // elementTraversal is the traversal of an iterable that stands between the tags
 // of JSX.
-func (analyzer *Analyzer) elementTraversal(file *shimast.SourceFile, node *shimast.Node) []traversal {
+func (analyzer *Analyzer) elementTraversal(file *shimast.SourceFile, node *shimast.Node) []*traversal {
 	child := node.Expression()
 	if child == nil || node.Parent.Kind == shimast.KindJsxAttribute || !analyzer.isIterable(child) {
 		return nil
 	}
 
-	return []traversal{traversalOf(child, child, "the element that holds "+nodeText(file, child))}
+	return []*traversal{traversalOf(child, child, "the element that holds "+nodeText(file, child))}
 }
 
 // isIterable reports whether an expression can have an iterator and is no text.
@@ -278,10 +306,4 @@ func (analyzer *Analyzer) hasIterator(current *shimchecker.Type) bool {
 	}
 
 	return false
-}
-
-// isMapType reports whether a type is a Map of the standard library.
-func isMapType(current *shimchecker.Type) bool {
-	return current != nil && current.Symbol() != nil &&
-		slices.Contains([]string{mapTypeName, readonlyMapTypeName}, current.Symbol().Name())
 }

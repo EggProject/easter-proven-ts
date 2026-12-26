@@ -99,23 +99,11 @@ func (analyzer *Analyzer) namesOnlyHolder(argument *shimast.Node) bool {
 // lendsList reports whether a use of a list is an argument of a function of the
 // program whose parameter gives the list to nothing else, also not to its caller.
 func (analyzer *Analyzer) lendsList(use *shimast.Node, lent map[*shimast.Node]bool) bool {
-	use = withOuter(use)
-
-	call := use.Parent
-	if call.Kind != shimast.KindCallExpression || hidesArguments(call) || outerAssertion(use) != nil {
+	parameter := analyzer.lentParameter(withOuter(use))
+	if parameter == nil {
 		return false
 	}
 
-	function := analyzer.calledFunction(call, skipOuter(call.Expression()))
-	position := slices.Index(call.Arguments(), use)
-
-	if function == nil || position < settings.FirstArgument || !isPlainFunction(function) ||
-		mentionsArguments(function) ||
-		position >= len(argumentParameters(function)) {
-		return false
-	}
-
-	parameter := argumentParameters(function)[position]
 	if lent[parameter] {
 		return true
 	}
@@ -128,6 +116,25 @@ func (analyzer *Analyzer) lendsList(use *shimast.Node, lent map[*shimast.Node]bo
 			return withOuter(inner).Parent.Kind == shimast.KindReturnStatement ||
 				!analyzer.keepsHolder(inner, parameter) && !analyzer.lendsList(inner, lent)
 		})
+}
+
+// lentParameter is the parameter that gets an argument of a call, when the call shows
+// which one it is, or nil.
+func (analyzer *Analyzer) lentParameter(argument *shimast.Node) *shimast.Node {
+	call := argument.Parent
+	if call.Kind != shimast.KindCallExpression || hidesArguments(call) || outerAssertion(argument) != nil {
+		return nil
+	}
+
+	function := analyzer.calledFunction(call, skipOuter(call.Expression()))
+	position := slices.Index(call.Arguments(), argument)
+
+	if function == nil || position < settings.FirstArgument || !isPlainFunction(function) ||
+		mentionsArguments(function) || position >= len(argumentParameters(function)) {
+		return nil
+	}
+
+	return argumentParameters(function)[position]
 }
 
 // hidesArguments reports whether a spread hides which values the parameters of a call
@@ -227,11 +234,7 @@ func declaresName(name *shimast.Node) bool {
 // canStandFor reports whether a name stands for a declaration, or for something that is
 // not known.
 func (analyzer *Analyzer) canStandFor(name, declaration *shimast.Node) bool {
-	symbol := analyzer.checker.GetSymbolAtLocation(name)
-	if name.Parent.Kind == shimast.KindShorthandPropertyAssignment {
-		symbol = analyzer.checker.GetShorthandAssignmentValueSymbol(name.Parent)
-	}
-
+	symbol := analyzer.namedSymbol(name)
 	if symbol == nil {
 		return true
 	}
@@ -239,6 +242,16 @@ func (analyzer *Analyzer) canStandFor(name, declaration *shimast.Node) bool {
 	found := analyzer.checker.SkipAlias(symbol).ValueDeclaration()
 
 	return found == nil || found == declaration
+}
+
+// namedSymbol is what a name stands for as a value, or nil: in { list } it is the
+// variable and not the field.
+func (analyzer *Analyzer) namedSymbol(name *shimast.Node) *shimast.Symbol {
+	if name.Parent.Kind == shimast.KindShorthandPropertyAssignment {
+		return analyzer.checker.GetShorthandAssignmentValueSymbol(name.Parent)
+	}
+
+	return analyzer.checker.GetSymbolAtLocation(name)
 }
 
 // everyNode reports whether a condition holds for every node of the program that is
@@ -324,12 +337,19 @@ func declarationOfFunction(function *shimast.Node) *shimast.Node {
 			return function
 		}
 	case shimast.KindArrowFunction, shimast.KindFunctionExpression:
-		parent := withOuter(function).Parent
-		if parent.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(parent) &&
-			parent.Name().Kind == shimast.KindIdentifier {
-			return parent
-		}
+		return constantOfFunction(function)
 	default:
+	}
+
+	return nil
+}
+
+// constantOfFunction is the constant that holds a function expression, or nil.
+func constantOfFunction(function *shimast.Node) *shimast.Node {
+	parent := withOuter(function).Parent
+	if parent.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(parent) &&
+		parent.Name().Kind == shimast.KindIdentifier {
+		return parent
 	}
 
 	return nil
@@ -404,19 +424,27 @@ func (analyzer *Analyzer) keepsListOf(name, declaration *shimast.Node) bool {
 	}
 
 	access := name.Parent
-	if access.Kind != shimast.KindPropertyAccessExpression || access.Name() != name {
-		// A pattern reads the field under a name of its own.
-		return symbol.ValueDeclaration() != declaration && access.Kind != shimast.KindBindingElement &&
-			(access.Parent == nil || access.Parent.Kind != shimast.KindObjectLiteralExpression ||
-				!isAssignmentTarget(access.Parent))
-	}
+	isAccess := access.Kind == shimast.KindPropertyAccessExpression && access.Name() == name
 
 	if symbol.ValueDeclaration() != declaration {
-		return true
+		return isAccess || !readsByPattern(name)
 	}
 
-	use := withOuter(access)
+	return isAccess && analyzer.keepsList(withOuter(access))
+}
 
+// readsByPattern reports whether a name stands in a pattern, which reads the field
+// under a name of its own.
+func readsByPattern(name *shimast.Node) bool {
+	part := name.Parent
+
+	return part.Kind == shimast.KindBindingElement || part.Parent != nil &&
+		part.Parent.Kind == shimast.KindObjectLiteralExpression && isAssignmentTarget(part.Parent)
+}
+
+// keepsList reports whether what stands around an expression reads the list that it
+// gives, or calls a method of the library on it that does not give the list away.
+func (analyzer *Analyzer) keepsList(use *shimast.Node) bool {
 	switch parent := use.Parent; parent.Kind {
 	case shimast.KindSpreadElement:
 		return true
@@ -425,11 +453,17 @@ func (analyzer *Analyzer) keepsListOf(name, declaration *shimast.Node) bool {
 	case shimast.KindElementAccessExpression:
 		return parent.Expression() == use && callOf(parent) == nil
 	case shimast.KindPropertyAccessExpression:
-		call := callOf(parent)
-
-		return call == nil || call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&
-			!analyzer.givesReceiver(call, parent.Name().Text())
+		return analyzer.keepsReceiver(parent)
 	default:
 		return false
 	}
+}
+
+// keepsReceiver reports whether an access of a member, with the call of it, gives the
+// list in front of the member to nothing else.
+func (analyzer *Analyzer) keepsReceiver(access *shimast.Node) bool {
+	call := callOf(access)
+
+	return call == nil || call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&
+		!analyzer.givesReceiver(call, access.Name().Text())
 }

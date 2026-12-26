@@ -211,7 +211,7 @@ func (run *execution) evaluateNew(node *shimast.Node) (executedValue, bool) {
 		return run.fill(node, newObject(setForm))
 	case mapTypeName:
 		return run.fill(node, newObject(mapForm))
-	case errorTypeName, "RangeError", "TypeError":
+	case errorTypeName, rangeErrorTypeName, typeErrorTypeName:
 		_, known := run.evaluateAll(node.Arguments())
 
 		return unknownExecuted(), known

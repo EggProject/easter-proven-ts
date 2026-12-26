@@ -27,8 +27,8 @@ func (prover *prover) endOfIteration(loop *shimast.Node) loopEnd {
 	analyzer := prover.analyzer
 	iterated := iteratedExpression(loop)
 	current := analyzer.checker.GetTypeAtLocation(iterated)
-	isText := current != nil && current.Flags()&shimchecker.TypeFlagsStringLike != noFlags
 	isList := current != nil && analyzer.isArrayLike(current)
+	isText := hasTextType(current)
 
 	switch {
 	case loop.Kind == shimast.KindForInStatement:
@@ -37,15 +37,31 @@ func (prover *prover) endOfIteration(loop *shimast.Node) loopEnd {
 		return waitingEnd(waitsOutside)
 	case !isText && !isList:
 		return prover.endOfTraversal(loop)
+	default:
+		return prover.endOfElements(loop, iterated)
+	}
+}
+
+// endOfElements decides whether taking the elements of an array or of a text ends.
+func (prover *prover) endOfElements(loop, iterated *shimast.Node) loopEnd {
+	analyzer := prover.analyzer
+
+	switch {
 	case analyzer.replacedOperationOf(iterated) != "":
 		return openEnd("the program replaces an operation of the built-in lists at " +
 			analyzer.replacedOperationOf(iterated) + ", so " + nodeText(prover.file, iterated) +
 			" can have elements without an end")
-	case isText || loop.Kind == shimast.KindCallExpression || analyzer.growthIn(loop).keepsList(iterated):
+	case hasTextType(analyzer.checker.GetTypeAtLocation(iterated)), loop.Kind == shimast.KindCallExpression,
+		analyzer.growthIn(loop).keepsList(iterated):
 		return provenEnd()
 	default:
 		return openEnd(prover.growingList(iterated))
 	}
+}
+
+// hasTextType reports whether a type is a text.
+func hasTextType(current *shimchecker.Type) bool {
+	return current != nil && current.Flags()&shimchecker.TypeFlagsStringLike != noFlags
 }
 
 // growingList is the reason for a list or a text that can get longer while a loop
@@ -62,12 +78,7 @@ func (prover *prover) growingList(list *shimast.Node) string {
 // endOfTraversal decides whether taking the elements of a value ends that is no
 // array and no text.
 func (prover *prover) endOfTraversal(loop *shimast.Node) loopEnd {
-	ends, reason := prover.traversalEnds(loop, prover.iterated[loop])
-	if ends {
-		return provenEnd()
-	}
-
-	return openEnd(reason)
+	return openEnd(prover.reasonOfTraversal(loop))
 }
 
 // endOfKeys decides whether a for...in statement ends: it takes the names of the
@@ -104,14 +115,7 @@ func (prover *prover) recordPatterns(list *shimast.Node) {
 	var record func(pattern *shimast.Node) bool
 
 	record = func(pattern *shimast.Node) bool {
-		if pattern.Kind == shimast.KindBindingElement && pattern.Name() != nil {
-			if symbol := prover.symbolOf(pattern.Name()); symbol != nil {
-				prover.reads = append(prover.reads, readValue{
-					node: nil, read: prover.state[symbol], constants: noVariables, index: nil,
-				})
-			}
-		}
-
+		prover.recordPattern(pattern)
 		pattern.ForEachChild(record)
 
 		return false
@@ -124,16 +128,29 @@ func (prover *prover) recordPatterns(list *shimast.Node) {
 	}
 }
 
+// recordPattern records the value of the name that one element of a pattern declares.
+func (prover *prover) recordPattern(element *shimast.Node) {
+	if element.Kind != shimast.KindBindingElement || element.Name() == nil {
+		return
+	}
+
+	if symbol := prover.symbolOf(element.Name()); symbol != nil {
+		prover.reads = append(prover.reads, readValue{
+			node: nil, read: prover.state[symbol], constants: noVariables, index: nil,
+		})
+	}
+}
+
 // readValue is what an expression gave while the prover ran, with the number of
 // constants before it.
 type readValue struct {
 	// node is the expression, or nil for a name in a pattern.
-	node      *shimast.Node
-	read      value
-	constants int
+	node *shimast.Node
 	// index are the constants of a variable that says which element is read. No code
 	// that the program does not show can change the variable, only the element.
-	index map[string]bool
+	index     map[string]bool
+	read      value
+	constants int
 }
 
 // recordingReads is the evaluators of the expressions that read a list, an object
@@ -146,26 +163,28 @@ func (prover *prover) recordingReads(
 		shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression, shimast.KindCallExpression,
 		shimast.KindNewExpression, shimast.KindAwaitExpression, shimast.KindIdentifier,
 	} {
-		evaluate, found := evaluators[kind]
-		if !found {
-			continue
-		}
-
-		evaluators[kind] = func(node *shimast.Node) value {
-			constants, index := len(prover.declarations), prover.indexConstants(node)
-			result := evaluate(node)
-
-			if node.Kind != shimast.KindIdentifier || prover.volatile[node.Text()] {
-				prover.reads = append(prover.reads, readValue{
-					node: node, read: result, constants: constants, index: index,
-				})
-			}
-
-			return result
+		if evaluate, found := evaluators[kind]; found {
+			evaluators[kind] = prover.recordingRead(evaluate)
 		}
 	}
 
 	return evaluators
+}
+
+// recordingRead is an evaluator that records the value of each expression.
+func (prover *prover) recordingRead(evaluate func(node *shimast.Node) value) func(node *shimast.Node) value {
+	return func(node *shimast.Node) value {
+		constants, index := len(prover.declarations), prover.indexConstants(node)
+		result := evaluate(node)
+
+		if node.Kind != shimast.KindIdentifier || prover.volatile[node.Text()] {
+			prover.reads = append(prover.reads, readValue{
+				node: node, read: result, constants: constants, index: index,
+			})
+		}
+
+		return result
+	}
 }
 
 // indexConstants are the constants of the variable of the function that an element

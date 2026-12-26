@@ -44,13 +44,19 @@ func (analyzer *Analyzer) hidesObjects(class *shimast.Node) bool {
 		analyzer.everyUse(class.Symbol(), func(use *shimast.Node) bool {
 			return use == class.Name() || use.Parent.Kind == shimast.KindTypeReference ||
 				analyzer.makesHidden(use, class)
-		}) && !hasPart(class, func(part *shimast.Node) bool {
-		return part.Kind == shimast.KindThisKeyword && !analyzer.namesMember(part, class)
-	})
+		}) && !analyzer.givesItself(class)
 
 	analyzer.hiding[class] = hides
 
 	return hides
+}
+
+// givesItself reports whether the code of a class uses this for anything but the name
+// of a member.
+func (analyzer *Analyzer) givesItself(class *shimast.Node) bool {
+	return hasPart(class, func(part *shimast.Node) bool {
+		return part.Kind == shimast.KindThisKeyword && !analyzer.namesMember(part, class)
+	})
 }
 
 // makesHidden reports whether a mention of a class makes an object of it that only a

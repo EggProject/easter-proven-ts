@@ -62,18 +62,27 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 		if made := search.analyzer.madeIterator(iterable); made != nil {
 			return search.withOtherElements().endOf(made)
 		}
-	case shimast.KindCallExpression:
-		if reason, known := search.endOfCall(iterable); known {
+	case shimast.KindCallExpression, shimast.KindNewExpression:
+		if reason, known := search.endOfMade(iterable); known {
 			return reason
-		}
-	case shimast.KindNewExpression:
-		if method := search.analyzer.ownIterator(iterable); method != nil {
-			return search.endOfIterator(method)
 		}
 	default:
 	}
 
 	return search.endOfValue(iterable, search.analyzer.checker.GetTypeAtLocation(iterable))
+}
+
+// endOfMade is endOf for a call or a new whose iterator is known.
+func (search *traversalSearch) endOfMade(made *shimast.Node) (string, bool) {
+	if made.Kind == shimast.KindCallExpression {
+		return search.endOfCall(made)
+	}
+
+	if method := search.analyzer.ownIterator(made); method != nil {
+		return search.endOfIterator(method), true
+	}
+
+	return "", false
 }
 
 // madeIterator is the expression that makes the iterator a constant holds, or
@@ -113,7 +122,7 @@ func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
 		return "", false
 	}
 
-	if viewed, _ := analyzer.viewOf(call); viewed != call {
+	if viewed, isView := analyzer.viewOf(call); isView {
 		return search.endOf(viewed), true
 	}
 
@@ -149,17 +158,20 @@ func (search *traversalSearch) endOfDerived(call, callee *shimast.Node, name str
 	case name == fromMethod && len(arguments) == singleArgument:
 		return search.withOtherElements().endOf(arguments[settings.FirstArgument])
 	default:
-		inner := search.withOtherElements()
-		inner.code = append(slices.Clone(search.code), arguments...)
+	}
 
-		if name == flatMapMethod {
-			if reason := inner.endOfMapped(arguments); reason != "" {
-				return reason
-			}
-		}
+	inner := search.withOtherElements()
+	inner.code = append(slices.Clone(search.code), arguments...)
 
+	if name != flatMapMethod {
 		return inner.endOf(callee.Expression())
 	}
+
+	if reason := inner.endOfMapped(arguments); reason != "" {
+		return reason
+	}
+
+	return inner.endOf(callee.Expression())
 }
 
 // withOtherElements is the search for an iterable whose elements are not proven to
@@ -273,18 +285,7 @@ func typedArrayNames() []string {
 // endOfValue is endOf for a value that only its type describes.
 func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimchecker.Type) string {
 	if current != nil && current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
-		for _, member := range current.Types() {
-			// Reading undefined or null is an error, and an error ends the traversal.
-			if member.Flags()&shimchecker.TypeFlagsNullable != noFlags {
-				continue
-			}
-
-			if reason := search.endOfValue(iterable, member); reason != "" {
-				return reason
-			}
-		}
-
-		return ""
+		return search.endOfUnion(iterable, current.Types())
 	}
 
 	kind := search.analyzer.collectionOf(current)
@@ -304,4 +305,20 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 	default:
 		return unknownIterator
 	}
+}
+
+// endOfUnion is endOfValue for a value that has one of several types.
+func (search *traversalSearch) endOfUnion(iterable *shimast.Node, members []*shimchecker.Type) string {
+	for _, member := range members {
+		// Reading undefined or null is an error, and an error ends the traversal.
+		if member.Flags()&shimchecker.TypeFlagsNullable != noFlags {
+			continue
+		}
+
+		if reason := search.endOfValue(iterable, member); reason != "" {
+			return reason
+		}
+	}
+
+	return ""
 }

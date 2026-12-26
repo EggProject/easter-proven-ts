@@ -69,12 +69,12 @@ func (prover *prover) moves(knowledge *roundKnowledge, measures []measure) bool 
 	}
 
 	return len(measures) <= settings.MaximumPairedMeasures &&
-		slices.ContainsFunc(measures, func(first measure) bool { return prover.leadsPair(knowledge, first, measures) })
+		slices.ContainsFunc(measures, func(first measure) bool { return prover.leadsPair(knowledge, &first, measures) })
 }
 
 // leadsPair reports whether a measure is the first of a lexicographic order: it
 // never moves back, and in every round it or a second one moves.
-func (prover *prover) leadsPair(knowledge *roundKnowledge, first measure, measures []measure) bool {
+func (prover *prover) leadsPair(knowledge *roundKnowledge, first *measure, measures []measure) bool {
 	return slices.ContainsFunc(measures, func(second measure) bool { return second.name != first.name }) &&
 		prover.holds(knowledge, first.weak) &&
 		slices.ContainsFunc(measures, func(second measure) bool {
@@ -112,7 +112,8 @@ func startCandidates(current *loop) []candidate {
 
 		for _, term := range []smt.Term{
 			smt.IsInteger(slot.state), smt.IsFinite(slot.state),
-			smt.Compare(settings.GreaterOrEqual, slot.state, nothing), smt.Compare(settings.LessOrEqual, slot.state, nothing),
+			smt.Compare(settings.GreaterOrEqual, slot.state, nothing),
+			smt.Compare(settings.LessOrEqual, slot.state, nothing),
 			smt.Compare(settings.GreaterOrEqual, slot.state, slot.initial),
 			smt.Compare(settings.LessOrEqual, slot.state, slot.initial),
 		} {
@@ -150,36 +151,13 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 
 	found := prover.analyzer.growthIn(loopNode)
 
-	for _, binding := range current.bindings {
-		value, absent := current.slots[binding.value], current.slots[binding.absent]
-		if value.next.Text == value.state.Text || prover.volatile[binding.name] ||
-			found.isAssignedElsewhere(binding.symbol) {
-			continue
-		}
+	for index := range current.bindings {
+		binding := &current.bindings[index]
+		value := &current.slots[binding.value]
 
-		state := prover.overState(value.state, current)
-		next := prover.overState(value.next, current)
-		present := []smt.Term{smt.Not(absent.state), smt.Not(prover.overState(absent.next, current))}
-
-		moving := func(strict, weak smt.Term) {
-			measures = append(measures, measure{
-				name: binding.name, strict: smt.And(append(slices.Clone(present), strict)...),
-				weak: smt.And(append(slices.Clone(present), weak)...),
-			})
-		}
-
-		switch state.Sort {
-		case smt.Float:
-			moving(smt.Compare(settings.GreaterThan, next, state), smt.Compare(settings.GreaterOrEqual, next, state))
-			moving(smt.Compare(settings.LessThan, next, state), smt.Compare(settings.LessOrEqual, next, state))
-		case smt.String:
-			moving(smt.IsShorter(next, state), smt.NotShorter(state, next))
-
-			if prover.isKeptShort(loopNode, binding.symbol) {
-				moving(smt.IsShorter(state, next), smt.NotShorter(next, state))
-			}
-		case smt.Boolean:
-		default:
+		if value.next.Text != value.state.Text && !prover.volatile[binding.name] &&
+			!found.isAssignedElsewhere(binding.symbol) {
+			measures = append(measures, prover.measuresOfVariable(current, binding, loopNode)...)
 		}
 	}
 
@@ -188,6 +166,38 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 	return slices.DeleteFunc(measures, func(moved measure) bool {
 		return doubted.isAbout(moved.strict) || doubted.isAbout(moved.weak)
 	})
+}
+
+// measuresOfVariable are the directions in which one variable of a loop can move.
+func (prover *prover) measuresOfVariable(current *loop, binding *loopBinding, loopNode *shimast.Node) []measure {
+	value, absent := &current.slots[binding.value], &current.slots[binding.absent]
+	state := prover.overState(value.state, current)
+	next := prover.overState(value.next, current)
+	present := []smt.Term{smt.Not(absent.state), smt.Not(prover.overState(absent.next, current))}
+
+	moving := func(strict, weak smt.Term) measure {
+		return measure{
+			name: binding.name, strict: smt.And(append(slices.Clone(present), strict)...),
+			weak: smt.And(append(slices.Clone(present), weak)...),
+		}
+	}
+
+	switch state.Sort {
+	case smt.Float:
+		return []measure{
+			moving(smt.Compare(settings.GreaterThan, next, state), smt.Compare(settings.GreaterOrEqual, next, state)),
+			moving(smt.Compare(settings.LessThan, next, state), smt.Compare(settings.LessOrEqual, next, state)),
+		}
+	case smt.String:
+		measures := []measure{moving(smt.IsShorter(next, state), smt.NotShorter(state, next))}
+		if prover.isKeptShort(loopNode, binding.symbol) {
+			measures = append(measures, moving(smt.IsShorter(state, next), smt.NotShorter(next, state)))
+		}
+
+		return measures
+	default:
+		return nil
+	}
 }
 
 // isKeptShort reports whether a loop goes on only while a text is shorter than a
@@ -222,10 +232,10 @@ func (found *growth) isAssignedElsewhere(symbol *shimast.Symbol) bool {
 }
 
 // knowledgeOf is what may be assumed about a round. In a loop that makes nothing
-// larger, of a program without lists of its own kind, this is everything. Otherwise the largest size of a value hides that the
-// limit of the loop moves away: only what was known before the loop about values
-// that do not change is left, the size of the lists and texts that stay as they
-// are, and the invariants that follow from this alone.
+// larger, of a program without lists of its own kind, this is everything.
+// Otherwise the largest size of a value hides that the limit of the loop moves away: only
+// what was known before the loop about values that do not change is left, the size of the
+// lists and texts that stay as they are, and the invariants that follow from this alone.
 func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKnowledge {
 	path := make([]smt.Term, settings.EmptyLength, len(current.endPath))
 	for _, condition := range current.endPath {
@@ -265,38 +275,67 @@ func (prover *prover) withKept(current *loop, knowledge roundKnowledge) roundKno
 // nothing about a value that the loop reads and that can get larger, and those about
 // the sizes and fields that stay as they are.
 func (prover *prover) steadyPositions(current *loop, found *growth) []int {
-	open, steady := map[string]bool{}, map[string]bool{}
-
-	for index := range prover.reads[current.reads.start:current.reads.end] {
-		read := &prover.reads[current.reads.start+index]
-		constants := open
-
-		if found.isSteadyRead(read.node) {
-			constants = steady
-		}
-
-		for _, constant := range read.constantsOf() {
-			constants[constant] = true
-		}
-	}
+	read := prover.constantsReadIn(current, found)
+	before := prover.knownAtStart(current)
 
 	var positions []int
 
-	before := prover.knownAtStart(current)
 	for position := range current.bodyHypotheses {
 		mentioned := map[string]bool{}
 		addConstants(mentioned, prover.hypotheses[position])
 
-		isSteady, isOpen := len(mentioned) > settings.EmptyLength, false
-		for constant := range mentioned {
-			isSteady = isSteady && steady[constant]
-			isOpen = isOpen || open[constant] && !steady[constant]
-		}
-
-		if isSteady || !isOpen && slices.Contains(before, position) {
+		if read.areSteady(mentioned) || !read.isAnyOpen(mentioned) && slices.Contains(before, position) {
 			positions = append(positions, position)
 		}
 	}
 
 	return positions
+}
+
+// readConstants are the constants of the values that a loop reads: the steady ones stay
+// as they are while it runs, and the open ones can get larger.
+type readConstants struct {
+	steady map[string]bool
+	open   map[string]bool
+}
+
+func (prover *prover) constantsReadIn(current *loop, found *growth) readConstants {
+	constants := readConstants{steady: map[string]bool{}, open: map[string]bool{}}
+
+	for index := range prover.reads[current.reads.start:current.reads.end] {
+		read := &prover.reads[current.reads.start+index]
+
+		kind := constants.open
+		if found.isSteadyRead(read.node) {
+			kind = constants.steady
+		}
+
+		for _, constant := range read.constantsOf() {
+			kind[constant] = true
+		}
+	}
+
+	return constants
+}
+
+// areSteady reports whether there are constants and all of them are steady.
+func (constants readConstants) areSteady(mentioned map[string]bool) bool {
+	for constant := range mentioned {
+		if !constants.steady[constant] {
+			return false
+		}
+	}
+
+	return len(mentioned) > settings.EmptyLength
+}
+
+// isAnyOpen reports whether one of the constants is open and never steady.
+func (constants readConstants) isAnyOpen(mentioned map[string]bool) bool {
+	for constant := range mentioned {
+		if constants.open[constant] && !constants.steady[constant] {
+			return true
+		}
+	}
+
+	return false
 }

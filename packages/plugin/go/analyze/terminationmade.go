@@ -40,18 +40,22 @@ func (search *madeSearch) isMade(expression *shimast.Node) bool {
 	case shimast.KindConditionalExpression:
 		branches := expression.AsConditionalExpression()
 
-		return search.isMade(branches.WhenTrue) && search.isMade(branches.WhenFalse)
+		return search.areMade(branches.WhenTrue, branches.WhenFalse)
 	case shimast.KindBinaryExpression:
 		sides := expression.AsBinaryExpression()
 
 		return slices.Contains([]shimast.Kind{
 			shimast.KindQuestionQuestionToken, shimast.KindBarBarToken,
-		}, sides.OperatorToken.Kind) && search.isMade(sides.Left) && search.isMade(sides.Right)
+		}, sides.OperatorToken.Kind) && search.areMade(sides.Left, sides.Right)
 	case shimast.KindCallExpression:
 		return search.isMadeElement(expression) || search.analyzer.makesValue(expression)
 	default:
 		return search.analyzer.makesValue(expression)
 	}
+}
+
+func (search *madeSearch) areMade(first, second *shimast.Node) bool {
+	return search.isMade(first) && search.isMade(second)
 }
 
 // isMadeVariable reports whether a variable of the function, which this call has
@@ -88,8 +92,7 @@ func (search *madeSearch) ownVariable(name *shimast.Node) *shimast.Symbol {
 	declaration := symbol.ValueDeclaration()
 	if declaration.Kind != shimast.KindVariableDeclaration || declaration.Name().Kind != shimast.KindIdentifier ||
 		declaration.Parent.Kind != shimast.KindVariableDeclarationList ||
-		declaration.Parent.Parent.Kind == shimast.KindForOfStatement ||
-		declaration.Parent.Parent.Kind == shimast.KindForInStatement ||
+		takesElements(declaration.Parent.Parent) ||
 		functionAround(declaration) != search.function || !search.analyzer.runsWith(name, declaration) {
 		return nil
 	}
@@ -164,10 +167,7 @@ func (analyzer *Analyzer) isEmptyMap(symbol *shimast.Symbol) bool {
 // setsMade reports whether a use of a Map is the statement groups.set(key, value) with
 // a made value.
 func (search *madeSearch) setsMade(use *shimast.Node) bool {
-	const (
-		setMethod          = "set"
-		argumentsOfSetting = 2
-	)
+	const argumentsOfSetting = 2
 
 	access := withOuter(use).Parent
 	call := callOf(access)

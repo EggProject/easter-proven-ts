@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -10,8 +11,9 @@ import (
 )
 
 // movesList reports whether a loop goes through a text (movesPosition), or empties or
-// fills a list that only one variable holds: its condition asks for an element and every round takes one away, or its
-// condition keeps the length below a limit and every round adds an element. pop and
+// fills a list that only one variable holds: its condition asks for an element and every
+// round takes one away, or its condition keeps the length below a limit and every round
+// adds an element. pop and
 // shift of an empty list take nothing away, and push without an argument or with a
 // spread can add nothing
 // (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.pop).
@@ -22,27 +24,29 @@ func (prover *prover) movesList(loop *shimast.Node) bool {
 	}
 
 	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
-		if prover.movesPosition(loop, part) {
-			return true
-		}
-
-		if list := prover.analyzer.askedElement(part); list != nil {
-			return prover.emptiesList(loop, list)
-		}
-
-		if variable := prover.askedVariable(part); variable != nil {
-			return prover.takesElements(loop, variable)
-		}
-
-		smaller, limit, _ := lessThan(part)
-		if smaller == nil {
-			return false
-		}
-
-		list := prover.analyzer.lengthOwner(smaller)
-
-		return list != nil && prover.fillsList(loop, list, limit)
+		return prover.movesPosition(loop, part) || prover.movesToward(loop, part)
 	})
+}
+
+// movesToward reports whether every round of a loop brings a list closer to the state
+// in which a part of its condition is false.
+func (prover *prover) movesToward(loop, part *shimast.Node) bool {
+	if list := prover.analyzer.askedElement(part); list != nil {
+		return prover.emptiesList(loop, list)
+	}
+
+	if variable := prover.askedVariable(part); variable != nil {
+		return prover.takesElements(loop, variable)
+	}
+
+	smaller, limit, _ := lessThan(part)
+	if smaller == nil {
+		return false
+	}
+
+	list := prover.analyzer.lengthOwner(smaller)
+
+	return list != nil && prover.fillsList(loop, list, limit)
 }
 
 // goesOnWhile is the condition under which a loop goes on, or nil.
@@ -57,27 +61,38 @@ func goesOnWhile(loop *shimast.Node) *shimast.Node {
 // askedElement is the list that a condition asks for an element: values.length, or
 // a comparison that is false for the length zero. It is nil for any other condition.
 func (analyzer *Analyzer) askedElement(condition *shimast.Node) *shimast.Symbol {
-	if list := analyzer.lengthOwner(condition); list != nil {
-		return list
+	return cmp.Or(
+		analyzer.lengthOwner(condition), analyzer.lengthAboveZero(condition), analyzer.lengthOtherThanZero(condition),
+	)
+}
+
+// lengthAboveZero is the list that a comparison with <, <=, > or >= asks for an element.
+func (analyzer *Analyzer) lengthAboveZero(condition *shimast.Node) *shimast.Symbol {
+	smaller, larger, equal := lessThan(condition)
+	if smaller == nil {
+		return nil
 	}
 
-	if smaller, larger, equal := lessThan(condition); smaller != nil {
-		least, isNumber := literalNumber(smaller)
-		if list := analyzer.lengthOwner(larger); list != nil && isNumber && (least > 0 || least == 0 && !equal) {
-			return list
-		}
+	least, isNumber := literalNumber(smaller)
+	if !isNumber || least < settings.Zero || least == settings.Zero && equal {
+		return nil
 	}
 
+	return analyzer.lengthOwner(larger)
+}
+
+// lengthOtherThanZero is the list that a comparison with !== asks for an element.
+func (analyzer *Analyzer) lengthOtherThanZero(condition *shimast.Node) *shimast.Symbol {
 	condition = skipOuter(condition)
 	if condition.Kind != shimast.KindBinaryExpression ||
 		condition.AsBinaryExpression().OperatorToken.Kind != shimast.KindExclamationEqualsEqualsToken {
 		return nil
 	}
 
-	sides := condition.AsBinaryExpression()
-	for _, pair := range [][]*shimast.Node{{sides.Left, sides.Right}, {sides.Right, sides.Left}} {
+	for _, pair := range differentSides(condition) {
 		number, isNumber := literalNumber(pair[settings.SecondArgument])
-		if list := analyzer.lengthOwner(pair[settings.FirstArgument]); list != nil && isNumber && number == 0 {
+		if list := analyzer.lengthOwner(pair[settings.FirstArgument]); list != nil && isNumber &&
+			number == settings.Zero {
 			return list
 		}
 	}
@@ -115,28 +130,40 @@ func (prover *prover) askedVariable(condition *shimast.Node) *shimast.Symbol {
 // undefined when the list has no element left.
 func (prover *prover) takesElements(loop *shimast.Node, variable *shimast.Symbol) bool {
 	analyzer := prover.analyzer
+	found := analyzer.growthIn(loop)
+	list := analyzer.onlySource(loop, variable)
 
+	return list != nil && analyzer.isOnlyHolder(list, loop) && !found.enlarged[list] && !found.isAssigned(list) &&
+		everyRound(loop, func(node *shimast.Node) bool {
+			return analyzer.takenFrom(node) == list && analyzer.variableOf(node.AsBinaryExpression().Left) == variable
+		})
+}
+
+// onlySource is the list whose elements every write of a variable that can run in a loop
+// gives it, or nil.
+func (analyzer *Analyzer) onlySource(loop *shimast.Node, variable *shimast.Symbol) *shimast.Symbol {
 	var list *shimast.Symbol
 
 	for _, use := range analyzer.usesOf(variable) {
-		if !isWriteTarget(use) || functionAround(use) == functionAround(loop) && !isInside(use, loop) {
+		if !canWriteIn(use, loop) {
 			continue
 		}
 
 		taken := analyzer.takenFrom(withOuter(use).Parent)
 		if taken == nil || functionAround(use) != functionAround(loop) || list != nil && taken != list {
-			return false
+			return nil
 		}
 
 		list = taken
 	}
 
-	found := analyzer.growthIn(loop)
+	return list
+}
 
-	return list != nil && analyzer.isOnlyHolder(list, loop) && !found.enlarged[list] && !found.isAssigned(list) &&
-		analyzer.everyRound(loop, func(node *shimast.Node) bool {
-			return analyzer.takenFrom(node) == list && analyzer.variableOf(node.AsBinaryExpression().Left) == variable
-		})
+// canWriteIn reports whether a use of a variable writes it, in a loop or in a function
+// that can run during the loop.
+func canWriteIn(use, loop *shimast.Node) bool {
+	return isWriteTarget(use) && (functionAround(use) != functionAround(loop) || isInside(use, loop))
 }
 
 // takenFrom is the list whose element an assignment such as next = queue.shift()
@@ -166,7 +193,7 @@ func (prover *prover) emptiesList(loop *shimast.Node, list *shimast.Symbol) bool
 	found := prover.analyzer.growthIn(loop)
 
 	return prover.analyzer.isOnlyHolder(list, loop) && !found.enlarged[list] && !found.isAssigned(list) &&
-		prover.analyzer.everyRound(loop, func(node *shimast.Node) bool {
+		everyRound(loop, func(node *shimast.Node) bool {
 			return prover.analyzer.isListCall(node, list, popMethod) ||
 				prover.analyzer.isListCall(node, list, shiftMethod)
 		})
@@ -179,7 +206,7 @@ func (prover *prover) fillsList(loop *shimast.Node, list *shimast.Symbol, limit 
 
 	return prover.analyzer.isOnlyHolder(list, loop) && !found.shortened[list] && !found.isAssigned(list) &&
 		prover.isReachable(found, limit) &&
-		prover.analyzer.everyRound(loop, func(node *shimast.Node) bool {
+		everyRound(loop, func(node *shimast.Node) bool {
 			return (prover.analyzer.isListCall(node, list, pushMethod) ||
 				prover.analyzer.isListCall(node, list, unshiftMethod)) &&
 				slices.ContainsFunc(node.Arguments(), func(argument *shimast.Node) bool {
@@ -196,9 +223,7 @@ func (prover *prover) isReachable(found *growth, limit *shimast.Node) bool {
 		return number <= smt.LargestSafeInteger
 	}
 
-	if limit.Kind == shimast.KindPropertyAccessExpression && limit.Name().Text() == lengthProperty &&
-		(prover.analyzer.isPrimitive(limit.Expression()) ||
-			prover.analyzer.isArrayLike(prover.analyzer.checker.GetTypeAtLocation(limit.Expression()))) {
+	if prover.analyzer.readsSize(limit) {
 		return found.isSteadyRead(limit)
 	}
 
@@ -214,11 +239,18 @@ func (prover *prover) isReachable(found *growth, limit *shimast.Node) bool {
 			smt.Compare(settings.LessOrEqual, known.term, smt.Number(smt.LargestSafeInteger)))
 }
 
+// readsSize reports whether an expression reads the length of a text or of a list.
+func (analyzer *Analyzer) readsSize(expression *shimast.Node) bool {
+	return expression.Kind == shimast.KindPropertyAccessExpression && expression.Name().Text() == lengthProperty &&
+		(analyzer.isPrimitive(expression.Expression()) ||
+			analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(expression.Expression())))
+}
+
 // literalNumber is the number that a literal is.
 func literalNumber(expression *shimast.Node) (float64, bool) {
 	expression = skipOuter(expression)
 	if expression.Kind != shimast.KindNumericLiteral {
-		return 0, false
+		return settings.Zero, false
 	}
 
 	number, parseError := parseNumericLiteral(expression.Text())
@@ -237,7 +269,7 @@ func (analyzer *Analyzer) isListCall(node *shimast.Node, list *shimast.Symbol, m
 // evaluates a node that is asked for: it stands in the condition, the incrementor or
 // a statement of the body behind which no branch leads past it. A statement that
 // holds a continue can end the round before the ones behind it.
-func (analyzer *Analyzer) everyRound(loop *shimast.Node, asked func(node *shimast.Node) bool) bool {
+func everyRound(loop *shimast.Node, asked func(node *shimast.Node) bool) bool {
 	if condition := goesOnWhile(loop); condition != nil && evaluates(condition, asked) {
 		return true
 	}
@@ -255,17 +287,7 @@ func (analyzer *Analyzer) everyRound(loop *shimast.Node, asked func(node *shimas
 func runsAlways(statement, loop *shimast.Node, asked func(node *shimast.Node) bool) bool {
 	switch statement.Kind {
 	case shimast.KindBlock:
-		for _, part := range statement.AsBlock().Statements.Nodes {
-			if runsAlways(part, loop, asked) {
-				return true
-			}
-
-			if continues(part, loop) {
-				return false
-			}
-		}
-
-		return false
+		return runsAlwaysInBlock(statement, loop, asked)
 	case shimast.KindExpressionStatement, shimast.KindVariableStatement:
 		return evaluates(statement, asked)
 	case shimast.KindIfStatement:
@@ -276,6 +298,20 @@ func runsAlways(statement, loop *shimast.Node, asked func(node *shimast.Node) bo
 	default:
 		return false
 	}
+}
+
+func runsAlwaysInBlock(block, loop *shimast.Node, asked func(node *shimast.Node) bool) bool {
+	for _, part := range block.AsBlock().Statements.Nodes {
+		if runsAlways(part, loop, asked) {
+			return true
+		}
+
+		if continues(part, loop) {
+			return false
+		}
+	}
+
+	return false
 }
 
 // continues reports whether a statement holds a continue that starts the next round
@@ -296,6 +332,15 @@ func continues(statement, loop *shimast.Node) bool {
 	return found
 }
 
+// mayNotRun reports whether the parts of an expression need not run although the
+// expression is evaluated: those of a function, of a class, of an optional chain and of
+// a pattern, whose default value runs only for undefined.
+func mayNotRun(expression *shimast.Node) bool {
+	return shimast.IsFunctionLike(expression) || isClass(expression) ||
+		expression.Kind == shimast.KindBindingElement ||
+		expression.Flags&shimast.NodeFlagsOptionalChain != noFlags
+}
+
 // evaluates reports whether an expression evaluates a node that is asked for
 // whatever its values are: not only on the right side of &&, || or ??, in a branch of
 // ?:, behind ?. or in a function that is written there.
@@ -304,23 +349,15 @@ func evaluates(expression *shimast.Node, asked func(node *shimast.Node) bool) bo
 		return true
 	}
 
-	switch expression.Kind {
-	case shimast.KindBinaryExpression:
-		operator := expression.AsBinaryExpression().OperatorToken.Kind
-		if operator == shimast.KindAmpersandAmpersandToken || operator == shimast.KindBarBarToken ||
-			operator == shimast.KindQuestionQuestionToken || operator == shimast.KindAmpersandAmpersandEqualsToken ||
-			operator == shimast.KindBarBarEqualsToken || operator == shimast.KindQuestionQuestionEqualsToken {
-			return evaluates(expression.AsBinaryExpression().Left, asked)
-		}
-	case shimast.KindConditionalExpression:
+	switch {
+	case expression.Kind == shimast.KindConditionalExpression:
 		return evaluates(expression.AsConditionalExpression().Condition, asked)
-	case shimast.KindBindingElement:
+	case expression.Kind == shimast.KindBinaryExpression &&
+		skipsRightSide(expression.AsBinaryExpression().OperatorToken.Kind):
+		return evaluates(expression.AsBinaryExpression().Left, asked)
+	case mayNotRun(expression):
 		return false
 	default:
-		if shimast.IsFunctionLike(expression) || expression.Flags&shimast.NodeFlagsOptionalChain != noFlags ||
-			isClass(expression) {
-			return false
-		}
 	}
 
 	found := false

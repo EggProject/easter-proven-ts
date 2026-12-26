@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -58,14 +59,18 @@ func (analyzer *Analyzer) searchMentions() *functionMentions {
 		}
 	}
 
-	found.functions = slices.DeleteFunc(functions, func(function *shimast.Node) bool {
-		return !analyzer.runsAsValue(function)
-	})
-	found.functions = append(found.functions, slices.DeleteFunc(classes, func(class *shimast.Node) bool {
-		return class.Kind == shimast.KindClassDeclaration && class.Symbol() != nil && !found.values[class.Symbol()]
-	})...)
+	found.functions = slices.Concat(
+		slices.DeleteFunc(functions, func(function *shimast.Node) bool { return !analyzer.runsAsValue(function) }),
+		slices.DeleteFunc(classes, found.isUnusedClass),
+	)
 
 	return found
+}
+
+// isUnusedClass reports whether a class is declared by a name that never stands for
+// its value.
+func (found *functionMentions) isUnusedClass(class *shimast.Node) bool {
+	return class.Kind == shimast.KindClassDeclaration && class.Symbol() != nil && !found.values[class.Symbol()]
 }
 
 // recordMention records a name that stands for a value and is not called at once.
@@ -74,29 +79,34 @@ func (analyzer *Analyzer) recordMention(name *shimast.Node, found *functionMenti
 
 	switch parent.Kind {
 	case shimast.KindShorthandPropertyAssignment:
-		if symbol := analyzer.checker.GetShorthandAssignmentValueSymbol(parent); symbol != nil {
-			found.values[analyzer.checker.SkipAlias(symbol)] = true
-		}
-
-		return
+		analyzer.recordValue(analyzer.checker.GetShorthandAssignmentValueSymbol(parent), found)
 	case shimast.KindImportSpecifier, shimast.KindExportSpecifier, shimast.KindImportClause,
 		shimast.KindNamespaceImport, shimast.KindExportAssignment:
-		return
 	case shimast.KindPropertyAccessExpression:
 		if parent.Name() == name {
-			if callOf(parent) == nil && slices.Contains(growingMethods(), name.Text()) {
-				found.growing = append(found.growing, parent)
-			}
+			found.recordMethod(parent)
 
 			return
 		}
+
+		analyzer.recordValue(analyzer.checker.GetSymbolAtLocation(name), found)
 	default:
-		if parent.Name() == name || runsDirectly(name) {
-			return
+		if parent.Name() != name && !runsDirectly(name) {
+			analyzer.recordValue(analyzer.checker.GetSymbolAtLocation(name), found)
 		}
 	}
+}
 
-	if symbol := analyzer.checker.GetSymbolAtLocation(name); symbol != nil {
+// recordMethod records a method that makes a value larger and is not called at once.
+func (found *functionMentions) recordMethod(access *shimast.Node) {
+	if callOf(access) == nil && slices.Contains(growingMethods(), access.Name().Text()) {
+		found.growing = append(found.growing, access)
+	}
+}
+
+// recordValue records a variable, or nil, that stands for its value.
+func (analyzer *Analyzer) recordValue(symbol *shimast.Symbol, found *functionMentions) {
+	if symbol != nil {
 		found.values[analyzer.checker.SkipAlias(symbol)] = true
 	}
 }
@@ -147,7 +157,7 @@ func (analyzer *Analyzer) runsInCall(call *shimast.Node) bool {
 		filterMethod,
 		findMethod,
 		"findIndex",
-		"findLast",
+		findLastMethod,
 		"findLastIndex",
 		flatMapMethod,
 		forEachMethod,
@@ -171,12 +181,13 @@ func (growth *growthSearch) inValues() {
 
 	growth.searchedValues = true
 
-	for _, method := range growth.analyzer.searchMentions().growing {
-		if growth.mayBeHeld(method.Expression()) {
-			growth.adds(method)
+	methods := growth.analyzer.searchMentions().growing
 
-			return
-		}
+	held := slices.IndexFunc(methods, func(method *shimast.Node) bool { return growth.mayBeHeld(method.Expression()) })
+	if held != notFound {
+		growth.adds(methods[held])
+
+		return
 	}
 
 	for _, function := range growth.analyzer.searchMentions().functions {
@@ -184,12 +195,6 @@ func (growth *growthSearch) inValues() {
 			return
 		}
 
-		growth.inHidden(function, func() {
-			if code := function.Body(); code != nil {
-				growth.inCode(code)
-			} else {
-				growth.inCode(function)
-			}
-		})
+		growth.inHidden(function, func() { growth.inCode(cmp.Or(function.Body(), function)) })
 	}
 }

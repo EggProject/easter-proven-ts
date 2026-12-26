@@ -23,19 +23,12 @@ type growth struct {
 	// is there.
 	functions map[*shimast.Node]bool
 	hidden    map[*shimast.Node]bool
-	isHidden  bool
-	// initializers are the values of the fields of the classes that the loop makes
-	// objects of.
-	initializers []*shimast.Node
 	// captured are the enlarged variables that hidden code names from outside: an
 	// earlier call can have declared them.
 	captured map[*shimast.Symbol]bool
 	// places are the expressions that name an enlarged variable where its list gets an
 	// element.
 	places map[*shimast.Symbol][]*shimast.Node
-	// unnamed are the lists that get an element and that no variable names, such as
-	// groups.get(key) of a Map that the function makes.
-	unnamed []*shimast.Node
 	// enlarged are the variables whose value can get a further element.
 	enlarged map[*shimast.Symbol]bool
 	// fields are the fields of this whose list can get a further element, and that
@@ -48,6 +41,16 @@ type growth struct {
 	inBounds map[*shimast.Symbol]bool
 	// written are the names of the fields that get another text, list or object.
 	written map[string]bool
+	// limits are the values that the emitted code checks in every round, because the
+	// loop ends only when this code does not move them.
+	limits map[*shimast.Node]limitGuard
+	// initializers are the values of the fields of the classes that the loop makes
+	// objects of.
+	initializers []*shimast.Node
+	// unnamed are the lists that get an element and that no variable names, such as
+	// groups.get(key) of a Map that the function makes.
+	unnamed  []*shimast.Node
+	isHidden bool
 	// elements says that an element gets another text, list or object.
 	elements bool
 	// replaced says that a variable, a Set or a Map can get larger, so that a
@@ -58,9 +61,6 @@ type growth struct {
 	// foreign says that code can run in the loop that the program does not show, such
 	// as a setter of an object that another program gives.
 	foreign bool
-	// limits are the values that the emitted code checks in every round, because the
-	// loop ends only when this code does not move them.
-	limits map[*shimast.Node]limitGuard
 }
 
 // The methods of a list that take an element away.
@@ -117,10 +117,9 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 
 // isNone reports whether nothing at all gets larger in the loop.
 func (found *growth) isNone() bool {
-	return !found.unknown && !found.replaced && !found.elements && len(found.enlarged) == settings.EmptyLength &&
-		len(
-			found.fields,
-		) == settings.EmptyLength && len(found.unnamed) == settings.EmptyLength && len(found.written) == settings.EmptyLength
+	return !found.unknown && !found.replaced && !found.elements &&
+		len(found.enlarged) == settings.EmptyLength && len(found.fields) == settings.EmptyLength &&
+		len(found.unnamed) == settings.EmptyLength && len(found.written) == settings.EmptyLength
 }
 
 // search looks at a node and what runs with it. A function that is written there
@@ -233,13 +232,11 @@ func (found *growth) inBody(function *shimast.Node) {
 
 // inNode records what a node does without its parts.
 func (found *growth) inNode(node *shimast.Node) {
-	analyzer := found.analyzer
-
 	switch node.Kind {
 	case shimast.KindCallExpression:
 		found.inCall(node)
 	case shimast.KindNewExpression:
-		if !analyzer.makesPlainObject(node) {
+		if !found.analyzer.makesPlainObject(node) {
 			found.inConstruction(node)
 		}
 	case shimast.KindPropertyAccessExpression:
@@ -249,23 +246,36 @@ func (found *growth) inNode(node *shimast.Node) {
 	case shimast.KindObjectBindingPattern:
 		found.inMembers(node, node)
 	case shimast.KindObjectLiteralExpression:
-		for _, name := range analyzer.namesReadBy(node) {
-			if name.symbol == nil || isDeclaredOutside(name.symbol) && !analyzer.isGlobalLibrary(name.node) {
-				found.unknown = true
-			} else {
-				found.inAccessors(name.symbol.Name(), readAccess)
-			}
+		found.inLiteral(node)
+	default:
+		found.unknown = found.unknown || found.runsUnseenCode(node)
+	}
+}
+
+// inLiteral searches the getters that a pattern such as ({ price: last } = box) runs.
+func (found *growth) inLiteral(literal *shimast.Node) {
+	for _, name := range found.analyzer.namesReadBy(literal) {
+		if name.symbol == nil || isDeclaredOutside(name.symbol) && !found.analyzer.isGlobalLibrary(name.node) {
+			found.unknown = true
+		} else {
+			found.inAccessors(name.symbol.Name(), readAccess)
 		}
+	}
+}
+
+// runsUnseenCode reports whether a node, without its parts, runs code that the search
+// does not know.
+func (found *growth) runsUnseenCode(node *shimast.Node) bool {
+	switch node.Kind {
 	case shimast.KindSuperKeyword:
-		found.unknown = found.unknown || !callsBaseClass(node.Parent)
+		return !callsBaseClass(node.Parent)
 	case shimast.KindAwaitExpression:
-		found.unknown = found.unknown || !found.waitsLater(node)
+		return !found.waitsLater(node)
 	case shimast.KindClassDeclaration, shimast.KindClassExpression, shimast.KindDecorator, shimast.KindImportKeyword,
 		shimast.KindWithStatement:
-		found.unknown = true
+		return true
 	default:
-		found.unknown = found.unknown || runsUnknownCode(node) || analyzer.runsIterator(node) ||
-			analyzer.runsConversion(node)
+		return runsUnknownCode(node) || found.analyzer.runsIterator(node) || found.analyzer.runsConversion(node)
 	}
 }
 
@@ -279,11 +289,16 @@ func (found *growth) waitsLater(wait *shimast.Node) bool {
 		!isInside(function, found.loop) && found.analyzer.isKnownValue(wait.Expression())
 }
 
+// saysNothing reports whether a type does not say what a value is.
+func saysNothing(current *shimchecker.Type) bool {
+	return current == nil || current.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags
+}
+
 // isKnownValue reports whether a value is no object, or one whose type the project or
 // the library declares.
 func (analyzer *Analyzer) isKnownValue(expression *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(expression)
-	if current == nil || current.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags {
+	if saysNothing(current) {
 		return false
 	}
 
@@ -372,7 +387,14 @@ func (analyzer *Analyzer) makesPlainObject(node *shimast.Node) bool {
 
 	return constructor.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(constructor) &&
 		slices.Contains([]string{
-			arrayTypeName, "Date", errorTypeName, mapTypeName, "RangeError", setTypeName, "SyntaxError", "TypeError",
+			arrayTypeName,
+			"Date",
+			errorTypeName,
+			mapTypeName,
+			rangeErrorTypeName,
+			setTypeName,
+			"SyntaxError",
+			typeErrorTypeName,
 		}, constructor.Text()) &&
 		!slices.ContainsFunc(node.Arguments(), func(argument *shimast.Node) bool {
 			return !analyzer.isPrimitive(argument) &&
@@ -446,22 +468,27 @@ func (analyzer *Analyzer) isBelowLength(node, index *shimast.Node, list *shimast
 	}
 
 	for ; node.Parent != nil && !shimast.IsFunctionLike(node.Parent); node = node.Parent {
-		guard, body := guardOf(node.Parent), node.Parent.Statement
-		if guard == nil || body() != node || analyzer.isAssignedIn(counter, node) {
-			continue
-		}
-
-		if slices.ContainsFunc(conjunctsOf(guard), func(part *shimast.Node) bool {
-			smaller, larger, _ := lessThan(part)
-
-			return smaller != nil && analyzer.variableOf(smaller) == counter &&
-				analyzer.lengthOwner(larger) == list
-		}) {
+		if analyzer.runsBelowLength(node, counter, list) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// runsBelowLength reports whether a statement is the body of a loop that keeps a
+// variable below the length of a list, and does not assign the variable.
+func (analyzer *Analyzer) runsBelowLength(body *shimast.Node, counter, list *shimast.Symbol) bool {
+	guard, loopBody := guardOf(body.Parent), body.Parent.Statement
+	if guard == nil || loopBody() != body || analyzer.isAssignedIn(counter, body) {
+		return false
+	}
+
+	return slices.ContainsFunc(conjunctsOf(guard), func(part *shimast.Node) bool {
+		smaller, larger, _ := lessThan(part)
+
+		return smaller != nil && analyzer.variableOf(smaller) == counter && analyzer.lengthOwner(larger) == list
+	})
 }
 
 // guardOf is the condition that a for or while statement evaluates in front of
@@ -575,55 +602,67 @@ func (found *growth) inCall(call *shimast.Node) {
 		return
 	}
 
-	function := analyzer.calledFunction(call, callee)
-	if function == nil {
-		function = analyzer.ownMethod(callee)
-	}
-
-	if function != nil {
+	if function := analyzer.calledCode(call, callee); function != nil {
 		found.inCalled(function)
 
 		return
 	}
 
-	if analyzer.runsNoCode(call) {
-		return
-	}
-
-	if !analyzer.callsStandardLibrary(call) || !found.knowsArguments(call.Arguments()) {
-		found.unknown = true
-
-		return
-	}
-
 	name := accessedName(callee)
-	if name == nil {
-		// A global function such as Number or parseInt gets no object of the
-		// program. The type of list.push.bind(list) is that of push, so any other
-		// name can stand for a method that holds a list.
-		found.unknown = found.unknown || callee.Kind != shimast.KindIdentifier || !analyzer.isGlobalLibrary(callee) ||
-			analyzer.isReplaced(callee.Text()) || !analyzer.arePrimitive(call.Arguments())
 
-		return
+	switch {
+	case analyzer.runsNoCode(call):
+	case !analyzer.callsStandardLibrary(call) || !found.knowsArguments(call.Arguments()):
+		found.unknown = true
+	case name == nil:
+		found.unknown = found.unknown || !analyzer.isPlainGlobalFunction(callee) ||
+			!analyzer.arePrimitive(call.Arguments())
+	default:
+		found.inMethod(call, callee.Expression(), name.Text())
+	}
+}
+
+// isPlainGlobalFunction reports whether a call without the name of a member runs a
+// global function such as Number or parseInt, which gets no object of the program. The
+// type of list.push.bind(list) is that of push, so any other name can stand for a method
+// that holds a list.
+func (analyzer *Analyzer) isPlainGlobalFunction(callee *shimast.Node) bool {
+	return callee.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(callee) &&
+		!analyzer.isReplaced(callee.Text())
+}
+
+// calledCode is the function of the project that a call runs, or nil.
+func (analyzer *Analyzer) calledCode(call, callee *shimast.Node) *shimast.Node {
+	if function := analyzer.calledFunction(call, callee); function != nil {
+		return function
 	}
 
-	object := callee.Expression()
+	return analyzer.ownMethod(callee)
+}
+
+// inMethod records what a method of the standard library does.
+func (found *growth) inMethod(call, object *shimast.Node, method string) {
+	analyzer := found.analyzer
 
 	switch {
 	case analyzer.replacedOperationOf(object) != "":
 		found.unknown = true
 	case analyzer.isArrayLike(analyzer.presentType(object)):
-		found.inListMethod(call, object, name.Text())
+		found.inListMethod(call, object, method)
 	case analyzer.isPrimitive(object):
-		found.unknown = found.unknown || slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
-			return !analyzer.isPrimitive(argument) && !isFunctionExpression(skipOuter(argument)) &&
-				skipOuter(argument).Kind != shimast.KindRegularExpressionLiteral
-		})
+		found.unknown = found.unknown || slices.ContainsFunc(call.Arguments(), analyzer.isOwnObject)
 	case analyzer.isKeyedCollection(object):
 		found.replaced = true
 	default:
-		found.unknown = found.unknown || analyzer.isReplaced(name.Text()) || !analyzer.isPlainFunctionOf(object, call)
+		found.unknown = found.unknown || analyzer.isReplaced(method) || !analyzer.isPlainFunctionOf(object, call)
 	}
+}
+
+// isOwnObject reports whether an argument is an object whose code a method of a text can
+// run: neither a function that is written there nor a regular expression.
+func (analyzer *Analyzer) isOwnObject(argument *shimast.Node) bool {
+	return !analyzer.isPrimitive(argument) && !isFunctionExpression(skipOuter(argument)) &&
+		skipOuter(argument).Kind != shimast.KindRegularExpressionLiteral
 }
 
 // presentType is the type of an expression whose method is called, without undefined
@@ -659,32 +698,37 @@ func (analyzer *Analyzer) isReplaced(name string) bool {
 // only numbers and texts: it runs only code of what it gets, and these have none.
 func (analyzer *Analyzer) runsNoCode(call *shimast.Node) bool {
 	object := skipOuter(call.Expression())
-	if accessedName(object) != nil {
+
+	if name := accessedName(object); name != nil {
+		if analyzer.isReplaced(name.Text()) {
+			return false
+		}
+
 		object = skipOuter(object.Expression())
-	}
-
-	symbol := analyzer.variableOf(object)
-	signature := analyzer.checker.GetResolvedSignature(call)
-
-	if name := accessedName(skipOuter(call.Expression())); name != nil && analyzer.isReplaced(name.Text()) {
-		return false
 	}
 
 	if object.Kind == shimast.KindIdentifier && analyzer.isReplaced(object.Text()) {
 		return false
 	}
 
+	symbol := analyzer.variableOf(object)
+	signature := analyzer.checker.GetResolvedSignature(call)
+
 	if symbol == nil || signature == nil || signature.Declaration() == nil ||
-		!analyzer.arePrimitive(call.Arguments()) ||
-		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-			return !isPlatformFile(sourceFileOf(declaration))
-		}) {
+		!analyzer.arePrimitive(call.Arguments()) || !isPlatformSymbol(symbol) {
 		return false
 	}
 
 	_, isListed := endingFunctions()[listedName(libraryName(signature.Declaration()))]
 
 	return isListed
+}
+
+// isPlatformSymbol reports whether only the platform declares a name.
+func isPlatformSymbol(symbol *shimast.Symbol) bool {
+	return !slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return !isPlatformFile(sourceFileOf(declaration))
+	})
 }
 
 // knowsArguments searches the functions among the arguments of a call. Every
@@ -746,7 +790,7 @@ func (found *growth) inListMethod(call, list *shimast.Node, method string) {
 		filterMethod,
 		findMethod,
 		"findIndex",
-		"findLast",
+		findLastMethod,
 		"findLastIndex",
 		flatMethod,
 		flatMapMethod,
@@ -761,10 +805,10 @@ func (found *growth) inListMethod(call, list *shimast.Node, method string) {
 		reverseMethod,
 		sliceMethod,
 		someMethod,
-		"toReversed",
-		"toSpliced",
+		toReversedMethod,
+		toSplicedMethod,
 		valuesMethod,
-		"with":
+		withMethod:
 		// These make no list longer that was there before.
 	default:
 		found.unknown = true
@@ -846,7 +890,7 @@ func (analyzer *Analyzer) holdsAccessor(access *shimast.Node) bool {
 // counts there. A type such as Record<string, number> says no name at all.
 func (analyzer *Analyzer) accessorsOf(node, object *shimast.Node) ([]*shimast.Node, bool) {
 	current := analyzer.checker.GetTypeAtLocation(object)
-	if current == nil || current.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags {
+	if saysNothing(current) {
 		return nil, false
 	}
 
@@ -855,19 +899,29 @@ func (analyzer *Analyzer) accessorsOf(node, object *shimast.Node) ([]*shimast.No
 		return nil, true
 	}
 
-	if node.Kind == shimast.KindElementAccessExpression &&
-		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) > settings.EmptyLength {
+	if node.Kind == shimast.KindElementAccessExpression && analyzer.hasEveryName(current) {
 		return analyzer.accessorsWhere(
 			func(_ string, code memberCode) bool { return code.runs&access != noAccess },
 		), true
 	}
 
+	return analyzer.accessorsOfFields(node, analyzer.checker.GetPropertiesOfType(current))
+}
+
+// hasEveryName reports whether a type such as Record<string, number> has fields that it
+// does not name.
+func (analyzer *Analyzer) hasEveryName(current *shimchecker.Type) bool {
+	return len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) > settings.EmptyLength
+}
+
+// accessorsOfFields is accessorsOf for a node that uses the fields which the type of
+// the object names.
+func (analyzer *Analyzer) accessorsOfFields(node *shimast.Node, fields []*shimast.Symbol) ([]*shimast.Node, bool) {
+	access := accessOf(node)
 	accessors := []*shimast.Node{}
 
-	for _, property := range analyzer.checker.GetPropertiesOfType(current) {
-		if isDeclaredOutside(property) &&
-			(access&readAccess != noAccess && property.Flags()&shimast.SymbolFlagsGetAccessor != noFlags ||
-				access&writeAccess != noAccess && property.Flags()&shimast.SymbolFlagsSetAccessor != noFlags) {
+	for _, property := range fields {
+		if runsOutside(property, access) {
 			return nil, false
 		}
 
@@ -882,6 +936,14 @@ func (analyzer *Analyzer) accessorsOf(node, object *shimast.Node) ([]*shimast.No
 	}
 
 	return accessors, true
+}
+
+// runsOutside reports whether a use of a field runs a getter or a setter of the
+// platform or of a package.
+func runsOutside(field *shimast.Symbol, access memberAccess) bool {
+	return isDeclaredOutside(field) &&
+		(access&readAccess != noAccess && field.Flags()&shimast.SymbolFlagsGetAccessor != noFlags ||
+			access&writeAccess != noAccess && field.Flags()&shimast.SymbolFlagsSetAccessor != noFlags)
 }
 
 // copiesFields reports whether a node reads every field that an object itself has:
@@ -984,7 +1046,7 @@ type memberCode struct {
 
 // accessOf is what the place of a member does with it. Only = and the target of a
 // pattern or of a for...of write without a read; +=, ??= and ++ read the member first
-// (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-assignment-operators-runtime-semantics-evaluation).
+// (https://tc39.es/ecma262/#sec-assignment-operators-runtime-semantics-evaluation).
 func accessOf(member *shimast.Node) memberAccess {
 	if !isWriteTarget(member) {
 		return readAccess
@@ -1019,24 +1081,40 @@ func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess)
 	case shimast.KindDecorator:
 		return calculatedName, everyUse
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
-		if slices.Contains([]string{
-			"Proxy", "defineProperty", "defineProperties", "__defineGetter__", "__defineSetter__",
-		}, node.Text()) || node.Text() == "create" && definesMembers(node) {
+		if definesEveryMember(node) {
 			return calculatedName, everyUse
 		}
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		name := accessedName(node)
-		if name == nil || !isWriteTarget(node) {
-			return calculatedName, noAccess
-		}
-
-		if symbol := analyzer.checker.GetSymbolAtLocation(name); symbol == nil || isDeclaredOutside(symbol) {
+		if name := analyzer.replacedMember(node); name != nil {
 			return name.Text(), everyUse
 		}
 	default:
 	}
 
 	return calculatedName, noAccess
+}
+
+// definesEveryMember reports whether a name can be that of a function or an object that
+// gives members code whose names stand nowhere.
+func definesEveryMember(name *shimast.Node) bool {
+	return slices.Contains([]string{
+		"Proxy", "defineProperty", "defineProperties", "__defineGetter__", "__defineSetter__",
+	}, name.Text()) || name.Text() == "create" && definesMembers(name)
+}
+
+// replacedMember is the name of the member of the platform or of a package, or of one
+// that is not known, which an access gives another value, or nil.
+func (analyzer *Analyzer) replacedMember(access *shimast.Node) *shimast.Node {
+	name := accessedName(access)
+	if name == nil || !isWriteTarget(access) {
+		return nil
+	}
+
+	if symbol := analyzer.checker.GetSymbolAtLocation(name); symbol != nil && !isDeclaredOutside(symbol) {
+		return nil
+	}
+
+	return name
 }
 
 // nameOfAccessor is the name of a getter or a setter, or calculatedName.
@@ -1090,30 +1168,40 @@ func (analyzer *Analyzer) accessorsByName() map[string][]memberCode {
 // larger while the loop runs. Everything that can hold the list outside of the
 // function can enlarge it when unknown code runs, also at an await.
 func (found *growth) keepsSize(expression *shimast.Node) bool {
-	analyzer := found.analyzer
 	if outerAssertion(expression) != nil {
 		return false
 	}
 
 	expression = skipOuter(expression)
-	isText := analyzer.isPrimitive(expression)
-
-	if !isText && analyzer.replacedOperationOf(expression) != "" {
-		return false
+	if found.analyzer.isPrimitive(expression) {
+		return found.keepsValue(expression)
 	}
 
+	return found.analyzer.replacedOperationOf(expression) == "" && found.keepsValue(expression) &&
+		found.keepsHeld(expression)
+}
+
+// keepsValue reports whether an expression gives the same value in every round.
+func (found *growth) keepsValue(expression *shimast.Node) bool {
 	switch expression.Kind {
 	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
 		return true
 	case shimast.KindIdentifier:
-		symbol := analyzer.variableOf(expression)
-
-		return found.isFixed(symbol) && (isText || found.keepsElements(symbol))
+		return found.isFixed(found.analyzer.variableOf(expression))
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return found.keepsPath(expression) && (isText || found.keepsUnnamed())
+		return found.keepsPath(expression)
 	default:
 		return false
 	}
+}
+
+// keepsHeld reports whether the list that a variable or a path holds gets no element.
+func (found *growth) keepsHeld(expression *shimast.Node) bool {
+	if expression.Kind == shimast.KindIdentifier {
+		return found.keepsElements(found.analyzer.variableOf(expression))
+	}
+
+	return found.keepsUnnamed()
 }
 
 // isFixed reports whether a variable from before the loop holds the same value in
@@ -1178,31 +1266,45 @@ func (found *growth) enlargesOnlyOthers(symbol *shimast.Symbol) bool {
 		return false
 	}
 
-	isNew := found.analyzer.isNewValue(symbol)
-
-	for field := range found.fields {
-		if !isNew && !found.analyzer.isHiddenMember(field.ValueDeclaration()) &&
-			!found.analyzer.getsOwnLists(symbol) {
-			return false
-		}
+	if !found.isInNoField(symbol) {
+		return false
 	}
 
 	for other := range found.enlarged {
-		if found.holdsMadeAfter(other, symbol) {
-			continue
-		}
-
-		if found.captured[other] && (!isNew || !found.analyzer.isNewValue(other)) {
-			return false
-		}
-
-		if !found.isOlderThan(symbol, other) && (!isNew || !found.analyzer.isNewValue(other)) &&
-			!found.analyzer.areTwoLists(symbol, other) {
+		if !found.holdsAnother(other, symbol) {
 			return false
 		}
 	}
 
 	return true
+}
+
+// isInNoField reports whether no field that the loop enlarges holds the list of a
+// variable.
+func (found *growth) isInNoField(symbol *shimast.Symbol) bool {
+	for field := range found.fields {
+		if !found.analyzer.isNewValue(symbol) && !found.analyzer.isHiddenMember(field.ValueDeclaration()) &&
+			!found.analyzer.getsOwnLists(symbol) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// holdsAnother reports whether an enlarged variable holds another list than a variable
+// that the loop reads.
+func (found *growth) holdsAnother(enlarged, read *shimast.Symbol) bool {
+	if found.holdsMadeAfter(enlarged, read) {
+		return true
+	}
+
+	areNew := found.analyzer.isNewValue(read) && found.analyzer.isNewValue(enlarged)
+	if found.captured[enlarged] && !areNew {
+		return false
+	}
+
+	return areNew || found.isOlderThan(read, enlarged) || found.analyzer.areTwoLists(read, enlarged)
 }
 
 // isMadeAfter reports whether a list that the loop enlarges was made after the
@@ -1227,25 +1329,45 @@ func (found *growth) holdsMadeAfter(variable, parameter *shimast.Symbol) bool {
 // keepsPath reports whether a path such as order.lines or rows[index] gives the
 // same value in every round.
 func (found *growth) keepsPath(path *shimast.Node) bool {
-	analyzer := found.analyzer
-
-	for path = skipOuter(path); ; path = skipOuter(path.Expression()) {
-		switch path.Kind {
-		case shimast.KindPropertyAccessExpression:
-			if found.unknown || found.written[path.Name().Text()] || analyzer.canRunAccessor(path.Name(), readAccess) {
-				return false
-			}
-		case shimast.KindElementAccessExpression:
-			index := skipOuter(path.AsElementAccessExpression().ArgumentExpression)
-			if found.unknown || found.elements || analyzer.holdsAccessor(path) ||
-				index.Kind != shimast.KindNumericLiteral && index.Kind != shimast.KindStringLiteral &&
-					(!analyzer.isPrimitive(index) || !found.isFixed(analyzer.variableOf(index))) {
-				return false
-			}
-		case shimast.KindIdentifier:
-			return found.isFixed(analyzer.variableOf(path))
-		default:
-			return path.Kind == shimast.KindThisKeyword
+	path = skipOuter(path)
+	for isMemberRead(path) {
+		if found.changesStep(path) {
+			return false
 		}
+
+		path = skipOuter(path.Expression())
 	}
+
+	return path.Kind == shimast.KindThisKeyword ||
+		path.Kind == shimast.KindIdentifier && found.isFixed(found.analyzer.variableOf(path))
+}
+
+// changesStep reports whether one access of a path can give another value in the next
+// round.
+func (found *growth) changesStep(access *shimast.Node) bool {
+	if access.Kind == shimast.KindPropertyAccessExpression {
+		return found.changesMember(access)
+	}
+
+	return found.changesElement(access)
+}
+
+// changesMember reports whether a field can have another value in the next round.
+func (found *growth) changesMember(access *shimast.Node) bool {
+	return found.unknown || found.written[access.Name().Text()] ||
+		found.analyzer.canRunAccessor(access.Name(), readAccess)
+}
+
+// changesElement reports whether an access of an element can give another value in the
+// next round.
+func (found *growth) changesElement(access *shimast.Node) bool {
+	return found.unknown || found.elements || found.analyzer.holdsAccessor(access) || !found.keepsIndex(access)
+}
+
+// keepsIndex reports whether an access reads the same element in every round.
+func (found *growth) keepsIndex(access *shimast.Node) bool {
+	index := skipOuter(access.AsElementAccessExpression().ArgumentExpression)
+
+	return index.Kind == shimast.KindNumericLiteral || index.Kind == shimast.KindStringLiteral ||
+		found.analyzer.isPrimitive(index) && found.isFixed(found.analyzer.variableOf(index))
 }

@@ -81,8 +81,7 @@ func (search *pathSearch) inAll(statements []*shimast.Node) exits {
 	return found
 }
 
-// in follows one statement. A statement of another kind only goes on: a path
-// through it that passes nothing is assumed.
+// in follows one statement.
 func (search *pathSearch) in(statement *shimast.Node) exits {
 	search.reached(statement)
 
@@ -90,6 +89,12 @@ func (search *pathSearch) in(statement *shimast.Node) exits {
 		return search.stopped(statement)
 	}
 
+	return search.inside(statement)
+}
+
+// inside follows a statement that is not itself what a path has to pass. One of
+// another kind only goes on: a path through it that passes nothing is assumed.
+func (search *pathSearch) inside(statement *shimast.Node) exits {
 	switch statement.Kind {
 	case shimast.KindBlock:
 		return search.inAll(statement.AsBlock().Statements.Nodes)
@@ -247,27 +252,32 @@ func jumpExits(statement *shimast.Node) exits {
 // repeats.
 func jumpTarget(jump *shimast.Node) *shimast.Node {
 	isBreak := jump.Kind == shimast.KindBreakStatement
-	label := jump.Label()
+
+	if label := jump.Label(); label != nil {
+		return labelTarget(jump, label.Text())
+	}
 
 	for current := jump.Parent; current != nil; current = current.Parent {
-		switch {
-		case label != nil:
-			if current.Kind != shimast.KindLabeledStatement || current.Label().Text() != label.Text() {
-				continue
-			}
-
-			if isBreak {
-				return current
-			}
-
-			return unlabeled(current)
-		case isLoop(current) || isBreak && current.Kind == shimast.KindSwitchStatement:
+		if isLoop(current) || isBreak && current.Kind == shimast.KindSwitchStatement {
 			return current
-		default:
 		}
 	}
 
 	return nil
+}
+
+// labelTarget is jumpTarget for a jump that names a label.
+func labelTarget(jump *shimast.Node, label string) *shimast.Node {
+	labeled := jump.Parent
+	for labeled != nil && (labeled.Kind != shimast.KindLabeledStatement || labeled.Label().Text() != label) {
+		labeled = labeled.Parent
+	}
+
+	if labeled == nil || jump.Kind == shimast.KindBreakStatement {
+		return labeled
+	}
+
+	return unlabeled(labeled)
 }
 
 // unlabeled is the statement behind its labels.
@@ -326,11 +336,38 @@ func partsOfLoop(loop *shimast.Node) loopParts {
 // runsForever reports whether the condition of a loop never ends it: there is
 // none, or it is written as true.
 func (parts loopParts) runsForever(loop *shimast.Node) bool {
-	if loop.Kind == shimast.KindForOfStatement || loop.Kind == shimast.KindForInStatement {
-		return false
+	return !takesElements(loop) &&
+		(parts.condition == nil || skipOuter(parts.condition).Kind == shimast.KindTrueKeyword)
+}
+
+// takesElements reports whether a loop is a for...of or a for...in statement.
+func takesElements(loop *shimast.Node) bool {
+	return loop.Kind == shimast.KindForOfStatement || loop.Kind == shimast.KindForInStatement
+}
+
+// isCalmBetweenRounds reports whether the code between two rounds cannot throw.
+func (parts loopParts) isCalmBetweenRounds() bool {
+	return isCalm(parts.between) && isCalm(parts.condition)
+}
+
+// beforeRounds follows the code of a loop in front of its first round.
+func (search *pathSearch) beforeRounds(loop *shimast.Node, parts loopParts) exits {
+	found := search.inExpression(parts.before)
+	if found.falls && loop.Kind != shimast.KindDoStatement {
+		found.follow(search.inExpression(parts.condition))
 	}
 
-	return parts.condition == nil || skipOuter(parts.condition).Kind == shimast.KindTrueKeyword
+	return found
+}
+
+// inRound follows the body of a loop. What runs between two rounds can throw too: the
+// condition, the steps of an iterator and a pattern in the head.
+func (search *pathSearch) inRound(loop *shimast.Node, parts loopParts) exits {
+	round := search.in(parts.body)
+	round.throws = round.throws || takesElements(loop) ||
+		(round.falls || round.continues[loop]) && !parts.isCalmBetweenRounds()
+
+	return round
 }
 
 // inLoop follows a loop. Every loop with a condition can end at once, and a loop
@@ -338,25 +375,14 @@ func (parts loopParts) runsForever(loop *shimast.Node) bool {
 func (search *pathSearch) inLoop(loop *shimast.Node) exits {
 	parts := partsOfLoop(loop)
 
-	found := search.inExpression(parts.before)
+	found := search.beforeRounds(loop, parts)
 	if !found.falls {
 		return found
 	}
 
-	if loop.Kind != shimast.KindDoStatement {
-		found.follow(search.inExpression(parts.condition))
-
-		if !found.falls {
-			return found
-		}
-	}
-
-	round := search.in(parts.body)
+	round := search.inRound(loop, parts)
 	goesOn := round.falls || round.continues[loop]
 	left := round.breaks[loop]
-	// The steps of an iterator and a pattern in the head can throw.
-	round.throws = round.throws || loop.Kind == shimast.KindForOfStatement || loop.Kind == shimast.KindForInStatement ||
-		goesOn && !(isCalm(parts.between) && isCalm(parts.condition))
 
 	delete(round.breaks, loop)
 	delete(round.continues, loop)
@@ -405,23 +431,40 @@ func (search *pathSearch) always(node *shimast.Node) bool {
 
 	switch node.Kind {
 	case shimast.KindConditionalExpression:
-		choice := node.AsConditionalExpression()
-
-		return search.always(choice.Condition) || search.always(choice.WhenTrue) && search.always(choice.WhenFalse)
-	case shimast.KindBinaryExpression:
-		if skipsRightSide(node.AsBinaryExpression().OperatorToken.Kind) {
-			return search.always(node.AsBinaryExpression().Left)
-		}
+		return search.alwaysInChoice(node.AsConditionalExpression())
 	case shimast.KindBindingElement:
 		// The default value of a pattern runs only for undefined.
 		return false
 	default:
-		if node.Flags&shimast.NodeFlagsOptionalChain != noFlags {
-			return search.always(node.Expression())
-		}
+	}
+
+	if only := certainPart(node); only != nil {
+		return search.always(only)
 	}
 
 	return search.alwaysInParts(node)
+}
+
+func (search *pathSearch) alwaysInChoice(choice *shimast.ConditionalExpression) bool {
+	return search.always(choice.Condition) || search.always(choice.WhenTrue) && search.always(choice.WhenFalse)
+}
+
+// certainPart is the only part of an expression that runs for certain, when the
+// other ones may be left out: the left side of a logical operator, and what stands in
+// front of an optional chain. It is nil for every other expression.
+func certainPart(node *shimast.Node) *shimast.Node {
+	switch {
+	case node.Kind == shimast.KindBinaryExpression:
+		if expression := node.AsBinaryExpression(); skipsRightSide(expression.OperatorToken.Kind) {
+			return expression.Left
+		}
+
+		return nil
+	case node.Flags&shimast.NodeFlagsOptionalChain != noFlags:
+		return node.Expression()
+	default:
+		return nil
+	}
 }
 
 func (search *pathSearch) alwaysInParts(node *shimast.Node) bool {

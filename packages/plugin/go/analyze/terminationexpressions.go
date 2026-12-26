@@ -20,9 +20,7 @@ func alwaysMoves(literal string) bool {
 
 	flags := literal[end:]
 	search := &consumption{
-		source: []rune(
-			literal[len(delimiter):end],
-		),
+		source:    []rune(literal[len(delimiter):end]),
 		position:  settings.EmptyLength,
 		isUnicode: strings.ContainsAny(flags, "uv"),
 		hasSets:   strings.Contains(flags, "v"),
@@ -32,6 +30,13 @@ func alwaysMoves(literal string) bool {
 
 	return consumes && !search.isUnknown && search.position == len(search.source)
 }
+
+// The signs of a regular expression that more than one kind of term has.
+const (
+	questionMark = "?"
+	openingBrace = "{"
+	closingBrace = "}"
+)
 
 // consumption reads the source of a regular expression from the left to the right and
 // finds out whether every match has at least one letter
@@ -49,6 +54,7 @@ type consumption struct {
 // next takes a text when the source goes on with it.
 func (search *consumption) next(text string) bool {
 	expected := []rune(text)
+
 	end := search.position + len(expected)
 	if end > len(search.source) || !slices.Equal(search.source[search.position:end], expected) {
 		return false
@@ -92,7 +98,7 @@ func (search *consumption) isRepeated() bool {
 	occurs := true
 
 	switch {
-	case search.next("*"), search.next("?"):
+	case search.next("*"), search.next(questionMark):
 		occurs = false
 	case search.next("+"):
 	default:
@@ -104,7 +110,7 @@ func (search *consumption) isRepeated() bool {
 		occurs = strings.Trim(least, "0") != ""
 	}
 
-	search.next("?")
+	search.next(questionMark)
 
 	return occurs
 }
@@ -113,7 +119,7 @@ func (search *consumption) isRepeated() bool {
 // other brace is an ordinary letter.
 func (search *consumption) count() (string, bool) {
 	start := search.position
-	if !search.next("{") {
+	if !search.next(openingBrace) {
 		return "", false
 	}
 
@@ -122,7 +128,7 @@ func (search *consumption) count() (string, bool) {
 		search.digits()
 	}
 
-	if least == "" || !search.next("}") {
+	if least == "" || !search.next(closingBrace) {
 		search.position = start
 
 		return "", false
@@ -166,23 +172,25 @@ func (search *consumption) term() bool {
 // back has no letter of its own.
 func (search *consumption) group() bool {
 	looks := search.next("?=") || search.next("?!") || search.next("?<=") || search.next("?<!")
-
-	switch {
-	case looks:
-	case search.next("?<"):
-		search.name(">")
-	case search.next("?"):
-		// The flags of a group, such as (?i-s:a), or none.
-		search.while("ims-")
-
-		search.isUnknown = search.isUnknown || !search.next(":")
-	default:
+	if !looks {
+		search.groupHead()
 	}
 
 	consumes := search.alternatives()
 	search.isUnknown = search.isUnknown || !search.next(")")
 
 	return consumes && !looks
+}
+
+// groupHead takes the name or the flags of a group, such as (?i-s:a), if it has them.
+func (search *consumption) groupHead() {
+	if search.next("?<") {
+		search.name(">")
+	} else if search.next(questionMark) {
+		search.while("ims-")
+
+		search.isUnknown = search.isUnknown || !search.next(":")
+	}
 }
 
 // name takes a name and the letter behind it. Without the flags u and v, the start of
@@ -235,37 +243,58 @@ func (search *consumption) escape() bool {
 	letter := search.source[search.position]
 	search.position++
 
-	switch {
-	case letter == '0':
+	switch letter {
+	case '0':
 		// Digits behind it make one letter together with it.
 		return search.digits() == ""
-	case strings.ContainsRune(`dDsSwWtnvfr^$\.*+?()[]{}|/-`, letter):
-		return true
-	case letter == 'b' || letter == 'B':
+	case 'b', 'B':
 		return false
-	case letter >= '1' && letter <= '9':
+	case '1', '2', '3', '4', '5', '6', '7', '8', '9':
 		search.digits()
 
 		return false
-	case letter == 'k':
-		search.isUnknown = search.isUnknown || !search.next("<")
-		search.name(">")
-
-		return false
-	case letter == 'x':
+	case 'k':
+		return search.reference()
+	case 'x':
 		return search.hexadecimal(digitsOfByte)
-	case letter == 'u':
+	case 'u':
 		return search.unicode()
-	case (letter == 'p' || letter == 'P') && search.isUnicode:
-		search.isUnknown = search.isUnknown || !search.next("{")
-		search.name("}")
-
-		return true
+	case 'p', 'P':
+		return search.property()
 	default:
+		return search.letter(letter)
+	}
+}
+
+// letter judges an escape of one letter behind the backslash.
+func (search *consumption) letter(letter rune) bool {
+	isKnown := strings.ContainsRune(`dDsSwWtnvfr^$\.*+?()[]{}|/-`, letter)
+	search.isUnknown = search.isUnknown || !isKnown
+
+	return isKnown
+}
+
+// reference takes the name of the group that \k refers to.
+func (search *consumption) reference() bool {
+	search.isUnknown = search.isUnknown || !search.next("<")
+	search.name(">")
+
+	return false
+}
+
+// property takes the name of a property of letters, such as \p{L}, which only the flags
+// u and v know.
+func (search *consumption) property() bool {
+	if !search.isUnicode {
 		search.isUnknown = true
 
 		return false
 	}
+
+	search.isUnknown = search.isUnknown || !search.next(openingBrace)
+	search.name(closingBrace)
+
+	return true
 }
 
 // hexadecimal takes the digits of an escape. Without all of them the letter stands for
@@ -286,8 +315,8 @@ func (search *consumption) hexadecimal(length int) bool {
 func (search *consumption) unicode() bool {
 	const digitsOfUnit = 4
 
-	if search.isUnicode && search.next("{") {
-		search.name("}")
+	if search.isUnicode && search.next(openingBrace) {
+		search.name(closingBrace)
 
 		return true
 	}
@@ -295,8 +324,8 @@ func (search *consumption) unicode() bool {
 	search.hexadecimal(digitsOfUnit)
 
 	if search.isUnicode && search.next(`\u`) {
-		if search.next("{") {
-			search.name("}")
+		if search.next(openingBrace) {
+			search.name(closingBrace)
 		} else {
 			search.hexadecimal(digitsOfUnit)
 		}

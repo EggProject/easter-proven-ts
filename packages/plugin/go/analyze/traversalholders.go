@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -49,8 +50,6 @@ func (analyzer *Analyzer) neverGrows(symbol *shimast.Symbol) bool {
 // neverChanges reports whether every mention of a constant in the project only
 // reads the elements or the fields of its value.
 func (analyzer *Analyzer) neverChanges(symbol *shimast.Symbol) bool {
-	changing := slices.Concat(growingMethods(), shrinkingMethods(), sameArrayMethods())
-
 	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
 		node := withOuter(mention)
 
@@ -62,10 +61,7 @@ func (analyzer *Analyzer) neverChanges(symbol *shimast.Symbol) bool {
 		case shimast.KindSpreadElement:
 			return !isAssignmentTarget(parent.Parent)
 		case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-			name := accessedName(parent)
-
-			return parent.Expression() == node && analyzer.useOfMember(parent) == readsValue &&
-				(callOf(parent) == nil || !slices.Contains(changing, name.Text()))
+			return parent.Expression() == node && analyzer.onlyReadsMember(parent)
 		case shimast.KindCallExpression, shimast.KindNewExpression:
 			return parent.Expression() != node && analyzer.callsStandardLibrary(parent) &&
 				analyzer.newMentionSearch().useOfArgument(parent, node) == readsValue
@@ -73,6 +69,18 @@ func (analyzer *Analyzer) neverChanges(symbol *shimast.Symbol) bool {
 			return false
 		}
 	})
+}
+
+// onlyReadsMember reports whether an access of a member, with the call of it,
+// changes nothing.
+func (analyzer *Analyzer) onlyReadsMember(access *shimast.Node) bool {
+	if analyzer.useOfMember(access) != readsValue {
+		return false
+	}
+
+	return callOf(access) == nil || !slices.Contains(
+		slices.Concat(growingMethods(), shrinkingMethods(), sameArrayMethods()), accessedName(access).Text(),
+	)
 }
 
 // holdsAlone reports whether nothing but a constant of a function holds its
@@ -90,6 +98,18 @@ func (analyzer *Analyzer) holdsAlone(symbol *shimast.Symbol) bool {
 // everyUse reports whether a condition holds for every mention of a variable in
 // the project.
 func (analyzer *Analyzer) everyUse(symbol *shimast.Symbol, accepts func(mention *shimast.Node) bool) bool {
+	return !slices.ContainsFunc(analyzer.program.SourceFiles(), func(file *shimast.SourceFile) bool {
+		return analyzer.isProjectFile(file) && analyzer.canMention(file, symbol) &&
+			!analyzer.everyUseIn(file, symbol, accepts)
+	})
+}
+
+// everyUseIn is everyUse for the mentions in one file.
+func (analyzer *Analyzer) everyUseIn(
+	file *shimast.SourceFile,
+	symbol *shimast.Symbol,
+	accepts func(mention *shimast.Node) bool,
+) bool {
 	accepted := true
 
 	var visit func(node *shimast.Node) bool
@@ -106,17 +126,9 @@ func (analyzer *Analyzer) everyUse(symbol *shimast.Symbol, accepts func(mention 
 		return !accepted
 	}
 
-	for _, file := range analyzer.program.SourceFiles() {
-		if !analyzer.isProjectFile(file) || !analyzer.canMention(file, symbol) {
-			continue
-		}
+	file.AsNode().ForEachChild(visit)
 
-		if file.AsNode().ForEachChild(visit); !accepted {
-			return false
-		}
-	}
-
-	return true
+	return accepted
 }
 
 // canMention reports whether a file can name a variable: the file of its
@@ -144,33 +156,36 @@ func (search *mentionSearch) useOf(mention *shimast.Node) mentionUse {
 	node := withOuter(mention)
 	parent := node.Parent
 
+	switch {
+	case onlyReadsOperand(parent, node):
+		return readsValue
+	case parent.Kind == shimast.KindReturnStatement:
+		return returnsValue
+	case isMemberRead(parent) && parent.Expression() == node:
+		return search.analyzer.useOfMember(parent)
+	case (parent.Kind == shimast.KindCallExpression || parent.Kind == shimast.KindNewExpression) &&
+		parent.Expression() != node:
+		return search.useOfArgument(parent, node)
+	default:
+		return sharesValue
+	}
+}
+
+// onlyReadsOperand reports whether a node reads the value of the variable that
+// stands directly in it, whatever the value is.
+func onlyReadsOperand(parent, node *shimast.Node) bool {
 	switch parent.Kind {
 	case shimast.KindVariableDeclaration:
-		if parent.Name() == node {
-			return readsValue
-		}
+		return parent.Name() == node
 	case shimast.KindImportSpecifier, shimast.KindImportClause, shimast.KindExportSpecifier,
 		shimast.KindForOfStatement, shimast.KindTypeOfExpression, shimast.KindExpressionStatement,
 		shimast.KindIfStatement:
-		return readsValue
+		return true
 	case shimast.KindSpreadElement:
-		if !isAssignmentTarget(parent.Parent) {
-			return readsValue
-		}
-	case shimast.KindReturnStatement:
-		return returnsValue
-	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		if parent.Expression() == node {
-			return search.analyzer.useOfMember(parent)
-		}
-	case shimast.KindCallExpression, shimast.KindNewExpression:
-		if parent.Expression() != node {
-			return search.useOfArgument(parent, node)
-		}
+		return !isAssignmentTarget(parent.Parent)
 	default:
+		return false
 	}
-
-	return sharesValue
 }
 
 // useOfMember is what an access of a member does with the value.
@@ -180,35 +195,44 @@ func (analyzer *Analyzer) useOfMember(access *shimast.Node) mentionUse {
 	}
 
 	call := callOf(access)
+	if call == nil {
+		return readsValue
+	}
+
 	name := accessedName(access)
+	if name == nil || !analyzer.isGlobalLibrary(name) {
+		return sharesValue
+	}
+
+	isDropped := withOuter(call).Parent.Kind == shimast.KindExpressionStatement
 
 	switch {
-	case call == nil:
+	case isDropped && slices.Contains(growingMethods(), name.Text()):
+		return growsValue
+	case !isDropped && slices.Contains(methodsThatShareTheirObject(), name.Text()),
+		slices.ContainsFunc(call.Arguments(), analyzer.canKeepReceiver):
+		return sharesValue
+	default:
 		return readsValue
-	case name == nil || !analyzer.isGlobalLibrary(name):
-		return sharesValue
-	case slices.Contains(growingMethods(), name.Text()):
-		// add and set return the value itself.
-		if withOuter(call).Parent.Kind == shimast.KindExpressionStatement {
-			return growsValue
-		}
+	}
+}
 
-		return sharesValue
-	case slices.Contains([]string{sortMethod, reverseMethod, fillMethod, copyWithinMethod, valueOfMember}, name.Text()) &&
-		withOuter(call).Parent.Kind != shimast.KindExpressionStatement:
-		return sharesValue
+// methodsThatShareTheirObject are the methods whose result can be the object itself:
+// the ones that make a value larger, of which add and set return it, and the ones that
+// change the order of a list.
+func methodsThatShareTheirObject() []string {
+	return append(growingMethods(), sortMethod, reverseMethod, fillMethod, copyWithinMethod, valueOfMember)
+}
+
+// canKeepReceiver reports whether an argument of a method can be a function that gets
+// the object of the method.
+func (analyzer *Analyzer) canKeepReceiver(argument *shimast.Node) bool {
+	argument = skipOuter(argument)
+	if isFunctionExpression(argument) {
+		return getsReceiver(argument)
 	}
 
-	if slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
-		argument = skipOuter(argument)
-
-		return isFunctionExpression(argument) && getsReceiver(argument) ||
-			!isFunctionExpression(argument) && analyzer.mayBeFunction(argument)
-	}) {
-		return sharesValue
-	}
-
-	return readsValue
+	return analyzer.mayBeFunction(argument)
 }
 
 // getsReceiver reports whether a callback can read the value whose elements it
@@ -223,7 +247,7 @@ func getsReceiver(callback *shimast.Node) bool {
 // onlyReads reports whether a function neither changes nor keeps the value of its
 // parameter.
 func (search *mentionSearch) onlyReads(function *shimast.Node, position int) bool {
-	if position < 0 || position >= len(function.Parameters()) {
+	if position < settings.FirstArgument || position >= len(function.Parameters()) {
 		return false
 	}
 
@@ -251,32 +275,37 @@ func (search *mentionSearch) useOfArgument(call, argument *shimast.Node) mention
 	analyzer := search.analyzer
 	callee := skipOuter(call.Expression())
 
-	if call.Kind == shimast.KindNewExpression {
-		if analyzer.isGlobalLibrary(callee) &&
-			slices.Contains(append(typedArrayNames(), setTypeName, mapTypeName), callee.Text()) {
+	if call.Kind == shimast.KindNewExpression || analyzer.calledFunction(call, callee) == nil {
+		if analyzer.onlyReadsArguments(call, callee) {
 			return readsValue
 		}
 
 		return sharesValue
 	}
 
-	if function := analyzer.calledFunction(call, callee); function != nil {
-		switch {
-		case search.onlyReads(function, slices.Index(call.Arguments(), argument)):
-			return readsValue
-		case isPlainFunction(function):
-			return lendsValue
-		default:
-			return sharesValue
-		}
-	}
+	function := analyzer.calledFunction(call, callee)
 
-	if name := accessedName(callee); name != nil && analyzer.callsStandardLibrary(call) &&
-		slices.Contains(readingFunctions(), name.Text()) {
+	switch {
+	case search.onlyReads(function, slices.Index(call.Arguments(), argument)):
 		return readsValue
+	case isPlainFunction(function):
+		return lendsValue
+	default:
+		return sharesValue
+	}
+}
+
+// onlyReadsArguments reports whether a function or a constructor of the standard
+// library reads the elements of what it gets and keeps nothing of it.
+func (analyzer *Analyzer) onlyReadsArguments(call, callee *shimast.Node) bool {
+	if call.Kind == shimast.KindNewExpression {
+		return analyzer.isGlobalLibrary(callee) &&
+			slices.Contains(append(typedArrayNames(), setTypeName, mapTypeName), callee.Text())
 	}
 
-	return sharesValue
+	name := accessedName(callee)
+
+	return name != nil && analyzer.callsStandardLibrary(call) && slices.Contains(readingFunctions(), name.Text())
 }
 
 // isAssignedAnywhere reports whether code assigns a variable after its
@@ -289,8 +318,7 @@ func (analyzer *Analyzer) isAssignedAnywhere(symbol *shimast.Symbol) bool {
 }
 
 // presentKeys are the variables of a for...of or of a callback that hold a key
-// of the value that is read, and that nothing assigns: values is the kind of the
-// view, such as "entries".
+// of the value that is read, and that nothing assigns.
 func (analyzer *Analyzer) presentKeys(names []*shimast.Node) map[*shimast.Symbol]bool {
 	present := map[*shimast.Symbol]bool{}
 
@@ -318,53 +346,89 @@ func (analyzer *Analyzer) keysOfLoop(loop *shimast.Node) []*shimast.Node {
 	}
 
 	name := statement.Initializer.AsVariableDeclarationList().Declarations.Nodes[settings.FirstElement].Name()
-	viewed, view := analyzer.viewOf(statement.Expression)
-	kind := analyzer.checker.GetTypeAtLocation(viewed)
-	isMapOrList := analyzer.collectionOf(kind) == listCollection ||
-		analyzer.collectionOf(kind) == keyedCollection &&
-			slices.Contains([]string{mapTypeName, readonlyMapTypeName}, kind.Symbol().Name())
+	view := analyzer.elementView(statement.Expression)
+	current := analyzer.checker.GetTypeAtLocation(view.viewed)
+	kind := analyzer.collectionOf(current)
+	hasEntries := kind == listCollection || isMapType(kind, current)
+	keyMethods := []string{keysMethod}
+
+	if !hasEntries {
+		// A Set gives its elements also without a method.
+		keyMethods = append(keyMethods, "")
+	}
 
 	switch {
-	case analyzer.collectionOf(kind) == noCollection:
+	case kind == noCollection:
 		return nil
-	case name.Kind == shimast.KindIdentifier && (view == keysMethod || !isMapOrList && view == ""):
+	case name.Kind == shimast.KindIdentifier && slices.Contains(keyMethods, view.method):
 		return []*shimast.Node{name}
-	case name.Kind == shimast.KindArrayBindingPattern && isMapOrList &&
-		(view == entriesMethod) == (analyzer.collectionOf(kind) == listCollection):
-		elements := name.AsBindingPattern().Elements.Nodes
-		if len(elements) == settings.EmptyLength ||
-			elements[settings.FirstElement].Kind != shimast.KindBindingElement ||
-			elements[settings.FirstElement].AsBindingElement().DotDotDotToken != nil {
-			return nil
-		}
-
-		return []*shimast.Node{elements[settings.FirstElement].Name()}
+	case hasEntries && (view.method == entriesMethod) == (kind == listCollection):
+		return firstElementName(name)
 	default:
 		return nil
 	}
 }
 
-// viewOf is the array, the Set or the Map whose elements an expression gives,
-// and the method that does it, such as "entries", or the expression itself.
-func (analyzer *Analyzer) viewOf(expression *shimast.Node) (*shimast.Node, string) {
+// isMapType reports whether the type of a collection is that of a Map.
+func isMapType(kind collection, current *shimchecker.Type) bool {
+	return kind == keyedCollection &&
+		slices.Contains([]string{mapTypeName, readonlyMapTypeName}, current.Symbol().Name())
+}
+
+// firstElementName is the name of the first element of the pattern of an array, or
+// nothing when there is none.
+func firstElementName(pattern *shimast.Node) []*shimast.Node {
+	if pattern.Kind != shimast.KindArrayBindingPattern {
+		return nil
+	}
+
+	elements := pattern.AsBindingPattern().Elements.Nodes
+	if len(elements) == settings.EmptyLength ||
+		elements[settings.FirstElement].Kind != shimast.KindBindingElement ||
+		elements[settings.FirstElement].AsBindingElement().DotDotDotToken != nil {
+		return nil
+	}
+
+	return []*shimast.Node{elements[settings.FirstElement].Name()}
+}
+
+// elementView is an expression that gives the elements of a value.
+type elementView struct {
+	// viewed is the array, the Set or the Map whose elements it gives, or the
+	// expression itself.
+	viewed *shimast.Node
+	// method is the method that does it, such as "entries", or "".
+	method string
+}
+
+// viewOf is the array, the Set or the Map whose elements an expression gives, or the
+// expression itself, and whether it is another one.
+func (analyzer *Analyzer) viewOf(expression *shimast.Node) (*shimast.Node, bool) {
+	view := analyzer.elementView(expression)
+
+	return view.viewed, view.viewed != skipOuter(expression)
+}
+
+func (analyzer *Analyzer) elementView(expression *shimast.Node) elementView {
 	expression = skipOuter(expression)
+	itself := elementView{viewed: expression, method: ""}
+
 	if expression.Kind != shimast.KindCallExpression || len(expression.Arguments()) != settings.EmptyLength ||
 		!analyzer.callsStandardLibrary(expression) {
-		return expression, ""
+		return itself
 	}
 
 	callee := skipOuter(expression.Expression())
 	name := accessedName(callee)
 
-	if name == nil && analyzer.isIteratorAccess(callee) {
-		return callee.Expression(), ""
+	switch {
+	case name == nil && analyzer.isIteratorAccess(callee):
+		return elementView{viewed: callee.Expression(), method: ""}
+	case name != nil && slices.Contains([]string{keysMethod, valuesMethod, entriesMethod}, name.Text()):
+		return elementView{viewed: callee.Expression(), method: name.Text()}
+	default:
+		return itself
 	}
-
-	if name == nil || !slices.Contains([]string{keysMethod, valuesMethod, entriesMethod}, name.Text()) {
-		return expression, ""
-	}
-
-	return callee.Expression(), name.Text()
 }
 
 // isIteratorAccess reports whether a node is value[Symbol.iterator].

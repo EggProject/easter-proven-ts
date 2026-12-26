@@ -180,7 +180,7 @@ func (analyzer *Analyzer) executed(code *shimast.Node) executionResult {
 // endsAlone reports whether a run of a traversal alone comes to its end, where
 // nothing is known about what ran before. A state that comes back there is no
 // proof of the opposite, because the program may never reach it.
-func (analyzer *Analyzer) endsAlone(found traversal) bool {
+func (analyzer *Analyzer) endsAlone(found *traversal) bool {
 	if analyzer.searchListReplacements().changed != "" {
 		return false
 	}

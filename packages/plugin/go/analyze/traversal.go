@@ -97,58 +97,68 @@ func (analyzer *Analyzer) checkStart(file *shimast.SourceFile, node *shimast.Nod
 	})
 }
 
-func (analyzer *Analyzer) checkTraversal(file *shimast.SourceFile, found traversal) {
-	reason, state := analyzer.judgeTraversal(found)
-	if reason == "" {
+func (analyzer *Analyzer) checkTraversal(file *shimast.SourceFile, found *traversal) {
+	open := analyzer.judgeTraversal(found)
+	if open.reason == "" {
 		return
 	}
 
-	suggestion := suggestionFor(reason)
-	if state != "" {
+	reason := open.reason
+	if open.state != "" {
 		reason = sameStateAgain
 	}
 
 	analyzer.reportRepetition(file, found.node, &diagnostic.RepetitionReport{
 		Location: analyzer.location(file, found.node), Function: enclosingName(found.node), Repetition: found.what,
-		State: state, MustWait: false, Reason: reason, Suggestion: suggestion,
+		State: open.state, MustWait: false, Reason: reason, Suggestion: suggestionFor(open.reason),
 	})
 }
 
 // sameStateAgain is the reason for a repetition that never ends.
-const sameStateAgain = "the code comes back to a state that it had before, so the same steps follow again without an end"
+const sameStateAgain = "the code comes back to a state that it had before, so the same steps follow again " +
+	"without an end"
 
-// judgeTraversal is why a traversal may not come to its end, or "" when it is
-// proven to. The state is the one that comes back when it never ends. Where the
-// search finds a reason the code is run: a run with known values can follow what
-// the search cannot, such as the value of a variable in a round.
-func (analyzer *Analyzer) judgeTraversal(found traversal) (reason, state string) {
-	reason = analyzer.endOfTraversal(found)
+// openTraversal is what is known about a traversal that may not come to its end.
+type openTraversal struct {
+	// reason is why it may not, or "" when its end is proven.
+	reason string
+	// state is the one that comes back when it never ends, or "".
+	state string
+}
+
+// judgeTraversal decides whether a traversal comes to its end. Where the search
+// finds a reason the code is run: a run with known values can follow what the search
+// cannot, such as the value of a variable in a round.
+func (analyzer *Analyzer) judgeTraversal(found *traversal) openTraversal {
+	ended := openTraversal{reason: "", state: ""}
+
+	reason := analyzer.endOfTraversal(found)
 	if reason == "" {
-		return "", ""
+		return ended
 	}
 
-	if state = analyzer.endlessStateAt(found.node); state != "" {
-		return reason, state
+	if state := analyzer.endlessStateAt(found.node); state != "" {
+		return openTraversal{reason: reason, state: state}
 	}
 
 	if analyzer.executed(codeAround(found.node)).ends || analyzer.endsAlone(found) {
-		return "", ""
+		return ended
 	}
 
-	return reason, ""
+	return openTraversal{reason: reason, state: ""}
 }
 
 // checkClosing reports a traversal that leaves a generator before its end, when
 // the finally block that runs then never ends.
 func (analyzer *Analyzer) checkClosing(file *shimast.SourceFile, node *shimast.Node) {
-	place, iterable := node, node
+	var place, iterable *shimast.Node
 
 	switch {
 	case node.Kind == shimast.KindForOfStatement && leavesFirstRound(node):
 		place, iterable = node.Expression(), node.Expression()
 	case node.Kind == shimast.KindArrayBindingPattern && len(patternTraversal(file, node)) == settings.EmptyLength &&
 		node.Parent.Initializer() != nil:
-		iterable = node.Parent.Initializer()
+		place, iterable = node, node.Parent.Initializer()
 	default:
 		return
 	}
@@ -198,7 +208,7 @@ func enclosingName(node *shimast.Node) string {
 
 // endOfTraversal is why a traversal may not come to its end, or "" when it is
 // proven to.
-func (analyzer *Analyzer) endOfTraversal(found traversal) string {
+func (analyzer *Analyzer) endOfTraversal(found *traversal) string {
 	search := &traversalSearch{
 		analyzer: analyzer, whole: found.whole, code: found.code, others: found.waits || runsOthers(found.code),
 		generators: map[*shimast.Node]bool{}, present: analyzer.presentKeys(found.keys),
@@ -214,34 +224,25 @@ func (analyzer *Analyzer) endOfTraversal(found traversal) string {
 	return search.endOf(found.iterable)
 }
 
-// traversalEnds reports whether the traversal of a for...of statement, or of a
-// call of forEach, comes to its end, and otherwise why that is not proven. The
-// value of the iterable does not say it: it does not know who else holds it.
-func (prover *prover) traversalEnds(statement *shimast.Node, _ value) (bool, string) {
+// reasonOfTraversal is why the traversal of a for...of statement, or of a call of
+// forEach, may not come to its end, or "" when it is proven to.
+func (prover *prover) reasonOfTraversal(statement *shimast.Node) string {
 	for _, found := range prover.analyzer.traversalsOf(prover.file, statement) {
-		if reason, _ := prover.analyzer.judgeTraversal(found); reason != "" {
-			return false, reason
+		if open := prover.analyzer.judgeTraversal(found); open.reason != "" {
+			return open.reason
 		}
 	}
 
-	return true, ""
+	return ""
 }
 
 // traversalsOf are the places where a node itself reads an iterable to its end.
-func (analyzer *Analyzer) traversalsOf(file *shimast.SourceFile, node *shimast.Node) []traversal {
+func (analyzer *Analyzer) traversalsOf(file *shimast.SourceFile, node *shimast.Node) []*traversal {
 	switch node.Kind {
 	case shimast.KindForOfStatement:
-		if analyzer.waitsForInput(node) || leavesFirstRound(node) || analyzer.yieldsInEveryRound(node) {
-			return nil
-		}
-
-		return []traversal{analyzer.loopTraversal(file, node)}
+		return analyzer.loopTraversals(file, node)
 	case shimast.KindSpreadElement:
-		if isAssignmentTarget(node.Parent) {
-			return nil
-		}
-
-		return []traversal{traversalOf(node, node.Expression(), "the spread of "+nodeText(file, node.Expression()))}
+		return spreadTraversal(file, node)
 	case shimast.KindArrayBindingPattern:
 		return patternTraversal(file, node)
 	case shimast.KindArrayLiteralExpression:
@@ -255,18 +256,40 @@ func (analyzer *Analyzer) traversalsOf(file *shimast.SourceFile, node *shimast.N
 	}
 }
 
+// loopTraversals is the traversal of a for...of statement that can read more than
+// one element without an end.
+func (analyzer *Analyzer) loopTraversals(file *shimast.SourceFile, statement *shimast.Node) []*traversal {
+	if analyzer.waitsForInput(statement) || leavesFirstRound(statement) || analyzer.yieldsInEveryRound(statement) {
+		return nil
+	}
+
+	return []*traversal{analyzer.loopTraversal(file, statement)}
+}
+
+// spreadTraversal is the traversal of a spread that is read, and not the rest
+// element of a pattern.
+func spreadTraversal(file *shimast.SourceFile, spread *shimast.Node) []*traversal {
+	if isAssignmentTarget(spread.Parent) {
+		return nil
+	}
+
+	iterable := spread.Expression()
+
+	return []*traversal{traversalOf(spread, iterable, "the spread of "+nodeText(file, iterable))}
+}
+
 // traversalOf is a traversal without code between two elements.
-func traversalOf(node, iterable *shimast.Node, what string) traversal {
-	return traversal{
+func traversalOf(node, iterable *shimast.Node, what string) *traversal {
+	return &traversal{
 		node: node, iterable: iterable, whole: iterable, what: what, code: nil, keys: nil, values: nil, waits: false,
 	}
 }
 
 // loopTraversal is the traversal of a for...of statement.
-func (analyzer *Analyzer) loopTraversal(file *shimast.SourceFile, statement *shimast.Node) traversal {
+func (analyzer *Analyzer) loopTraversal(file *shimast.SourceFile, statement *shimast.Node) *traversal {
 	loop := statement.AsForInOrOfStatement()
 
-	return traversal{
+	return &traversal{
 		node: loop.Expression, iterable: loop.Expression, whole: statement,
 		what: "the for...of over " + nodeText(file, loop.Expression),
 		code: []*shimast.Node{loop.Initializer, loop.Statement}, keys: analyzer.keysOfLoop(statement), values: nil,
@@ -296,13 +319,13 @@ func leavesFirstRound(loop *shimast.Node) bool {
 
 // patternTraversal is the traversal of a pattern with a rest element, such as
 // const [first, ...others] = values.
-func patternTraversal(file *shimast.SourceFile, pattern *shimast.Node) []traversal {
+func patternTraversal(file *shimast.SourceFile, pattern *shimast.Node) []*traversal {
 	elements := pattern.AsBindingPattern().Elements.Nodes
 	if len(elements) == settings.EmptyLength {
 		return nil
 	}
 
-	last := elements[len(elements)-1]
+	last := elements[len(elements)-singleMember]
 	if last.Kind != shimast.KindBindingElement || last.AsBindingElement().DotDotDotToken == nil {
 		return nil
 	}
@@ -312,17 +335,17 @@ func patternTraversal(file *shimast.SourceFile, pattern *shimast.Node) []travers
 		iterable = parent.Initializer()
 	}
 
-	return []traversal{traversalOf(last, iterable, "the pattern "+nodeText(file, pattern))}
+	return []*traversal{traversalOf(last, iterable, "the pattern "+nodeText(file, pattern))}
 }
 
 // targetTraversal is patternTraversal for the pattern of an assignment.
-func targetTraversal(file *shimast.SourceFile, literal *shimast.Node) []traversal {
+func targetTraversal(file *shimast.SourceFile, literal *shimast.Node) []*traversal {
 	elements := literal.AsArrayLiteralExpression().Elements.Nodes
 	if len(elements) == settings.EmptyLength || !isAssignmentTarget(literal) {
 		return nil
 	}
 
-	last := elements[len(elements)-1]
+	last := elements[len(elements)-singleMember]
 	if last.Kind != shimast.KindSpreadElement {
 		return nil
 	}
@@ -332,7 +355,7 @@ func targetTraversal(file *shimast.SourceFile, literal *shimast.Node) []traversa
 		iterable = parent.AsBinaryExpression().Right
 	}
 
-	return []traversal{traversalOf(last, iterable, "the pattern "+nodeText(file, literal))}
+	return []*traversal{traversalOf(last, iterable, "the pattern "+nodeText(file, literal))}
 }
 
 // isAssignmentTarget reports whether an array or an object literal is the

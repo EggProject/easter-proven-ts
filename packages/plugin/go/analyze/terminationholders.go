@@ -80,9 +80,9 @@ func (analyzer *Analyzer) makesList(call *shimast.Node) bool {
 		sliceMethod,
 		concatMethod,
 		toSortedMethod,
-		"toReversed",
-		"toSpliced",
-		"with",
+		toReversedMethod,
+		toSplicedMethod,
+		withMethod,
 		fromMethod,
 		"of",
 		keysMethod,
@@ -126,12 +126,7 @@ func (analyzer *Analyzer) collectUses(file *shimast.SourceFile) map[*shimast.Sym
 
 	visit = func(node *shimast.Node) bool {
 		if node.Kind == shimast.KindIdentifier && !isNameOfDeclaration(node) {
-			symbol := analyzer.checker.GetSymbolAtLocation(node)
-			if node.Parent.Kind == shimast.KindShorthandPropertyAssignment {
-				symbol = analyzer.checker.GetShorthandAssignmentValueSymbol(node.Parent)
-			}
-
-			if symbol != nil {
+			if symbol := analyzer.namedSymbol(node); symbol != nil {
 				uses[symbol] = append(uses[symbol], node)
 			}
 		}
@@ -196,28 +191,14 @@ func (analyzer *Analyzer) keepsHolder(use, declaration *shimast.Node) bool {
 
 	use = withOuter(use)
 
-	switch parent := use.Parent; parent.Kind {
-	case shimast.KindReturnStatement, shimast.KindSpreadElement:
-		return true
-	case shimast.KindForOfStatement:
-		return parent.Expression() == use
-	case shimast.KindElementAccessExpression:
-		return parent.Expression() == use && callOf(parent) == nil
-	case shimast.KindPropertyAccessExpression:
-		call := callOf(parent)
-
-		return call == nil || call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&
-			!analyzer.givesReceiver(call, parent.Name().Text())
-	default:
-		return false
-	}
+	return use.Parent.Kind == shimast.KindReturnStatement || analyzer.keepsList(use)
 }
 
 // givesReceiver reports whether a method of a list returns the list, or gives it
 // to a callback, where something can take it.
 func (analyzer *Analyzer) givesReceiver(call *shimast.Node, method string) bool {
 	returnsIt := slices.Contains([]string{
-		sortMethod, reverseMethod, fillMethod, copyWithinMethod, addMethod, "set", valueOfMember,
+		sortMethod, reverseMethod, fillMethod, copyWithinMethod, addMethod, setMethod, valueOfMember,
 	}, method) && withOuter(call).Parent.Kind != shimast.KindExpressionStatement
 
 	return returnsIt || slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
@@ -248,23 +229,30 @@ func (analyzer *Analyzer) runsWith(use, declaration *shimast.Node) bool {
 	home := functionAround(declaration)
 
 	for function := functionAround(use); function != home; function = functionAround(function) {
-		if function == nil || !isFunctionExpression(function) || !isPlainFunction(function) {
-			return false
-		}
-
-		call := withOuter(function).Parent
-		if call.Kind != shimast.KindCallExpression || !analyzer.callsStandardLibrary(call) {
-			return false
-		}
-
-		callee := skipOuter(call.Expression())
-		if accessedName(callee) == nil ||
-			!analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(callee.Expression())) {
+		if function == nil || !analyzer.runsAtOnce(function) {
 			return false
 		}
 	}
 
 	return true
+}
+
+// runsAtOnce reports whether a function is written in a call of a method of a list,
+// which calls it before it returns.
+func (analyzer *Analyzer) runsAtOnce(function *shimast.Node) bool {
+	if !isFunctionExpression(function) || !isPlainFunction(function) {
+		return false
+	}
+
+	call := withOuter(function).Parent
+	if call.Kind != shimast.KindCallExpression || !analyzer.callsStandardLibrary(call) {
+		return false
+	}
+
+	callee := skipOuter(call.Expression())
+
+	return accessedName(callee) != nil &&
+		analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(callee.Expression()))
 }
 
 // functionAround is the function a node stands in, or nil for the code outside
