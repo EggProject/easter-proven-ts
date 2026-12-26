@@ -143,14 +143,16 @@ func (analyzer *Analyzer) trustOfElements(elements []*shimast.Node) typeTrust {
 }
 
 // trustOfOperator is the trust in the operands that can be the result. The left
-// one of ??, || and && is that only when it is present, or when its type shows
-// that it is absent.
+// one of ?? and || is that only when it is present. The left one of && is that
+// when it is absent, too.
 func (analyzer *Analyzer) trustOfOperator(expression *shimast.BinaryExpression) typeTrust {
 	right := analyzer.trustOf(expression.Right)
 
 	switch expression.OperatorToken.Kind {
 	case shimast.KindCommaToken, shimast.KindEqualsToken:
 		return right
+	case shimast.KindAmpersandAmpersandToken, shimast.KindAmpersandAmpersandEqualsToken:
+		return analyzer.trustOf(expression.Left).or(right)
 	default:
 		left := analyzer.trustOf(expression.Left)
 

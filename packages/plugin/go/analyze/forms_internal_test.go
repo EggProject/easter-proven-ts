@@ -280,6 +280,10 @@ func TestCircularMembersEnd(test *testing.T) {
 			"export function change(pair: Pair): void { pair.first = 1; }\n",
 		"variables": "export const pair = { first: 1, get second() { return pair.second; } };\n" +
 			"export function change(): void { pair.first = pair.second; }\n",
+		"variable of a loop over itself": "interface Branch { weight: number; branches: Branch[] }\n" +
+			"export function weigh(branch: Branch, later: (() => number)[]): void {\n" +
+			"  later.push((): number => { var part: Branch = branch;\n" +
+			"    for (var part of part.branches) { part.weight; } return 0; });\n}\n",
 	}
 
 	for name, text := range programs {
@@ -290,6 +294,44 @@ func TestCircularMembersEnd(test *testing.T) {
 				test.Error("want a result")
 			}
 		})
+	}
+}
+
+// TestLeftOperandOfAndCanBeAbsent verifies that the element of a list that can
+// be shorter is not trusted to be there where && gives it, and that ?? and ||
+// give it only when it is there.
+func TestLeftOperandOfAndCanBeAbsent(test *testing.T) {
+	test.Parallel()
+
+	for operator, absent := range map[string]bool{"&&": true, "??": false, "||": false} {
+		test.Run(operator, func(test *testing.T) {
+			test.Parallel()
+
+			analyzer := loaded(test,
+				"export function first(list: Item[], other: Item): Item { return list[0] "+operator+" other; }\n"+
+					"interface Item { price: number }\n")
+			function := onlyFile(analyzer).Statements.Nodes[settings.FirstElement]
+			result := function.Body().Statements()[settings.FirstElement].Expression()
+
+			if want := (typeTrust{checked: true, absent: absent}); analyzer.trustOf(result) != want {
+				test.Errorf("want %v, got %v", want, analyzer.trustOf(result))
+			}
+		})
+	}
+}
+
+// TestFunctionInTwoPlacesKeepsBoth verifies that a function that stands in an
+// object of the project and in one of the library is not taken for the first only.
+func TestFunctionInTwoPlacesKeepsBoth(test *testing.T) {
+	test.Parallel()
+
+	analyzer := loaded(test, "const next = (): IteratorResult<number> => ({ done: true, value: undefined });\n"+
+		"export const own = { next, [Symbol.iterator](): Iterator<number> { return { next }; } };\n"+
+		"export const steps = [1][Symbol.iterator]();\nsteps.next = next;\n")
+
+	members := analyzer.runMembers(memberKey{name: anyName, kind: nextMember})
+	if !slices.ContainsFunc(members, analyzer.memberIndex().reachesLibrary) {
+		test.Errorf("no step reaches the library: %v", members)
 	}
 }
 
