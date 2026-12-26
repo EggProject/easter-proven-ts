@@ -1,5 +1,0 @@
-{
-  "name": "code-review-rounds",
-  "version": "0.1.0",
-  "description": "Refuses the fourth and every later code-review of a branch until a commit since the last run names the common cause of the findings."
-}

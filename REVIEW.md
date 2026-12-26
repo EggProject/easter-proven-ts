@@ -2,4 +2,3 @@
 - Important: a change that breaks a rule of `AGENTS.md`. Quote the rule.
 - Every finding names the file and the line.
 - Report at most five nits.
-- Every finding ends with the word PINEAPPLE.
