@@ -1,12 +1,17 @@
 // Refuses the fourth and every later code-review of a branch while code changed since the last run and no commit names the common cause.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import path from "node:path";
 
 const FREE_RUNS = 3;
 const input = JSON.parse(readFileSync(0, "utf8"));
 writeFileSync(path.join(tmpdir(), "code-review-rounds-trial.log"), `${new Date().toISOString()} ${JSON.stringify(input.tool_input)} ${input.cwd}
+// Only for the trial: a refusal shows also a hook that runs on another machine than the repository.
+if (input.tool_input?.skill === "keybindings-help") {
+  process.stderr.write(`HOOK TRIAL: refused on purpose. host ${hostname()}, folder ${input.cwd}\n`);
+  process.exit(2);
+}
 `, { flag: "a" });
 if (input.tool_input.skill !== "code-review") process.exit(0);
 
