@@ -104,3 +104,47 @@ want: N.kept is returned
 interface Fixed { readonly price: PositiveOrZeroNumber }
 namespace N { export const kept: Fixed = { price: 1 }; }
 export function f(): Good { return N.kept; }
+
+=== a replaced exec under a constant pattern
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+const pattern = /a/u;
+RegExp.prototype.exec = function (): RegExpExecArray | null { held.n = -1; return null; };
+export function f(text: string): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } text.replace(pattern, "b"); return held.n; }
+
+=== a replaced symbol of a regular expression that a text is made into
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+RegExp.prototype[Symbol.match] = function (): RegExpMatchArray | null { held.n = -1; return null; };
+export function f(text: string): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } text.match("a"); return held.n; }
+
+=== a replaced getter of the flags
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+const pattern = /a/u;
+Object.defineProperty(RegExp.prototype, "flags", { get(): string { held.n = -1; return "u"; } });
+export function f(text: string): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } text.replace(pattern, "b"); return held.n; }
+
+=== a replaced toString that toLocaleString runs
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+String.prototype.toString = function (): string { held.n = -1; return ""; };
+export function f(text: string): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } text.toLocaleString(); return held.n; }
+
+=== a replaced exec in a search that the prover models
+want: return value of f
+interface I { n: number }
+const held: I = { n: 5 };
+RegExp.prototype.exec = function (): RegExpExecArray | null { held.n = -1; return null; };
+export function f(text: string): PositiveOrZeroNumber { if (held.n !== 5) { return 0; } text.search(/a/u); return held.n; }
+
+=== an exec of a class of the project, and a constant pattern
+interface I { n: number }
+const pattern = /a/u;
+class Runner { runs: number = 0; exec(): void { this.runs = 1; } }
+export function k(): void { new Runner().exec(); }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.replace(pattern, "b"); return m === "" ? 1 : i.n; }

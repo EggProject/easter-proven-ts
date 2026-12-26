@@ -41,7 +41,8 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 
 // ranReplaced starts a new epoch after a call of a function of the library that
 // the prover models when code of the project can run in it: the conversion of an
-// argument, or a function in the place of the one of the library.
+// argument, a function in the place of the one of the library, or one that a method
+// of a text reaches.
 func (prover *prover) ranReplaced(node, callee *shimast.Node, arguments ...*shimast.Node) {
 	if !prover.analyzer.ownership || !isMemberAccess(callee) {
 		return
@@ -50,7 +51,8 @@ func (prover *prover) ranReplaced(node, callee *shimast.Node, arguments ...*shim
 	name, known := prover.analyzer.accessedName(callee)
 	disturbed := prover.analyzer.disturbedByMethod(callee, name)
 
-	if !known || !disturbed.changesNothing() || prover.analyzer.conversionRuns(arguments...) {
+	if !known || !disturbed.changesNothing() || prover.analyzer.conversionRuns(arguments...) ||
+		prover.analyzer.textMethodRuns(callee, arguments) {
 		// The arguments are converted when all of them are evaluated.
 		prover.obligateBorrowedBefore(node, nil)
 		prover.nextEpoch()

@@ -157,16 +157,41 @@ func (analyzer *Analyzer) callsTextMethod(node, callee *shimast.Node) bool {
 	}
 
 	name, known := analyzer.accessedName(callee)
-	if _, isScalar := analyzer.sortOfType(callee.Expression()); !known || !isScalar {
+	if !known || !analyzer.isOfText(callee) {
 		return false
 	}
 
 	disturbed := analyzer.disturbedByMethod(callee, name)
 
 	return disturbed.changesNothing() && !analyzer.conversionRuns(callee.Expression()) &&
+		!analyzer.textMethodRuns(callee, node.Arguments()) &&
 		all(node.Arguments(), func(argument *shimast.Node) bool {
 			return analyzer.regularExpression(argument) != nil || !analyzer.conversionRuns(argument)
 		})
+}
+
+// isOfText reports whether a member is one of a text or a number.
+func (analyzer *Analyzer) isOfText(callee *shimast.Node) bool {
+	_, isScalar := analyzer.sortOfType(callee.Expression())
+
+	return isScalar
+}
+
+// textMethodRuns reports whether a method of a text or a number can run a function
+// of the project that changes something and stands under another name than the
+// method: exec, the flags and the symbols by which replace, match, matchAll,
+// search and split reach a regular expression, which match also makes from a
+// text, and toString, which toLocaleString runs (ECMAScript, RegExpExec, GetMethod,
+// Object.prototype.toLocaleString).
+func (analyzer *Analyzer) textMethodRuns(callee *shimast.Node, arguments []*shimast.Node) bool {
+	if !analyzer.isOfText(callee) {
+		return false
+	}
+
+	converted := analyzer.disturbedByMethod(callee, convertMethod)
+	values := slices.Concat([]*shimast.Node{callee.Expression()}, arguments)
+
+	return !converted.changesNothing() || analyzer.libraryRuns(values, matchMember, speciesMember)
 }
 
 // arePlainArguments reports whether every argument is a number, a text,
