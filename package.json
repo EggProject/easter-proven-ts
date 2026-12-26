@@ -177,7 +177,7 @@
     "@types/react": "19.3.4",
     "effect": "4.2.2",
     "eslint": "10.17.0",
-    "eslint-plugin-jsdoc": "65.9.3",
+    "eslint-plugin-jsdoc": "65.10.3",
     "eslint-plugin-unicorn": "81.0.2",
     "lefthook": "2.3.3",
     "oxfmt": "0.84.0",
