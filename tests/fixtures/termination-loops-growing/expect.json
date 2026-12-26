@@ -1,0 +1,151 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over list in growingArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": ["end of the for loop in growingIndex", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 21,
+        "contains": [
+          "end of the for loop in growingInBody",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 32,
+        "contains": ["end of the for loop in growingFlag", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 41,
+        "contains": [
+          "end of the while loop in queueRefilled",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 56,
+        "contains": ["end of the while loop in cyclicList", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 70,
+        "contains": [
+          "end of the while loop in getterChain",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 78,
+        "contains": [
+          "end of the while loop in pushOfNothing",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 86,
+        "contains": [
+          "end of the while loop in pushOfEmptySpread",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 94,
+        "contains": ["end of the while loop in popOfEmpty", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 106,
+        "contains": [
+          "end of the for loop in growingBehindCall",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 116,
+        "contains": ["Contract not proven for return value of Box.size"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 126,
+        "contains": [
+          "end of the for loop in growingBehindGetter",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 134,
+        "contains": [
+          "end of the for loop in growingByElement",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 143,
+        "contains": [
+          "end of the for loop in growingByAlias",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 151,
+        "contains": [
+          "end of the for loop in growingByReplacement",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 159,
+        "contains": [
+          "end of the while loop in takesOnlySometimes",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 170,
+        "contains": [
+          "end of the while loop in handsWorkBack",
+          "runForever of @easter-proven-ts/types"
+        ]
+      }
+    ]
+  }
+}
