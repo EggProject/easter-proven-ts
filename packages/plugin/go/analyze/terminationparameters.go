@@ -8,17 +8,24 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// areTwoLists reports whether two parameters of a function never hold the same
-// list: every call shows it by itself (showsTwoLists), and all calls stand in the
-// program. Nothing checks at the entry of a function that two lists differ, so one
-// that other programs can call stays open.
+// areTwoLists reports whether no call in the program gives two parameters of a
+// function the same list: every one shows it by itself (showsTwoLists). A call of
+// another program can give one list twice. The emitted code then stops the loop with
+// an error, because it checks the size of what the loop reads (sizeGuards).
 func (analyzer *Analyzer) areTwoLists(first, second *shimast.Symbol) bool {
 	function := functionOfParameter(first)
 
 	return function != nil && first != second && function == functionOfParameter(second) &&
-		!analyzer.isAssignedIn(second, function) && analyzer.everyCall(first, func(call *shimast.Node) bool {
+		!analyzer.isAssignedIn(first, function) && !analyzer.isAssignedIn(second, function) &&
+		!mentionsArguments(function) && analyzer.isOnlyCalled(function, func(call *shimast.Node) bool {
 		return analyzer.showsTwoLists(argumentFor(call, first), argumentFor(call, second))
 	})
+}
+
+// areTwoParameters is areTwoLists for the values that two expressions start with.
+func (analyzer *Analyzer) areTwoParameters(one, other holderRoot) bool {
+	return one.origin == parameterOrigin && other.origin == parameterOrigin && !one.isPath && !other.isPath &&
+		analyzer.areTwoLists(one.symbol, other.symbol)
 }
 
 // getsOwnLists reports whether every call gives a parameter a list that the call
@@ -148,17 +155,36 @@ func functionOfParameter(symbol *shimast.Symbol) *shimast.Node {
 // the arguments.
 func (analyzer *Analyzer) runsOnlyByName(function *shimast.Node, shows func(call *shimast.Node) bool) bool {
 	declaration := declarationOfFunction(function)
-	if declaration == nil || isVisibleOutside(declaration) {
+
+	return declaration != nil && !isVisibleOutside(declaration) && analyzer.isOnlyCalled(function, shows)
+}
+
+// isOnlyCalled is runsOnlyByName for the calls in the program: another program can
+// call the function too.
+func (analyzer *Analyzer) isOnlyCalled(function *shimast.Node, shows func(call *shimast.Node) bool) bool {
+	declaration := declarationOfFunction(function)
+	if declaration == nil || declaration.ModifierFlags()&shimast.ModifierFlagsDefault != noFlags {
 		return false
 	}
 
 	name := declaration.Name()
 
 	return analyzer.everyNode(func(node *shimast.Node) bool {
-		return node == name || !isNamed(node, nameText(name)) || isCalledName(node, shows) ||
+		return node == name || !isNamed(node, nameText(name)) || isCalledName(node, shows) || keepsName(node) ||
 			declaration.Kind == shimast.KindMethodDeclaration && declaresName(node) ||
 			declaration.Kind != shimast.KindMethodDeclaration && !analyzer.canStandFor(node, declaration)
 	})
+}
+
+// keepsName reports whether a name stands in an import or an export that gives the
+// function no second name.
+func keepsName(name *shimast.Node) bool {
+	switch specifier := name.Parent; specifier.Kind {
+	case shimast.KindImportSpecifier, shimast.KindExportSpecifier:
+		return specifier.PropertyName() == nil
+	default:
+		return false
+	}
 }
 
 // isVisibleOutside reports whether another program can call a function by its name:

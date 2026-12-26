@@ -38,6 +38,14 @@ type fileEdits struct {
 	// checksResolved is set when a function returns a Promise whose resolved
 	// value is checked, which needs the checkResolved helper.
 	checksResolved bool
+	// checksSizes, checksSteps, checksCallbacks and checksLimits are set for the checks
+	// that keep a loop from being endless, each of which needs helpers of its own.
+	checksSizes     bool
+	checksSteps     bool
+	checksCallbacks bool
+	checksLimits    bool
+	// states is the number of variables that these checks declare.
+	states int
 }
 
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
@@ -50,8 +58,13 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		names:   map[*shape]string{},
 		edits:   nil,
 
-		checksArrays:   false,
-		checksResolved: false,
+		checksArrays:    false,
+		checksResolved:  false,
+		checksSizes:     false,
+		checksSteps:     false,
+		checksCallbacks: false,
+		checksLimits:    false,
+		states:          settings.EmptyLength,
 	}
 }
 
@@ -352,17 +365,16 @@ func (edits *fileEdits) render() string {
 
 	var helpers strings.Builder
 	if len(names) > settings.EmptyLength {
-		helpers.WriteString(newline)
 		helpers.WriteString(edits.sharedHelpersSource())
 
 		for _, helperName := range names {
 			helpers.WriteString(edits.shapeHelperSource(helperName, edits.helpers[helperName]))
 		}
-
-		helpers.WriteString(newline)
 	}
 
-	if edits.checksArrays {
+	helpers.WriteString(edits.guardHelpersSource())
+
+	if edits.checksArrays || edits.checksSizes || edits.checksSteps || edits.checksCallbacks {
 		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
 	}
 
@@ -385,7 +397,10 @@ func (edits *fileEdits) render() string {
 	}
 
 	rendered.WriteString(text[written:])
-	rendered.WriteString(helpers.String())
+
+	if helpers.Len() > settings.EmptyLength {
+		rendered.WriteString(newline + helpers.String() + newline)
+	}
 
 	return rendered.String()
 }

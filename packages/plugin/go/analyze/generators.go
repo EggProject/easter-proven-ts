@@ -208,7 +208,13 @@ func (prover *prover) endsByMeasure(loop *shimast.Node) bool {
 		return false
 	}
 
-	return prover.movesList(loop) || prover.hasMeasure(prover.loops[len(prover.loops)-1], loop)
+	if !prover.movesList(loop) && !prover.hasMeasure(prover.loops[len(prover.loops)-1], loop) {
+		return false
+	}
+
+	prover.analyzer.noteLimits(loop)
+
+	return true
 }
 
 // endsForEveryReader reports whether a for...of statement of a generator comes to
@@ -231,45 +237,55 @@ func (analyzer *Analyzer) endsForEveryReader(loop, function *shimast.Node) bool 
 		return true
 	}
 
-	return analyzer.everyReaderEnds(function, map[*shimast.Node]bool{})
+	return analyzer.everyReaderEnds(function, &readerSearch{visited: map[*shimast.Node]bool{}, allowsOthers: false})
+}
+
+// readerSearch looks at the readers of a generator, and at those of the generators
+// that read it.
+type readerSearch struct {
+	visited map[*shimast.Node]bool
+	// allowsOthers leaves out the readers of an exported generator that stand outside
+	// of the project.
+	allowsOthers bool
 }
 
 // everyReaderEnds reports whether every reader of a generator is known and is
 // proven to come to its end, with the code that it runs between two elements. A
 // generator that is exported can have a reader outside of the project.
-func (analyzer *Analyzer) everyReaderEnds(function *shimast.Node, visited map[*shimast.Node]bool) bool {
-	if visited[function] {
+func (analyzer *Analyzer) everyReaderEnds(function *shimast.Node, search *readerSearch) bool {
+	if search.visited[function] {
 		return true
 	}
 
-	visited[function] = true
+	search.visited[function] = true
 
 	symbol := function.Symbol()
 	if symbol == nil || function.Name() == nil || function.Kind != shimast.KindFunctionDeclaration ||
-		function.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
+		!search.allowsOthers && function.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
 		return false
 	}
 
 	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		if mention.Parent == function {
+		if mention.Parent == function || search.allowsOthers &&
+			keepsName(mention) {
 			return true
 		}
 
 		call := withOuter(mention).Parent
 
 		return call != nil && call.Kind == shimast.KindCallExpression && call.Expression() == withOuter(mention) &&
-			analyzer.readerEnds(call, visited)
+			analyzer.readerEnds(call, search)
 	})
 }
 
 // readerEnds reports whether the code that reads the generator of a call comes to
 // its end. A generator that reads it has readers of its own.
-func (analyzer *Analyzer) readerEnds(call *shimast.Node, visited map[*shimast.Node]bool) bool {
+func (analyzer *Analyzer) readerEnds(call *shimast.Node, search *readerSearch) bool {
 	place := withOuter(call).Parent
 	file := sourceFileOf(call)
 
 	if around := enclosingFunction(call); around != nil && makesGenerator(around) &&
-		!analyzer.everyReaderEnds(around, visited) {
+		!analyzer.everyReaderEnds(around, search) {
 		return false
 	}
 

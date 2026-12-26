@@ -228,15 +228,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/narrow-types.ts",
-        "line": 40,
-        "contains": [
-          "End not proven for the for...of over from in countIn",
-          "counter.count at src/narrow-types.ts:41 can add an element to from during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/narrow-types.ts",
         "line": 50,
@@ -281,15 +272,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/same-values.ts",
-        "line": 15,
-        "contains": [
-          "End not proven for the call from.forEach(...) in copyByForEach",
-          "to.add(value + 1) at src/same-values.ts:16 can add an element to from during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP402",
         "file": "src/same-values.ts",
         "line": 16,
@@ -304,15 +286,6 @@
         "contains": [
           "End not proven for the for...of over from.all in copyFields",
           "to.all.add(value + 1) at src/same-values.ts:60 can add an element to from.all during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-values.ts",
-        "line": 77,
-        "contains": [
-          "End not proven for the for...of over read(from) in copyFromGenerator",
-          "the generator read may never end: to.add(value + 1) at src/same-values.ts:78 can add an element to from during the traversal, and every added element is read too"
         ]
       },
       {

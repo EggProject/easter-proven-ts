@@ -87,7 +87,7 @@ So **the upper bound of a length is no hypothesis of the check when the repetiti
 
 `push` without an argument or with a spread can add nothing, and `pop` of an empty list takes nothing away, so neither counts as such a round. When code that the plugin does not see can change the list, the change is not known. An `await` and a `yield` are such places: other code runs there, and it can hold the same list, also when the parameter is `readonly`. The search for what can grow counts every kind of syntax that it does not know as such code, and every call of a function that a value holds: the type of a `push` that is bound to a list does not say that it changes this list.
 
-**Two names can mean one list.** A loop that reads `from` and fills `to` never ends when both are the same list, and no type says that they differ. A function that another program can call therefore stays `CP200` with such a loop. In a function that only the program itself calls, every call has to show that the two are different: the call makes one of them, as in `copy(values, [])`, or one of them is a new list that a single variable of the caller holds.
+**Two names can mean one list.** A loop that reads `from` and fills `to` never ends when both are the same list, and no type says that they differ. Every call in the program has to show that the two are different: the call makes one of them, as in `copy(values, [])`, or one of them is a new list that a single variable of the caller holds. A call that does not show it, or a function that is given away as a value, makes the loop `CP200`. A call of another program is not known. The emitted code stops the loop then, as [the section about it](#code-that-the-program-does-not-show) says.
 
 **A list that the same call has made is another one than a parameter,** because the function got the parameter before its code began. A variable holds such a list when its declaration and every assignment give it a new one: `[]`, `new Map()`, `{ ... }` or a copy. The same holds for `groups.get(key)`, where `groups` is a constant with `new Map()` of the same call and every use of it reads it or is the statement `groups.set(key, value)` with a value that the call has made. So the usual grouping is proven:
 
@@ -180,11 +180,45 @@ flowchart TD
 
 - **A list and a text** end when nothing can make them longer during the traversal: the iterator of an array reads the length again in each step. `forEach`, `map` and `filter` of an array read it once, at the start.
 - **A `Set` and a `Map`** count what is added, not their size. An element that is deleted and added again is visited again, so `all.delete(item); all.add(item);` never ends although the size stays 1.
-- **Unknown code counts as an addition.** A call of a function that a parameter, a field or a variable holds, a call or a write on an object from outside, and a function of the library that runs code of the project can each add an element. While such code runs in the traversal, the traversal is `CP200`, unless a single variable of the function holds the list or the loop reads a copy that it makes itself, such as `[...values]`.
+- **Unknown code counts as an addition.** A call of a function that a parameter, a field or a variable holds, a call on an object from outside, and a function of the library that runs code of the project can each add an element. While such code runs in the traversal, the traversal is `CP200`, unless a single variable of the function holds the list or the loop reads a copy that it makes itself, such as `[...values]`.
 - **A generator** may be endless. Then two things are proven: each step ends (no endless path between two `yield`s, and none in a `finally`, which runs when the reader leaves), and the reader leaves. A reader that leaves on every path needs only the first. A reader that goes to the end needs a generator that ends.
 - **A generator that starts itself again**, `function* from(start: number) { yield start; yield* from(start + 1); }`, is no endless recursion, because the next call runs only when the reader wants another element. It is endless like a loop with a `yield`, so the same two questions are asked. The first is answered when every call that leads back to the generator is a `yield*` of a generator of the project, with a statement in front of it, in a block around it, that cannot go on without a `yield`. Proof assistants accept a stream by the same rule, the guarded call. `if (go) { yield 1; } yield* from(1);` gives nothing on one path, so it is `CP200`, and so is a call that is no `yield*`, such as `[...from(1)]` inside of `from`: it would read a whole generator in one step.
 - `filter` of an endless generator does not keep the first of the two: one step can search for ever.
 - An iterator that is written by hand is code like any other: its `next` and `return` are proven to end. That it says at some time that it is done is proven only by the run that the next section describes. The run follows an iterator in an object literal; one that an object of a class gives, with a `next` of its own, is `CP200`.
+
+### Code that the program does not show
+
+`counter.count = value` can run a setter, `item.price` a getter, and a text or a number whose type is not true (`loud as unknown as string`) a `toString` or a `valueOf`. When the program has no such code, another program can still pass an object with it, and this code can add to the list that the loop reads. No check at the entry of the function helps: an accessor can come later, and a `Proxy` can answer each question as it likes.
+
+So the plugin divides the work. **What the code of the program can do is proven. What only other code can do is counted while the loop runs.** The emitted code stops the loop with a `ContractViolation`:
+
+```mermaid
+flowchart TD
+  A["A loop or a traversal reads a list, a Set or a Map"] --> B{"Can code that the program shows add to it?"}
+  B -->|"yes, or it is not known"| C(["CP200"])
+  B -->|no| D{"Can other code reach the value, and does the loop run anything but comparisons by identity, assignments and jumps?"}
+  D -->|no| E(["Proven, without a check"])
+  D -->|yes| F{"Is there a place for a check?"}
+  F -->|no| C
+  F -->|yes| G(["Proven, and the emitted code counts"])
+```
+
+| Form                                                                                                 | What the emitted code checks                                            |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `for...of`                                                                                           | there are at most as many rounds as the value had elements at the start |
+| `yield*`, `Array.from`, `Iterator.from`, `Object.groupBy`, `Map.groupBy`, the methods of an iterator | the same for the steps of the iterator                                  |
+| `forEach` of a `Set` and a `Map`                                                                     | the same for the calls of the callback                                  |
+| a length in the condition of a loop, such as `index < from.length`                                   | it is never larger than at the read before                              |
+| a number in a field in such a condition, such as `index < limits.maximum`                            | it does not move away from the value that it is compared with           |
+| a length that the round reads elsewhere                                                              | it stays the same                                                       |
+
+**Why this is enough.** The rounds are a number that falls by one and that no other code can reach, so the loop ends whatever this code does. That also covers an element that is deleted and added again, which the size of a `Set` does not show. A limit that may only move towards the index leaves the proof about the index as it is. The idea is the one of [termination as a contract](https://arxiv.org/abs/1808.02101), where a program checks while it runs that something falls; [ArrayList of Java](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html) and [the enumerators of .NET](https://learn.microsoft.com/en-us/dotnet/api/system.collections.ienumerator.movenext) stop a loop over a changed list too. The checks of the types at the entry count in the same way, because they read fields as well.
+
+**One value that is read twice is two answers.** An accessor or a `Proxy` can say `true` in the condition of a loop and `false` behind it. So a condition about a field, an element or a length that a round reads at two places counts for nothing in the proof of the end, unless both reads have the same text and share one check. That an element is there does not follow from the index and the length either, because other code can take it away. A limit without a check, such as `index < size(from)` or `index < limits[0]`, has no largest value for this proof.
+
+**What stays `CP200`:** an iterator that is made before the loop, `for await`, a `forEach` whose arguments contain an `await` or a `yield`, and a generator with a reader that the plugin cannot follow. A reader that stops and goes on later may add elements in between, and a check would stop a correct program.
+
+**What is not covered:** a recursion whose getter or setter comes from another program, `for...in` over an object to which such code adds fields, and other code that does not end by itself.
 
 ### A run of the code itself
 

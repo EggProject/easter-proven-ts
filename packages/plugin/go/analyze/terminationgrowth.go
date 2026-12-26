@@ -55,6 +55,12 @@ type growth struct {
 	replaced bool
 	// unknown says that code runs that the search does not know.
 	unknown bool
+	// foreign says that code can run in the loop that the program does not show, such
+	// as a setter of an object that another program gives.
+	foreign bool
+	// limits are the values that the emitted code checks in every round, because the
+	// loop ends only when this code does not move them.
+	limits map[*shimast.Node]limitGuard
 }
 
 // The methods of a list that take an element away.
@@ -87,6 +93,8 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 		elements:     false,
 		replaced:     false,
 		unknown:      false,
+		foreign:      !analyzer.runsNoOtherCode(loop),
+		limits:       map[*shimast.Node]limitGuard{},
 	}
 
 	if loop.Kind == shimast.KindCallExpression {
@@ -286,10 +294,9 @@ func (analyzer *Analyzer) isKnownValue(expression *shimast.Node) bool {
 // inMember searches the getters and setters that reading or writing a field can
 // run. An interface does not say whether the object has one, so every one of the
 // program with this name counts. The code of a package is not known, and neither is
-// what a field of the platform does when it is written.
-//
-// This is an assumption and no proof: an object that another program gives can have a
-// setter that makes a list longer, and then the loop never ends without a message.
+// what a field of the platform does when it is written. An object of another program
+// can have an accessor that makes a list longer: the emitted code checks the limits of
+// the loop for that (checksLimit).
 func (found *growth) inMember(access *shimast.Node) {
 	analyzer := found.analyzer
 	object, name := access.Expression(), access.Name()
@@ -1089,7 +1096,7 @@ func (found *growth) isAssigned(symbol *shimast.Symbol) bool {
 		}
 
 		return isInside(use, found.loop) || found.runs(use) ||
-			found.unknown && functionAround(use) != functionAround(found.loop)
+			(found.unknown || found.foreign) && functionAround(use) != functionAround(found.loop)
 	})
 }
 
@@ -1123,10 +1130,11 @@ func (found *growth) keepsUnnamed() bool {
 
 // enlargesOnlyOthers reports whether every list that the loop enlarges is another
 // one than that of a variable: it was made by the declaration of its own variable,
-// behind the list of a parameter or beside another new list, every call shows that
-// another parameter holds it, or only a hidden field of this does. Code can reach a
-// field that is only private in TypeScript, so then every call has to show where the
-// list of the parameter comes from.
+// behind the list of a parameter or beside another new list, every call in the program
+// shows that another parameter holds it, or only a hidden field of this does. Code can
+// reach a field that is only private in TypeScript, so then every call has to show where
+// the list of the parameter comes from. A call of another program can give one list
+// twice, which the check of checksLimit stops.
 func (found *growth) enlargesOnlyOthers(symbol *shimast.Symbol) bool {
 	if found.unknown || slices.ContainsFunc(found.unnamed, func(list *shimast.Node) bool {
 		return !found.isMadeAfter(list, symbol)

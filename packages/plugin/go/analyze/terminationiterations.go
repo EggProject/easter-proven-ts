@@ -107,7 +107,7 @@ func (prover *prover) recordPatterns(list *shimast.Node) {
 		if pattern.Kind == shimast.KindBindingElement && pattern.Name() != nil {
 			if symbol := prover.symbolOf(pattern.Name()); symbol != nil {
 				prover.reads = append(prover.reads, readValue{
-					node: nil, read: prover.state[symbol], constants: noVariables,
+					node: nil, read: prover.state[symbol], constants: noVariables, index: nil,
 				})
 			}
 		}
@@ -131,6 +131,9 @@ type readValue struct {
 	node      *shimast.Node
 	read      value
 	constants int
+	// index are the constants of a variable that says which element is read. No code
+	// that the program does not show can change the variable, only the element.
+	index map[string]bool
 }
 
 // recordingReads is the evaluators of the expressions that read a list, an object
@@ -149,11 +152,13 @@ func (prover *prover) recordingReads(
 		}
 
 		evaluators[kind] = func(node *shimast.Node) value {
-			constants := len(prover.declarations)
+			constants, index := len(prover.declarations), prover.indexConstants(node)
 			result := evaluate(node)
 
 			if node.Kind != shimast.KindIdentifier || prover.volatile[node.Text()] {
-				prover.reads = append(prover.reads, readValue{node: node, read: result, constants: constants})
+				prover.reads = append(prover.reads, readValue{
+					node: node, read: result, constants: constants, index: index,
+				})
 			}
 
 			return result
@@ -161,6 +166,29 @@ func (prover *prover) recordingReads(
 	}
 
 	return evaluators
+}
+
+// indexConstants are the constants of the variable of the function that an element
+// access has as its index.
+func (prover *prover) indexConstants(node *shimast.Node) map[string]bool {
+	if node.Kind != shimast.KindElementAccessExpression {
+		return nil
+	}
+
+	index := skipOuter(node.AsElementAccessExpression().ArgumentExpression)
+	if index.Kind != shimast.KindIdentifier || prover.volatile[index.Text()] {
+		return nil
+	}
+
+	current, found := prover.state[prover.symbolOf(index)]
+	if !found || !current.isScalar() {
+		return nil
+	}
+
+	constants := map[string]bool{}
+	addConstants(constants, current.term)
+
+	return constants
 }
 
 // constantsOf are the constants of a value that is a number, a text or a boolean.

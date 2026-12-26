@@ -78,17 +78,22 @@ type holderRoot struct {
 // "" when it does not.
 func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	analyzer := search.analyzer
+	read := held
 	held, isPath := search.lentValue(held)
 
-	if len(search.code) == settings.EmptyLength && !search.others || !isPath && analyzer.makesCollection(held) {
+	if len(search.code) == settings.EmptyLength && !search.others {
 		return ""
+	}
+
+	if !isPath && analyzer.makesCollection(held) {
+		return search.guardGrowth(read, false)
 	}
 
 	root := analyzer.rootOf(held)
 	root.isPath = root.isPath || isPath
 	if root.symbol != nil && !root.isPath && root.origin != parameterOrigin && root.origin != unknownOrigin &&
 		analyzer.neverGrows(root.symbol) {
-		return ""
+		return search.guardGrowth(read, false)
 	}
 
 	name := nodeText(sourceFileOf(held), held)
@@ -117,7 +122,7 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	}
 
 	if found == nil {
-		return ""
+		return search.guardGrowth(read, growth.isAlone)
 	}
 
 	return nodeText(sourceFileOf(found), found) + " at " + analyzer.location(sourceFileOf(found), found) +
@@ -470,11 +475,8 @@ func (growth *growthSearch) inTarget(target *shimast.Node) {
 // inWrite judges a write to a field of an object that no literal of the function
 // makes. inMember searches the setters of the program. What a field of the platform or
 // of a package does when it is written is not known, and neither is it for a name that
-// is calculated.
-//
-// This is an assumption and no proof: an object that another program gives can have a
-// setter that adds an element to the value that is read, and then the traversal never
-// ends without a message. Only a check at the entry or a proof closes it.
+// is calculated. The setter of an object of another program, which can add an element
+// too, is stopped by the check of guardGrowth.
 func (growth *growthSearch) inWrite(target *shimast.Node) {
 	root := growth.rootBehind(target.Expression())
 	if root.symbol != nil && root.origin == newOrigin && !root.isPath {
@@ -775,8 +777,10 @@ func (analyzer *Analyzer) isOnlyInField(expression, other *shimast.Node) bool {
 
 // areApart reports whether what two expressions start with never leads to the same
 // value: one of them is held by its variable alone, both are made by code of their
-// own, or one was made before the other. Two values from outside of the function,
-// such as two parameters, can always be the same.
+// own, or one was made before the other. Two parameters are apart when every call in
+// the program shows it; a call of another program that gives one value twice is stopped
+// by the check of guardGrowth. Code that a value has can name the parameter of an earlier
+// call, whose value can be the one that this call reads.
 func (growth *growthSearch) areApart(one, other holderRoot) bool {
 	if one.symbol == other.symbol {
 		return false
@@ -787,7 +791,8 @@ func (growth *growthSearch) areApart(one, other holderRoot) bool {
 	}
 
 	return growth.isHeldOnce(one) || growth.isHeldOnce(other) || isMade(one) && isMade(other) ||
-		growth.isOlder(one, other) || growth.isOlder(other, one)
+		growth.isOlder(one, other) || growth.isOlder(other, one) ||
+		!(growth.isHidden && (one.isCaptured || other.isCaptured)) && growth.analyzer.areTwoParameters(one, other)
 }
 
 // isOlder reports whether the value of a parameter was made before the one of a

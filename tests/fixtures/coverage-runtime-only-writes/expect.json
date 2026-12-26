@@ -12,6 +12,23 @@
       "expression": "module.withHole()",
       "throws": "ContractViolation",
       "message": "violated at withHole return value[1] (src/array-hole.ts:6): got undefined"
+    },
+    {
+      "module": "size-changed-from-outside.js",
+      "expression": "(() => { const all = [1]; module.count(all, { get count() { return 0; }, set count(value) { all.push(value); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/size-changed-from-outside.ts:3) was stopped"
+    },
+    {
+      "module": "size-changed-from-outside.js",
+      "expression": "(() => { const all = [1]; module.copy(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/size-changed-from-outside.ts:10) was stopped"
+    },
+    {
+      "module": "size-changed-from-outside.js",
+      "expression": "(() => { const target = []; module.copy([1, 2], target); return target.join(); })()",
+      "returns": "1,2"
     }
   ]
 }
