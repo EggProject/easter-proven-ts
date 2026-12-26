@@ -106,6 +106,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/require-itself.js",
+        "line": 2,
+        "contains": ["End not proven for require("]
+      },
+      {
+        "code": "CP200",
         "file": "src/second-class-species.ts",
         "line": 5,
         "contains": ["End not proven for the recursion new Stack -> new Stack."]
