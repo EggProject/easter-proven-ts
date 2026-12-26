@@ -148,7 +148,9 @@
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for argument items[0] of prices.push in ofAnArrayPattern"],
+        "contains": [
+          "Contract not proven for argument items[0] of prices.push in ofAnArrayPattern"
+        ],
         "file": "src/array-after-a-test-for-undefined.ts",
         "line": 24
       },
@@ -336,7 +338,9 @@
       },
       {
         "code": "CP100",
-        "contains": ["Contract violated: argument items[0] of this.prices.splice in Basket.spliced"],
+        "contains": [
+          "Contract violated: argument items[0] of this.prices.splice in Basket.spliced"
+        ],
         "file": "src/array-in-class-field.ts",
         "line": 19
       },

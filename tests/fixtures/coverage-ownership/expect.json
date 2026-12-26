@@ -183,22 +183,10 @@
       {
         "code": "CP100",
         "file": "src/stored-parts.ts",
-        "line": 27,
+        "line": 22,
         "contains": [
-          "Contract violated: return value of keptAllWrong can break PositiveOrZeroNumber"
+          "Contract violated: return value of keptAllWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
         ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/stored-parts.ts",
-        "line": 37,
-        "contains": ["own is used after it was moved into lowered at src/stored-parts.ts:33"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/stored-parts.ts",
-        "line": 37,
-        "contains": ["Contract not proven for return value of keptWrong."]
       },
       {
         "code": "CP200",

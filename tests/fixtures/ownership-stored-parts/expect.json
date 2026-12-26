@@ -15,6 +15,20 @@
         "contains": ["item is used after it was moved into saved at src/default-in-callee.ts:11"]
       },
       {
+        "code": "CP401",
+        "file": "src/default-of-a-pattern.ts",
+        "line": 20,
+        "contains": [
+          "own is used after it was moved into lowered at src/default-of-a-pattern.ts:16."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-of-a-pattern.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of keptWrong."]
+      },
+      {
         "code": "CP100",
         "file": "src/default-of-binding.ts",
         "line": 2,
