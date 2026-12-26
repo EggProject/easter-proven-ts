@@ -131,7 +131,8 @@ func TestDeclarationsOfAReferencedProject(test *testing.T) {
 		},
 		// Nothing ties the declarations to the source, not even a right one.
 		"the declarations without the source": {
-			options: withoutRedirect, source: rightSource, want: []string{notProvenImport(importedShop)},
+			options: withoutRedirect, source: rightSource,
+			want: []string{notProvenImport(importedShop), notProvenEnd(callOfLowest)},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {

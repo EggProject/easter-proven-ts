@@ -371,7 +371,9 @@ func TestRunForeverAddsNothingToItsCaller(test *testing.T) {
 		links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
 	})
 
-	expectMessages(test, messages)
+	// The function next has no body, so nothing shows that its call ends or that its Promise settles.
+	expectMessages(test, messages, "Not proven that (anonymous function) goes on after this await",
+		notProvenEnd("next()"))
 
 	if len(result.Rewritten) != settings.EmptyLength {
 		test.Errorf("the plugin changed the file: %v", result.Rewritten)

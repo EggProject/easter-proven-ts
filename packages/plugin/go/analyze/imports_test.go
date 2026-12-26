@@ -3,6 +3,7 @@ package analyze_test
 import (
 	"maps"
 	"path"
+	"slices"
 	"testing"
 )
 
@@ -397,7 +398,8 @@ const (
 	ownByPath           = "./own"
 	createElement       = "export function createElement(): string { return \"\"; }\n"
 	spreadObject        = "const more: { id: string } = { id: \"a\" };\n"
-	elementWithKey      = spreadObject + "export const view: string = <p {...more} key=\"b\" />;\n"
+	keyAfterSpread      = "<p {...more} key=\"b\" />"
+	elementWithKey      = spreadObject + "export const view: string = " + keyAfterSpread + ";\n"
 )
 
 // createElementMessages analyses a project whose page calls the runtime of JSX
@@ -420,6 +422,10 @@ func createElementMessages(
 
 	return analyzeProject(test, project)
 }
+
+// notProvenEnd is the message for an element or a call that runs code which the prover
+// does not read, so that nothing shows its end.
+func notProvenEnd(code string) string { return "End not proven for " + code }
 
 // notProvenElement is the message for createElement of a module.
 func notProvenElement(source string) string {
@@ -469,7 +475,7 @@ func TestCreateElementOfTheProject(test *testing.T) {
 			expectMessages(test, createElementMessages(test, temporaryProject{
 				files: map[string]string{ownSource + one.module: one.text},
 				links: nil, options: one.options, roots: one.roots, exclude: nil,
-			}, ownSource, ownByPath, elementWithKey), one.want...)
+			}, ownSource, ownByPath, elementWithKey), append(slices.Clone(one.want), notProvenEnd(keyAfterSpread))...)
 		})
 	}
 }
@@ -513,7 +519,7 @@ func TestCreateElementOfAPackage(test *testing.T) {
 			expectMessages(test, createElementMessages(test, temporaryProject{
 				files: map[string]string{one.folder + one.module: createElement},
 				links: one.links, options: nil, roots: nil, exclude: one.exclude,
-			}, one.folder, one.source, elementWithKey), one.want...)
+			}, one.folder, one.source, elementWithKey), append(slices.Clone(one.want), notProvenEnd(keyAfterSpread))...)
 		})
 	}
 }
@@ -542,7 +548,8 @@ func TestElementsWithAKeyAfterASpread(test *testing.T) {
 			expectMessages(test, createElementMessages(test, temporaryProject{
 				files: map[string]string{ownSource + indexInJavaScript: patch},
 				links: nil, options: nil, roots: nil, exclude: nil,
-			}, ownSource, ownByPath, spreadObject+"export const view: string = "+one.element+";\n"), one.want...)
+			}, ownSource, ownByPath, spreadObject+"export const view: string = "+one.element+";\n"),
+				append(slices.Clone(one.want), notProvenEnd(one.element))...)
 		})
 	}
 }
