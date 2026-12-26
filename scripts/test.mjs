@@ -9,11 +9,11 @@ import {
   TURBOREPO_CONFIGURATION_PATH,
   TURBOREPO_PATH,
 } from "./settings.mjs";
+import { glob, readFile } from "node:fs/promises";
 import { runCapturedBytes, runInherited } from "./child-process.mjs";
 import { comparisonOf } from "./comparison.mjs";
 import os from "node:os";
 import { parseArgs as parseArguments } from "node:util";
-import { readFile } from "node:fs/promises";
 import { tasksWithoutSolver } from "./missing-solver.mjs";
 import { writeCacheKey } from "./cache-key.mjs";
 import { writeGoWork } from "./go-environment.mjs";
@@ -25,6 +25,7 @@ const NO_TESTS = new Set(["build", "format", "lint-go", "lint-typescript"]);
 const ALONE = new Set(["lint-go", "lint-typescript", "renaming", "solver"]);
 const ONE_AT_A_TIME = 1;
 const ROOT_USER = 0;
+const zsh = await Array.fromAsync(glob("/bin/zsh"));
 
 /**
  * The tasks of turbo.json.
@@ -49,6 +50,8 @@ const optionsOfTurborepo = (base) => {
     environment: {
       ...NO_TELEMETRY,
       ...process.env,
+      // The test of the skill clean asks this program for its builtins, where it is there.
+      HAS_ZSH: String(zsh.length !== EMPTY_LENGTH),
       // Two tasks of turbo.json name it: root reads every file, so a test of an unreadable one skips itself.
       RUNS_AS_ROOT: String(process.getuid?.() === ROOT_USER),
       TURBO_SCM_BASE: base,

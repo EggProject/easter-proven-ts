@@ -1,5 +1,5 @@
 // This test compares the documents of docs/coverage-elements with the installed programs. They name a probe, or the reason for none, for every kind of node the installed TypeScript parses and for every built-in function and value of the installed Node.js. The test fails when one of them is missing in them, when its probe does not contain it, and when a kind without a probe stands in a probe after all. For a member it compares only the name in the code of the probe, not the type of the object the member is read from: `slice` of a text also counts as `slice` of an array, so whoever writes a row checks the object. tests/coverage.test.mjs compares the status of each probe with its result.
-import { EMPTY_LENGTH, REPOSITORY_ROOT } from "#scripts/settings.mjs";
+import { EMPTY_LENGTH, PROJECT_NAME, REPOSITORY_ROOT } from "#scripts/settings.mjs";
 import {
   SyntaxKind,
   getChildren,
@@ -9,9 +9,10 @@ import {
   isStringLiteral,
 } from "typescript/ast";
 import { allProbes, cellsOf, compareText } from "./coverage-probes.mjs";
-import { readFile, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { API } from "typescript/sync";
 import assert from "node:assert/strict";
+import os from "node:os";
 import path from "node:path";
 import { runInNewContext } from "node:vm";
 import { test } from "node:test";
@@ -274,4 +275,18 @@ await test("every probe docs/coverage-elements links exists", () => {
     linkedProbes(elementsDocument).filter((probe) => !probes.has(probe)),
     [],
   );
+});
+
+await test("a folder that only holds the log of a removed fixture has no probes", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-`));
+  try {
+    const source = path.join(directory, "coverage-kept", "src");
+    await mkdir(path.join(directory, "coverage-removed", ".turbo"), { recursive: true });
+    await mkdir(source, { recursive: true });
+    await writeFile(path.join(directory, "coverage-kept", "expect.json"), "{}");
+    await writeFile(path.join(source, "probe.ts"), "");
+    assert.deepEqual(await allProbes(directory), [path.join(source, "probe.ts")]);
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
 });

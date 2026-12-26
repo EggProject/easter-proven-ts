@@ -17,8 +17,8 @@ import { spawn } from "node:child_process";
 import { test } from "node:test";
 
 /**
- * How a task runs: the file that strace sees the command open, the inputs that turbo.json states, the exit status of the command, the hash that Turborepo computes after the run, and whether the run is traced.
- * @typedef {{ readonly opened?: string, readonly inputs?: readonly string[], readonly exit?: number, readonly hashAfterwards?: string, readonly isTraced?: boolean, readonly missing?: readonly string[] }} Situation
+ * How a task runs: the file that strace sees the command open, the inputs that turbo.json states, the exit status of the command, the hash that Turborepo computes after the run, whether the run is traced, and the npm packages that are installed.
+ * @typedef {{ readonly opened?: string, readonly inputs?: readonly string[], readonly exit?: number, readonly hashAfterwards?: string, readonly isTraced?: boolean, readonly missing?: readonly string[], readonly installed?: Readonly<Record<string, object>> }} Situation
  */
 
 const TASK = "check:one";
@@ -27,6 +27,7 @@ const SUCCEEDING = {
   exit: SUCCESS,
   hashAfterwards: HASH,
   inputs: ["one.txt"],
+  installed: {},
   isTraced: true,
   missing: [],
   opened: "one.txt",
@@ -89,7 +90,8 @@ const writeFakes = async (directory, { hashAfterwards, inputs, opened }) => {
  * @param {Required<Situation>} situation - How the task runs.
  * @returns {Promise<void>} When they are written.
  */
-const writeRepository = async (directory, { inputs, isTraced, missing }) => {
+const writeRepository = async (directory, { inputs, installed, isTraced, missing }) => {
+  await mkdir(path.join(directory, "node_modules"));
   await cp(SCRIPTS_PATH, path.join(directory, "scripts"), {
     filter: (file) => !file.includes("node_modules"),
     recursive: true,
@@ -97,8 +99,9 @@ const writeRepository = async (directory, { inputs, isTraced, missing }) => {
   const files = {
     ".gitignore": "node_modules/\n",
     "command.mjs": COMMAND,
+    "node_modules/.package-lock.json": JSON.stringify({ packages: installed }),
     "one.txt": "",
-    "package-lock.json": JSON.stringify({ packages: {} }),
+    "package-lock.json": JSON.stringify({ packages: { "": {} } }),
     "turbo-cache-key.json": JSON.stringify({ missing, traced: isTraced }),
     "turbo.json": JSON.stringify({ globalDependencies: [], tasks: { [`//#${TASK}`]: { inputs } } }),
     "two.txt": "",
@@ -164,6 +167,12 @@ await test("a failed task keeps its own message", async () => {
   const { output, status } = await runTask({ exit: COMMAND_FAILED, opened: "two.txt" });
   assert.equal(status, COMMAND_FAILED, output);
   assert.doesNotMatch(output, /✖/u);
+});
+
+await test("a task fails with other npm packages than those of the lock file", async () => {
+  const { output, status } = await runTask({ installed: { "node_modules/old": {} } });
+  assert.notEqual(status, SUCCESS);
+  assert.match(output, /run npm ci/u);
 });
 
 await test("an interrupted task fails and leaves no trace in the temporary folder", async () => {

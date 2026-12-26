@@ -31,7 +31,7 @@ Turborepo makes a hash of the content of every file that a task states, of its c
 - **The npm packages of the root.** Turborepo counts them in the hash of every task, but with `--affected` it selects only the tasks of the root for a new version ([how it detects that](https://github.com/vercel/turborepo/blob/main/crates/turborepo-task-filter/src/task_change_detector.rs)). [scripts/comparison.mjs](../scripts/comparison.mjs) therefore leaves nothing out when an entry of a downloaded package in `package-lock.json` differs.
 - **What runs the tasks:** the files in `globalDependencies` of `turbo.json`, among them the workflow `ci.yml` and what prepares its jobs.
 - **The settings of the root:** Turborepo itself looks at the packages, the commands and the workspaces in `package.json`. For a change of another field, for example `imports`, `npm test` leaves nothing out either.
-- **The computer:** `npm test` writes the system, its version, the processor, the version of Node.js, whether strace works and which programs are missing, without which a test skips itself, into `turbo-cache-key.json`, which Git ignores. A result from macOS therefore never stands for one from Linux, and one without a trace never for one with it. Two tests of a file that cannot be read skip themselves for root, who reads everything, so their two tasks also state `RUNS_AS_ROOT`, which `npm test` sets.
+- **The computer:** `npm test` writes the system, its version, the processor, the version of Node.js, whether strace works and which programs are missing, without which a test skips itself, into `turbo-cache-key.json`, which Git ignores. A result from macOS therefore never stands for one from Linux, and one without a trace never for one with it. Two tests of a file that cannot be read skip themselves for root, who reads everything, so their two tasks also state `RUNS_AS_ROOT`, which `npm test` sets, and the test of the skill `clean` states `HAS_ZSH`, because it asks that shell for its commands where it is there.
 
 A change of a Go test also runs what uses the plugin: ttsc names a built plugin after every file in its folder, the tests too, and would build a stored one again when one of them differs. It names it after the C compiler as well, which can differ between two computers, so the tasks run without one (`NO_C_COMPILER` in [scripts/settings.mjs](../scripts/settings.mjs)).
 
@@ -81,7 +81,7 @@ npm test -- format       # these run only by their name: build, format, lint-go,
 - **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test` once before it, because it writes `turbo-cache-key.json`.
 - **One run at a time in a checkout.** Two would build the plugin into the same folder.
 - **Without a network** a z3 package that is not in place cannot be downloaded. `npm test` then prints a notice with the chosen tasks that need it, leaves them out as whole tasks, the Go tests of `analyze`, `smt` and `solvers` among them, and runs the others. In the CI it fails. Every other failure of its build fails the run everywhere.
-- **After a change of `package-lock.json`** run `npm ci`. With other installed packages `npm test` stops, because it would store what the old packages gave as the result of the new ones.
+- **After a change of `package-lock.json`** run `npm ci`. With other installed packages `npm test` and every task stop, because a run would store what the old packages gave as the result of the new ones.
 
 ## An example
 

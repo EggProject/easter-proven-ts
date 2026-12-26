@@ -115,8 +115,10 @@ class NetworkError extends Error {
  * @throws {NetworkError} When there is none.
  */
 const download = async (address) => {
+  // A wrong address is a defect, so it is read outside of the try.
+  const place = new URL(address);
   try {
-    const response = await fetch(address);
+    const response = await fetch(place);
     return { bytes: Buffer.from(await response.arrayBuffer()), status: response.status };
   } catch (error) {
     throw new NetworkError(`build-solver-packages: no answer from ${address}`, { cause: error });

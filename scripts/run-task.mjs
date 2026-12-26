@@ -7,10 +7,12 @@ import {
   EMPTY_LENGTH,
   NO_C_COMPILER,
   PROJECT_NAME,
+  REPOSITORY_ROOT,
 } from "./settings.mjs";
 import { bundledGo, writeGoWork } from "./go-environment.mjs";
 import { ROOT_PACKAGE } from "./statement.mjs";
 import { readFile } from "node:fs/promises";
+import { requireInstalled } from "./current-packages.mjs";
 import { runInherited } from "./child-process.mjs";
 import { runTraced } from "./trace.mjs";
 
@@ -38,6 +40,8 @@ const computer = async () => {
   if ((process.env.TURBO_HASH ?? "") === "") {
     return { missing: [], traced: false };
   }
+  // Turborepo can be started without scripts/test.mjs, which looks at them too.
+  await requireInstalled(REPOSITORY_ROOT);
   return /** @type {{ missing: string[], traced: boolean }} */ (
     JSON.parse(await readFile(CACHE_KEY_PATH, "utf8"))
   );

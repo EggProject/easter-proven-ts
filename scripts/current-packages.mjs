@@ -52,4 +52,16 @@ const areInstalled = async (directory) => {
   return locked.size > installed.size && isThere && isSame;
 };
 
-export { areInstalled };
+/**
+ * Requires that the installed npm packages are those of the lock file, because a result would be stored under it.
+ * @param {string} directory - The folder of the repository.
+ * @returns {Promise<void>} When they are.
+ * @throws {Error} When they are not.
+ */
+const requireInstalled = async (directory) => {
+  if (!(await areInstalled(directory))) {
+    throw new Error("the installed npm packages are not those of package-lock.json: run npm ci");
+  }
+};
+
+export { areInstalled, requireInstalled };

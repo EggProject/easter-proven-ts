@@ -1,11 +1,11 @@
 // Writes turbo-cache-key.json, which turbo.json names as a file that every task reads: what a result depends on and no file of a task states. scripts/test.mjs writes it before Turborepo starts.
 import { CACHE_KEY_PATH, REPOSITORY_ROOT, SKIPPED_WITHOUT, SUCCESS } from "./settings.mjs";
 import { readFile, writeFile } from "node:fs/promises";
-import { areInstalled } from "./current-packages.mjs";
 import { canTrace } from "./system-calls.mjs";
 import os from "node:os";
 import path from "node:path";
 import { pinnedGolangciLint } from "./golangci-lint.mjs";
+import { requireInstalled } from "./current-packages.mjs";
 import { runCaptured } from "./child-process.mjs";
 
 // The name and the version of a Linux distribution. The number of a smaller release is left out: GitHub and we get those at different times.
@@ -85,23 +85,12 @@ const missingPrograms = async () => {
 };
 
 /**
- * Requires that the installed npm packages are those of the lock file.
- * @returns {Promise<void>} When they are.
- * @throws {Error} When they are not.
- */
-const requireCurrentPackages = async () => {
-  if (!(await areInstalled(REPOSITORY_ROOT))) {
-    throw new Error("the installed npm packages are not those of package-lock.json: run npm ci");
-  }
-};
-
-/**
  * Writes the file.
  * @returns {Promise<void>} When it is written.
  * @throws {Error} When the npm packages are not those of the lock file, because their result would be stored under it, and when continuous integration cannot trace: its results have to be traced.
  */
 const writeCacheKey = async () => {
-  await requireCurrentPackages();
+  await requireInstalled(REPOSITORY_ROOT);
   const isTraced = await canTrace();
   const { CI = "", GITHUB_ACTIONS = "" } = process.env;
   if (!isTraced && CI + GITHUB_ACTIONS !== "") {
