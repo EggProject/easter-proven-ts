@@ -702,14 +702,23 @@ func (found *growth) keepsUnnamed() bool {
 
 // enlargesOnlyOthers reports whether every list that the loop enlarges is another
 // one than that of a variable: it was made by the declaration of its own variable,
-// behind the list of a parameter or beside another new list, it is that of another
-// parameter, or only a field of this holds it.
+// behind the list of a parameter or beside another new list, every call shows that
+// another parameter holds it, or only a field of this does. Code can reach a field
+// that is only private in TypeScript through a type of its own, so then every call
+// has to show where the list of the parameter comes from.
 func (found *growth) enlargesOnlyOthers(symbol *shimast.Symbol) bool {
 	if found.unknown {
 		return false
 	}
 
 	isNew := found.analyzer.isNewValue(symbol)
+
+	for field := range found.fields {
+		if !isNew && field.ValueDeclaration().Name().Kind != shimast.KindPrivateIdentifier &&
+			!found.analyzer.getsOwnLists(symbol) {
+			return false
+		}
+	}
 
 	for other := range found.enlarged {
 		if !found.isOlderThan(symbol, other) && (!isNew || !found.analyzer.isNewValue(other)) &&

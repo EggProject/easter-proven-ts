@@ -26,6 +26,10 @@ func (prover *prover) movesList(loop *shimast.Node) bool {
 			return prover.emptiesList(loop, list)
 		}
 
+		if variable := prover.askedVariable(part); variable != nil {
+			return prover.takesElements(loop, variable)
+		}
+
 		smaller, limit, _ := lessThan(part)
 		if smaller == nil {
 			return false
@@ -75,6 +79,81 @@ func (analyzer *Analyzer) askedElement(condition *shimast.Node) *shimast.Symbol 
 	}
 
 	return nil
+}
+
+// askedVariable is the variable that a condition asks for a value other than
+// undefined, also where it assigns the variable, or nil.
+func (prover *prover) askedVariable(condition *shimast.Node) *shimast.Symbol {
+	condition = skipOuter(condition)
+	if condition.Kind != shimast.KindBinaryExpression {
+		return prover.analyzer.variableOf(condition)
+	}
+
+	sides := condition.AsBinaryExpression()
+
+	switch sides.OperatorToken.Kind {
+	case shimast.KindEqualsToken:
+		return prover.analyzer.variableOf(sides.Left)
+	case shimast.KindExclamationEqualsToken, shimast.KindExclamationEqualsEqualsToken:
+		right := skipOuter(sides.Right)
+		if right.Kind == shimast.KindIdentifier && prover.isUndefinedIdentifier(right) ||
+			right.Kind == shimast.KindNullKeyword && sides.OperatorToken.Kind == shimast.KindExclamationEqualsToken {
+			return prover.askedVariable(sides.Left)
+		}
+	default:
+	}
+
+	return nil
+}
+
+// takesElements reports whether a variable that a condition asks for a value gets
+// the next element of one list in every round, and nothing else: pop and shift give
+// undefined when the list has no element left.
+func (prover *prover) takesElements(loop *shimast.Node, variable *shimast.Symbol) bool {
+	analyzer := prover.analyzer
+
+	var list *shimast.Symbol
+
+	for _, use := range analyzer.usesOf(variable) {
+		if !isWriteTarget(use) || functionAround(use) == functionAround(loop) && !isInside(use, loop) {
+			continue
+		}
+
+		taken := analyzer.takenFrom(withOuter(use).Parent)
+		if taken == nil || functionAround(use) != functionAround(loop) || list != nil && taken != list {
+			return false
+		}
+
+		list = taken
+	}
+
+	found := analyzer.growthIn(loop)
+
+	return list != nil && analyzer.isOnlyHolder(list, loop) && !found.enlarged[list] && !found.isAssigned(list) &&
+		analyzer.everyRound(loop, func(node *shimast.Node) bool {
+			return analyzer.takenFrom(node) == list && analyzer.variableOf(node.AsBinaryExpression().Left) == variable
+		})
+}
+
+// takenFrom is the list whose element an assignment such as next = queue.shift()
+// takes, or nil.
+func (analyzer *Analyzer) takenFrom(assignment *shimast.Node) *shimast.Symbol {
+	if assignment.Kind != shimast.KindBinaryExpression ||
+		assignment.AsBinaryExpression().OperatorToken.Kind != shimast.KindEqualsToken {
+		return nil
+	}
+
+	call := skipOuter(assignment.AsBinaryExpression().Right)
+	if call.Kind != shimast.KindCallExpression || accessedName(skipOuter(call.Expression())) == nil {
+		return nil
+	}
+
+	list := analyzer.variableOf(skipOuter(call.Expression()).Expression())
+	if list == nil || !analyzer.isListCall(call, list, popMethod) && !analyzer.isListCall(call, list, shiftMethod) {
+		return nil
+	}
+
+	return list
 }
 
 // emptiesList reports whether every round of a loop takes an element from a list

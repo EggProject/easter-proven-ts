@@ -190,7 +190,10 @@ func (analyzer *Analyzer) changesLists(node *shimast.Node) bool {
 // other operations, unless it is called for an object of a class of the program.
 func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
 	if name.Text() == "__proto__" {
-		return true
+		// As the name of a field in a literal it gives only the new object a
+		// prototype (https://tc39.es/ecma262/#sec-__proto__-property-names-in-object-initializers).
+		return name.Parent.Kind != shimast.KindPropertyAssignment || name.Parent.Name() != name ||
+			isAssignmentTarget(name.Parent.Parent)
 	}
 
 	if !slices.Contains([]string{
