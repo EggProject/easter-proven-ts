@@ -153,7 +153,8 @@ func (reader *groupReader) usedBy(call *groupCall, effects *functionEffects) {
 // goesOn reports whether a call can still run when the function that is read
 // ends.
 func (reader *groupReader) goesOn(call *shimast.Node, abandoned bool) bool {
-	return !settlesHere(reader.analyzer, call, reader.scope) || canAbandon(call, abandoned) && isFailureIgnored(call)
+	return !settlesHere(reader.analyzer, call, reader.scope) ||
+		canAbandon(call, abandoned) && reader.analyzer.isFailureIgnored(call)
 }
 
 func (reader *groupReader) usedValue(
