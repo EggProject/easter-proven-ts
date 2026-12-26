@@ -213,6 +213,38 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 59,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:58"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 60,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:58"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 73,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:71"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 74,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:71"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/value-under-a-key.ts",
         "line": 22,

@@ -270,12 +270,20 @@ func (walker *ownershipWalker) capturedIdentifier(node, function *shimast.Node) 
 // function walked that is declared outside a function nested in it.
 func (walker *ownershipWalker) isDeclaredAround(symbol *shimast.Symbol, function *shimast.Node) bool {
 	own := walker.holderOf(symbol)
-	if own == nil || own.kind == holderOuter || own.isCaptured() || walker.function == nil &&
+	if own == nil || own.kind == holderOuter || walker.function == nil &&
 		own.kind == holderUnknown {
 		return false
 	}
 
 	return !inside(own.symbol.ValueDeclaration(), function)
+}
+
+// isCapturedName reports whether a name stands for a variable that the function
+// walked captured from the function around it.
+func (walker *ownershipWalker) isCapturedName(name *shimast.Node) bool {
+	own := walker.holderOf(walker.symbolOf(name))
+
+	return own != nil && own.isCaptured()
 }
 
 // capturedThis is a this keyword that names the this of the function walked,

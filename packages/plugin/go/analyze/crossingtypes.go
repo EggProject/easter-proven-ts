@@ -168,8 +168,8 @@ func (analyzer *Analyzer) startsOutside(value *shimast.Node) bool {
 // of a type.
 func (analyzer *Analyzer) bringsIn(brought *shimchecker.Type) {
 	index := analyzer.effects.members
-	if !index.bringsNone[brought] {
-		index.bringsNone[brought] = true
+	if !index.searchedForFunctions[brought] {
+		index.searchedForFunctions[brought] = true
 		index.bringsFunctions = index.bringsFunctions || analyzer.holdsFunctions(brought)
 	}
 }

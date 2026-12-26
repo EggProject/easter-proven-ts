@@ -177,8 +177,8 @@ type memberIndex struct {
 	brought      map[string][]*shimchecker.Type
 	searched     map[*shimchecker.Type]bool
 	readsBrought map[*shimchecker.Type]bool
-	// bringsNone are the types that bringsIn has searched.
-	bringsNone map[*shimchecker.Type]bool
+	// searchedForFunctions are the types that bringsIn has searched.
+	searchedForFunctions map[*shimchecker.Type]bool
 	// callsHidden reports whether a function can have a type that cannot be
 	// called (hidesFunctions).
 	callsHidden func() bool
@@ -565,8 +565,8 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
 		searched: map[*shimchecker.Type]bool{}, readsBrought: map[*shimchecker.Type]bool{},
-		bringsNone: map[*shimchecker.Type]bool{},
-		sends:      false, bringsAll: false, bringsUnknown: false,
+		searchedForFunctions: map[*shimchecker.Type]bool{},
+		sends:                false, bringsAll: false, bringsUnknown: false,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {

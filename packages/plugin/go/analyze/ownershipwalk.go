@@ -686,10 +686,20 @@ func (walker *ownershipWalker) assignedName(target, value *shimast.Node) {
 		walker.holdsParts(target, value)
 	default:
 		walker.storedOutside(value, target.Text()+", a variable declared outside this function", current.declared)
-		// What a captured variable held is no part of its new value.
-		walker.state.holders.remove(symbol)
-		walker.state.reached.remove(symbol)
+		walker.renewsCaptured(target, current)
 	}
+}
+
+// renewsCaptured handles a captured variable that gets another object: what the
+// variable held is no part of it, and the other names of the old object keep it.
+func (walker *ownershipWalker) renewsCaptured(target *shimast.Node, current *holder) {
+	if !current.isCaptured() {
+		return
+	}
+
+	walker.rebinds(target, current.symbol, walker.symbolHolders(current.symbol), nil)
+	walker.state.holders.set(current.symbol, listOf([]*holder{current}))
+	walker.state.reached.remove(current.symbol)
 }
 
 // assignedPattern assigns a part of value to every target of a destructuring
@@ -851,7 +861,8 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 // every other name of the container does.
 func (walker *ownershipWalker) namesCaptured(containers []*holder) {
 	for _, current := range containers {
-		if current.isCaptured() && !walker.state.holders.has(current.symbol) {
+		if current.isCaptured() && !walker.state.holders.has(current.symbol) &&
+			current == walker.holderOf(current.symbol) {
 			walker.state.holders.set(current.symbol, listOf([]*holder{current}))
 		}
 	}
@@ -1077,13 +1088,14 @@ func (walker *ownershipWalker) passedToProjectFunction(node *shimast.Node) bool 
 // capturedByLaterFunction moves the mutable values a function that can run
 // after the call returns captures into it: using them afterwards is a second
 // holder (CP403), and a value the function does not own cannot move (CP402).
-// place is where the function is made, or named before that.
+// place is where the function is made, or named before that. A variable that the
+// function walked captured itself stays with the function that declares it.
 func (walker *ownershipWalker) capturedByLaterFunction(function, place *shimast.Node, captured []capturedName) {
 	location := walker.analyzer.location(walker.file, function)
 	handled := map[*holder]bool{}
 
 	mutable := slices.DeleteFunc(slices.Clone(captured), func(current capturedName) bool {
-		return !walker.analyzer.isReference(current.name)
+		return !walker.analyzer.isReference(current.name) || walker.isCapturedName(current.name)
 	})
 
 	for _, current := range mutable {

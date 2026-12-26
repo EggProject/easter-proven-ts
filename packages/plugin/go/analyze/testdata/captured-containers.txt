@@ -48,3 +48,38 @@ export function run(): () => void { const cart: Loose = {}; return (): void => {
 === one object in two parts of a new object
 interface Cart { first?: Good; second?: Good }
 export function run(item: Good): Cart { const cart: Cart = {}; cart.first = item; cart.second = item; return cart; }
+
+=== the old object of a captured variable under another name
+interface Cart { first?: Good }
+const saved: Good[] = [];
+export function run(): () => void { let cart: Cart = {}; return (): void => { const alias = cart; cart = {}; const item: Good = { price: 1 }; alias.first = item; saved.push(item); if (cart.first !== undefined) { cart.first.price = 4; } }; }
+
+=== the old object of a captured variable changed through its other name
+want: alias is used after it was moved
+interface Cart { first?: Good }
+const saved: Good[] = [];
+export function run(): () => void { let cart: Cart = {}; return (): void => { const alias: Cart = cart; const item: Good = { price: 1 }; cart.first = item; cart = {}; saved.push(item); if (alias.first !== undefined) { alias.first.price = 4; } }; }
+
+=== the old object of a captured variable in a catch clause
+want: cart is used after it was moved
+interface Cart { first?: Good }
+const saved: Good[] = [];
+declare function mayThrow(): void;
+export function run(): () => void { let cart: Cart = {}; return (): void => { const item: Good = { price: 1 }; try { cart.first = item; mayThrow(); cart = {}; } catch { saved.push(item); if (cart.first !== undefined) { cart.first.price = 4; } } }; }
+
+=== a captured object used one function deeper
+want: is used after it was moved
+interface Cart { first?: Good }
+const saved: Good[] = [];
+export function run(): () => void { const cart: Cart = {}; return (): void => { const item: Good = { price: 1 }; cart.first = item; saved.push(item); [1].forEach((_one: number): void => { if (cart.first !== undefined) { cart.first.price = 4; } }); }; }
+
+=== the old object of a captured variable after an assignment that can fail
+want: cart is used after it was moved
+interface Cart { first?: Good }
+const saved: Good[] = [];
+declare function mayThrow(): void;
+export function run(): () => void { let cart: Cart = {}; return (): void => { const alias = cart; const item: Good = { price: 1 }; try { mayThrow(); cart = {}; } catch { item.price = 2; } alias.first = item; saved.push(item); if (cart.first !== undefined) { cart.first.price = 4; } }; }
+
+=== a captured object in the function that a function returns
+interface Cart { first?: Good; count: number }
+export function run(): () => () => void { const cart: Cart = { count: 0 }; return (): (() => void) => { cart.count = 2; return (): void => { cart.count = 1; }; }; }
