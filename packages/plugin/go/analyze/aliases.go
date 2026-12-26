@@ -234,7 +234,7 @@ func adopt(child value, object *objectValue, array *arrayHandle) {
 // the contract, any, unknown, a cast), the place is an alias through which
 // the value can change without a proof: the facts of the value, of what it
 // contains and of the containers it was read from are unknown after the next
-// write or call. Ownership tracking, a later step, will narrow this.
+// write or call.
 // A value a callee borrows whose facts its parameter type gives afterwards
 // (lending) is not exposed.
 func (prover *prover) exposeTo(declared *shape, stored value) {

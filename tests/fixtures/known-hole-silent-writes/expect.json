@@ -169,11 +169,6 @@
     },
     {
       "module": "lost-write.js",
-      "expression": "((item) => { module.inTheKeyOfADelete(item, {}); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "lost-write.js",
       "expression": "((item) => { module.inExtends(item); return item.price; })({ price: 1 })",
       "returns": -1
     },

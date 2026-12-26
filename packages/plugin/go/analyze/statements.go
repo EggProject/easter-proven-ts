@@ -268,7 +268,9 @@ func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string)
 				clause.ForEachChild(prover.executePart)
 			}
 		case iteratesOver(statement, child):
-			prover.assignLoopTarget(statement.AsForInOrOfStatement(), prover.value(child))
+			iterable := prover.value(child)
+			prover.implicitRun(statement)
+			prover.assignLoopTarget(statement.AsForInOrOfStatement(), iterable)
 		default:
 			prover.executeUnknownPart(child, why)
 		}

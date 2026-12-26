@@ -144,6 +144,8 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 	loop := statement.AsForInOrOfStatement()
 
 	iterable := prover.value(loop.Expression)
+	prover.implicitRun(statement)
+
 	if prover.analyzer.methodOverridden(iteratorSymbol) {
 		// Its iterator can give other values than its elements.
 		iterable = unknownValue()
@@ -154,22 +156,34 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 	specification := prover.statementLoop(statement, "for...of loop", nil, loop.Statement)
 	prover.iterate(specification, iterable)
 	specification.iteration = func() bool {
-		name := loopVariable(loop.Initializer)
-		if name == nil {
-			prover.bindLoopTarget(loop.Initializer, iterable, label)
-		} else {
-			element, facts := prover.iterationElement(iterable, name, label)
-			prover.path = append(appendTerm(prover.path), facts...)
-			prover.observeValue(label, element)
+		prover.bindIteration(loop.Initializer, iterable, label)
+		stopped := prover.executeStatement(loop.Statement)
 
-			if symbol := prover.symbolOf(name); symbol != nil {
-				prover.state[symbol] = element
-			}
+		if loop.Initializer.Kind == shimast.KindVariableDeclarationList {
+			prover.disposeList(loop.Initializer)
 		}
 
-		return prover.executeStatement(loop.Statement)
+		return stopped
 	}
 	prover.runLoop(specification)
+}
+
+// bindIteration gives the target of a for...of loop its next element.
+func (prover *prover) bindIteration(target *shimast.Node, iterable value, label string) {
+	name := loopVariable(target)
+	if name == nil {
+		prover.bindLoopTarget(target, iterable, label)
+
+		return
+	}
+
+	element, facts := prover.iterationElement(iterable, name, label)
+	prover.path = append(appendTerm(prover.path), facts...)
+	prover.observeValue(label, element)
+
+	if symbol := prover.symbolOf(name); symbol != nil {
+		prover.state[symbol] = element
+	}
 }
 
 // bindLoopTarget handles what a for...of loop gives its values to when it is no

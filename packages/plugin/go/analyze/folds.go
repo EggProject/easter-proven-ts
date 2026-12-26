@@ -146,10 +146,10 @@ func (prover *prover) exposeFolded(callback *shimast.Node, initial value, elemen
 	accumulator, element := callback.Parameters()[settings.FirstElement], callback.Parameters()[singleArgument]
 	for _, place := range []*shimast.Node{accumulator, callback} {
 		prover.exposeTo(prover.annotatedShape(place), initial)
-		prover.exposeElements(place, elements)
+		prover.exposeElements(prover.annotatedShape(place), elements)
 	}
 
-	prover.exposeElements(element, elements)
+	prover.exposeElements(prover.annotatedShape(element), elements)
 }
 
 // annotatedShape is the type written for a parameter or for the result of a
