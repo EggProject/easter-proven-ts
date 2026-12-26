@@ -34,31 +34,6 @@ export function largest(values: readonly number[], total: Total): void {
   }
 }
 
-export class Person {
-  readonly #first: string;
-
-  public constructor(first: string) {
-    this.#first = first;
-  }
-
-  // An order has a field of this name; its getter makes no list longer.
-  public get name(): string {
-    return this.#first;
-  }
-}
-
-interface Order {
-  readonly name: string;
-}
-
-export function lastName(orders: readonly Order[]): string {
-  let text = "";
-  for (const order of orders) {
-    text = order.name;
-  }
-  return text;
-}
-
 // No path leads back to the start of these two.
 export function checks(price: number): void {
   do {

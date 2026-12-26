@@ -30,3 +30,30 @@ export class Basket {
     }
   }
 }
+
+// The getter of Person has the name of the field and makes no list longer, and the
+// rules for a traversal do not read the code of a getter.
+export class Person {
+  readonly #first: string;
+
+  public constructor(first: string) {
+    this.#first = first;
+  }
+
+  // An order has a field of this name; its getter makes no list longer.
+  public get name(): string {
+    return this.#first;
+  }
+}
+
+interface Order {
+  readonly name: string;
+}
+
+export function lastName(orders: readonly Order[]): string {
+  let text = "";
+  for (const order of orders) {
+    text = order.name;
+  }
+  return text;
+}
