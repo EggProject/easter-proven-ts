@@ -13,7 +13,7 @@ flowchart TD
   P --> N["The declaration files of the project: CP020; then CP900 for the source of a second copy of a package and for a changed copy of the library"]
   N --> M["CP200 for a byte that is not valid UTF-8, anywhere in a source that the plugin analyses and only in a string literal of every other file, also of a declaration file of the project; CP200 for a field name in two spellings. Both leave out the files of a package in exclude, except its TypeScript source outside node_modules"]
   M --> E["Each file: CP900 for unchecked JavaScript, CP900 for an import when the plugin finds that it runs code of the project that TypeScript does not read, or a source of the project in place of tslib, CP200 for an import that finds a declaration file of the project, unless it is one that no compiler keeps, such as import type, or is shown to load plain data; CP200 for createElement when the plugin finds no module for it or one of the project that it does not read; CP020, CP404, then the ownership rules and the proof of its top level"]
-  E --> F["Each function: CP001, CP002, the ownership rules, the proof, the checks written into its source text. Then the warning CP201 for each await of the file"]
+  E --> F["Each function: CP001, CP002, the ownership rules, the proof, the checks written into its source text. Then the warning CP201 for each place of the file that waits for a Promise"]
   F --> G{"Any CP error?"}
   G -->|yes| H["Exit code 2, no output"]
   G -->|no| I{"Command?"}

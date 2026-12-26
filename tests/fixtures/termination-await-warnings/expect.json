@@ -87,9 +87,45 @@
         "severity": "warning",
         "code": "CP201",
         "file": "src/main.ts",
-        "line": 77,
+        "line": 79,
         "contains": [
-          "[CP201] Not proven that module top level goes on after this await.\n  at:        src/main.ts:77\n  function:  module top level\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this\n  awaited:   lookupPrice(4)"
+          "[CP201] Not proven that announced goes on after this yield.\n  at:        src/main.ts:79\n  function:  announced\n  reason:    the proof that the program goes on stops at this yield, because it is not proven that the Promise that an async generator awaits here settles; the build does not fail for this\n  awaited:   lookupPrice(1)"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 80,
+        "contains": [
+          "[CP201] Not proven that announced goes on after this yield*.\n  at:        src/main.ts:80\n  function:  announced\n  reason:    the proof that the program goes on stops at this yield*, because it is not proven that the Promise that an async generator awaits here settles; the build does not fail for this\n  awaited:   prices()"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 81,
+        "contains": [
+          "[CP201] Not proven that announced goes on after this return.\n  at:        src/main.ts:81\n  function:  announced\n  reason:    the proof that the program goes on stops at this return, because it is not proven that the Promise that an async generator awaits here settles; the build does not fail for this\n  awaited:   lookupPrice(5)"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 86,
+        "contains": [
+          "[CP201] Not proven that announcedPrices goes on after this await.\n  at:        src/main.ts:86\n  function:  announcedPrices\n  reason:    the proof that the program goes on stops at this await, because it is not proven that each Promise this loop waits for settles; the build does not fail for this\n  awaited:   announced()"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 93,
+        "contains": [
+          "[CP201] Not proven that module top level goes on after this await.\n  at:        src/main.ts:93\n  function:  module top level\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this\n  awaited:   lookupPrice(4)"
         ]
       }
     ]
@@ -138,6 +174,11 @@
       "module": "main.js",
       "expression": "module.ownName()",
       "resolves": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.announcedPrices()",
+      "resolves": 4
     },
     {
       "module": "main.js",

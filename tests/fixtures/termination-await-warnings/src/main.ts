@@ -73,7 +73,33 @@ export async function ownName(): Promise<PositiveOrZeroNumber> {
   return await runForever();
 }
 
+// An async generator awaits what it yields and returns, and each value of another
+// generator. A number, as prices yields it, has no Promise to wait for.
+async function* announced(): AsyncGenerator<number, number> {
+  yield lookupPrice(1);
+  yield* prices();
+  return lookupPrice(5);
+}
+
+export async function announcedPrices(): Promise<number> {
+  let sum = 0;
+  for await (const price of announced()) {
+    sum = sum + price;
+  }
+  return sum;
+}
+
 // The await of a module, outside every function.
 const loaded: PositiveOrZeroNumber = await lookupPrice(4);
 
-export default { counted, discounted, disposed, disposedInALoop, loaded, lowest, ownName, shopPrice };
+export default {
+  announcedPrices,
+  counted,
+  discounted,
+  disposed,
+  disposedInALoop,
+  loaded,
+  lowest,
+  ownName,
+  shopPrice,
+};
