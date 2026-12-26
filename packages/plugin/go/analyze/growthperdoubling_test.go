@@ -23,20 +23,9 @@ const (
 	thousandsSteps = 3000
 )
 
-// repeatingPrograms have a step that is written many times.
-func repeatingPrograms() []growingProgram {
+// chainedPrograms have many functions that call one another.
+func chainedPrograms() []growingProgram {
 	return []growingProgram{
-		{
-			name: "values stored in one list", steps: hundredsSteps,
-			start: "interface Box { value: number; other: number }\nexport function run(): number {\n" +
-				"  const list: Box[] = [];\n",
-			step: "  const box#: Box = { value: #, other: 2 };\n  list.push(box#);\n",
-			end:  "  return list.length;\n}\n",
-		},
-		{
-			name: "the elements of an array literal", steps: thousandSteps,
-			start: "export const table: readonly string[] = [\n", step: "  \"word#\",\n", end: "];\n",
-		},
 		{
 			name: "functions in a circle that write a variable each", steps: someSteps,
 			start: "interface Cell { value: number }\nconst cell0: Cell = { value: 0 };\n" +
@@ -54,10 +43,13 @@ func repeatingPrograms() []growingProgram {
 			end: "function last(box: Box, depth: number): void { call#(box, depth); }\n",
 		},
 		{
-			name: "awaits in one function", steps: hundredsSteps,
-			start: "export function start(load: (index: number) => Promise<number>, " +
-				"run: (task: () => Promise<void>) => void): void {\n  run(async (): Promise<void> => {\n",
-			step: "    await load(#);\n", end: "  });\n}\n",
+			name: "functions that lend an object to the one before", steps: hundredsSteps,
+			start: "interface Cell { value: number }\ninterface Seen { readonly value: number }\n" +
+				"export function call0(cell: Seen, depth: number): number { return cell.value + depth; }\n",
+			step: "const cell#: Cell = { value: 0 };\nexport function call#(cell: Seen, depth: number): number {\n" +
+				"  cell#.value = depth;\n  let own: Cell = { value: 1 };\n  if (depth > 1) { own = { value: 2 }; }\n" +
+				"  return call#-(own, depth);\n}\n",
+			end: "",
 		},
 		{
 			name: "functions that call the one before", steps: hundredsSteps,
@@ -72,6 +64,29 @@ func repeatingPrograms() []growingProgram {
 			step: "const cell#: Cell = { value: 0 };\nexport function call#(depth: number): number {\n" +
 				"  cell#.value = depth;\n  return call#-(depth);\n}\n",
 			end: "",
+		},
+	}
+}
+
+// repeatingPrograms have a step that is written many times.
+func repeatingPrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "values stored in one list", steps: hundredsSteps,
+			start: "interface Box { value: number; other: number }\nexport function run(): number {\n" +
+				"  const list: Box[] = [];\n",
+			step: "  const box#: Box = { value: #, other: 2 };\n  list.push(box#);\n",
+			end:  "  return list.length;\n}\n",
+		},
+		{
+			name: "the elements of an array literal", steps: thousandSteps,
+			start: "export const table: readonly string[] = [\n", step: "  \"word#\",\n", end: "];\n",
+		},
+		{
+			name: "awaits in one function", steps: hundredsSteps,
+			start: "export function start(load: (index: number) => Promise<number>, " +
+				"run: (task: () => Promise<void>) => void): void {\n  run(async (): Promise<void> => {\n",
+			step: "    await load(#);\n", end: "  });\n}\n",
 		},
 		{
 			name: "variables and conditions", steps: hundredsSteps,
@@ -90,7 +105,7 @@ func repeatingPrograms() []growingProgram {
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
-	programs := repeatingPrograms()
+	programs := append(repeatingPrograms(), chainedPrograms()...)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 
 	empty := allocated(test, "")

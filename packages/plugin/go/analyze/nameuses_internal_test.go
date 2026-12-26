@@ -19,6 +19,8 @@ export function passed(run: (task: () => void) => void): void { function inner()
 export function returned(): () => void { function inner(): void {} inner(); return inner; }
 export function shorthand(): Holder { function inner(): void {} return { inner }; }
 export function assigned(): void { const inner = (): void => {}; const other = inner; other(); }
+export function typed(): void { function inner(): void {} type Inner = typeof inner; const own: Inner[] = []; inner(); }
+export function calledInParentheses(): void { function inner(): void {} (inner)(); }
 export function calledAgain(): void { const inner = (): void => {}; inner(); }
 `
 
@@ -33,6 +35,7 @@ func TestALocalFunctionEscapesWhenItIsNotOnlyCalled(test *testing.T) {
 
 	want := map[string]bool{
 		"called": false, "passed": true, "returned": true, "shorthand": true, "assigned": true, "calledAgain": false,
+		"typed": false, "calledInParentheses": false,
 	}
 	seen := settings.EmptyLength
 

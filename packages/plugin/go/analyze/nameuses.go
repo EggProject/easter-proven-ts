@@ -35,6 +35,11 @@ func (analyzer *Analyzer) usesIn(file *shimast.SourceFile) *nameUses {
 	var read func(node *shimast.Node) bool
 
 	read = func(node *shimast.Node) bool {
+		if isTypeNode(node) {
+			// A type runs nothing and holds no value.
+			return false
+		}
+
 		if node.Kind == shimast.KindIdentifier && !isDeclarationName(node) {
 			uses.add(analyzer.valueSymbol(node), node)
 		}
@@ -55,7 +60,7 @@ func (uses *nameUses) add(symbol *shimast.Symbol, name *shimast.Node) {
 
 	uses.places[symbol] = append(uses.places[symbol], name)
 
-	if name.Parent.Kind != shimast.KindCallExpression || name.Parent.Expression() != name {
+	if !isCallee(name) {
 		uses.escaping[symbol] = true
 	}
 

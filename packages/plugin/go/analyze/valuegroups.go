@@ -418,7 +418,19 @@ func (reader *groupReader) symbolOf(identifier *shimast.Node) *shimast.Symbol {
 
 // valueSymbol is the variable, parameter or function an identifier names;
 // the name of a shorthand property names one, too, and not the property.
+// TypeScript looks for the name in one scope after the other on every question,
+// and every rule asks for the same names again.
 func (analyzer *Analyzer) valueSymbol(identifier *shimast.Node) *shimast.Symbol {
+	if known, found := analyzer.symbols[identifier]; found {
+		return known
+	}
+
+	analyzer.symbols[identifier] = analyzer.resolvedSymbol(identifier)
+
+	return analyzer.symbols[identifier]
+}
+
+func (analyzer *Analyzer) resolvedSymbol(identifier *shimast.Node) *shimast.Symbol {
 	if parent := identifier.Parent; parent != nil && parent.Kind == shimast.KindShorthandPropertyAssignment &&
 		parent.Name() == identifier {
 		return analyzer.withoutAlias(analyzer.checker.GetShorthandAssignmentValueSymbol(parent))

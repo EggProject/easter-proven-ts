@@ -120,7 +120,12 @@ type Analyzer struct {
 	forms   map[shimast.Kind]bool
 	// nameUses remembers for each file what its names are used for (usesIn), and
 	// objectNames the answers of givesObject.
-	nameUses    map[*shimast.SourceFile]*nameUses
+	nameUses map[*shimast.SourceFile]*nameUses
+	// symbols are the answers of valueSymbol.
+	symbols map[*shimast.Node]*shimast.Symbol
+	// noVariables is the empty set that the sets of written variables come from
+	// (writtenVariables).
+	noVariables *sharedMap[*shimast.Symbol, bool]
 	objectNames map[objectName]bool
 	// trusted remembers for each constant of a module whether its declared type
 	// always holds (trustedConstant).
@@ -178,6 +183,8 @@ func New(
 		implicit:         nil,
 		effects:          newEffectsInference(),
 		nameUses:         map[*shimast.SourceFile]*nameUses{},
+		symbols:          map[*shimast.Node]*shimast.Symbol{},
+		noVariables:      newSharedMap[*shimast.Symbol, bool](),
 		objectNames:      map[objectName]bool{},
 		trusted:          map[*shimast.Symbol]bool{},
 		constants:        nil,

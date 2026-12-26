@@ -185,7 +185,9 @@ func (effects *functionEffects) onAnyArgument() parameterEffect {
 
 // joined is the effect of a call that can have either effect. Of two places
 // and of two awaits it names the first in the project (firstPlace), so that
-// the message does not depend on the order in which effects are joined.
+// the message does not depend on the order in which effects are joined. Functions
+// that call one another name the first place of the round that found one
+// (settle).
 func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
 	effect.kept = firstPlace(effect.kept, other.kept)
 	effect.escaped = firstPlace(effect.escaped, other.escaped)

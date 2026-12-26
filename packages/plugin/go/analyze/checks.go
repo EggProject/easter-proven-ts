@@ -68,11 +68,14 @@ func (edits *fileEdits) checkerName(current *shape) string {
 // shared helper already has that name. A name that is taken stays taken, so the
 // search goes on behind the number that the last shape with this base got.
 func (edits *fileEdits) uniqueName(base string) string {
+	// The first name with a base has no number.
+	const numberOfTheFirst = 1
+
 	for {
 		edits.lastNumbers[base]++
 
 		name := base
-		if number := edits.lastNumbers[base]; number > singleArgument {
+		if number := edits.lastNumbers[base]; number > numberOfTheFirst {
 			name += strconv.Itoa(number)
 		}
 

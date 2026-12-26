@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -77,7 +76,7 @@ func (walker *ownershipWalker) writesMeanwhile(node *shimast.Node, effects *func
 		return
 	}
 
-	for _, symbol := range inDeclarationOrder(maps.All(effects.allWritten())) {
+	for _, symbol := range inDeclarationOrder(walker.analyzer.allWritten(effects).entries()) {
 		walker.changesLent(node, walker.symbolHolders(symbol), walker.analyzer.bindingType(symbol))
 	}
 }
@@ -407,7 +406,7 @@ func (walker *ownershipWalker) argumentMeanwhile(
 
 	for _, current := range argument.holders {
 		relied := walker.reliedFrom(argument, current)
-		if relied == "" || !canChangeDuring(effects, argument, current) {
+		if relied == "" || !walker.analyzer.canChangeDuring(effects, argument, current) {
 			continue
 		}
 
@@ -440,12 +439,12 @@ func (walker *ownershipWalker) reliedFrom(argument *lentArgument, current *holde
 // canChangeDuring reports whether code that writes the variable an argument
 // comes from can run during the call: the callee writes it itself, or other
 // code can when the variable is declared outside this function.
-func canChangeDuring(effects *functionEffects, argument *lentArgument, current *holder) bool {
+func (analyzer *Analyzer) canChangeDuring(effects *functionEffects, argument *lentArgument, current *holder) bool {
 	if !current.mutable {
 		return false
 	}
 
-	return effects.writes(current.symbol) || current.kind == holderOuter &&
+	return analyzer.writes(effects, current.symbol) || current.kind == holderOuter &&
 		(effects.callsBack && effects.unknown || argument.effect.awaited != nil)
 }
 
@@ -596,7 +595,7 @@ func (walker *ownershipWalker) changesCaptured(function *shimast.Node, captured 
 
 	return slices.ContainsFunc(captured, func(current *holder) bool {
 		// A nested function that writes this is not told apart: it counts.
-		return current.symbol == nil || effects.writes(current.symbol)
+		return current.symbol == nil || walker.analyzer.writes(effects, current.symbol)
 	})
 }
 
