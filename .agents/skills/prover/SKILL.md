@@ -32,7 +32,7 @@ flowchart TD
     L -->|no| C
     L -->|yes| N{"Does the base branch have the defect too, and does this work not have to repair it?"}
     N -->|yes| O["Take both repairs out, with their tests, and give the defect an issue"]
-    O --> G
+    O --> D
     N -->|no| M["Stop, and search again with other words"]
     M --> C
     E -->|yes| G["Probe and row in docs/coverage"]
