@@ -3,10 +3,324 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/main.ts",
         "line": 5,
-        "contains": ["end of the while loop in asIssue", "runForever"]
+        "contains": [
+          "end of the while loop in asIssue",
+          "runForever of @easter-proven-ts/types",
+          "count = 0 => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 12,
+        "contains": [
+          "end of the for loop in noCondition",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 16,
+        "contains": [
+          "end of the for loop in typeNever",
+          "runForever of @easter-proven-ts/types",
+          "every value => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 21,
+        "contains": [
+          "end of the do...while loop in doWhile",
+          "runForever of @easter-proven-ts/types",
+          "count = 0 => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 29,
+        "contains": [
+          "end of the while loop in continueSkips",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 39,
+        "contains": [
+          "end of the for loop in wrongDirection",
+          "runForever of @easter-proven-ts/types",
+          "index = 0 => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 45,
+        "contains": [
+          "end of the while loop in wrongAfterEndless",
+          "runForever of @easter-proven-ts/types",
+          "count = 0 => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 53,
+        "contains": [
+          "end of the while loop in textUnchanged",
+          "runForever of @easter-proven-ts/types",
+          "text = \"abc\" => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbers.ts",
+        "line": 6,
+        "contains": [
+          "end of the while loop in floatNeverEqual",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbers.ts",
+        "line": 15,
+        "contains": ["end of the while loop in floatStep", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbers.ts",
+        "line": 23,
+        "contains": [
+          "end of the while loop in floatStepDown",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbers.ts",
+        "line": 31,
+        "contains": [
+          "end of the while loop in bigIntGrows",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/numbers.ts",
+        "line": 40,
+        "contains": [
+          "end of the while loop in shrinksToSmallest",
+          "runForever of @easter-proven-ts/types",
+          "value = 1 => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/numbers.ts",
+        "line": 48,
+        "contains": [
+          "end of the while loop in shrinksFromAnywhere",
+          "runForever of @easter-proven-ts/types",
+          "the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/numbers.ts",
+        "line": 56,
+        "contains": [
+          "end of the while loop in infinityStays",
+          "runForever of @easter-proven-ts/types",
+          "value = Infinity => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/numbers.ts",
+        "line": 64,
+        "contains": [
+          "end of the while loop in notANumber",
+          "runForever of @easter-proven-ts/types",
+          "sum = NaN => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbers.ts",
+        "line": 73,
+        "contains": [
+          "end of the while loop in oppositeZeros",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/numbers.ts",
+        "line": 81,
+        "contains": [
+          "end of the while loop in swingsBetweenTwo",
+          "runForever of @easter-proven-ts/types",
+          "count = 0 => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbers.ts",
+        "line": 90,
+        "contains": [
+          "end of the while loop in countsBothWays",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbers.ts",
+        "line": 104,
+        "contains": [
+          "end of the for loop in behindUnknown",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/numbers.ts",
+        "line": 112,
+        "contains": [
+          "end of the for loop in pagesOfZero",
+          "runForever of @easter-proven-ts/types",
+          "size = 0, pages = 0, row = 0 => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 8,
+        "contains": [
+          "end of the for loop in readUntilDone",
+          "runForever of @easter-proven-ts/types",
+          "limit the rounds"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/waiting.ts",
+        "line": 9
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 17,
+        "contains": [
+          "end of the while loop in pollExternal",
+          "runForever of @easter-proven-ts/types",
+          "limit the rounds"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/waiting.ts",
+        "line": 17
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 22,
+        "contains": [
+          "end of the for...of loop in forAwait",
+          "runForever of @easter-proven-ts/types",
+          "limit the rounds"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/waiting.ts",
+        "line": 22
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 32,
+        "contains": [
+          "end of the for loop in retryForever",
+          "runForever of @easter-proven-ts/types",
+          "limit the rounds"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 48,
+        "contains": [
+          "end of the while loop in waitForVariable",
+          "runForever of @easter-proven-ts/types",
+          "limit the rounds"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 53,
+        "contains": [
+          "end of the while loop in randomLoop",
+          "runForever of @easter-proven-ts/types",
+          "limit the rounds"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 58,
+        "contains": [
+          "end of the for loop in asyncLoop",
+          "runForever of @easter-proven-ts/types",
+          "limit the rounds"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/waiting.ts",
+        "line": 59
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 68,
+        "contains": ["End not proven for the for...of over values in growsWhileWaiting"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/waiting.ts",
+        "line": 69
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 78,
+        "contains": [
+          "end of the for loop in growsWhileWaitingByIndex",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/waiting.ts",
+        "line": 79
       }
     ]
   }
