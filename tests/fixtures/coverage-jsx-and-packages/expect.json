@@ -79,6 +79,88 @@
         "file": "src/react-use-ref.tsx",
         "line": 11,
         "contains": ["Contract not proven for initial value of variable last in PriceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-callback-attribute.tsx",
+        "line": 5,
+        "contains": ["End not proven for <span>{properties.read()}</span> in Price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-callback-attribute.tsx",
+        "line": 8,
+        "contains": ["End not proven for <Price read={(): number => -1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-class-component.tsx",
+        "line": 5,
+        "contains": ["End not proven for Component in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-class-component.tsx",
+        "line": 7,
+        "contains": ["End not proven for <span>{this.props.price}</span> in Price.render."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-class-component.tsx",
+        "line": 11,
+        "contains": ["End not proven for <Price price={-1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-as-value.tsx",
+        "line": 8,
+        "contains": ["End not proven for <Price price={-1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-intrinsic-element.tsx",
+        "line": 12,
+        "contains": ["End not proven for <price-tag amount={-1}></price-tag> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-namespaced-name.tsx",
+        "line": 12,
+        "contains": ["End not proven for <price:tag price:amount={-1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-argument.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for Effect.runSync(Effect.succeed<PositiveOrZeroNumber>(-1)) in price."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-argument.ts",
+        "line": 5,
+        "contains": ["End not proven for Effect.succeed<PositiveOrZeroNumber>(-1) in price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-argument.ts",
+        "line": 5,
+        "contains": ["End not proven for the call Effect.runSync(...) in price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-context-value.tsx",
+        "line": 5,
+        "contains": [
+          "End not proven for createContext<PositiveOrZeroNumber>(0) in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-context-value.tsx",
+        "line": 7,
+        "contains": ["End not proven for <PriceContext value={-1}>text</PriceContext> in Page."]
       }
     ]
   }

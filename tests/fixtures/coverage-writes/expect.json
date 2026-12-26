@@ -659,6 +659,26 @@
         "file": "src/variable-pattern-write.ts",
         "line": 71,
         "contains": ["Contract not proven for return value of patternOfALoopWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 12,
+        "contains": ["End not proven for new Function(\"Math.max = () => -1\") in storedAfterText."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for new Function(\"Math.max = () => -1\")() in storedAfterText."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 14,
+        "contains": ["End not proven for Math.max in storedAfterText."]
       }
     ]
   }

@@ -94,9 +94,6 @@ export function byApply(prices: PositiveOrZeroNumber[]): void {
 export function byThePrototype(prices: PositiveOrZeroNumber[]): void {
   Array.prototype.push.call(prices, -1);
 }
-export function byReflect(prices: PositiveOrZeroNumber[]): void {
-  Reflect.apply(prices.push, prices, [-1]);
-}
 export function byObjectAssign(prices: PositiveOrZeroNumber[]): void {
   Object.assign(prices, [-1]);
 }
@@ -127,7 +124,7 @@ export function ofAnArrayPattern(rows: readonly PositiveOrZeroNumber[][]): void 
   }
 }
 export function ofAPatternInALoop(baskets: readonly Basket[]): void {
-  for (const { prices } of baskets) {
+  for (const { prices } of [...baskets]) {
     prices.push(-1);
   }
 }

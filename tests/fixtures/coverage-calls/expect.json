@@ -369,6 +369,60 @@
         "contains": [
           "Endless recursion: countDownWrong -> countDownWrong calls itself again with the same arguments."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/declared-class.ts",
+        "line": 8,
+        "contains": ["End not proven for new Shop() in ofClass."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/declared-class.ts",
+        "line": 8,
+        "contains": ["End not proven for new Shop().lowest() in ofClass."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/declared-constant.ts",
+        "line": 7,
+        "contains": ["End not proven for lowest() in ofFunction."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/declared-constant.ts",
+        "line": 12,
+        "contains": ["End not proven for shop.least() in ofMethod."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/declared-function.ts",
+        "line": 6,
+        "contains": ["End not proven for low() in twice."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/declared-function.ts",
+        "line": 11,
+        "contains": ["End not proven for low() in returned."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/declared-namespace.ts",
+        "line": 8,
+        "contains": ["End not proven for Shop.lowest() in ofNamespace."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-name.ts",
+        "line": 5,
+        "contains": ["End not proven for Shop.lowest() in ofModule."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-name.ts",
+        "line": 10,
+        "contains": ["End not proven for least() in ofGlobal."]
       }
     ]
   }

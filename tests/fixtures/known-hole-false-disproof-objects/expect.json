@@ -123,6 +123,14 @@
         "contains": ["Contract violated: return value of defined"]
       },
       {
+        "code": "CP200",
+        "file": "src/object-define-properties.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for Object.defineProperties(item, { price: { value: 1 } }) in defined."
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/reflect-define-property.ts",
         "line": 9,
@@ -133,6 +141,22 @@
         "file": "src/reflect-define-property.ts",
         "line": 14,
         "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-define-property.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for Reflect.defineProperty(offer, \"discount\", { value: 2 }) in changed."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-define-property.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for Reflect.defineProperty(offer, \"discount\", { value: -1 }) in changedWrong."
+        ]
       },
       {
         "code": "CP100",
@@ -217,6 +241,12 @@
         "file": "src/reflect-delete-property.ts",
         "line": 9,
         "contains": ["Contract violated: return value of changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-delete-property.ts",
+        "line": 8,
+        "contains": ["End not proven for Reflect.deleteProperty(offer, \"discount\") in changed."]
       }
     ]
   }
