@@ -57,6 +57,25 @@ const programOf = async (name) => {
 };
 
 /**
+ * Says what this process waits for when somebody interrupts the run: the command gets the signal too and ends, and then its trace is deleted.
+ * @param {string} signal - The signal.
+ */
+const explainSignal = (signal) => {
+  console.error(`${signal}: waiting for the command to end`);
+};
+
+/**
+ * What Turborepo says about the task: the hash under which it stores the result, the package and the task.
+ * @param {Readonly<Record<string, string | undefined>>} environment - The environment of this process.
+ * @returns {{ readonly hash: string, readonly packageName: string, readonly task: string }} The answer.
+ */
+const taskOf = ({
+  TURBO_HASH: hash = "",
+  npm_lifecycle_event: task = "",
+  npm_package_name: name = "",
+}) => ({ hash, packageName: name === PROJECT_NAME ? ROOT_PACKAGE : name, task });
+
+/**
  * Runs the command, under strace when it has to prove what it reads.
  * @param {readonly string[]} command - The program and its arguments.
  * @returns {Promise<number>} The exit status.
@@ -69,20 +88,16 @@ const runTask = async ([started = "", ...commandArguments]) => {
   if (!traced) {
     return runInherited(program, commandArguments, options);
   }
-  const {
-    TURBO_HASH: hash = "",
-    npm_lifecycle_event: task = "",
-    npm_package_name: name = "",
-  } = process.env;
+  const isComplete = missing.length === EMPTY_LENGTH;
   const { output, status } = await runTraced(
     [program, ...commandArguments],
-    missing.length === EMPTY_LENGTH
-      ? { ...options, environment: { ...environment, CI: "true" } }
-      : options,
-    { hash, packageName: name === PROJECT_NAME ? ROOT_PACKAGE : name, task },
+    isComplete ? { ...options, environment: { ...environment, CI: "true" } } : options,
+    { ...taskOf(process.env), isComplete },
   );
   console.log(output);
   return status;
 };
 
+process.on("SIGINT", explainSignal);
+process.on("SIGTERM", explainSignal);
 process.exitCode = await runTask(process.argv.slice(ARGUMENTS_START));

@@ -31,8 +31,9 @@ const CONFIGURATION = JSON.stringify({
 const LOCKED = JSON.stringify({ packages: { "": {} } });
 const INSTALLED = JSON.stringify({ packages: {} });
 const MANIFEST = JSON.stringify({ imports: { "#a": "./a.mjs" }, scripts: { one: "one" } });
-// Logs the base of the comparison and the arguments, and fails for a task that FAKE_FAILURE names.
+// Gives FAKE_PLAN as the plan of a run; otherwise logs the base of the comparison and the arguments, and fails for a task that FAKE_FAILURE names.
 const FAKE_TURBOREPO = `#!/bin/sh
+case "$*" in *--dry=json) echo "$FAKE_PLAN"; exit 0 ;; esac
 echo "$TURBO_SCM_BASE $*" >>"$FAKE_LOG"
 case " $* " in *" $FAKE_FAILURE "*) exit ${COMMAND_FAILED} ;; esac
 `;
@@ -67,9 +68,36 @@ const makePackages = async (directory, installed) => {
 };
 
 /**
+ * Writes the scripts, the programs that they start and the files that they read.
+ * @param {string} directory - The folder of the copy.
+ * @param {{ readonly before: string, readonly hasBase: boolean, readonly hasStrace: boolean, readonly programs: string }} options - As for a run, and the folder of the programs.
+ * @returns {Promise<void>} When they are written.
+ */
+const writeCopy = async (directory, { before, hasBase, hasStrace, programs }) => {
+  await Promise.all([
+    cp(SCRIPTS_PATH, path.join(directory, "scripts"), {
+      filter: (file) => !file.includes("node_modules"),
+      recursive: true,
+    }),
+    symlink(process.execPath, path.join(programs, "node")),
+    symlink("/bin/sh", path.join(programs, "sh")),
+    writeExecutable(
+      path.join(programs, "git"),
+      `#!/bin/sh\necho '${before}'\nexit ${hasBase ? SUCCESS : COMMAND_FAILED}\n`,
+    ),
+    writeExecutable(path.join(directory, "node_modules", ".bin", "turbo"), FAKE_TURBOREPO),
+    ...(hasStrace
+      ? [writeExecutable(path.join(programs, "strace"), "#!/bin/sh\necho strace\n")]
+      : []),
+    writeFile(path.join(directory, "turbo.json"), CONFIGURATION),
+    writeFile(path.join(directory, "package.json"), MANIFEST),
+  ]);
+};
+
+/**
  * Runs "npm test" in a folder of its own.
  * @param {readonly string[]} given - Its arguments.
- * @param {{ readonly before?: string, readonly failure?: string, readonly hasBase?: boolean, readonly installed?: string, readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, whether Git has the commit to compare with, what npm says that it installed, whether there is a strace, and more variables of the environment.
+ * @param {{ readonly before?: string, readonly failure?: string, readonly hasBase?: boolean, readonly installed?: string, readonly planned?: readonly string[], readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, whether Git has the commit to compare with, what npm says that it installed, the tasks that Turborepo would start, whether there is a strace, and more variables of the environment.
  * @returns {Promise<Run>} The result.
  */
 const runTests = async (
@@ -80,38 +108,27 @@ const runTests = async (
     hasBase = true,
     hasStrace = true,
     installed = INSTALLED,
+    planned = [],
     variables = {},
   } = {},
 ) => {
   return withDirectory(async (directory) => {
-    const programs = path.join(directory, "programs");
-    const log = path.join(directory, "log");
+    const [log, programs] = ["log", "programs"].map((name) => path.join(directory, name));
     await mkdir(programs);
     await makePackages(directory, installed);
-    await Promise.all([
-      cp(SCRIPTS_PATH, path.join(directory, "scripts"), {
-        filter: (file) => !file.includes("node_modules"),
-        recursive: true,
-      }),
-      symlink(process.execPath, path.join(programs, "node")),
-      symlink("/bin/sh", path.join(programs, "sh")),
-      writeExecutable(
-        path.join(programs, "git"),
-        `#!/bin/sh\necho '${before}'\nexit ${hasBase ? SUCCESS : COMMAND_FAILED}\n`,
-      ),
-      writeExecutable(path.join(directory, "node_modules", ".bin", "turbo"), FAKE_TURBOREPO),
-      ...(hasStrace
-        ? [writeExecutable(path.join(programs, "strace"), "#!/bin/sh\necho strace\n")]
-        : []),
-      writeFile(path.join(directory, "turbo.json"), CONFIGURATION),
-      writeFile(path.join(directory, "package.json"), MANIFEST),
-      writeFile(log, ""),
-    ]);
+    await writeCopy(directory, { before, hasBase, hasStrace, programs });
+    await writeFile(log, "");
     const { output, status } = await runCaptured(
       process.execPath,
       [path.join(directory, "scripts", "test.mjs"), ...given],
       {
-        environment: { FAKE_FAILURE: failure, FAKE_LOG: log, PATH: programs, ...variables },
+        environment: {
+          FAKE_FAILURE: failure,
+          FAKE_LOG: log,
+          FAKE_PLAN: JSON.stringify({ tasks: planned.map((taskId) => ({ taskId })) }),
+          PATH: programs,
+          ...variables,
+        },
       },
     );
     const calls = await takeCalls(log);
@@ -138,8 +155,6 @@ await test("without names it asks for every test that the change affects, and fo
   assert.deepEqual(
     calls.map((call) => askedBy(call)),
     [
-      // Without the network this fails, and what needs z3 is left out.
-      [SOLVER_BUILD],
       ["check:fixtures", "//#check:fixtures:folder", "//#check:scripts:one", AFFECTED],
       ["//#check:solver", AFFECTED],
     ],
@@ -220,7 +235,7 @@ await test("a failed task fails the run, in either call, and the last call still
     // oxlint-disable-next-line eslint/no-await-in-loop -- each run copies the scripts
     const { calls, status } = await runTests([], { failure });
     assert.equal(status, COMMAND_FAILED, failure);
-    assert.equal(calls.length, ["the build of z3", failure, "the other call"].length);
+    assert.equal(calls.length, [failure, "the other call"].length);
   }
 });
 
@@ -251,23 +266,25 @@ await test("a result without a trace never stands for one that was traced, and c
   }
 });
 
-await test("without z3 what needs it is left out with a notice, but in continuous integration it fails", async () => {
-  const local = await runTests([], { failure: SOLVER_BUILD });
+await test("what needs z3 is left out with a notice where z3 cannot be built", async () => {
+  const planned = [SOLVER_BUILD, NEEDS_SOLVER];
+  const local = await runTests([], { failure: SOLVER_BUILD, planned });
   assert.equal(local.status, SUCCESS, local.output);
-  assert.match(
-    local.output,
-    /^NOTICE: z3 cannot be built \(package#build:z3\)\. Not checked: \/\/#check:solver$/mu,
-  );
+  assert.match(local.output, /^NOTICE: z3 cannot be built\. Not checked: \/\/#check:solver$/mu);
   assert.ok(local.calls.every((call) => !call.includes(NEEDS_SOLVER)));
-  const built = await runTests([], {});
+  const built = await runTests([], { planned });
   assert.ok(built.calls.some((call) => call.includes(NEEDS_SOLVER)));
-  const remote = await runTests([], { variables: { CI: "true" } });
-  assert.ok(remote.calls.some((call) => call.includes(NEEDS_SOLVER)));
-  const other = await runTests(["format"], { failure: SOLVER_BUILD });
-  assert.deepEqual(
-    other.calls.map((call) => askedBy(call)),
-    [["//#check:format", AFFECTED]],
-  );
+});
+
+await test("in continuous integration nothing is left out", async () => {
+  const situation = {
+    failure: SOLVER_BUILD,
+    planned: [SOLVER_BUILD, NEEDS_SOLVER],
+    variables: { CI: "true" },
+  };
+  const { calls } = await runTests([], situation);
+  assert.ok(calls.some((call) => call.includes(NEEDS_SOLVER)));
+  assert.ok(calls.every((call) => !call.includes(SOLVER_BUILD)));
 });
 
 await test("with other npm packages than those of the lock file nothing runs", async () => {

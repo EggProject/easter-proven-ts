@@ -175,17 +175,16 @@ const notRead = ({ name, own }, used) => {
  * Compares what a task used with what it states.
  * @param {Statement} statement - What it states.
  * @param {Used} used - What it used.
- * @param {readonly string[]} known - The files of the repository.
+ * @param {{ readonly isComplete: boolean, readonly known: readonly string[] }} repository - Whether every program is there, because a test that skips itself without one does not read its files, and the files of the repository.
  * @returns {string[]} One line for each difference.
  */
-const compare = (statement, used, known) => {
+const compare = (statement, used, { isComplete, known }) => {
+  const unread = isComplete ? notRead(statement, used) : [];
   return [
     ...notStated(statement, used, known).map(
       (file) => `✖ ${statement.name} reads ${file}, but turbo.json does not state it`,
     ),
-    ...notRead(statement, used).map(
-      (file) => `✖ ${statement.name} does not read ${file}, but turbo.json states it`,
-    ),
+    ...unread.map((file) => `✖ ${statement.name} does not read ${file}, but turbo.json states it`),
   ];
 };
 
@@ -207,10 +206,10 @@ const ownLinks = async () => {
  * Adds to the run of a task what differs from its statement. What a failed task read says nothing: it may have ended early.
  * @param {import("./child-process.mjs").CapturedRun} run - The run.
  * @param {import("./system-calls.mjs").Accesses} accesses - What its processes accessed.
- * @param {{ readonly ask: () => Promise<Statement>, readonly hash: string }} started - Asks what the task states, and the hash under which Turborepo is going to store the result.
+ * @param {{ readonly ask: () => Promise<Statement>, readonly hash: string, readonly isComplete: boolean }} started - Asks what the task states, the hash under which Turborepo is going to store the result, and whether every program is there without which a test skips itself.
  * @returns {Promise<import("./child-process.mjs").CapturedRun>} The run; a failed one when something differs.
  */
-const judge = async (run, accesses, { ask, hash }) => {
+const judge = async (run, accesses, { ask, hash, isComplete }) => {
   if (run.status !== SUCCESS) {
     return run;
   }
@@ -220,7 +219,7 @@ const judge = async (run, accesses, { ask, hash }) => {
     ...(statement.hash === hash
       ? []
       : [`✖ a file that ${statement.name} states changed in the run`]),
-    ...compare(statement, usedBy(accesses, { files, links }), files),
+    ...compare(statement, usedBy(accesses, { files, links }), { isComplete, known: files }),
   ];
   return {
     output: [run.output.trimEnd(), ...differences].join("\n"),
@@ -232,10 +231,10 @@ const judge = async (run, accesses, { ask, hash }) => {
  * Runs the command of a task under strace. It fails also when the task reads something else than turbo.json states.
  * @param {readonly string[]} command - The program and its arguments.
  * @param {{ readonly directory: string, readonly environment: Readonly<Record<string, string | undefined>> }} options - Where and how it runs.
- * @param {{ readonly hash: string, readonly packageName: string, readonly task: string }} traced - The hash of the task, its package and the task.
+ * @param {{ readonly hash: string, readonly isComplete: boolean, readonly packageName: string, readonly task: string }} traced - The hash of the task, whether every program is there without which a test skips itself, the package of the task and the task.
  * @returns {Promise<import("./child-process.mjs").CapturedRun>} The exit status and the output, with what differs at its end.
  */
-const runTraced = async (command, options, { hash, packageName, task }) => {
+const runTraced = async (command, options, { hash, isComplete, packageName, task }) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-trace-`));
   try {
     const run = await runUnderStrace(command, options, directory);
@@ -243,6 +242,7 @@ const runTraced = async (command, options, { hash, packageName, task }) => {
     return await judge(run, accesses, {
       ask: async () => askTurborepo(packageName, task, options.environment),
       hash,
+      isComplete,
     });
   } finally {
     await rm(directory, { force: true, recursive: true });

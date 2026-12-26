@@ -37,7 +37,7 @@ A change of a Go test also runs what uses the plugin: ttsc names a built plugin 
 
 A file that a task reads and does not state would bring back an old green result after a change of that file. Turborepo does not notice that itself ([its notes on undeclared inputs](https://github.com/vercel/turborepo/blob/6a2f50cb98c6b9e18f317bb0a7076bddf67f251e/skills/turborepo/references/caching/gotchas.md)), so the trace makes the task fail, and Turborepo stores no result of a task that fails. The trace also fails a task that states a file it does not read, because that file would run it for nothing, and one whose files changed while it ran.
 
-[tests/tasks.test.mjs](../tests/tasks.test.mjs) finds a test, a fixture, a Go package or an example that no task runs. It also refuses what neither Turborepo nor the trace can judge: a symbolic link other than the one to the skills, a submodule, and a control character or a line break in the name of a file.
+[tests/tasks.test.mjs](../tests/tasks.test.mjs) finds a test, a fixture, a Go package or an example that no task runs. It also fails for a new file that no task states except those that read every file, until the file has a test or stands in its list `UNTESTED`. It refuses what neither Turborepo nor the trace can judge: a symbolic link other than the one to the skills, a submodule, and a control character or a line break in the name of a file.
 
 A defect in these programs could leave out its own test, and every job would be green without a test. The job `format` therefore runs their tests and those of the workflows for every pull request with `node --test`, without Turborepo.
 
@@ -78,7 +78,7 @@ npm test -- format       # these run only by their name: build, format, lint-go,
 - **Compared with another commit:** set `TURBO_SCM_BASE` to it.
 - **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test` once before it, because it writes `turbo-cache-key.json`.
 - **One run at a time in a checkout.** Two would build the plugin into the same folder.
-- **Without a network** a z3 package that is not in place cannot be built. `npm test` then prints a notice with the chosen tasks that need it, leaves them out and runs the others. In the CI it fails.
+- **Without a network** a z3 package that is not in place cannot be built. `npm test` then prints a notice with the chosen tasks that need it, leaves them out as whole tasks, the Go tests of `analyze`, `smt` and `solvers` among them, and runs the others. In the CI it fails.
 - **After a change of `package-lock.json`** run `npm ci`. With other installed packages `npm test` stops, because it would store what the old packages gave as the result of the new ones.
 
 ## An example

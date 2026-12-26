@@ -6,6 +6,11 @@ import { EMPTY_LENGTH, SUCCESS } from "./settings.mjs";
  * @typedef {Readonly<Record<string, { readonly dependsOn?: readonly string[] }>>} Tasks
  */
 
+/**
+ * How Turborepo is asked and started: the names of the tasks that a run would start, and a run with its exit status.
+ * @typedef {{ readonly plan: (names: readonly string[]) => Promise<readonly string[]>, readonly run: (names: readonly string[]) => Promise<number> }} Turborepo
+ */
+
 // The build of the z3 of this computer, and that of every platform. Both keep the files that are in place.
 const BUILD = /#build:z3(?:-packages)?$/u;
 
@@ -31,25 +36,40 @@ const tasksThatNeed = (tasks, chosen, build) => {
 };
 
 /**
+ * The builds of z3 that a run would start. Only their failure leaves something out.
+ * @param {readonly string[]} chosen - The names of the tasks that are going to run.
+ * @param {Turborepo} turborepo - Asks and starts Turborepo.
+ * @returns {Promise<readonly string[]>} The names of those that fail.
+ */
+const failedBuilds = async (chosen, { plan, run }) => {
+  const planned = await plan(chosen);
+  const builds = planned.filter((name) => BUILD.test(name));
+  const failed = [];
+  for (const build of builds) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- both write the package of this computer
+    if ((await run([build])) !== SUCCESS) {
+      failed.push(build);
+    }
+  }
+  return failed;
+};
+
+/**
  * The tasks that need z3 and cannot get it on this computer.
  * @param {Tasks} tasks - The tasks of turbo.json.
  * @param {readonly string[]} chosen - The names of the tasks that are going to run.
- * @param {(names: readonly string[]) => Promise<number>} run - Runs tasks and returns the exit status.
+ * @param {Turborepo} turborepo - Asks and starts Turborepo.
  * @returns {Promise<readonly string[]>} Their names.
  */
-const tasksWithoutSolver = async (tasks, chosen, run) => {
+const tasksWithoutSolver = async (tasks, chosen, turborepo) => {
   const { CI = "", GITHUB_ACTIONS = "" } = process.env;
-  const isRemote = CI + GITHUB_ACTIONS !== "";
-  const builds = isRemote ? [] : Object.keys(tasks).filter((name) => BUILD.test(name));
-  const leftOut = [];
-  for (const build of builds) {
-    const needing = tasksThatNeed(tasks, chosen, build);
-    // oxlint-disable-next-line eslint/no-await-in-loop -- both write the package of this computer
-    const status = needing.length === EMPTY_LENGTH ? SUCCESS : await run([build]);
-    if (status !== SUCCESS) {
-      console.log(`NOTICE: z3 cannot be built (${build}). Not checked: ${needing.join(", ")}`);
-      leftOut.push(...needing);
-    }
+  if (chosen.length === EMPTY_LENGTH || CI + GITHUB_ACTIONS !== "") {
+    return [];
+  }
+  const failed = await failedBuilds(chosen, turborepo);
+  const leftOut = failed.flatMap((build) => tasksThatNeed(tasks, chosen, build));
+  if (leftOut.length !== EMPTY_LENGTH) {
+    console.log(`NOTICE: z3 cannot be built. Not checked: ${leftOut.join(", ")}`);
   }
   return leftOut;
 };

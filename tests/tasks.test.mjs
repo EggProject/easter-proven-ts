@@ -7,6 +7,7 @@ import {
   REPOSITORY_ROOT,
   TURBOREPO_CONFIGURATION_PATH,
 } from "#scripts/settings.mjs";
+import { isStated, patternsOf } from "#scripts/statement.mjs";
 import { lstat, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -24,6 +25,25 @@ const PLUGIN = "@easter-proven-ts/plugin";
 const RUNNER = "scripts/run-task.mjs ";
 // They download from PyPI and keep every file that is in place. The server is slower than that: a run of the CI waited 56 seconds for a stored z3. Turborepo would also write a stored one over the z3 that other tasks are running.
 const NOT_STORED = new Set([`${PLUGIN}#build:z3`, `${PLUGIN}#build:z3-packages`]);
+// They read every file, or every file of a kind, and say nothing about whether a file is tested.
+const GENERAL = new Set([
+  "//#check:format",
+  "//#check:lint-typescript",
+  "//#check:scripts:repository",
+]);
+// Files that need no task of their own: texts for people and agents, the forms of GitHub, and what an editor, Git, Turborepo or the container for local runs reads. The tests of the workflows run for every change.
+const UNTESTED = [
+  /\.md$/u,
+  /^\.agents\/(?:skills\/[^/]+\/(?:agents|references|source)|templates)\//u,
+  /^\.github\//u,
+  /^\.claude\/skills$/u,
+  /^\.idea\//u,
+  // Another test here finds the task of every test. The second file belongs to the test of the settings, which reads every file.
+  /^tests\/(?:[^/]+\.test|repeated-settings)\.mjs$/u,
+  // Programs that a person runs to record what the linter for texts is compared with.
+  /^\.agents\/skills\/skill-authoring\/scripts\/test\/support\/record-/u,
+  /^(?:Dockerfile|LICENSE|\.editorconfig|\.gitignore|\.oxfmtrc\.json|turbo\.json)$/u,
+];
 const ONCE = 1;
 const { matchesGlob } = path;
 
@@ -107,6 +127,23 @@ await test("no task leaves out its inputs, only z3 is not stored, and the result
     assert.equal(cache, !NOT_STORED.has(name), `${name} is stored`);
   }
   assert.equal(/** @type {{ signature?: unknown }} */ (remoteCache).signature, true);
+});
+
+await test("every file is stated by a task that does not read them all, or is listed with the reason", () => {
+  const fixtures = namesIn(FIXTURES_PATH, "/package.json").map((name) => `tests/fixtures/${name}`);
+  const folders = new Map([
+    ["//", [""]],
+    [PLUGIN, ["packages/plugin"]],
+  ]);
+  const particular = Object.entries(tasks).filter(([name]) => !GENERAL.has(name));
+  const patterns = particular.flatMap(([name, { inputs }]) => {
+    const [owner] = name.split("#", ONCE);
+    const inside = folders.get(owner) ?? fixtures;
+    return inside.map((folder) => patternsOf(/** @type {string[]} */ (inputs), folder));
+  });
+  const tested = files.filter((file) => UNTESTED.every((pattern) => !pattern.test(file)));
+  const unknown = tested.filter((file) => !isStated(file, patterns));
+  assert.deepEqual(unknown, []);
 });
 
 await test("no folder below the root has a .gitattributes, because every task states only that of the root", () => {

@@ -6,12 +6,14 @@ import {
   SCRIPTS_PATH,
   SUCCESS,
 } from "#scripts/settings.mjs";
-import { cp, realpath, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, realpath, writeFile } from "node:fs/promises";
 import { pathWith, withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import { runCaptured, runCapturedBytes, runInherited } from "#scripts/child-process.mjs";
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import os from "node:os";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { test } from "node:test";
 
 /**
@@ -45,6 +47,15 @@ done
 const COMMAND = `console.log(JSON.stringify({ ci: process.env.CI, turborepo: Object.keys(process.env).filter((name) => name.startsWith("TURBO_")) }));
 process.exitCode = Number(process.argv[${String(ARGUMENTS_START)}]);
 `;
+
+const RUNNER = "scripts/run-task.mjs";
+// What Turborepo and npm hand on to a task.
+const VARIABLES = {
+  TURBO_HASH: HASH,
+  TURBO_TOKEN: "secret",
+  npm_lifecycle_event: TASK,
+  npm_package_name: PROJECT_NAME,
+};
 
 /**
  * Writes the programs that stand in for Turborepo and strace, and what they answer.
@@ -112,15 +123,9 @@ const runTask = async (given) => {
     await writeRepository(directory, situation);
     const fakes = await writeFakes(directory, situation);
     const command = [process.execPath, "command.mjs", String(situation.exit)];
-    return runCaptured(process.execPath, ["scripts/run-task.mjs", ...command], {
+    return runCaptured(process.execPath, [RUNNER, ...command], {
       directory,
-      environment: {
-        ...fakes,
-        TURBO_HASH: HASH,
-        TURBO_TOKEN: "secret",
-        npm_lifecycle_event: TASK,
-        npm_package_name: PROJECT_NAME,
-      },
+      environment: { ...fakes, ...VARIABLES },
     });
   });
 };
@@ -131,8 +136,8 @@ await test("a task that reads what it states succeeds, as in continuous integrat
   assert.deepEqual(JSON.parse(output), { ci: "true", turborepo: [] });
 });
 
-await test("a test may skip itself where a program is missing", async () => {
-  const { output, status } = await runTask({ missing: ["jq"] });
+await test("a test may skip itself where a program is missing, and then does not read its files", async () => {
+  const { output, status } = await runTask({ inputs: ["one.txt", "two.txt"], missing: ["jq"] });
   assert.equal(status, SUCCESS, output);
   assert.deepEqual(JSON.parse(output), { turborepo: [] });
 });
@@ -159,6 +164,26 @@ await test("a failed task keeps its own message", async () => {
   const { output, status } = await runTask({ exit: COMMAND_FAILED, opened: "two.txt" });
   assert.equal(status, COMMAND_FAILED, output);
   assert.doesNotMatch(output, /✖/u);
+});
+
+await test("an interrupted task fails and leaves no trace in the temporary folder", async () => {
+  await withDirectory(async (created) => {
+    const directory = await realpath(created);
+    const temporary = path.join(directory, "temporary");
+    await mkdir(temporary);
+    await writeRepository(directory, SUCCEEDING);
+    const fakes = await writeFakes(directory, SUCCEEDING);
+    // The signal goes to every process of the group, as from a terminal.
+    const child = spawn(process.execPath, [RUNNER, "sh", "-c", "kill -INT 0; sleep 1"], {
+      cwd: directory,
+      detached: true,
+      env: { ...fakes, ...VARIABLES, TMPDIR: temporary },
+      stdio: "ignore",
+    });
+    await once(child, "close");
+    assert.notEqual(child.exitCode, SUCCESS);
+    assert.deepEqual(await readdir(temporary), []);
+  });
 });
 
 await test("without strace a task runs untraced", async () => {

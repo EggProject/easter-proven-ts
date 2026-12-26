@@ -161,4 +161,4 @@ const askTurborepo = async (packageName, task, environment) => {
   );
 };
 
-export { LITERAL_START, ROOT_PACKAGE, askTurborepo, isStated, statementOf };
+export { LITERAL_START, ROOT_PACKAGE, askTurborepo, isStated, patternsOf, statementOf };
