@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"maps"
 	"slices"
 	"strings"
 
@@ -159,26 +158,26 @@ func (record *moveRecord) takesMore(known *moveRecord) bool {
 // await on a path to this point. The lists of holders are shared between
 // states: a change makes a new list.
 type ownershipState struct {
-	holders  map[*shimast.Symbol][]*holder
-	moved    map[*holder]moveRecord
-	captured map[*holder]*shimast.Node
+	holders  *sharedMap[*shimast.Symbol, sharedList[*holder]]
+	moved    *sharedMap[*holder, moveRecord]
+	captured *sharedMap[*holder, *shimast.Node]
 	// reached are the holders whose value a name can be, or be a part of, when
 	// they are not all of its holders: the others are only stored in it.
-	reached map[*shimast.Symbol][]*holder
+	reached *sharedMap[*shimast.Symbol, sharedList[*holder]]
 	// released are the variables that a function which can run later captured. It
 	// captured the variable and not its value: what the variable gets afterwards
 	// is held by the function, too.
-	released map[*shimast.Symbol]releasedVariable
+	released *sharedMap[*shimast.Symbol, releasedVariable]
 	// started are the holders of what a call still uses that Promise.all runs
 	// together with the elements after it.
-	started map[*holder]startedUse
+	started *sharedMap[*holder, startedUse]
 	// placed are the places outside the function that hold a value.
-	placed map[*holder][]placedValue
+	placed *sharedMap[*holder, sharedList[placedValue]]
 	// parts are the values that a variable got as parts of its value.
-	parts map[*shimast.Symbol][]heldPart
+	parts *sharedMap[*shimast.Symbol, sharedList[heldPart]]
 	// loosened are the changes of the value that the names of a pattern share,
 	// one for each type it was changed through.
-	loosened map[*holder][]looseChange
+	loosened *sharedMap[*holder, sharedList[looseChange]]
 	// awaited is the first await on a path to this point, or nil: the code
 	// from here on can run after the function returned its promise.
 	awaited *shimast.Node
@@ -186,31 +185,47 @@ type ownershipState struct {
 
 func newOwnershipState() *ownershipState {
 	return &ownershipState{
-		holders:  map[*shimast.Symbol][]*holder{},
-		moved:    map[*holder]moveRecord{},
-		captured: map[*holder]*shimast.Node{},
-		reached:  map[*shimast.Symbol][]*holder{},
-		released: map[*shimast.Symbol]releasedVariable{},
-		started:  map[*holder]startedUse{},
-		placed:   map[*holder][]placedValue{},
-		parts:    map[*shimast.Symbol][]heldPart{},
-		loosened: map[*holder][]looseChange{},
+		holders:  newSharedMap[*shimast.Symbol, sharedList[*holder]](),
+		moved:    newSharedMap[*holder, moveRecord](),
+		captured: newSharedMap[*holder, *shimast.Node](),
+		reached:  newSharedMap[*shimast.Symbol, sharedList[*holder]](),
+		released: newSharedMap[*shimast.Symbol, releasedVariable](),
+		started:  newSharedMap[*holder, startedUse](),
+		placed:   newSharedMap[*holder, sharedList[placedValue]](),
+		parts:    newSharedMap[*shimast.Symbol, sharedList[heldPart]](),
+		loosened: newSharedMap[*holder, sharedList[looseChange]](),
 		awaited:  nil,
 	}
 }
 
 func (state *ownershipState) copied() *ownershipState {
 	return &ownershipState{
-		holders:  maps.Clone(state.holders),
-		moved:    maps.Clone(state.moved),
-		captured: maps.Clone(state.captured),
-		reached:  maps.Clone(state.reached),
-		released: maps.Clone(state.released),
-		started:  maps.Clone(state.started),
-		placed:   maps.Clone(state.placed),
-		parts:    maps.Clone(state.parts),
-		loosened: maps.Clone(state.loosened),
+		holders:  state.holders.copied(),
+		moved:    state.moved.copied(),
+		captured: state.captured.copied(),
+		reached:  state.reached.copied(),
+		released: state.released.copied(),
+		started:  state.started.copied(),
+		placed:   state.placed.copied(),
+		parts:    state.parts.copied(),
+		loosened: state.loosened.copied(),
 		awaited:  state.awaited,
+	}
+}
+
+// emptied is a state that knows nothing, and that can be joined with this one.
+func (state *ownershipState) emptied() *ownershipState {
+	return &ownershipState{
+		holders:  state.holders.emptied(),
+		moved:    state.moved.emptied(),
+		captured: state.captured.emptied(),
+		reached:  state.reached.emptied(),
+		released: state.released.emptied(),
+		started:  state.started.emptied(),
+		placed:   state.placed.emptied(),
+		parts:    state.parts.emptied(),
+		loosened: state.loosened.emptied(),
+		awaited:  nil,
 	}
 }
 
@@ -231,22 +246,39 @@ func (state *ownershipState) add(other *ownershipState) bool {
 	grown := state.awaited == nil && other.awaited != nil
 	state.awaited = cmp.Or(state.awaited, other.awaited)
 	grown = state.addReached(other) || grown
-
-	for symbol, holders := range other.holders {
-		grown = state.addHolders(symbol, holders) || grown
-	}
-
-	grown = state.addMoved(other.moved) || grown
+	grown = state.addNames(other) || grown
+	grown = state.addMoves(other) || grown
 
 	return state.addCaptured(other) || grown
+}
+
+func (state *ownershipState) addNames(other *ownershipState) bool {
+	grown := false
+
+	for symbol, holders := range state.holders.differences(other.holders) {
+		if holders.right != nil {
+			grown = state.addHolders(symbol, holders.right.elements) || grown
+		}
+	}
+
+	return grown
+}
+
+func (state *ownershipState) addMoves(other *ownershipState) bool {
+	grown := false
+	for current, record := range state.moved.differences(other.moved) {
+		grown = record.right != nil && state.addMoved(current, record.right) || grown
+	}
+
+	return grown
 }
 
 func (state *ownershipState) addCaptured(other *ownershipState) bool {
 	grown := addMissing(state.captured, other.captured)
 	grown = addMissing(state.released, other.released) || grown
-	grown = state.addPlaced(other.placed) || grown
-	grown = state.addParts(other.parts) || grown
-	grown = state.addLoosened(other.loosened) || grown
+	grown = addElements(state.placed, other.placed) || grown
+	grown = addElements(state.parts, other.parts) || grown
+	grown = addElements(state.loosened, other.loosened) || grown
 
 	return addMissing(state.started, other.started) || grown
 }
@@ -267,11 +299,11 @@ func (state *ownershipState) keptApart(other *ownershipState) *ownershipState {
 
 // keptOf are the bindings whose value was given away on another path, and that
 // another name keeps on this one.
-func (state *ownershipState) keptOf(moved map[*holder]moveRecord) []*holder {
+func (state *ownershipState) keptOf(moved *sharedMap[*holder, moveRecord]) []*holder {
 	var kept []*holder
 
-	for current, record := range moved {
-		if _, found := state.moved[current]; !found && current.origin == nil && record.element == nil {
+	for current, record := range state.moved.differences(moved) {
+		if record.left == nil && current.origin == nil && record.right.element == nil {
 			kept = append(kept, current)
 		}
 	}
@@ -289,8 +321,8 @@ func (state *ownershipState) keptOf(moved map[*holder]moveRecord) []*holder {
 func (state *ownershipState) sharedHolders() map[*holder]bool {
 	shared := map[*holder]bool{}
 
-	for symbol, holders := range state.holders {
-		for _, current := range holders {
+	for symbol, holders := range state.holders.entries() {
+		for _, current := range holders.elements {
 			shared[current] = shared[current] || current.symbol != symbol
 		}
 	}
@@ -303,33 +335,35 @@ func (state *ownershipState) keeps(kept []*holder) {
 	for _, current := range kept {
 		state.replace(current, current.standsApart())
 
-		if captured, found := state.captured[current]; found {
-			state.captured[current.standsApart()] = captured
+		if captured, found := state.captured.get(current); found {
+			state.captured.set(current.standsApart(), captured)
 		}
 	}
 }
 
 // replace puts another holder in the place of one in every name.
 func (state *ownershipState) replace(old, replacement *holder) {
-	for symbol, holders := range state.holders {
-		state.holders[symbol] = renamed(holders, old, replacement)
-	}
-
-	for symbol, holders := range state.reached {
-		state.reached[symbol] = renamed(holders, old, replacement)
-	}
-
+	replaceIn(state.holders, old, replacement)
+	replaceIn(state.reached, old, replacement)
 	state.replacePlaced(old, replacement)
 	state.replaceParts(old, replacement)
 
-	if record, moved := state.moved[old]; moved {
-		state.addMoved(map[*holder]moveRecord{replacement: record})
-		delete(state.moved, old)
+	if record, moved := state.moved.get(old); moved {
+		state.addMoved(replacement, &record)
+		state.moved.remove(old)
 	}
 
-	if use, started := state.started[old]; started {
-		state.started[replacement] = use
-		delete(state.started, old)
+	if use, started := state.started.get(old); started {
+		state.started.set(replacement, use)
+		state.started.remove(old)
+	}
+}
+
+func replaceIn(names *sharedMap[*shimast.Symbol, sharedList[*holder]], old, replacement *holder) {
+	for symbol, holders := range names.entries() {
+		if slices.Contains(holders.elements, old) {
+			names.set(symbol, listOf(renamed(holders.elements, old, replacement)))
+		}
 	}
 }
 
@@ -338,16 +372,16 @@ func (state *ownershipState) replace(old, replacement *holder) {
 func (state *ownershipState) addReached(other *ownershipState) bool {
 	grown := false
 
-	for symbol, holders := range state.reached {
-		if added := other.reachedBy(symbol); !holdsAll(holders, added) {
-			state.reached[symbol] = unionOfHolders(holders, added)
-			grown = true
+	for symbol := range state.reached.differences(other.reached) {
+		known, more := state.reached.get(symbol)
+		if !more {
+			known = state.holders.at(symbol)
 		}
-	}
 
-	for symbol, holders := range other.reached {
-		if _, found := state.reached[symbol]; !found {
-			state.reached[symbol] = unionOfHolders(state.holders[symbol], holders)
+		joined, added := known.with(other.reachedBy(symbol)...)
+		if added || !more {
+			state.reached.set(symbol, joined)
+
 			grown = true
 		}
 	}
@@ -355,69 +389,102 @@ func (state *ownershipState) addReached(other *ownershipState) bool {
 	return grown
 }
 
+// heldBy are the holders of the value of a name. The list belongs to the state.
+func (state *ownershipState) heldBy(symbol *shimast.Symbol) []*holder {
+	return state.holders.at(symbol).elements
+}
+
 // reachedBy are the holders whose value a name can be, or be a part of.
 func (state *ownershipState) reachedBy(symbol *shimast.Symbol) []*holder {
-	if known, found := state.reached[symbol]; found {
-		return known
+	if known, found := state.reached.get(symbol); found {
+		return known.elements
 	}
 
-	return state.holders[symbol]
+	return state.heldBy(symbol)
 }
 
 // stores records that every name of a container holds a value from now on.
 // containers are the holders of the container, and added those of the value.
 func (state *ownershipState) stores(containers, added []*holder) {
-	for symbol, holders := range state.holders {
-		if !sharesHolder(holders, containers) || holdsAll(holders, added) {
+	for symbol, holders := range state.holders.entries() {
+		if !sharesHolder(holders.elements, containers) {
 			continue
 		}
 
-		if _, found := state.reached[symbol]; !found {
-			state.reached[symbol] = holders
+		joined, grown := holders.with(added...)
+		if !grown {
+			continue
 		}
 
-		state.holders[symbol] = unionOfHolders(holders, added)
+		if !state.reached.has(symbol) {
+			state.reached.set(symbol, holders)
+		}
+
+		state.holders.set(symbol, joined)
 	}
 }
 
 func (state *ownershipState) addHolders(symbol *shimast.Symbol, holders []*holder) bool {
-	known, found := state.holders[symbol]
-	if found && holdsAll(known, holders) {
+	known, found := state.holders.get(symbol)
+
+	joined, grown := known.with(holders...)
+	if found && !grown {
 		return false
 	}
 
-	state.holders[symbol] = unionOfHolders(known, holders)
+	state.holders.set(symbol, joined)
 
 	return true
 }
 
 // addMissing adds the entries of another map whose keys a map lacks, and
 // reports whether there were any.
-func addMissing[Key comparable, Value any](known, other map[Key]Value) bool {
-	before := len(known)
+func addMissing[Key comparable, Value any](known, other *sharedMap[Key, Value]) bool {
+	before := known.length
 
-	for key, value := range other {
-		if _, found := known[key]; !found {
-			known[key] = value
+	for key, value := range known.differences(other) {
+		if value.left == nil {
+			known.set(key, *value.right)
 		}
 	}
 
-	return len(known) > before
+	return known.length > before
 }
 
-// addMoved adds what was moved on another path.
-func (state *ownershipState) addMoved(moved map[*holder]moveRecord) bool {
+// addElements adds the elements of the lists of another map, and reports whether
+// a list lacked one.
+func addElements[Key, Element comparable](known, other *sharedMap[Key, sharedList[Element]]) bool {
 	grown := false
 
-	for current, record := range moved {
-		known, found := state.moved[current]
-		if !found || record.takesMore(&known) {
-			state.moved[current] = record
-			grown = true
+	for key, value := range known.differences(other) {
+		if value.right != nil {
+			grown = addTo(known, key, value.right.elements...) || grown
 		}
 	}
 
 	return grown
+}
+
+// addTo adds elements to the list of a key, and reports whether it lacked one.
+func addTo[Key, Element comparable](known *sharedMap[Key, sharedList[Element]], key Key, added ...Element) bool {
+	joined, grown := known.at(key).with(added...)
+	if grown {
+		known.set(key, joined)
+	}
+
+	return grown
+}
+
+// addMoved adds what was moved on another path.
+func (state *ownershipState) addMoved(current *holder, record *moveRecord) bool {
+	known, found := state.moved.get(current)
+	if found && !record.takesMore(&known) {
+		return false
+	}
+
+	state.moved.set(current, *record)
+
+	return true
 }
 
 // unionOfHolders appends the holders of added that holders lacks, in order.
@@ -430,11 +497,6 @@ func unionOfHolders(holders, added []*holder) []*holder {
 	}
 
 	return result
-}
-
-// holdsAll reports whether a list has every holder of another one.
-func holdsAll(holders, wanted []*holder) bool {
-	return all(wanted, func(current *holder) bool { return slices.Contains(holders, current) })
 }
 
 // sharesHolder reports whether two lists of holders have one in common.
@@ -494,6 +556,8 @@ type ownershipWalker struct {
 	// laterFunctions the functions made in it that can run later.
 	functionNames  map[*shimast.Node]*functionNames
 	laterFunctions map[*shimast.Node]*laterCode
+	// namingObjects remembers namesObjects.
+	namingObjects map[*shimast.Node]bool
 	// stores are the places a summary has recorded as storing an argument.
 	stores map[*shimast.Node]bool
 	name   string
@@ -536,6 +600,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		thrown: nil, unnamed: map[*shimast.Symbol]bool{}, finishing: settings.EmptyLength, moves: settings.EmptyLength,
 		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{},
 		capturedNames: map[*shimast.Node][]capturedName{}, laterFunctions: map[*shimast.Node]*laterCode{},
+		namingObjects: map[*shimast.Node]bool{},
 		functionNames: map[*shimast.Node]*functionNames{}, sharedParts: map[*shimast.Node]*holder{},
 	}
 	walker.thrown = walker.unnamedValue()
@@ -958,9 +1023,7 @@ func (analyzer *Analyzer) mutableType(current *shimchecker.Type) bool {
 
 // isLocal reports whether a symbol is a binding of the function walked.
 func (walker *ownershipWalker) isLocal(symbol *shimast.Symbol) bool {
-	_, found := walker.state.holders[symbol]
-
-	return found
+	return walker.state.holders.has(symbol)
 }
 
 // bindTo binds every name of a declaration name or pattern to its own holder
@@ -1015,12 +1078,12 @@ func (walker *ownershipWalker) bindName(name *shimast.Node, from []*holder) {
 		from = walker.enclosedAmong(from)
 	}
 
-	if held, rebound := walker.state.holders[symbol]; rebound {
-		from = walker.rebinds(name, symbol, held, from)
+	if held, rebound := walker.state.holders.get(symbol); rebound {
+		from = walker.rebinds(name, symbol, held.elements, from)
 	}
 
-	walker.state.holders[symbol] = unionOfHolders([]*holder{own}, from)
-	delete(walker.state.reached, symbol)
+	walker.state.holders.set(symbol, listOf(append([]*holder{own}, from...)))
+	walker.state.reached.remove(symbol)
 	walker.capturedAgain(name, symbol)
 }
 
@@ -1116,7 +1179,7 @@ func (walker *ownershipWalker) report(node *shimast.Node, code diagnostic.Code, 
 
 // used checks a read of a binding: its value must not have been moved.
 func (walker *ownershipWalker) used(identifier *shimast.Node, symbol *shimast.Symbol) {
-	walker.usedHolders(identifier, walker.state.holders[symbol])
+	walker.usedHolders(identifier, walker.state.heldBy(symbol))
 }
 
 // usedHolders checks a read of a value that belongs to holders: none of them
@@ -1133,7 +1196,7 @@ func (walker *ownershipWalker) usedHolders(identifier *shimast.Node, holders []*
 	}
 
 	for _, current := range holders {
-		if record, moved := walker.state.moved[current]; moved && !holdsThrough(holders, record.element) {
+		if record, moved := walker.state.moved.get(current); moved && !holdsThrough(holders, record.element) {
 			walker.reportUseAfterMove(identifier, nodeText(walker.file, identifier), &record)
 
 			return
@@ -1389,7 +1452,7 @@ func (walker *ownershipWalker) markMoved(current *holder, holders []*holder, rec
 	}
 
 	walker.places([]*holder{current}, placedValue{declared: record.declared, at: record.at, into: record.into})
-	walker.state.moved[current] = moved
+	walker.state.moved.set(current, moved)
 	walker.moves++
 	walker.disturbsStarted(record.at, []*holder{current})
 }
@@ -1429,7 +1492,7 @@ func (walker *ownershipWalker) notMovable(current *holder, into *shimast.Node) s
 		return current.reason()
 	}
 
-	if capturedBy, captured := walker.state.captured[current]; captured && !walker.reaches(into, capturedBy) {
+	if capturedBy, captured := walker.state.captured.get(current); captured && !walker.reaches(into, capturedBy) {
 		return current.name + " is captured by the function at " + walker.analyzer.location(walker.file, capturedBy)
 	}
 

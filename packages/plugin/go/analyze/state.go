@@ -2,7 +2,7 @@ package analyze
 
 import (
 	"cmp"
-	"maps"
+	"iter"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -10,20 +10,17 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-func copyState(state map[*shimast.Symbol]value) map[*shimast.Symbol]value {
-	copied := make(map[*shimast.Symbol]value, len(state))
-	maps.Copy(copied, state)
+// mergeState joins the states of the two branches of a condition. What neither
+// branch changed stays as it is.
+func mergeState(condition smt.Term, whenTrue, whenFalse *sharedMap[*shimast.Symbol, value],
+) *sharedMap[*shimast.Symbol, value] {
+	merged := whenTrue.copied()
 
-	return copied
-}
-
-// mergeState joins the states of the two branches of a condition.
-func mergeState(condition smt.Term, whenTrue, whenFalse map[*shimast.Symbol]value) map[*shimast.Symbol]value {
-	merged := map[*shimast.Symbol]value{}
-
-	for symbol, left := range whenTrue {
-		if right, found := whenFalse[symbol]; found {
-			merged[symbol] = mergeValue(condition, left, right)
+	for symbol, values := range whenTrue.differences(whenFalse) {
+		if values.left != nil && values.right != nil {
+			merged.set(symbol, mergeValue(condition, *values.left, *values.right))
+		} else {
+			merged.remove(symbol)
 		}
 	}
 
@@ -41,24 +38,28 @@ func (prover *prover) havoc(node *shimast.Node, why string) {
 
 	assigned := assignedNames(node)
 
-	for _, symbol := range inDeclarationOrder(prover.state) {
-		current := prover.state[symbol]
+	for _, symbol := range inDeclarationOrder(prover.state.entries()) {
+		current := prover.state.at(symbol)
 		if !assigned[symbol.Name()] {
 			continue
 		}
 
 		if current.isScalar() {
-			prover.state[symbol] = prover.opaqueValue(current.term.Sort, symbol.Name()+" ("+why+")")
+			prover.state.set(symbol, prover.opaqueValue(current.term.Sort, symbol.Name()+" ("+why+")"))
 		} else {
-			prover.state[symbol] = unknownValue()
+			prover.state.set(symbol, unknownValue())
 		}
 	}
 }
 
 // inDeclarationOrder returns the bindings of a map ordered by the position of
 // their declaration. Renaming an identifier does not change this order.
-func inDeclarationOrder[Value any](bindings map[*shimast.Symbol]Value) []*shimast.Symbol {
-	return slices.SortedFunc(maps.Keys(bindings), func(left, right *shimast.Symbol) int {
+func inDeclarationOrder[Value any](bindings iter.Seq2[*shimast.Symbol, Value]) []*shimast.Symbol {
+	symbols := func(yield func(*shimast.Symbol) bool) {
+		bindings(func(symbol *shimast.Symbol, _ Value) bool { return yield(symbol) })
+	}
+
+	return slices.SortedFunc(symbols, func(left, right *shimast.Symbol) int {
 		return cmp.Compare(declarationPosition(left), declarationPosition(right))
 	})
 }

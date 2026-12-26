@@ -1,0 +1,97 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+)
+
+// nameUses is what the names of a file are used for, read in one walk. A
+// question about one name that walks the code itself makes the analysis of a file
+// with many names take the square of the time.
+type nameUses struct {
+	// places are where the code names a binding, in the order of the file.
+	places map[*shimast.Symbol][]*shimast.Node
+	// escaping are the bindings named somewhere other than as the function that a
+	// call calls.
+	escaping map[*shimast.Symbol]bool
+	// kept are the bindings named somewhere other than as a function whose
+	// iterator is run to its end right there.
+	kept map[*shimast.Symbol]bool
+}
+
+// usesIn are the uses of the names in a file.
+func (analyzer *Analyzer) usesIn(file *shimast.SourceFile) *nameUses {
+	if known, found := analyzer.nameUses[file]; found {
+		return known
+	}
+
+	uses := &nameUses{
+		places: map[*shimast.Symbol][]*shimast.Node{}, escaping: map[*shimast.Symbol]bool{},
+		kept: map[*shimast.Symbol]bool{},
+	}
+	analyzer.nameUses[file] = uses
+
+	var read func(node *shimast.Node) bool
+
+	read = func(node *shimast.Node) bool {
+		if node.Kind == shimast.KindIdentifier && !isDeclarationName(node) {
+			uses.add(analyzer.valueSymbol(node), node)
+		}
+
+		node.ForEachChild(read)
+
+		return false
+	}
+	file.AsNode().ForEachChild(read)
+
+	return uses
+}
+
+func (uses *nameUses) add(symbol *shimast.Symbol, name *shimast.Node) {
+	if symbol == nil {
+		return
+	}
+
+	uses.places[symbol] = append(uses.places[symbol], name)
+
+	if name.Parent.Kind != shimast.KindCallExpression || name.Parent.Expression() != name {
+		uses.escaping[symbol] = true
+	}
+
+	if !isCallee(name) || !isIterated(outerParent(name).parent) {
+		uses.kept[symbol] = true
+	}
+}
+
+// objectName is a function, and a variable that it can name.
+type objectName struct {
+	function *shimast.Node
+	symbol   *shimast.Symbol
+}
+
+// givesObject reports whether a function names a variable for an object, and
+// not for a number, a text or another value that is none.
+func (analyzer *Analyzer) givesObject(function *shimast.Node, symbol *shimast.Symbol) bool {
+	asked := objectName{function: function, symbol: symbol}
+	if known, found := analyzer.objectNames[asked]; found {
+		return known
+	}
+
+	places := analyzer.usesIn(sourceFileOf(function)).places[symbol]
+	analyzer.objectNames[asked] = slices.ContainsFunc(places, func(name *shimast.Node) bool {
+		return inside(name, function) && analyzer.standsForObject(name)
+	})
+
+	return analyzer.objectNames[asked]
+}
+
+// standsForObject reports whether a name, with the members read from it, is an
+// object.
+func (analyzer *Analyzer) standsForObject(name *shimast.Node) bool {
+	for isMemberAccess(name.Parent) && name.Parent.Expression() == name && !isCallee(name.Parent) {
+		name = name.Parent
+	}
+
+	return analyzer.isReference(name)
+}

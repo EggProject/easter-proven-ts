@@ -1,0 +1,112 @@
+package analyze_test
+
+import (
+	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// A program that is twice as large needs about twice as much. These tests
+// analyse a program in two sizes, one twice as large as the other, and compare
+// the memory the analysis allocates, which does not depend on the load of the
+// machine. What a program without a step allocates is left out.
+
+const (
+	// largestGrowthPerDoubling is how many times more memory a program needs that
+	// is twice as large. Four times is the square.
+	largestGrowthPerDoubling = 3
+	// The number of steps after which work that grows with the square needs more
+	// memory than the rest of the analysis.
+	someSteps      = 100
+	hundredsSteps  = 400
+	thousandSteps  = 1000
+	thousandsSteps = 3000
+)
+
+// repeatingPrograms have a step that is written many times.
+func repeatingPrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "values stored in one list", steps: hundredsSteps,
+			start: "interface Box { value: number; other: number }\nexport function run(): number {\n" +
+				"  const list: Box[] = [];\n",
+			step: "  const box#: Box = { value: #, other: 2 };\n  list.push(box#);\n",
+			end:  "  return list.length;\n}\n",
+		},
+		{
+			name: "the elements of an array literal", steps: thousandSteps,
+			start: "export const table: readonly string[] = [\n", step: "  \"word#\",\n", end: "];\n",
+		},
+		{
+			name: "functions in a circle that write a variable each", steps: someSteps,
+			start: "interface Cell { value: number }\nconst cell0: Cell = { value: 0 };\n" +
+				"export function call0(depth: number): number { return depth > 0 ? last(depth - 1) : depth; }\n",
+			step: "const cell#: Cell = { value: 0 };\nexport function call#(depth: number): number {\n" +
+				"  cell#.value = depth;\n  if (depth > 0) { return call#-(depth - 1); }\n  return depth;\n}\n",
+			end: "function last(depth: number): number { return call#(depth); }\n",
+		},
+		{
+			name: "functions in a circle that store their argument", steps: someSteps,
+			start: "interface Box { value: number }\nconst store: Box[] = [];\n" +
+				"export function call0(box: Box, depth: number): void { if (depth > 0) { last(box, depth - 1); } }\n",
+			step: "export function call#(box: Box, depth: number): void {\n" +
+				"  if (depth > 0) { call#-(box, depth - 1); return; }\n  store.push(box);\n}\n",
+			end: "function last(box: Box, depth: number): void { call#(box, depth); }\n",
+		},
+		{
+			name: "awaits in one function", steps: hundredsSteps,
+			start: "export function start(load: (index: number) => Promise<number>, " +
+				"run: (task: () => Promise<void>) => void): void {\n  run(async (): Promise<void> => {\n",
+			step: "    await load(#);\n", end: "  });\n}\n",
+		},
+		{
+			name: "functions that call the one before", steps: hundredsSteps,
+			start: "export function call0(depth: number): number { return depth; }\n",
+			step: "let count# = 0;\nexport function call#(depth: number): number {\n" +
+				"  count# = depth;\n  return call#-(count#);\n}\n",
+			end: "",
+		},
+		{
+			name: "functions that call the one before and change an object", steps: hundredsSteps,
+			start: "interface Cell { value: number }\nexport function call0(depth: number): number { return depth; }\n",
+			step: "const cell#: Cell = { value: 0 };\nexport function call#(depth: number): number {\n" +
+				"  cell#.value = depth;\n  return call#-(depth);\n}\n",
+			end: "",
+		},
+		{
+			name: "variables and conditions", steps: hundredsSteps,
+			start: "export function run(first: number, act: (value: number) => void): void {\n",
+			step:  "  const name#: number = first;\n  if (name# > 0) { act(first); }\n", end: "}\n",
+		},
+		{
+			name: "functions with a return type of their own", steps: thousandsSteps,
+			start: "", step: "export function name#(value: string): string[] { return [value]; }\n", end: "",
+		},
+	}
+}
+
+// TestAProgramTwiceAsLargeTakesTwiceAsMuch verifies that the analysis does not
+// copy or walk everything it knows again for every step of a program.
+//
+//nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
+func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
+	programs := repeatingPrograms()
+	allocated(test, programs[settings.FirstElement].text(firstStep))
+
+	empty := allocated(test, "")
+
+	for index := range programs {
+		program := &programs[index]
+
+		test.Run(program.name, func(test *testing.T) {
+			small := allocated(test, program.text(program.steps)) - empty
+			large := allocated(test, program.text(program.steps*twice)) - empty
+
+			test.Logf("%d steps allocate %d bytes, and twice as many %d", program.steps, small, large)
+
+			if large > small*largestGrowthPerDoubling {
+				test.Errorf("%d steps allocate %d bytes, and twice as many %d", program.steps, small, large)
+			}
+		})
+	}
+}

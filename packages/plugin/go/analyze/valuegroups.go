@@ -138,6 +138,8 @@ type groupReader struct {
 	results map[*shimast.Node]*valueGroup
 	// callbacks are the nested functions whose arguments are known.
 	callbacks map[*shimast.Node]bool
+	// suspended are the nested functions at an await of which other code runs.
+	suspended map[*shimast.Node]bool
 	readers   map[shimast.Kind]func(node *shimast.Node)
 
 	receiver *valueGroup
@@ -172,9 +174,10 @@ func (analyzer *Analyzer) groupsOf(scope *shimast.Node) *groupReader {
 	reader := &groupReader{
 		analyzer: analyzer, scope: scope, symbols: map[*shimast.Symbol]*valueGroup{},
 		values: map[*shimast.Node]*valueGroup{}, results: map[*shimast.Node]*valueGroup{},
-		callbacks: map[*shimast.Node]bool{}, nested: nil, receiver: newValueGroup(), parameters: nil,
-		further: newValueGroup(), outside: newValueGroup(), readers: nil, others: false, gives: false, throws: false,
-		rebinds: false, thrown: newValueGroup(), containers: map[*valueGroup][]*valueGroup{}, awaits: nil,
+		callbacks: map[*shimast.Node]bool{}, suspended: map[*shimast.Node]bool{}, nested: nil,
+		receiver: newValueGroup(), parameters: nil, further: newValueGroup(), outside: newValueGroup(),
+		readers: nil, others: false, gives: false, throws: false, rebinds: false,
+		thrown: newValueGroup(), containers: map[*valueGroup][]*valueGroup{}, awaits: nil,
 		closes: false, yields: false, hands: false, reassigns: false,
 	}
 	reader.outside.outside = true

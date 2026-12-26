@@ -25,7 +25,7 @@ type arrayOperation struct {
 	copied *arraySnapshot
 	// state is the bindings when the method is called: the callback runs
 	// then, also when the prover applies it to an element read later.
-	state  map[*shimast.Symbol]value
+	state  *sharedMap[*shimast.Symbol, value]
 	method string
 	// label names the result in messages: items.map(...).
 	label string
@@ -105,7 +105,7 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 
 	result := evaluate(prover, &arrayOperation{
 		node: node, source: receiver.array, callback: callback, argument: argument, method: method,
-		label: nodeText(prover.file, callee) + "(...)", state: copyState(prover.state),
+		label: nodeText(prover.file, callee) + "(...)", state: prover.state.copied(),
 		copied: prover.snapshotOf(receiver.array), epoch: prover.epoch,
 		elementsEpoch: prover.callbackEpoch(argument), changes: prover.analyzer.changesInCallback(argument),
 	})
@@ -219,7 +219,7 @@ func (prover *prover) inline(operation *arrayOperation, argument value) (value, 
 	}
 
 	state, path, obligations := prover.state, prover.path, len(prover.obligations)
-	prover.state = copyState(operation.state)
+	prover.state = operation.state.copied()
 
 	if parameters := operation.callback.Parameters(); len(parameters) == singleParameter {
 		name := parameters[settings.FirstElement].Name()
@@ -229,7 +229,7 @@ func (prover *prover) inline(operation *arrayOperation, argument value) (value, 
 			return unknownValue(), false
 		}
 
-		prover.state[prover.symbolOf(name)] = argument
+		prover.state.set(prover.symbolOf(name), argument)
 	}
 
 	inlined, epoch := unknownValue(), operation.epoch

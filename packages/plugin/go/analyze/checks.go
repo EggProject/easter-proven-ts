@@ -49,7 +49,7 @@ func (edits *fileEdits) checkerName(current *shape) string {
 		return name
 	}
 
-	name := edits.uniqueName(helperBaseName(current), current)
+	name := edits.uniqueName(helperBaseName(current))
 	edits.names[current] = name
 	edits.helpers[name] = current
 
@@ -65,18 +65,20 @@ func (edits *fileEdits) checkerName(current *shape) string {
 }
 
 // uniqueName returns base, or base with a number when another shape or a
-// shared helper already has that name.
-func (edits *fileEdits) uniqueName(base string, current *shape) string {
-	const firstNumber = 2
+// shared helper already has that name. A name that is taken stays taken, so the
+// search goes on behind the number that the last shape with this base got.
+func (edits *fileEdits) uniqueName(base string) string {
+	for {
+		edits.lastNumbers[base]++
 
-	name := base
-	for number := firstNumber; ; number++ {
-		owner, taken := edits.helpers[name]
-		if !isSharedHelper(name) && (!taken || owner == current) {
-			return name
+		name := base
+		if number := edits.lastNumbers[base]; number > singleArgument {
+			name += strconv.Itoa(number)
 		}
 
-		name = base + strconv.Itoa(number)
+		if _, taken := edits.helpers[name]; !taken && !isSharedHelper(name) {
+			return name
+		}
 	}
 }
 

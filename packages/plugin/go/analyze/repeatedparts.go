@@ -187,7 +187,7 @@ func (walker *ownershipWalker) partsOfPlace(place *shimast.Node) []heldPart {
 	var parts []heldPart
 
 	if name != nil {
-		for _, part := range walker.state.parts[walker.symbolOf(name)] {
+		for _, part := range walker.state.parts.at(walker.symbolOf(name)).elements {
 			known[part.holder] = true
 
 			if path, found := part.path.after(read); found {
@@ -237,7 +237,7 @@ func (walker *ownershipWalker) holdsParts(name, value *shimast.Node) {
 		return
 	}
 
-	delete(walker.state.parts, walker.symbolOf(name))
+	walker.state.parts.remove(walker.symbolOf(name))
 
 	if value == nil {
 		return
@@ -245,7 +245,7 @@ func (walker *ownershipWalker) holdsParts(name, value *shimast.Node) {
 
 	parts := slices.DeleteFunc(walker.partsOf(value), func(part heldPart) bool { return part.path == wholeValue })
 	if len(parts) > settings.EmptyLength {
-		walker.state.parts[walker.symbolOf(name)] = parts
+		walker.state.parts.set(walker.symbolOf(name), listOf(parts))
 	}
 }
 
@@ -257,11 +257,11 @@ func (walker *ownershipWalker) storesParts(container, value *shimast.Node, conta
 	written := walker.variableOf(name)
 	step := walker.stepOfStore(container)
 
-	for symbol, holders := range walker.state.holders {
+	for symbol, holders := range walker.state.holders.entries() {
 		switch {
 		case symbol == written:
 			walker.addPartsOf(value, symbol, func(within partPath) partPath { return path + within.under(step) })
-		case sharesHolder(holders, containers):
+		case sharesHolder(holders.elements, containers):
 			walker.addPartsOf(value, symbol, func(partPath) partPath { return wholeValue.under(unknownStep) })
 		default:
 		}
@@ -285,22 +285,9 @@ func (walker *ownershipWalker) addPartsOf(
 	for _, part := range walker.partsOf(value) {
 		if part.holder.ofBinding().symbol != symbol {
 			part.path = placed(part.path)
-			walker.state.addPart(symbol, part)
+			addTo(walker.state.parts, symbol, part)
 		}
 	}
-}
-
-// addPart records one more part of what a variable holds, and reports whether
-// it was not known.
-func (state *ownershipState) addPart(symbol *shimast.Symbol, part heldPart) bool {
-	known := state.parts[symbol]
-	if slices.Contains(known, part) {
-		return false
-	}
-
-	state.parts[symbol] = append(slices.Clone(known), part)
-
-	return true
 }
 
 // stepOfStore is the step from a container to the value that the code around
@@ -317,31 +304,25 @@ func (walker *ownershipWalker) stepOfStore(container *shimast.Node) string {
 	return unknownStep
 }
 
-// addParts joins the parts that the variables have on another path.
-func (state *ownershipState) addParts(others map[*shimast.Symbol][]heldPart) bool {
-	grown := false
-
-	for symbol, parts := range others {
-		for _, part := range parts {
-			grown = state.addPart(symbol, part) || grown
-		}
-	}
-
-	return grown
-}
-
 // replaceParts puts another holder in the place of one.
 func (state *ownershipState) replaceParts(old, replacement *holder) {
-	for symbol, parts := range state.parts {
-		replaced := slices.Clone(parts)
-		for index := range replaced {
-			if replaced[index].holder == old {
-				replaced[index].holder = replacement
-			}
+	for symbol, parts := range state.parts.entries() {
+		if slices.ContainsFunc(parts.elements, func(part heldPart) bool { return part.holder == old }) {
+			state.parts.set(symbol, listOf(partsOf(parts.elements, old, replacement)))
 		}
-
-		state.parts[symbol] = replaced
 	}
+}
+
+// partsOf are parts in which another holder stands in the place of one.
+func partsOf(parts []heldPart, old, replacement *holder) []heldPart {
+	replaced := slices.Clone(parts)
+	for index := range replaced {
+		if replaced[index].holder == old {
+			replaced[index].holder = replacement
+		}
+	}
+
+	return replaced
 }
 
 // reportRepeated reports a value that holds one object in two parts whose types

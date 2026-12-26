@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -64,5 +65,42 @@ func TestIndependentParts(test *testing.T) {
 			slices.Equal(left.path, right.path)
 	}) {
 		test.Errorf("the parts are %v, expected %v", parts, expected)
+	}
+}
+
+// chainOfConstants connects each constant with the next one, the last pair
+// first, so a search that reads the hypotheses from the start over and over
+// finds one constant each time.
+func chainOfConstants(length int) []smt.Term {
+	hypotheses := make([]smt.Term, settings.EmptyLength, length)
+	for index := length; index > settings.EmptyLength; index-- {
+		hypotheses = append(hypotheses, smt.Equal(numbered(index-singleArgument), numbered(index)))
+	}
+
+	return hypotheses
+}
+
+func numbered(index int) smt.Term { return smt.Variable("variable"+strconv.Itoa(index), smt.Float) }
+
+// TestConnectedConstants verifies that every constant is found that hypotheses
+// connect with a term, whatever their order is, and none of the others.
+func TestConnectedConstants(test *testing.T) {
+	test.Parallel()
+
+	const length = 40
+
+	reversed := chainOfConstants(length)
+	ordered := slices.Clone(reversed)
+	slices.Reverse(ordered)
+
+	apart := smt.Equal(smt.Variable("apart0", smt.Float), smt.Variable("apart1", smt.Float))
+
+	for name, hypotheses := range map[string][]smt.Term{"reversed": reversed, "ordered": ordered} {
+		connected := connectedConstants([]smt.Term{numbered(settings.Zero)}, append(hypotheses, apart))
+		if len(connected) != length+singleArgument || connected["apart0"] {
+			test.Errorf("%s: %d constants are connected, want %d: %v", name,
+				len(connected), length+singleArgument, connected,
+			)
+		}
 	}
 }

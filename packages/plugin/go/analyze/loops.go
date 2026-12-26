@@ -56,7 +56,7 @@ type unrolledIteration struct {
 type loop struct {
 	stateNames map[string]bool
 	// before is the state of the bindings when the loop starts.
-	before map[*shimast.Symbol]value
+	before *sharedMap[*shimast.Symbol, value]
 	// guard is the loop condition evaluated at the start of an iteration
 	// (for, while), or nil.
 	guard *smt.Term
@@ -238,10 +238,10 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 	}
 
 	prover.startLoopEpoch(specification)
-	current.before = copyState(prover.state)
+	current.before = prover.state.copied()
 
 	for _, symbol := range specification.carried {
-		prover.carry(current, symbol, current.before[symbol])
+		prover.carry(current, symbol, current.before.at(symbol))
 	}
 
 	current.stateEnd = len(prover.declarations)
@@ -255,7 +255,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 // other value is unknown in the loop and after it.
 func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value) {
 	if !initial.isScalar() {
-		prover.state[symbol] = unknownValue()
+		prover.state.set(symbol, unknownValue())
 		current.unknown = append(current.unknown, symbol)
 
 		return
@@ -275,7 +275,7 @@ func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value
 	)
 
 	carried := scalarValue(valueState)
-	prover.state[symbol] = carried.withAbsent(absentState)
+	prover.state.set(symbol, carried.withAbsent(absentState))
 	prover.observe = append(
 		prover.observe,
 		smt.Observed{Label: name + " (at the start of an iteration)", Term: valueState},
@@ -285,7 +285,7 @@ func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value
 // runMainIteration runs the body once from the state constants and records
 // the state at its end, and returns the state after the loop.
 func (prover *prover) runMainIteration(current *loop, specification *loopSpecification) loopExit {
-	headState := copyState(prover.state)
+	headState := prover.state.copied()
 	guard, stopped := prover.runIteration(specification)
 
 	current.endPath = prover.path
@@ -315,16 +315,16 @@ func (prover *prover) runMainIteration(current *loop, specification *loopSpecifi
 func (prover *prover) exitOf(
 	current *loop,
 	specification *loopSpecification,
-	headState map[*shimast.Symbol]value,
+	headState *sharedMap[*shimast.Symbol, value],
 	guard smt.Term,
 	stopped bool,
 ) loopExit {
 	exit := loopExit{values: make([]value, len(current.bindings)), condition: smt.BooleanLiteral(true)}
 
 	for index, binding := range current.bindings {
-		exit.values[index] = headState[binding.symbol]
+		exit.values[index] = headState.at(binding.symbol)
 		if specification.guardAfterBody {
-			exit.values[index] = prover.state[binding.symbol]
+			exit.values[index] = prover.state.at(binding.symbol)
 		}
 	}
 
@@ -342,7 +342,7 @@ func (prover *prover) exitOf(
 // nextValue is the value of a carried binding at the end of the body, as a
 // number, string or boolean of its sort.
 func (prover *prover) nextValue(current *loop, binding loopBinding) value {
-	next := prover.state[binding.symbol]
+	next := prover.state.at(binding.symbol)
 	sort := current.slots[binding.value].state.Sort
 
 	if !next.isScalar() || next.term.Sort != sort {
@@ -387,11 +387,11 @@ func (prover *prover) runIteration(specification *loopSpecification) (smt.Term, 
 func (prover *prover) leaveLoop(current *loop, specification *loopSpecification, exit loopExit) {
 	prover.state = current.before
 	for index, binding := range current.bindings {
-		prover.state[binding.symbol] = exit.values[index]
+		prover.state.set(binding.symbol, exit.values[index])
 	}
 
 	for _, symbol := range current.unknown {
-		prover.state[symbol] = unknownValue()
+		prover.state.set(symbol, unknownValue())
 	}
 
 	prover.path = appendTerm(current.entryPath, exit.condition)
@@ -414,7 +414,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 	), prover.path, len(
 		prover.hypothesisText,
 	)
-	prover.state, prover.path = copyState(current.before), current.entryPath
+	prover.state, prover.path = current.before.copied(), current.entryPath
 	current.unrolledHypotheses.start = len(prover.hypotheses)
 
 	for iteration := range settings.MaximumUnrolledIterations {

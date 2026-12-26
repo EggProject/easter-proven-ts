@@ -87,7 +87,7 @@ func (walker *ownershipWalker) leavesWith(symbol *shimast.Symbol, holders []*hol
 	}
 
 	if walker.leaving.exits == nil {
-		walker.leaving.exits = newOwnershipState()
+		walker.leaving.exits = walker.state.emptied()
 	}
 
 	walker.leaving.exits.addHolders(symbol, holders)
@@ -103,7 +103,7 @@ func (walker *ownershipWalker) exitWith(value *shimast.Node) {
 			walker.pending[value] = symbol
 		}
 
-		walker.state.holders[symbol] = walker.holdersOf(value)
+		walker.state.holders.set(symbol, listOf(walker.holdersOf(value)))
 	}
 
 	walker.exit()
@@ -230,9 +230,9 @@ func (walker *ownershipWalker) walkNested(function *shimast.Node) {
 	paths := walker.collected(func() { walker.walkStatements(function.Body()) })
 	walker.state = joinedStates(before.mergedWith(walker.state), paths.exits)
 
-	for symbol := range walker.state.holders {
-		if _, known := before.holders[symbol]; !known && (walker.unnamed[symbol] || declaredInside(symbol, function)) {
-			delete(walker.state.holders, symbol)
+	for symbol, holders := range before.holders.differences(walker.state.holders) {
+		if holders.left == nil && (walker.unnamed[symbol] || declaredInside(symbol, function)) {
+			walker.state.holders.remove(symbol)
 		}
 	}
 }
@@ -286,8 +286,8 @@ type lastCode struct {
 // guarded walks code, the catch clause that gets what it throws, and the code
 // that runs at last; caught and last can be nil.
 func (walker *ownershipWalker) guarded(walk func() bool, caught *shimast.CatchClause, last *lastCode) bool {
-	outer := walker.state.holders[walker.thrown]
-	delete(walker.state.holders, walker.thrown)
+	outer := walker.state.heldBy(walker.thrown)
+	walker.state.holders.remove(walker.thrown)
 
 	entered := walker.state.copied()
 	stopped := false
@@ -296,7 +296,7 @@ func (walker *ownershipWalker) guarded(walk func() bool, caught *shimast.CatchCl
 
 	if caught != nil {
 		after := walker.state
-		values := thrown.holders[walker.thrown]
+		values := thrown.heldBy(walker.thrown)
 		walker.forgetThrown(&paths, thrown, after)
 
 		walker.state = thrown.copied()
@@ -318,8 +318,8 @@ func (walker *ownershipWalker) guarded(walk func() bool, caught *shimast.CatchCl
 		stopped = walker.finally(last, &paths, thrown) || stopped
 	}
 
-	if escaping := unionOfHolders(outer, thrown.holders[walker.thrown]); len(escaping) > settings.EmptyLength {
-		walker.state.holders[walker.thrown] = escaping
+	if escaping := unionOfHolders(outer, thrown.heldBy(walker.thrown)); len(escaping) > settings.EmptyLength {
+		walker.state.holders.set(walker.thrown, listOf(escaping))
 	}
 
 	walker.passOn(paths)
@@ -339,7 +339,7 @@ func (walker *ownershipWalker) forgetThrown(paths *leavingPaths, states ...*owne
 	}
 
 	for _, state := range states {
-		delete(state.holders, walker.thrown)
+		state.holders.remove(walker.thrown)
 	}
 }
 
@@ -422,15 +422,15 @@ func (walker *ownershipWalker) walksLast(last *lastCode) bool {
 // which runs at last moves: the caller gets them, too.
 func (walker *ownershipWalker) checksPending(last *lastCode) {
 	for _, value := range slices.SortedFunc(maps.Keys(walker.pending), byPosition) {
-		holders := walker.state.holders[walker.pending[value]]
+		holders := walker.state.heldBy(walker.pending[value])
 		index := slices.IndexFunc(holders, func(current *holder) bool {
-			record, moved := walker.state.moved[current]
+			record, moved := walker.state.moved.get(current)
 
 			return moved && inside(record.at, last.place)
 		})
 
 		if index >= settings.FirstElement && !inside(value, last.place) {
-			record := walker.state.moved[holders[index]]
+			record := walker.state.moved.at(holders[index])
 			walker.reportPending(value, last, &record)
 		}
 	}
@@ -441,7 +441,7 @@ func (walker *ownershipWalker) checksPending(last *lastCode) {
 func (walker *ownershipWalker) dropsPending(last *lastCode) {
 	for value, symbol := range walker.pending {
 		if !inside(value, last.place) {
-			delete(walker.state.holders, symbol)
+			walker.state.holders.remove(symbol)
 		}
 	}
 }
@@ -476,7 +476,7 @@ func (walker *ownershipWalker) changesPending(node *shimast.Node, holders []*hol
 	}
 
 	for _, value := range slices.SortedFunc(maps.Keys(walker.pending), byPosition) {
-		if sharesHolder(walker.state.holders[walker.pending[value]], holders) {
+		if sharesHolder(walker.state.heldBy(walker.pending[value]), holders) {
 			walker.reportChangedPending(value, node)
 		}
 	}

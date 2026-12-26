@@ -23,9 +23,9 @@ func (walker *ownershipWalker) starts(node *shimast.Node, lent *lentArgument) {
 
 	for _, current := range lent.holders {
 		if current.mutable {
-			walker.state.started[current] = startedUse{
+			walker.state.started.set(current, startedUse{
 				callee: nodeText(walker.file, calleeOf(node)), awaited: lent.effect.awaited,
-			}
+			})
 		}
 	}
 }
@@ -43,12 +43,12 @@ func (walker *ownershipWalker) isStartedElement(node *shimast.Node) bool {
 // that was started still uses it. Two such calls are compared as a pair
 // (settledTogether).
 func (walker *ownershipWalker) disturbsStarted(node *shimast.Node, holders []*holder) {
-	if walker.summary != nil || len(walker.state.started) == settings.EmptyLength || walker.reported[node] {
+	if walker.summary != nil || walker.state.started.length == settings.EmptyLength || walker.reported[node] {
 		return
 	}
 
 	for _, current := range holders {
-		use, found := walker.state.started[current]
+		use, found := walker.state.started.get(current)
 		if !found {
 			continue
 		}

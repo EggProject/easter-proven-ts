@@ -29,9 +29,11 @@ type edit struct {
 type fileEdits struct {
 	file    *shimast.SourceFile
 	helpers map[string]*shape
-	names   map[*shape]string
-	prefix  string
-	edits   []edit
+	// lastNumbers are the numbers of the last names with each base (uniqueName).
+	lastNumbers map[string]int
+	names       map[*shape]string
+	prefix      string
+	edits       []edit
 	// checksArrays is set when a helper checks an array or a tuple, which
 	// needs the captured Array.isArray.
 	checksArrays bool
@@ -46,9 +48,9 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 	return &fileEdits{
 		file:    file,
 		prefix:  settings.GeneratedNamePrefix + hex.EncodeToString(sum[:settings.GeneratedNameHashBytes]) + "_",
-		helpers: map[string]*shape{},
-		names:   map[*shape]string{},
-		edits:   nil,
+		helpers: map[string]*shape{}, lastNumbers: map[string]int{},
+		names: map[*shape]string{},
+		edits: nil,
 
 		checksArrays:   false,
 		checksResolved: false,

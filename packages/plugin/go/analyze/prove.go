@@ -43,7 +43,7 @@ type prover struct {
 	escaping       map[string]bool
 	outerConstants map[*shimast.Symbol]value
 	declared       map[*shimast.Symbol]*shape
-	state          map[*shimast.Symbol]value
+	state          *sharedMap[*shimast.Symbol, value]
 	statements     map[shimast.Kind]func(statement *shimast.Node) bool
 	// obligating holds the objects whose obligations are being recorded, so that
 	// a recursive type and an object that holds itself end (addsNoObligation).
@@ -128,7 +128,7 @@ func (analyzer *Analyzer) newProver(
 		scope:          scope,
 		groups:         nil,
 		name:           name,
-		state:          map[*shimast.Symbol]value{},
+		state:          newSharedMap[*shimast.Symbol, value](),
 		declared:       map[*shimast.Symbol]*shape{},
 		outerConstants: map[*shimast.Symbol]value{},
 		volatile:       names.volatile,
@@ -338,10 +338,10 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	}
 
 	prover.declared[symbol] = declared
-	prover.state[symbol] = prover.assumeFresh(declared, name.Text(), name)
-	prover.escape(name.Text(), prover.state[symbol])
-	prover.observeValue(name.Text(), prover.state[symbol])
-	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state[symbol])
+	prover.state.set(symbol, prover.assumeFresh(declared, name.Text(), name))
+	prover.escape(name.Text(), prover.state.at(symbol))
+	prover.observeValue(name.Text(), prover.state.at(symbol))
+	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state.at(symbol))
 }
 
 // recordBorrowed records a parameter whose value is an object or an array:

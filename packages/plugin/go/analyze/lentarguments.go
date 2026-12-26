@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -61,6 +62,8 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 	walker.summary.unknown = walker.summary.unknown || effects.unknown
 	walker.summary.callsBack = walker.summary.callsBack || effects.callsBack
 
+	walker.summary.variables.joins(effects.variables)
+
 	for symbol := range effects.written {
 		walker.changedHolders(walker.symbolHolders(symbol))
 	}
@@ -68,11 +71,13 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 
 // writesMeanwhile checks the variables a callee writes besides its arguments.
 func (walker *ownershipWalker) writesMeanwhile(node *shimast.Node, effects *functionEffects) {
-	if walker.summary != nil {
+	if walker.summary != nil || walker.state.started.length == settings.EmptyLength &&
+		len(walker.sharedParts) == settings.EmptyLength && walker.finishing == settings.EmptyLength {
+		// Nothing is left that the change of a variable could disturb.
 		return
 	}
 
-	for _, symbol := range inDeclarationOrder(effects.written) {
+	for _, symbol := range inDeclarationOrder(maps.All(effects.allWritten())) {
 		walker.changesLent(node, walker.symbolHolders(symbol), walker.analyzer.bindingType(symbol))
 	}
 }
@@ -440,7 +445,7 @@ func canChangeDuring(effects *functionEffects, argument *lentArgument, current *
 		return false
 	}
 
-	return effects.written[current.symbol] || current.kind == holderOuter &&
+	return effects.writes(current.symbol) || current.kind == holderOuter &&
 		(effects.callsBack && effects.unknown || argument.effect.awaited != nil)
 }
 
@@ -587,11 +592,11 @@ func (walker *ownershipWalker) lentHolders(lent *lentArgument) {
 // changesCaptured reports whether a nested function can change one of the
 // values it captures.
 func (walker *ownershipWalker) changesCaptured(function *shimast.Node, captured []*holder) bool {
-	written := walker.analyzer.effectsOf(function).written
+	effects := walker.analyzer.effectsOf(function)
 
 	return slices.ContainsFunc(captured, func(current *holder) bool {
 		// A nested function that writes this is not told apart: it counts.
-		return current.symbol == nil || written[current.symbol]
+		return current.symbol == nil || effects.writes(current.symbol)
 	})
 }
 

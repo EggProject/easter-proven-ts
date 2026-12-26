@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,34 +45,63 @@ func (prover *prover) dependentLoops(current *obligation) []*loop {
 }
 
 // connectedConstants are the constants the terms mention and every constant
-// a hypothesis relates to one of them, repeated until nothing is added.
+// a hypothesis relates to one of them, also through others. Each hypothesis is
+// read once, and joins its constants when the first one of them is reached: the
+// result does not depend on the order of the hypotheses.
 func connectedConstants(terms, hypotheses []smt.Term) map[string]bool {
-	mentioned := map[string]bool{}
+	connected := map[string]bool{}
 	for _, current := range terms {
-		addConstants(mentioned, current)
+		addConstants(connected, current)
 	}
 
-	used := make([]bool, len(hypotheses))
-	for connectOnce(mentioned, hypotheses, used) {
-	}
+	mentioning := hypothesesByConstant(hypotheses)
 
-	return mentioned
-}
-
-// connectOnce adds the constants of every unused hypothesis that mentions a
-// constant of mentioned, and reports whether it added any.
-func connectOnce(mentioned map[string]bool, hypotheses []smt.Term, used []bool) bool {
-	changed := false
-
-	for index, hypothesis := range hypotheses {
-		if !used[index] && mentionsAny(hypothesis, mentioned) {
-			used[index], changed = true, true
-
-			addConstants(mentioned, hypothesis)
+	// The list grows while it is read.
+	reached := slices.Collect(maps.Keys(connected))
+	for index := settings.FirstElement; index < len(reached); index++ {
+		for _, hypothesis := range mentioning[reached[index]] {
+			reached = append(reached, hypothesis.takenInto(connected)...)
 		}
 	}
 
-	return changed
+	return connected
+}
+
+// connection is the constants of a hypothesis, until they are taken.
+type connection struct{ constants []string }
+
+// takenInto adds the constants to others, the first time, and returns those that
+// are new there.
+func (current *connection) takenInto(connected map[string]bool) []string {
+	further := slices.DeleteFunc(current.constants, func(constant string) bool { return connected[constant] })
+	current.constants = nil
+
+	for _, constant := range further {
+		connected[constant] = true
+	}
+
+	return further
+}
+
+func hypothesesByConstant(hypotheses []smt.Term) map[string][]*connection {
+	mentioning := map[string][]*connection{}
+
+	for _, hypothesis := range hypotheses {
+		current := &connection{constants: constantsOf(hypothesis)}
+		for _, constant := range current.constants {
+			mentioning[constant] = append(mentioning[constant], current)
+		}
+	}
+
+	return mentioning
+}
+
+// constantsOf are the constants a term mentions, each once.
+func constantsOf(current smt.Term) []string {
+	constants := map[string]bool{}
+	addConstants(constants, current)
+
+	return slices.Collect(maps.Keys(constants))
 }
 
 func addConstants(mentioned map[string]bool, current smt.Term) {
