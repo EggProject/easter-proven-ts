@@ -16,6 +16,8 @@ type traversalSearch struct {
 	// generators are the ones whose end is being looked for: one that reads itself
 	// is found again.
 	generators map[*shimast.Node]bool
+	// present are the variables that hold the key of the element that is read.
+	present map[*shimast.Symbol]bool
 	// code runs between two elements.
 	code []*shimast.Node
 	// others says that code outside of it runs there too.
@@ -94,11 +96,23 @@ func (analyzer *Analyzer) madeIterator(identifier *shimast.Node) *shimast.Node {
 // project, or a method of the standard library that gives the elements of its
 // object.
 func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
-	if generator := search.analyzer.calledGenerator(call); generator != nil {
+	analyzer := search.analyzer
+	if generator := analyzer.calledGenerator(call); generator != nil {
 		return search.endOfGenerator(generator), true
 	}
 
+	if viewed, _ := analyzer.viewOf(call); viewed != skipOuter(call) &&
+		!isArrayType(analyzer, analyzer.checker.GetTypeAtLocation(call)) {
+		return search.endOf(viewed), true
+	}
+
 	return "", false
+}
+
+// isArrayType reports whether a type is an array: Object.keys returns a new one,
+// values.keys() an iterator over the values.
+func isArrayType(analyzer *Analyzer, current *shimchecker.Type) bool {
+	return current != nil && analyzer.isArrayLike(current)
 }
 
 // collection says which kind of value a type stands for.
@@ -172,13 +186,4 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 	default:
 		return unknownIterator
 	}
-}
-
-// growthOf is why an array, a Set or a Map may get elements while it is read.
-func (search *traversalSearch) growthOf(*shimast.Node) string {
-	if len(search.code) == settings.EmptyLength && !search.others {
-		return ""
-	}
-
-	return "the code that runs between two elements may add further ones"
 }

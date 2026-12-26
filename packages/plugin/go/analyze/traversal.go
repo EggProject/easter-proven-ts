@@ -30,7 +30,9 @@ type traversal struct {
 	// what names the traversal in a message.
 	what string
 	// code runs between two elements: the body of a loop, a callback.
-	code   []*shimast.Node
+	code []*shimast.Node
+	// keys are the names in the code that stand for the key of the element.
+	keys   []*shimast.Node
 	extent extent
 }
 
@@ -100,6 +102,7 @@ func enclosingName(node *shimast.Node) string {
 func (analyzer *Analyzer) endOfTraversal(found traversal) string {
 	search := &traversalSearch{
 		analyzer: analyzer, code: found.code, others: runsOthers(found.code), generators: map[*shimast.Node]bool{},
+		present: analyzer.presentKeys(found.keys),
 	}
 
 	if found.extent == someElements {
@@ -113,18 +116,31 @@ func (analyzer *Analyzer) endOfTraversal(found traversal) string {
 // its end, and otherwise why that is not proven. The value of the iterable does
 // not say it: it does not know who else holds the iterable.
 func (prover *prover) traversalEnds(statement *shimast.Node, _ value) (bool, string) {
-	loop := statement.AsForInOrOfStatement()
-	reason := prover.analyzer.endOfTraversal(traversal{
-		node: statement, iterable: loop.Expression, what: "", code: []*shimast.Node{loop.Initializer, loop.Statement},
-		extent: toTheEnd,
-	})
+	reason := prover.analyzer.endOfTraversal(prover.analyzer.loopTraversal(prover.file, statement))
 
 	return reason == "", reason
+}
+
+// loopTraversal is the traversal of a for...of statement.
+func (analyzer *Analyzer) loopTraversal(file *shimast.SourceFile, statement *shimast.Node) traversal {
+	loop := statement.AsForInOrOfStatement()
+
+	return traversal{
+		node: loop.Expression, iterable: loop.Expression,
+		what: "the for...of over " + nodeText(file, loop.Expression),
+		code: []*shimast.Node{loop.Initializer, loop.Statement}, keys: analyzer.keysOfLoop(statement), extent: toTheEnd,
+	}
 }
 
 // traversalsOf are the traversals that a node itself makes.
 func (analyzer *Analyzer) traversalsOf(file *shimast.SourceFile, node *shimast.Node) []traversal {
 	switch node.Kind {
+	case shimast.KindForOfStatement:
+		if isForAwait(node) {
+			return nil
+		}
+
+		return []traversal{analyzer.loopTraversal(file, node)}
 	case shimast.KindSpreadElement:
 		if isAssignmentTarget(node.Parent) {
 			return nil
@@ -132,7 +148,7 @@ func (analyzer *Analyzer) traversalsOf(file *shimast.SourceFile, node *shimast.N
 
 		return []traversal{{
 			node: node, iterable: node.Expression(), what: "the spread of " + nodeText(file, node.Expression()),
-			code: nil, extent: toTheEnd,
+			code: nil, keys: nil, extent: toTheEnd,
 		}}
 	default:
 		return nil

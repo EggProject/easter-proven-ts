@@ -1,0 +1,491 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// growthSearch looks for an element that the code of a traversal can add to the
+// array, the Set or the Map that is read. Only additions count: an element that
+// is taken away and added again is read again, so a deletion lowers no limit
+// (ECMAScript, Set.prototype.forEach: "a value will be revisited if it is
+// deleted after it has been visited and then re-added").
+type growthSearch struct {
+	analyzer *Analyzer
+	// held is the expression of the value that is read, and root what it starts
+	// with.
+	held *shimast.Node
+	root holderRoot
+	// present are the variables that hold the key of the element that is read: to
+	// add it again changes nothing while nothing is taken away.
+	present map[*shimast.Symbol]bool
+	// lent are the arguments that the parameters of the called functions stand for.
+	lent map[*shimast.Symbol]*shimast.Node
+	// functions are the ones whose code was searched.
+	functions map[*shimast.Node]bool
+	// added is the first code that can add an element, and repeated the first one
+	// that adds the element that is read again.
+	added    *shimast.Node
+	repeated *shimast.Node
+	removes  bool
+}
+
+// origin says where the value of a variable comes from, and so who else can hold
+// it. The ownership rules refuse a call that gets the same mutable value twice,
+// and a value that is used after a function captured it (CP403).
+type origin int
+
+const (
+	// unknownOrigin is a value that other code can hold.
+	unknownOrigin origin = iota
+	// newOrigin is a value that the function around the traversal makes.
+	newOrigin
+	parameterOrigin
+	// moduleOrigin is a value that every function of the module can name.
+	moduleOrigin
+)
+
+// holderRoot is the variable that an expression such as order.items starts with.
+type holderRoot struct {
+	symbol *shimast.Symbol
+	origin origin
+	// isPath says that the value is a field of the variable and not its value.
+	isPath bool
+}
+
+// growthOf is why an array, a Set or a Map may get elements while it is read, or
+// "" when it does not.
+func (search *traversalSearch) growthOf(held *shimast.Node) string {
+	analyzer := search.analyzer
+	if len(search.code) == settings.EmptyLength && !search.others || analyzer.makesCollection(held) {
+		return ""
+	}
+
+	root := analyzer.rootOf(held)
+	if root.symbol != nil && !root.isPath && root.origin != parameterOrigin && root.origin != unknownOrigin &&
+		analyzer.neverGrows(root.symbol) {
+		return ""
+	}
+
+	name := nodeText(sourceFileOf(held), held)
+	if search.others && !(root.origin == newOrigin && !root.isPath && analyzer.isOnlyHolder(root.symbol)) {
+		return "other code runs at each await or yield of the traversal, and it can add an element to " + name
+	}
+
+	growth := &growthSearch{
+		analyzer: analyzer, held: held, root: root, present: search.present,
+		lent: map[*shimast.Symbol]*shimast.Node{}, functions: map[*shimast.Node]bool{}, added: nil, repeated: nil,
+		removes: false,
+	}
+	for _, code := range search.code {
+		growth.inCode(code)
+	}
+
+	found := growth.added
+	if found == nil && growth.removes {
+		found = growth.repeated
+	}
+
+	if found == nil {
+		return ""
+	}
+
+	return nodeText(sourceFileOf(found), found) + " at " + analyzer.location(sourceFileOf(found), found) +
+		" can add an element to " + name + " during the traversal, and every added element is read too"
+}
+
+// rootOf is the variable an expression starts with, through constants that only
+// give it a second name.
+func (analyzer *Analyzer) rootOf(expression *shimast.Node) holderRoot {
+	root := holderRoot{symbol: nil, origin: unknownOrigin, isPath: false}
+
+	expression = skipOuter(expression)
+	for expression.Kind == shimast.KindPropertyAccessExpression {
+		root.isPath = true
+		expression = skipOuter(expression.Expression())
+	}
+
+	if expression.Kind != shimast.KindIdentifier {
+		return root
+	}
+
+	symbol := analyzer.variableOf(expression)
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return root
+	}
+
+	declaration := symbol.ValueDeclaration()
+	root.symbol = symbol
+
+	switch {
+	case declaration.Kind == shimast.KindParameter:
+		if !analyzer.isAssignedAnywhere(symbol) {
+			root.origin = parameterOrigin
+		}
+	case !isConstant(symbol) || declaration.Initializer() == nil:
+	case analyzer.makesCollection(declaration.Initializer()) || skipOuter(declaration.Initializer()).Kind ==
+		shimast.KindObjectLiteralExpression:
+		root.origin = newOrigin
+		if enclosingFunction(declaration) == nil {
+			root.origin = moduleOrigin
+		}
+	case skipOuter(declaration.Initializer()).Kind == shimast.KindIdentifier ||
+		skipOuter(declaration.Initializer()).Kind == shimast.KindPropertyAccessExpression:
+		same := analyzer.rootOf(declaration.Initializer())
+		same.isPath = same.isPath || root.isPath
+
+		return same
+	default:
+	}
+
+	return root
+}
+
+// variableOf is the variable that an identifier names, through an import, or nil.
+func (analyzer *Analyzer) variableOf(identifier *shimast.Node) *shimast.Symbol {
+	identifier = skipOuter(identifier)
+	if identifier.Kind != shimast.KindIdentifier {
+		return nil
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(identifier)
+	if symbol == nil {
+		return nil
+	}
+
+	return analyzer.checker.SkipAlias(symbol)
+}
+
+// makesCollection reports whether an expression makes a new array, Set or Map
+// that nothing else holds.
+func (analyzer *Analyzer) makesCollection(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	switch expression.Kind {
+	case shimast.KindArrayLiteralExpression:
+		return true
+	case shimast.KindNewExpression:
+		return analyzer.isGlobalLibrary(skipOuter(expression.Expression()))
+	case shimast.KindCallExpression:
+		name := accessedName(skipOuter(expression.Expression()))
+
+		return name != nil && analyzer.callsStandardLibrary(expression) && slices.Contains(copyingMethods(), name.Text())
+	default:
+		return false
+	}
+}
+
+// copyingMethods are the functions of the standard library that return an array
+// or a Set of their own making.
+func copyingMethods() []string {
+	return []string{
+		"map", filterMethod, "flatMap", "flat", "slice", "concat", toSortedMethod, "toReversed", "toSpliced", "with",
+		"from", "of", "keys", "values", "entries", splitMethod, "splice", "toArray", "union", "intersection",
+		"difference", "symmetricDifference", "getOwnPropertyNames",
+	}
+}
+
+// growingMethods are the methods that give an array, a Set or a Map a further
+// element.
+func growingMethods() []string {
+	return []string{"push", "unshift", "splice", "add", "set", "getOrInsert", "getOrInsertComputed"}
+}
+
+func shrinkingMethods() []string {
+	return []string{"pop", "shift", "splice", "delete", "clear"}
+}
+
+// inCode searches code, also the functions that are written in it: they can run
+// during the traversal.
+func (growth *growthSearch) inCode(node *shimast.Node) {
+	if node == nil || isTypeNode(node) {
+		return
+	}
+
+	growth.inNode(node)
+	node.ForEachChild(func(part *shimast.Node) bool {
+		growth.inCode(part)
+
+		return growth.added != nil
+	})
+}
+
+func (growth *growthSearch) inNode(node *shimast.Node) {
+	analyzer := growth.analyzer
+
+	switch node.Kind {
+	case shimast.KindCallExpression:
+		growth.inCall(node)
+	case shimast.KindNewExpression:
+		if !analyzer.isGlobalLibrary(skipOuter(node.Expression())) {
+			growth.inUnknown(node)
+		}
+	case shimast.KindDeleteExpression, shimast.KindAwaitExpression, shimast.KindYieldExpression:
+		// A deletion adds nothing, and the traversal says itself that others run.
+	default:
+		if runsUnknownCode(node) || analyzer.runsConversion(node) || analyzer.runsIterator(node) &&
+			analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(iteratedPart(node))) == noCollection {
+			growth.inUnknown(node)
+		}
+	}
+
+	if assigned := assignedExpression(node); assigned != nil {
+		forEachTarget(assigned, growth.inTarget)
+	}
+}
+
+// iteratedPart is the expression whose elements a node takes, or the node itself.
+func iteratedPart(node *shimast.Node) *shimast.Node {
+	if node.Kind == shimast.KindSpreadElement || node.Kind == shimast.KindForOfStatement {
+		return node.Expression()
+	}
+
+	return node
+}
+
+// inTarget records an element or a length that is assigned: it can make an array
+// longer.
+func (growth *growthSearch) inTarget(target *shimast.Node) {
+	const lengthName = "length"
+
+	switch target.Kind {
+	case shimast.KindElementAccessExpression:
+		if !growth.mayBeHeld(target.Expression()) {
+			return
+		}
+
+		index := growth.analyzer.variableOf(target.AsElementAccessExpression().ArgumentExpression)
+		if index != nil && growth.present[index] {
+			growth.repeats(target)
+		} else {
+			growth.adds(target)
+		}
+	case shimast.KindPropertyAccessExpression:
+		if target.Name().Text() == lengthName && growth.mayBeHeld(target.Expression()) {
+			growth.adds(target)
+		}
+	default:
+	}
+}
+
+func (growth *growthSearch) adds(code *shimast.Node) {
+	if growth.added == nil {
+		growth.added = code
+	}
+}
+
+func (growth *growthSearch) repeats(code *shimast.Node) {
+	if growth.repeated == nil {
+		growth.repeated = code
+	}
+}
+
+// inCall follows a call into a function of the project, and knows the methods of
+// the standard library.
+func (growth *growthSearch) inCall(call *shimast.Node) {
+	callee := skipOuter(call.Expression())
+
+	if function := growth.analyzer.calledFunction(call, callee); function != nil {
+		growth.inFunction(call, function)
+
+		return
+	}
+
+	if !growth.analyzer.callsStandardLibrary(call) {
+		growth.inUnknown(call)
+
+		return
+	}
+
+	growth.inLibrary(call, callee)
+}
+
+// inFunction searches the code of a function that is called, with its parameters
+// standing for the arguments. A second call can get others, so it is not known.
+func (growth *growthSearch) inFunction(call, function *shimast.Node) {
+	if growth.functions[function] {
+		if slices.ContainsFunc(call.Arguments(), growth.mentions) {
+			growth.adds(call)
+		}
+
+		return
+	}
+
+	growth.functions[function] = true
+
+	for position, parameter := range function.Parameters() {
+		if position >= len(call.Arguments()) || parameter.Symbol() == nil {
+			break
+		}
+
+		growth.lent[parameter.Symbol()] = call.Arguments()[position]
+	}
+
+	growth.inCode(function.Body())
+}
+
+// inLibrary judges a call of the standard library: a method that adds an
+// element, a function that gets the value itself, and a function that it calls
+// back without the search seeing its code.
+func (growth *growthSearch) inLibrary(call, callee *shimast.Node) {
+	name := accessedName(callee)
+
+	if name != nil {
+		receiver := callee.Expression()
+
+		if slices.Contains(shrinkingMethods(), name.Text()) && growth.mayBeHeld(receiver) {
+			growth.removes = true
+		}
+
+		if slices.Contains(growingMethods(), name.Text()) && growth.mayBeHeld(receiver) {
+			growth.inGrowing(call, name.Text())
+		}
+	}
+
+	for _, argument := range call.Arguments() {
+		argument = skipOuter(argument)
+
+		switch {
+		case isFunctionExpression(argument):
+		case growth.analyzer.mayBeFunction(argument):
+			growth.inUnknown(call)
+		case growth.mayBeHeld(argument) && (name == nil || !slices.Contains(readingFunctions(), name.Text())):
+			growth.adds(call)
+		default:
+		}
+	}
+}
+
+// inGrowing judges a method that adds an element: to add the one that is read
+// again adds nothing, unless it was taken away.
+func (growth *growthSearch) inGrowing(call *shimast.Node, method string) {
+	arguments := call.Arguments()
+
+	switch {
+	case len(arguments) == settings.EmptyLength:
+	case method == "push" || method == "unshift" || method == "splice":
+		growth.adds(call)
+	default:
+		key := growth.analyzer.variableOf(arguments[settings.FirstArgument])
+		if key != nil && growth.present[key] {
+			growth.repeats(call)
+		} else {
+			growth.adds(call)
+		}
+	}
+}
+
+// readingFunctions are the functions of the standard library that read a value
+// they get and neither change nor keep it.
+func readingFunctions() []string {
+	return []string{
+		"from", "fromEntries", "isArray", "stringify", "log", "info", "warn", "error", "debug", "keys", "values",
+		"entries", "concat", "has", "get", "includes", "indexOf", "union", "intersection", "difference",
+		"symmetricDifference", "isSubsetOf", "isSupersetOf", "isDisjointFrom", "max", "min", "is",
+	}
+}
+
+// inUnknown judges code that the search does not see: it can add an element only
+// when it can reach the value. A parameter and a value made here are out of its
+// reach unless they are given to it.
+func (growth *growthSearch) inUnknown(code *shimast.Node) {
+	isApart := growth.root.symbol != nil &&
+		(growth.root.origin == newOrigin || growth.root.origin == parameterOrigin)
+
+	if !isApart || growth.mentions(code) {
+		growth.adds(code)
+	}
+}
+
+// mentions reports whether code names the variable that the value belongs to.
+func (growth *growthSearch) mentions(code *shimast.Node) bool {
+	if code.Kind == shimast.KindIdentifier {
+		root := growth.rootBehind(code)
+
+		return root.symbol != nil && root.symbol == growth.root.symbol
+	}
+
+	found := false
+
+	code.ForEachChild(func(part *shimast.Node) bool {
+		found = growth.mentions(part)
+
+		return found
+	})
+
+	return found
+}
+
+// rootBehind is rootOf, through the parameters of the functions that the search
+// followed.
+func (growth *growthSearch) rootBehind(expression *shimast.Node) holderRoot {
+	root := growth.analyzer.rootOf(expression)
+
+	for range len(growth.lent) {
+		argument := growth.lent[root.symbol]
+		if argument == nil {
+			break
+		}
+
+		behind := growth.analyzer.rootOf(argument)
+		behind.isPath = behind.isPath || root.isPath
+		root = behind
+	}
+
+	return root
+}
+
+// mayBeHeld reports whether an expression can stand for the value that is read.
+// Two values of other kinds are never the same, and neither are a parameter and a
+// value that the function makes, nor two parameters.
+func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
+	analyzer := growth.analyzer
+	if !analyzer.isSameKind(expression, growth.held) || analyzer.makesCollection(expression) {
+		return false
+	}
+
+	root := growth.rootBehind(expression)
+	if root.symbol == nil || growth.root.symbol == nil || root.symbol == growth.root.symbol {
+		return true
+	}
+
+	isKnown := func(origin origin) bool { return origin == newOrigin || origin == parameterOrigin }
+
+	if isKnown(root.origin) && isKnown(growth.root.origin) {
+		return false
+	}
+
+	// Two variables of a module that each hold a value of their own.
+	return root.origin != moduleOrigin || growth.root.origin != moduleOrigin && growth.root.origin != newOrigin
+}
+
+// isSameKind reports whether two expressions can stand for the same value: an
+// array is no Set, and a Set no Map. A type that is not known can be each.
+func (analyzer *Analyzer) isSameKind(left, right *shimast.Node) bool {
+	first := analyzer.checker.GetTypeAtLocation(skipOuter(left))
+	second := analyzer.checker.GetTypeAtLocation(skipOuter(right))
+	kind := analyzer.collectionOf(first)
+
+	if kind == noCollection || analyzer.collectionOf(second) == noCollection {
+		return !isPrimitiveType(first) && !isPrimitiveType(second)
+	}
+
+	if kind != analyzer.collectionOf(second) {
+		return false
+	}
+
+	isMap := func(name string) bool { return name == "Map" || name == "ReadonlyMap" }
+
+	return kind != keyedCollection || isMap(first.Symbol().Name()) == isMap(second.Symbol().Name())
+}
+
+// mayBeFunction reports whether an argument can be a function whose code the
+// search does not see.
+func (analyzer *Analyzer) mayBeFunction(argument *shimast.Node) bool {
+	current := analyzer.checker.GetTypeAtLocation(argument)
+
+	return current == nil || !isPrimitiveType(current) && analyzer.checker.TypeHasCallOrConstructSignatures(current)
+}
