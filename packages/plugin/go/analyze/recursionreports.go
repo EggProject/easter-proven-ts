@@ -204,16 +204,15 @@ func isExported(code *shimast.Node) bool {
 // repeats asks z3 for arguments with which a chain of calls comes back to its
 // first function with the arguments that it started with.
 func (proof *recursionProof) repeats(chain []codeRun) *repeatedCall {
+	if slices.ContainsFunc(chain, proof.isReachedDifferently) {
+		return nil
+	}
+
 	query := smt.Query{Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil}
 	start := chain[settings.FirstElement].from
 
 	for position, run := range chain {
-		calls := proof.calls[run.site]
-		if len(calls) != singleMember || len(calls[settings.FirstElement].arguments) != len(proof.entries[run.code]) {
-			return nil
-		}
-
-		call := calls[settings.FirstElement]
+		call := proof.calls[run.site][settings.FirstElement]
 		names := renamed(call.prover.declarations, position)
 		next := renamed(call.prover.declarations, position)
 
@@ -259,6 +258,15 @@ func (proof *recursionProof) repeats(chain []codeRun) *repeatedCall {
 	}
 
 	return &repeatedCall{chain: chain, arguments: renderModel(result.Model, "")}
+}
+
+// isReachedDifferently reports whether the provers did not reach a call exactly once, with
+// one argument for each parameter. A call behind a return is never reached.
+func (proof *recursionProof) isReachedDifferently(run codeRun) bool {
+	calls := proof.calls[run.site]
+
+	return len(calls) != singleMember ||
+		len(calls[settings.FirstElement].arguments) != len(proof.entries[run.code])
 }
 
 // renamed gives the constants of the prover at a position of a chain names of
