@@ -33,7 +33,7 @@ export function wrong(first: Item, second: Item, key: keyof Item): void {
 }
 `},
 		"a field of a generic type under a computed key of a variable that gets another object": {
-			want: isUnfollowed(), source: box + `
+			want: isViolated(), source: box + `
 export function wrong(first: Box<number>, second: Box<PositiveNumber>, key: "value"): void {
   let item = first;
   item = second;
@@ -41,7 +41,7 @@ export function wrong(first: Box<number>, second: Box<PositiveNumber>, key: "val
 }
 `,
 		},
-		"an element of a field of a variable that gets another object": {want: isUnfollowed(), source: `
+		"an element of a field of a variable that gets another object": {want: isViolated(), source: `
 interface Basket<Type> { items: Type[] }
 export function wrong(basket: Basket<PositiveNumber>): void { let held = basket; held.items.push(-1); }
 `},

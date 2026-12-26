@@ -182,7 +182,8 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 func (prover *prover) argumentShape(parameter, call *shimast.Node) *shape {
 	scopes, known := prover.callScopes(call, parameter.Parent)
 	if !known && prover.analyzer.projectFiles.has(sourceFileOf(parameter)) &&
-		prover.isUnexplained(call, parameter.Parent, parameter.Type()) {
+		prover.isUnexplained(call, parameter.Parent, parameter.Type()) &&
+		!prover.isObjectWithoutContract(skipOuter(call.Expression())) {
 		return newShape(shapeUnsupported, nodeText(sourceFileOf(parameter), parameter.Type()))
 	}
 

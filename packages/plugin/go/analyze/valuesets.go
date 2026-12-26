@@ -3,6 +3,7 @@ package analyze
 import (
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -91,18 +92,18 @@ func enumLiteral(constant any) (*shape, bool) {
 	return resolved, true
 }
 
-// combinedValues accepts the numbers that |, & and ^ make of the members of an
-// enum in a union, or is "" when the union has none. TypeScript allows them:
-// Flags.Read | Flags.Write is a value of Flags.
+// combinedValues accepts the numbers that |, &, ^ and ~ make of the members of
+// an enum in a union, or is "" when the union has none. TypeScript allows them:
+// Flags.Read | Flags.Write is a value of Flags. The operators give a number from
+// -2^31 to 2^31 - 1, and a member such as 0x80000000 stands above that. The bits
+// that no member has are all 0, or after ~ all 1.
 func combinedValues(members []*shape) string {
-	const integerBits = 32
-
 	bits := int64(settings.EmptyLength)
 	hasBits := false
 
 	for _, member := range members {
-		number, parseError := strconv.ParseInt(member.literal, settings.DecimalBase, integerBits)
-		if member.enumerated && parseError == nil {
+		number, isInteger := bitsOf(member.literal)
+		if member.enumerated && isInteger {
 			bits |= number
 			hasBits = true
 		}
@@ -112,8 +113,33 @@ func combinedValues(members []*shape) string {
 		return ""
 	}
 
-	return "typeof checked === \"number\" && (checked & " + strconv.FormatInt(bits, settings.DecimalBase) +
-		") === checked"
+	others := strconv.FormatInt(^bits, settings.DecimalBase)
+
+	return "typeof checked === \"number\" && ((checked | 0) === checked || (checked >>> 0) === checked) && " +
+		"((checked & " + others + ") === 0 || (checked & " + others + ") === " + others + ")"
+}
+
+// bitsOf are the bits that the operators of JavaScript take from a number: its
+// integer part modulo 2^32, from -2^31 to 2^31 - 1 (ECMAScript, ToInt32). It
+// reports false for a text.
+func bitsOf(literal string) (int64, bool) {
+	const integers = 1 << 32
+
+	number, parseError := strconv.ParseFloat(literal, settings.DoubleBits)
+	if parseError != nil {
+		return settings.EmptyLength, false
+	}
+
+	bits := int64(math.Mod(number, integers))
+
+	switch {
+	case bits > math.MaxInt32:
+		return bits - integers, true
+	case bits < math.MinInt32:
+		return bits + integers, true
+	default:
+		return bits, true
+	}
 }
 
 // readersOfClasses are the classes of the standard library that are checked by

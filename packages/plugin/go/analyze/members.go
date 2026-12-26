@@ -257,10 +257,14 @@ func (prover *prover) takenPart(stored value, position int, target *shimast.Node
 
 // declaredShapeOf is the declared type of the field a name refers to, a shape
 // without checks, or one that cannot be checked when the object that has the
-// field is not followed.
+// field is not followed and can have a condition.
 func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 	if declared := prover.fieldType(name); declared != nil {
 		return declared
+	}
+
+	if prover.isObjectWithoutContract(name.Parent) {
+		return anythingShape()
 	}
 
 	return newShape(shapeUnsupported, "the type of "+nodeText(prover.file, name.Parent))

@@ -78,6 +78,24 @@ func (analyzer *Analyzer) thisShape(typeNode *shimast.Node) *shape {
 	return analyzer.declaredShape(class.Symbol(), class.Symbol().Declarations()[settings.FirstElement])
 }
 
+// anonymousClass is what messages of TypeScript call a class without a name.
+const anonymousClass = "(Anonymous class)"
+
+// nameOfDeclared is the name of a declared type, and of a class without a name
+// that of the variable it stands in, as in the messages of TypeScript.
+func nameOfDeclared(symbol *shimast.Symbol, declaration *shimast.Node) string {
+	if declaration.Kind != shimast.KindClassExpression || declaration.Name() != nil {
+		return symbol.Name()
+	}
+
+	variable := declaration.Parent
+	if variable.Kind == shimast.KindVariableDeclaration && variable.Name().Kind == shimast.KindIdentifier {
+		return variable.Name().Text()
+	}
+
+	return anonymousClass
+}
+
 // thisHasContract reports whether the type this may carry a library contract.
 func (analyzer *Analyzer) thisHasContract(class *shimast.Node, seen map[*shimast.Node]bool) bool {
 	if analyzer.scope != nil && analyzer.scope.self != nil {

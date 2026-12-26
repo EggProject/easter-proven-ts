@@ -129,7 +129,7 @@ func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) 
 	readonlyMember := func(member *shape) bool { return analyzer.deeplyReadonly(member, seen) }
 
 	switch declared.kind {
-	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction:
+	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction, shapePattern, shapeNever:
 		return true
 	case shapeObject:
 		return !slices.ContainsFunc(declared.fields, func(current *field) bool {

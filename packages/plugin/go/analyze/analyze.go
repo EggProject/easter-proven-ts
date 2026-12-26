@@ -100,6 +100,9 @@ type Analyzer struct {
 	// numbers the shapes in those.
 	usedShapes map[typeUse]*shape
 	identities map[*shape]int
+	// intersections are the intersections by the identities of their members, so
+	// that the field next of two recursive types has the same shape every time.
+	intersections map[string]*shape
 	// incomplete are the shapes that are being resolved, and waiting those that
 	// are filled after them.
 	incomplete map[*shape]bool
@@ -163,6 +166,7 @@ func New(
 		scope:                nil,
 		usedShapes:           map[typeUse]*shape{},
 		identities:           map[*shape]int{},
+		intersections:        map[string]*shape{},
 		incomplete:           map[*shape]bool{},
 		depth:                settings.EmptyLength,
 		agreements:           map[comparedType]agreement{},

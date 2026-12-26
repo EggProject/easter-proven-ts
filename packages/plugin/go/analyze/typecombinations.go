@@ -58,7 +58,10 @@ func (analyzer *Analyzer) knownWhole(whole *shape) *shape {
 	case analyzer.mayHaveConditions(whole, map[*shape]bool{}):
 		return newShape(shapeUnsupported, whole.name)
 	default:
-		return unresolvedShape()
+		resolved := unresolvedShape()
+		resolved.contractFree = analyzer.isContractFree(whole, map[*shape]bool{})
+
+		return resolved
 	}
 }
 
@@ -159,14 +162,42 @@ func (analyzer *Analyzer) intersectionOf(members []*shape) *shape {
 		})
 	}
 
-	switch {
-	case len(parts) == singleMember:
+	if len(parts) == singleMember {
 		return parts[elementMember]
-	case analyzer.isEmptyIntersection(parts):
-		return newShape(shapeNever, "never")
-	default:
-		return analyzer.distributedIntersection(parts)
 	}
+
+	return analyzer.sameIntersection(parts)
+}
+
+// sameIntersection is the intersection of the parts, one shape for the same
+// parts. While shapes are still being resolved, it can change with them.
+func (analyzer *Analyzer) sameIntersection(parts []*shape) *shape {
+	if len(analyzer.incomplete) > settings.EmptyLength {
+		return analyzer.combinedIntersection(parts)
+	}
+
+	names := make([]string, settings.EmptyLength, len(parts))
+	for _, part := range parts {
+		names = append(names, analyzer.identityOf(part))
+	}
+
+	identity := strings.Join(names, intersectionSeparator)
+	if known, found := analyzer.intersections[identity]; found {
+		return known
+	}
+
+	resolved := analyzer.combinedIntersection(parts)
+	analyzer.intersections[identity] = resolved
+
+	return resolved
+}
+
+func (analyzer *Analyzer) combinedIntersection(parts []*shape) *shape {
+	if analyzer.isEmptyIntersection(parts) {
+		return newShape(shapeNever, "never")
+	}
+
+	return analyzer.distributedIntersection(parts)
 }
 
 // partlyKnownIntersection is an intersection with a type that the plugin does not

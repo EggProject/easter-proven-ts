@@ -366,7 +366,7 @@ func nameOfUse(symbol *shimast.Symbol, declaration *shimast.Node, scope *typeSco
 		stands = append(stands, scope.parameters[parameter.Symbol()])
 	}
 
-	return symbol.Name() + "<" + joinedNames(stands, argumentSeparator) + ">"
+	return nameOfDeclared(symbol, declaration) + "<" + joinedNames(stands, argumentSeparator) + ">"
 }
 
 // typeUse is a generic declaration with the identities of its type arguments.
@@ -397,7 +397,8 @@ func (analyzer *Analyzer) identityOf(current *shape) string {
 			strconv.FormatBool(current.enumerated) + strconv.FormatBool(current.void) + current.literal +
 			"(" + strings.Join(parts, argumentSeparator) + ")"
 	case shapeNever, shapeNonNullish, shapeNonPrimitive, shapeAnything:
-		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.unresolved)
+		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.unresolved) +
+			strconv.FormatBool(current.contractFree)
 	default:
 		return analyzer.numberOf(current)
 	}

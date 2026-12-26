@@ -90,14 +90,14 @@ declare function same<Type>(box: Box<Type>): Box<Type>;
 export function wrong(box: Box<PositiveNumber>): void { same(box).set(-1); }
 `,
 		},
-		"an argument of a method of a variable that gets another object": {want: isUnfollowed(), source: box + `
+		"an argument of a method of a variable that gets another object": {want: isViolated(), source: box + `
 export function wrong(first: Box<number>, second: Box<PositiveNumber>): void {
   let box = first;
   box = second;
   box.set(-1);
 }
 `},
-		"a field of a mapped type of a variable that gets another object": {want: isUnfollowed(), source: `
+		"a field of a mapped type of a variable that gets another object": {want: isViolated(), source: `
 type Priced<Type> = { [Key in keyof Type]: PositiveNumber };
 interface Raw { price: number }
 export function wrong(first: Raw, second: Priced<Raw>): void {

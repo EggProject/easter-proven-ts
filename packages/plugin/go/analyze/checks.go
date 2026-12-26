@@ -97,7 +97,8 @@ func isSharedHelper(name string) bool {
 
 	return isReader && readersOfClasses()[class] != "" || slices.Contains([]string{
 		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, patternHelper, standsAtHelper,
-		readableHelper, applyHelper,
+		readableHelper, applyHelper, newMapHelper, mapGetHelper, mapSetHelper, startHelper,
+		completeHelper, laterHelper, markHelper, undoHelper, fitsHelper,
 	}, name)
 }
 
@@ -105,7 +106,7 @@ func isSharedHelper(name string) bool {
 // type name, or a name built from the names of its parts (ArrayOfItem,
 // ItemOrUndefined).
 func helperBaseName(current *shape) string {
-	if current.declaration != nil {
+	if current.declaration != nil && !strings.HasPrefix(current.name, anonymousClass) {
 		// A generic type is named with its type arguments: Box<Item>.
 		name, _, _ := strings.Cut(current.name, "<")
 
@@ -178,7 +179,7 @@ func (edits *fileEdits) sharedHelpersSource() string {
 		"return typeof checked === \"number\" ? (checked === 0 && 1 / checked < 0 ? \"-0\" : \"\" + checked) : " +
 		"typeof checked === \"string\" ? JSON.stringify(checked) : checked === null ? \"null\" : typeof checked; } "
 	failure := functionKeyword + edits.prefix + failureHelper +
-		"(label: string, value: unknown, path: string, location: string): string { " +
+		"(label: string, value: unknown, path: string, location: string): string { " + edits.probedFailure() +
 		"return \"contract \" + label + \" violated at \" + path + \" (\" + location + \"): got \" + " +
 		edits.prefix + describeHelper + "(value); } "
 	check := functionKeyword + edits.prefix + checkHelper +
@@ -193,6 +194,10 @@ func (edits *fileEdits) sharedHelpersSource() string {
 
 	if edits.checksPatterns {
 		failure += edits.patternHelpersSource()
+	}
+
+	if edits.visits {
+		failure += edits.visitHelpersSource()
 	}
 
 	if !edits.checksResolved {
@@ -216,8 +221,12 @@ func (edits *fileEdits) sharedHelpersSource() string {
 // shape. It returns "" when the value satisfies the shape, and otherwise the
 // violation of the first part that breaks it, with the path of that part.
 func (edits *fileEdits) shapeHelperSource(name string, current *shape) string {
+	if edits.recursionOf(current).reachesCycle {
+		return edits.recursiveHelperSource(name, current)
+	}
+
 	return functionKeyword + edits.prefix + name + "(value: unknown, path: string, location: string): string { " +
-		"const checked: any = value; " + edits.shapeCheckBody(current) + " } "
+		"const checked: any = value; " + edits.shapeCheckBody(name, current) + " } "
 }
 
 // fail renders the violation of the shape itself.
@@ -249,6 +258,10 @@ func (edits *fileEdits) part(current *shape, valueText, pathText string) string 
 		return ""
 	}
 
+	if edits.recursionOf(current).reachesCycle {
+		return edits.laterPart(name, valueText, pathText)
+	}
+
 	return edits.prefix + name + settings.OpenParenthesis + valueText + argumentSeparator + pathText + ", location)"
 }
 
@@ -264,7 +277,15 @@ func (edits *fileEdits) isArrayCondition() string {
 	return edits.prefix + isArrayHelper + "(checked)"
 }
 
-func (edits *fileEdits) shapeCheckBody(current *shape) string {
+func (edits *fileEdits) shapeCheckBody(name string, current *shape) string {
+	if current.kind == shapeUnion && edits.recursionOf(current).reachesCycle {
+		return edits.recursiveUnionBody(name, current)
+	}
+
+	if structure, found := edits.structures()[current.kind]; found {
+		return edits.structureCheckBody(name, current, structure(current))
+	}
+
 	if body, found := edits.checkBodies()[current.kind]; found {
 		return body(current)
 	}
@@ -294,15 +315,10 @@ func (edits *fileEdits) checkBodies() map[shapeKind]func(current *shape) string 
 		shapeNever:    condition(func(*shape) string { return settings.FalseText }),
 		shapeInstance: condition(edits.classCondition),
 		shapePattern:  condition(edits.patternCondition),
-		shapeObject:   edits.objectCheckBody,
-		shapeArray:    edits.arrayCheckBody,
-		shapeTuple:    edits.tupleCheckBody,
 		shapeUnion:    edits.unionCheckBody,
 		shapeIntersection: func(current *shape) string {
-			return edits.firstFailure(edits.memberChecks(current, checkedValue, "path"))
+			return edits.firstFailure(edits.memberChecks(withoutBrands(current.members), checkedValue, "path"))
 		},
-		shapeMap: edits.mapCheckBody,
-		shapeSet: edits.setCheckBody,
 	}
 }
 
@@ -326,11 +342,25 @@ func (*fileEdits) firstFailure(checks []string) string {
 	return "return " + strings.Join(checks, orElse) + " || \"\";"
 }
 
-// memberChecks renders the checks of the members of a union or
-// intersection on the same value.
-func (edits *fileEdits) memberChecks(current *shape, valueText, pathText string) []string {
-	checks := make([]string, settings.EmptyLength, len(current.members))
-	for _, member := range current.members {
+// withoutBrands are the members of an intersection without the object types of a
+// branded primitive, such as string & { readonly brand: "Name" }: no string has
+// such a field, the type only tells it from other strings. One with a condition
+// stays, because the code can rely on it.
+func withoutBrands(members []*shape) []*shape {
+	if !slices.ContainsFunc(members, isPrimitiveShape) {
+		return members
+	}
+
+	return slices.DeleteFunc(slices.Clone(members), func(member *shape) bool {
+		return member.kind == shapeObject && findPart(member, hasCondition, map[*shape]bool{}) == nil
+	})
+}
+
+// memberChecks renders the checks of members of a union or intersection on the
+// same value.
+func (edits *fileEdits) memberChecks(members []*shape, valueText, pathText string) []string {
+	checks := make([]string, settings.EmptyLength, len(members))
+	for _, member := range members {
 		if check := edits.part(member, valueText, pathText); check != "" {
 			checks = append(checks, check)
 		}
@@ -339,13 +369,48 @@ func (edits *fileEdits) memberChecks(current *shape, valueText, pathText string)
 	return checks
 }
 
-func (edits *fileEdits) objectCheckBody(current *shape) string {
+// structure is the check of a value with parts: the condition of the value
+// itself, the loop over its parts, if any, and the checks of one round of it.
+type structure struct {
+	condition string
+	loop      string
+	checks    []string
+}
+
+// structures generates the checks of each kind of shape with parts.
+func (edits *fileEdits) structures() map[shapeKind]func(current *shape) structure {
+	return map[shapeKind]func(current *shape) structure{
+		shapeObject: edits.objectStructure,
+		shapeArray:  edits.arrayStructure,
+		shapeTuple:  edits.tupleStructure,
+		shapeMap:    edits.mapStructure,
+		shapeSet:    edits.setStructure,
+	}
+}
+
+// structureCheckBody generates the body of the helper of a shape with parts.
+func (edits *fileEdits) structureCheckBody(name string, current *shape, parts structure) string {
+	start := failIf + parts.condition + failThen + edits.fail(current) + endBlock + edits.markOnCycle(name, current)
+	checks := edits.waitingLast(parts.checks)
+
+	switch {
+	case len(checks) == settings.EmptyLength:
+		return start + noViolation
+	case parts.loop == "":
+		return start + edits.firstFailure(checks)
+	default:
+		return start + parts.loop + "{ const failure = " + strings.Join(checks, orElse) + returnFirstFailure +
+			noViolation
+	}
+}
+
+func (edits *fileEdits) objectStructure(current *shape) structure {
 	checks := make([]string, settings.EmptyLength, len(current.fields))
 
 	for _, member := range current.fields {
 		valueText := "checked[" + javaScriptString(member.name) + "]"
 
-		check := edits.part(member.shape, valueText, "path + "+javaScriptString("."+member.name))
+		check := edits.part(member.shape, valueText, edits.pathTo(current, javaScriptString("."+member.name)))
 		if check == "" {
 			continue
 		}
@@ -357,91 +422,82 @@ func (edits *fileEdits) objectCheckBody(current *shape) string {
 		checks = append(checks, check)
 	}
 
-	return failIf + isObjectCondition + failThen + edits.fail(current) + endBlock + edits.firstFailure(checks)
+	return structure{condition: isObjectCondition, loop: "", checks: checks}
 }
 
-func (edits *fileEdits) arrayCheckBody(current *shape) string {
-	check := edits.part(current.element(), "checked[index]", "path + \"[\" + index + \"]\"")
+func (edits *fileEdits) arrayStructure(current *shape) structure {
+	check := edits.part(current.element(), "checked[index]", edits.pathTo(current, "\"[\" + index + \"]\""))
 
-	loop := ""
-	if check != "" {
-		loop = "for (let index = 0; index < checked.length; index++) { const failure = " + check + returnFirstFailure
+	return structure{
+		condition: edits.isArrayCondition(),
+		loop:      "for (let index = 0; index < checked.length; index++) ",
+		checks:    withoutEmpty(check),
 	}
-
-	return failIf + edits.isArrayCondition() + failThen + edits.fail(current) + endBlock + loop + noViolation
 }
 
-func (edits *fileEdits) tupleCheckBody(current *shape) string {
+func (edits *fileEdits) tupleStructure(current *shape) structure {
 	checks := make([]string, settings.EmptyLength, len(current.members))
 
 	for index, member := range current.members {
-		position := strconv.Itoa(index)
-		if check := edits.part(member, "checked["+position+"]", "path + \"["+position+"]\""); check != "" {
-			checks = append(checks, check)
-		}
+		position := "[" + strconv.Itoa(index) + "]"
+		checks = append(checks, edits.part(member, checkedValue+position,
+			edits.pathTo(current, javaScriptString(position))))
 	}
 
-	length := strconv.Itoa(len(current.members))
+	return structure{
+		condition: settings.OpenParenthesis + edits.isArrayCondition() + " && checked.length === " +
+			strconv.Itoa(len(current.members)) + settings.CloseParenthesis,
+		loop:   "",
+		checks: withoutEmpty(checks...),
+	}
+}
 
-	return failIf + settings.OpenParenthesis + edits.isArrayCondition() + " && checked.length === " + length +
-		settings.CloseParenthesis +
-		failThen + edits.fail(
-		current,
-	) + endBlock + edits.firstFailure(
-		checks,
-	)
+// withoutEmpty leaves out the parts that ask for no check.
+func withoutEmpty(checks ...string) []string {
+	return slices.DeleteFunc(checks, func(check string) bool { return check == "" })
 }
 
 func (edits *fileEdits) unionCheckBody(current *shape) string {
-	checks := edits.memberChecks(current, checkedValue, "path")
+	return edits.conditional(current, strings.Join(edits.acceptedMembers(current.members), orElse))
+}
+
+// acceptedMembers renders, for each member of a union, whether a value is one.
+func (edits *fileEdits) acceptedMembers(members []*shape) []string {
+	checks := edits.memberChecks(members, checkedValue, "path")
 	accepted := make([]string, settings.EmptyLength, len(checks))
 
 	for _, check := range checks {
 		accepted = append(accepted, check+" === \"\"")
 	}
 
-	if combined := combinedValues(current.members); combined != "" {
+	if combined := combinedValues(members); combined != "" {
 		accepted = append(accepted, combined)
 	}
 
-	return edits.conditional(current, strings.Join(accepted, orElse))
+	return accepted
 }
 
-func (edits *fileEdits) mapCheckBody(current *shape) string {
-	key := edits.part(current.members[keyMember], "entry[0]", "path + \" key\"")
+func (edits *fileEdits) mapStructure(current *shape) structure {
+	key := edits.part(current.members[keyMember], "entry[0]", edits.pathTo(current, "\" key\""))
 	entryValue := edits.part(
 		current.members[valueMember],
 		"entry[1]",
-		"path + \".get(\" + "+edits.prefix+describeHelper+"(entry[0]) + \")\"",
+		edits.pathTo(current, "\".get(\" + "+edits.prefix+describeHelper+"(entry[0]) + \")\""),
 	)
-	checks := make([]string, settings.EmptyLength, mapMembers)
 
-	for _, check := range []string{key, entryValue} {
-		if check != "" {
-			checks = append(checks, check)
-		}
+	return structure{
+		condition: "(typeof checked === \"object\" && checked !== null && typeof checked.get === \"function\" && " +
+			"typeof checked.entries === \"function\")",
+		loop:   "for (const entry of checked.entries()) ",
+		checks: withoutEmpty(key, entryValue),
 	}
-
-	condition := "(typeof checked === \"object\" && checked !== null && typeof checked.get === \"function\" && " +
-		"typeof checked.entries === \"function\")"
-
-	loop := ""
-	if len(checks) > settings.EmptyLength {
-		loop = "for (const entry of checked.entries()) { const failure = " + strings.Join(checks, orElse) +
-			returnFirstFailure
-	}
-
-	return failIf + condition + failThen + edits.fail(current) + endBlock + loop + noViolation
 }
 
-func (edits *fileEdits) setCheckBody(current *shape) string {
-	condition := "(typeof checked === \"object\" && checked !== null && typeof checked.has === \"function\" && " +
-		"typeof checked.values === \"function\")"
-
-	loop := ""
-	if check := edits.part(current.element(), "element", "path + \" element\""); check != "" {
-		loop = "for (const element of checked.values()) { const failure = " + check + returnFirstFailure
+func (edits *fileEdits) setStructure(current *shape) structure {
+	return structure{
+		condition: "(typeof checked === \"object\" && checked !== null && typeof checked.has === \"function\" && " +
+			"typeof checked.values === \"function\")",
+		loop:   "for (const element of checked.values()) ",
+		checks: withoutEmpty(edits.part(current.element(), "element", edits.pathTo(current, "\" element\""))),
 	}
-
-	return failIf + condition + failThen + edits.fail(current) + endBlock + loop + noViolation
 }

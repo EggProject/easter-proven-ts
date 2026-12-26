@@ -255,6 +255,46 @@ func isFunctionSignature(node *shimast.Node) bool {
 		node.Kind == shimast.KindConstructSignature
 }
 
+// isContractFree reports whether nothing in a type has a condition, also not in
+// a part whose shape the plugin does not know. Such a type has to be written:
+// what an expression gives can have a condition that the checker has dropped.
+func (analyzer *Analyzer) isContractFree(current *shape, seen map[*shape]bool) bool {
+	if seen[current] {
+		return true
+	}
+
+	seen[current] = true
+
+	switch {
+	case current.unresolved:
+		return current.contractFree
+	case analyzer.incomplete[current] || analyzer.hasOwnCondition(current) ||
+		current.open && !analyzer.isDeclaredWithoutContract(current.declaration):
+		return false
+	default:
+		return !slices.ContainsFunc(partsOf(current), func(part *shape) bool {
+			return !analyzer.isContractFree(part, seen)
+		})
+	}
+}
+
+// isDeclaredWithoutContract reports whether a declaration, which can be nil, says
+// that nothing in a type has a condition. That of a generic type does not.
+func (analyzer *Analyzer) isDeclaredWithoutContract(declaration *shimast.Node) bool {
+	return declaration != nil && len(declaration.TypeParameters()) == settings.EmptyLength &&
+		!analyzer.declaresContract(declaration, map[*shimast.Node]bool{})
+}
+
+// partsOf are the members and the types of the fields of a shape.
+func partsOf(current *shape) []*shape {
+	parts := slices.Clone(current.members)
+	for _, member := range current.fields {
+		parts = append(parts, member.shape)
+	}
+
+	return parts
+}
+
 // mayHaveConditions is hasConditions while shapes are still being resolved: a
 // shape that is not filled yet counts as one with conditions.
 func (analyzer *Analyzer) mayHaveConditions(current *shape, seen map[*shape]bool) bool {

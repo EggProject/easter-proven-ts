@@ -7,28 +7,185 @@
     "exit": 0
   },
   "runtime": [
-    { "module": "main.js", "expression": "module.both()", "returns": 2 },
+    {
+      "module": "main.js",
+      "expression": "module.both()",
+      "returns": 2
+    },
     {
       "module": "main.js",
       "expression": "module.described(4)",
       "throws": "ContractViolation",
       "message": "violated at described parameter permission (src/main.ts:8): got 4"
     },
-    { "module": "main.js", "expression": "module.asMethod()", "returns": 1 },
-    { "module": "main.js", "expression": "module.rest(new module.Item())", "returns": 2 },
+    {
+      "module": "main.js",
+      "expression": "module.asMethod()",
+      "returns": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.rest(new module.Item())",
+      "returns": 2
+    },
     {
       "module": "main.js",
       "expression": "module.sizeOf({ size: -1 })",
       "throws": "ContractViolation",
       "message": "violated at sizeOf parameter thing.size (src/main.ts:41): got -1"
     },
-    { "module": "main.js", "expression": "module.opened({ url: {} })", "returns": "one" },
-    { "module": "main.js", "expression": "module.flagsOf(/a/g)", "returns": "g" },
+    {
+      "module": "main.js",
+      "expression": "module.opened({ url: {} })",
+      "returns": "one"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.flagsOf(/a/g)",
+      "returns": "g"
+    },
     {
       "module": "main.js",
       "expression": "module.flagsOf(RegExp.prototype)",
       "throws": "ContractViolation",
       "message": "violated at flagsOf parameter value (src/main.ts:49): got object"
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { const folder = { size: 1, folders: [] }; folder.folders.push({ size: 2, folders: [], parent: folder }); return module.sizeOf(folder); })()",
+      "returns": 1
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { const folder = { size: 1, folders: [] }; folder.folders.push({ size: 2, folders: [], parent: folder }); folder.folders.push({ size: \"x\", folders: [], parent: folder }); return module.sizeOf(folder.folders[0]); })()",
+      "throws": "ContractViolation",
+      "message": "violated at sizeOf parameter folder.parent.folders[1].size (src/recursive-data.ts:8): got \"x\""
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { const folder = { size: 1, folders: [] }; folder.links = new Map([[\"a\", { size: null, folders: [] }]]); return module.sizeOf(folder); })()",
+      "throws": "ContractViolation",
+      "message": "folder.links.get(\"a\").size (src/recursive-data.ts:8): got null"
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { let folder = { size: 1, folders: [] }; for (let depth = 0; depth < 100000; depth++) { folder = { size: 1, folders: [], parent: folder }; } return module.sizeOf(folder); })()",
+      "returns": 1
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { let expression = { kind: \"number\", value: 1 }; for (let depth = 0; depth < 100; depth++) { expression = { kind: \"sum\", left: expression, right: expression }; } return module.kindOf(expression); })()",
+      "returns": "sum"
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { let expression = { kind: \"number\", value: \"x\" }; for (let depth = 0; depth < 100; depth++) { expression = { kind: \"sum\", left: expression, right: expression }; } return module.kindOf(expression); })()",
+      "throws": "ContractViolation",
+      "message": "contract Expression violated at kindOf parameter expression.left.left"
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { const one = {}; one.x = one; return module.fits(one); })()",
+      "throws": "ContractViolation",
+      "message": "violated at fits parameter value"
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { const one = { n: 1 }; one.x = one; return module.fits(one); })()",
+      "returns": 1
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { const one = { k: 1, n: 1 }; const other = { u: one, l: [], t: undefined }; one.x = other; other.l.push(other); other.t = [other, other]; return module.fits(one); })()",
+      "throws": "ContractViolation",
+      "message": "violated at fits parameter value"
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { const one = { k: 1, n: 1 }; const other = { u: one, l: [] }; one.x = other; other.l.push(other); return module.fits(one); })()",
+      "returns": 1
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isAllowed(3)",
+      "returns": true
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isAllowed(0x80000001)",
+      "returns": true
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isAllowed(~1)",
+      "returns": true
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isAllowed(4)",
+      "throws": "ContractViolation",
+      "message": "violated at isAllowed parameter access"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isAllowed(0x80000004)",
+      "throws": "ContractViolation",
+      "message": "violated at isAllowed parameter access"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isAllowed(2 ** 32 + 1)",
+      "throws": "ContractViolation",
+      "message": "violated at isAllowed parameter access"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isAllowed(1.5)",
+      "throws": "ContractViolation",
+      "message": "violated at isAllowed parameter access"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isAllowed(~4)",
+      "throws": "ContractViolation",
+      "message": "violated at isAllowed parameter access"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.withoutWrite(module.Access.Highest)",
+      "returns": -2147483648
+    },
+    {
+      "module": "values.js",
+      "expression": "module.textOf(\"a\")",
+      "returns": "a"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.textOf(1)",
+      "throws": "ContractViolation",
+      "message": "violated at textOf parameter name (src/values.ts:18): got 1"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.onServer(1)",
+      "returns": 1
+    },
+    {
+      "module": "values.js",
+      "expression": "module.onServer.toString().replace(/\\s+/gu, \" \").startsWith(\"function onServer(price) { \\\"use server\\\";\")",
+      "returns": true
+    },
+    {
+      "module": "values.js",
+      "expression": "new module.Shape().isBiggerThan(new module.Shape())",
+      "returns": false
+    },
+    {
+      "module": "values.js",
+      "expression": "new module.Shape().isBiggerThan({ size: \"x\" })",
+      "throws": "ContractViolation",
+      "message": "violated at isBiggerThan parameter other.size"
     }
   ]
 }

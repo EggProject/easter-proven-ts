@@ -305,6 +305,18 @@ func (prover *prover) memberOf(container *shape, name string) *shape {
 	return prover.analyzer.intersectionOf(declared)
 }
 
+// isObjectWithoutContract reports whether an access is to an object whose type
+// is known and has no condition: then no field or method of it has one either.
+func (prover *prover) isObjectWithoutContract(access *shimast.Node) bool {
+	if !isMemberAccess(access) {
+		return false
+	}
+
+	declared := prover.objectType(access.Expression())
+
+	return declared != nil && prover.analyzer.isContractFree(declared, map[*shape]bool{})
+}
+
 // objectType is the declared type of an expression whose fields are accessed,
 // or nil when the plugin does not follow where the object comes from. While it is
 // worked out it is nil too, so that a const that is made of itself ends.
@@ -314,9 +326,15 @@ func (prover *prover) objectType(expression *shimast.Node) *shape {
 	}
 
 	prover.objectTypes[expression] = nil
-	prover.objectTypes[expression] = prover.narrowed(prover.typeOfObject(expression), expression)
 
-	return prover.objectTypes[expression]
+	resolved := prover.narrowed(prover.typeOfObject(expression), expression)
+	if resolved == nil && prover.variables.waits {
+		delete(prover.objectTypes, expression)
+	} else {
+		prover.objectTypes[expression] = resolved
+	}
+
+	return resolved
 }
 
 // narrowed is a union without the members that TypeScript has excluded where an
@@ -410,7 +428,7 @@ func (prover *prover) readType(expression *shimast.Node) *shape {
 	case shimast.KindIdentifier:
 		return prover.variableType(prover.symbolOf(expression))
 	case shimast.KindPropertyAccessExpression:
-		return prover.fieldType(expression.Name())
+		return prover.typeOfReadField(expression.Name())
 	case shimast.KindElementAccessExpression:
 		return prover.elementType(expression)
 	case shimast.KindConditionalExpression:
@@ -422,6 +440,21 @@ func (prover *prover) readType(expression *shimast.Node) *shape {
 	default:
 		return nil
 	}
+}
+
+// typeOfReadField is the type of a field that is an object itself. The type that
+// the checker infers for a field without a written one does not say its
+// conditions.
+func (prover *prover) typeOfReadField(name *shimast.Node) *shape {
+	declared := prover.fieldType(name)
+	symbol := prover.symbolOf(name)
+
+	if declared != nil && declared.kind == shapeAnything && symbol != nil &&
+		len(typedDeclarations(symbol)) == settings.EmptyLength {
+		return unresolvedShape()
+	}
+
+	return declared
 }
 
 // eitherType is the type of one of two expressions.
@@ -439,6 +472,8 @@ func (prover *prover) fallbackType(operation *shimast.BinaryExpression) *shape {
 	switch operation.OperatorToken.Kind {
 	case shimast.KindQuestionQuestionToken, shimast.KindBarBarToken:
 		return prover.eitherType(operation.Left, operation.Right)
+	case shimast.KindEqualsToken:
+		return prover.objectType(operation.Right)
 	default:
 		return nil
 	}
@@ -492,9 +527,18 @@ func (prover *prover) variableType(symbol *shimast.Symbol) *shape {
 }
 
 // boundType is the type of what a variable, a parameter or an element of a
-// pattern is bound to. Without an annotation only a const is followed: anything
-// else can get another value of the same TypeScript type.
+// pattern is bound to. Without an annotation, a variable that gets another value
+// has the types of all its values, which TypeScript does not tell apart.
 func (prover *prover) boundType(declaration *shimast.Node) *shape {
+	if isAssignable(declaration) {
+		return prover.assignedType(declaration)
+	}
+
+	return prover.initialType(declaration)
+}
+
+// initialType is the type of what a declaration itself gives to a variable.
+func (prover *prover) initialType(declaration *shimast.Node) *shape {
 	switch {
 	case declaration.Kind == shimast.KindBindingElement:
 		return prover.takenType(declaration)
@@ -502,7 +546,7 @@ func (prover *prover) boundType(declaration *shimast.Node) *shape {
 		return nil
 	case declaration.Type() != nil:
 		return prover.analyzer.shapeOf(declaration.Type())
-	case declaration.Kind == shimast.KindParameter || !isConstantDeclaration(declaration):
+	case declaration.Kind == shimast.KindParameter:
 		return nil
 	case declaration.Initializer() != nil:
 		return prover.objectType(declaration.Initializer())
@@ -520,7 +564,7 @@ func (prover *prover) boundType(declaration *shimast.Node) *shape {
 func (prover *prover) takenType(element *shimast.Node) *shape {
 	pattern := element.Parent
 
-	container := prover.boundType(pattern.Parent)
+	container := prover.initialType(pattern.Parent)
 	if container == nil {
 		return nil
 	}
@@ -560,20 +604,39 @@ func (prover *prover) instanceType(call *shimast.Node) *shape {
 	}
 }
 
-// classNamed is the class that an expression names, also one that is imported,
-// or nil.
+// classNamed is the class that an expression names, also one that is imported or
+// that stands in a constant, or is, or nil.
 func (analyzer *Analyzer) classNamed(expression *shimast.Node) *shimast.Node {
+	if isClassLike(expression) {
+		return expression
+	}
+
 	symbol := resolveTypeSymbol(analyzer.checker, expression)
 	if symbol == nil {
 		return nil
 	}
 
-	index := slices.IndexFunc(symbol.Declarations(), isClassLike)
-	if index == notFound {
-		return nil
+	if index := slices.IndexFunc(symbol.Declarations(), isClassLike); index != notFound {
+		return symbol.Declarations()[index]
 	}
 
-	return symbol.Declarations()[index]
+	return classInConstant(symbol.Declarations())
+}
+
+// classInConstant is the class expression that a constant holds, or nil.
+func classInConstant(declarations []*shimast.Node) *shimast.Node {
+	for _, declaration := range declarations {
+		if declaration.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(declaration) ||
+			declaration.Initializer() == nil {
+			continue
+		}
+
+		if class := skipOuter(declaration.Initializer()); isClassLike(class) {
+			return class
+		}
+	}
+
+	return nil
 }
 
 // tellsTypeArguments reports whether what a call makes has no condition that

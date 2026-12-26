@@ -15,6 +15,9 @@ import (
 // after the rewritten source on lines of their own.
 const helperMarker = "\nfunction __easterProvenTs_"
 
+// entriesName is a method of Map, and what the checks of recursive types remember.
+const entriesName = "entries"
+
 // oneModule is the number of rewritten modules of a test source.
 const oneModule = 1
 
@@ -24,7 +27,9 @@ const oneModule = 1
 var helperDefinition = regexp.MustCompile(
 	`^__easterProvenTs_[0-9a-f]{8}_(PositiveOrZeroNumber|PositiveInteger|NonEmptyString|Percent|number|` +
 		`_check|_failure|_describe|Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToPositiveOrZeroNumber|` +
-		`SetOfNonEmptyString|LiteralOrUndefined|Literal|Undefined|_isArray|_checkResolved)$`,
+		`SetOfNonEmptyString|LiteralOrUndefined|Literal|Undefined|_isArray|_checkResolved|Tree|Leaf|TreeOrLeaf|` +
+		`ArrayOfTreeOrLeaf|_partsOf(Tree|Leaf|TreeOrLeaf|ArrayOfTreeOrLeaf)|_start|_complete|` +
+		`_later|_mark|_undo|_fits|_Map|_mapGet|_mapSet)$`,
 )
 
 // isArrayCapture matches the statement that captures Array.isArray when the
@@ -47,9 +52,12 @@ func isAllowedWord(token string) bool {
 	allowed := []string{
 		"function", "const", "let", "if", "for", "of", "return", "throw", "new", "typeof", "true", "false",
 		"null", "undefined", "any", "unknown", "string", "number", "object",
-		"RangeError", "JSON", "stringify", "name", "length", "get", "entries", "has", "values",
+		"RangeError", "JSON", "stringify", "name", "length", "get", "has", "values",
 		"value", "checked", "violation", "check", "failure", "label", "path", "location", "index", "entry",
 		"element", "Array", "isArray", "async", "await",
+		"visited", entriesName, "last", "first", "end", "size", "lowest", "next", "added", "helper", "holds",
+		"position", "before", "while", "else", "void", "boolean", "break", "members", "fitting", "only",
+		"known", "settled", "Function", "prototype", "call", "bind", "Map", "set",
 	}
 
 	return slices.Contains(allowed, token) || helperDefinition.MatchString(token)
@@ -98,12 +106,15 @@ export function count(
 ): number {
   return items.length;
 }
+interface Leaf { readonly price: PositiveOrZeroNumber; readonly tree?: Tree }
+interface Tree { readonly parts: readonly (Tree | Leaf)[] }
+export function parts(tree: Tree): number { return tree.parts.length; }
 export async function resolved(price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> { return price; }
 `)
 
 	_, helpers, found := strings.Cut(text, helperMarker)
-	if !found || !strings.Contains(helpers, "_checkResolved(") {
-		test.Fatalf("no check helper or no checkResolved helper in the emitted module:\n%s", text)
+	if !found || !strings.Contains(helpers, "_checkResolved(") || !strings.Contains(helpers, "_fits(") {
+		test.Fatalf("no check helper, checkResolved helper or check of a recursive union:\n%s", text)
 	}
 
 	capture := isArrayCapture.FindString(text)

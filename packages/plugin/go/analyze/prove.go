@@ -42,6 +42,8 @@ type prover struct {
 	obligating map[*shape]bool
 	// objectTypes are the declared types of the objects whose fields are accessed.
 	objectTypes map[*shimast.Node]*shape
+	// variables are the types of the variables that get more than one value.
+	variables *assignedVariables
 	// lending holds the arguments of the call being evaluated whose facts the
 	// callee's parameter types give after the call: passing them does not
 	// expose them.
@@ -135,6 +137,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		past:           false,
 		obligating:     map[*shape]bool{},
 		objectTypes:    map[*shimast.Node]*shape{},
+		variables:      newAssignedVariables(),
 		expressions:    nil,
 		statements:     nil,
 		loops:          nil,

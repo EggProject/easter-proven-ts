@@ -8,5 +8,17 @@ interface Box<Type> {
 export function filled(first: Box<number>, second: Box<PositiveOrZeroNumber>): void {
   let box = first;
   box = second;
+  box.set(1);
+}
+
+export function filledWrong(first: Box<number>, second: Box<PositiveOrZeroNumber>): void {
+  let box = first;
+  box = second;
+  box.set(-1);
+}
+
+export function filledPlain(first: Box<number>, second: Box<number>): void {
+  let box = first;
+  box = second;
   box.set(-1);
 }

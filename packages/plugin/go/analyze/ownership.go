@@ -449,7 +449,7 @@ func (analyzer *Analyzer) mutableDeclaration(declaration *shimast.Node) bool {
 // outside the project, unknown) can be such an object.
 func (analyzer *Analyzer) mutableShape(declared *shape) bool {
 	switch declared.kind {
-	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction:
+	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction, shapePattern, shapeNever:
 		return false
 	default:
 		return !analyzer.deeplyReadonly(declared, map[*shape]bool{})

@@ -1021,10 +1021,10 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/unfollowed-object.ts",
-        "line": 11,
-        "contains": ["Contract not proven for argument value of box.set in filled"]
+        "code": "CP100",
+        "file": "src/reassigned-object.ts",
+        "line": 17,
+        "contains": ["Contract violated: argument value of box.set in filledWrong"]
       },
       {
         "code": "CP100",

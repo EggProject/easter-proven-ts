@@ -71,6 +71,8 @@ type shape struct {
 	// unresolved marks a shapeAnything for a type the plugin does not know,
 	// unlike any and unknown.
 	unresolved bool
+	// contractFree marks an unresolved shape whose written type has no contract.
+	contractFree bool
 	// open marks an object type with more members than its fields: an index
 	// signature, a symbol as a name, or a type it extends that is not known.
 	open bool
@@ -125,7 +127,8 @@ func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
 		fields: nil, signature: nil, scope: nil, readonly: false, unresolved: false, open: false,
-		enumerated: false, void: false,
+		contractFree: false,
+		enumerated:   false, void: false,
 	}
 }
 
@@ -269,7 +272,10 @@ func (analyzer *Analyzer) notStructural(typeNode *shimast.Node) *shape {
 		return newShape(shapeUnsupported, nodeText(sourceFileOf(typeNode), typeNode))
 	}
 
-	return unresolvedShape()
+	resolved := unresolvedShape()
+	resolved.contractFree = !analyzer.isOpen(typeNode) && analyzer.thisIn(typeNode) == nil
+
+	return resolved
 }
 
 func (analyzer *Analyzer) functionTypeShape(typeNode *shimast.Node) *shape {
@@ -532,7 +538,7 @@ func (analyzer *Analyzer) declaredShape(symbol *shimast.Symbol, declaration *shi
 		return known
 	}
 
-	resolved := newShape(shapeObject, symbol.Name())
+	resolved := newShape(shapeObject, nameOfDeclared(symbol, declaration))
 	resolved.declaration = declaration
 	analyzer.declaredShapes[declaration] = resolved
 
@@ -912,7 +918,10 @@ func (analyzer *Analyzer) propertyShape(member *shimast.Node, name string) *shap
 	case member.Initializer() != nil && isFunctionExpression(member.Initializer()):
 		return analyzer.methodShape(member.Initializer(), name)
 	default:
-		return unresolvedShape()
+		resolved := unresolvedShape()
+		resolved.contractFree = !mayBeObject(analyzer.checker.GetTypeAtLocation(member))
+
+		return resolved
 	}
 }
 

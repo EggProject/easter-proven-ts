@@ -30,6 +30,8 @@ type fileEdits struct {
 	file    *shimast.SourceFile
 	helpers map[string]*shape
 	names   map[*shape]string
+	// recursions tell which shapes are recursive.
+	recursions map[*shape]recursion
 	// classes are the classes of the standard library the helpers check.
 	classes map[string]bool
 	prefix  string
@@ -42,6 +44,8 @@ type fileEdits struct {
 	checksResolved bool
 	// checksPatterns is set when a helper checks a template literal type.
 	checksPatterns bool
+	// visits is set when a helper checks a recursive type.
+	visits bool
 }
 
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
@@ -57,6 +61,8 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		checksArrays:   false,
 		checksResolved: false,
 		checksPatterns: false,
+		visits:         false,
+		recursions:     map[*shape]recursion{},
 		classes:        map[string]bool{},
 	}
 }
@@ -232,8 +238,8 @@ func isUnusedReceiver(parameter *shimast.Node) bool {
 	return isThisParameter(parameter) && parameter.Type().Kind == shimast.KindVoidKeyword
 }
 
-// instrumentBlock inserts the entry checks after the opening brace (after a
-// leading super(...) call in a constructor) and wraps every return.
+// instrumentBlock inserts the entry checks at the start of a function and wraps
+// every return.
 func (analyzer *Analyzer) instrumentBlock(
 	edits *fileEdits,
 	functionNode *shimast.Node,
@@ -242,18 +248,16 @@ func (analyzer *Analyzer) instrumentBlock(
 	name string,
 ) {
 	body := functionNode.Body()
-	position := skipTrivia(edits.file.Text(), body.Pos()) + len("{")
-
-	if functionNode.Kind == shimast.KindConstructor {
-		// Keep a leading super(...) call first.
-		statements := body.AsBlock().Statements.Nodes
-		if len(statements) > settings.EmptyLength && isSuperCall(statements[settings.FirstElement]) {
-			position = statements[settings.FirstElement].End()
-		}
-	}
 
 	if len(entry) > settings.EmptyLength {
-		edits.insert(position, " "+strings.Join(entry, "; ")+";")
+		checks := strings.Join(entry, "; ") + ";"
+
+		if first := statementBeforeChecks(functionNode); first != nil {
+			// The semicolon ends a statement that is written without one.
+			edits.insert(first.End(), "; "+checks)
+		} else {
+			edits.insert(skipTrivia(edits.file.Text(), body.Pos())+len("{"), " "+checks)
+		}
 	}
 
 	analyzer.wrapReturns(edits, body, returns, name)
@@ -290,6 +294,26 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 		edits.insert(start, prefix.String()+settings.OpenParenthesis)
 		edits.insertClosing(body.End(), "))")
 	}
+}
+
+// statementBeforeChecks is the last statement of a function that has to stay
+// before the checks, or nil: a directive such as "use server", which counts only
+// before every other statement, or a leading super(...) call.
+func statementBeforeChecks(functionNode *shimast.Node) *shimast.Node {
+	var last *shimast.Node
+
+	for _, statement := range functionNode.Body().AsBlock().Statements.Nodes {
+		switch {
+		case isDirective(statement):
+			last = statement
+		case functionNode.Kind == shimast.KindConstructor && isSuperCall(statement):
+			return statement
+		default:
+			return last
+		}
+	}
+
+	return last
 }
 
 func isSuperCall(node *shimast.Node) bool {
@@ -386,7 +410,7 @@ func (edits *fileEdits) render() string {
 		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
 	}
 
-	if captures := edits.classCaptures(); captures != "" {
+	if captures := edits.classCaptures() + edits.visitCaptures(); captures != "" {
 		edits.insert(edits.firstStatementPosition(), captures)
 	}
 
