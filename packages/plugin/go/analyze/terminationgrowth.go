@@ -87,7 +87,7 @@ func (found *growth) search(node *shimast.Node) {
 
 	found.inNode(node)
 
-	if assigned := assignedExpression(node); assigned != nil {
+	if assigned := assignedExpression(node); assigned != nil && assigned.Kind != shimast.KindVariableDeclarationList {
 		forEachTarget(assigned, found.inTarget)
 	}
 
@@ -531,6 +531,11 @@ func (found *growth) keepsSize(expression *shimast.Node) bool {
 	}
 
 	expression = skipOuter(expression)
+	isText := analyzer.isPrimitive(expression)
+
+	if !isText && analyzer.replacedOperationOf(expression) != "" {
+		return false
+	}
 
 	switch expression.Kind {
 	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
@@ -538,9 +543,9 @@ func (found *growth) keepsSize(expression *shimast.Node) bool {
 	case shimast.KindIdentifier:
 		symbol := analyzer.variableOf(expression)
 
-		return found.isFixed(symbol) && (analyzer.isPrimitive(expression) || found.keepsElements(symbol))
+		return found.isFixed(symbol) && (isText || found.keepsElements(symbol))
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return found.keepsPath(expression) && (analyzer.isPrimitive(expression) || found.keepsUnnamed())
+		return found.keepsPath(expression) && (isText || found.keepsUnnamed())
 	default:
 		return false
 	}

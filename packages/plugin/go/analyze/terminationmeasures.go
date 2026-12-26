@@ -14,6 +14,8 @@ import (
 // rises in every step ends, because there are finitely many of them, and so does
 // one of lengths that falls. No smallest step is needed.
 type measure struct {
+	// name is the variable that holds the value.
+	name string
 	// strict says that the value moves in a round.
 	strict smt.Term
 	// weak says that it does not move back.
@@ -56,21 +58,32 @@ func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 	return prover.moves(&knowledge, measures)
 }
 
-// moves reports whether one of the measures, or a pair of them, is proven.
+// moves reports whether one of the measures, or a pair of them, is proven. Each one
+// is asked for alone: a value that rises does not fall, so all of them together
+// never hold.
 func (prover *prover) moves(knowledge *roundKnowledge, measures []measure) bool {
-	strict := make([]candidate, settings.EmptyLength, len(measures))
-	for _, moved := range measures {
-		strict = append(strict, candidate{term: moved.strict, text: ""})
-	}
-
-	if prover.anyHolds(knowledge, strict) {
+	if slices.ContainsFunc(measures, func(only measure) bool { return prover.holds(knowledge, only.strict) }) {
 		return true
 	}
 
-	pairs := pairsOf(measures)
+	return len(measures) <= settings.MaximumPairedMeasures &&
+		slices.ContainsFunc(measures, func(first measure) bool { return prover.leadsPair(knowledge, first, measures) })
+}
 
-	return len(measures) <= settings.MaximumPairedMeasures && len(pairs) > settings.EmptyLength &&
-		prover.anyHolds(knowledge, pairs)
+// leadsPair reports whether a measure is the first of a lexicographic order: it
+// never moves back, and in every round it or a second one moves.
+func (prover *prover) leadsPair(knowledge *roundKnowledge, first measure, measures []measure) bool {
+	return slices.ContainsFunc(measures, func(second measure) bool { return second.name != first.name }) &&
+		prover.holds(knowledge, first.weak) &&
+		slices.ContainsFunc(measures, func(second measure) bool {
+			return second.name != first.name && prover.holds(knowledge, smt.Or(first.strict, second.strict))
+		})
+}
+
+func (prover *prover) holds(knowledge *roundKnowledge, goal smt.Term) bool {
+	asked := []candidate{{term: goal, text: ""}}
+
+	return len(prover.holding(knowledge.known, knowledge.path, asked, nil)) > settings.EmptyLength
 }
 
 // startCandidates are predicates about the numbers of a loop that can hold in every
@@ -120,28 +133,6 @@ func (prover *prover) keptBy(current *loop, knowledge *roundKnowledge, candidate
 	}
 }
 
-func (prover *prover) anyHolds(knowledge *roundKnowledge, candidates []candidate) bool {
-	return len(prover.holding(knowledge.known, knowledge.path, candidates, nil)) > settings.EmptyLength
-}
-
-// pairsOf are the lexicographic orders of two measures: the first moves, or it does
-// not move back and the second moves.
-func pairsOf(measures []measure) []candidate {
-	var pairs []candidate
-
-	for first := range measures {
-		for second := range measures {
-			if first != second {
-				pairs = append(pairs, candidate{text: "", term: smt.Or(
-					measures[first].strict, smt.And(measures[first].weak, measures[second].strict),
-				)})
-			}
-		}
-	}
-
-	return pairs
-}
-
 // measuresOf are the measures of the variables that a loop changes and that no
 // other code can change while it runs.
 func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measure {
@@ -159,35 +150,46 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 		next := prover.overState(value.next, current)
 		present := []smt.Term{smt.Not(absent.state), smt.Not(prover.overState(absent.next, current))}
 
+		moving := func(strict, weak smt.Term) {
+			measures = append(measures, measure{
+				name: binding.name, strict: smt.And(append(slices.Clone(present), strict)...),
+				weak: smt.And(append(slices.Clone(present), weak)...),
+			})
+		}
+
 		switch state.Sort {
 		case smt.Float:
-			for _, direction := range []struct{ strict, weak string }{
-				{strict: settings.GreaterThan, weak: settings.GreaterOrEqual},
-				{strict: settings.LessThan, weak: settings.LessOrEqual},
-			} {
-				measures = append(measures, measure{
-					strict: smt.And(append(slices.Clone(present), smt.Compare(direction.strict, next, state))...),
-					weak:   smt.And(append(slices.Clone(present), smt.Compare(direction.weak, next, state))...),
-				})
-			}
+			moving(smt.Compare(settings.GreaterThan, next, state), smt.Compare(settings.GreaterOrEqual, next, state))
+			moving(smt.Compare(settings.LessThan, next, state), smt.Compare(settings.LessOrEqual, next, state))
 		case smt.String:
-			measures = append(measures,
-				measure{
-					strict: smt.And(append(slices.Clone(present), smt.IsShorter(next, state))...),
-					weak:   smt.And(append(slices.Clone(present), smt.NotShorter(state, next))...),
-				},
-				measure{
-					strict: smt.And(append(slices.Clone(present), smt.IsShorter(state, next),
-						smt.LengthAtMost(next, settings.LongestMeasuredText))...),
-					weak: smt.And(append(slices.Clone(present), smt.NotShorter(next, state))...),
-				},
-			)
+			moving(smt.IsShorter(next, state), smt.NotShorter(state, next))
+
+			if prover.isKeptShort(loopNode, binding.symbol) {
+				moving(smt.IsShorter(state, next), smt.NotShorter(next, state))
+			}
 		case smt.Boolean:
 		default:
 		}
 	}
 
 	return measures
+}
+
+// isKeptShort reports whether a loop goes on only while a text is shorter than a
+// limit that a length can reach. A text that gets longer in every round is no
+// measure without such a limit: ECMAScript has none that ends a program.
+func (prover *prover) isKeptShort(loop *shimast.Node, text *shimast.Symbol) bool {
+	condition := goesOnWhile(loop)
+	if condition == nil {
+		return false
+	}
+
+	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
+		smaller, limit, _ := lessThan(part)
+
+		return smaller != nil && prover.analyzer.lengthOwner(smaller) == text &&
+			prover.isReachable(prover.analyzer.growthIn(loop), limit)
+	})
 }
 
 // isAssignedElsewhere reports whether code outside of the loop assigns a variable
@@ -203,7 +205,7 @@ func (found *growth) isAssignedElsewhere(symbol *shimast.Symbol) bool {
 }
 
 // knowledgeOf is what may be assumed about a round. In a loop that makes nothing
-// larger this is everything. Otherwise the largest size of a value hides that the
+// larger, of a program without lists of its own kind, this is everything. Otherwise the largest size of a value hides that the
 // limit of the loop moves away: only what was known before the loop about values
 // that do not change is left, the size of the lists and texts that stay as they
 // are, and the invariants that follow from this alone.
@@ -214,7 +216,7 @@ func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKn
 	}
 
 	found := prover.analyzer.growthIn(loopNode)
-	if found.isNone() {
+	if found.isNone() && prover.analyzer.replacedListOperation() == "" {
 		return roundKnowledge{known: prover.allPositions(), path: path}
 	}
 

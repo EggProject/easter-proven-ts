@@ -216,7 +216,7 @@ const (
 		"throw new Error(\"The work did not end within 1000 parts.\"); "
 	provableForm = "let a number of the loop rise or fall in every round up to a fixed limit, or take an element " +
 		"from a list in every round; "
-	endlessOnPurpose = "work that is endless on purpose is written with " + settings.RunForever + " of " +
+	loopOnPurpose = "work that is endless on purpose is written with " + settings.RunForever + " of " +
 		settings.LibraryPackage
 )
 
@@ -248,10 +248,10 @@ func (right *EndingReport) FormatEndless() string {
 // suggestion says how a loop is written whose end can be proven.
 func (right *EndingReport) suggestion() string {
 	if right.Waits {
-		return boundedForm + endlessOnPurpose
+		return boundedForm + loopOnPurpose
 	}
 
-	return provableForm + endlessOnPurpose
+	return provableForm + loopOnPurpose
 }
 
 // endOf names the obligation that a loop ends.

@@ -106,9 +106,9 @@ type Analyzer struct {
 	uses map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node
 	// accessors are the names of the getters and setters, once read.
 	accessors map[string]bool
-	// listOperations is the place that replaces an operation of a list, once
+	// listOperations are the places that replace an operation of a list, once
 	// searched (replacedListOperation).
-	listOperations *string
+	listOperations *listReplacements
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string

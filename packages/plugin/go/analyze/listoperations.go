@@ -9,86 +9,134 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// replacedListOperation is the place where the program gives a built-in list, a
+// listReplacements are the first places of the program that give a built-in list, a
 // Set, a Map or a text another iterator, push, pop, shift, unshift or length than
-// ECMAScript does, or "" when there is none: a class that extends such a list, a
-// write or a definition of one of these names on a value that is not of a class
-// of the program, a Proxy, and an assertion that makes a list of an object that is
-// none. With such a place, a list whose creation is not visible can have an
-// iterator that never ends, and a push that adds nothing. Every file that is no
-// declaration is searched, also one that the configuration excludes, once.
-func (analyzer *Analyzer) replacedListOperation() string {
-	if analyzer.listOperations != nil {
-		return *analyzer.listOperations
-	}
-
-	place := ""
-
-	for _, file := range analyzer.program.SourceFiles() {
-		if file.IsDeclarationFile {
-			continue
-		}
-
-		if node := analyzer.findReplacement(file.AsNode()); node != nil {
-			place = analyzer.location(file, node)
-
-			break
-		}
-	}
-
-	analyzer.listOperations = &place
-
-	return place
+// ECMAScript does, or "" for a kind that does not occur.
+type listReplacements struct {
+	// made is a place that can make such a list: a class that extends a built-in
+	// one, a Proxy, or an assertion that makes a list of an object that is none.
+	made string
+	// changed is a place that can change every list: a write or a definition of one
+	// of these names on a value that is not of a class of the program.
+	changed string
 }
 
-// findReplacement is the first node that replaces an operation of a list, or nil.
-func (analyzer *Analyzer) findReplacement(node *shimast.Node) *shimast.Node {
-	if analyzer.replacesListOperation(node) {
-		return node
+// replacedListOperation is the first place where the program gives a list of the
+// library an operation of its own, or "" when there is none. With such a place, a
+// list whose creation is not visible can have an iterator that never ends, and a
+// push that adds nothing.
+func (analyzer *Analyzer) replacedListOperation() string {
+	found := analyzer.searchListReplacements()
+	if found.changed != "" {
+		return found.changed
 	}
 
-	var found *shimast.Node
+	return found.made
+}
 
-	node.ForEachChild(func(part *shimast.Node) bool {
-		found = analyzer.findReplacement(part)
+// replacedOperationOf is the place that can give a list, a Set, a Map or a text an
+// operation of its own, or "". A class or a Proxy cannot for a value that a literal
+// or the library makes.
+func (analyzer *Analyzer) replacedOperationOf(list *shimast.Node) string {
+	symbol := analyzer.variableOf(list)
+	if analyzer.makesValue(list) || symbol != nil && analyzer.isNewValue(symbol) {
+		return analyzer.searchListReplacements().changed
+	}
 
-		return found != nil
-	})
+	return analyzer.replacedListOperation()
+}
+
+// searchListReplacements searches every file that is no declaration, also one that
+// the configuration excludes, once.
+func (analyzer *Analyzer) searchListReplacements() *listReplacements {
+	if analyzer.listOperations != nil {
+		return analyzer.listOperations
+	}
+
+	found := &listReplacements{made: "", changed: ""}
+	analyzer.listOperations = found
+
+	for _, file := range analyzer.program.SourceFiles() {
+		if !file.IsDeclarationFile {
+			analyzer.collectReplacements(file, file.AsNode(), found)
+		}
+	}
 
 	return found
 }
 
-func (analyzer *Analyzer) replacesListOperation(node *shimast.Node) bool {
+func (analyzer *Analyzer) collectReplacements(
+	file *shimast.SourceFile,
+	node *shimast.Node,
+	found *listReplacements,
+) {
+	if found.made == "" && analyzer.makesOwnList(node) {
+		found.made = analyzer.location(file, node)
+	}
+
+	if found.changed == "" && analyzer.changesLists(node) {
+		found.changed = analyzer.location(file, node)
+	}
+
+	node.ForEachChild(func(part *shimast.Node) bool {
+		analyzer.collectReplacements(file, part, found)
+
+		return false
+	})
+}
+
+// makesOwnList reports whether a node can make a list whose operations are not
+// those of the library.
+func (analyzer *Analyzer) makesOwnList(node *shimast.Node) bool {
 	switch node.Kind {
 	case shimast.KindHeritageClause:
 		return analyzer.extendsList(node)
 	case shimast.KindIdentifier:
-		return isProxyOrPrototypeChange(node.Text()) && node.Parent.Kind != shimast.KindImportSpecifier
+		return node.Text() == "Proxy" && !isTypeNode(node.Parent)
 	case shimast.KindAsExpression, shimast.KindTypeAssertionExpression:
 		return analyzer.assertsList(node)
 	default:
+		return false
+	}
+}
+
+// changesLists reports whether a node can give an existing list another operation.
+func (analyzer *Analyzer) changesLists(node *shimast.Node) bool {
+	if node.Kind == shimast.KindIdentifier {
+		return analyzer.definesOperation(node)
 	}
 
 	assigned := assignedExpression(node)
-	if assigned == nil {
+	if assigned == nil || assigned.Kind == shimast.KindVariableDeclarationList {
 		return false
 	}
 
-	replaces := false
+	changes := false
 
 	forEachTarget(assigned, func(target *shimast.Node) {
-		replaces = replaces || analyzer.replacesOperation(target)
+		changes = changes || analyzer.replacesOperation(target)
 	})
 
-	return replaces
+	return changes
 }
 
-// isProxyOrPrototypeChange reports whether a name is one of a function that gives
-// an object other operations: with a computed name nobody sees which.
-func isProxyOrPrototypeChange(name string) bool {
-	return slices.Contains([]string{
-		"Proxy", "defineProperty", "defineProperties", "setPrototypeOf", "__proto__", "__defineGetter__",
-	}, name)
+// definesOperation reports whether a name is one of a function that gives an object
+// other operations, unless it is called for an object of a class of the program.
+func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
+	if name.Text() == "__proto__" {
+		return true
+	}
+
+	if !slices.Contains([]string{
+		"defineProperty", "defineProperties", "setPrototypeOf", "__defineGetter__",
+	}, name.Text()) {
+		return false
+	}
+
+	call := callOf(name.Parent)
+
+	return call == nil || len(call.Arguments()) == settings.EmptyLength ||
+		!analyzer.isOfOwnClass(call.Arguments()[settings.FirstArgument])
 }
 
 // listClasses are the classes of ECMAScript whose elements a loop can take.
