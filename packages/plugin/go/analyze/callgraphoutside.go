@@ -1,0 +1,164 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+)
+
+// isExcluded reports whether the declared type of an expression shows that it does
+// not give a value from outside of the project, or one that the library made: a
+// number, a text or a boolean is no object, and a list of these holds no code of
+// the project. The emitted checks refuse another value where it comes in, so only
+// an assertion or any can hide an object behind such a type. What the project
+// itself made is never excluded.
+func (flow *valueFlow) isExcluded(expression *shimast.Node, held *entity) bool {
+	switch {
+	case held.kind == outsideEntity:
+		return flow.isPlain(flow.graph.analyzer.checker.GetTypeAtLocation(expression)) && flow.isChecked(expression)
+	case held.kind == libraryEntity || held.mixed:
+		return flow.graph.analyzer.isPrimitive(expression) && flow.isChecked(expression)
+	default:
+		return false
+	}
+}
+
+// isPlain reports whether no value of a type can be an object with a method of the
+// project. A list can, when a class of the project extends the list of the library.
+func (flow *valueFlow) isPlain(current *shimchecker.Type) bool {
+	if current == nil || isPrimitiveType(current) {
+		return current != nil
+	}
+
+	checker := flow.graph.analyzer.checker
+	if flow.ownLists || !flow.graph.analyzer.isArrayLike(current) {
+		return false
+	}
+
+	return !slices.ContainsFunc(
+		shimchecker.Checker_getTypeArguments(checker, current),
+		func(element *shimchecker.Type) bool { return !flow.isPlain(element) },
+	)
+}
+
+// isChecked reports whether a value from outside has the declared type of an
+// expression: every way to it goes through a declaration with a type, and through
+// no assertion and no any.
+func (flow *valueFlow) isChecked(expression *shimast.Node) bool {
+	checker := flow.graph.analyzer.checker
+
+	switch expression.Kind {
+	case shimast.KindParenthesizedExpression, shimast.KindNonNullExpression, shimast.KindSatisfiesExpression:
+		return flow.isChecked(expression.Expression())
+	case shimast.KindIdentifier:
+		symbol := checker.GetSymbolAtLocation(expression)
+
+		return symbol != nil && !slices.ContainsFunc(
+			checker.SkipAlias(symbol).Declarations(),
+			func(declaration *shimast.Node) bool { return !flow.isTyped(declaration) },
+		)
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		return !isAnyType(checker.GetTypeAtLocation(expression.Expression())) && flow.isChecked(expression.Expression())
+	case shimast.KindCallExpression:
+		return flow.givesChecked(expression)
+	case shimast.KindAwaitExpression:
+		return flow.isChecked(expression.Expression())
+	case shimast.KindConditionalExpression:
+		branches := expression.AsConditionalExpression()
+
+		return flow.isChecked(branches.WhenTrue) && flow.isChecked(branches.WhenFalse)
+	case shimast.KindBinaryExpression:
+		return flow.isChecked(expression.AsBinaryExpression().Left) && flow.isChecked(expression.AsBinaryExpression().Right)
+	case shimast.KindThisKeyword, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
+		shimast.KindTemplateExpression, shimast.KindNumericLiteral, shimast.KindTrueKeyword, shimast.KindFalseKeyword,
+		shimast.KindArrowFunction, shimast.KindFunctionExpression, shimast.KindRegularExpressionLiteral:
+		return true
+	default:
+		return false
+	}
+}
+
+// isTyped reports whether the checks see what a declaration gets: it states its
+// type, or it is a constant with a checked value.
+func (flow *valueFlow) isTyped(declaration *shimast.Node) bool {
+	for declaration.Kind == shimast.KindBindingElement {
+		declaration = declaration.Parent.Parent
+	}
+
+	if declaration.Kind == shimast.KindParameter {
+		return declaration.Type() != nil
+	}
+
+	if declaration.Kind != shimast.KindVariableDeclaration {
+		return false
+	}
+
+	if declaration.Type() != nil {
+		return true
+	}
+
+	list := declaration.Parent
+	if list.Flags&shimast.NodeFlagsConst == 0 {
+		return false
+	}
+
+	if list.Parent.Kind == shimast.KindForOfStatement {
+		return flow.isChecked(list.Parent.Expression())
+	}
+
+	return declaration.Initializer() != nil && flow.isChecked(declaration.Initializer())
+}
+
+// givesChecked reports whether a call gives a checked value: a function of the
+// project checks what it returns, and a function of the library passes on what it
+// gets.
+func (flow *valueFlow) givesChecked(call *shimast.Node) bool {
+	signature := flow.graph.analyzer.checker.GetResolvedSignature(call)
+	if signature == nil || signature.Declaration() == nil {
+		return false
+	}
+
+	declaration := signature.Declaration()
+	if isCode(declaration) && !flow.isForeign(declaration) {
+		return declaration.Type() != nil
+	}
+
+	if !isPlatformFile(sourceFileOf(declaration)) {
+		return false
+	}
+
+	callee := skipOuter(call.Expression())
+	if callee.Kind == shimast.KindPropertyAccessExpression && !flow.isChecked(callee.Expression()) {
+		return false
+	}
+
+	return !slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
+		return !flow.isChecked(argument)
+	})
+}
+
+// isAnyType reports whether a type says nothing about a value.
+func isAnyType(current *shimchecker.Type) bool {
+	return current == nil || current.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags
+}
+
+// hasOwnLists reports whether a class of the project extends a list of the
+// library, or something that is not known: a value from outside with the type of a
+// list can be an object of that class.
+func (analyzer *Analyzer) hasOwnLists(files []*shimast.SourceFile) bool {
+	return slices.ContainsFunc(files, func(file *shimast.SourceFile) bool { return analyzer.extendsList(file.AsNode()) })
+}
+
+func (analyzer *Analyzer) extendsList(node *shimast.Node) bool {
+	if isClass(node) {
+		if base := baseClause(node); base != nil {
+			current := analyzer.checker.GetTypeAtLocation(base)
+			if isAnyType(current) || analyzer.isArrayLike(current) {
+				return true
+			}
+		}
+	}
+
+	return node.ForEachChild(analyzer.extendsList)
+}

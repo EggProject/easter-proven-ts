@@ -120,8 +120,10 @@ func (flow *valueFlow) class(node *shimast.Node) *classFlow {
 // implicitConstructor passes the arguments of a class without a constructor to
 // its base class.
 func (flow *valueFlow) implicitConstructor(made *classFlow, heritage *shimast.Node) {
-	call := flow.newCall(heritage, newCell())
-	call.runner, call.arguments, call.spread = made.held.node, []*valueCell{made.passed}, true
+	site := heritage.Parent
+	flow.runners[site] = made.held.node
+	call := flow.newCall(site, newCell())
+	call.arguments, call.spread = []*valueCell{made.passed}, true
 	call.receiver, call.constructs = made.self, true
 	flow.calls = append(flow.calls, call)
 	flow.each(made.base, func(base *entity) { flow.enter(call, base) })
