@@ -7,9 +7,11 @@ import (
 )
 
 // Above C:/work stands C:/, and the file system stops at a path that begins nowhere. The
-// test runs on Linux, so only the names are those of Windows.
+// test runs on Linux, so only the names are those of Windows, and Linux looks for them in
+// the working directory: that is a folder of the test, because a file of the repository
+// must not decide the result.
 func TestPackageFoldersEndAtTheRoot(test *testing.T) {
-	test.Parallel()
+	test.Chdir(test.TempDir())
 
 	analyzer := functionOf(test, "export function start(): number { return 1; }", "start").analyzer
 	manifests := newPackageManifests(analyzer.program)
