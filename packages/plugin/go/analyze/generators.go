@@ -355,6 +355,59 @@ func (analyzer *Analyzer) startOf(function, wanted *shimast.Node, visited map[*s
 	return found
 }
 
+// givesBetween reports whether the codes of a part are generators that start each
+// other only with yield*, each time behind an element of their own. A generator
+// that a step starts gives an element before it starts another one, so a step has
+// no endless chain of these calls, and between two steps the reader decides.
+// Whether a reader stops is asked where it reads: endOfGenerator refuses every
+// generator that starts itself again.
+//
+// Every call of the part has to be such a yield*. With another one, a reader that
+// belongs to the part could run a whole generator inside of one step.
+func (proof *recursionProof) givesBetween(part *recursivePart) bool {
+	return !slices.ContainsFunc(part.runs, func(run codeRun) bool { return !proof.analyzer.passesOn(run) })
+}
+
+// passesOn reports whether a generator runs another one, or itself, as what it
+// passes on with yield*, behind an element of its own.
+func (analyzer *Analyzer) passesOn(run codeRun) bool {
+	if !run.direct || run.site.Kind != shimast.KindCallExpression || !makesGenerator(run.from) ||
+		analyzer.calledGenerator(run.site) != run.code {
+		return false
+	}
+
+	passed := withOuter(run.site).Parent
+
+	return passed.Kind == shimast.KindYieldExpression && passed.AsYieldExpression().AsteriskToken != nil &&
+		enclosingFunction(passed) == run.from && isBehindElement(passed, run.from)
+}
+
+// isBehindElement reports whether a generator has given an element whenever it
+// comes to a node: a statement in front of it, in a block around it, cannot go on
+// without a yield. restartOf looks for the opposite, a path without a yield, and
+// misses the places that its search does not follow, such as the right side of
+// && and the operand of a yield, so it proves nothing here.
+func isBehindElement(node, generator *shimast.Node) bool {
+	search := newPathSearch(func(node *shimast.Node) bool {
+		return node.Kind == shimast.KindYieldExpression && node.AsYieldExpression().AsteriskToken == nil
+	})
+
+	for current := node; current != generator; current = current.Parent {
+		if current.Parent.Kind == shimast.KindBlock && !search.inAll(statementsBefore(current)).falls {
+			return true
+		}
+	}
+
+	return false
+}
+
+// statementsBefore are the statements of a block that stand in front of one of them.
+func statementsBefore(statement *shimast.Node) []*shimast.Node {
+	statements := statement.Parent.AsBlock().Statements.Nodes
+
+	return statements[:slices.Index(statements, statement)]
+}
+
 // startedIterables are the iterables whose first step runs at a node.
 func startedIterables(node *shimast.Node) []*shimast.Node {
 	switch node.Kind {

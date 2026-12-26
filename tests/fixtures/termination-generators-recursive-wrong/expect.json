@@ -1,0 +1,373 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/a-break-in-front-of-the-yield.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for one step of g in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-break-in-front-of-the-yield.ts",
+        "line": 7,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-condition-in-front-of-the-yield.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for one step of g in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-condition-in-front-of-the-yield.ts",
+        "line": 4,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-default-value-reads-the-generator.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the spread of g() in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-default-value-reads-the-generator.ts",
+        "line": 2,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-finally-block-starts-it-again-with-a-reader-that-stops.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for one step of g in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-finally-block-starts-it-again-with-a-reader-that-stops.ts",
+        "line": 6,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-helper-that-calls-in-the-step.ts",
+        "line": 4,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-helper-that-calls-in-the-step.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the spread of g() in helper",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-label-is-left-in-front-of-the-yield.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for one step of g in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-label-is-left-in-front-of-the-yield.ts",
+        "line": 7,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-loop-reads-it-to-the-end.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over from(1) in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-reader-inside-of-the-recursion.ts",
+        "line": 4,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> k -> h -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-reader-keeps-the-iterator-in-a-variable.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over all in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-spread-reads-it-to-the-end.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the spread of from(1) in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-empty-generator-in-front.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for one step of g in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-empty-generator-in-front.ts",
+        "line": 5,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-error-in-front-of-the-yield.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for one step of g in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-error-in-front-of-the-yield.ts",
+        "line": 7,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/filter-of-the-generator.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for one step of from(1).filter((one: number): boolean => one < 0) in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/no-yield-in-front.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for one step of from in from",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/no-yield-in-front.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion from -> from."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-arguments-read-the-generator.ts",
+        "line": 4,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-arguments-read-the-generator.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the spread of g(1) in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-call-is-the-default-of-a-pattern.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-call-stands-behind-a-logical-operator.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-call-stands-behind-the-body-of-a-loop.ts",
+        "line": 3,
+        "contains": ["end of the for loop in g.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-call-stands-behind-the-body-of-a-loop.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-call-stands-in-a-clause-of-switch.ts",
+        "line": 4,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-element-is-given-on-one-path-only.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for one step of g in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-element-is-given-on-one-path-only.ts",
+        "line": 6,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-element-stands-behind-the-call.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for one step of g in g",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-element-stands-behind-the-call.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-iterable-is-chosen.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-reader-leaves-on-a-condition-from-outside.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over from(1) in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-yield-star-stands-in-the-operand-of-the-yield.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion g -> g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/through-a-second-generator-without-an-element.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for one step of a in a",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/through-a-second-generator-without-an-element.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for the recursion a -> b -> a."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/through-a-second-generator-without-an-element.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for one step of b in b",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/toarray-reads-it-to-the-end.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call from(1).toArray(...) in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      }
+    ]
+  }
+}

@@ -82,7 +82,7 @@ func shortened(file *shimast.SourceFile, site *shimast.Node) string {
 // provePart proves that the calls between the codes of a part end, first with the
 // parameters at the same position, then with all pairs of parameters.
 func (proof *recursionProof) provePart(part *recursivePart) {
-	if alwaysFalls(proof.changes(part, false)) || alwaysFalls(proof.changes(part, true)) {
+	if proof.givesBetween(part) || alwaysFalls(proof.changes(part, false)) || alwaysFalls(proof.changes(part, true)) {
 		return
 	}
 
