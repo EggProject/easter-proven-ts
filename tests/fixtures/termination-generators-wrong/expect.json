@@ -3,6 +3,12 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP200",
+        "file": "src/closing.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in closes"]
+      },
+      {
         "code": "CP100",
         "file": "src/closing.ts",
         "line": 13,
@@ -41,10 +47,28 @@
       {
         "code": "CP200",
         "file": "src/delegation.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the recursion startsItself -> startsItself",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
         "line": 19,
         "contains": [
           "End not proven for one step of readsItself in readsItself",
           "the generator readsItself starts itself again here before it has given an element, and nothing proves that this recursion ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the recursion readsItself -> readsItself",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
         ]
       },
       {
@@ -59,10 +83,89 @@
       {
         "code": "CP200",
         "file": "src/delegation.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for the recursion startsOther -> startsFirst -> startsOther",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
         "line": 30,
         "contains": [
           "End not proven for one step of startsFirst in startsFirst",
           "the generator startsFirst starts itself again here before it has given an element, and nothing proves that this recursion ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over all.values().map((one: number): number => one + 1) in behindMap",
+          "all.add(value) at src/derived-iterators.ts:5 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over read in behindMapInConstant",
+          "all.add(value) at src/derived-iterators.ts:13 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the for...of over all.values().flatMap((one: number): number[] => [one + 1]) in behindFlatMap",
+          "all.add(value) at src/derived-iterators.ts:20 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 26,
+        "contains": [
+          "End not proven for the for...of over Iterator.from(all).map((one: number): number => one + 1) in behindFrom",
+          "all.add(value) at src/derived-iterators.ts:27 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 41,
+        "contains": [
+          "End not proven for the call [1]",
+          "the generator naturals may never end: nothing proves that its loop at src/derived-iterators.ts:33 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 55,
+        "contains": [
+          "End not proven for the for...of over all in stepsOfIterator",
+          "steps.next() at src/derived-iterators.ts:56 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/derived-iterators.ts",
+        "line": 55,
+        "contains": [
+          "all is used after it was captured by the function at src/derived-iterators.ts:50, which can run after stepsOfIterator returns"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/derived-iterators.ts",
+        "line": 56,
+        "contains": [
+          "value is used after it was captured by the function at src/derived-iterators.ts:50, which can run after stepsOfIterator returns"
         ]
       },
       {
@@ -158,6 +261,15 @@
       {
         "code": "CP200",
         "file": "src/growing-reader.ts",
+        "line": 36,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function) -> (anonymous function)",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
         "line": 44,
         "contains": [
           "End not proven for the for...of over all in callerCanAdd",
@@ -171,6 +283,12 @@
         "contains": [
           "item cannot be moved into the part of callerCanAdd after the await at src/growing-reader.ts:46, which runs after callerCanAdd returns, in an earlier iteration of the loop: all is a parameter without Owned"
         ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/growing-reader.ts",
+        "line": 46,
+        "contains": ["Not proven that callerCanAdd goes on after this await"]
       },
       {
         "code": "CP100",
@@ -218,6 +336,12 @@
         ]
       },
       {
+        "code": "CP201",
+        "file": "src/readers.ts",
+        "line": 16,
+        "contains": ["Not proven that inAll goes on after this await"]
+      },
+      {
         "code": "CP200",
         "file": "src/readers.ts",
         "line": 16,
@@ -227,6 +351,12 @@
         ]
       },
       {
+        "code": "CP201",
+        "file": "src/readers.ts",
+        "line": 20,
+        "contains": ["Not proven that inRace goes on after this await"]
+      },
+      {
         "code": "CP200",
         "file": "src/readers.ts",
         "line": 20,
@@ -234,6 +364,12 @@
           "End not proven for the call Promise.race(...) in inRace",
           "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
         ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/readers.ts",
+        "line": 24,
+        "contains": ["Not proven that inAsynchronousArray goes on after this await"]
       },
       {
         "code": "CP200",
@@ -369,54 +505,6 @@
           "End not proven for the call new Set([1]).union(...) in inUnion",
           "the code that gives its elements is not known, so it may never say that it is done"
         ]
-      },
-      {
-        "code": "CP201",
-        "severity": "warning",
-        "file": "src/growing-reader.ts",
-        "line": 46
-      },
-      {
-        "code": "CP201",
-        "severity": "warning",
-        "file": "src/readers.ts",
-        "line": 16
-      },
-      {
-        "code": "CP201",
-        "severity": "warning",
-        "file": "src/readers.ts",
-        "line": 20
-      },
-      {
-        "code": "CP201",
-        "severity": "warning",
-        "file": "src/readers.ts",
-        "line": 24
-      },
-      {
-        "code": "CP200",
-        "file": "src/closing.ts",
-        "line": 7,
-        "contains": ["Contract not proven for end of the while loop in closes"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/delegation.ts",
-        "line": 15,
-        "contains": ["End not proven for the recursion startsItself -> startsItself"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/delegation.ts",
-        "line": 19,
-        "contains": ["End not proven for the recursion readsItself -> readsItself"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/delegation.ts",
-        "line": 25,
-        "contains": ["End not proven for the recursion startsOther -> startsFirst -> startsOther"]
       }
     ]
   }

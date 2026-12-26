@@ -307,7 +307,9 @@ func (analyzer *Analyzer) presentKeys(names []*shimast.Node) map[*shimast.Symbol
 }
 
 // keysOfLoop are the names in the variable of a for...of that stand for a key of
-// the iterable: the element of a Set, and the first part of an entry.
+// the iterable: the element of a Set, the first part of an entry of a Map, an
+// element of keys(), and the index of an entry of an array. Behind every other
+// method the elements can be other values.
 func (analyzer *Analyzer) keysOfLoop(loop *shimast.Node) []*shimast.Node {
 	statement := loop.AsForInOrOfStatement()
 	if statement.Initializer.Kind != shimast.KindVariableDeclarationList {
@@ -321,10 +323,12 @@ func (analyzer *Analyzer) keysOfLoop(loop *shimast.Node) []*shimast.Node {
 		analyzer.collectionOf(kind) == keyedCollection && slices.Contains([]string{"Map", "ReadonlyMap"}, kind.Symbol().Name())
 
 	switch {
-	case name.Kind == shimast.KindIdentifier && (view == "keys" || !isMapOrList && view != "entries"):
+	case analyzer.collectionOf(kind) == noCollection:
+		return nil
+	case name.Kind == shimast.KindIdentifier && (view == "keys" || !isMapOrList && view == ""):
 		return []*shimast.Node{name}
-	case name.Kind == shimast.KindArrayBindingPattern &&
-		(view == "entries" || isMapOrList && view == "" && analyzer.collectionOf(kind) != listCollection):
+	case name.Kind == shimast.KindArrayBindingPattern && isMapOrList &&
+		(view == "entries") == (analyzer.collectionOf(kind) == listCollection):
 		elements := name.AsBindingPattern().Elements.Nodes
 		if len(elements) == settings.EmptyLength || elements[settings.FirstElement].Kind != shimast.KindBindingElement ||
 			elements[settings.FirstElement].AsBindingElement().DotDotDotToken != nil {

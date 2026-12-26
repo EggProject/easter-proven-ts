@@ -48,17 +48,19 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 
 	switch iterable.Kind {
 	case shimast.KindConditionalExpression:
-		choice := iterable.AsConditionalExpression()
+		choice, other := iterable.AsConditionalExpression(), search.withOtherElements()
 
-		return firstReason(search.endOf(choice.WhenTrue), search.endOf(choice.WhenFalse))
+		return firstReason(other.endOf(choice.WhenTrue), other.endOf(choice.WhenFalse))
 	case shimast.KindBinaryExpression:
 		expression := iterable.AsBinaryExpression()
 		if skipsRightSide(expression.OperatorToken.Kind) {
-			return firstReason(search.endOf(expression.Left), search.endOf(expression.Right))
+			other := search.withOtherElements()
+
+			return firstReason(other.endOf(expression.Left), other.endOf(expression.Right))
 		}
 	case shimast.KindIdentifier:
 		if made := search.analyzer.madeIterator(iterable); made != nil {
-			return search.endOf(made)
+			return search.withOtherElements().endOf(made)
 		}
 	case shimast.KindCallExpression:
 		if reason, known := search.endOfCall(iterable); known {
@@ -141,13 +143,70 @@ func (search *traversalSearch) endOfDerived(call, callee *shimast.Node, name str
 		skipOuter(arguments[settings.FirstArgument]).Kind == shimast.KindNumericLiteral:
 		return ""
 	case name == "from" && len(arguments) == singleArgument:
-		return search.endOf(arguments[settings.FirstArgument])
+		return search.withOtherElements().endOf(arguments[settings.FirstArgument])
 	default:
-		inner := *search
+		inner := search.withOtherElements()
 		inner.code = append(slices.Clone(search.code), arguments...)
+
+		if name == "flatMap" {
+			if reason := inner.endOfMapped(arguments); reason != "" {
+				return reason
+			}
+		}
 
 		return inner.endOf(callee.Expression())
 	}
+}
+
+// withOtherElements is the search for an iterable whose elements are not proven to
+// be the ones of the array, the Set or the Map behind it: to add one of them again
+// can make it larger.
+func (search *traversalSearch) withOtherElements() *traversalSearch {
+	inner := *search
+	inner.present = nil
+
+	return &inner
+}
+
+// endOfMapped is why the elements that the function of flatMap gives for one element
+// may have no end, or "" when they do: the reader of the iterator takes all of them.
+func (search *traversalSearch) endOfMapped(arguments []*shimast.Node) string {
+	const reason = "the function of flatMap can give elements without an end"
+
+	if len(arguments) == settings.EmptyLength {
+		return ""
+	}
+
+	function := skipOuter(arguments[settings.FirstArgument])
+	if !isFunctionExpression(function) || makesGenerator(function) {
+		return reason
+	}
+
+	if function.Body().Kind != shimast.KindBlock {
+		return search.endOf(function.Body())
+	}
+
+	return search.endOfReturned(function.Body())
+}
+
+// endOfReturned is why a value that a function returns may have no last element, or
+// "" when each of them does.
+func (search *traversalSearch) endOfReturned(code *shimast.Node) string {
+	found := ""
+
+	code.ForEachChild(func(part *shimast.Node) bool {
+		switch {
+		case shimast.IsFunctionLike(part):
+		case part.Kind == shimast.KindReturnStatement && part.Expression() != nil:
+			found = search.endOf(part.Expression())
+		default:
+			found = search.endOfReturned(part)
+		}
+
+		return found != ""
+	})
+
+	return found
 }
 
 // isArrayType reports whether a type is an array: Object.keys returns a new one,
@@ -211,6 +270,11 @@ func typedArrayNames() []string {
 func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimchecker.Type) string {
 	if current != nil && current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
 		for _, member := range current.Types() {
+			// Reading undefined or null is an error, and an error ends the traversal.
+			if member.Flags()&shimchecker.TypeFlagsNullable != noFlags {
+				continue
+			}
+
 			if reason := search.endOfValue(iterable, member); reason != "" {
 				return reason
 			}

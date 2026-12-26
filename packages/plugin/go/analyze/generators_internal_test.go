@@ -27,7 +27,7 @@ func functionOf(test *testing.T, source, name string) (*Analyzer, *shimast.Node)
 	configurationPath := filepath.Join(directory, "tsconfig.json")
 
 	for path, content := range map[string]string{
-		configurationPath: `{"compilerOptions": {"target": "ESNext", "strict": true, "types": []}, "files": ["main.ts"]}`,
+		configurationPath:                   `{"compilerOptions": {"target": "ESNext", "strict": true, "types": []}, "files": ["main.ts"]}`,
 		filepath.Join(directory, "main.ts"): source,
 	} {
 		if writeError := os.WriteFile(path, []byte(content), settings.PrivateFileMode); writeError != nil {

@@ -21,6 +21,12 @@
         ]
       },
       {
+        "code": "CP201",
+        "file": "src/hidden-rounds.ts",
+        "line": 10,
+        "contains": ["Not proven that secondName goes on after this await"]
+      },
+      {
         "code": "CP200",
         "file": "src/hidden-rounds.ts",
         "line": 10,
@@ -28,6 +34,12 @@
           "Wait not proven: a round of runForever in secondName may let no other code run",
           "the called value has the type of runForever, but no import of @easter-proven-ts/types gives it its name here, so another function can run"
         ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/hidden-rounds.ts",
+        "line": 21,
+        "contains": ["Not proven that valueWithTypeOfLibrary goes on after this await"]
       },
       {
         "code": "CP200",
@@ -39,6 +51,84 @@
         ]
       },
       {
+        "code": "CP201",
+        "file": "src/hidden-rounds.ts",
+        "line": 29,
+        "contains": ["Not proven that declaredValue goes on after this await"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-rounds.ts",
+        "line": 29,
+        "contains": [
+          "End not proven for declared.runForever(async (): Promise<void> => {}) in declaredValue",
+          "no analysis of the package shows that runForever ends; no analysis of the package shows that declared ends"
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/right-rounds.ts",
+        "line": 10,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/right-rounds.ts",
+        "line": 30,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/right-rounds.ts",
+        "line": 37,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/right-rounds.ts",
+        "line": 39,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/right-rounds.ts",
+        "line": 49,
+        "contains": [
+          "End not proven for check() in (anonymous function)",
+          "no analysis of the package shows that check ends"
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/right-rounds.ts",
+        "line": 53,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/right-rounds.ts",
+        "line": 58,
+        "contains": ["Not proven that sideBySide goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/right-rounds.ts",
+        "line": 60,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/right-rounds.ts",
+        "line": 63,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 10,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
         "code": "CP200",
         "file": "src/rounds-in-rounds.ts",
         "line": 17,
@@ -46,6 +136,18 @@
           "End not proven for a round of runForever in insideAnotherRound",
           "the round waits here for another runForever, which never ends, so there is no second round"
         ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 18,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 25,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
       },
       {
         "code": "CP200",
@@ -84,6 +186,12 @@
         ]
       },
       {
+        "code": "CP201",
+        "file": "src/silent-rounds.ts",
+        "line": 12,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
         "code": "CP100",
         "file": "src/silent-rounds.ts",
         "line": 17,
@@ -91,6 +199,12 @@
           "Endless without a wait: a round of runForever in awaitsResolved lets no other code run",
           "a round at src/silent-rounds.ts:17, and nothing has changed after a further round"
         ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/silent-rounds.ts",
+        "line": 18,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
       },
       {
         "code": "CP100",
@@ -111,6 +225,12 @@
         ]
       },
       {
+        "code": "CP201",
+        "file": "src/silent-rounds.ts",
+        "line": 30,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
         "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 35,
@@ -118,6 +238,12 @@
           "Wait not proven: a round of runForever in awaitsElementsOfArray may let no other code run",
           "for await over [1, 2] waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
         ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/silent-rounds.ts",
+        "line": 36,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
       },
       {
         "code": "CP200",
@@ -129,6 +255,12 @@
         ]
       },
       {
+        "code": "CP201",
+        "file": "src/silent-rounds.ts",
+        "line": 51,
+        "contains": ["Not proven that pause goes on after this await"]
+      },
+      {
         "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 58,
@@ -138,6 +270,12 @@
         ]
       },
       {
+        "code": "CP201",
+        "file": "src/silent-rounds.ts",
+        "line": 60,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
+      },
+      {
         "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 69,
@@ -145,6 +283,21 @@
           "Wait not proven: a round of runForever in swallowsError may let no other code run",
           "a path through the round ends without an await that can wait for something from outside, so between two rounds no timer and no request gets its turn"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 71,
+        "contains": [
+          "End not proven for check() in (anonymous function)",
+          "no analysis of the package shows that check ends"
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/silent-rounds.ts",
+        "line": 72,
+        "contains": ["Not proven that (anonymous function) goes on after this await"]
       },
       {
         "code": "CP100",
