@@ -125,7 +125,9 @@ func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
 		return "", false
 	case name.Text() == "matchAll":
 		// Each match begins behind the one before.
-		search.guardFixed(callee.Expression())
+		if !search.runsNothing() {
+			analyzer.guardType(callee.Expression(), isText)
+		}
 
 		return "", true
 	case isLazy(name.Text(), returned):

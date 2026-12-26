@@ -51,3 +51,30 @@ export function countBytes(value: unknown, counter: { count: number }): void {
     counter.count = byte;
   }
 }
+
+export function countParts(
+  value: string | readonly string[],
+  counter: { count: number },
+): void {
+  for (const part of value) {
+    counter.count = part.length;
+  }
+}
+
+export function countLettersOrNothing(
+  text: string | undefined,
+  counter: { count: number },
+): void {
+  for (const letter of text ?? "") {
+    counter.count = letter.length;
+  }
+}
+
+export function placesOf(value: unknown, counter: { count: number }): void {
+  const read = <Text extends string>(text: Text): void => {
+    for (const match of text.matchAll(/a/g)) {
+      counter.count = match.index;
+    }
+  };
+  read(value as string);
+}

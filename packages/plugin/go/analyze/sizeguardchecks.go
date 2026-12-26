@@ -203,8 +203,11 @@ func (edits *fileEdits) guardHelpersSource() string {
 		"violation.name = \"ContractViolation\"; throw violation; } "
 
 	if edits.checksTypes {
+		// Without a value there is nothing to read: the loop reads another one, as in
+		// text ?? "", or ends with an error of its own.
 		source += functionKeyword + edits.prefix + typedHelper + "(held: any, isText: boolean, " + place + "): any { " +
-			"return typeof held === \"string\" || !isText && ArrayBuffer.isView(held) ? held : " +
+			"return typeof held === \"string\" || !isText && ArrayBuffer.isView(held) || " +
+			"held === undefined || held === null ? held : " +
 			edits.prefix + grewHelper + "(name, location, \"" + untrue + "\"); } "
 	}
 

@@ -188,7 +188,7 @@ func (analyzer *Analyzer) searchesBehind(loop, call *shimast.Node, position *shi
 		return false
 	}
 
-	analyzer.guardType(skipOuter(call.Expression()).Expression())
+	analyzer.guardType(skipOuter(call.Expression()).Expression(), isText)
 
 	return true
 }
@@ -274,7 +274,7 @@ func (analyzer *Analyzer) matchesBehind(loop, call *shimast.Node) bool {
 		return false
 	}
 
-	analyzer.guardType(call.Arguments()[settings.FirstArgument])
+	analyzer.guardType(call.Arguments()[settings.FirstArgument], isText)
 
 	return true
 }

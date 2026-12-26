@@ -85,26 +85,39 @@ func (search *traversalSearch) guardGrowth(held *shimast.Node, isAlone bool) str
 // guardType makes the emitted code check that a value is the text or the typed array
 // that its type says, unless the expression itself makes a text. An object of another
 // program behind this type has methods of its own: the proof knows nothing of them.
-func (analyzer *Analyzer) guardType(value *shimast.Node) {
+func (analyzer *Analyzer) guardType(value *shimast.Node, guard typeGuard) {
 	expression := skipOuter(value)
-	if isPrimitiveLiteral(expression) || expression.Kind == shimast.KindTemplateExpression {
-		return
+	if !isPrimitiveLiteral(expression) && expression.Kind != shimast.KindTemplateExpression {
+		analyzer.guards.types[value] = guard
 	}
-
-	guard := isView
-	if analyzer.checker.GetTypeAtLocation(value).Flags()&shimchecker.TypeFlagsStringLike != noFlags {
-		guard = isText
-	}
-
-	analyzer.guards.types[value] = guard
 }
 
 // guardFixed makes sure that a text or a typed array that a traversal reads is one,
-// where code runs that could add elements to another value.
+// where code runs that could add elements to another value. A value that can also be a
+// list is not asked, because growthOf judges the list and counts its rounds.
 func (search *traversalSearch) guardFixed(value *shimast.Node) {
-	if !search.runsNothing() {
-		search.analyzer.guardType(value)
+	if search.runsNothing() {
+		return
 	}
+
+	guard := isText
+
+	kinds := []*shimchecker.Type{search.analyzer.checker.GetTypeAtLocation(value)}
+	if kinds[settings.FirstElement].Flags()&shimchecker.TypeFlagsUnion != noFlags {
+		kinds = kinds[settings.FirstElement].Types()
+	}
+
+	for _, kind := range kinds {
+		switch {
+		case kind.Flags()&(shimchecker.TypeFlagsStringLike|shimchecker.TypeFlagsNullable) != noFlags:
+		case search.analyzer.collectionOf(kind) == fixedCollection:
+			guard = isView
+		default:
+			return
+		}
+	}
+
+	search.analyzer.guardType(value, guard)
 }
 
 // holdsOwnCollection reports whether no code outside of the program can reach an array,

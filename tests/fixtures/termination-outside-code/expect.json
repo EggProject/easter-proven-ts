@@ -379,6 +379,43 @@
       "expression": "module.countTo({ maximum: \"2\" }, { count: 0 })",
       "throws": "ContractViolation",
       "message": "violated at countTo parameter limits.maximum"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countParts(\"ab\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countParts([\"a\", \"b\"], { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = [\"a\"]; module.countParts(all, { get count() { return 0; }, set count(value) { all.push(\"a\"); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads value (src/untrue-texts.ts:59) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countLettersOrNothing(undefined, { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": ""
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countLettersOrNothing(\"ab\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.placesOf(\"aba\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "0,2"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = new Set([{ index: 1 }]); module.placesOf({ matchAll: () => all }, { get count() { return 0; }, set count(value) { all.add({ index: all.size + 1 }); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads text (src/untrue-texts.ts:75) was stopped: the value is not what its type says"
     }
   ]
 }
