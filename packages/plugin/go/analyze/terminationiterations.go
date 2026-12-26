@@ -1,0 +1,156 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// iteratedExpression is the expression whose elements a loop takes: the one behind
+// of or in, or the receiver of forEach.
+func iteratedExpression(loop *shimast.Node) *shimast.Node {
+	if loop.Kind == shimast.KindCallExpression {
+		return skipOuter(loop.Expression()).Expression()
+	}
+
+	return loop.Expression()
+}
+
+// endOfIteration decides whether taking the elements of a value ends. An array and
+// a text end by their length, so only a list that grows is endless
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-%25arrayiteratorprototype%25.next).
+func (prover *prover) endOfIteration(loop *shimast.Node) loopEnd {
+	analyzer := prover.analyzer
+	iterated := iteratedExpression(loop)
+	current := analyzer.checker.GetTypeAtLocation(iterated)
+	isText := current != nil && current.Flags()&shimchecker.TypeFlagsStringLike != noFlags
+	isList := current != nil && analyzer.isArrayLike(current)
+
+	switch {
+	case loop.Kind == shimast.KindForInStatement:
+		return prover.endOfKeys(loop, iterated)
+	case isForAwait(loop) && !isList:
+		return waitingEnd(waitsOutside)
+	case !isText && !isList:
+		return prover.endOfTraversal(loop)
+	case !analyzer.makesValue(iterated) && analyzer.replacedListOperation() != "":
+		return openEnd("the program replaces an operation of the built-in lists at " + analyzer.replacedListOperation() +
+			", so " + nodeText(prover.file, iterated) + " can have elements without an end")
+	case isText || loop.Kind == shimast.KindCallExpression || analyzer.growthIn(loop).keepsList(iterated):
+		return provenEnd()
+	default:
+		return openEnd(growingList(nodeText(prover.file, iterated)))
+	}
+}
+
+// growingList is the reason for a list that can get elements while a loop runs.
+func growingList(list string) string {
+	return list + " can get elements while the loop runs, from its body or from other code that holds the list"
+}
+
+// endOfTraversal decides whether taking the elements of a value ends that is no
+// array and no text.
+func (prover *prover) endOfTraversal(loop *shimast.Node) loopEnd {
+	ends, reason := prover.traversalEnds(loop, prover.iterated[loop])
+	if ends {
+		return provenEnd()
+	}
+
+	return openEnd(reason)
+}
+
+// endOfKeys decides whether a for...in statement ends: it takes the names of the
+// fields that an object has at its start, and a further one only when the body adds
+// a field.
+func (prover *prover) endOfKeys(loop, iterated *shimast.Node) loopEnd {
+	found := prover.analyzer.growthIn(loop)
+	if found.keepsList(iterated) && !found.elements && len(found.written) == settings.EmptyLength {
+		return provenEnd()
+	}
+
+	return openEnd(growingList(nodeText(prover.file, iterated)))
+}
+
+// keepsList reports whether a list that a loop takes once gets no element while
+// the loop runs.
+func (found *growth) keepsList(list *shimast.Node) bool {
+	if found.analyzer.makesValue(list) {
+		return true
+	}
+
+	symbol := found.analyzer.variableOf(list)
+	if symbol == nil || outerAssertion(list) != nil {
+		return found.keepsUnnamed()
+	}
+
+	return found.keepsElements(symbol)
+}
+
+// readValue is what an expression gave while the prover ran, with the number of
+// constants before it.
+type readValue struct {
+	node      *shimast.Node
+	read      value
+	constants int
+}
+
+// recordingReads is the evaluators of the expressions that read a list, an object
+// or a variable outside of the function, or run other code: each one is recorded
+// with its value.
+func (prover *prover) recordingReads(
+	evaluators map[shimast.Kind]func(node *shimast.Node) value,
+) map[shimast.Kind]func(node *shimast.Node) value {
+	for _, kind := range []shimast.Kind{
+		shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression, shimast.KindCallExpression,
+		shimast.KindNewExpression, shimast.KindAwaitExpression, shimast.KindIdentifier,
+	} {
+		evaluate, found := evaluators[kind]
+		if !found {
+			continue
+		}
+
+		evaluators[kind] = func(node *shimast.Node) value {
+			constants := len(prover.declarations)
+			result := evaluate(node)
+
+			if node.Kind != shimast.KindIdentifier || prover.volatile[node.Text()] {
+				prover.reads = append(prover.reads, readValue{node: node, read: result, constants: constants})
+			}
+
+			return result
+		}
+	}
+
+	return evaluators
+}
+
+// constantsOf are the constants of a value that is a number, a text or a boolean.
+func (current *readValue) constantsOf() []string {
+	read := current.read
+	if !read.isScalar() {
+		return nil
+	}
+
+	names := connectedConstants([]smt.Term{read.term, absentTerm(read)}, nil)
+	constants := make([]string, settings.EmptyLength, len(names))
+
+	for name := range names {
+		index, _ := constantIndex(name)
+		if index >= current.constants || isMemberRead(current.node) || current.node.Kind == shimast.KindIdentifier {
+			constants = append(constants, name)
+		}
+	}
+
+	slices.Sort(constants)
+
+	return constants
+}
+
+// isMemberRead reports whether a node reads a field or an element.
+func isMemberRead(node *shimast.Node) bool {
+	return node.Kind == shimast.KindPropertyAccessExpression || node.Kind == shimast.KindElementAccessExpression
+}

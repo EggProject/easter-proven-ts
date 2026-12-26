@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -9,10 +8,6 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
-
-// runForeverName is the function of the library for work that is endless on
-// purpose.
-const runForeverName = "runForever"
 
 // What an await waits for, as its warning names it.
 const (
@@ -33,7 +28,7 @@ func (analyzer *Analyzer) warnAwaits(file *shimast.SourceFile) {
 // function with the given name.
 func (analyzer *Analyzer) warnAwaitsIn(file *shimast.SourceFile, node *shimast.Node, function string) {
 	switch {
-	case node.Kind == shimast.KindAwaitExpression && !analyzer.isRunForever(node.Expression()):
+	case node.Kind == shimast.KindAwaitExpression && !analyzer.callsRunForever(node.Expression()):
 		analyzer.warnAwait(file, node, function, awaitedPromise, nodeText(file, node.Expression()))
 	case isForAwait(node):
 		loop := node.AsForInOrOfStatement()
@@ -87,51 +82,10 @@ func declaredNames(file *shimast.SourceFile, list *shimast.Node) string {
 	return strings.Join(names, ", ")
 }
 
-// isRunForever reports whether an expression calls the function runForever of
-// the library, which goes on for ever on purpose. Every declaration of the
-// function has to stand in the library, because a project can write another
-// function with the name and can add declarations to a module.
-func (analyzer *Analyzer) isRunForever(expression *shimast.Node) bool {
+// callsRunForever reports whether an expression calls the function runForever of
+// the library, which goes on for ever on purpose.
+func (analyzer *Analyzer) callsRunForever(expression *shimast.Node) bool {
 	call := skipOuter(expression)
-	if call.Kind != shimast.KindCallExpression {
-		return false
-	}
 
-	symbol := analyzer.calleeSymbol(skipOuter(call.Expression()))
-	if symbol == nil || symbol.Name() != runForeverName || len(symbol.Declarations()) == settings.EmptyLength {
-		return false
-	}
-
-	return !slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-		return !analyzer.isLibraryFile(sourceFileOf(declaration))
-	})
-}
-
-// calleeSymbol is what a callee stands for, or nil for a property of
-// anything but the import of a whole module: the type of an object can be a
-// claim (as typeof library), and its function another one than the type says.
-func (analyzer *Analyzer) calleeSymbol(callee *shimast.Node) *shimast.Symbol {
-	if callee.Kind == shimast.KindPropertyAccessExpression {
-		if !analyzer.isNamespaceImport(callee.Expression()) {
-			return nil
-		}
-
-		callee = callee.Name()
-	}
-
-	return analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(callee))
-}
-
-// isNamespaceImport reports whether an expression is the name of an import of
-// a whole module (import * as library).
-func (analyzer *Analyzer) isNamespaceImport(expression *shimast.Node) bool {
-	if expression.Kind != shimast.KindIdentifier {
-		return false
-	}
-
-	symbol := analyzer.checker.GetSymbolAtLocation(expression)
-
-	return symbol != nil && slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-		return declaration.Kind == shimast.KindNamespaceImport
-	})
+	return call.Kind == shimast.KindCallExpression && analyzer.isRunForever(call.Expression())
 }
