@@ -43,26 +43,32 @@ type prover struct {
 	// lending holds the arguments of the call being evaluated whose facts the
 	// callee's parameter types give after the call: passing them does not
 	// expose them.
-	lending        map[*identity]bool
-	name           string
-	opaque         []opaqueValue
-	observe        []smt.Observed
-	hypothesisText []string
-	hypotheses     []smt.Term
+	lending map[*identity]bool
 	// definitions are the positions of the hypotheses that cost z3 many steps
 	// (textLength).
 	definitions map[int]bool
-	// guarded are the values read from a text that can be undefined, in order.
-	guarded []guardedValue
-	// lengths are the lengths of texts read so far, in order.
-	lengths []*textLength
 	// results are the results of operations read so far, by operation and
 	// operands: the same operation on the same operands has one result.
 	results map[string]value
 	// assigned are the names of the variables the scope assigns anywhere.
 	assigned map[string]bool
 	// bigIntegers are the parameters of the type bigint that nothing assigns.
-	bigIntegers  map[*shimast.Symbol]string
+	bigIntegers map[*shimast.Symbol]string
+	// judged are the loops of the scope whose end is decided.
+	judged map[*shimast.Node]bool
+	// iterated are the values whose elements the loops take.
+	iterated map[*shimast.Node]value
+	// code is the function that is executed, or the class for its constructor.
+	code           *shimast.Node
+	name           string
+	opaque         []opaqueValue
+	observe        []smt.Observed
+	hypothesisText []string
+	hypotheses     []smt.Term
+	// guarded are the values read from a text that can be undefined, in order.
+	guarded []guardedValue
+	// lengths are the lengths of texts read so far, in order.
+	lengths      []*textLength
 	path         []smt.Term
 	obligations  []obligation
 	declarations []smt.Declaration
@@ -74,7 +80,13 @@ type prover struct {
 	// chainStops are the conditions under which the optional chain being
 	// evaluated stops at one of its ?.
 	chainStops []smt.Term
-	fresh      int
+	// scope is the code that is proven.
+	scope []*shimast.Node
+	// rounds are the rounds that are being run, the innermost at the end.
+	rounds []*loopRound
+	// reads are the values of the fields, elements and calls read so far.
+	reads []readValue
+	fresh int
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
@@ -84,6 +96,8 @@ type prover struct {
 	// unrolledPosition is the iteration bounded unrolling executes, or
 	// notUnrolling.
 	unrolledPosition int
+	// inputs is the number of constants of the parameters.
+	inputs int
 	// past is set while epoch is an earlier one: what is read then is kept beside
 	// what is known now.
 	past bool
@@ -93,26 +107,12 @@ type prover struct {
 	// exposingUnanalysed is set while values are exposed to code the prover
 	// does not analyse.
 	exposingUnanalysed bool
-	// scope is the code that is proven.
-	scope []*shimast.Node
-	// judged are the loops of the scope whose end is decided.
-	judged map[*shimast.Node]bool
-	// iterated are the values whose elements the loops take.
-	iterated map[*shimast.Node]value
-	// rounds are the rounds that are being run, the innermost at the end.
-	rounds []*loopRound
-	// reads are the values of the fields, elements and calls read so far.
-	reads []readValue
-	// inputs is the number of constants of the parameters.
-	inputs int
 	// unjudged says that the loops that run now are judged by another run.
 	unjudged bool
 	// resolves marks a function whose declared return type is Promise<Type>:
 	// returnShape is Type, and a returned expression is proven by the value
 	// it resolves to.
 	resolves bool
-	// code is the function that is executed, or the class for its constructor.
-	code *shimast.Node
 }
 
 // newProver makes the prover of the code in scope, whose nodes can be nil.

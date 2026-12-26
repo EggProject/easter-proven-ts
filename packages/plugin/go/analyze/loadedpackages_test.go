@@ -769,7 +769,11 @@ func TestAddedImportsDescribedByAnotherPackage(test *testing.T) {
 		links:   map[string]string{linkedOwn: ownFolder},
 		options: map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder},
 		roots:   []string{pageFile}, exclude: nil,
-	}, runsInstead(ownFolder, typesOfOwn+"/jsx-runtime.d.ts"), notProvenElement(ownFolder), notProvenEnd(keyAfterSpread))
+	},
+		runsInstead(ownFolder, typesOfOwn+"/jsx-runtime.d.ts"),
+		notProvenElement(ownFolder),
+		notProvenEnd(keyAfterSpread),
+	)
 }
 
 // workspace is a project whose package c, with one file, is used by the packages

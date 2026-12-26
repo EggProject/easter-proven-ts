@@ -31,23 +31,6 @@ type listReplacements struct {
 	texts bool
 }
 
-// replacedListOperation is the first place where the program gives a list of the
-// library an operation of its own, or "" when there is none. With such a place, a
-// list whose creation is not visible can have an iterator that never ends, and a
-// push that adds nothing.
-func (analyzer *Analyzer) replacedListOperation() string {
-	found := analyzer.searchListReplacements()
-	if found.changed != "" {
-		return found.changed
-	}
-
-	if found.arrays != "" {
-		return found.arrays
-	}
-
-	return found.collections
-}
-
 // replacedOperationOf is the place that can give a list, a Set, a Map or a text an
 // operation of its own, or "". A class or a Proxy cannot for a value that a literal
 // or the library makes, and neither can for a text.
@@ -111,13 +94,7 @@ func (analyzer *Analyzer) collectReplacements(
 	found *listReplacements,
 ) {
 	if made := analyzer.makesOwnList(node); made != nil {
-		if found.arrays == "" && (isUnknownType(made) || analyzer.isArrayLike(made)) {
-			found.arrays = analyzer.location(file, node)
-		}
-
-		if found.collections == "" && !analyzer.isArrayLike(made) {
-			found.collections = analyzer.location(file, node)
-		}
+		analyzer.noteOwnList(file, node, made, found)
 	}
 
 	if found.changed == "" && analyzer.changesLists(node) {
@@ -132,6 +109,22 @@ func (analyzer *Analyzer) collectReplacements(
 
 		return false
 	})
+}
+
+// noteOwnList notes the first place that makes a list with operations of its own.
+func (analyzer *Analyzer) noteOwnList(
+	file *shimast.SourceFile,
+	node *shimast.Node,
+	made *shimchecker.Type,
+	found *listReplacements,
+) {
+	if found.arrays == "" && (isUnknownType(made) || analyzer.isArrayLike(made)) {
+		found.arrays = analyzer.location(file, node)
+	}
+
+	if found.collections == "" && !analyzer.isArrayLike(made) {
+		found.collections = analyzer.location(file, node)
+	}
 }
 
 // isUnknownType reports whether a value of a type can be everything.
@@ -214,7 +207,7 @@ func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
 	}
 
 	if !slices.Contains([]string{
-		"defineProperty", "defineProperties", "setPrototypeOf", "__defineGetter__",
+		"defineProperty", "defineProperties", setterOfPrototype, "__defineGetter__",
 	}, name.Text()) {
 		return false
 	}
@@ -229,72 +222,79 @@ func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
 // regular expression takes its methods from: it names prototype of something else than
 // another class, or getPrototypeOf, or changesPrototype holds.
 func (analyzer *Analyzer) reachesTexts(node *shimast.Node) bool {
-	const prototypeName = "prototype"
-
 	switch node.Kind {
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
-		if node.Text() == "getPrototypeOf" {
+		switch node.Text() {
+		case "getPrototypeOf":
 			return true
-		}
-
-		if node.Text() != prototypeName {
+		case prototypeMember:
+			return !analyzer.isPrototypeOfAnotherClass(node)
+		default:
 			return analyzer.changesPrototype(node)
 		}
-
-		access := node.Parent
-		if access.Kind != shimast.KindPropertyAccessExpression || access.Name() != node {
-			return true
-		}
-
-		class := skipOuter(access.Expression())
-
-		return class.Kind != shimast.KindIdentifier || class.Text() == stringObject || class.Text() == "RegExp" ||
-			!analyzer.isGlobalLibrary(class) && analyzer.declaredClass(class) == nil
 	case shimast.KindElementAccessExpression:
-		if analyzer.changesPrototype(node) {
-			return true
-		}
-
-		index := skipOuter(node.AsElementAccessExpression().ArgumentExpression)
-		if index.Kind == shimast.KindStringLiteral || index.Kind == shimast.KindNoSubstitutionTemplateLiteral ||
-			index.Kind == shimast.KindNumericLiteral {
-			return false
-		}
-
-		object := analyzer.checker.GetTypeAtLocation(node.Expression())
-
-		return object == nil || analyzer.checker.GetPropertyOfType(object, prototypeName) != nil
+		return analyzer.changesPrototype(node) || analyzer.readsPrototype(node)
 	default:
 		return false
 	}
 }
 
+// isPrototypeOfAnotherClass reports whether the name prototype stands behind the name of
+// a class, and not of String or RegExp.
+func (analyzer *Analyzer) isPrototypeOfAnotherClass(name *shimast.Node) bool {
+	access := name.Parent
+	if access.Kind != shimast.KindPropertyAccessExpression || access.Name() != name {
+		return false
+	}
+
+	class := skipOuter(access.Expression())
+
+	return class.Kind == shimast.KindIdentifier && class.Text() != stringObject && class.Text() != "RegExp" &&
+		(analyzer.isGlobalLibrary(class) || analyzer.declaredClass(class) != nil)
+}
+
+// readsPrototype reports whether a calculated name can be prototype.
+func (analyzer *Analyzer) readsPrototype(access *shimast.Node) bool {
+	index := skipOuter(access.AsElementAccessExpression().ArgumentExpression)
+	if isTextLiteral(index) || index.Kind == shimast.KindNumericLiteral {
+		return false
+	}
+
+	object := analyzer.checker.GetTypeAtLocation(access.Expression())
+
+	return object == nil || analyzer.checker.GetPropertyOfType(object, prototypeMember) != nil
+}
+
+// setterOfPrototype gives an object another prototype.
+const setterOfPrototype = "setPrototypeOf"
+
 // changesPrototype reports whether a node can give a class another base class: it names
 // setPrototypeOf or __proto__, or reads or writes a field with a calculated name of an
 // object that can have one of the two.
 func (analyzer *Analyzer) changesPrototype(node *shimast.Node) bool {
-	const setterOfPrototype = "setPrototypeOf"
-
 	switch node.Kind {
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
 		return node.Text() == setterOfPrototype || node.Text() == ancestorMember
 	case shimast.KindElementAccessExpression:
-		index := skipOuter(node.AsElementAccessExpression().ArgumentExpression)
-		name := analyzer.checker.GetTypeAtLocation(index)
-
-		if index.Kind == shimast.KindStringLiteral || index.Kind == shimast.KindNoSubstitutionTemplateLiteral ||
-			name != nil && name.Flags()&shimchecker.TypeFlagsNumberLike != noFlags {
-			return false
-		}
-
-		object := analyzer.checker.GetTypeAtLocation(node.Expression())
-
-		return object == nil || object.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags ||
-			analyzer.checker.GetPropertyOfType(object, setterOfPrototype) != nil ||
-			isWriteTarget(node) && analyzer.checker.TypeHasCallOrConstructSignatures(object)
+		return analyzer.canNamePrototype(node)
 	default:
 		return false
 	}
+}
+
+// canNamePrototype reports whether a calculated name can be setPrototypeOf or __proto__.
+func (analyzer *Analyzer) canNamePrototype(access *shimast.Node) bool {
+	index := skipOuter(access.AsElementAccessExpression().ArgumentExpression)
+	name := analyzer.checker.GetTypeAtLocation(index)
+
+	if isTextLiteral(index) || name != nil && name.Flags()&shimchecker.TypeFlagsNumberLike != noFlags {
+		return false
+	}
+
+	object := analyzer.checker.GetTypeAtLocation(access.Expression())
+
+	return saysNothing(object) || analyzer.checker.GetPropertyOfType(object, setterOfPrototype) != nil ||
+		isWriteTarget(access) && analyzer.checker.TypeHasCallOrConstructSignatures(object)
 }
 
 // listClasses are the classes of ECMAScript whose elements a loop can take.
@@ -379,18 +379,23 @@ func (analyzer *Analyzer) replacesOperation(target *shimast.Node) bool {
 	case shimast.KindPropertyAccessExpression:
 		return isListOperation(target.Name().Text()) && !analyzer.isOfOwnClass(target.Expression())
 	case shimast.KindElementAccessExpression:
-		index := skipOuter(target.AsElementAccessExpression().ArgumentExpression)
-		if index.Kind == shimast.KindStringLiteral || index.Kind == shimast.KindNoSubstitutionTemplateLiteral {
-			return isListOperation(index.Text()) && !analyzer.isOfOwnClass(target.Expression())
-		}
-
-		current := analyzer.checker.GetTypeAtLocation(index)
-
-		return (current == nil || current.Flags()&shimchecker.TypeFlagsNumberLike == noFlags) &&
-			analyzer.mayBeList(analyzer.checker.GetTypeAtLocation(target.Expression()))
+		return analyzer.replacesNamed(target)
 	default:
 		return false
 	}
+}
+
+// replacesNamed is replacesOperation for an element: list["push"] = ...
+func (analyzer *Analyzer) replacesNamed(target *shimast.Node) bool {
+	index := skipOuter(target.AsElementAccessExpression().ArgumentExpression)
+	if isTextLiteral(index) {
+		return isListOperation(index.Text()) && !analyzer.isOfOwnClass(target.Expression())
+	}
+
+	current := analyzer.checker.GetTypeAtLocation(index)
+
+	return (current == nil || current.Flags()&shimchecker.TypeFlagsNumberLike == noFlags) &&
+		analyzer.mayBeList(analyzer.checker.GetTypeAtLocation(target.Expression()))
 }
 
 // isListOperation reports whether a name is one of an operation of a list that the
@@ -411,7 +416,7 @@ func (analyzer *Analyzer) isOfOwnClass(value *shimast.Node) bool {
 func (analyzer *Analyzer) isPrototype(value *shimast.Node) bool {
 	value = skipOuter(value)
 
-	return value.Kind == shimast.KindPropertyAccessExpression && value.Name().Text() == "prototype" &&
+	return value.Kind == shimast.KindPropertyAccessExpression && value.Name().Text() == prototypeMember &&
 		analyzer.isGlobalLibrary(skipOuter(value.Expression()))
 }
 

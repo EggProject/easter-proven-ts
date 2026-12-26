@@ -96,8 +96,7 @@ func TestHarmlessErrorsProveNoMoreThanRightCode(test *testing.T) {
 		"a namespace nobody declares": {
 			hidden: "declare function least(): Missing.Price;\n",
 			openly: "declare function least(): any;\n",
-			main:   resultOf + "least(); }\n",
-			want:   []string{unprovenResult, notProvenEnd("least()")},
+			main:   resultOf + "least(); }\n", want: []string{unprovenResult, notProvenEnd("least()")},
 		},
 		"an extended type of a namespace nobody declares": {
 			hidden: "interface Item extends Missing.Base { readonly price: number }\n",

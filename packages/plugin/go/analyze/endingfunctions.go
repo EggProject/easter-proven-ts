@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -28,7 +29,9 @@ const (
 type endingFunction struct {
 	// clause is the clause of the specification that shows it: a clause of
 	// ECMAScript (https://tc39.es/ecma262/), or a full address.
-	clause    string
+	clause string
+	// calls are the names of the methods that it calls on what it gets.
+	calls     string
 	callbacks callbackWay
 	// converts says that it converts or reads what it gets, so that toString,
 	// valueOf, toJSON, an accessor or an iterator of the project runs.
@@ -49,8 +52,6 @@ type endingFunction struct {
 	// simple says that a member of the object that it makes gives what the arguments
 	// hold, and never this object again.
 	simple bool
-	// calls are the names of the methods that it calls on what it gets.
-	calls string
 	// flattens says that it reads lists inside of lists as deep as its argument says.
 	flattens bool
 }
@@ -167,9 +168,7 @@ func endingFunctions() map[string]endingFunction {
 		listFunctions(), collectionFunctions(), bufferFunctions(), textFunctions(), languageFunctions(),
 		objectFunctions(), promiseFunctions(), webFunctions(),
 	) {
-		for name, function := range group.members() {
-			functions[name] = function
-		}
+		maps.Copy(functions, group.members())
 	}
 
 	for _, group := range slices.Concat(
@@ -185,6 +184,12 @@ func endingFunctions() map[string]endingFunction {
 
 	return functions
 }
+
+// The clauses of the functions of the objects Array and Object.
+const (
+	arrayClauses  = "sec-array."
+	objectClauses = "sec-object."
+)
 
 func listFunctions() []endingGroup {
 	const lists, array = "Array ReadonlyArray", "sec-array.prototype."
@@ -203,15 +208,15 @@ func listFunctions() []endingGroup {
 		{lists, array, flatMethod, runs.makingSame().flattening()},
 		{lists, array, "join toString", runs.runningOwn()},
 		{lists, array, toLocaleStringMember, runs.runningOwn().readingTrees().calling(toLocaleStringMember)},
-		{arrayConstructorName, "sec-array.", fromMethod, runs.converting()},
-		{arrayConstructorName, "sec-array.", "fromAsync", runs.converting().calling(thenMethod)},
+		{arrayConstructorName, arrayClauses, fromMethod, runs.converting()},
+		{arrayConstructorName, arrayClauses, "fromAsync", runs.converting().calling(thenMethod)},
 		{
 			"IteratorObject",
 			"sec-iterator.prototype.",
 			"drop every filter find flatMap forEach map reduce some take toArray",
 			runs.overriding().calling("next return"),
 		},
-		{arrayConstructorName, "sec-array.", "isArray of", keeps},
+		{arrayConstructorName, arrayClauses, "isArray of", keeps},
 		{"IteratorConstructor", "sec-iterator.", "concat from zip zipKeyed", runs.converting()},
 		{"Generator", "sec-generator.prototype.", "next return throw", keeps},
 		{"AsyncGenerator", "sec-asyncgenerator-prototype-", "next return throw", keeps},
@@ -300,9 +305,9 @@ func textFunctions() []endingGroup {
 
 	return []endingGroup{
 		{stringObject, "sec-string.prototype.", "at charAt charCodeAt codePointAt concat endsWith includes indexOf " +
-			"isWellFormed lastIndexOf localeCompare match matchAll normalize padEnd padStart repeat replace replaceAll " +
-			"search slice split startsWith substr substring toLocaleLowerCase toLocaleUpperCase toLowerCase toString " +
-			"toUpperCase toWellFormed trim trimEnd trimStart valueOf", converting.runningOwn()},
+			"isWellFormed lastIndexOf localeCompare match matchAll normalize padEnd padStart repeat replace " +
+			"replaceAll search slice split startsWith substr substring toLocaleLowerCase toLocaleUpperCase " +
+			"toLowerCase toString toUpperCase toWellFormed trim trimEnd trimStart valueOf", converting.runningOwn()},
 		{"StringConstructor", "sec-string.", "fromCharCode fromCodePoint raw", converting},
 		{"NumberConstructor", "sec-number.", "isFinite isInteger isNaN isSafeInteger parseFloat parseInt", converting},
 		{
@@ -326,10 +331,11 @@ func textFunctions() []endingGroup {
 		{"DateConstructor", "sec-date.", "now parse UTC", converting},
 		{"Date", "sec-date.prototype.", "getDate getDay getFullYear getHours getMilliseconds getMinutes getMonth " +
 			"getSeconds getTime getTimezoneOffset getUTCDate getUTCDay getUTCFullYear getUTCHours getUTCMilliseconds " +
-			"getUTCMinutes getUTCMonth getUTCSeconds setDate setFullYear setHours setMilliseconds setMinutes setMonth " +
-			"setSeconds setTime setUTCDate setUTCFullYear setUTCHours setUTCMilliseconds setUTCMinutes setUTCMonth " +
-			"setUTCSeconds toDateString toISOString toJSON toLocaleDateString toLocaleString toLocaleTimeString toString " +
-			"toTimeString toUTCString valueOf", converting.runningOwn()},
+			"getUTCMinutes getUTCMonth getUTCSeconds setDate setFullYear setHours setMilliseconds setMinutes " +
+			"setMonth setSeconds setTime setUTCDate setUTCFullYear setUTCHours setUTCMilliseconds " +
+			"setUTCMinutes setUTCMonth setUTCSeconds toDateString toISOString toJSON " +
+			"toLocaleDateString toLocaleString toLocaleTimeString toString toTimeString toUTCString " +
+			"valueOf", converting.runningOwn()},
 	}
 }
 
@@ -376,18 +382,18 @@ func objectFunctions() []endingGroup {
 
 	return []endingGroup{
 		{
-			objectConstructorName, "sec-object.", "getOwnPropertyDescriptor getOwnPropertyDescriptors getPrototypeOf",
+			objectConstructorName, objectClauses, "getOwnPropertyDescriptor getOwnPropertyDescriptors getPrototypeOf",
 			keeps.revealing(),
 		},
 		{"Reflect", "sec-reflect.", "get getOwnPropertyDescriptor getPrototypeOf", keeps.revealing()},
 		{"Reflect", "sec-reflect.", "has isExtensible ownKeys preventExtensions", keeps.converting()},
 		{"ErrorConstructor", "sec-error.", "isError", keeps},
 		{jsonObject, "sec-json.", "isRawJSON rawJSON", runs.converting()},
-		{objectConstructorName, "sec-object.", "assign entries getOwnPropertyNames getOwnPropertySymbols " +
+		{objectConstructorName, objectClauses, "assign entries getOwnPropertyNames getOwnPropertySymbols " +
 			"hasOwn is isExtensible isFrozen isSealed keys values", keeps.converting()},
-		{objectConstructorName, "sec-object.", "fromEntries", keeps.converting().naming()},
-		{objectConstructorName, "sec-object.", "freeze preventExtensions seal", keeps},
-		{objectConstructorName, "sec-object.", groupByMethod, runs.converting().naming()},
+		{objectConstructorName, objectClauses, "fromEntries", keeps.converting().naming()},
+		{objectConstructorName, objectClauses, "freeze preventExtensions seal", keeps},
+		{objectConstructorName, objectClauses, groupByMethod, runs.converting().naming()},
 		{"MapConstructor", "sec-map.", groupByMethod, runs.converting()},
 		{
 			"Object",
@@ -470,7 +476,8 @@ func constructingFunctions() []endingGroup {
 		{"", "sec-aggregate-error", "AggregateErrorConstructor.call AggregateErrorConstructor.new", keeps.converting()},
 		{"", "sec-nativeerror", "EvalErrorConstructor.call EvalErrorConstructor.new RangeErrorConstructor.call " +
 			"RangeErrorConstructor.new ReferenceErrorConstructor.call ReferenceErrorConstructor.new " +
-			"SyntaxErrorConstructor.call SyntaxErrorConstructor.new TypeErrorConstructor.call TypeErrorConstructor.new " +
+			"SyntaxErrorConstructor.call SyntaxErrorConstructor.new TypeErrorConstructor.call " +
+			"TypeErrorConstructor.new " +
 			"URIErrorConstructor.call URIErrorConstructor.new", runs.converting().makingSimple()},
 	}
 }

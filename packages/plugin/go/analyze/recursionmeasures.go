@@ -119,14 +119,21 @@ func (prover *prover) recordCall(node *shimast.Node, arguments []value) {
 	})
 }
 
-// changes are the size changes of all calls of a part. Without crossed, only
-// parameters at the same position are compared.
-func (proof *recursionProof) changes(part *recursivePart, crossed bool) []*sizeChange {
+// parameterPairs are the pairs of parameters whose sizes are compared.
+type parameterPairs int
+
+const (
+	samePositions parameterPairs = iota
+	everyPair
+)
+
+// changes are the size changes of all calls of a part.
+func (proof *recursionProof) changes(part *recursivePart, pairs parameterPairs) []*sizeChange {
 	kept := proof.keptPositions(part)
 	changes := make([]*sizeChange, settings.EmptyLength, len(part.runs))
 
 	for _, run := range part.runs {
-		changes = append(changes, proof.changeOf(run, kept, crossed))
+		changes = append(changes, proof.changeOf(run, kept, pairs))
 	}
 
 	return changes
@@ -135,31 +142,46 @@ func (proof *recursionProof) changes(part *recursivePart, crossed bool) []*sizeC
 // changeOf is what one call does with the sizes: an arc holds only when it holds
 // at every moment in which the prover reaches the call. A call that no prover
 // reaches, such as the call of an accessor, has no arc.
-func (proof *recursionProof) changeOf(run codeRun, kept map[int]bool, crossed bool) *sizeChange {
+func (proof *recursionProof) changeOf(run codeRun, kept map[int]bool, pairs parameterPairs) *sizeChange {
 	change := &sizeChange{from: run.from, into: run.code, arcs: map[changeArc]bool{}}
-
-	calls := proof.calls[run.site]
-	if !run.direct || len(calls) == settings.EmptyLength {
+	if !run.direct || len(proof.calls[run.site]) == settings.EmptyLength {
 		return change
 	}
 
+	for _, positions := range proof.comparedPositions(run, pairs) {
+		proof.addArcs(change, run, kept, positions)
+	}
+
+	return change
+}
+
+// comparedPositions are the positions of the parameters of the caller and of the called
+// function that are compared.
+func (proof *recursionProof) comparedPositions(run codeRun, pairs parameterPairs) []changeArc {
+	var positions []changeArc
+
 	for from := range proof.entries[run.from] {
 		for into := range proof.entries[run.code] {
-			if from != into && !crossed {
-				continue
-			}
-
-			for size := range sizesOfAParameter {
-				relation := proof.relationOf(calls, run, kept, comparedSize{from: from, into: into, size: size})
-				if relation != unrelatedSizes {
-					arc := changeArc{from: from*sizesOfAParameter + size, into: into*sizesOfAParameter + size}
-					change.arcs[arc] = relation == fallingSize
-				}
+			if from == into || pairs == everyPair {
+				positions = append(positions, changeArc{from: from, into: into})
 			}
 		}
 	}
 
-	return change
+	return positions
+}
+
+// addArcs adds the arcs between the sizes of two parameters.
+func (proof *recursionProof) addArcs(change *sizeChange, run codeRun, kept map[int]bool, positions changeArc) {
+	for size := range sizesOfAParameter {
+		relation := proof.relationOf(run, kept, comparedSize{from: positions.from, into: positions.into, size: size})
+		if relation != unrelatedSizes {
+			arc := changeArc{
+				from: positions.from*sizesOfAParameter + size, into: positions.into*sizesOfAParameter + size,
+			}
+			change.arcs[arc] = relation == fallingSize
+		}
+	}
 }
 
 // comparedSize names a parameter of the caller, a parameter of the called
@@ -178,18 +200,16 @@ const (
 )
 
 // relationOf is the weakest relation over all moments in which a call is reached.
-func (proof *recursionProof) relationOf(
-	calls []*recordedCall, run codeRun, kept map[int]bool, compared comparedSize,
-) sizeRelation {
+func (proof *recursionProof) relationOf(run codeRun, kept map[int]bool, compared comparedSize) sizeRelation {
 	weakest := fallingSize
 
-	for _, call := range calls {
+	for _, call := range proof.calls[run.site] {
 		if compared.into >= len(call.arguments) {
 			return unrelatedSizes
 		}
 
 		weakest = min(weakest, call.relation(
-			&proof.entries[run.from][compared.from], &call.arguments[compared.into], compared.size == risingSize,
+			&proof.entries[run.from][compared.from], &call.arguments[compared.into], compared.size,
 			proof.keptConstants(run.from, kept),
 		))
 		if weakest == unrelatedSizes {
@@ -201,50 +221,63 @@ func (proof *recursionProof) relationOf(
 }
 
 // relation relates the value of a parameter with an argument: the value itself,
-// or for rising the negated value.
-func (call *recordedCall) relation(before, after *sizedValue, rising bool, kept map[string]bool) sizeRelation {
+// or for risingSize the negated value.
+func (call *recordedCall) relation(before, after *sizedValue, size int, kept map[string]bool) sizeRelation {
 	if isSameValue(before, after) {
 		return equalOrFallingSize
 	}
 
-	from, into, isLength := comparedTerms(before, after)
-	if from.Text == "" || isLength && rising {
+	numbers := comparedNumbers(before, after)
+	if numbers.before.Text == "" || numbers.areLengths && size == risingSize {
 		return unrelatedSizes
 	}
 
+	return call.provenRelation(numbers, size, kept)
+}
+
+// provenRelation asks the solver how two numbers relate.
+func (call *recordedCall) provenRelation(numbers measuredNumbers, size int, kept map[string]bool) sizeRelation {
 	falls, staysOrFalls := settings.LessThan, settings.LessOrEqual
-	if rising {
+	if size == risingSize {
 		falls, staysOrFalls = settings.GreaterThan, settings.GreaterOrEqual
 	}
 
-	switch {
-	case call.proves(smt.Compare(falls, into, from), call.known) && (isLength || call.staysBounded(from, into, rising, kept)):
+	if call.proves(smt.Compare(falls, numbers.after, numbers.before), call.known) &&
+		(numbers.areLengths || call.staysBounded(numbers, size, kept)) {
 		return fallingSize
-	case call.proves(smt.Compare(staysOrFalls, into, from), call.known):
-		return equalOrFallingSize
-	default:
-		return unrelatedSizes
 	}
+
+	if call.proves(smt.Compare(staysOrFalls, numbers.after, numbers.before), call.known) {
+		return equalOrFallingSize
+	}
+
+	return unrelatedSizes
 }
 
-// comparedTerms are the two numbers that a measure compares: the values, or the
-// lengths of two arrays.
-func comparedTerms(before, after *sizedValue) (smt.Term, smt.Term, bool) {
-	none := unknownValue().term
+// measuredNumbers are the numbers that a measure compares before and after a call. The
+// first one has no text when there is no measure.
+type measuredNumbers struct {
+	before, after smt.Term
+	areLengths    bool
+}
+
+// comparedNumbers are the two values, or the lengths of two arrays.
+func comparedNumbers(before, after *sizedValue) measuredNumbers {
+	none := measuredNumbers{before: unknownValue().term, after: unknownValue().term, areLengths: false}
 
 	switch {
 	case before.value.mayBeAbsent() || after.value.mayBeAbsent():
-		return none, none, false
+		return none
 	case before.value.isScalar() && after.value.isScalar():
-		if before.value.term.Sort == smt.Float && after.value.term.Sort == smt.Float {
-			return before.value.term, after.value.term, false
+		if before.value.term.Sort != smt.Float || after.value.term.Sort != smt.Float {
+			return none
 		}
 
-		return none, none, false
+		return measuredNumbers{before: before.value.term, after: after.value.term, areLengths: false}
 	case before.value.array != nil && after.value.array != nil:
-		return before.length, after.length, true
+		return measuredNumbers{before: before.length, after: after.length, areLengths: true}
 	default:
-		return none, none, false
+		return none
 	}
 }
 
@@ -279,14 +312,14 @@ func (call *recordedCall) proves(goal smt.Term, positions []int) bool {
 // but a repetition that makes the list longer in every round fills the memory
 // long before. So this proof uses only the path, the type of the number itself,
 // and the parameters that no call of the part changes.
-func (call *recordedCall) staysBounded(from, into smt.Term, rising bool, kept map[string]bool) bool {
-	bound := smt.Compare(settings.LessThan, into, smt.Number(-smt.LargestSafeInteger))
-	if rising {
-		bound = smt.Compare(settings.GreaterThan, into, smt.Number(smt.LargestSafeInteger))
+func (call *recordedCall) staysBounded(numbers measuredNumbers, size int, kept map[string]bool) bool {
+	bound := smt.Compare(settings.LessThan, numbers.after, smt.Number(-smt.LargestSafeInteger))
+	if size == risingSize {
+		bound = smt.Compare(settings.GreaterThan, numbers.after, smt.Number(smt.LargestSafeInteger))
 	}
 
 	own := map[string]bool{}
-	addConstants(own, from)
+	addConstants(own, numbers.before)
 
 	positions := slices.DeleteFunc(slices.Clone(call.known), func(position int) bool {
 		constants := map[string]bool{}

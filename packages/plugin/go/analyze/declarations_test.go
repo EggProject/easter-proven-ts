@@ -75,7 +75,8 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 	}{
 		"a real folder by its path": {
 			folder: realFolder, links: nil, options: nil,
-			specifier: pathOfShop, exclude: nil, want: []string{notProvenImport(pathOfShop), notProvenEnd(callOfLowest)},
+			specifier: pathOfShop, exclude: nil,
+			want: []string{notProvenImport(pathOfShop), notProvenEnd(callOfLowest)},
 		},
 		// Nothing tells such a folder from an installed package.
 		"a real folder by its name": {
@@ -821,14 +822,22 @@ func TestImportsThatStayAtRunTime(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			want := []string{notProvenImport("./types")}
-			if strings.Contains(one.text, callOfLowest) {
-				want = append(want, notProvenEnd(callOfLowest))
-			}
-
-			expectMessages(test, analyzeTypesImport(test, one.file, one.text, one.options), want...)
+			expectMessages(
+				test, analyzeTypesImport(test, one.file, one.text, one.options), notProvenOf(one.text)...,
+			)
 		})
 	}
+}
+
+// notProvenOf are the messages about a file that imports ./types: also the end of a
+// function of this module is not proven.
+func notProvenOf(text string) []string {
+	want := []string{notProvenImport("./types")}
+	if strings.Contains(text, callOfLowest) {
+		want = append(want, notProvenEnd(callOfLowest))
+	}
+
+	return want
 }
 
 // withOutput adds the output folder that a project with JavaScript needs.

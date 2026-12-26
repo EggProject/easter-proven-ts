@@ -87,16 +87,7 @@ func (search *partSearch) from(code *shimast.Node) {
 func (graph *callGraph) addPart(codes []*shimast.Node) {
 	slices.SortFunc(codes, graph.order)
 
-	part := &recursivePart{codes: codes, runs: nil}
-
-	for _, code := range codes {
-		for _, run := range graph.runs[code] {
-			if slices.Contains(codes, run.code) {
-				part.runs = append(part.runs, run)
-			}
-		}
-	}
-
+	part := &recursivePart{codes: codes, runs: graph.runsBetween(codes)}
 	if len(part.runs) == settings.EmptyLength {
 		return
 	}
@@ -107,6 +98,21 @@ func (graph *callGraph) addPart(codes []*shimast.Node) {
 	for _, code := range codes {
 		graph.parts[code] = part
 	}
+}
+
+// runsBetween are the edges between some codes.
+func (graph *callGraph) runsBetween(codes []*shimast.Node) []codeRun {
+	var between []codeRun
+
+	for _, code := range codes {
+		for _, run := range graph.runs[code] {
+			if slices.Contains(codes, run.code) {
+				between = append(between, run)
+			}
+		}
+	}
+
+	return between
 }
 
 // changeArc relates a size of a code before a call with a size of the called
@@ -177,27 +183,40 @@ func (change *sizeChange) falls() bool {
 func alwaysFalls(changes []*sizeChange) bool {
 	closure := slices.Clone(changes)
 
-	for position := 0; position < len(closure); position++ {
+	for position := settings.FirstElement; position < len(closure); position++ {
 		current := closure[position]
-		if current.from == current.into && !current.falls() && current.equals(current.followedBy(current)) {
+		if current.repeatsWithoutFall() {
 			return false
 		}
 
-		for _, next := range changes {
-			if current.into != next.from {
-				continue
-			}
-
-			composed := current.followedBy(next)
-			if !slices.ContainsFunc(closure, composed.equals) {
-				closure = append(closure, composed)
-			}
-		}
-
+		closure = withCompositions(closure, current, changes)
 		if len(closure) > settings.SizeChangeLimit {
 			return false
 		}
 	}
 
 	return true
+}
+
+// repeatsWithoutFall reports whether a change of a code to itself equals its own
+// repetition, and no size falls in it.
+func (change *sizeChange) repeatsWithoutFall() bool {
+	return change.from == change.into && !change.falls() && change.equals(change.followedBy(change))
+}
+
+// withCompositions adds the changes of a chain that goes on with one more call, when they
+// are new.
+func withCompositions(closure []*sizeChange, current *sizeChange, changes []*sizeChange) []*sizeChange {
+	for _, next := range changes {
+		if current.into != next.from {
+			continue
+		}
+
+		composed := current.followedBy(next)
+		if !slices.ContainsFunc(closure, composed.equals) {
+			closure = append(closure, composed)
+		}
+	}
+
+	return closure
 }

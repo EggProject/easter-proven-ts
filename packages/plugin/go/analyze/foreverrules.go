@@ -109,8 +109,17 @@ func (analyzer *Analyzer) givesRunForever(
 		return name == settings.RunForever && declaresFunction(file, name)
 	case !analyzer.isProjectFile(file) || file.IsDeclarationFile || file.AsNode().Symbol() == nil:
 		return false
+	default:
+		return analyzer.exportsRunForever(file, name, visited)
 	}
+}
 
+// exportsRunForever is givesRunForever for a file of the project.
+func (analyzer *Analyzer) exportsRunForever(
+	file *shimast.SourceFile,
+	name string,
+	visited []*shimast.SourceFile,
+) bool {
 	visited = append(slices.Clip(visited), file)
 
 	exported := file.AsNode().Symbol().Exports().Get(name)
@@ -122,11 +131,16 @@ func (analyzer *Analyzer) givesRunForever(
 		})
 	}
 
-	if len(exported.Declarations()) != singleDeclaration {
-		return false
-	}
+	return len(exported.Declarations()) == singleDeclaration &&
+		analyzer.passesRunForever(file, exported.Declarations()[settings.FirstElement], visited)
+}
 
-	specifier := exported.Declarations()[settings.FirstElement]
+// passesRunForever reports whether an export of a file passes runForever on.
+func (analyzer *Analyzer) passesRunForever(
+	file *shimast.SourceFile,
+	specifier *shimast.Node,
+	visited []*shimast.SourceFile,
+) bool {
 	if specifier.Kind != shimast.KindExportSpecifier {
 		return false
 	}
@@ -236,11 +250,12 @@ func (analyzer *Analyzer) isHiddenMention(name *shimast.Node) bool {
 	default:
 	}
 
-	outer := withOuter(node)
-	isCallee := outer.Parent != nil && outer.Parent.Kind == shimast.KindCallExpression &&
-		outer.Parent.Expression() == outer
+	return !isCalled(withOuter(node)) && analyzer.isRunForever(node)
+}
 
-	return !isCallee && analyzer.isRunForever(node)
+func isCalled(callee *shimast.Node) bool {
+	return callee.Parent != nil && callee.Parent.Kind == shimast.KindCallExpression &&
+		callee.Parent.Expression() == callee
 }
 
 // importedSymbol is the symbol that an import specifier stands for.
@@ -291,8 +306,10 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 			Repetition: roundOfRunForever,
 			State:      "",
 			MustWait:   false,
-			Reason:     "the round waits here for another " + settings.RunForever + ", which never ends, so there is no second round",
-			Suggestion: "start both side by side, for example with Promise.all, or do the inner work once in each round",
+			Reason: "the round waits here for another " + settings.RunForever +
+				", which never ends, so there is no second round",
+			Suggestion: "start both side by side, for example with Promise.all, or do the inner work once in " +
+				"each round",
 		})
 
 		return
@@ -417,51 +434,58 @@ func (analyzer *Analyzer) endsWithMicrotasks(expression *shimast.Node, functions
 		return analyzer.endsWithMicrotasks(choice.WhenTrue, functions) &&
 			analyzer.endsWithMicrotasks(choice.WhenFalse, functions)
 	case shimast.KindCallExpression:
-		if settled, known := analyzer.settledCall(expression, functions); known {
-			return settled
-		}
+		return analyzer.callEndsWithMicrotasks(expression, functions)
 	default:
+		return isSettled(analyzer.checker.GetTypeAtLocation(expression))
 	}
-
-	return isSettled(analyzer.checker.GetTypeAtLocation(expression))
 }
 
-// settledCall is endsWithMicrotasks for a call of Promise.resolve or
-// Promise.all, and for a function of the project whose own waits are known.
-func (analyzer *Analyzer) settledCall(call *shimast.Node, functions []*shimast.Node) (settled, known bool) {
+// callEndsWithMicrotasks is endsWithMicrotasks for a call: the waits of a function of the
+// project, of Promise.resolve and of Promise.all are known.
+func (analyzer *Analyzer) callEndsWithMicrotasks(call *shimast.Node, functions []*shimast.Node) bool {
 	callee := skipOuter(call.Expression())
 
 	if isFunctionExpression(callee) {
-		return analyzer.settlesAtOnce(callee, functions), true
+		return analyzer.settlesAtOnce(callee, functions)
 	}
 
 	if function := analyzer.calledFunction(call, callee); function != nil {
-		return analyzer.settlesAtOnce(function, functions), true
+		return analyzer.settlesAtOnce(function, functions)
 	}
 
 	if callee.Kind != shimast.KindPropertyAccessExpression || !analyzer.isPromiseObject(callee.Expression()) {
-		return false, false
+		return isSettled(analyzer.checker.GetTypeAtLocation(call))
 	}
 
-	switch arguments := call.Arguments(); accessedName(callee).Text() {
+	switch accessedName(callee).Text() {
 	case resolveMethod:
-		return !slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
-			return !analyzer.endsWithMicrotasks(argument, functions)
-		}), true
+		return analyzer.allEndWithMicrotasks(call.Arguments(), functions)
 	case allMethod, "allSettled":
-		if len(arguments) != singleArgument ||
-			skipOuter(arguments[settings.FirstArgument]).Kind != shimast.KindArrayLiteralExpression {
-			return false, true
-		}
-
-		elements := skipOuter(arguments[settings.FirstArgument]).AsArrayLiteralExpression().Elements.Nodes
-
-		return !slices.ContainsFunc(elements, func(element *shimast.Node) bool {
-			return element.Kind == shimast.KindSpreadElement || !analyzer.endsWithMicrotasks(element, functions)
-		}), true
+		return len(call.Arguments()) == singleArgument &&
+			analyzer.listEndsWithMicrotasks(skipOuter(call.Arguments()[settings.FirstArgument]), functions)
 	default:
-		return false, true
+		return false
 	}
+}
+
+func (analyzer *Analyzer) allEndWithMicrotasks(values, functions []*shimast.Node) bool {
+	return !slices.ContainsFunc(values, func(value *shimast.Node) bool {
+		return !analyzer.endsWithMicrotasks(value, functions)
+	})
+}
+
+// listEndsWithMicrotasks reports whether an expression is a list that is written there, and
+// each of its elements is known and ends with the microtasks.
+func (analyzer *Analyzer) listEndsWithMicrotasks(list *shimast.Node, functions []*shimast.Node) bool {
+	if list.Kind != shimast.KindArrayLiteralExpression {
+		return false
+	}
+
+	elements := list.AsArrayLiteralExpression().Elements.Nodes
+
+	return !slices.ContainsFunc(elements, func(element *shimast.Node) bool {
+		return element.Kind == shimast.KindSpreadElement
+	}) && analyzer.allEndWithMicrotasks(elements, functions)
 }
 
 // isPromiseObject reports whether an expression is the Promise of the standard
@@ -509,32 +533,37 @@ func (analyzer *Analyzer) innerForever(round *shimast.Node, visited map[*shimast
 
 	visited[round] = true
 
-	var found *shimast.Node
-
-	look := func(awaited *shimast.Node) {
-		holdsOutsideFunctions(awaited, func(node *shimast.Node) bool {
-			if node.Kind == shimast.KindIdentifier {
-				if made := analyzer.madePromise(node); made != nil && analyzer.runsForever(made, visited) {
-					found = node
-				}
-			} else if analyzer.runsForever(node, visited) {
-				found = node
-			}
-
-			return found != nil
-		})
-	}
-
 	if round.Body().Kind != shimast.KindBlock {
-		look(round.Body())
-
-		return found
+		return analyzer.awaitedForever(round.Body(), visited)
 	}
+
+	var found *shimast.Node
 
 	holdsOutsideFunctions(round.Body(), func(node *shimast.Node) bool {
 		if (node.Kind == shimast.KindAwaitExpression || node.Kind == shimast.KindReturnStatement) &&
 			node.Expression() != nil {
-			look(node.Expression())
+			found = analyzer.awaitedForever(node.Expression(), visited)
+		}
+
+		return found != nil
+	})
+
+	return found
+}
+
+// awaitedForever is the place in an awaited expression that gives the promise of another
+// runForever, or nil.
+func (analyzer *Analyzer) awaitedForever(awaited *shimast.Node, visited map[*shimast.Node]bool) *shimast.Node {
+	var found *shimast.Node
+
+	holdsOutsideFunctions(awaited, func(node *shimast.Node) bool {
+		made := node
+		if node.Kind == shimast.KindIdentifier {
+			made = analyzer.madePromise(node)
+		}
+
+		if made != nil && analyzer.runsForever(made, visited) {
+			found = node
 		}
 
 		return found != nil

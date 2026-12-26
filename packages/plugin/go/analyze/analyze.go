@@ -116,11 +116,8 @@ type Analyzer struct {
 	// (givesGlobal).
 	givenGlobals map[string]bool
 	// listOperations are the places that replace an operation of a list, once
-	// searched (replacedListOperation).
+	// searched (searchListReplacements).
 	listOperations *listReplacements
-	// library is every contract of the library, ordered by name, once read.
-	library          []*Contract
-	workingDirectory string
 	// executions are what the runs of functions and modules showed.
 	executions map[*shimast.Node]executionResult
 	// guards are the checks that keep code from outside of the program from making a
@@ -129,14 +126,17 @@ type Analyzer struct {
 	// endingLoops are the loops of generators that end for every reader.
 	endingLoops map[*shimast.Node]bool
 	// mentions are the functions that code can run without naming them.
-	mentions    *functionMentions
+	mentions *functionMentions
+	// recursion proves that the calls of the project end.
+	recursion        *recursionProof
+	workingDirectory string
+	options          configuration.Options
+	// library is every contract of the library, ordered by name, once read.
+	library     []*Contract
 	diagnostics []driver.Diagnostic
-	options     configuration.Options
 	proved      int
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
-	// recursion proves that the calls of the project end.
-	recursion *recursionProof
 }
 
 // New creates an analyzer for program.

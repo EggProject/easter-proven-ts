@@ -44,7 +44,8 @@ func TestAlwaysFalls(test *testing.T) {
 		},
 		"nothing is known": {changes: []*sizeChange{changeOf(first, first, nil, nil)}, want: false},
 		"a value stays": {
-			changes: []*sizeChange{changeOf(first, first, nil, []changeArc{same(leftFalls), same(leftRises)})}, want: false,
+			changes: []*sizeChange{changeOf(first, first, nil, []changeArc{same(leftFalls), same(leftRises)})},
+			want:    false,
 		},
 		// swing: one call lowers the left value, the other one the right value.
 		"each call lowers another value": {
