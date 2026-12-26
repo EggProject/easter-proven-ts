@@ -73,6 +73,7 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		},
 		shimast.KindVariableStatement: func(statement *shimast.Node) bool {
 			prover.declare(statement.AsVariableStatement().DeclarationList)
+			prover.recordPatterns(statement.AsVariableStatement().DeclarationList)
 
 			return false
 		},

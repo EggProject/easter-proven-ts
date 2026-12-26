@@ -196,7 +196,7 @@ func enclosingName(node *shimast.Node) string {
 // proven to.
 func (analyzer *Analyzer) endOfTraversal(found traversal) string {
 	search := &traversalSearch{
-		analyzer: analyzer, code: found.code, others: found.waits || runsOthers(found.code),
+		analyzer: analyzer, whole: found.whole, code: found.code, others: found.waits || runsOthers(found.code),
 		generators: map[*shimast.Node]bool{}, present: analyzer.presentKeys(found.keys),
 		lent: map[*shimast.Symbol]*shimast.Node{},
 	}

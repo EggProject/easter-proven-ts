@@ -16,6 +16,8 @@ import (
 // deleted after it has been visited and then re-added").
 type growthSearch struct {
 	analyzer *Analyzer
+	// whole is the statement or the expression that holds the traversal.
+	whole *shimast.Node
 	// held is the expression of the value that is read, and root what it starts
 	// with.
 	held *shimast.Node
@@ -80,7 +82,7 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	}
 
 	growth := &growthSearch{
-		analyzer: analyzer, held: held, root: root, present: search.present,
+		analyzer: analyzer, whole: search.whole, held: held, root: root, present: search.present,
 		lent: maps.Clone(search.lent), functions: map[*shimast.Node]bool{}, added: nil, repeated: nil,
 		removes: false,
 	}
@@ -471,6 +473,10 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	}
 
 	root := growth.rootBehind(expression)
+	if root.symbol != growth.root.symbol && (growth.isHeldOnce(root) || growth.isHeldOnce(growth.root)) {
+		return false
+	}
+
 	if root.symbol == nil || growth.root.symbol == nil || root.symbol == growth.root.symbol {
 		return true
 	}
@@ -478,11 +484,18 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	isKnown := func(origin origin) bool { return origin == newOrigin || origin == parameterOrigin }
 
 	if isKnown(root.origin) && isKnown(growth.root.origin) {
-		return false
+		// An object that the function makes can hold another value of it in a field.
+		return (root.isPath || growth.root.isPath) && root.origin == growth.root.origin && root.origin == newOrigin
 	}
 
 	// Two variables of a module that each hold a value of their own.
 	return root.origin != moduleOrigin || growth.root.origin != moduleOrigin && growth.root.origin != newOrigin
+}
+
+// isHeldOnce reports whether nothing but a variable holds its value while the
+// traversal runs, so that no other expression stands for it.
+func (growth *growthSearch) isHeldOnce(root holderRoot) bool {
+	return root.symbol != nil && !root.isPath && growth.analyzer.isOnlyHolder(root.symbol, growth.whole)
 }
 
 // isSameKind reports whether two expressions can stand for the same value: an

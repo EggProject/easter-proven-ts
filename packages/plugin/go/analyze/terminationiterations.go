@@ -97,9 +97,37 @@ func (found *growth) keepsList(list *shimast.Node) bool {
 	return found.keepsElements(symbol)
 }
 
+// recordPatterns records the values that the patterns of a declaration read, as
+// recordingReads does for an expression. No node names the field or the element, so
+// a pattern counts as one that can give something else in every round.
+func (prover *prover) recordPatterns(list *shimast.Node) {
+	var record func(pattern *shimast.Node) bool
+
+	record = func(pattern *shimast.Node) bool {
+		if pattern.Kind == shimast.KindBindingElement && pattern.Name() != nil {
+			if symbol := prover.symbolOf(pattern.Name()); symbol != nil {
+				prover.reads = append(prover.reads, readValue{
+					node: nil, read: prover.state[symbol], constants: noVariables,
+				})
+			}
+		}
+
+		pattern.ForEachChild(record)
+
+		return false
+	}
+
+	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
+		if name := declaration.Name(); name.Kind != shimast.KindIdentifier {
+			record(name)
+		}
+	}
+}
+
 // readValue is what an expression gave while the prover ran, with the number of
 // constants before it.
 type readValue struct {
+	// node is the expression, or nil for a name in a pattern.
 	node      *shimast.Node
 	read      value
 	constants int
