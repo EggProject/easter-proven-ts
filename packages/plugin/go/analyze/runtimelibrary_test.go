@@ -16,10 +16,14 @@ import (
 
 const (
 	libraryScript = "index.js"
-	nearFolder    = "src/node_modules/" + settings.LibraryPackage + "/"
-	copyFolder    = "copy/"
-	fakeFile      = "fake.js"
-	moduleOfNode  = "nodenext"
+	libraryModule = "index.mjs"
+	// The declarations of index.mjs.
+	libraryModuleIndex = "index.d.mts"
+
+	nearFolder   = "src/node_modules/" + settings.LibraryPackage + "/"
+	copyFolder   = "copy/"
+	fakeFile     = "fake.js"
+	moduleOfNode = "nodenext"
 
 	// The function that a project could put in the place of the one of the library.
 	fakeJavaScript = "export const runForever = async () => { throw new Error(\"no round\"); };\n"
@@ -36,7 +40,9 @@ func copyOfLibrary(test *testing.T, folder string) map[string]string {
 	test.Helper()
 
 	files := map[string]string{}
-	for _, name := range []string{libraryIndex, libraryInternal, libraryScript, projectManifest} {
+	for _, name := range []string{
+		libraryIndex, libraryModuleIndex, libraryInternal, libraryScript, libraryModule, projectManifest,
+	} {
 		files[folder+name] = libraryFile(test, name)
 	}
 
@@ -299,11 +305,18 @@ func TestValueOfTheLibraryFromElsewhere(test *testing.T) {
 		importOfShop = "export { runForever } from \"shop\";\n"
 		again        = " of the library again, and nobody reads the JavaScript"
 		addition     = "adds to the library"
+
+		everything        = "export * from \"" + settings.LibraryPackage + "\";"
+		everythingAndMore = everything + "\nexport declare const count: number;\n"
 	)
 
 	shop := func(main, declarations string, want ...string) *replacement {
 		return replacementIn("", main, want...).withFile(shopIndex, declarations).withFile(shopScript, fakeJavaScript).
 			withFile(shopManifest, "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"types\": \"index.d.ts\" }")
+	}
+	ambient := func(main string, want ...string) *replacement {
+		return replacementIn("", "/// <reference path=\"./forever.d.ts\" />\n"+main, want...).
+			withFile("src/forever.d.ts", "declare module \"forever\" { "+everything+" }\n")
 	}
 	added := func(declaration string) *replacement {
 		return replacementIn("", importOfLibrary+"declare module \""+settings.LibraryPackage+"\" {\n"+
@@ -318,8 +331,17 @@ func TestValueOfTheLibraryFromElsewhere(test *testing.T) {
 		),
 		"a package that is the whole library": shop(
 			importOfShop, "import library = require(\""+settings.LibraryPackage+"\");\nexport = library;\n",
-			"everything"+again,
+			"runForever"+again,
 		),
+		"a declare module that exports it again": ambient("export { runForever } from \"forever\";\n", "runForever"+again),
+		"a type of a declare module":             ambient("export type { PositiveNumber } from \"forever\";\n"),
+		"another value of a package that exports everything": shop(
+			"export { count } from \"shop\";\n", everythingAndMore,
+		),
+		"another value of the namespace of such a package": shop(
+			"import * as shop from \"shop\";\nexport const price: number = shop.count;\n", everythingAndMore,
+		),
+		"such a package, run for its effect": shop("import \"shop\";\nexport {};\n", everythingAndMore),
 		"JavaScript of a package that TypeScript reads": replacementIn("", importOfShop, "runForever"+again).
 			withFile(shopScript, importOfLibrary).
 			withFile(shopManifest, "{ \"name\": \"shop\", \"main\": \"index.js\" }").

@@ -89,9 +89,6 @@ type Analyzer struct {
 	// libraryScripts remembers for each path of a script whether its text is the
 	// JavaScript of the library (changedScript).
 	libraryScripts map[string]bool
-	// exportedLibrary remembers for each declaration file what it exports of the
-	// library (exportedAgain).
-	exportedLibrary map[*shimast.SourceFile]string
 	// projectFiles are the files that belong to the project itself.
 	projectFiles   *projectFiles
 	contracts      map[*shimast.Node]*Contract
@@ -131,7 +128,6 @@ func New(
 		solver:           solver,
 		libraryFiles:     map[*shimast.SourceFile]bool{},
 		libraryScripts:   map[string]bool{},
-		exportedLibrary:  map[*shimast.SourceFile]string{},
 		projectFiles:     findProjectFiles(program, options),
 		contracts:        map[*shimast.Node]*Contract{},
 		shapes:           map[*shimast.Node]*shape{},
