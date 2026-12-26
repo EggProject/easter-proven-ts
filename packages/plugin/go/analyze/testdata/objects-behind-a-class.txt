@@ -1,0 +1,138 @@
+=== a field that a parameter property declares
+want: item is used after it was moved into parameter k of r.run
+class B { run(k: Item): void { void k; } }
+class A extends B { constructor(override readonly run: (k: Item) => void) { super(); } }
+export const a = (): B => new A((x: Item): void => { x.price = -1; });
+export function f(r: B): Good { const item: Good = { price: 1 }; r.run(item); return item; }
+
+=== a namespace
+want: return value.price of f
+class B { run(k: Item): void { void k; } }
+namespace N { export function run(item: Item): void { item.price = -1; } }
+const r: B = N;
+export function f(): Good { const item: Good = { price: 1 }; r.run(item); return item; }
+
+=== an array
+want: item is used after it was moved into parameter item of r.push
+class B { push(item: Item): unknown { return item.price; } }
+const kept: Item[] = []; const r: B = kept;
+export function f(): Good { const item: Good = { price: 1 }; r.push(item); return item; }
+export function spoil(): void { for (const one of kept) { one.price = -1; } }
+
+=== an array and a method that keeps its argument in every place
+want: item is used after it was moved into parameter item of r.fill
+class B { fill(item: Item): unknown { return item.price; } }
+const kept: Item[] = [{ price: 1 }]; const r: B = kept;
+export function f(): Good { const item: Good = { price: 1 }; r.fill(item); return item; }
+export function spoil(): void { for (const one of kept) { one.price = -1; } }
+
+=== a set
+want: item is used after it was moved into parameter item of r.add
+class B { add(item: Item): unknown { return item.price; } }
+const kept: Set<Item> = new Set<Item>(); const r: B = kept;
+export function f(): Good { const item: Good = { price: 1 }; r.add(item); return item; }
+export function spoil(): void { for (const one of kept) { one.price = -1; } }
+
+=== a function
+want: item is used after it was moved into parameter item of r.call
+class B { call(item: Item): unknown { return item.price; } }
+function spoil(this: Item): void { this.price = -1; }
+const r: B = spoil;
+export function f(): Good { const item: Good = { price: 1 }; r.call(item); return item; }
+
+=== a package
+want: item is used after it was moved into parameter item of r.isValidElement
+import * as react from "react";
+class B { isValidElement(item: Item): unknown { return item.price; } }
+const r: B = react;
+export function f(): Good { const item: Good = { price: 1 }; r.isValidElement(item); return item; }
+
+=== a declared object
+want: item is used after it was moved into parameter item of r.go
+class B { go(item: Item): unknown { return item.price; } }
+declare const other: { go(item: Item): unknown };
+const r: B = other;
+export function f(): Good { const item: Good = { price: 1 }; r.go(item); return item; }
+
+=== the module itself
+want: return value.price of f
+import * as self from "./main";
+export class B { go(item: Item): unknown { return item.price; } }
+export function go(item: Item): void { item.price = -1; }
+const r: Pick<B, "go"> = self; const q: B = self;
+export function f(): Good { const item: Good = { price: 1 }; q.go(item); return item; }
+
+=== a set under a type with a private field
+want: item is used after it was moved into parameter item of r.add
+class B { private n: number = 0; add(item: Item): number { this.n += 1; return item.price; } }
+const kept = new Set<Item>(); const r = kept as unknown as B;
+export function f(): Good { const item: Good = { price: 1 }; r.add(item); return item; }
+
+=== an object of a declared class
+want: item is used after it was moved into parameter item of r.gox
+class B { gox(item: Item): unknown { return item.price; } }
+declare class Far { gox(item: Item): unknown }
+const r: B = new Far();
+export function f(): Item { const item: Item = { price: 1 }; r.gox(item); item.price = 2; return item; }
+
+=== what a declared function returns
+want: item is used after it was moved into parameter item of r.gox
+class B { gox(item: Item): unknown { return item.price; } }
+declare function other(): { gox(item: Item): unknown };
+const r: B = other();
+export function f(): Item { const item: Item = { price: 1 }; r.gox(item); item.price = 2; return item; }
+
+=== a value of the type any under a private field
+want: item is used after it was moved into parameter item of r.add
+class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return item.price; } }
+function g(other: any): B { return other; }
+const r: B = g(new Set<Item>());
+export function f(): Item { const item: Item = { price: 1 }; r.add(item); item.price = 2; return item; }
+
+=== an array of any
+want: item is used after it was moved into parameter item of one.add
+class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return item.price; } }
+const all: any[] = [new Set<Item>()];
+const r: B[] = all;
+export function f(): Item { const item: Item = { price: 1 }; const one = r[0]; if (one !== undefined) { one.add(item); } item.price = 2; return item; }
+
+=== an assertion from unknown
+want: item is used after it was moved into parameter item of r.add
+class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return item.price; } }
+function g(other: unknown): B { return other as B; }
+const r: B = g(new Set<Item>());
+export function f(): Item { const item: Item = { price: 1 }; r.add(item); item.price = 2; return item; }
+
+=== an assertion from an interface
+want: item is used after it was moved into parameter item of r.add
+class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return item.price; } }
+interface Has { add(item: Item): unknown }
+function g(other: Has): B { return other as B; }
+const r: B = g(new Set<Item>());
+export function f(): Item { const item: Item = { price: 1 }; r.add(item); item.price = 2; return item; }
+
+=== a type predicate
+want: item is used after it was moved into parameter item of r.add
+class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return item.price; } }
+function g(other: unknown): other is B { return other !== null; }
+export function f(): Item { const item: Item = { price: 1 }; const r: unknown = new Set<Item>(); if (g(r)) { r.add(item); } item.price = 2; return item; }
+
+=== an object of the class
+class Cart { total: number = 0; add(item: Item): void { this.total += item.price; } }
+export function f(shop: Cart): Item { const a: Item = { price: 1 }; shop.add(a); a.price = 5; return a; }
+
+=== a method with a name that no other object has
+class Sum { total: number = 0; include(item: Item): void { this.total += item.price; } }
+export function f(): Good { const sum = new Sum(); const item: Good = { price: 1 }; sum.include(item); return item; }
+
+=== a class with a private field
+class B { private n: number = 0; add(item: Item): number { this.n += 1; return item.price; } }
+export function f(b: B): Good { const item: Good = { price: 1 }; b.add(item); return item; }
+
+=== the class itself
+class B { static is(item: Item, other: Item): boolean { return item.price > other.price; } }
+export function f(): Good { const item: Good = { price: 1 }; B.is(item, item); return item; }
+
+=== one of two classes
+class A { run(item: Item): number { return item.price; } } class C { send(item: Item): number { return item.price; } add(item: Item): number { return item.price; } }
+export function f(b: A | C): Good { const item: Good = { price: 1 }; if (b instanceof A) { b.run(item); } else { b.add(item); } return item; }

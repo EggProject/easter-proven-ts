@@ -185,7 +185,8 @@ func (analyzer *Analyzer) isTakenBy(function *shimast.Node, taken takenMember) b
 // object can have more than its type shows.
 func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 	asked := joinedKey{
-		member: memberKey{name: anyName, kind: detachedMember}, resolved: nil, byName: true, ofArray: false,
+		member:   memberKey{name: anyName, kind: detachedMember},
+		resolved: nil, foreign: nil, byName: true, ofArray: false,
 	}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {

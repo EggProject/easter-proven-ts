@@ -1,0 +1,61 @@
+=== another part of it fails
+want: item is changed or given away while later still uses it: that call was started before
+async function later(item: Item): Promise<void> { await Promise.resolve(); await Promise.resolve(); item.price = 3; }
+async function fails(): Promise<void> { throw new Error("no"); }
+export async function f(): Promise<number> { const item: Item = { price: 1 }; try { await Promise.all([later(item), fails()]); } catch { item.price = 2; } return 1; }
+
+=== a part of it throws before the wait begins
+want: item is changed or given away while later still uses it: that call was started before
+async function later(item: Item): Promise<void> { await Promise.resolve(); item.price = 3; }
+function fail(k: number): Promise<void> { if (k > 1) { throw new Error("no"); } return Promise.resolve(); }
+export async function f(k: number): Promise<number> { const item: Item = { price: 1 }; try { await Promise.allSettled([later(item), fail(k)]); } catch { item.price = 2; } return 1; }
+
+=== the block that always runs changes the object
+want: item is changed or given away while later still uses it: that call was started before
+async function later(item: Item): Promise<void> { await Promise.resolve(); await Promise.resolve(); item.price = 3; }
+async function fails(): Promise<void> { throw new Error("no"); }
+export async function f(): Promise<number> { const item: Item = { price: 1 }; try { await Promise.all([later(item), fails()]); } finally { item.price = 2; } return 1; }
+
+=== the function that waited fails
+want: item is changed or given away while outer still uses it: that call was started before
+async function later(item: Item): Promise<void> { await Promise.resolve(); await Promise.resolve(); item.price = 3; }
+async function fails(): Promise<void> { throw new Error("no"); }
+async function outer(item: Item): Promise<void> { await Promise.all([later(item), fails()]); }
+export async function f(): Promise<number> { const item: Item = { price: 1 }; try { await outer(item); } catch { item.price = 2; } return 1; }
+
+=== the function that waited ignores the failure
+want: item is used after it was moved into parameter item of outer
+async function later(item: Item): Promise<void> { await Promise.resolve(); await Promise.resolve(); item.price = 3; }
+async function fails(): Promise<void> { throw new Error("no"); }
+async function outer(item: Item): Promise<void> { try { await Promise.all([later(item), fails()]); } catch { return; } }
+export async function f(): Promise<number> { const item: Item = { price: 1 }; await outer(item); item.price = 2; return 1; }
+
+=== an inner function returns the promise
+want: item is used after it was moved into parameter item of outer
+async function later(item: Item): Promise<void> { await Promise.resolve(); item.price = 3; }
+async function outer(item: Item): Promise<void> { const start = (): Promise<void> => { return later(item); }; void start(); }
+export async function f(item: Item): Promise<Item> { await outer(item); item.price = 2; return item; }
+
+=== an inner function waits for the promise
+want: item is used after it was moved into parameter item of outer
+async function later(item: Item): Promise<void> { await Promise.resolve(); item.price = 3; }
+async function outer(item: Item): Promise<void> { const start = async (): Promise<void> => { await later(item); }; void start(); }
+export async function f(item: Item): Promise<Item> { await outer(item); item.price = 2; return item; }
+
+=== nobody goes on after the failure
+async function later(item: Item): Promise<void> { await Promise.resolve(); item.price = 3; }
+async function outer(first: Item, second: Item): Promise<void> { await Promise.all([later(first), later(second)]); }
+export async function f(): Promise<Item> { const a: Item = { price: 1 }; const b: Item = { price: 1 }; await outer(a, b); a.price = 2; await Promise.all([later(a), later(b)]); b.price = 3; return a; }
+
+=== the function returns after the failure
+async function later(item: Item): Promise<void> { await Promise.resolve(); item.price = 3; }
+export async function f(): Promise<Item> { const a: Item = { price: 1 }; try { await Promise.all([later(a)]); a.price = 4; } catch { return { price: 2 }; } a.price = 5; return a; }
+
+=== the failure is thrown again
+async function later(item: Item): Promise<void> { await Promise.resolve(); item.price = 3; }
+async function outer(a: Item): Promise<void> { try { await Promise.all([later(a)]); } catch { throw new Error("no"); } }
+export async function f(): Promise<Item> { const a: Item = { price: 1 }; await outer(a); a.price = 5; return a; }
+
+=== the only work has failed
+async function later(item: Item): Promise<void> { await Promise.resolve(); item.price = 3; }
+export async function f(): Promise<Item> { const a: Item = { price: 1 }; try { await later(a); } catch { a.price = 6; } a.price = 5; return a; }

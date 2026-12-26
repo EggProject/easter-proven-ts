@@ -46,11 +46,15 @@ const (
 	toTextMethod = "toJSON"
 	// joinMethod is the method that converting an array to a string runs.
 	joinMethod = "join"
+	// convertMethod is the method that converting another object to a text runs.
+	convertMethod = "toString"
+	// localeTextMethod is the method that converting an array for a reader runs.
+	localeTextMethod = "toLocaleString"
 )
 
 func conversionNames() []string {
 	return []string{
-		symbolNameSign + "toPrimitive", "toString", "valueOf", "toLocaleString", "toISOString", joinMethod,
+		symbolNameSign + "toPrimitive", convertMethod, "valueOf", localeTextMethod, "toISOString", joinMethod,
 	}
 }
 

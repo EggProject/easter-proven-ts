@@ -10,9 +10,11 @@ import (
 )
 
 // A spread argument, call(...values, last), moves the arguments behind it: last
-// goes to the parameter after as many as values has. TypeScript knows how many a
-// tuple has. Behind any other value, an argument can go to every parameter from
-// the spread one on.
+// goes to the parameter after as many as values has. That is known of an array
+// literal alone. The type of a tuple does not prove it: an assertion gives an
+// array of any length that type, and a function that gets the tuple as an array
+// can add to it. Behind any other value, an argument can go to every parameter
+// from the spread one on.
 
 // argumentPosition is where the parameters of a function get an argument.
 type argumentPosition struct {
@@ -34,7 +36,7 @@ func (analyzer *Analyzer) positionOf(arguments []*shimast.Node, index int) argum
 			continue
 		}
 
-		length, known := analyzer.lengthOfTuple(argument.Expression())
+		length, known := analyzer.lengthOfSpread(argument.Expression())
 		if !known {
 			return argumentPosition{index: position, open: true}
 		}
@@ -62,7 +64,7 @@ func (analyzer *Analyzer) parametersReached(parameters, arguments []*shimast.Nod
 		return reached
 	}
 
-	if length, known := analyzer.lengthOfTuple(arguments[index].Expression()); known && length < len(reached) {
+	if length, known := analyzer.lengthOfSpread(arguments[index].Expression()); known && length < len(reached) {
 		return reached[:length]
 	}
 
@@ -78,6 +80,70 @@ func (analyzer *Analyzer) positionInRest(parameter *shimast.Node, arguments []*s
 	}
 
 	return max(position.index-slices.Index(argumentParameters(parameter.Parent), parameter), settings.FirstElement)
+}
+
+// lengthOfSpread is the number of the elements of a spread value: of an array
+// literal, or of a constant that holds one and that nothing can change.
+func (analyzer *Analyzer) lengthOfSpread(node *shimast.Node) (int, bool) {
+	node = skipOuter(node)
+
+	if node.Kind == shimast.KindIdentifier {
+		symbol := analyzer.checker.GetSymbolAtLocation(node)
+		if symbol == nil || !isConstant(symbol) || !isOnlySpread(symbol) {
+			return settings.EmptyLength, false
+		}
+
+		node = skipOuter(symbol.ValueDeclaration().Initializer())
+	}
+
+	if node.Kind != shimast.KindArrayLiteralExpression || slices.ContainsFunc(node.Elements(), isSpread) {
+		return settings.EmptyLength, false
+	}
+
+	return len(node.Elements()), true
+}
+
+// isOnlySpread reports whether every place that names a constant of its file
+// spreads its value or reads how long it is, so that nothing gets the array
+// itself.
+func isOnlySpread(symbol *shimast.Symbol) bool {
+	declaration := symbol.ValueDeclaration()
+
+	statement := declaration.Parent.Parent
+	if statement.Kind != shimast.KindVariableStatement ||
+		statement.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
+		return false
+	}
+
+	only := true
+
+	var visit func(current *shimast.Node) bool
+
+	visit = func(current *shimast.Node) bool {
+		if current.Kind == shimast.KindIdentifier && current != declaration.Name() &&
+			current.Text() == symbol.Name() && !isSpread(outerParent(current).parent) && !isMeasured(current) {
+			only = false
+		}
+
+		current.ForEachChild(visit)
+
+		return !only
+	}
+	statement.Parent.ForEachChild(visit)
+
+	return only
+}
+
+// isMeasured reports whether a name stands in a read of the length of its value.
+func isMeasured(name *shimast.Node) bool {
+	access := outerParent(name).parent
+	if access == nil || access.Kind != shimast.KindPropertyAccessExpression || access.Name().Text() != lengthProperty {
+		return false
+	}
+
+	_, written := writtenValue(access)
+
+	return !written
 }
 
 // lengthOfTuple is the number of the elements of a tuple without an optional or

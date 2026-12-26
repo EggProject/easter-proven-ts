@@ -9273,6 +9273,340 @@
           "list": "constant"
         }
       ]
+    },
+    "work-that-goes-on-after-a-failure": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "async function wait(): Promise<void> { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); }",
+        "async function later(item: Item): Promise<void> { await wait(); await wait(); item.price = {low}; }",
+        "async function fails(): Promise<void> { await Promise.resolve(); throw new Error(\"failed\"); }",
+        "function failsAtOnce(price: number): Promise<void> { if (price > 0) { throw new Error(\"failed\"); } return Promise.resolve(); }",
+        "{outer}",
+        "export async function use(): Promise<PositiveOrZeroNumber> { const item: Item = { price: 1 }; const other: Item = { price: 1 }; {way} if (item.price < 0) { return 0; } await wait(); await wait(); await wait(); return item.price; }",
+        ""
+      ],
+      "axes": {
+        "started": {
+          "all": {
+            "call": "Promise.all([later({given}), fails()])",
+            "outer": ""
+          },
+          "settledThatThrows": {
+            "call": "Promise.allSettled([later({given}), failsAtOnce({given}.price)])",
+            "outer": ""
+          },
+          "race": {
+            "call": "Promise.race([later({given}), wait()])",
+            "outer": ""
+          },
+          "any": {
+            "call": "Promise.any([later({given}), wait()])",
+            "outer": ""
+          },
+          "inAnotherFunction": {
+            "call": "outer({given})",
+            "outer": "async function outer(item: Item): Promise<void> { await Promise.all([later(item), fails()]); }"
+          },
+          "caughtInAnotherFunction": {
+            "call": "outer({given})",
+            "outer": "async function outer(item: Item): Promise<void> { try { await Promise.all([later(item), fails()]); } catch { await Promise.resolve(); } }"
+          },
+          "ignoredInAnotherFunction": {
+            "call": "outer({given})",
+            "outer": "async function outer(item: Item): Promise<void> { await Promise.all([later(item), fails()]).catch((): void => { }); }"
+          },
+          "returnedByAnInnerFunction": {
+            "call": "outer({given})",
+            "outer": "async function outer(item: Item): Promise<void> { const start = (): Promise<void> => { return later(item); }; void start(); }"
+          }
+        },
+        "way": {
+          "caught": {
+            "way": "try { await {call}; } catch { await Promise.resolve(); }"
+          },
+          "ignored": {
+            "way": "await {call}.catch((): void => { });"
+          },
+          "bothAnswers": {
+            "way": "await {call}.then((): void => { }, (): void => { });"
+          }
+        },
+        "given": {
+          "changed": {
+            "given": "item",
+            "twinGiven": "other",
+            "low": "-1"
+          }
+        }
+      },
+      "skip": [
+        {
+          "started": "settledThatThrows",
+          "way": "ignored"
+        },
+        {
+          "started": "settledThatThrows",
+          "way": "bothAnswers"
+        }
+      ]
+    },
+    "object-that-no-class-made": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "type Item = { price: number };",
+        "class Shop { {method}(item: Item): unknown { return item.price; } }",
+        "const kept: Item[] = [];",
+        "{object}",
+        "const shop: Shop = {value};",
+        "{function}",
+        "export function use(): PositiveOrZeroNumber { const item: Good = { price: 1 }; {call} for (const one of kept) { one.price = -1; } return item.price; }",
+        ""
+      ],
+      "axes": {
+        "object": {
+          "parameterProperty": {
+            "method": "sell",
+            "object": "class Other extends Shop { constructor(override readonly sell: (item: Item) => unknown) { super(); } }",
+            "value": "new Other((item: Item): unknown => kept.push(item))",
+            "twinValue": "new Shop()",
+            "spoiled": ""
+          },
+          "field": {
+            "method": "sell",
+            "object": "class Other extends Shop { override sell: (item: Item) => unknown = (item: Item): unknown => kept.push(item); }",
+            "value": "new Other()",
+            "twinValue": "new Shop()",
+            "spoiled": ""
+          },
+          "namespace": {
+            "method": "sell",
+            "object": "namespace Other { export function sell(item: Item): unknown { return kept.push(item); } }",
+            "value": "Other",
+            "twinValue": "new Shop()",
+            "spoiled": ""
+          },
+          "literal": {
+            "method": "sell",
+            "object": "",
+            "value": "{ sell: (item: Item): unknown => kept.push(item) }",
+            "twinValue": "new Shop()",
+            "spoiled": ""
+          },
+          "arrayPush": {
+            "method": "push",
+            "object": "",
+            "value": "kept",
+            "twinValue": "new Shop()",
+            "spoiled": ""
+          },
+          "arrayUnshift": {
+            "method": "unshift",
+            "object": "",
+            "value": "kept",
+            "twinValue": "new Shop()",
+            "spoiled": ""
+          },
+          "arrayFill": {
+            "method": "fill",
+            "object": "kept.push({ price: 1 });",
+            "value": "kept",
+            "twinValue": "new Shop()",
+            "spoiled": ""
+          },
+          "function": {
+            "method": "call",
+            "object": "function change(this: Item): void { this.price = -1; }",
+            "value": "change",
+            "twinValue": "new Shop()",
+            "spoiled": ""
+          },
+          "frozen": {
+            "method": "push",
+            "object": "",
+            "value": "Object.freeze({ push: (item: Item): unknown => kept.push(item) })",
+            "twinValue": "new Shop()",
+            "spoiled": ""
+          },
+          "set": {
+            "method": "add",
+            "object": "const all: Set<Item> = new Set<Item>(); const spoil = (): void => { for (const one of all) { one.price = -1; } };",
+            "value": "all",
+            "twinValue": "new Shop()",
+            "spoiled": " spoil();"
+          }
+        },
+        "call": {
+          "constant": {
+            "function": "",
+            "call": "shop.{method}(item);{spoiled}"
+          },
+          "parameter": {
+            "function": "function sell(given: Shop, item: Item): void { given.{method}(item); }",
+            "call": "sell(shop, item);{spoiled}"
+          }
+        }
+      },
+      "refused": [
+        {
+          "object": "parameterProperty"
+        },
+        {
+          "object": "field"
+        },
+        {
+          "object": "namespace"
+        },
+        {
+          "object": "arrayPush"
+        },
+        {
+          "object": "arrayUnshift"
+        },
+        {
+          "object": "arrayFill"
+        },
+        {
+          "object": "function"
+        },
+        {
+          "object": "frozen"
+        },
+        {
+          "object": "set"
+        }
+      ]
+    },
+    "argument-behind-a-spread": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "type Item = { price: number };",
+        "type Look = { readonly price: number };",
+        "const kept: Item[] = [{ price: 1 }, { price: 1 }];",
+        "function keep(first?: Look, second?: Item, third?: Item): void { void first; if (second !== undefined) { kept.push(second); } if (third !== undefined) { kept.push(third); } }",
+        "function sell(looks: Look[], pair: [Look?], range: [number, number], item: Good): PositiveOrZeroNumber { {call} for (const one of kept) { one.price = -1; } return item.price; }",
+        "export function use(): PositiveOrZeroNumber { return sell([{ price: 1 }], [{ price: 1 }], [0, 0], { price: 1 }); }",
+        ""
+      ],
+      "axes": {
+        "call": {
+          "assertedEmpty": {
+            "call": "keep(...(looks as []), {given});"
+          },
+          "assertedEmptyConstant": {
+            "call": "const none = looks as []; keep(...none, {given});"
+          },
+          "openTuple": {
+            "call": "keep(...pair, {given});"
+          },
+          "openList": {
+            "call": "keep(...(looks as [Look?, Look?]), {given});"
+          },
+          "literal": {
+            "call": "keep(...[looks[0]], {given});"
+          },
+          "literalConstant": {
+            "call": "const one: [Look] = [{ price: 1 }]; keep(...one, {given});"
+          },
+          "splice": {
+            "call": "kept.splice(...range, {given});"
+          },
+          "spliceMore": {
+            "call": "kept.splice(...range, { price: 1 }, {given});"
+          },
+          "push": {
+            "call": "kept.push(...[{ price: 1 }], {given});"
+          },
+          "apply": {
+            "call": "Reflect.apply(keep, undefined, [...(looks as []), {given}]);"
+          }
+        },
+        "given": {
+          "item": {
+            "given": "item",
+            "twinGiven": "{ price: 1 }"
+          }
+        }
+      }
+    },
+    "object-whose-class-is-only-claimed": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "type Item = { price: number };",
+        "type HasAdd = { add(item: Item): unknown };",
+        "class Shop { private count: number = 0; {method} }",
+        "const all: Set<Item> = new Set<Item>();",
+        "{helper}",
+        "const shop: Shop | undefined = {value};",
+        "export function use(): PositiveOrZeroNumber { const item: Good = { price: 1 }; if (shop !== undefined) { shop.add(item); } for (const one of all) { one.price = -1; } return item.price; }",
+        ""
+      ],
+      "axes": {
+        "way": {
+          "any": {
+            "value": "claim(all)",
+            "helper": "function claim(value: any): Shop { return value; }"
+          },
+          "anyConstant": {
+            "value": "hidden",
+            "helper": "const hidden: any = all;"
+          },
+          "anyElement": {
+            "value": "shops[0]",
+            "helper": "const hidden: any[] = [all]; const shops: Shop[] = hidden;"
+          },
+          "anyInside": {
+            "value": "holder.shop",
+            "helper": "const hidden: any = { shop: all }; const holder: { shop: Shop } = hidden;"
+          },
+          "unknown": {
+            "value": "claim(all)",
+            "helper": "function claim(value: unknown): Shop { return value as Shop; }"
+          },
+          "object": {
+            "value": "claim(all)",
+            "helper": "function claim(value: object): Shop { return value as Shop; }"
+          },
+          "typeParameter": {
+            "value": "claim(all)",
+            "helper": "function claim<Value>(value: Value): Shop { return value as unknown as Shop; }"
+          },
+          "interface": {
+            "value": "claim(all)",
+            "helper": "function claim(value: HasAdd): Shop { return value as Shop; }"
+          },
+          "interfaceOrNull": {
+            "value": "claim(all)",
+            "helper": "function claim(value: HasAdd | null): Shop { return value as Shop; }"
+          },
+          "directly": {
+            "value": "all as unknown as Shop",
+            "helper": ""
+          },
+          "predicate": {
+            "value": "isShop(hidden) ? hidden : undefined",
+            "helper": "function isShop(value: unknown): value is Shop { return value === all; } const hidden: unknown = all;"
+          },
+          "assertion": {
+            "value": "claim(all)",
+            "helper": "function check(value: unknown): asserts value is Shop { if (value === 1) { throw new Error(\"no\"); } } function claim(value: unknown): Shop { check(value); return value; }"
+          }
+        },
+        "method": {
+          "add": {
+            "method": "add(item: Item): unknown { this.count += 1; return item.price; }"
+          }
+        },
+        "given": {
+          "set": {
+            "twinValue": "new Shop()",
+            "twinHelper": ""
+          }
+        }
+      }
     }
   }
 }
