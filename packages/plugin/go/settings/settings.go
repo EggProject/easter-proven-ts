@@ -50,6 +50,12 @@ const (
 	// the queries of tests/fixtures z3 5.5.0 decides, the largest needs 278
 	// (docs/performance.md).
 	MemoryLimit = 512
+	// SizeChangeLimit is how many compositions of size changes the proof that a
+	// recursion ends keeps: a part of the call graph that needs more is undecided.
+	SizeChangeLimit = 2000
+	// RepeatedChainLimit is how many functions a chain of calls can have in which
+	// the plugin searches for arguments that repeat for ever.
+	RepeatedChainLimit = 4
 	// MaximumUnrolledIterations is how many iterations bounded unrolling
 	// follows a loop for a counterexample. The fixtures with loops and folds
 	// need two: with one, three of their disproofs are lost, and three to six

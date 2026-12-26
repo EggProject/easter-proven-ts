@@ -108,6 +108,8 @@ type Analyzer struct {
 	proved           int
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
+	// recursion proves that the calls of the project end.
+	recursion *recursionProof
 }
 
 // New creates an analyzer for program.
@@ -137,6 +139,7 @@ func New(
 		library:          nil,
 		diagnostics:      nil,
 		proved:           noneProved,
+		recursion:        nil,
 	}
 }
 
@@ -162,6 +165,8 @@ func (analyzer *Analyzer) Run() *Result {
 	analyzer.checkEncodings()
 	analyzer.checkFieldNames()
 
+	analyzer.recursion = newRecursionProof(analyzer)
+
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
 			continue
@@ -183,6 +188,8 @@ func (analyzer *Analyzer) Run() *Result {
 			result.Rewritten[string(file.FileName())] = edits.render()
 		}
 	}
+
+	analyzer.recursion.prove()
 
 	result.Diagnostics = analyzer.diagnostics
 	result.Proved = analyzer.proved

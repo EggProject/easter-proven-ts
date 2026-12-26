@@ -1,0 +1,31 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/cyclic-tree.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion f -> f."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/drain.ts",
+        "line": 1,
+        "contains": [
+          "End not proven for the recursion drain -> drain."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/remaining.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the recursion f -> f."
+        ]
+      }
+    ]
+  }
+}
