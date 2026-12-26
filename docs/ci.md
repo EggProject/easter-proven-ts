@@ -43,7 +43,7 @@ A defect in these programs could leave out its own test, and every job would be 
 
 ## The cache on the server
 
-The results are also stored on a server of the owner, a [DuckTors cache server](https://ducktors.github.io/turborepo-remote-cache/). Everything stands there: the output of the tests and the linters, the built plugin and the z3 packages that the checkout has. The task that builds the z3 packages of all platforms stores nothing, because Turborepo would write the package of this platform over a z3 that other tasks are running; the program itself keeps every file that is in place.
+The results are also stored on a server of the owner, a [DuckTors cache server](https://ducktors.github.io/turborepo-remote-cache/). Everything stands there: the output of the tests and the linters, and the built plugin. Only the z3 packages do not: their programs download them from PyPI, check their digests and keep every file that is in place. The server took 56 seconds for them in a run of the CI, and Turborepo would write a stored z3 over the one that other tasks are running.
 
 | Who                                                                | Reads | Writes |
 | ------------------------------------------------------------------ | ----- | ------ |

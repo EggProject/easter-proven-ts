@@ -67,7 +67,7 @@ if ! sha256sum --check --status "$stamp" 2>/dev/null; then
   npm ci --no-audit --no-fund
   sha256sum package.json package-lock.json packages/*/package.json >"$stamp"
 fi
-# In the CI it comes from the cache of Turborepo, and only where a task needs it.
+# In the CI Turborepo builds it, and only where a task needs it.
 if [ "${GITHUB_ACTIONS:-}" = "" ]; then
   npm run --silent solvers:build -- current
 fi

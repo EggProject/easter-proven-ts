@@ -22,8 +22,8 @@ import { test } from "node:test";
 const LINK_TO_SKILLS = ".claude/skills";
 const PLUGIN = "@easter-proven-ts/plugin";
 const RUNNER = "scripts/run-task.mjs ";
-// Its result would contain the solver of this platform too, and Turborepo would write it over the one that other tasks are running. The program itself keeps every file that is in place.
-const EVERY_SOLVER_PACKAGE = `${PLUGIN}#build:z3-packages`;
+// They download from PyPI and keep every file that is in place. The server is slower than that: a run of the CI waited 56 seconds for a stored z3. Turborepo would also write a stored one over the z3 that other tasks are running.
+const NOT_STORED = new Set([`${PLUGIN}#build:z3`, `${PLUGIN}#build:z3-packages`]);
 const ONCE = 1;
 const { matchesGlob } = path;
 
@@ -101,10 +101,10 @@ await test("every script of a task is a task of turbo.json and the other way rou
   }
 });
 
-await test("no task leaves out its inputs, and the results are stored and signed", () => {
+await test("no task leaves out its inputs, only z3 is not stored, and the results are signed", () => {
   for (const [name, { cache = true, inputs }] of Object.entries(tasks)) {
     assert.ok(Array.isArray(inputs), `${name} states its inputs`);
-    assert.equal(cache, name !== EVERY_SOLVER_PACKAGE, `${name} is stored`);
+    assert.equal(cache, !NOT_STORED.has(name), `${name} is stored`);
   }
   assert.equal(/** @type {{ signature?: unknown }} */ (remoteCache).signature, true);
 });

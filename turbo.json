@@ -79,6 +79,7 @@
       "outputLogs": "new-only"
     },
     "@easter-proven-ts/plugin#build:z3": {
+      "cache": false,
       "inputs": [
         "go/solvers/binaries.json",
         "$TURBO_ROOT$/scripts/build-solver-packages.mjs",
