@@ -41,8 +41,15 @@ const (
 	optionsStart    = 1
 )
 
-// buildCommand is the command that writes JavaScript.
-const buildCommand = "build"
+// The commands that analyse a program.
+const (
+	// checkCommand only reports.
+	checkCommand = "check"
+	// buildCommand writes JavaScript.
+	buildCommand = "build"
+	// transformCommand prints the TypeScript with the runtime checks.
+	transformCommand = "transform"
+)
 
 // noErrors is the number of errors of a program without one.
 const noErrors = 0
@@ -82,7 +89,7 @@ func run(arguments []string) int {
 	switch command {
 	case "version", "-v", "--version":
 		return printOutput(settings.PluginPackage + " " + settings.PluginVersion)
-	case "check", buildCommand, "transform":
+	case checkCommand, buildCommand, transformCommand:
 		return execute(command, options)
 	default:
 		failureLog().Printf("unknown command %q", command)
@@ -211,7 +218,7 @@ func execute(command string, arguments []string) int {
 
 	// The solver has no path until a verified copy exists, and runs nothing without one.
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
-	analyzer := analyze.New(loaded.program, commandFlags.workingDirectory, options, solver)
+	analyzer := analyzerFor(command, analyze.New(loaded.program, commandFlags.workingDirectory, options, solver))
 	typeScriptDiagnostics := analyzer.TypeScriptDiagnostics()
 	result, binary, analysisDiagnostics := analyzeProgram(analyzer, solver, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
@@ -227,7 +234,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, result, binary)
+	code := write(command, commandFlags, loaded.program, result, binary)
 	if code != exitSuccess {
 		return code
 	}
@@ -237,6 +244,16 @@ func execute(command string, arguments []string) int {
 	}
 
 	return exitSuccess
+}
+
+// analyzerFor makes the analyzer of a command insert runtime checks only when the
+// command writes them.
+func analyzerFor(command string, analyzer *analyze.Analyzer) *analyze.Analyzer {
+	if command == checkCommand {
+		return analyzer.WithoutRuntimeChecks()
+	}
+
+	return analyzer
 }
 
 // stoppingOutput returns the diagnostics whose errors stop a command before it
@@ -353,13 +370,14 @@ func (copied *solverCopy) remove() {
 func write(
 	command string,
 	commandFlags flags,
+	analysed *driver.Program,
 	result *analyze.Result,
 	binary *solvers.Binary,
 ) int {
 	switch command {
 	case buildCommand:
-		return emit(commandFlags, result)
-	case "transform":
+		return emit(commandFlags, analysed, result)
+	case transformCommand:
 		return transform(commandFlags, result, binary)
 	}
 
@@ -379,8 +397,10 @@ func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic 
 	return kept
 }
 
-// emit writes JavaScript from the source with runtime checks inserted.
-func emit(commandFlags flags, result *analyze.Result) int {
+// loadRewritten loads the program again with the runtime checks inserted. It takes
+// every file without them from the analysed program, so the packages of a project
+// are not parsed a second time.
+func loadRewritten(commandFlags flags, analysed *driver.Program, result *analyze.Result) (*loadedProgram, bool) {
 	overlay := driver.NewOverlayFS(driver.DefaultFS())
 	for name, text := range result.Rewritten {
 		overlay.Set(name, text)
@@ -389,9 +409,15 @@ func emit(commandFlags flags, result *analyze.Result) int {
 	var loadOptions driver.LoadProgramOptions
 
 	loadOptions.FS = overlay
+	loadOptions.LendFrom = analysed
 	applyOutputFlags(commandFlags, &loadOptions)
 
-	loaded, found := loadProgram(commandFlags, &loadOptions)
+	return loadProgram(commandFlags, &loadOptions)
+}
+
+// emit writes JavaScript from the source with runtime checks inserted.
+func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) int {
+	loaded, found := loadRewritten(commandFlags, analysed, result)
 	if !found {
 		return exitErrors
 	}

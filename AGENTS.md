@@ -17,6 +17,7 @@ The rules for every task in this repository. How the code works stands in the wi
    | starting a run after an interrupted one, reporting work as done: removing what is left behind  | `clean`                  |
    | writing or changing a skill, or a problem was solved                                           | `skill-authoring`        |
    | changing what the plugin proves, reports or checks at run time, upgrading z3                   | `prover`                 |
+   | writing, changing or reviewing Go code under `packages/plugin/go`, a slow check                | `plugin-performance`     |
    | merging a pull request, a failed or missing release, adding a place that states the version    | `release`                |
    | writing or changing a page of `docs/wiki`, or behaviour that a page describes                  | `wiki`                   |
 
@@ -184,8 +185,7 @@ npm run format         # npm run format:check only checks
 - The CI on GitHub runs the checks ("Continuous integration"); no local run is required before a push.
 - In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.
 - Every bug fix gets a regression test that fails without the fix.
-- Every linter runs at its strictest setting, and both linters and the format check report nothing.
-- A number in the code is a constant whose full-word name says what it is, never a placeholder.
+- Every linter runs at its strictest setting, and both linters and the format check report nothing. A number in the code is a constant whose full-word name says what it is, never a placeholder.
 
 ## Continuous integration
 
