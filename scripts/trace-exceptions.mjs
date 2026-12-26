@@ -86,7 +86,10 @@ const STATED_WITHOUT_USE = [
   },
   {
     reason: "it is compiled and does not run, so only the types of the package are read",
-    step: new RegExp(`^fixtures (?:coverage-jsx-and-packages|${PACKAGE_MODULES})$`, "u"),
+    step: new RegExp(
+      `^fixtures (?:coverage-jsx-and-packages|ownership-inferred|${PACKAGE_MODULES})$`,
+      "u",
+    ),
     used: /^react$/u,
   },
 ];

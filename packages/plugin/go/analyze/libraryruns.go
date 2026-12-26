@@ -107,12 +107,14 @@ func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
 	return index.runs[key]
 }
 
+// distinct leaves each member out that is there twice. A function that is put
+// into several objects stays once for each kind of place.
 func distinct(members []memberFunction) []memberFunction {
-	seen := map[*shimast.Node]bool{}
+	seen := map[memberFunction]bool{}
 
 	return slices.DeleteFunc(members, func(member memberFunction) bool {
-		found := seen[member.declaration]
-		seen[member.declaration] = true
+		found := seen[member]
+		seen[member] = true
 
 		return found
 	})

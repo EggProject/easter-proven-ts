@@ -3,8 +3,6 @@
     "target": "ES2022",
     "module": "commonjs",
     "strict": true,
-    "jsx": "react-jsx",
-    "types": ["react"],
     "esModuleInterop": true,
     "rootDir": "src",
     "outDir": "dist",
