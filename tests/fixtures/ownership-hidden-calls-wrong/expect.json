@@ -179,6 +179,14 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/method-from-outside.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of supply().supplied at src/method-from-outside.ts:16, which can store it, because its body is not visible."
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/method-not-known.ts",
         "line": 3,
@@ -228,6 +236,14 @@
         "line": 34,
         "contains": [
           "Contract violated: return value of throughMade can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 34,
+        "contains": [
+          "item is used after it was moved into parameter item of reader.made at src/methods-cross-border.ts:33, which stores it at src/disposal-not-known.ts:15."
         ]
       },
       {
@@ -381,6 +397,14 @@
       {
         "code": "CP401",
         "file": "src/methods-given-hidden.ts",
+        "line": 22,
+        "contains": [
+          "item is used after it was moved into parameter item of reader.read at src/methods-given-hidden.ts:21, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-given-hidden.ts",
         "line": 30,
         "contains": [
           "reader is used after it was moved into parameter given of log at src/methods-given-hidden.ts:29, which can store it, because its body is not visible"
@@ -397,6 +421,14 @@
       {
         "code": "CP401",
         "file": "src/methods-given-hidden.ts",
+        "line": 31,
+        "contains": [
+          "item is used after it was moved into parameter item of reader.read at src/methods-given-hidden.ts:30, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-given-hidden.ts",
         "line": 37,
         "contains": [
           "reader is used after it was moved into parameter given of patch at src/methods-given-hidden.ts:36, which can store it, because its body is not visible"
@@ -408,6 +440,14 @@
         "line": 38,
         "contains": [
           "Contract violated: return value of throughField can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-given-hidden.ts",
+        "line": 38,
+        "contains": [
+          "item is used after it was moved into parameter item of reader.read at src/methods-given-hidden.ts:37, which can store it, because its body is not visible."
         ]
       },
       {
