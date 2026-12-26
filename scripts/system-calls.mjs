@@ -1,8 +1,10 @@
 // Runs a command under strace and reads which paths it, and the processes that it starts, accessed. Linux only.
+import { PROJECT_NAME, SUCCESS } from "./settings.mjs";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { createReadStream } from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { readdir } from "node:fs/promises";
 import { runCaptured } from "./child-process.mjs";
 
 /**
@@ -158,4 +160,22 @@ const runUnderStrace = async (command, options, output) => {
   );
 };
 
-export { addCall, readTrace, runUnderStrace };
+/**
+ * Whether strace runs a command on this computer: it can be missing, too old for the options, or not allowed to trace.
+ * @returns {Promise<boolean>} True when it does.
+ */
+const canTrace = async () => {
+  if (process.platform !== "linux") {
+    return false;
+  }
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-trace-`));
+  try {
+    const options = { directory, environment: process.env };
+    const { status } = await runUnderStrace([process.execPath, "--version"], options, directory);
+    return status === SUCCESS;
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
+};
+
+export { addCall, canTrace, readTrace, runUnderStrace };

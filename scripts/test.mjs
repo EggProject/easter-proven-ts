@@ -136,19 +136,22 @@ const comparison = await comparisonOf(values.all);
 await writeCacheKey();
 // Before the tasks start, because a task that wrote it for the first time would disturb the build of the plugin.
 await writeGoWork();
-const withoutComparison = { ...comparison, options: [] };
-const leftOut = await tasksWithoutSolver(everyTask, async (names) =>
-  runTasks(names, ONE_AT_A_TIME, withoutComparison),
-);
 /**
  * The tasks of the chosen kinds that run together with others, or alone.
  * @param {boolean} isAlone - Whether they run alone.
  * @returns {string[]} The names.
  */
-const chosenTasks = (isAlone) => {
-  const names = (tasks.get(isAlone) ?? []).flatMap((kind) => kinds.get(kind) ?? []);
-  return names.filter((name) => !leftOut.includes(name));
-};
-const together = await runTasks(chosenTasks(false), os.availableParallelism(), comparison);
-const alone = await runTasks(chosenTasks(true), ONE_AT_A_TIME, comparison);
+const chosenTasks = (isAlone) =>
+  (tasks.get(isAlone) ?? []).flatMap((kind) => kinds.get(kind) ?? []);
+const withoutComparison = { ...comparison, options: [] };
+const leftOut = await tasksWithoutSolver(
+  everyTask,
+  [...chosenTasks(false), ...chosenTasks(true)],
+  async (names) => runTasks(names, ONE_AT_A_TIME, withoutComparison),
+);
+const [several, single] = [false, true].map((isAlone) =>
+  chosenTasks(isAlone).filter((name) => !leftOut.includes(name)),
+);
+const together = await runTasks(several, os.availableParallelism(), comparison);
+const alone = await runTasks(single, ONE_AT_A_TIME, comparison);
 process.exitCode = together === SUCCESS ? alone : together;

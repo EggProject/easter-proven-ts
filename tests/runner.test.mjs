@@ -38,6 +38,7 @@ case " $* " in *" $FAKE_FAILURE "*) exit ${COMMAND_FAILED} ;; esac
 `;
 const BASE = "refs/remotes/origin/main";
 const AFFECTED = "--affected";
+const ONE = 1;
 
 /**
  * Makes the folders of ttsc from which the go.work is written.
@@ -54,15 +55,12 @@ const makeEmptyTtsc = async (directory) => {
 /**
  * Makes what is installed in the folder of the copy.
  * @param {string} directory - The folder.
- * @param {{ readonly hasSolver: boolean, readonly installed: string }} options - Whether z3 is built, and what npm says that it installed.
+ * @param {string} installed - What npm says that it installed.
  * @returns {Promise<void>} When it exists.
  */
-const makePackages = async (directory, { hasSolver, installed }) => {
+const makePackages = async (directory, installed) => {
   await makeEmptyTtsc(directory);
-  const solver = `z3-${process.platform}-${process.arch}`;
-  const packages = path.join(directory, "packages", ...(hasSolver ? [solver, "bin"] : []));
   await Promise.all([
-    mkdir(packages, { recursive: true }),
     writeFile(path.join(directory, "package-lock.json"), LOCKED),
     writeFile(path.join(directory, "node_modules", ".package-lock.json"), installed),
   ]);
@@ -71,7 +69,7 @@ const makePackages = async (directory, { hasSolver, installed }) => {
 /**
  * Runs "npm test" in a folder of its own.
  * @param {readonly string[]} given - Its arguments.
- * @param {{ readonly before?: string, readonly failure?: string, readonly hasBase?: boolean, readonly hasSolver?: boolean, readonly installed?: string, readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, whether Git has the commit to compare with, whether z3 is built, what npm says that it installed, whether there is a strace, and more variables of the environment.
+ * @param {{ readonly before?: string, readonly failure?: string, readonly hasBase?: boolean, readonly installed?: string, readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, whether Git has the commit to compare with, what npm says that it installed, whether there is a strace, and more variables of the environment.
  * @returns {Promise<Run>} The result.
  */
 const runTests = async (
@@ -80,7 +78,6 @@ const runTests = async (
     before = MANIFEST,
     failure = "none",
     hasBase = true,
-    hasSolver = true,
     hasStrace = true,
     installed = INSTALLED,
     variables = {},
@@ -90,7 +87,7 @@ const runTests = async (
     const programs = path.join(directory, "programs");
     const log = path.join(directory, "log");
     await mkdir(programs);
-    await makePackages(directory, { hasSolver, installed });
+    await makePackages(directory, installed);
     await Promise.all([
       cp(SCRIPTS_PATH, path.join(directory, "scripts"), {
         filter: (file) => !file.includes("node_modules"),
@@ -141,12 +138,14 @@ await test("without names it asks for every test that the change affects, and fo
   assert.deepEqual(
     calls.map((call) => askedBy(call)),
     [
+      // Without the network this fails, and what needs z3 is left out.
+      [SOLVER_BUILD],
       ["check:fixtures", "//#check:fixtures:folder", "//#check:scripts:one", AFFECTED],
       ["//#check:solver", AFFECTED],
     ],
   );
-  // Those of the second call use every processor by themselves.
-  const [, alone] = calls;
+  // Those of the last call use every processor by themselves.
+  const alone = calls.at(-ONE) ?? "";
   assert.ok(alone.includes("--concurrency=1 "));
 });
 
@@ -216,12 +215,12 @@ await test("the settings of the root count for every task, but not its commands,
   assert.ok(same.calls.every((call) => call.includes(AFFECTED)));
 });
 
-await test("a failed task fails the run, in either call, and the second call still runs", async () => {
+await test("a failed task fails the run, in either call, and the last call still runs", async () => {
   for (const failure of ["//#check:scripts:one", "//#check:solver"]) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each run copies the scripts
     const { calls, status } = await runTests([], { failure });
     assert.equal(status, COMMAND_FAILED, failure);
-    assert.equal(calls.length, [failure, "the other call"].length);
+    assert.equal(calls.length, ["the build of z3", failure, "the other call"].length);
   }
 });
 
@@ -253,17 +252,22 @@ await test("a result without a trace never stands for one that was traced, and c
 });
 
 await test("without z3 what needs it is left out with a notice, but in continuous integration it fails", async () => {
-  const local = await runTests([], { failure: SOLVER_BUILD, hasSolver: false });
+  const local = await runTests([], { failure: SOLVER_BUILD });
   assert.equal(local.status, SUCCESS, local.output);
   assert.match(
     local.output,
-    /^NOTICE: z3 is missing and cannot be built\. Not checked: \/\/#check:solver$/mu,
+    /^NOTICE: z3 cannot be built \(package#build:z3\)\. Not checked: \/\/#check:solver$/mu,
   );
   assert.ok(local.calls.every((call) => !call.includes(NEEDS_SOLVER)));
-  const built = await runTests([], { hasSolver: false });
+  const built = await runTests([], {});
   assert.ok(built.calls.some((call) => call.includes(NEEDS_SOLVER)));
-  const remote = await runTests([], { hasSolver: false, variables: { CI: "true" } });
+  const remote = await runTests([], { variables: { CI: "true" } });
   assert.ok(remote.calls.some((call) => call.includes(NEEDS_SOLVER)));
+  const other = await runTests(["format"], { failure: SOLVER_BUILD });
+  assert.deepEqual(
+    other.calls.map((call) => askedBy(call)),
+    [["//#check:format", AFFECTED]],
+  );
 });
 
 await test("with other npm packages than those of the lock file nothing runs", async () => {

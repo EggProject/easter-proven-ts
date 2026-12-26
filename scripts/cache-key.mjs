@@ -2,6 +2,7 @@
 import { CACHE_KEY_PATH, REPOSITORY_ROOT, SKIPPED_WITHOUT, SUCCESS } from "./settings.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { areInstalled } from "./current-packages.mjs";
+import { canTrace } from "./system-calls.mjs";
 import os from "node:os";
 import path from "node:path";
 import { pinnedGolangciLint } from "./golangci-lint.mjs";
@@ -97,16 +98,17 @@ const requireCurrentPackages = async () => {
 /**
  * Writes the file.
  * @returns {Promise<void>} When it is written.
- * @throws {Error} When the npm packages are not those of the lock file, because their result would be stored under it, and when continuous integration has no strace: its results have to be traced.
+ * @throws {Error} When the npm packages are not those of the lock file, because their result would be stored under it, and when continuous integration cannot trace: its results have to be traced.
  */
 const writeCacheKey = async () => {
   await requireCurrentPackages();
-  const hasStrace = await isInstalled("strace");
+  const isTraced = await canTrace();
   const { CI = "", GITHUB_ACTIONS = "" } = process.env;
-  if (!hasStrace && CI + GITHUB_ACTIONS !== "") {
-    throw new Error("strace is missing, and without it no task proves what it reads");
+  if (!isTraced && CI + GITHUB_ACTIONS !== "") {
+    throw new Error(
+      "strace is missing or cannot trace, and without it no task proves what it reads",
+    );
   }
-  const isTraced = process.platform === "linux" && hasStrace;
   const key = {
     architecture: process.arch,
     missing: await missingPrograms(),

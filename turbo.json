@@ -8,14 +8,21 @@
   },
   "globalDependencies": [
     ".gitattributes",
+    ".github/actions/**",
+    ".github/workflows/ci.yml",
     "turbo-cache-key.json",
+    "scripts/cache-key.mjs",
     "scripts/child-process.mjs",
+    "scripts/current-packages.mjs",
     "scripts/go-environment.mjs",
+    "scripts/missing-solver.mjs",
     "scripts/repository-files.mjs",
     "scripts/run-task.mjs",
     "scripts/settings.mjs",
+    "scripts/setup.sh",
     "scripts/statement.mjs",
     "scripts/system-calls.mjs",
+    "scripts/test.mjs",
     "scripts/trace.mjs",
     "scripts/trace-exceptions.mjs",
     "{go.mod,go.sum,default.pgo}",
@@ -445,7 +452,6 @@
         "examples/{.browserslistrc,browserslist}",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "scripts/current-packages.mjs",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"
@@ -460,7 +466,6 @@
         "examples/*/example.json",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "scripts/current-packages.mjs",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"
@@ -485,7 +490,6 @@
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "scripts/current-packages.mjs",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"
@@ -510,7 +514,6 @@
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "scripts/current-packages.mjs",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"
