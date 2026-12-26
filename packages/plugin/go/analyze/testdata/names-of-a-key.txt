@@ -185,3 +185,24 @@ export function use(): number { const order: Order = { discount: 1, price: 1 }; 
 interface Order { discount: number; price: PositiveOrZeroNumber }
 export const enum Name { First = "discount" }
 export function use(): number { const order: Order = { discount: 1, price: 1 }; order[Name.First] = -1; return order.price; }
+
+=== a symbol (correct)
+const mark: unique symbol = Symbol("mark");
+interface Order { [mark]: number; price: PositiveOrZeroNumber }
+export function use(order: Order): number { order[mark] = -1; return order.price; }
+
+=== a shared symbol (correct)
+const mark: unique symbol = Symbol.for("mark");
+interface Order { [mark]: number; price: PositiveOrZeroNumber }
+export function use(order: Order): number { order[mark] = -1; return order.price; }
+
+=== a symbol of the library (correct)
+interface Order { [Symbol.toStringTag]: number; price: PositiveOrZeroNumber }
+export function use(order: Order): number { order[Symbol.toStringTag] = -1; return order.price; }
+
+=== a text with the type of a symbol
+want: Contract violated: value assigned to
+const mark: unique symbol = Symbol("mark");
+interface Order { [mark]: number; price: PositiveOrZeroNumber }
+const other: typeof mark = "price" as unknown as typeof mark;
+export function use(order: Order): number { order[other] = -1; return order.price; }

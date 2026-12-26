@@ -75,6 +75,7 @@ func (analyzer *Analyzer) isWritableField(current *field) bool {
 // what the callee does with them.
 func (walker *ownershipWalker) call(node *shimast.Node) {
 	callee := walker.operands(node)
+	walker.checkedByPredicate(node)
 
 	switch declaration := walker.analyzer.projectCallee(node); {
 	case declaration != nil:
@@ -93,6 +94,21 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 		walker.defaultConstructor(node)
 	default:
 		walker.outsideCall(node)
+	}
+}
+
+// checkedByPredicate applies that a type predicate gives the arguments of a
+// call another type.
+func (walker *ownershipWalker) checkedByPredicate(node *shimast.Node) {
+	signature := walker.analyzer.checker.GetResolvedSignature(node)
+	if signature == nil || signature.Declaration() == nil || predicateOf(signature.Declaration()) == nil {
+		return
+	}
+
+	for _, argument := range argumentsOf(node) {
+		if argument != nil {
+			walker.retypes(walker.holdersOf(argument))
+		}
 	}
 }
 

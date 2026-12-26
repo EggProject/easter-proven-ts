@@ -568,6 +568,77 @@ func (analyzer *Analyzer) keepsConditions(held, relied *shape) bool {
 		!slices.ContainsFunc(objectsIn(held), func(target *shape) bool { return analyzer.writeBreaks(target, relied) })
 }
 
+// keepsConditionsOf is keepsConditions for two references that reach a value of
+// type value. What it can be decides more than the two types do: a value with a
+// price and a name can stand where only the price is asked for and where only
+// the name is, and an item cannot stand where a cart is, although a cart whose
+// fields can all be absent asks for nothing that an item lacks.
+func (analyzer *Analyzer) keepsConditionsOf(value, held, relied *shape) bool {
+	if value == nil || held == nil || relied == nil {
+		return analyzer.keepsConditions(held, relied)
+	}
+
+	value, _ = optionalInner(value)
+
+	return !slices.ContainsFunc(objectsIn(held), func(target *shape) bool {
+		return slices.ContainsFunc(objectsIn(relied), func(source *shape) bool {
+			return analyzer.breaksAs(value, target, source)
+		})
+	})
+}
+
+// breaksAs reports whether a write to an object of type target can break a
+// condition of one of type source when a value can be, or have in it, both.
+func (analyzer *Analyzer) breaksAs(value, target, source *shape) bool {
+	if !isPlainObject(target) || !isPlainObject(source) {
+		return analyzer.hasConditions(source) && analyzer.writeBreaks(target, source)
+	}
+
+	if fits(value, target) && fits(value, source) {
+		return !analyzer.preservesShown(target, source)
+	}
+
+	return !areUnrelated(target, source) && analyzer.weakerName(target, source)
+}
+
+// fits reports whether a value of a type can stand where an object with some
+// fields is asked for. A type that is no object, no list and no collection does
+// not show it.
+func fits(value, asked *shape) bool {
+	switch value.kind {
+	case shapeObject:
+		return value.indexed != nil || hasRequiredFields(value, asked)
+	case shapeArray, shapeTuple, shapeMap, shapeSet, shapeFunction:
+		return false
+	default:
+		return true
+	}
+}
+
+// isPlainObject reports whether a type shows the fields of an object, and
+// nothing more under other keys.
+func isPlainObject(declared *shape) bool {
+	return declared.kind == shapeObject && declared.indexed == nil
+}
+
+// areUnrelated reports whether the compiler refuses an object of one type where
+// the other one is asked for, although no required field is missing: every field
+// of the other one can be absent, and the two have no field in common.
+func areUnrelated(first, second *shape) bool {
+	return (isWeakType(first) || isWeakType(second)) && !slices.ContainsFunc(first.fields, func(current *field) bool {
+		_, found := second.field(current.name)
+
+		return found
+	})
+}
+
+// isWeakType reports whether an object type has fields, and all of them can be
+// absent.
+func isWeakType(declared *shape) bool {
+	return len(declared.fields) > settings.EmptyLength &&
+		all(declared.fields, func(current *field) bool { return current.optional })
+}
+
 // writeBreaks reports whether a write to an object of type target can break a
 // condition of an object that a value of type relied holds. A function writes
 // what it captures, which has holders of its own, and an object of a class

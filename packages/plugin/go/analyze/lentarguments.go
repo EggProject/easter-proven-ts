@@ -93,7 +93,7 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 	}
 
 	if lent.effect.asserted {
-		walker.assertedHolders(lent.holders)
+		walker.retypes(lent.holders)
 	}
 
 	if lent.effect.changed && len(lent.holders) > settings.EmptyLength {
@@ -143,10 +143,12 @@ func (lent *lentArgument) placed() *shape {
 	return lent.declared
 }
 
-// assertedHolders records in a summary that a type assertion gives the value
-// of these holders another type.
-func (walker *ownershipWalker) assertedHolders(holders []*holder) {
+// retypes records that the value of these holders gets another type than the
+// declared one: by an assertion, instanceof, in, or a type predicate.
+func (walker *ownershipWalker) retypes(holders []*holder) {
 	for _, current := range holders {
+		current.ofBinding().retyped = true
+
 		if effect := walker.effectOn(current); effect != nil {
 			effect.asserted = true
 		}
@@ -178,7 +180,7 @@ func (walker *ownershipWalker) givenAway(lent *lentArgument) []*holder {
 	for _, current := range lent.holders {
 		conditional := current.declared == nil || walker.analyzer.hasConditions(current.declared)
 		if current.mutable && (!lent.readonly || lent.effect.loosened && conditional ||
-			!walker.analyzer.keepsConditions(current.declared, lent.declared)) {
+			!walker.analyzer.keepsConditionsOf(current.declared, current.declared, lent.declared)) {
 			given = append(given, current)
 		}
 	}
@@ -365,7 +367,7 @@ func (walker *ownershipWalker) passedPair(first, second *lentArgument) string {
 func (walker *ownershipWalker) livesTwice(first, second *lentArgument) bool {
 	return !first.callback && !second.callback && slices.ContainsFunc(first.holders, func(current *holder) bool {
 		return current.mutable && slices.Contains(second.holders, current) &&
-			!walker.analyzer.canShare(first.placed(), second.placed(), current.declared)
+			!walker.analyzer.canShare(first.placed(), second.placed(), current.shownType())
 	})
 }
 

@@ -43,9 +43,9 @@ func (search *keySearch) isNamed(value *shimast.Node) bool {
 	case shimast.KindConditionalExpression, shimast.KindBinaryExpression:
 		return search.isNamedResult(value)
 	case shimast.KindCallExpression:
-		return search.analyzer.checksName(value)
+		return search.analyzer.givesName(value)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return search.analyzer.isMemberOfEnum(value) || search.holdsNames(value.Expression())
+		return search.isNamedMember(value)
 	default:
 		return isTextLiteral(value)
 	}
@@ -72,6 +72,18 @@ func (search *keySearch) isNamedResult(value *shimast.Node) bool {
 	}
 }
 
+// isNamedMember reports whether an access reads a member that always is named:
+// of an enum, of the library, or of a constant with named values.
+func (search *keySearch) isNamedMember(access *shimast.Node) bool {
+	return search.analyzer.isMemberOfEnum(access) || search.analyzer.isNamespace(access) ||
+		search.holdsNames(access.Expression())
+}
+
+// givesName reports whether the result of a call always is named.
+func (analyzer *Analyzer) givesName(call *shimast.Node) bool {
+	return analyzer.checksName(call) || analyzer.makesSymbol(call)
+}
+
 // checksName reports whether a call runs a function that checks its own result
 // at run time: one that the called name always stands for.
 func (analyzer *Analyzer) checksName(call *shimast.Node) bool {
@@ -84,6 +96,15 @@ func (analyzer *Analyzer) checksName(call *shimast.Node) bool {
 
 	return function != nil && function.Body() != nil && analyzer.isProjectFile(sourceFileOf(function)) &&
 		analyzer.isCheckedName(function.Type())
+}
+
+// makesSymbol reports whether a call makes a symbol, which is the name of no
+// field with a text as its name.
+func (analyzer *Analyzer) makesSymbol(call *shimast.Node) bool {
+	callee := skipOuter(call.Expression())
+
+	return analyzer.checker.GetTypeAtLocation(call).Flags()&shimchecker.TypeFlagsESSymbolLike != noFlags &&
+		analyzer.namesLibrary(callee) && (!isMemberAccess(callee) || !analyzer.replacesMethod(callee))
 }
 
 // isCheckedName reports whether the check at run time compares a value with the

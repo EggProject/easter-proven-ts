@@ -367,8 +367,8 @@ func (walker *ownershipWalker) breaksRepeated(first, second heldPart, declared *
 	}
 
 	analyzer := walker.analyzer
-	if analyzer.canShare(
-		analyzer.typeUnder(declared, first.path), analyzer.typeUnder(declared, second.path), first.holder.declared) {
+	if walker.canStandAt(analyzer.typeUnder(declared, first.path), analyzer.typeUnder(declared, second.path),
+		first.holder, first.at, second.at) {
 		return false
 	}
 

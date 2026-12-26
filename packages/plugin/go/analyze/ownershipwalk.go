@@ -338,8 +338,8 @@ func (walker *ownershipWalker) awaits(node *shimast.Node) {
 
 // expression walks an expression in evaluation order.
 func (walker *ownershipWalker) expression(node *shimast.Node) {
-	if walker.summary != nil && assertedType(node) != nil {
-		walker.assertedHolders(walker.holdersOf(node.Expression()))
+	if assertedType(node) != nil {
+		walker.retypes(walker.holdersOf(node.Expression()))
 	}
 
 	if _, visited := walker.visited[node]; !visited {
@@ -448,8 +448,14 @@ func (walker *ownershipWalker) binary(node *shimast.Node) {
 		walker.expression(expression.Left)
 		walker.expression(expression.Right)
 
-		if isAssignmentOperator(operator) {
+		switch {
+		case isAssignmentOperator(operator):
 			walker.changedMember(expression.Left)
+		case operator == shimast.KindInstanceOfKeyword:
+			walker.retypes(walker.holdersOf(expression.Left))
+		case operator == shimast.KindInKeyword:
+			walker.retypes(walker.holdersOf(expression.Right))
+		default:
 		}
 	}
 }
@@ -827,7 +833,7 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 	}
 
 	if slices.ContainsFunc(containers, func(current *holder) bool { return current.kind != holderLocal }) {
-		walker.keptInside(containers, added, placedValue{declared: declared, at: value, into: place})
+		walker.keptInside(containers, added, placedValue{declared: declared, at: value, from: value, into: place})
 	}
 
 	if walker.summary == nil {
