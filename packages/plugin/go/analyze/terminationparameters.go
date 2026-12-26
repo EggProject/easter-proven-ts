@@ -4,18 +4,130 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // areTwoLists reports whether two parameters of a function never hold the same
-// list. The ownership rules refuse a call that gives one list to both when the
-// function can change one of them (CP403), and they see every call of a function
-// that runs only where the program calls it by its name.
+// list: every call in the program shows it by itself (showsTwoLists). A program that
+// calls an exported function from outside sees a function of a package, whose end
+// its own check has to prove.
 func (analyzer *Analyzer) areTwoLists(first, second *shimast.Symbol) bool {
 	function := functionOfParameter(first)
 
-	return analyzer.ownership && function != nil && first != second && function == functionOfParameter(second) &&
-		!analyzer.isAssignedIn(first, function) && !analyzer.isAssignedIn(second, function) &&
-		!mentionsArguments(function) && analyzer.runsOnlyByName(function)
+	return function != nil && first != second && function == functionOfParameter(second) &&
+		!analyzer.isAssignedIn(second, function) && analyzer.everyCall(first, func(call *shimast.Node) bool {
+		return analyzer.showsTwoLists(argumentFor(call, first), argumentFor(call, second))
+	})
+}
+
+// getsOwnLists reports whether every call gives a parameter a list that the call
+// makes, or that only one variable of the caller holds.
+func (analyzer *Analyzer) getsOwnLists(parameter *shimast.Symbol) bool {
+	return functionOfParameter(parameter) != nil && analyzer.everyCall(parameter, func(call *shimast.Node) bool {
+		argument := argumentFor(call, parameter)
+
+		return argument != nil && (analyzer.makesValue(argument) || analyzer.namesOnlyHolder(argument))
+	})
+}
+
+// everyCall reports whether a condition holds for every call of the function of a
+// parameter, and whether the parameter keeps the value that the call gives.
+func (analyzer *Analyzer) everyCall(parameter *shimast.Symbol, shows func(call *shimast.Node) bool) bool {
+	function := functionOfParameter(parameter)
+
+	return !analyzer.isAssignedIn(parameter, function) && !mentionsArguments(function) &&
+		analyzer.runsOnlyByName(function, shows)
+}
+
+// argumentFor is what a call gives a parameter, or nil when it gives nothing.
+func argumentFor(call *shimast.Node, parameter *shimast.Symbol) *shimast.Node {
+	declaration := parameter.ValueDeclaration()
+
+	position := slices.Index(argumentParameters(declaration.Parent), declaration)
+	if position < settings.FirstArgument || position >= len(call.Arguments()) {
+		return nil
+	}
+
+	return call.Arguments()[position]
+}
+
+// showsTwoLists reports whether two arguments of a call are different lists: the
+// call makes one of them, or only one variable holds one, and the other argument
+// does not name this variable.
+func (analyzer *Analyzer) showsTwoLists(first, second *shimast.Node) bool {
+	return first != nil && second != nil &&
+		(analyzer.makesValue(first) || analyzer.makesValue(second) ||
+			analyzer.namesOnlyHolder(first) && !analyzer.names(second, first) ||
+			analyzer.namesOnlyHolder(second) && !analyzer.names(first, second))
+}
+
+// names reports whether an expression names the variable of another one.
+func (analyzer *Analyzer) names(expression, variable *shimast.Node) bool {
+	symbol := analyzer.variableOf(variable)
+	isVariable := func(part *shimast.Node) bool { return analyzer.variableOf(part) == symbol }
+
+	return isVariable(expression) || contains(expression, isVariable)
+}
+
+// namesOnlyHolder reports whether an argument is a variable that is the only holder of
+// the new list of its declaration: every use of it reads the list, calls a method of
+// the library on it, returns it, or lends it to a function that does no more. While
+// the list is lent, a parameter names it too, so the call has to stand where the
+// variable is declared and not in a function that can run meanwhile.
+func (analyzer *Analyzer) namesOnlyHolder(argument *shimast.Node) bool {
+	symbol := analyzer.variableOf(argument)
+	if symbol == nil || outerAssertion(argument) != nil || !analyzer.isNewValue(symbol) ||
+		isExportedVariable(symbol.ValueDeclaration()) || !analyzer.runsWith(argument, symbol.ValueDeclaration()) {
+		return false
+	}
+
+	lent := map[*shimast.Node]bool{}
+
+	return !slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
+		return !analyzer.keepsHolder(use, symbol.ValueDeclaration()) && !analyzer.lendsList(use, lent)
+	})
+}
+
+// lendsList reports whether a use of a list is an argument of a function of the
+// program whose parameter gives the list to nothing else, also not to its caller.
+func (analyzer *Analyzer) lendsList(use *shimast.Node, lent map[*shimast.Node]bool) bool {
+	use = withOuter(use)
+
+	call := use.Parent
+	if call.Kind != shimast.KindCallExpression || hidesArguments(call) || outerAssertion(use) != nil {
+		return false
+	}
+
+	function := analyzer.calledFunction(call, skipOuter(call.Expression()))
+	position := slices.Index(call.Arguments(), use)
+
+	if function == nil || position < settings.FirstArgument || !isPlainFunction(function) || mentionsArguments(function) ||
+		position >= len(argumentParameters(function)) {
+		return false
+	}
+
+	parameter := argumentParameters(function)[position]
+	if lent[parameter] {
+		return true
+	}
+
+	lent[parameter] = true
+
+	return parameter.Symbol() != nil && parameter.Name().Kind == shimast.KindIdentifier &&
+		parameter.AsParameterDeclaration().DotDotDotToken == nil &&
+		!slices.ContainsFunc(analyzer.usesOf(parameter.Symbol()), func(inner *shimast.Node) bool {
+			return withOuter(inner).Parent.Kind == shimast.KindReturnStatement ||
+				!analyzer.keepsHolder(inner, parameter) && !analyzer.lendsList(inner, lent)
+		})
+}
+
+// hidesArguments reports whether a spread hides which values the parameters of a call
+// get.
+func hidesArguments(call *shimast.Node) bool {
+	return slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
+		return argument.Kind == shimast.KindSpreadElement
+	})
 }
 
 // functionOfParameter is the function that gets the value of a variable from its
@@ -30,10 +142,11 @@ func functionOfParameter(symbol *shimast.Symbol) *shimast.Node {
 	return declaration.Parent
 }
 
-// runsOnlyByName reports whether the project calls a function only directly by its
-// name. Another way to run it, such as call, apply, a callback or an interface with
-// the same member, hides the arguments from the rules for a call.
-func (analyzer *Analyzer) runsOnlyByName(function *shimast.Node) bool {
+// runsOnlyByName reports whether the program calls a function only directly by its
+// name, and whether a condition holds for each of these calls. Another way to run
+// it, such as call, apply, a callback or an interface with the same member, hides
+// the arguments.
+func (analyzer *Analyzer) runsOnlyByName(function *shimast.Node, shows func(call *shimast.Node) bool) bool {
 	declaration := declarationOfFunction(function)
 	if declaration == nil {
 		return false
@@ -42,9 +155,24 @@ func (analyzer *Analyzer) runsOnlyByName(function *shimast.Node) bool {
 	name := declaration.Name()
 
 	return analyzer.everyNode(func(node *shimast.Node) bool {
-		return !analyzer.givesModule(node) && (node == name || !isNamed(node, nameText(name)) || isCalledName(node) ||
+		return !analyzer.givesModule(node) && (node == name || !isNamed(node, nameText(name)) ||
+			isCalledName(node, shows) || declaration.Kind == shimast.KindMethodDeclaration && declaresName(node) ||
 			declaration.Kind != shimast.KindMethodDeclaration && !analyzer.canStandFor(node, declaration))
 	})
+}
+
+// declaresName reports whether a name is that of another declaration, which takes
+// no value from the method of the same name. An interface or a class can stand for
+// the class of the method, so the calls of every method with this name count.
+func declaresName(name *shimast.Node) bool {
+	switch parent := name.Parent; parent.Kind {
+	case shimast.KindMethodDeclaration, shimast.KindMethodSignature, shimast.KindPropertyDeclaration,
+		shimast.KindPropertySignature, shimast.KindFunctionDeclaration, shimast.KindVariableDeclaration,
+		shimast.KindParameter, shimast.KindGetAccessor, shimast.KindSetAccessor:
+		return parent.Name() == name
+	default:
+		return false
+	}
 }
 
 // canStandFor reports whether a name stands for a declaration, or for something that is
@@ -169,9 +297,10 @@ func isNamed(node *shimast.Node, name string) bool {
 	}
 }
 
-// isCalledName reports whether a name is that of the function that a call runs, or
-// takes the function under the same name into another module.
-func isCalledName(name *shimast.Node) bool {
+// isCalledName reports whether a name is that of the function that a call runs whose
+// arguments are visible and pass a condition, or whether it takes the function under
+// the same name into another module.
+func isCalledName(name *shimast.Node, shows func(call *shimast.Node) bool) bool {
 	switch parent := name.Parent; parent.Kind {
 	case shimast.KindImportSpecifier, shimast.KindExportSpecifier:
 		return parent.PropertyName() == nil
@@ -183,8 +312,9 @@ func isCalledName(name *shimast.Node) bool {
 	}
 
 	callee := withOuter(name)
+	call := callee.Parent
 
-	return callee.Parent.Kind == shimast.KindCallExpression && callee.Parent.Expression() == callee
+	return call.Kind == shimast.KindCallExpression && call.Expression() == callee && !hidesArguments(call) && shows(call)
 }
 
 // givesModule reports whether a node makes an object of all exports of a module of
