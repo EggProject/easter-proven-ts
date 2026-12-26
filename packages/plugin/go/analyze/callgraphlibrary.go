@@ -63,7 +63,12 @@ func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
 	}
 
 	flow.gather(call.receiver, contents, behaviour)
-	flow.each(call.receiver, func(held *entity) { flow.put(contents, held) })
+	flow.each(call.receiver, func(held *entity) {
+		// Object.keys and Array.from give nothing that is Object or Array.
+		if held.kind != libraryEntity || !shimast.IsFunctionLike(held.node) {
+			flow.put(contents, held)
+		}
+	})
 
 	for _, argument := range call.arguments {
 		flow.gatherArgument(call, behaviour, argument, contents)

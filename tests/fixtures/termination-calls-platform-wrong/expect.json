@@ -18,7 +18,7 @@
         "code": "CP200",
         "file": "src/emitted.ts",
         "line": 5,
-        "contains": ["End not proven for emitter.on(\"go\", (): void => { in send."]
+        "contains": ["End not proven for emitter.on(...) in send."]
       },
       {
         "code": "CP200",
@@ -31,6 +31,14 @@
         "file": "src/emitted.ts",
         "line": 8,
         "contains": ["End not proven for emitter.emit(\"go\") in send."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inspected.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function)."
+        ]
       },
       {
         "code": "CP200",

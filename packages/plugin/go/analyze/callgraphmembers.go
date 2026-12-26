@@ -127,14 +127,30 @@ func (flow *valueFlow) readWhole(held *entity, use *memberUse) {
 		if !use.platform && (held.kind == outsideEntity || !flow.graph.analyzer.isPrimitive(use.site)) {
 			flow.put(use.into, held)
 		}
-	case unknownEntity, libraryEntity:
+	case unknownEntity:
 		flow.put(use.into, held)
+	case libraryEntity:
+		flow.readLibrary(held, use)
 	case functionEntity, classEntity, objectEntity, resolverEntity:
 	default:
 	}
 
 	if held.mixed && (held.named || !use.hidden) {
 		flow.move(flow.member(held, elementsMember), use.into)
+	}
+}
+
+// readLibrary reads a member of a value of the library. A member that the library
+// declares comes from its declaration, and what the language itself reads, such as
+// toString, is no code of the project. A computed name can be every member:
+// Array[name] is not the function Array.
+func (flow *valueFlow) readLibrary(held *entity, use *memberUse) {
+	switch {
+	case !shimast.IsFunctionLike(held.node):
+		flow.put(use.into, held)
+	case !use.platform && !use.hidden:
+		flow.put(use.into, flow.unknown)
+	default:
 	}
 }
 
