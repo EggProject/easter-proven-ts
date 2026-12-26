@@ -91,7 +91,7 @@ func (analyzer *Analyzer) checkLibraryScript(file *shimast.SourceFile, specifier
 	analyzer.report(file, specifier, diagnostic.Configuration, fmt.Sprintf(
 		"the import of %q can load %s, which does not belong to the library of this plugin, so runForever could do "+
 			"anything; install %s from the release of the plugin without a change, and remove the copy, the \"paths\" "+
-			"entry, or the entry of \"imports\" or \"exports\" that replaces it",
+			"entry, or the entry of \"imports\", \"exports\" or \"browser\" that replaces it",
 		specifier.Text(), other, settings.LibraryPackage,
 	))
 }
@@ -107,10 +107,12 @@ func (analyzer *Analyzer) otherScript(importing *shimast.SourceFile, found found
 		}
 	}
 
-	for _, declarations := range []string{string(found.path), realPath(files.program, string(found.name))} {
-		if other := analyzer.otherScriptBeside(declarations); other != "" {
-			return other
-		}
+	beside := cmp.Or(
+		analyzer.otherScriptBeside(string(found.path)),
+		analyzer.otherScriptBeside(realPath(files.program, string(found.name))),
+	)
+	if beside != "" {
+		return beside
 	}
 
 	// A bundler that follows "paths" can pass over the target that TypeScript takes.
@@ -177,7 +179,7 @@ func (analyzer *Analyzer) otherManifest(folder string) string {
 // (https://github.com/defunctzombie/package-browser-field-spec), and some look
 // further than the nearest package.json.
 func (analyzer *Analyzer) replacedForBrowsers(module *importedModule) string {
-	for folder, below := module.folder, ""; folder != below; folder, below = path.Dir(folder), folder {
+	for _, folder := range foldersAbove(module.folder) {
 		replaced, isMap := analyzer.projectFiles.manifests.fields(folder)["browser"].(map[string]any)
 
 		if isMap && slices.ContainsFunc(slices.Collect(maps.Keys(replaced)), func(name string) bool {
@@ -188,6 +190,19 @@ func (analyzer *Analyzer) replacedForBrowsers(module *importedModule) string {
 	}
 
 	return ""
+}
+
+// foldersAbove returns a folder and each one above it up to the root, which is C:/ on
+// Windows. There path.Dir goes on to a dot, and the file system refuses a path that
+// begins nowhere.
+func foldersAbove(folder string) []string {
+	var folders []string
+
+	for below := ""; folder != below; folder, below = shimtspath.GetDirectoryPath(folder), folder {
+		folders = append(folders, folder)
+	}
+
+	return folders
 }
 
 // isSameScript reports whether two names mean the same package or the same path. A
@@ -304,36 +319,19 @@ func (analyzer *Analyzer) checkExportedAgain(file *shimast.SourceFile, specifier
 func importedNames(statement *shimast.Node) []*shimast.Node {
 	var names []*shimast.Node
 
-	switch statement.Kind {
-	case shimast.KindImportDeclaration:
-		clause := statement.ImportClause()
-		if clause == nil {
-			return nil
+	statement.ForEachChild(func(child *shimast.Node) bool {
+		switch child.Kind {
+		case shimast.KindImportClause, shimast.KindNamedImports, shimast.KindNamedExports:
+			names = append(names, importedNames(child)...)
+		case shimast.KindImportSpecifier, shimast.KindExportSpecifier:
+			names = append(names, child.Name())
+		case shimast.KindIdentifier:
+			names = append(names, child)
+		default:
 		}
 
-		if clause.Name() != nil {
-			names = append(names, clause.Name())
-		}
-
-		if bindings := clause.AsImportClause().NamedBindings; bindings != nil && bindings.Kind == shimast.KindNamedImports {
-			names = append(names, namesOf(bindings.Elements())...)
-		}
-	case shimast.KindExportDeclaration:
-		if clause := statement.AsExportDeclaration().ExportClause; clause != nil && clause.Kind == shimast.KindNamedExports {
-			names = namesOf(clause.Elements())
-		}
-	default:
-	}
-
-	return names
-}
-
-// namesOf returns the name of each specifier in braces.
-func namesOf(specifiers []*shimast.Node) []*shimast.Node {
-	names := make([]*shimast.Node, settings.EmptyLength, len(specifiers))
-	for _, specifier := range specifiers {
-		names = append(names, specifier.Name())
-	}
+		return false
+	})
 
 	return names
 }
