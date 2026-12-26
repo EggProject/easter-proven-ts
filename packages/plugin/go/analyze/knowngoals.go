@@ -8,6 +8,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
+// singleGoal is the number of goals of a function with one obligation.
+const singleGoal = 1
+
 // knownGoals are the texts of the goals of a prover that need no question of
 // their own: true, every hypothesis, and the goals without a constant that one
 // common question proves. The rows of a table of literals have only such goals.
@@ -36,7 +39,7 @@ func (prover *prover) closedGoals(known map[string]bool) []smt.Term {
 		}
 	}
 
-	if len(closed) == singleArgument {
+	if len(closed) == singleGoal {
 		return nil
 	}
 

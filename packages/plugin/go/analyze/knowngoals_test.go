@@ -33,14 +33,22 @@ func recordedAnalysis(test *testing.T, source string) recording {
 		test.Fatal(readError)
 	}
 
-	return recording{messages: messages, queries: strings.Split(string(recorded), scriptStart)[singleRow:]}
+	// The text before the first script is no query.
+	_, scripts, isAsked := strings.Cut(string(recorded), scriptStart)
+	if !isAsked {
+		return recording{messages: messages, queries: nil}
+	}
+
+	return recording{messages: messages, queries: strings.Split(scripts, scriptStart)}
 }
 
 // The numbers of rows, functions or calls the tests of this file repeat.
 const (
 	singleRow = 1
-	fewRows   = 4
-	manyRows  = 40
+	// commonQuery is the number of queries for all rows of a table.
+	commonQuery = 1
+	fewRows     = 4
+	manyRows    = 40
 )
 
 // expectQueries fails the test unless an analysis asked z3 a number of times.
@@ -72,7 +80,7 @@ func TestATableOfLiteralsIsOneQuery(test *testing.T) {
 
 		recorded := recordedAnalysis(test, rateTable(rows...))
 		expectMessages(test, recorded.messages)
-		expectQueries(test, recorded.queries, singleRow)
+		expectQueries(test, recorded.queries, commonQuery)
 	}
 }
 
@@ -224,7 +232,7 @@ export function sum(values: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumb
 func TestUnrolledFactsStayInTheirLoop(test *testing.T) {
 	test.Parallel()
 
-	const calls, iterations = 10, 2
+	const calls, iterations, lastQuery = 10, 2, 1
 
 	recorded := recordedAnalysis(test, `
 function half(value: PositiveOrZeroNumber): PositiveOrZeroNumber { return value / 2; }
@@ -235,7 +243,7 @@ export function behind(values: readonly PositiveOrZeroNumber[], seed: PositiveOr
 `)
 	expectMessages(test, recorded.messages)
 
-	if facts := strings.Count(recorded.queries[len(recorded.queries)-singleRow], "(assert "); facts > calls*iterations {
+	if facts := strings.Count(recorded.queries[len(recorded.queries)-lastQuery], "(assert "); facts > calls*iterations {
 		test.Errorf("the question behind the loop has %d facts", facts)
 	}
 }
