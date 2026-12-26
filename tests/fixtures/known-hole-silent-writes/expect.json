@@ -216,21 +216,6 @@
       "module": "split-name-constant-key.js",
       "expression": "(() => { try { return module.returnedWithItsCondition({ \"\\u{1F600}\": 1 }); } catch (error) { return error.name; } })()",
       "returns": "ContractViolation"
-    },
-    {
-      "module": "asserted-key.js",
-      "expression": "((item) => { module.assignedLater(item); return item.price; })({ note: 1, price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "asserted-key.js",
-      "expression": "((item) => { module.readFromAField(item); return item.price; })({ note: 1, price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "asserted-key.js",
-      "expression": "((item) => { module.readInALoop(item); return item.price; })({ note: 1, price: 1 })",
-      "returns": -1
     }
   ]
 }

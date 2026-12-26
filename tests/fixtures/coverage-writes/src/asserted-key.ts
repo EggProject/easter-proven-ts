@@ -18,3 +18,22 @@ export function readInALoop(item: Note): void {
     item[key] = -1;
   }
 }
+
+export function givenAsAnArgument(item: Note, key: "note"): void {
+  item[key] = -1;
+}
+
+const names = ["note"] as const;
+const fields = { first: "note" } as const;
+
+export function writtenUnderItsNames(item: Note, given: string): void {
+  let key: "note" = "note";
+  key = fields.first;
+  item[key] = -1;
+  for (const name of names) {
+    item[name] = -2;
+  }
+  if (given === "note") {
+    item[given] = -3;
+  }
+}

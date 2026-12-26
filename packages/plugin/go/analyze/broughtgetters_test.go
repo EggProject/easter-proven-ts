@@ -224,3 +224,51 @@ export function kept(product: { price: number }): PositiveOrZeroNumber {
 		}
 	}
 }
+
+// TestGetterUnderAnIndexSignature verifies that a package can put a getter under every name
+// that an index signature shows, and into the objects under these names.
+func TestGetterUnderAnIndexSignature(test *testing.T) {
+	test.Parallel()
+
+	const (
+		entry   = "Entry"
+		numbers = "Record<string, number>"
+		value   = "return given.value;"
+	)
+
+	for name, program := range map[string]struct{ result, parameter, read string }{
+		"a value under a text":   {result: "{ readonly [name: string]: Entry }", parameter: entry, read: value},
+		"a value under a number": {result: "{ readonly [position: number]: Entry }", parameter: entry, read: value},
+		"a value in a Record":    {result: "Readonly<Record<string, Entry>>", parameter: entry, read: value},
+		"a value in two of them": {result: "Record<string, { [name: string]: Entry }>", parameter: entry, read: value},
+		"the signature":          {result: numbers, parameter: numbers, read: "return given.first ?? 1;"},
+		"a name in brackets":     {result: numbers, parameter: numbers, read: `return given["first"] ?? 1;`},
+		"a spread":               {result: numbers, parameter: numbers, read: "const copy = { ...given }; return 1;"},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			messages := strings.Join(projectMessages(test, []moduleFile{
+				{name: outsideModule, text: `
+export interface Entry { readonly value: number }
+export declare function computed(compute: () => number): ` + program.result},
+				{name: mainModule, text: libraryImport + `
+import { computed, type Entry } from "./outside";
+interface Item { price: number }
+const shared: Item = { price: 5 };
+export const made = computed((): number => { shared.price = 0; return 1; });
+export function known(entry: Entry): Entry { return entry; }
+function run(given: ` + program.parameter + "): number { " + program.read + ` }
+export function wrong(product: Item, given: ` + program.parameter + `): PositiveOrZeroNumber {
+	if (product.price !== 5) { return 0; }
+	const read: number = run(given);
+	return read === 0 ? 0 : product.price - 5;
+}
+`},
+			}), lineEnd)
+			if !strings.Contains(messages, "return value of wrong") {
+				test.Errorf("the getter is not seen: %s", messages)
+			}
+		})
+	}
+}

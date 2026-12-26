@@ -213,9 +213,9 @@ func (analyzer *Analyzer) unionParts(current *shimchecker.Type) []*shimchecker.T
 }
 
 // namesOfKey are the names a key in brackets can stand for, or false when its
-// type does not list them, or an assertion gave it that type.
+// type does not list them, or is no proof of them (namedkeys.go).
 func (analyzer *Analyzer) namesOfKey(key *shimast.Node) ([]string, bool) {
-	if analyzer.isAssertedKey(key, map[*shimast.Symbol]bool{}) {
+	if !analyzer.isNamedKey(key) {
 		return nil, false
 	}
 
@@ -233,29 +233,4 @@ func (analyzer *Analyzer) namesOfKey(key *shimast.Node) ([]string, bool) {
 	}
 
 	return names, true
-}
-
-// isAssertedKey reports whether a key has its type from an assertion or from a
-// value of type any, at the write or where the variable it names starts.
-func (analyzer *Analyzer) isAssertedKey(key *shimast.Node, seen map[*shimast.Symbol]bool) bool {
-	if outerAssertion(key) != nil ||
-		analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsAny != noFlags {
-		return true
-	}
-
-	key = skipOuter(key)
-	if key.Kind != shimast.KindIdentifier {
-		return false
-	}
-
-	symbol := analyzer.valueSymbol(key)
-	if symbol == nil || seen[symbol] || symbol.ValueDeclaration() == nil ||
-		symbol.ValueDeclaration().Kind != shimast.KindVariableDeclaration ||
-		symbol.ValueDeclaration().Initializer() == nil {
-		return false
-	}
-
-	seen[symbol] = true
-
-	return analyzer.isAssertedKey(symbol.ValueDeclaration().Initializer(), seen)
 }

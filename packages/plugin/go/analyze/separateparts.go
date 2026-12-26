@@ -190,9 +190,7 @@ func (analyzer *Analyzer) functionsOfMember(callee *shimast.Node) []*shimast.Nod
 		return nil
 	}
 
-	index := analyzer.memberIndex()
-	members := slices.Concat(index.functions[memberKey{name: name, kind: calledMember}],
-		index.functions[memberKey{name: anyName, kind: calledMember}])
+	members := analyzer.memberIndex().under(memberKey{name: name, kind: calledMember})
 
 	functions := make([]*shimast.Node, settings.EmptyLength, len(members))
 	for _, member := range members {

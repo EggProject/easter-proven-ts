@@ -75,7 +75,8 @@ func collections() []string { return []string{mapTypeName, setTypeName, weakMapT
 func readingOwners() []string {
 	return []string{
 		"Array", arrayConstructor, "AsyncGenerator", "AsyncIterator", "BigInt", "BigIntConstructor", "Boolean",
-		"Console", "Date", dateConstructor, "Error", "ErrorConstructor", "Generator", "Iterator", "IteratorObject",
+		consoleTypeName, "Date", dateConstructor, "Error", "ErrorConstructor", "Generator", "Iterator",
+		"IteratorObject",
 		jsonObject, mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
 		objectTypeName, objectConstructor, promiseTypeName, promiseConstructor, promiseLikeName, reflectNamespace,
 		regularExpressionName, setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", "Symbol",
@@ -273,7 +274,7 @@ func (analyzer *Analyzer) runForArgument(
 
 	switch {
 	case function.owner == jsonObject:
-		return slices.Concat(analyzer.memberIndex().functions[memberKey{name: toTextMethod, kind: calledMember}],
+		return slices.Concat(analyzer.memberIndex().under(memberKey{name: toTextMethod, kind: calledMember}),
 			analyzer.copiedAccessors(current))
 	case iterates(node, function):
 		return append(analyzer.constructorConversions(argument, node, function),
@@ -597,5 +598,5 @@ func (analyzer *Analyzer) settlesTogether(call *shimast.Node) bool {
 
 	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(call).Declaration())
 
-	return function.owner == "PromiseConstructor" && (function.name == "all" || function.name == "allSettled")
+	return function.owner == promiseConstructor && (function.name == "all" || function.name == "allSettled")
 }

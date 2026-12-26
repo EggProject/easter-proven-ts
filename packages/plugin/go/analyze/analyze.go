@@ -128,6 +128,8 @@ type Analyzer struct {
 	constants *constantUses
 	// reportedPlaces remembers for a function what placesReported found.
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
+	// identifiers are the identifiers of each file by their text.
+	identifiers map[*shimast.SourceFile]map[string][]*shimast.Node
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
@@ -176,6 +178,7 @@ func New(
 		escapingFunctions: map[*shimast.Node]map[*shimast.Symbol]bool{},
 		trusted:           map[*shimast.Symbol]bool{},
 		constants:         nil,
+		identifiers:       map[*shimast.SourceFile]map[string][]*shimast.Node{},
 		unchanged:         map[*shimast.Symbol]bool{},
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:         true,

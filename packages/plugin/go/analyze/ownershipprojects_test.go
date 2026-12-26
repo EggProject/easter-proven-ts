@@ -122,3 +122,29 @@ func reversedLines(lines []string) []string {
 
 	return reversed
 }
+
+// TestSpreadListOfAScript verifies that the length of a constant is not known where another
+// file can change it: a file that is no module shares its constants.
+func TestSpreadListOfAScript(test *testing.T) {
+	test.Parallel()
+
+	messages := strings.Join(projectMessages(test, []moduleFile{
+		{name: "changes.ts", text: "(values as unknown as number[]).push(3);\n"},
+		{name: mainModule, text: `
+type Condition = import("@easter-proven-ts/types").PositiveOrZeroNumber;
+interface Thing { price: number }
+const values: [number, number] = [1, 2];
+let kept: Thing | undefined;
+function store(first: number, second: number, third: Thing | number, fourth?: Thing): void { kept = fourth; }
+function use(): Condition {
+  const last: { price: Condition } = { price: 1 };
+  store(...values, last);
+  if (kept !== undefined) { kept.price = -5; }
+  return last.price;
+}
+`},
+	}), lineEnd)
+	if !strings.Contains(messages, "last is used after it was moved") {
+		test.Errorf("the argument is not followed to the last parameter: %s", messages)
+	}
+}

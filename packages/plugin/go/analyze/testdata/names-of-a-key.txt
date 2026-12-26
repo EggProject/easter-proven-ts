@@ -1,0 +1,187 @@
+=== a later assignment
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string): void { let key: "discount" | "price" = "discount"; key = name as "discount"; order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== the only assignment
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string): void { let key: "discount" | "price"; key = name as "discount"; order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== a target of a pattern
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string): void { let key: "discount" | "price" = "price"; [key] = [name as "discount"]; order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== a loop
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string): void { for (const key of [name as "discount"]) { order[key] = -1; } }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== a part of a pattern
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string): void { const { key } = { key: name as "discount" }; order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== a field
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+interface Holder { key: "discount" }
+function write(order: Order, holder: Holder): void { order[holder.key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; const name: string = "price"; const holder: Holder = { key: name as "discount" }; write(order, holder); return order.price; }
+
+=== one side of a condition
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string, first: boolean): void { const key = first ? name as "discount" : "discount"; order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price", true); return order.price; }
+
+=== an assignment in a function
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string): void { let key: "discount" = "discount"; const change = (): void => { key = name as "discount"; }; change(); order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== an assignment of a missing value
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string): void { let key: "discount" | undefined = undefined; key ??= name as "discount"; order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== a variable of the module
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+let key: "discount" = "discount";
+function setKey(name: string): void { key = name as "discount"; }
+function write(order: Order): void { order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; setKey("price"); write(order); return order.price; }
+
+=== an element
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string): void { const keys = [name as "discount"] as const; order[keys[0]] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== an assigned parameter
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string, key: "discount"): void { key = name as "discount"; order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price", "discount"); return order.price; }
+
+=== a type predicate
+want: Contract not proven for value assigned to order[name]
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function isDiscount(name: string): name is "discount" { return name !== ""; }
+function write(order: Order, name: string): void { if (isDiscount(name)) { order[name] = -1; } }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== a default value
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+const given: string = "price";
+function write(order: Order, key: "discount" = given as "discount"): void { order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order); return order.price; }
+
+=== a result of any type
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function same<K>(name: K): K { return name; }
+function write(order: Order, name: string): void { const key = same<"discount">(name as "discount"); order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
+
+=== a parameter of any type
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write<K extends "discount">(order: Order, key: K): void { order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; const name: string = "price"; write(order, name as "discount"); return order.price; }
+
+=== a changed list
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order): void { const keys: "discount"[] = ["discount"]; const all: any[] = keys; all[0] = "price"; for (const key of keys) { order[key] = -1; } }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order); return order.price; }
+
+=== an increment
+want: Contract violated: value assigned to
+type Pair = [number, PositiveOrZeroNumber];
+function write(list: Pair): void { let key: 0 | 1 = 0; key++; list[key] = -1; }
+export function use(): number { const order: Pair = [1, 1]; write(order); return order[1]; }
+
+=== assigned names (correct)
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, first: boolean): void { let key: "discount" | "other" = "discount"; if (first) { key = "discount"; } order[key as "discount"] = 1; let second: "discount" = "discount"; second = "discount"; order[second] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, true); return order.price; }
+
+=== an assigned name after another one (correct)
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, first: boolean): void { let key: "discount" | "price" = "price"; if (first) { order[key] = 3; } key = "discount"; order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, true); return order.price; }
+
+=== a loop over names (correct)
+interface Order { discount: number; other: number; price: PositiveOrZeroNumber }
+const keys = ["discount", "other"] as const;
+function write(order: Order): void { for (const key of keys) { order[key] = -1; } for (const key of ["discount"] as const) { order[key] = -1; } }
+export function use(): number { const order: Order = { discount: 1, other: 1, price: 1 }; write(order); return order.price; }
+
+=== members, results and parameters (correct)
+interface Order { discount: number; other: number; price: PositiveOrZeroNumber }
+const Field = { First: "discount", Second: "other" } as const;
+enum Name { First = "discount" }
+function pick(first: boolean): "discount" | "other" { return first ? "discount" : "other"; }
+function write(order: Order, name: "discount"): void { order[Field.First] = -1; order[pick(true)] = -1; order[name] = -2; order[Name.First] = -3; }
+export function use(): number { const order: Order = { discount: 1, other: 1, price: 1 }; write(order, "discount"); return order.price; }
+
+=== a compared text (correct)
+interface Order { discount: number; other: number; price: PositiveOrZeroNumber }
+function write(order: Order, name: string): void { if (name === "discount") { order[name] = -1; } }
+export function use(): number { const order: Order = { discount: 1, other: 1, price: 1 }; write(order, "discount"); return order.price; }
+
+=== a parameter of a type that is computed
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function write(order: Order, key: Exclude<keyof Order, "price">): void { order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; const name: string = "price"; write(order, name as Exclude<keyof Order, "price">); return order.price; }
+
+=== a parameter of an enum
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+enum Name { First = "discount" }
+function write(order: Order, key: Name): void { order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; const name: string = "price"; write(order, name as Name); return order.price; }
+
+=== a parameter of a type that a value gives
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+const names = ["discount"] as const;
+function write(order: Order, key: (typeof names)[number]): void { order[key] = -1; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; const name: string = "price"; write(order, name as (typeof names)[number]); return order.price; }
+
+=== a result of a type that is computed
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+function pick(name: string): Exclude<keyof Order, "price"> { return name as "discount"; }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; order[pick("price")] = -1; return order.price; }
+
+=== a result of a method
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+class Picker { pick(): "discount" { return "discount"; } }
+class Other extends Picker { override pick(): any { return "price"; } }
+export function use(picker: Picker = new Other()): number { const order: Order = { discount: 1, price: 1 }; order[picker.pick()] = -1; return order.price; }
+
+=== a member of a changed enum
+want: Contract violated: value assigned to
+interface Order { discount: number; price: PositiveOrZeroNumber }
+enum Name { First = "discount" }
+(Name as any).First = "price";
+export function use(): number { const order: Order = { discount: 1, price: 1 }; order[Name.First] = -1; return order.price; }
+
+=== a member of a constant enum (correct)
+interface Order { discount: number; price: PositiveOrZeroNumber }
+export const enum Name { First = "discount" }
+export function use(): number { const order: Order = { discount: 1, price: 1 }; order[Name.First] = -1; return order.price; }

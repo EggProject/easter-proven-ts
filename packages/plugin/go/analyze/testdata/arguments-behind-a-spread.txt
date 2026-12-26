@@ -30,3 +30,21 @@ export function f(range: [number, number]): number { const item: Item = { price:
 const kept: Item[] = [];
 function keep(a: string, b: string, c: Item): number { return a.length + b.length + c.price; }
 export function f(range: [string, string]): Item { const a: Item = { price: 1 }; keep(...range, a); a.price = 5; return a; }
+
+=== a list made shorter by one
+want: last is used after it was moved into parameter a of keep
+let kept: { price: number }[] = [];
+function keep(a: number, b: { price: number } | number, c?: { price: number }): void { if (typeof b !== "number") { kept.push(b); } }
+export function use(): PositiveOrZeroNumber { const last: { price: PositiveOrZeroNumber } = { price: 1 }; const values: [number, number] = [1, 2]; values.length--; keep(...values, last); for (const k of kept) { k.price = -5; } return last.price; }
+
+=== a list made shorter before its use
+want: last is used after it was moved into parameter a of keep
+let kept: { price: number }[] = [];
+function keep(a: number, b: { price: number } | number, c?: { price: number }): void { if (typeof b !== "number") { kept.push(b); } }
+export function use(): PositiveOrZeroNumber { const last: { price: PositiveOrZeroNumber } = { price: 1 }; const values: [number, number] = [1, 2]; --values.length; keep(...values, last); for (const k of kept) { k.price = -5; } return last.price; }
+
+=== a list made shorter under an assertion
+want: last is used after it was moved into parameter a of keep
+let kept: { price: number }[] = [];
+function keep(a: number, b: { price: number } | number, c?: { price: number }): void { if (typeof b !== "number") { kept.push(b); } }
+export function use(): PositiveOrZeroNumber { const last: { price: PositiveOrZeroNumber } = { price: 1 }; const values: [number, number] = [1, 2]; (values.length as number)--; keep(...values, last); for (const k of kept) { k.price = -5; } return last.price; }

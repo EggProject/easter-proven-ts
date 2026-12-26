@@ -731,7 +731,8 @@ func (reader *groupReader) argumentGroups(call *groupCall) []*valueGroup {
 // convertsNothing reports whether a function of the standard library
 // converts none of its arguments to a number or a text.
 func convertsNothing(function standardFunction) bool {
-	return function.owner == "Console" || function.owner == promiseTypeName || function.owner == promiseConstructor ||
+	return function.owner == consoleTypeName || function.owner == promiseTypeName ||
+		function.owner == promiseConstructor ||
 		slices.Contains(collections(), function.owner)
 }
 

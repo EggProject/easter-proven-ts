@@ -111,7 +111,7 @@ func isOnlySpread(symbol *shimast.Symbol) bool {
 
 	statement := declaration.Parent.Parent
 	if statement.Kind != shimast.KindVariableStatement ||
-		statement.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
+		isNamedElsewhere(statement, sourceFileOf(statement).AsNode()) {
 		return false
 	}
 
@@ -141,9 +141,7 @@ func isMeasured(name *shimast.Node) bool {
 		return false
 	}
 
-	_, written := writtenValue(access)
-
-	return !written
+	return !isWritten(access)
 }
 
 // lengthOfTuple is the number of the elements of a tuple without an optional or

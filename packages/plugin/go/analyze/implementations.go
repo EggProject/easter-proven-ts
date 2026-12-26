@@ -475,10 +475,19 @@ func (analyzer *Analyzer) declaredAccessor(node *shimast.Node, name string, kind
 // hasMember reports whether a member with a name can run a function of the
 // project.
 func (analyzer *Analyzer) hasMember(key memberKey) bool {
-	functions := analyzer.memberIndex().functions
+	return len(analyzer.memberIndex().under(key)) > settings.EmptyLength
+}
 
-	return len(functions[key]) > settings.EmptyLength ||
-		len(functions[memberKey{name: anyName, kind: key.kind}]) > settings.EmptyLength
+// under are the functions that a member with a name can run: also those whose
+// own name is not known. Every question about the functions behind a name is
+// asked here, because the ones under the name alone are never all of them.
+func (index *memberIndex) under(key memberKey) []memberFunction {
+	unnamed := index.functions[memberKey{name: anyName, kind: key.kind}]
+	if len(unnamed) == settings.EmptyLength || key.name == anyName {
+		return index.functions[key]
+	}
+
+	return slices.Concat(index.functions[key], unnamed)
 }
 
 func isAccessor(declaration *shimast.Node, kind memberKind) bool {
@@ -496,8 +505,7 @@ func (analyzer *Analyzer) disturbanceByName(key memberKey) disturbance {
 
 		members := analyzer.runMembers(key)
 		if !key.kind.isRunByLibrary() {
-			members = slices.Concat(analyzer.memberIndex().functions[key],
-				analyzer.memberIndex().functions[memberKey{name: anyName, kind: key.kind}])
+			members = analyzer.memberIndex().under(key)
 		}
 
 		for _, member := range members {

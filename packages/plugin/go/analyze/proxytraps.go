@@ -22,9 +22,14 @@ func (analyzer *Analyzer) trapEffects(trap *shimast.Node) *functionEffects {
 	known, writes := analyzer.effectsOf(trap), slices.Contains(valueTraps(), nameOfTrap(trap))
 	effects.receiver, effects.further = known.further, noEffect()
 
+	if writes {
+		// A rest parameter and the name arguments give the trap the value, too.
+		effects.further = known.further
+	}
+
 	for position, effect := range known.parameters {
 		if writes && position == trappedValuePosition {
-			effects.further = effect
+			effects.further = effects.further.joined(effect)
 		} else {
 			effects.receiver = effects.receiver.joined(effect)
 		}

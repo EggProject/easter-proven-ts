@@ -31,7 +31,7 @@ func (analyzer *Analyzer) named(key memberKey, receiver *shimchecker.Type) []mem
 	}
 
 	functions := slices.DeleteFunc(
-		slices.Concat(index.functions[key], index.functions[memberKey{name: anyName, kind: key.kind}]),
+		slices.Clone(index.under(key)),
 		func(member memberFunction) bool {
 			return member.given || asked.ofArray && !analyzer.canStandForArray(member)
 		})

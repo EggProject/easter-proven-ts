@@ -248,3 +248,24 @@ func TestMembersOfPackages(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "members-of-packages.txt")
 }
+
+// TestNamesOfAKey verifies that the type of a key names a field only where every value of
+// the key does.
+func TestNamesOfAKey(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "names-of-a-key.txt")
+}
+
+// TestFunctionsUnderNoKnownName verifies that a function counts for every name when the
+// name it is written under is not known.
+func TestFunctionsUnderNoKnownName(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "functions-under-no-known-name.txt")
+}
+
+// TestValuesGivenToATrap verifies that a trap of a Proxy gets the written value also when
+// none of its parameters names it.
+func TestValuesGivenToATrap(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "values-given-to-a-trap.txt")
+}
