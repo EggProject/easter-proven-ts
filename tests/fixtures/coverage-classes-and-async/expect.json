@@ -801,6 +801,36 @@
         "severity": "warning",
         "file": "src/thenable.ts",
         "line": 7
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-decorator.ts",
+        "line": 7,
+        "contains": ["End not proven for @lowered in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-decorator.ts",
+        "line": 8,
+        "contains": ["End not proven for @replaced in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-decorator.ts",
+        "line": 9,
+        "contains": ["End not proven for @lowered in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-decorator.ts",
+        "line": 9,
+        "contains": ["End not proven for @lowered in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-decorator-replacement.ts",
+        "line": 9,
+        "contains": ["End not proven for @lowered in module top level."]
       }
     ]
   }

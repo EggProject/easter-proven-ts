@@ -151,6 +151,12 @@
         "severity": "warning",
         "file": "src/dynamic-import.ts",
         "line": 11
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-augmentation.ts",
+        "line": 9,
+        "contains": ["End not proven for prices.firstPrice() in read."]
       }
     ]
   }

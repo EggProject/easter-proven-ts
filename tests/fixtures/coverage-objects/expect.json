@@ -1435,6 +1435,106 @@
         "file": "src/weak-set.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-define-borrowed.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for Object.defineProperty(item, \"price\", { value: -1 }) in spoiled."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-define-borrowed.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for Object.defineProperties(item, { price: { value: -1 } }) in spoiledAll."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-set-prototype.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for Object.setPrototypeOf(offer, { discount: -1 }) in discountOf."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-define-borrowed.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for Reflect.defineProperty(item, \"price\", { value: -1 }) in spoiled."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
+        "line": 8,
+        "contains": ["End not proven for Math.max in byItsResult."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
+        "line": 10,
+        "contains": ["End not proven for Math.max in byItsResult."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
+        "line": 14,
+        "contains": ["End not proven for Number.isFinite in byItsAnswer."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
+        "line": 18,
+        "contains": ["End not proven for Number.isFinite in byItsAnswer."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/local-object-definition.ts",
+        "line": 8,
+        "contains": ["End not proven for Reflect.set(item, \"price\", -1) in bySet."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/local-object-definition.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for Object.defineProperty(item, \"price\", { value: -1 }) in byDefineProperty."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/local-object-definition.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for Object.defineProperties(item, { price: { value: -1 } }) in byDefineProperties."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/local-object-definition.ts",
+        "line": 23,
+        "contains": [
+          "End not proven for Object.setPrototypeOf(offer, { discount: -1 }) in byAPrototype."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/local-object-definition.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for Reflect.defineProperty(item, \"price\", { value: -1 }) in byReflectDefineProperty."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-change-by-reflect.ts",
+        "line": 4,
+        "contains": ["End not proven for Reflect.apply(prices.push, prices, [-1]) in byReflect."]
       }
     ]
   }
