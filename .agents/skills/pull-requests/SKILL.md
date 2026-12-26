@@ -119,7 +119,8 @@ flowchart TD
 ### Evidence in the texts
 
 - **The web search comes before the first edit,** for every bug, feature and design decision: has somebody met this problem, and is there a method, a paper, a library or a fixed version? Look also into the source code and the issues of the tool that the work builds on.
-- **After the second repair of the same defect that failed, stop and search again,** with other words, before a third one is written: two failed repairs show that the cause or the method is not understood. The result goes into the message of the next commit.
+- **After the second repair of the same defect that failed, stop and search again,** with other words, before a third one is written: two failed repairs show that the cause or the method is not understood. The result goes into the message of the next commit. A repair has failed when a test or a review finds the defect again, or a new defect in the code of the repair.
+- **When the base branch has that defect too, no third repair follows in this work: both repairs leave it, and the defect gets an issue of its own, or goes into an open one with the same cause,** because every further repair brings new defects into a change that is about something else. Take out all that the two repairs changed, their tests too, so that this part behaves as on the base branch again. The reason that the issue and the pull request state is what each of the two repairs got wrong; the new search belongs to the work on that issue. This does not hold for a defect that the work has to repair, because it belongs to its task or because the change makes it worse even without the two repairs: there the rule above applies.
 - **A commit that changes the code of the plugin names its sources in the message:** one line `Research: <link>` for each source, a link outside of the repository, or `Research: searched "<the words>", nothing found`. The code of the plugin is everything in `packages/` except `package.json`, `package-lock.json`, `LICENSE`, `LICENSE.txt` and `*.md`.
 - **The description of the pull request has the section `## Sources`:** `- Searched:` with the words, and `- Found:` with each claim, its primary link and two independent confirmations, or `- Found: nothing`.
 - **A defect that goes into an issue instead of being repaired has its concrete reason in two places,** because otherwise nobody can judge whether it could have been repaired at once. In the description, below `## Defects moved to an issue`, one line `- #<issue>: <reason>`, or `- None`. In the issue, below `## Miért külön issue`, the line `- #<pull request>: <reason>`; an issue that existed before gets this section in a comment, or in its description when it has the label `needs-human`, because a comment there counts as an answer. The reason names what prevents the repair here, for example the open issue whose result it needs. "Out of scope", "later" and "it was there before" are none.
@@ -243,8 +244,12 @@ flowchart TD
     L --> S{"Does the change, without its documents and tests, touch a sensitive part?"}
     S -->|yes| T["/security-review, once"]
     S -->|no| F
-    T --> F["Verify each finding, and repair the true ones that have to be repaired, with a failing test"]
-    F --> G{"Is the number of lines above 0 now, and has /code-review not run, or did code change since its last run?"}
+    T --> F["Verify each finding"]
+    F --> X{"Is one of them the second failed repair of a defect that the base branch has too, and that this work does not have to repair?"}
+    X -->|yes| Y["Take both repairs out, and give the defect an issue"]
+    Y --> R
+    X -->|no| R["Repair the true ones that are left and have to be repaired, with a failing test"]
+    R --> G{"Is the number of lines above 0 now, and has /code-review not run, or did code change since its last run?"}
     G -->|yes| P{"Which range does the rule below give?"}
     P -->|"the whole change"| W["/code-review on the whole change"]
     P -->|"the repair: only in the plugin, from the third run on"| D["/code-review on the repair and on the other places with its class of defect"]
@@ -276,7 +281,7 @@ flowchart TD
   When code changed after a run, for example by the repair of a finding of this skill or of `security-review`, it runs again, as often as that happens. No number of runs ends this, only a run on the whole change after which no code changed.
 - **The range is the whole change, `refs/remotes/origin/<base>...HEAD`, except in the plugin from the third run on.** There the range is `<commit>..HEAD`, where `<commit>` is the one that the last run read, and the text after it names the class of defect of the repair, so that the run also looks for it in other places: `<commit>..HEAD, and every other place with this defect: <class>`. Such a run still reads the whole change when the repair touches a folder that the change had not touched before, when it has more than 400 added and deleted lines, when the base branch came in since the last run, or when the next rule asks for it.
 - **The last run before the merge reads the whole change.** When a run on a repair leaves nothing to repair, one more run on the whole change follows. When code changes after that one, for example by the repair of a finding, the next run reads the whole change again.
-- **A finding does not always stop the merge.** A nit has to be repaired only when it is one of the grounds in "What rejects a change". A defect that the base branch has too stops nothing: it is repaired in the same pull request, or it gets an issue before the merge, with the reason that "Evidence in the texts" asks for.
+- **A finding does not always stop the merge.** A nit has to be repaired only when it is one of the grounds in "What rejects a change". A defect that the base branch has too stops nothing: it is repaired in the same pull request, or it gets an issue before the merge, with the reason that "Evidence in the texts" asks for. That part also says when its repair has to leave the pull request.
 - **The rules that `code-review` reads stand in two files in the root of the repository.** `CLAUDE.md` has one line, which imports the rules of the repository, because the skill [follows this file](https://code.claude.com/docs/en/code-review-local). `REVIEW.md` says which finding is Important; the skill reads it from the default branch, so a change of it works only after its merge.
 - **The author repairs the findings, without the option `--fix`,** because a repair by `--fix` can open a new hole while every test stays green. The author verifies each finding, writes a test that fails, and then repairs it. A finding that is not true changes nothing; write down why.
 - **The skill `security-review` runs once, in the same place, when the change touches one of these sensitive parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes. The number of lines does not matter here, because a new dependency can change nothing but a lock file. When only documents or tests changed, it does not run.
@@ -293,8 +298,10 @@ flowchart TD
     A --> B{"Was a real defect found?"}
     B -->|no| P
     B -->|yes| C{"Do the repairs have to stop?"}
-    C -->|"yes: the same class of defect in a third round, or outside the plugin a third run with a ground for a rejection"| E["Find the common cause in the findings of all rounds, search the web for it, and solve it in all places at once"]
+    C -->|"yes, of a defect that the next arrow does not fit: the same class of defect in a third round, or outside the plugin a third run with a ground for a rejection"| E["Find the common cause in the findings of all rounds, search the web for it, and solve it in all places at once"]
     E --> P
+    C -->|"yes, of one defect: its second repair failed, the base branch has it too, and this work does not have to repair it"| J["Take both repairs out"]
+    J --> M
     C -->|"no, but it is a known defect without an issue, a remark whose repair cannot go into the same pull request, or a remark of the third run outside the plugin"| M["Each of these defects gets an issue with its proof, or goes into an open one that fits, with the reason why it is not repaired here"]
     M --> P
     C -->|no| R{"Which file does the repair change?"}
@@ -333,7 +340,7 @@ flowchart TD
 
   A change without a changed line of code, by the command of "The author's own review", has no run of `code-review` and gets the independent review. The two reviews of the wiki always stay.
 - **A change also needs no review when an accepted one is still valid for it;** "Merge" says when that is so. After a resolved conflict none is valid any more. A pull request that changes only the wiki begins with the reviews of the wiki.
-- **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, search the web for it, and remove it at once in every place that has it. Then the next review starts.
+- **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, search the web for it, and remove it at once in every place that has it. Then the next review starts. A defect whose repairs have to leave the work ("Evidence in the texts") does not count here: they leave it, also when their second failure shows only in the third round.
 - **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
 - **From the second round on, both reviews of the wiki read only the sentences that changed since the last round;** the review of the truth also reads the sentences about the same thing, on every page, and those about code that changed since then. Only a sentence that is false, that misleads or that hides the solution rejects. The skill `wiki` has the assignment of both.
 
