@@ -18,18 +18,20 @@ import (
 // code of the program shows it. Where other code can run in the loop too, the emitted
 // code checks it, or the value counts as one that changes.
 func (found *growth) isSteadyRead(node *shimast.Node) bool {
-	if node == nil || !isMemberRead(node) {
+	switch {
+	case node == nil || !isMemberRead(node):
 		return false
+	case node.Kind == shimast.KindPropertyAccessExpression && node.Name().Text() == lengthProperty:
+		return found.isSteadyLength(node)
+	default:
+		return found.keepsPath(node) && (!found.foreign || found.checksNumber(node))
 	}
+}
 
-	isLength := node.Kind == shimast.KindPropertyAccessExpression && node.Name().Text() == lengthProperty
-	isSteady := isLength && found.keepsSize(node.Expression()) || !isLength && found.keepsPath(node)
-
-	if !isSteady || !found.foreign || isLength && found.holdsLength(node.Expression()) {
-		return isSteady
-	}
-
-	return found.checksLimit(node, isLength)
+// isSteadyLength is isSteadyRead for a length.
+func (found *growth) isSteadyLength(node *shimast.Node) bool {
+	return found.keepsSize(node.Expression()) &&
+		(!found.foreign || found.holdsLength(node.Expression()) || found.checksLength(node))
 }
 
 // holdsLength reports whether no code outside of the program can change the length of
@@ -41,23 +43,27 @@ func (found *growth) holdsLength(value *shimast.Node) bool {
 		(found.analyzer.isPrimitive(value) || found.analyzer.isOnlyHolder(symbol, found.loop))
 }
 
-// checksLimit notes the check of a value that a loop reads, and reports whether there
-// is one. A length may only fall where the condition of the loop compares it with a
-// smaller value: the loop then ends earlier. Everywhere else it has to stay the same. A
-// field is checked only as a limit in the condition of the loop, because a program can
-// read one that another program changes on purpose.
-func (found *growth) checksLimit(node *shimast.Node, isLength bool) bool {
+// checksLength notes the check of a length that a loop reads, and reports whether there is
+// one. It may only fall where the condition of the loop compares it with a smaller value:
+// the loop then ends earlier. Everywhere else it has to stay the same.
+func (found *growth) checksLength(node *shimast.Node) bool {
+	direction := found.sideInCondition(node, found.sideOfLength)
+
+	return (direction != staysSame || len(found.shortened) == settings.EmptyLength) && found.checks(node, direction)
+}
+
+// checksNumber notes the check of a field that a loop reads, and reports whether there is
+// one. A field is checked only as a limit in the condition of the loop, because a program
+// can read one that another program changes on purpose.
+func (found *growth) checksNumber(node *shimast.Node) bool {
+	direction := found.sideInCondition(node, found.sideOfNumber)
+
+	return direction != staysSame && found.checks(node, direction)
+}
+
+// checks notes the check of a value, and reports whether it has a place.
+func (found *growth) checks(node *shimast.Node, direction limitGuard) bool {
 	if !isInside(node, found.loop) || node.Flags&shimast.NodeFlagsOptionalChain != noFlags || isWriteTarget(node) {
-		return false
-	}
-
-	direction, isLimit := found.limitOf(node, isLength)
-
-	switch {
-	case isLimit:
-	case isLength && len(found.shortened) == settings.EmptyLength:
-		direction = staysSame
-	default:
 		return false
 	}
 
@@ -66,34 +72,63 @@ func (found *growth) checksLimit(node *shimast.Node, isLength bool) bool {
 	return true
 }
 
-// limitOf is the side of a comparison in the condition of the loop on which a value
-// stands. A length can be a part of the larger side, such as values.length - 1.
-func (found *growth) limitOf(node *shimast.Node, isLength bool) (limitGuard, bool) {
+// sideInCondition is how a value may move by the first comparison in the condition of the
+// loop that decides it, or staysSame. A length can be a part of the larger side, such as
+// values.length - 1.
+func (found *growth) sideInCondition(
+	node *shimast.Node, sideOf func(node, smaller, larger *shimast.Node) limitGuard,
+) limitGuard {
 	condition := goesOnWhile(found.loop)
 	if condition == nil {
-		return staysSame, false
+		return staysSame
 	}
-
-	file := sourceFileOf(node)
-	text := nodeText(file, node)
-	isRead := func(part *shimast.Node) bool { return isMemberRead(part) && nodeText(file, part) == text }
 
 	for _, part := range conjunctsOf(condition) {
 		smaller, larger, _ := lessThan(part)
+		if larger == nil {
+			continue
+		}
 
-		switch {
-		case larger == nil:
-		case isRead(larger) && (isLength || isNumberType(found.analyzer.checker.GetTypeAtLocation(node))):
-			return neverRises, true
-		case isLength && contains(larger, isRead) && !contains(smaller, isRead):
-			return neverRises, true
-		case isRead(smaller) && !isLength && isNumberType(found.analyzer.checker.GetTypeAtLocation(node)):
-			return neverFalls, true
-		default:
+		if direction := sideOf(node, smaller, larger); direction != staysSame {
+			return direction
 		}
 	}
 
-	return staysSame, false
+	return staysSame
+}
+
+// readsText is a condition for a part of an expression: it reads what a node reads.
+func readsText(node *shimast.Node) func(part *shimast.Node) bool {
+	file := sourceFileOf(node)
+	text := nodeText(file, node)
+
+	return func(part *shimast.Node) bool { return isMemberRead(part) && nodeText(file, part) == text }
+}
+
+// sideOfLength is how a length may move that a comparison reads, or staysSame.
+func (*growth) sideOfLength(node, smaller, larger *shimast.Node) limitGuard {
+	isRead := readsText(node)
+	if isRead(larger) || contains(larger, isRead) && !contains(smaller, isRead) {
+		return neverRises
+	}
+
+	return staysSame
+}
+
+// sideOfNumber is how a number may move that is one side of a comparison, or staysSame.
+func (found *growth) sideOfNumber(node, smaller, larger *shimast.Node) limitGuard {
+	isRead := readsText(node)
+
+	switch {
+	case !isNumberType(found.analyzer.checker.GetTypeAtLocation(node)):
+		return staysSame
+	case isRead(larger):
+		return neverRises
+	case isRead(smaller):
+		return neverFalls
+	default:
+		return staysSame
+	}
 }
 
 func isNumberType(current *shimchecker.Type) bool {
@@ -153,26 +188,27 @@ func (prover *prover) movableConstants(current *loop, found *growth) map[string]
 
 	for index := range prover.reads[current.reads.start:current.reads.end] {
 		read := &prover.reads[current.reads.start+index]
-		isSteady := found.isSteadyRead(read.node)
 
-		if !isSteady && prover.analyzer.givesOwnValue(read.node) {
-			continue
-		}
-
-		for _, constant := range read.constantsOf() {
-			switch {
-			case isSteady:
-				steady[constant] = true
-			case !read.index[constant]:
-				open[constant] = true
-			default:
-			}
+		switch {
+		case found.isSteadyRead(read.node):
+			addAll(steady, read.constantsOf())
+		case !prover.analyzer.givesOwnValue(read.node):
+			isIndex := func(constant string) bool { return read.index[constant] }
+			addAll(open, slices.DeleteFunc(read.constantsOf(), isIndex))
+		default:
 		}
 	}
 
 	maps.DeleteFunc(open, func(constant string, _ bool) bool { return steady[constant] })
 
 	return open
+}
+
+// addAll adds names to a set.
+func addAll(set map[string]bool, names []string) {
+	for _, name := range names {
+		set[name] = true
+	}
 }
 
 // doubt is what the proof of the end of a loop may not use in a condition.
@@ -223,25 +259,34 @@ func (prover *prover) doubtOf(current *loop, found *growth) *doubt {
 			continue
 		}
 
-		place := strconv.Itoa(read.node.End()) + read.node.Kind.String()
-		if found.isSteadyRead(read.node) {
-			place = nodeText(sourceFileOf(read.node), read.node)
-		}
-
 		if read.node.Kind == shimast.KindElementAccessExpression {
 			doubted.addBound(prover.overState(absentTerm(read.read), current))
 		}
 
-		for _, constant := range read.valueConstants() {
-			if known, isKnown := places[constant]; isKnown && known != place {
-				doubted.constants[constant] = true
-			}
-
-			places[constant] = place
-		}
+		doubted.addPlace(places, read.valueConstants(), found.placeOf(read.node))
 	}
 
 	return doubted
+}
+
+// placeOf is the place of a read: reads that share one check are at one place.
+func (found *growth) placeOf(node *shimast.Node) string {
+	if found.isSteadyRead(node) {
+		return nodeText(sourceFileOf(node), node)
+	}
+
+	return strconv.Itoa(node.End()) + node.Kind.String()
+}
+
+// addPlace doubts the constants that were read at another place before.
+func (doubted *doubt) addPlace(places map[string]string, constants []string, place string) {
+	for _, constant := range constants {
+		if known, isKnown := places[constant]; isKnown && known != place {
+			doubted.constants[constant] = true
+		}
+
+		places[constant] = place
+	}
 }
 
 // valueConstants are the constants of a value without those of the bounds of an element.
@@ -287,24 +332,22 @@ func (analyzer *Analyzer) readsOnlyArguments(node, function *shimast.Node) bool 
 
 	switch node.Kind {
 	case shimast.KindIdentifier:
-		symbol := analyzer.checker.GetSymbolAtLocation(node)
-
-		return symbol != nil && symbol.ValueDeclaration() != nil && isInside(symbol.ValueDeclaration(), function)
+		return analyzer.isDeclaredIn(node, function)
 	case shimast.KindFunctionDeclaration, shimast.KindFunctionExpression, shimast.KindArrowFunction:
-		if node != function {
-			return false
-		}
+		return node == function && analyzer.partsReadOnlyArguments(node, function)
 	case shimast.KindParameter, shimast.KindVariableDeclaration:
-		if node.Name().Kind != shimast.KindIdentifier {
-			return false
-		}
+		return node.Name().Kind == shimast.KindIdentifier && analyzer.partsReadOnlyArguments(node, function)
 	case shimast.KindBlock, shimast.KindExpressionStatement, shimast.KindIfStatement, shimast.KindReturnStatement,
 		shimast.KindVariableStatement, shimast.KindVariableDeclarationList, shimast.KindConditionalExpression,
 		shimast.KindParenthesizedExpression, shimast.KindBinaryExpression, shimast.KindPrefixUnaryExpression:
+		return analyzer.partsReadOnlyArguments(node, function)
 	default:
-		return isPrimitiveLiteral(node) || node.Kind >= shimast.KindFirstToken && node.Kind <= shimast.KindLastToken
+		return isWrittenToken(node)
 	}
+}
 
+// partsReadOnlyArguments is readsOnlyArguments for every part of a node.
+func (analyzer *Analyzer) partsReadOnlyArguments(node, function *shimast.Node) bool {
 	readsOnly := true
 
 	node.ForEachChild(func(part *shimast.Node) bool {
@@ -314,6 +357,18 @@ func (analyzer *Analyzer) readsOnlyArguments(node, function *shimast.Node) bool 
 	})
 
 	return readsOnly
+}
+
+// isDeclaredIn reports whether a name is that of a variable that a function declares.
+func (analyzer *Analyzer) isDeclaredIn(name, function *shimast.Node) bool {
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+
+	return symbol != nil && symbol.ValueDeclaration() != nil && isInside(symbol.ValueDeclaration(), function)
+}
+
+// isWrittenToken reports whether a node is a written value, an operator or a keyword.
+func isWrittenToken(node *shimast.Node) bool {
+	return isPrimitiveLiteral(node) || node.Kind >= shimast.KindFirstToken && node.Kind <= shimast.KindLastToken
 }
 
 // holdsLoop reports whether a loop has another one in it.

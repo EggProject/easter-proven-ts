@@ -153,6 +153,12 @@ A function that is given away runs at once or later:
 
 **A call whose target is not known is `CP200`.** The field-based call graphs of the literature leave out computed names, `call`, `apply` and reflection on purpose and are incomplete by design. Here each of them has to be an edge or `CP200`.
 
+`Reflect.apply(walk, undefined, [value])` and `Reflect.construct(Item, [value])` are edges like `walk.apply(undefined, [value])` and `new Item(value)`, because both [call the function with the elements of the list](https://tc39.es/ecma262/multipage/reflection.html#sec-reflect.apply) and do nothing else that can run code. They count only when nothing is hidden: `Reflect` is the global one and the program does not write to it, the function is code of the project, and the list is an array literal in the call. **Everything else stays `CP200`:**
+
+- a list in a variable, because [its `length` and its elements are read](https://tc39.es/ecma262/multipage/abstract-operations.html#sec-createlistfromarraylike) and a getter can stand behind them,
+- a third argument of `Reflect.construct`, because its `prototype` is read,
+- a function from outside or of the library.
+
 ### The arguments become smaller around every circle
 
 Only functions that can come back to themselves matter: the strongly connected parts of the graph. For each call inside such a part the plugin asks z3 how each argument relates to each parameter of the caller at its entry: strictly smaller, smaller or equal, or neither. The same is asked for strictly larger. That gives one small graph for each call.
@@ -198,22 +204,31 @@ So the plugin divides the work. **What the code of the program can do is proven.
 flowchart TD
   A["A loop or a traversal reads a list, a Set or a Map"] --> B{"Can code that the program shows add to it?"}
   B -->|"yes, or it is not known"| C(["CP200"])
-  B -->|no| D{"Can other code reach the value, and does the loop run anything but comparisons by identity, assignments and jumps?"}
-  D -->|no| E(["Proven, without a check"])
-  D -->|yes| F{"Is there a place for a check?"}
+  B -->|no| D{"Is the value a list, a Set or a Map that the program made itself and that no other code can reach?"}
+  D -->|yes| E(["Proven, without a check"])
+  D -->|no| F{"Is there a place for a check?"}
   F -->|no| C
   F -->|yes| G(["Proven, and the emitted code counts"])
 ```
 
-| Form                                                                                                                                | What the emitted code checks                                            |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `for...of`                                                                                                                          | there are at most as many rounds as the value had elements at the start |
-| `yield*`, `Array.from`, `Iterator.from`, `Object.groupBy`, `Map.groupBy`, the methods of an iterator                                | the same for the steps of the iterator                                  |
-| `forEach` of a `Set` and a `Map`                                                                                                    | the same for the calls of the callback                                  |
-| a length in the condition of a loop, such as `index < from.length`                                                                  | it is never larger than at the read before                              |
-| a number in a field in such a condition, such as `index < limits.maximum`                                                           | it does not move away from the value that it is compared with           |
-| a length that the round reads elsewhere                                                                                             | it stays the same                                                       |
-| the text of a [search](#a-search-that-goes-through-a-text); a text or a typed array that a traversal reads while other code can run | it is one: `typeof value === "string"`, or `ArrayBuffer.isView(value)`  |
+**The steps themselves are code of the other program.** A list is read through the function that its `Symbol.iterator` gives, so even `for (const value of values) { last = value; }`, whose round runs nothing, reads for ever when an object behind `value as readonly number[]` never says that it is done. A `Proxy` around an array passes `Array.isArray` and every check at the entry. So the content of the round decides nothing: a value whose maker is not visible is always counted.
+
+| Form                                                                                                                                                                                                               | What the emitted code checks                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `for...of`                                                                                                                                                                                                         | there are at most as many rounds as the value had elements at the start                        |
+| a spread, a pattern with a rest element, `Array.from`, `new Set`, `new Map` and the other constructors, `Promise.all`, `Object.fromEntries` and every other function of the library that reads an iterable at once | the values are copied into a new array first, with the same limit, and the form reads the copy |
+| `yield*`, `Iterator.from`, the methods of an iterator, and a function of the library that runs a callback between two steps                                                                                        | the same limit for the steps of the iterator, which are still taken one by one                 |
+| `forEach` of a `Set` and a `Map`                                                                                                                                                                                   | the same for the calls of the callback                                                         |
+| the result that the callback of `flatMap` of an iterator gives                                                                                                                                                     | the same for the steps of each result                                                          |
+| a `Set` that another `Set` reads, as in `mine.union(other)`                                                                                                                                                        | the same for the steps of its `keys()`                                                         |
+| a length in the condition of a loop, such as `index < from.length`                                                                                                                                                 | it is never larger than at the read before                                                     |
+| a number in a field in such a condition, such as `index < limits.maximum`                                                                                                                                          | it does not move away from the value that it is compared with                                  |
+| a length that the round reads elsewhere                                                                                                                                                                            | it stays the same                                                                              |
+| a text that is read, also in a [search](#a-search-that-goes-through-a-text)                                                                                                                                        | `typeof value === "string"`                                                                    |
+
+An array whose iterator is the one of the library is copied by its index, which is faster than its iterator and reads the same elements. The limit is the largest length of an array, 2^32 - 1, when an object claims a larger size: the loop then ends, but late. The size of a typed array is limited by its buffer.
+
+A list that the function makes itself and gives to nobody, a rest parameter and a literal need no check. In a pattern the value is named and copied before the pattern reads it. A pattern in the parameters, `([first, ...others]: readonly number[])`, is moved into a last parameter that no call can give, or to the start of the body, so that `length` of the function stays the same.
 
 **Why this is enough.** The rounds are a number that falls by one and that no other code can reach, so the loop ends whatever this code does. That also covers an element that is deleted and added again, which the size of a `Set` does not show. A limit that may only move towards the index leaves the proof about the index as it is. The idea is the one of [termination as a contract](https://arxiv.org/abs/1808.02101), where a program checks while it runs that something falls; [ArrayList of Java](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html) and [the enumerators of .NET](https://learn.microsoft.com/en-us/dotnet/api/system.collections.ienumerator.movenext) stop a loop over a changed list too. The checks of the types at the entry count in the same way, because they read fields as well.
 
@@ -225,13 +240,49 @@ flowchart TD
 
 **One value that is read twice is two answers.** An accessor or a `Proxy` can say `true` in the condition of a loop and `false` behind it. So a condition about a field, an element or a length that a round reads at two places counts for nothing in the proof of the end, unless both reads have the same text and share one check. That an element is there does not follow from the index and the length either, because other code can take it away. A limit without a check, such as `index < size(from)` or `index < limits[0]`, has no largest value for this proof.
 
-**What stays `CP200`:** an iterator that is made before the loop, `for await`, a `forEach` whose arguments contain an `await` or a `yield`, and a generator with a reader that the plugin cannot follow. A reader that stops and goes on later may add elements in between, and a check would stop a correct program.
+**What stays `CP200`:** an iterator that is made before the loop when a round can run other code, `for await`, a pattern with a rest element behind which other code of the same declaration runs, such as `[first, ...others]` in front of a parameter with the default `Math.random()`, or whose own defaults contain an `await`, a `forEach` whose arguments contain an `await` or a `yield`, and a generator with a reader that the plugin cannot follow. A reader that stops and goes on later may add elements in between, and a check would stop a correct program.
 
 **What is not covered:** other code that does not end by itself, and other code that replaces a function of the library.
 
-- An iterator of another program can give elements without an end while the loop runs nothing that could add one. `for (const value of values) { last = value; }` has no check, so it never ends for such an object behind `value as readonly number[]`; a parameter is checked at the entry, but a `Proxy` passes this check.
-- An accessor of another program can call the function again. `visit(depth - 1, box)` ends, but a getter of `box` that calls `visit(3, box)` starts a new run each time. Without an `await` this ends with `RangeError: Maximum call stack size exceeded`; with one it goes on for ever.
-- Another program can give `Math`, `Array.prototype` and every other object of the library new functions. Where the program itself does it, also through `globalThis[name]`, the write is `CP200`.
+- **A function of another program that does not return.** A `next`, a getter or a `forEach` with a loop without an end of its own never gives the control back, so no check of ours runs again. The same holds for a method that is called on such an object once, such as `values.concat(more)`.
+- **An accessor of another program that calls the function again.** `visit(depth - 1, box)` ends, and a getter of `box` can call `visit(3, box)`. This is decided below: the endless work is that of the other program.
+- **Another program that replaced a function of the library before our module was loaded.** This is decided below too. Where the program itself does it, also through `globalThis[name]`, the write is `CP200`.
+
+#### Whose work is endless
+
+The question for each case is whether a run that our program starts can be endless. The proof is one about our code under every behaviour of the callbacks that do return, as in [termination modulo callbacks](https://infoscience.epfl.ch/record/229918?ln=en) and [modular termination with callbacks](https://core.ac.uk/download/62920099.pdf).
+
+**The accessor.** Trial in Node.js 26.15.1 with the emitted code of the function below, and with a getter that starts `visitLater(3, another)` at its second read, the one in the body:
+
+```ts
+export async function visitLater(depth: PositiveOrZeroInteger, box: Box): Promise<number> {
+  if (depth === 0) {
+    return 0;
+  }
+  await null;
+  const count = box.count;
+  return count + (await visitLater(depth - 1, box));
+}
+```
+
+| Program                                                                           | Result                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `visit` without `await`, the getter calls it again                                | `RangeError: Maximum call stack size exceeded` after about 1,300 calls                                                                                                                       |
+| `visitLater`, the getter starts one new run for each run                          | the run that our program started ended with 3 after 15 further runs; the chain went on until the trial stopped it at 2,000,000 runs, of which 1,999,985 had ended; a timer of 0 ms never ran |
+| the other program alone: `const again = () => { Promise.resolve().then(again); }` | the same: 2,000,000 rounds, and the timer never ran                                                                                                                                          |
+
+Every run of our function ends, also the first one, and its caller gets the result. What has no end is the row of new runs, and the getter starts each of them. The last row shows that this program needs nothing of ours for it: it can keep every timer waiting with one line. A check would have to stop a run because many others ran before it, and a server that calls the same function for each request looks the same. The issue asks that an endless loop and an endless recursion **of the checked program** do not compile, and here the recursion closes only through code that is not in it. When this code is in the program, the getter is an edge of the call graph and the recursion is `CP200`. So there is no check, and no message.
+
+**The replaced library.** Trial with a replacement that is made before our module is loaded:
+
+| Replaced                                           | `for...of` | `[...values]` | `values.forEach` | `Math.floor` in a loop |
+| -------------------------------------------------- | ---------- | ------------- | ---------------- | ---------------------- |
+| `Array.prototype[Symbol.iterator]`, without an end | stopped    | endless       | ends             | ends                   |
+| `next` of the iterator of an array, without an end | stopped    | endless       | ends             | ends                   |
+| `Math.floor` with an endless loop                  | ends       | ends          | ends             | endless                |
+| `Array.prototype.forEach` with an endless loop     | ends       | ends          | endless          | ends                   |
+
+`for...of` is stopped because its count uses only operators of the language. For the others there is no sound check: a program cannot tell a replaced function from the real one, because every function that it could ask, also `Function.prototype.toString`, can be replaced as well. [Hardened JavaScript](https://github.com/endojs/endo/blob/HEAD/packages/ses/README.md) therefore freezes the library before any other code runs, which only the one who starts the program can do ([the proposal](https://github.com/tc39/proposal-ses)). So this stays an assumption of the proof: **the library is the real one when our module is loaded.**
 
 `for...in` over an object that gets fields while it is read ended in every run in Node.js, also when a setter added a field in each round: [ECMAScript](https://tc39.es/ecma262/multipage/ecmascript-language-statements-and-declarations.html#sec-enumerate-object-properties) does not guarantee that a new field is visited, and forbids to visit one name twice. It does not forbid an engine to visit every new one, so nothing proves this end for every engine.
 

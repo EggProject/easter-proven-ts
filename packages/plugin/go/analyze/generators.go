@@ -141,13 +141,16 @@ func (search *traversalSearch) withArguments(
 func (search *traversalSearch) endOfPart(node *shimast.Node) string {
 	switch {
 	case node.Kind == shimast.KindYieldExpression && node.AsYieldExpression().AsteriskToken != nil:
-		return search.endOf(node.Expression())
+		inner := *search
+		inner.reader = nil
+
+		return inner.endOf(node.Expression())
 	case !isLoop(node) || leavesFirstRound(node):
 		return ""
 	case node.Kind == shimast.KindForOfStatement && !isForAwait(node):
 		inner := *search
 		inner.code = append(slices.Clone(search.code), node.AsForInOrOfStatement().Statement)
-		inner.present = nil
+		inner.present, inner.reader = nil, nil
 
 		return inner.endOf(node.Expression())
 	default:

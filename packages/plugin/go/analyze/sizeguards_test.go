@@ -1,8 +1,11 @@
 package analyze_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
@@ -14,6 +17,7 @@ import (
 const (
 	countsRounds   = "_rounds < 0) { "
 	countsSteps    = "__steps(("
+	copiesElements = "__elements("
 	countsCallback = "__callback(("
 	checksLimit    = "__limit("
 	checksType     = "__typed("
@@ -26,18 +30,160 @@ const list: number[] = [1];
 const loud = { toString(): string { list.push(1); return ""; } };
 `
 
-// TestLoopsAreCheckedWhereOtherCodeCanRun verifies which check the emitted code gets
-// where the program does not show all code that can run between two elements. The proof
-// runs without ownership, whose errors about the same programs say nothing about the
-// end of a loop and would stop the build before the code is written.
-func TestLoopsAreCheckedWhereOtherCodeCanRun(test *testing.T) {
+// guardedLoop is a module and the text of the check that its emitted code has.
+type guardedLoop struct {
+	source, check string
+}
+
+// verifyGuards verifies which check the emitted code gets where the program does not show
+// all code that can run between two elements. The proof runs without ownership, whose
+// errors about the same programs say nothing about the end of a loop and would stop the
+// build before the code is written.
+func verifyGuards(test *testing.T, examples map[string]guardedLoop) {
+	test.Helper()
+
+	for name, example := range examples {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			result := analyzeModule(test, example.source,
+				&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}, withoutOwnership)
+			if len(result.Diagnostics) != settings.EmptyLength {
+				test.Fatalf("want no diagnostics, got %+v", result.Diagnostics)
+			}
+
+			verifyText(test, result.Rewritten, example.check)
+		})
+	}
+}
+
+// verifyText verifies that every emitted module has a text.
+func verifyText(test *testing.T, rewritten map[string]string, check string) {
+	test.Helper()
+
+	for _, text := range rewritten {
+		if !strings.Contains(text, check) {
+			test.Errorf("the emitted module has no %q:\n%s", check, text)
+		}
+	}
+}
+
+// TestIteratorsWithoutAnEndAreCounted verifies what counts the steps of an iterator that
+// can go on for ever, also where the loop itself runs no other code.
+func TestIteratorsWithoutAnEndAreCounted(test *testing.T) {
 	test.Parallel()
 
-	for name, example := range map[string]struct{ source, check string }{
+	verifyGuards(test, map[string]guardedLoop{
 		"a write to a field": {`
 export function count(from: ReadonlySet<number>, counter: { count: number }): void {
   for (const value of from) { counter.count = value; }
 }`, countsRounds},
+		"nothing but the steps of the iterator": {`
+export function last(from: readonly number[]): number {
+  let found = 0;
+  for (const value of from) { if (value !== 0) { found = value; } }
+  return found;
+}`, countsRounds},
+		"nothing but the steps of an iterator made before": {`
+export function last(from: ReadonlySet<number>): number {
+  const values = from.values();
+  let found = 0;
+  for (const value of values) { found = value; }
+  return found;
+}`, countsRounds},
+		"a typed array": {`
+export function last(from: Uint8Array): number {
+  let found = 0;
+  for (const value of from) { found = value; }
+  return found;
+}`, countsRounds},
+		"a callback that only assigns": {`
+export function last(from: ReadonlySet<number>): number {
+  let found = 0;
+  from.forEach((value: number): void => { found = value; });
+  return found;
+}`, countsCallback},
+		"yield*": {`
+function* all(from: readonly number[]): Generator<number, void> { yield* from; }
+export function size(from: readonly number[]): number { return [...all(from)].length; }`, countsSteps},
+		"a spread": {`
+export function size(from: readonly number[]): number { return [...from].length; }`, copiesElements},
+		"the arguments of a call": {`
+export function largest(from: readonly number[]): number { return Math.max(...from); }`, copiesElements},
+	})
+}
+
+// TestPatternsWithARestAreCounted verifies that a pattern with a rest element, which
+// reads a value to its end, reads something that counts.
+func TestPatternsWithARestAreCounted(test *testing.T) {
+	test.Parallel()
+
+	verifyGuards(test, map[string]guardedLoop{
+		"a pattern with a rest": {
+			`
+export function size(from: readonly number[]): number { const [first, ...others] = from; return others.length; }`,
+			copiesElements,
+		},
+		"a parameter with a rest": {`
+export function size([first, ...others]: readonly number[]): number { return others.length; }`, copiesElements},
+		"a nested pattern with a rest": {`
+export function size(from: { readonly all: readonly number[] }): number {
+  const { all: [first, ...others] } = from;
+  return others.length;
+}`, copiesElements},
+		"a pattern with a rest in the head of a loop": {`
+export function size(from: readonly (readonly number[])[]): number {
+  let found = 0;
+  for (const [first, ...others] of from) { found = others.length; }
+  return found;
+}`, copiesElements},
+		"a pattern with a rest in an assignment": {`
+export function size(from: { all: number[] }): number {
+  let first: number | undefined = 0;
+  let others: number[] = [];
+  ({ all: [first, ...others] } = from);
+  return others.length;
+}`, copiesElements},
+		"a pattern with a rest and a default value": {`
+export function size(from: { all?: number[] }): number {
+  let first: number | undefined = 0;
+  let others: number[] = [];
+  ({ all: [first, ...others] = [0] } = from);
+  return others.length;
+}`, copiesElements},
+		"a pattern that runs code before its rest": {`
+export function size(from: readonly (number | undefined)[]): number {
+  const [first = Math.random(), ...others] = from;
+  return others.length;
+}`, countsSteps},
+	})
+}
+
+// TestFunctionsThatReadIterablesAreCounted verifies that a function of the library that
+// reads a value to its end gets something that counts.
+func TestFunctionsThatReadIterablesAreCounted(test *testing.T) {
+	test.Parallel()
+
+	verifyGuards(test, map[string]guardedLoop{
+		"Array.from": {`
+export function size(from: readonly number[]): number { return Array.from(from).length; }`, copiesElements},
+		"a new Set": {`
+export function size(from: readonly number[]): number { return new Set(from).size; }`, copiesElements},
+		"a new Map": {
+			`
+export function size(from: readonly (readonly [number, number])[]): number { return new Map(from).size; }`,
+			copiesElements,
+		},
+		"a class of the project that extends Set": {`
+class Own extends Set<number> {}
+export function size(from: readonly number[]): number { return new Own(from).size; }`, countsSteps},
+		"Object.fromEntries": {
+			`
+export function read(from: readonly (readonly [string, number])[]): object { return Object.fromEntries(from); }`,
+			copiesElements,
+		},
+		"Promise.all": {`
+export function wait(from: readonly number[]): void { void Promise.all(from); }`, copiesElements},
 		"a write to a field in a callback": {`
 export function count(from: ReadonlySet<number>, counter: { count: number }): void {
   from.forEach((value: number): void => { counter.count = value; });
@@ -50,6 +196,15 @@ export function copy(from: ReadonlySet<number>, target: Set<number>): void {
 export function prices(from: readonly { readonly price: number }[]): number[] {
   return Array.from(from, (item: { readonly price: number }): number => item.price);
 }`, countsSteps},
+	})
+}
+
+// TestLimitsAreCheckedWhereOtherCodeCanRun verifies that a length in the condition of a loop
+// is checked where other code can run in it.
+func TestLimitsAreCheckedWhereOtherCodeCanRun(test *testing.T) {
+	test.Parallel()
+
+	verifyGuards(test, map[string]guardedLoop{
 		"a write to a field beside an index": {`
 export function count(from: readonly number[], counter: { count: number }): void {
   for (let index = 0; index < from.length; index++) { counter.count = index; }
@@ -66,6 +221,15 @@ export function sum(from: readonly number[]): number {
   for (let index = 0; index < from.length; index++) { found = from[index] ?? 0; }
   return found;
 }`, checksLimit},
+	})
+}
+
+// TestTextsAreCheckedWhereOtherCodeCanRun verifies that a text is checked where an object of
+// another program behind its type could run.
+func TestTextsAreCheckedWhereOtherCodeCanRun(test *testing.T) {
+	test.Parallel()
+
+	verifyGuards(test, map[string]guardedLoop{
 		"an object behind a text that is searched": {`
 export function count(value: unknown): number {
   const text = value as string;
@@ -109,23 +273,7 @@ function read(from: readonly number[], name: string): void {
   for (let index = 0; index < from.length; index++) { console.log("%s", name, index); }
 }
 export function run(): void { read(list, loud as unknown as string); }`, checksLimit},
-	} {
-		test.Run(name, func(test *testing.T) {
-			test.Parallel()
-
-			result := analyzeModule(test, example.source,
-				&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}, withoutOwnership)
-			if len(result.Diagnostics) != settings.EmptyLength {
-				test.Fatalf("want no diagnostics, got %+v", result.Diagnostics)
-			}
-
-			for _, text := range result.Rewritten {
-				if !strings.Contains(text, example.check) {
-					test.Errorf("the emitted module has no %q:\n%s", example.check, text)
-				}
-			}
-		})
-	}
+	})
 }
 
 // TestLoopsWithoutOtherCodeAreNotChecked verifies that a loop gets no check when no
@@ -137,23 +285,26 @@ func TestLoopsWithoutOtherCodeAreNotChecked(test *testing.T) {
 export function own(counter: { count: number }): void {
   for (const value of [1, 2, 3]) { counter.count = value; }
 }
-export function last(from: readonly number[]): number {
-  let found = 0;
-  for (const value of from) { if (value !== 0) { found = value; } }
-  return found;
-}
 export function text(name: string): string {
   let result = "";
   for (const part of name) { result = part; }
   return result;
 }
+export function given(...from: readonly number[]): number {
+  let found = 0;
+  for (const value of from) { found = value; }
+  return found + [...from].length;
+}
+export function rest(...[first, ...others]: readonly number[]): number { return others.length; }
 `)
 	if len(result.Diagnostics) != settings.EmptyLength {
 		test.Fatalf("want no diagnostics, got %+v", result.Diagnostics)
 	}
 
 	for _, rewritten := range result.Rewritten {
-		for _, check := range []string{countsRounds, countsSteps, countsCallback, checksLimit, checksType} {
+		for _, check := range []string{
+			countsRounds, countsSteps, copiesElements, countsCallback, checksLimit, checksType,
+		} {
 			if strings.Contains(rewritten, check) {
 				test.Errorf("the emitted module has %q:\n%s", check, rewritten)
 			}
@@ -161,14 +312,49 @@ export function text(name: string): string {
 	}
 }
 
+// verifyUnproven verifies that every module is CP200.
+func verifyUnproven(test *testing.T, sources map[string]string) {
+	test.Helper()
+
+	for name, source := range sources {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			result := analyzeModule(test, source,
+				&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}, withoutOwnership)
+			isUnproven := func(found driver.Diagnostic) bool { return found.Code == int32(diagnostic.Unproven) }
+
+			if !slices.ContainsFunc(result.Diagnostics, isUnproven) {
+				test.Errorf("want CP200, got %+v", result.Diagnostics)
+			}
+		})
+	}
+}
+
 // TestLoopsWithoutAPlaceForTheCheckAreNotProven verifies that a loop in which other code
 // can run stays CP200 where the emitted code cannot count and where a limit is read in a
-// way that has no check, that two reads of one value count as two answers, and that a
-// list that the program itself gives twice is found.
+// way that has no check.
 func TestLoopsWithoutAPlaceForTheCheckAreNotProven(test *testing.T) {
 	test.Parallel()
 
-	for name, source := range map[string]string{
+	verifyUnproven(test, map[string]string{
+		"a pattern with a rest behind which code runs": `
+export function size([first, ...others]: readonly number[], count: number = Math.random()): number {
+  return others.length + count;
+}`,
+		"a pattern with a rest beside further parameters of a generator": `
+export function* sizes([first, ...others]: readonly number[], ...more: readonly number[]): Generator<number, void> {
+  yield others.length;
+}
+export function size(from: readonly number[]): number { return [...sizes(from)].length; }`,
+		"a nested pattern with a rest behind which code runs": `
+export function size(from: { readonly all: readonly number[]; readonly count?: number }): number {
+  const { all: [first, ...others], count = Math.random() } = from;
+  return others.length + count;
+}`,
+		"an endless spread in the default value of a parameter": `
+function* endless(): Generator<number, void> { while (true) { yield 1; } }
+export function size(all: readonly number[] = [...endless()]): number { return all.length; }`,
 		"an iterator made before the loop": `
 export function count(from: ReadonlySet<number>, counter: { count: number }): void {
   const values = from.values();
@@ -179,6 +365,15 @@ function size(from: readonly number[]): number { return from.length; }
 export function count(from: readonly number[], counter: { count: number }): void {
   for (let index = 0; index < size(from); index++) { counter.count = index; }
 }`,
+	})
+}
+
+// TestTwoReadsOfOneValueAreTwoAnswers verifies that two reads of one value count as two answers
+// where other code can run between them.
+func TestTwoReadsOfOneValueAreTwoAnswers(test *testing.T) {
+	test.Parallel()
+
+	verifyUnproven(test, map[string]string{
 		"a length that is read by two names": `
 export function count(from: readonly number[]): void {
   const other = from;
@@ -205,6 +400,15 @@ export function count(from: readonly number[]): void {
   let index = 0;
   while (index < from.length) { if (from[0] !== undefined) { index += 1; } }
 }`,
+	})
+}
+
+// TestAListThatIsGivenTwiceIsFound verifies that a list that the program itself gives twice is
+// found.
+func TestAListThatIsGivenTwiceIsFound(test *testing.T) {
+	test.Parallel()
+
+	verifyUnproven(test, map[string]string{
 		"one list twice": `
 export function copy(values: readonly number[], target: number[]): void {
   for (const value of values) { target.push(value); }
@@ -234,19 +438,5 @@ export function copy(values: readonly number[], target: number[]): void {
   values = target;
   for (const value of values) { target.push(value); }
 }`,
-	} {
-		test.Run(name, func(test *testing.T) {
-			test.Parallel()
-
-			result := analyzeModule(test, source,
-				&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}, withoutOwnership)
-			for _, found := range result.Diagnostics {
-				if found.Code == int32(diagnostic.Unproven) {
-					return
-				}
-			}
-
-			test.Errorf("want CP200, got %+v", result.Diagnostics)
-		})
-	}
+	})
 }

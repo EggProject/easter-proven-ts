@@ -84,7 +84,8 @@ func (edits *fileEdits) uniqueName(base string, current *shape) string {
 func isSharedHelper(name string) bool {
 	return strings.HasPrefix(name, stateBase) || slices.Contains([]string{
 		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, sizeHelper, grewHelper, stepsHelper,
-		callbackHelper, limitHelper, typedHelper,
+		callbackHelper, limitHelper, typedHelper, elementsHelper, countedHelper, targetHelper, mappedHelper,
+		comparedHelper, listIterator,
 	}, name)
 }
 

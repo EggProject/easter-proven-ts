@@ -175,7 +175,7 @@ func (search *mentionSearch) useOf(mention *shimast.Node) mentionUse {
 // stands directly in it, whatever the value is.
 func onlyReadsOperand(parent, node *shimast.Node) bool {
 	switch parent.Kind {
-	case shimast.KindVariableDeclaration:
+	case shimast.KindVariableDeclaration, shimast.KindParameter:
 		return parent.Name() == node
 	case shimast.KindImportSpecifier, shimast.KindImportClause, shimast.KindExportSpecifier,
 		shimast.KindForOfStatement, shimast.KindTypeOfExpression, shimast.KindExpressionStatement,

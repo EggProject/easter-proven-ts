@@ -141,11 +141,24 @@ func (analyzer *Analyzer) judgeTraversal(found *traversal) openTraversal {
 		return openTraversal{reason: reason, state: state}
 	}
 
-	if analyzer.executed(codeAround(found.node)).ends || analyzer.endsAlone(found) {
+	// A run starts behind the parameters of a function, so it says nothing about a
+	// pattern in them.
+	if !isInParameter(found.node) && analyzer.executed(codeAround(found.node)).ends || analyzer.endsAlone(found) {
 		return ended
 	}
 
 	return openTraversal{reason: reason, state: ""}
+}
+
+// isInParameter reports whether a node stands in a parameter of the function around it.
+func isInParameter(node *shimast.Node) bool {
+	for parent := node; parent != nil && !shimast.IsFunctionLike(parent); parent = parent.Parent {
+		if parent.Kind == shimast.KindParameter {
+			return true
+		}
+	}
+
+	return false
 }
 
 // checkClosing reports a traversal that leaves a generator before its end, when
@@ -212,7 +225,7 @@ func (analyzer *Analyzer) endOfTraversal(found *traversal) string {
 	search := &traversalSearch{
 		analyzer: analyzer, whole: found.whole, code: found.code, others: found.waits || runsOthers(found.code),
 		generators: map[*shimast.Node]bool{}, present: analyzer.presentKeys(found.keys),
-		lent: map[*shimast.Symbol]*shimast.Node{},
+		reader: nil, lent: map[*shimast.Symbol]*shimast.Node{},
 	}
 
 	for _, name := range found.values {
@@ -351,11 +364,25 @@ func targetTraversal(file *shimast.SourceFile, literal *shimast.Node) []*travers
 	}
 
 	iterable := literal
-	if parent := withOuter(literal).Parent; parent.Kind == shimast.KindBinaryExpression {
+	if parent := withOuter(literal).Parent; parent.Kind == shimast.KindBinaryExpression &&
+		!isDefaultInPattern(parent) {
 		iterable = parent.AsBinaryExpression().Right
 	}
 
 	return []*traversal{traversalOf(last, iterable, "the pattern "+nodeText(file, literal))}
+}
+
+// isDefaultInPattern reports whether an assignment only gives a default value to a part
+// of a pattern: the outer pattern gives the value that is read.
+func isDefaultInPattern(assignment *shimast.Node) bool {
+	switch parent := withOuter(assignment).Parent; parent.Kind {
+	case shimast.KindPropertyAssignment:
+		return isAssignmentTarget(parent.Parent)
+	case shimast.KindArrayLiteralExpression:
+		return isAssignmentTarget(parent)
+	default:
+		return false
+	}
 }
 
 // isAssignmentTarget reports whether an array or an object literal is the

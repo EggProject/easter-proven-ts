@@ -108,19 +108,27 @@ func (analyzer *Analyzer) isUndecidedCall(call *shimast.Node) bool {
 // list, an object with keys, or a pattern of such values. A parameter of the type
 // any, unknown or of a type variable takes every value and promises no such thing.
 func (analyzer *Analyzer) walksParameter(signature *shimchecker.Signature, position int) bool {
+	declared := analyzer.declaredParameter(signature, position)
+
+	return declared == nil || analyzer.isWalked(declared)
+}
+
+// declaredParameter is the type that a function declares for an argument, or nil when it
+// declares none.
+func (analyzer *Analyzer) declaredParameter(signature *shimchecker.Signature, position int) *shimchecker.Type {
 	if signature == nil || signature.Declaration() == nil {
-		return true
+		return nil
 	}
 
 	parameters := slices.DeleteFunc(slices.Clone(signature.Declaration().Parameters()),
 		func(parameter *shimast.Node) bool { return parameter.Name().Text() == "this" })
 	if len(parameters) == settings.EmptyLength {
-		return true
+		return nil
 	}
 
 	parameter := parameters[min(position, len(parameters)-singleArgument)]
 	if parameter.Type() == nil {
-		return true
+		return nil
 	}
 
 	declared := analyzer.checker.GetTypeFromTypeNode(parameter.Type())
@@ -128,7 +136,7 @@ func (analyzer *Analyzer) walksParameter(signature *shimchecker.Signature, posit
 		declared = analyzer.checker.GetIndexTypeOfType(declared, analyzer.checker.GetNumberType())
 	}
 
-	return analyzer.isWalked(declared)
+	return declared
 }
 
 // isWalked reports whether a type names a value that has elements or keys.

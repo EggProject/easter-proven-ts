@@ -81,15 +81,11 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	read := held
 	held, isPath := search.lentValue(held)
 
-	if search.isUndisturbed() {
-		return ""
-	}
-
 	root := analyzer.rootOf(held)
 	root.isPath = root.isPath || isPath
 
 	if analyzer.getsNoElement(held, root) {
-		return search.guardGrowth(read, false)
+		return search.guardGrowth(read)
 	}
 
 	name := nodeText(sourceFileOf(held), held)
@@ -98,19 +94,18 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	}
 
 	growth := search.newGrowthSearch(held, root)
-
 	found := growth.additionIn(search.code)
-	if found == nil {
-		return search.guardGrowth(read, growth.isAlone)
+
+	switch {
+	case found == nil && growth.isAlone:
+		return ""
+	case found == nil:
+		return search.guardGrowth(read)
+	default:
 	}
 
 	return nodeText(sourceFileOf(found), found) + " at " + analyzer.location(sourceFileOf(found), found) +
 		" " + addsElement + name + " during the traversal, and every added element is read too"
-}
-
-// isUndisturbed reports whether no code runs between two steps of the traversal.
-func (search *traversalSearch) isUndisturbed() bool {
-	return len(search.code) == settings.EmptyLength && !search.others
 }
 
 func (search *traversalSearch) newGrowthSearch(held *shimast.Node, root holderRoot) *growthSearch {

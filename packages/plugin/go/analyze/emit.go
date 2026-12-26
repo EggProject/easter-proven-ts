@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -17,10 +18,27 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
+// editRank orders the edits at one position.
+type editRank int
+
+const (
+	closesCheck editRank = iota
+	insertsText
+)
+
 // edit inserts text at position. Of two edits at the same position, the text of
 // the one with the smaller sequence stands first.
 type edit struct {
+	// moved is a node whose rendered text follows the text, and behind stands behind it.
+	moved *shimast.Node
+	// replaced is the node in whose place the text stands.
+	replaced *shimast.Node
 	text     string
+	behind   string
+	// rank is closesCheck when the text closes a check, which was opened at start. The start
+	// is kept as a negative number, so that the check that was opened last closes first.
+	rank     editRank
+	start    int
 	position int
 	sequence int
 }
@@ -46,6 +64,14 @@ type fileEdits struct {
 	checksCallbacks bool
 	checksLimits    bool
 	checksTypes     bool
+	// checksPlaces is set for a loop whose rounds a written number limits. The others are
+	// set for the checks of the iterators that a spread, a pattern or a method of the
+	// library reads.
+	checksPlaces      bool
+	copiesSteps       bool
+	checksTargets     bool
+	checksMapped      bool
+	checksComparisons bool
 	// states is the number of variables that these checks declare.
 	states int
 }
@@ -60,28 +86,54 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		names:   map[*shape]string{},
 		edits:   nil,
 
-		checksArrays:    false,
-		checksResolved:  false,
-		checksSizes:     false,
-		checksSteps:     false,
-		checksCallbacks: false,
-		checksLimits:    false,
-		checksTypes:     false,
-		states:          settings.EmptyLength,
+		checksArrays:      false,
+		checksResolved:    false,
+		checksSizes:       false,
+		checksSteps:       false,
+		checksCallbacks:   false,
+		checksLimits:      false,
+		checksTypes:       false,
+		checksPlaces:      false,
+		copiesSteps:       false,
+		checksTargets:     false,
+		checksMapped:      false,
+		checksComparisons: false,
+		states:            settings.EmptyLength,
 	}
 }
 
 func (edits *fileEdits) insert(position int, text string) {
-	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: len(edits.edits)})
+	edits.edits = append(edits.edits, edit{
+		position: position, text: text, moved: nil, behind: "", replaced: nil, rank: insertsText,
+		start: settings.EmptyLength, sequence: len(edits.edits),
+	})
 }
 
-// insertClosing inserts the text that closes a check, before every closing text
-// inserted earlier at the same position. Two checked expressions that end at the
-// same position lie one inside the other, and visit reaches the function around
-// the other one first, so the later text belongs to the inner check, which has to
-// be closed first.
-func (edits *fileEdits) insertClosing(position int, text string) {
-	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: -len(edits.edits)})
+// insertClosing inserts the text that closes a check, which was opened at start. Two
+// checked expressions that end at the same position lie one inside the other: the one
+// that starts later is the inner one, which has to be closed first. When both start at
+// the same position too, visit has reached the outer one first.
+func (edits *fileEdits) insertClosing(start, position int, text string) {
+	edits.edits = append(edits.edits, edit{
+		position: position, text: text, moved: nil, behind: "", replaced: nil, rank: closesCheck, start: -start,
+		sequence: -len(edits.edits),
+	})
+}
+
+// replace puts a name in the place of a node, whose text then stands somewhere else.
+func (edits *fileEdits) replace(node *shimast.Node, name string) {
+	edits.edits = append(edits.edits, edit{
+		position: edits.startOf(node), text: name, moved: nil, behind: "", replaced: node,
+		rank: insertsText, start: settings.EmptyLength, sequence: math.MaxInt,
+	})
+}
+
+// insertMoved inserts the text of a node, with the checks in it, between two texts.
+func (edits *fileEdits) insertMoved(position int, before string, moved *shimast.Node, behind string) {
+	edits.edits = append(edits.edits, edit{
+		position: position, text: before, moved: moved, behind: behind, replaced: nil, rank: insertsText,
+		start: settings.EmptyLength, sequence: len(edits.edits),
+	})
 }
 
 // javaScriptString renders text as a JavaScript string literal. TypeScript keeps
@@ -280,14 +332,14 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	if checker := edits.checkerName(returns.shape); checker != "" {
 		edits.insert(start, prefix.String()+edits.exitHelper(returns)+"((")
 		location := analyzer.location(edits.file, body)
-		edits.insertClosing(body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
+		edits.insertClosing(start, body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
 
 		return
 	}
 
 	if len(entry) > settings.EmptyLength {
 		edits.insert(start, prefix.String()+settings.OpenParenthesis)
-		edits.insertClosing(body.End(), "))")
+		edits.insertClosing(start, body.End(), "))")
 	}
 }
 
@@ -344,6 +396,7 @@ func (analyzer *Analyzer) wrapReturn(
 	checker := edits.checkerName(returns.shape)
 	edits.insert(start, edits.exitHelper(returns)+"((")
 	edits.insertClosing(
+		start,
 		expression.End(),
 		"), "+edits.returnCheckArguments(
 			checker,
@@ -377,33 +430,76 @@ func (edits *fileEdits) render() string {
 
 	helpers.WriteString(edits.guardHelpersSource())
 
-	if edits.checksArrays || edits.checksSizes || edits.checksSteps || edits.checksCallbacks {
+	if edits.checksArrays || edits.asksSizes() {
 		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
 	}
 
-	slices.SortFunc(edits.edits, func(first, second edit) int {
-		return cmp.Or(cmp.Compare(first.position, second.position), cmp.Compare(first.sequence, second.sequence))
+	if edits.copiesSteps {
+		edits.insert(edits.firstStatementPosition(),
+			"const "+edits.prefix+listIterator+" = Array.prototype[Symbol.iterator]; ")
+	}
+
+	edits.sortEdits()
+
+	rendered := edits.renderBetween(settings.EmptyLength, len(edits.file.Text()), func(edit) bool { return true })
+
+	if helpers.Len() > settings.EmptyLength {
+		rendered += newline + helpers.String() + newline
+	}
+
+	return rendered
+}
+
+// renderNode renders a node with the edits in it, and nothing without a node.
+func (edits *fileEdits) renderNode(node *shimast.Node) string {
+	if node == nil {
+		return ""
+	}
+
+	start, end := edits.startOf(node), node.End()
+
+	return edits.renderBetween(start, end, func(inner edit) bool {
+		return inner.position > start && inner.position < end
 	})
+}
+
+// sortEdits orders the edits by their position, and at the same one the texts that close a
+// check first.
+func (edits *fileEdits) sortEdits() {
+	slices.SortFunc(edits.edits, func(first, second edit) int {
+		return cmp.Or(
+			cmp.Compare(first.position, second.position), cmp.Compare(first.rank, second.rank),
+			cmp.Compare(first.start, second.start), cmp.Compare(first.sequence, second.sequence),
+		)
+	})
+}
+
+// renderBetween renders the text between two positions with the sorted edits that belong
+// to it. Those in a node that is moved stand in the text of that node.
+func (edits *fileEdits) renderBetween(start, end int, belongs func(change edit) bool) string {
+	var rendered strings.Builder
 
 	text := edits.file.Text()
-
-	var (
-		rendered strings.Builder
-		written  int
-	)
+	written := start
 
 	for _, change := range edits.edits {
+		if change.position < written || change.position > end || !belongs(change) {
+			continue
+		}
+
 		rendered.WriteString(text[written:change.position])
 		rendered.WriteString(change.text)
 
 		written = change.position
+
+		if change.replaced != nil {
+			written = change.replaced.End()
+		}
+
+		rendered.WriteString(edits.renderNode(change.moved) + change.behind)
 	}
 
-	rendered.WriteString(text[written:])
-
-	if helpers.Len() > settings.EmptyLength {
-		rendered.WriteString(newline + helpers.String() + newline)
-	}
+	rendered.WriteString(text[written:end])
 
 	return rendered.String()
 }
