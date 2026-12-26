@@ -4,13 +4,9 @@ description: Installs the pinned Node.js and golangci-lint with mise, by mise.to
 runs:
   using: composite
   steps:
-    - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-      with:
-        version: 2026.12.18
-        sha256: a893a2fe6f59886986587b6aaa982cd0d7f978eba68b30a5e0959ad564183438
-        # A cache could come from an earlier commit of the pull request (../cache-trust/action.yml).
-        cache: false
-
-    - name: Install the pinned packages
+    # The script of the container and of a computer, because the organization allows no action of others, that of mise neither. It restores no cache: one could come from an earlier commit of the pull request (../cache-trust/action.yml).
+    - name: Install the pinned programs and packages
       shell: bash
-      run: npm ci
+      run: |
+        scripts/setup.sh
+        echo "$GITHUB_WORKSPACE/.tools/bin" >>"$GITHUB_PATH"

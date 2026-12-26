@@ -157,8 +157,8 @@ const writeCheckout = async (directory, isPinned) => {
 };
 
 /**
- * What the fakes answer: the system, the processor, how the download ends and the command of mise that fails.
- * @typedef {{ readonly system?: string, readonly machine?: string, readonly download?: "failed" | "interrupted", readonly failure?: string }} FakeAnswers
+ * What the fakes answer: the system, the processor, how the download ends, the command of mise that fails, and whether it is a run on GitHub.
+ * @typedef {{ readonly system?: string, readonly machine?: string, readonly download?: "failed" | "interrupted", readonly failure?: string, readonly isRemote?: boolean }} FakeAnswers
  */
 
 /**
@@ -195,6 +195,7 @@ const setupCheckout = async (directory, { isPinned }) => {
         FAKE_MISE: mise,
         FAKE_MISE_FAILURE: answers.failure ?? "",
         FAKE_SYSTEM: answers.system ?? "Linux",
+        GITHUB_ACTIONS: answers.isRemote === true ? "true" : "",
         PATH: pathWith(fakes),
         TMPDIR: temporary,
       },

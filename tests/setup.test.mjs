@@ -76,6 +76,16 @@ await test("setup.sh installs the packages again only after a change of their fi
   );
 });
 
+await test("setup.sh leaves z3 to the cache of Turborepo in a run on GitHub", async () => {
+  await withDirectory(async (directory) => {
+    const { setup } = await setupCheckout(directory, { isPinned: true });
+    const { calls, output, status } = await setup({ isRemote: true });
+    assert.equal(status, SUCCESS, output);
+    assert.ok(calls.includes(INSTALL_PACKAGES));
+    assert.ok(!calls.includes(BUILD_SOLVER));
+  });
+});
+
 await test("setup.sh stops when mise does not say where a program is", async () => {
   await withDirectory(async (directory) => {
     const { checkout, setup } = await setupCheckout(directory, { isPinned: true });

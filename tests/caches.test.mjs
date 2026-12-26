@@ -184,11 +184,6 @@ await test("no action that installs programs restores a cache", () => {
   // Without the second one, setup-node restores a cache that nobody asked for, because package.json names its package manager.
   assert.ok(inputs.every((values) => !("cache" in values)));
   assert.ok(inputs.every((values) => values["package-manager-cache"] === false));
-  const programs = steps.filter(({ uses = "" }) => uses.startsWith("jdx/mise-action@"));
-  assert.deepEqual(
-    programs.map(({ with: values = {} }) => values.cache),
-    [false],
-  );
 });
 
 await test("CodeQL restores no cache of its own", async () => {
