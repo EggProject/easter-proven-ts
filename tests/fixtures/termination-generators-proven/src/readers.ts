@@ -113,3 +113,10 @@ export async function copiedSet(all: ReadonlySet<number>): Promise<number> {
   }
   return count;
 }
+
+export function flattened(): number[] {
+  return [1]
+    .values()
+    .flatMap((value: number): number[] => [value, value + 1])
+    .toArray();
+}

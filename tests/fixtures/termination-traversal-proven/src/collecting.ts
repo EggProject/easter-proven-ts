@@ -36,12 +36,6 @@ export function copyInto(values: ReadonlySet<number>, target: Set<number>): void
   }
 }
 
-export function eachOf(values: ReadonlySet<number>, visit: (value: number) => void): void {
-  for (const value of values) {
-    visit(value);
-  }
-}
-
 class Basket {
   readonly #items: Set<number> = new Set();
 
@@ -88,4 +82,45 @@ export function worklist(start: string): string[] {
 
 export function lengthOf(prices: number[] | number): number {
   return Array.isArray(prices) ? prices.length : 1;
+}
+
+// Every name that is found is added once, and the loop has a limit.
+export function reachable(start: string, nextOf: ReadonlyMap<string, readonly string[]>): string[] {
+  const found: string[] = [start];
+  for (let index = 0; index < 1000; index++) {
+    const name = found[index];
+    if (name === undefined) {
+      break;
+    }
+    for (const next of nextOf.get(name) ?? []) {
+      if (!found.includes(next)) {
+        found.push(next);
+      }
+    }
+  }
+  return found;
+}
+
+export function sumOfRates(rates: ReadonlyMap<string, number>): number {
+  let sum = 0;
+  for (const [name, rate] of rates) {
+    console.log(name);
+    sum += Math.round(rate);
+  }
+  return sum;
+}
+
+export function linesOfRates(rates: ReadonlyMap<string, number>): string[] {
+  const lines: string[] = [];
+  for (const [name, rate] of rates) {
+    lines.push(`${name}: ${rate.toFixed(2)}`);
+  }
+  return lines;
+}
+
+// To add the element that is read again makes no Set larger.
+export function addAll(from: ReadonlySet<number>, to: Set<number>): void {
+  for (const value of from) {
+    to.add(value);
+  }
 }

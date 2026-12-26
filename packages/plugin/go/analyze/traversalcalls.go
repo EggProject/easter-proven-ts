@@ -206,7 +206,7 @@ func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, call
 		return []traversal{read}
 	}
 
-	read.keys, read.values = parametersOfForEach(callback, isMapType(current))
+	_, read.values = parametersOfForEach(callback, isMapType(current))
 
 	return []traversal{read}
 }
