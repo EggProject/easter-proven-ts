@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "commonjs",
+    "lib": ["ESNext", "DOM"],
+    "strict": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,153 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/hidden-rounds.ts",
+        "line": 5,
+        "contains": [
+          "Wait not proven: a round of runForever in roundFromOutside may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-rounds.ts",
+        "line": 9,
+        "contains": [
+          "Wait not proven: a round of runForever in secondName may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-rounds.ts",
+        "line": 10,
+        "contains": [
+          "Wait not proven: a round of runForever in secondName may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-rounds.ts",
+        "line": 21,
+        "contains": [
+          "Wait not proven: a round of runForever in valueWithTypeOfLibrary may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 17,
+        "contains": ["End not proven for a round of runForever in insideAnotherRound"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 25,
+        "contains": ["End not proven for a round of runForever in throughFunction"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 30,
+        "contains": ["End not proven for a round of runForever in returnedInRound"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 7,
+        "contains": [
+          "Wait not proven: a round of runForever in emptyRound may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 11,
+        "contains": [
+          "Wait not proven: a round of runForever in awaitsUndefined may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 17,
+        "contains": [
+          "Wait not proven: a round of runForever in awaitsResolved may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 23,
+        "contains": [
+          "Wait not proven: a round of runForever in returnsResolved may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 29,
+        "contains": [
+          "Wait not proven: a round of runForever in awaitsFunctionWithoutWait may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 35,
+        "contains": [
+          "Wait not proven: a round of runForever in awaitsElementsOfArray may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 49,
+        "contains": [
+          "Wait not proven: a round of runForever in awaitsInAnotherFunction may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 58,
+        "contains": [
+          "Wait not proven: a round of runForever in awaitsOnOnePath may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 69,
+        "contains": [
+          "Wait not proven: a round of runForever in swallowsError may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 80,
+        "contains": [
+          "Wait not proven: a round of runForever in underAnotherName may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 84,
+        "contains": [
+          "Wait not proven: a round of runForever in throughAnotherFile may let no other code run"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 88,
+        "contains": [
+          "Wait not proven: a round of runForever in throughNamespace may let no other code run"
+        ]
+      }
+    ]
+  }
+}

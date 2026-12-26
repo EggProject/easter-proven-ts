@@ -193,6 +193,10 @@ func (analyzer *Analyzer) Run() *Result {
 		}
 	}
 
+	for _, file := range result.Files {
+		analyzer.checkTraversals(file)
+	}
+
 	result.Diagnostics = analyzer.diagnostics
 	result.Proved = analyzer.proved
 

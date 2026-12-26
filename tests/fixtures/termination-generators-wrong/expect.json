@@ -1,0 +1,211 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 11,
+        "contains": ["End not proven for the spread of passesOn() in spreadOfDelegation"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 15,
+        "contains": ["End not proven for one step of startsItself in startsItself"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 19,
+        "contains": ["End not proven for one step of readsItself in readsItself"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 25,
+        "contains": ["End not proven for one step of startsOther in startsOther"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 30,
+        "contains": ["End not proven for one step of startsFirst in startsFirst"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over elements(own) in readerAdds"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
+        "line": 18,
+        "contains": ["End not proven for the call own.forEach(...) in forEachAdds"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
+        "line": 27,
+        "contains": ["End not proven for the call own.forEach(...) in forEachAddsToArgument"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
+        "line": 35,
+        "contains": ["End not proven for the call Array.from(...) in mapperAdds"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
+        "line": 44,
+        "contains": ["End not proven for the for...of over all in callerCanAdd"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growing-reader.ts",
+        "line": 45,
+        "contains": [
+          "item cannot be moved into the part of callerCanAdd after the await at src/growing-reader.ts:46, which runs after callerCanAdd returns, in an earlier iteration of the loop: all is a parameter without Owned"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 8,
+        "contains": ["End not proven for new Set(...) in inSet"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 9,
+        "contains": ["End not proven for the call Array.from(...) in inArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 10,
+        "contains": ["End not proven for new Uint8Array(...) in inTypedArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 11,
+        "contains": ["End not proven for the spread of numbers() in inArguments"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 13,
+        "contains": ["End not proven for the call Object.groupBy(...) in inGroups"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 16,
+        "contains": ["End not proven for the call Promise.all(...) in inAll"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 20,
+        "contains": ["End not proven for the call Promise.race(...) in inRace"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 24,
+        "contains": ["End not proven for the call Array.fromAsync(...) in inAsynchronousArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 27,
+        "contains": ["End not proven for the call numbers().toArray(...) in inIteratorArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 28,
+        "contains": ["End not proven for the call numbers().some(...) in inSome"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 29,
+        "contains": ["End not proven for the call numbers().find(...) in inFind"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 30,
+        "contains": ["End not proven for the call numbers().reduce(...) in inReduce"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 33,
+        "contains": ["End not proven for the call numbers().forEach(...) in inForEach"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 39,
+        "contains": [
+          "End not proven for one step of numbers().filter((value: number): boolean => value === 2) in inFilter"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 40,
+        "contains": [
+          "End not proven for one step of numbers().flatMap((): number[] => []) in inFlatMap"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 41,
+        "contains": ["End not proven for one step of numbers().drop(Infinity) in inDrop"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 44,
+        "contains": ["End not proven for the pattern [, ...others] in inRest"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 48,
+        "contains": ["End not proven for the pattern [first, ...others] in inParameter"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 54,
+        "contains": ["End not proven for the pattern [, ...others] in inAssignedRest"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 59,
+        "contains": ["End not proven for the for...of over numbers() in inLoop"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 77,
+        "contains": ["End not proven for the call Array.from(...) in inOwnIterator"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 81,
+        "contains": ["End not proven for the call new Set([1]).union(...) in inUnion"]
+      }
+    ]
+  }
+}

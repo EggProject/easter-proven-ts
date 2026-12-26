@@ -1,0 +1,67 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/generator-spread.ts",
+        "line": 9,
+        "contains": ["End not proven for the spread of numbers() in generatorSpread"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 5,
+        "contains": ["all.add(item)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 14,
+        "contains": ["values.set(key, 1)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 23,
+        "contains": ["all.add(item)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 36,
+        "contains": ["target.add(item + 1)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 45,
+        "contains": ["same.add(item + 1)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 53,
+        "contains": ["list.push(item)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 61,
+        "contains": ["list[list.length]"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 69,
+        "contains": ["Reflect.apply(list.push, list, [item])"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 77,
+        "contains": ["list.push(item)"]
+      }
+    ]
+  }
+}
