@@ -108,7 +108,11 @@ func (prover *prover) endOf(current *loop, node *shimast.Node) loopEnd {
 
 	switch {
 	case node.Kind == shimast.KindForOfStatement || node.Kind == shimast.KindCallExpression:
-		return prover.endOfIteration(node)
+		if end := prover.endOfIteration(node); end.reason == "" || !prover.runsOnce(current, node) {
+			return end
+		}
+
+		return provenEnd()
 	case prover.movesList(node) || prover.hasMeasure(current, node):
 		return provenEnd()
 	default:

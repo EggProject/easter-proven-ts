@@ -40,26 +40,98 @@ func (analyzer *Analyzer) runsOnlyByName(function *shimast.Node) bool {
 	}
 
 	name := declaration.Name()
-	direct := true
+
+	return analyzer.everyNode(func(node *shimast.Node) bool {
+		return !analyzer.givesModule(node) && (node == name || !isNamed(node, nameText(name)) || isCalledName(node) ||
+			declaration.Kind != shimast.KindMethodDeclaration && !analyzer.canStandFor(node, declaration))
+	})
+}
+
+// canStandFor reports whether a name stands for a declaration, or for something that is
+// not known.
+func (analyzer *Analyzer) canStandFor(name, declaration *shimast.Node) bool {
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+	if name.Parent.Kind == shimast.KindShorthandPropertyAssignment {
+		symbol = analyzer.checker.GetShorthandAssignmentValueSymbol(name.Parent)
+	}
+
+	if symbol == nil {
+		return true
+	}
+
+	found := analyzer.checker.SkipAlias(symbol).ValueDeclaration()
+
+	return found == nil || found == declaration
+}
+
+// everyNode reports whether a condition holds for every node of the program that is
+// no declaration, also of a file that the configuration excludes.
+func (analyzer *Analyzer) everyNode(accepts func(node *shimast.Node) bool) bool {
+	accepted := true
 
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		direct = direct && !analyzer.givesModule(node) && (node == name || !isNamed(node, nameText(name)) || isCalledName(node))
-		if direct {
+		if accepted = accepts(node); accepted {
 			node.ForEachChild(visit)
 		}
 
-		return !direct
+		return !accepted
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {
-		if !file.IsDeclarationFile {
+		if accepted && !file.IsDeclarationFile {
 			file.AsNode().ForEachChild(visit)
 		}
 	}
 
-	return direct
+	return accepted
+}
+
+// ownMethod is the private method that a call such as this.add(value) runs, or nil.
+// No class can replace a private member of another one, and no code of the program
+// writes this one.
+func (analyzer *Analyzer) ownMethod(callee *shimast.Node) *shimast.Node {
+	if callee.Kind != shimast.KindPropertyAccessExpression ||
+		skipOuter(callee.Expression()).Kind != shimast.KindThisKeyword {
+		return nil
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(callee.Name())
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return nil
+	}
+
+	declaration := symbol.ValueDeclaration()
+	name := nameText(callee.Name())
+
+	if declaration.Kind != shimast.KindMethodDeclaration || !isPrivateMember(declaration) ||
+		!analyzer.everyNode(func(node *shimast.Node) bool {
+			return !isNamed(node, name) || !givesMember(node) || !analyzer.canStandFor(node, declaration)
+		}) {
+		return nil
+	}
+
+	return declaration
+}
+
+// isPrivateMember reports whether only the class of a member can name it.
+func isPrivateMember(member *shimast.Node) bool {
+	return member.ModifierFlags()&shimast.ModifierFlagsPrivate != noFlags ||
+		member.Name().Kind == shimast.KindPrivateIdentifier
+}
+
+// givesMember reports whether a name can be that of a member that gets another
+// value: it stands behind a point or in brackets where a value is written.
+func givesMember(name *shimast.Node) bool {
+	access := name.Parent
+
+	switch access.Kind {
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		return access.Expression() != name && isWriteTarget(access)
+	default:
+		return name.Kind == shimast.KindStringLiteral || name.Kind == shimast.KindNoSubstitutionTemplateLiteral
+	}
 }
 
 // declarationOfFunction is what gives a function its name: a function declaration,
@@ -148,11 +220,9 @@ func (analyzer *Analyzer) ownListField(expression *shimast.Node) *shimast.Symbol
 	}
 
 	declaration := symbol.ValueDeclaration()
-	isPrivate := declaration.ModifierFlags()&shimast.ModifierFlagsPrivate != noFlags ||
-		declaration.Name().Kind == shimast.KindPrivateIdentifier
-
-	if declaration.Kind != shimast.KindPropertyDeclaration || !isPrivate || declaration.Initializer() == nil ||
-		!analyzer.makesValue(declaration.Initializer()) || !analyzer.keepsField(declaration) {
+	if declaration.Kind != shimast.KindPropertyDeclaration || !isPrivateMember(declaration) ||
+		declaration.Initializer() == nil || !analyzer.makesValue(declaration.Initializer()) ||
+		!analyzer.keepsField(declaration) {
 		return nil
 	}
 
@@ -164,26 +234,10 @@ func (analyzer *Analyzer) ownListField(expression *shimast.Node) *shimast.Symbol
 // away. A use under the same name that is something else counts as one that does.
 func (analyzer *Analyzer) keepsField(declaration *shimast.Node) bool {
 	name := declaration.Name()
-	keeps := true
 
-	var visit func(node *shimast.Node) bool
-
-	visit = func(node *shimast.Node) bool {
-		keeps = keeps && (node == name || !isNamed(node, nameText(name)) || analyzer.keepsListOf(node, declaration))
-		if keeps {
-			node.ForEachChild(visit)
-		}
-
-		return !keeps
-	}
-
-	for _, file := range analyzer.program.SourceFiles() {
-		if !file.IsDeclarationFile {
-			file.AsNode().ForEachChild(visit)
-		}
-	}
-
-	return keeps
+	return analyzer.everyNode(func(node *shimast.Node) bool {
+		return node == name || !isNamed(node, nameText(name)) || analyzer.keepsListOf(node, declaration)
+	})
 }
 
 // keepsListOf reports whether a name is that of something else than the field, or a
