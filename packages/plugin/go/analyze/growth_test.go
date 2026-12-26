@@ -3,6 +3,7 @@ package analyze_test
 import (
 	"runtime/debug"
 	"runtime/metrics"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -105,12 +106,49 @@ func growingPrograms() []growingProgram {
 	}
 }
 
+// sharingPrograms name one object in two ways at each step, and then do what
+// makes the analysis search the last value for something.
+func sharingPrograms() []growingProgram {
+	const (
+		begin = "interface Item { price: PositiveOrZeroNumber }\ninterface Plain { price: number }\n" +
+			"function lower(item: Plain): void { item.price = -1; }\n"
+		loop  = "  const own: Item = { price: 3 };\n  for (let turn = 0; turn < 3; turn++) { lower(own); }\n"
+		twice = "  const held# = { left: held#-, right: held#- };\n"
+	)
+
+	return []growingProgram{
+		{
+			name: "two variables that conditions exchange, before a loop", steps: manySteps,
+			start: begin + "export function run(d: number): number {\n" +
+				"  let left: Item = { price: 1 };\n  let right: Item = { price: 2 };\n",
+			step: "  if (d > #) { left = right; }\n  if (d < #+) { right = left; }\n",
+			end:  loop + "  return left.price + right.price;\n}\n",
+		},
+		{
+			name: "a literal that names one object twice, before a loop", steps: manySteps,
+			start: begin + "export function run(): boolean {\n  const held0 = { price: 1 };\n", step: twice,
+			end: loop + "  return held#.left === held#.right;\n}\n",
+		},
+		{
+			name: "a literal that names one object twice, taken by a pattern", steps: manySteps,
+			start: "export function run(box: { kept: unknown }): void {\n  const held0 = { price: 1 };\n", step: twice,
+			end: "  [box.kept] = [held#];\n}\n",
+		},
+		{
+			name: "a literal that names one object twice, stored under a weaker type", steps: manySteps,
+			start: "export function run(): void {\n  const held0 = { price: 1 };\n",
+			step:  twice,
+			end:   "  const last: Record<string, unknown> = held#;\n}\n",
+		},
+	}
+}
+
 // TestTheWaysToOneThingAreWalkedOnce verifies that the analysis does not repeat
 // its work for every way that leads to an object, a type or a part.
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestTheWaysToOneThingAreWalkedOnce(test *testing.T) {
-	programs := growingPrograms()
+	programs := slices.Concat(growingPrograms(), sharingPrograms())
 
 	// The first analysis also loads what every later one uses.
 	allocated(test, programs[settings.FirstElement].text(firstStep))
@@ -122,6 +160,29 @@ func TestTheWaysToOneThingAreWalkedOnce(test *testing.T) {
 			expectGrowth(test, program.text(program.steps), program.text(program.steps+furtherSteps))
 		})
 	}
+}
+
+// TestAValueUnderTwoKeysIsAskedOnce verifies that a value that a Record has under
+// two keys is not searched twice at every level. The values under the keys of a
+// Record are not proven, so each of these programs has the same message.
+//
+//nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
+func TestAValueUnderTwoKeysIsAskedOnce(test *testing.T) {
+	types := growingProgram{
+		name: "", steps: manySteps, start: "type Keyed0 = Record<string, PositiveOrZeroNumber>;\n",
+		step: "type Keyed# = Record<string, Keyed#->;\n", end: "",
+	}
+	values := growingProgram{
+		name: "", steps: manySteps, start: "export function run(): void {\n  const held0: Keyed0 = { price: 1 };\n",
+		step: "  const held#: Keyed# = { left: held#-, right: held#- };\n", end: "}\n",
+	}
+	allocatedBy := func(steps int) uint64 {
+		return allocated(test, types.text(steps)+values.text(steps),
+			"[CP200] Contract not proven for initial value of variable held0 in run")
+	}
+
+	allocatedBy(firstStep)
+	expectSmallGrowth(test, allocatedBy(manySteps), allocatedBy(manySteps+furtherSteps))
 }
 
 // The number of levels of nestedQuantifiers.
@@ -161,23 +222,30 @@ func TestAQuantifierRunsItsCallbackOnceForItsWitness(test *testing.T) {
 func expectGrowth(test *testing.T, smaller, larger string) {
 	test.Helper()
 
-	small, large := allocated(test, smaller), allocated(test, larger)
+	expectSmallGrowth(test, allocated(test, smaller), allocated(test, larger))
+}
+
+// expectSmallGrowth is expectGrowth for the memory in bytes of the two programs.
+func expectSmallGrowth(test *testing.T, small, large uint64) {
+	test.Helper()
+
 	if float64(large) > float64(small)*largestGrowth {
 		test.Errorf("the smaller program allocates %d bytes, and the larger one %d", small, large)
 	}
 }
 
-// allocated is the memory in bytes that the analysis of a program allocates.
-func allocated(test *testing.T, source string) uint64 {
+// allocated is the memory in bytes that the analysis of a program allocates. The
+// program gets the wanted messages, a correct one none.
+func allocated(test *testing.T, source string, want ...string) uint64 {
 	test.Helper()
 
 	before := allocatedSoFar()
+	messages := analyzeSource(test, source)
+	bytes := allocatedSoFar() - before
 
-	if messages := analyzeSource(test, source); len(messages) > settings.EmptyLength {
-		test.Errorf("a correct program has mistakes:\n%s", strings.Join(messages, "\n"))
-	}
+	expectMessages(test, messages, want...)
 
-	return allocatedSoFar() - before
+	return bytes
 }
 
 // allocatedSoFar is the memory in bytes that the process allocated since it

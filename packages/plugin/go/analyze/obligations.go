@@ -168,18 +168,23 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 // that code can have changed through a type without these conditions cannot be
 // taken as one that has them.
 func (prover *prover) obligateUnderKeys(declared *shape, stored value, where place) {
-	if prover.analyzer.asksUnderKeys(declared) && prover.changedUnderKeys(declared, stored) {
+	if prover.analyzer.asksUnderKeys(declared) && prover.changedUnderKeys(declared, stored, map[*identity]bool{}) {
 		prover.obligateUnknown(declared, where, where.target.what(where.path)+
 			" (it can have been changed through a type without its conditions)")
 	}
 }
 
 // changedUnderKeys reports whether code can have changed a value, or one that a
-// literal holds, through a type without the conditions of the declared type.
-func (prover *prover) changedUnderKeys(declared *shape, stored value) bool {
+// literal holds, through a type without the conditions of the declared type. seen
+// are the values that were asked for already: a literal can name one twice.
+func (prover *prover) changedUnderKeys(declared *shape, stored value, seen map[*identity]bool) bool {
 	changed := identityOf(stored)
 	if changed == nil {
 		return prover.sourceChanged(declared, stored.source)
+	}
+
+	if !firstVisit(seen, changed) {
+		return false
 	}
 
 	guaranteed := changed.contractAt(prover.epoch)
@@ -188,7 +193,7 @@ func (prover *prover) changedUnderKeys(declared *shape, stored value) bool {
 	}
 
 	return slices.ContainsFunc(partsOfValue(stored), func(part value) bool {
-		return prover.changedUnderKeys(declared, part)
+		return prover.changedUnderKeys(declared, part, seen)
 	})
 }
 

@@ -418,8 +418,38 @@ func patternAround(symbol *shimast.Symbol) *shimast.Node {
 
 func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
 	for _, choice := range object.choices() {
-		prover.exposeChoiceTo(declared, choice)
+		prover.exposeOnce(declared, choice.identity, func() { prover.exposeChoiceTo(declared, choice) })
 	}
+}
+
+// exposedObject is an object or an array in a place of a declared type.
+type exposedObject struct {
+	declared *shape
+	object   *identity
+}
+
+// exposeOnce exposes an object to a declared type, unless the same walk did so
+// before: a literal can name an object twice, and the ways to it double with
+// every literal around it.
+func (prover *prover) exposeOnce(declared *shape, object *identity, expose func()) {
+	exposed := exposedObject{declared: declared, object: object}
+	if declared.kind == shapeAnything && declared.indexed == nil {
+		exposed.declared = nil
+	}
+
+	if prover.exposedObjects[exposed] {
+		return
+	}
+
+	if prover.exposedObjects == nil {
+		prover.exposedObjects = map[exposedObject]bool{}
+
+		defer func() { prover.exposedObjects = nil }()
+	}
+
+	prover.exposedObjects[exposed] = true
+
+	expose()
 }
 
 // exposeChoiceTo is exposeObjectTo for one object.
@@ -445,6 +475,11 @@ func (prover *prover) exposeChoiceTo(declared *shape, object *objectValue) {
 }
 
 func (prover *prover) exposeArrayTo(declared *shape, handle *arrayHandle) {
+	prover.exposeOnce(declared, handle.identity, func() { prover.exposeElementsTo(declared, handle) })
+}
+
+// exposeElementsTo is exposeArrayTo for an array that the walk did not visit yet.
+func (prover *prover) exposeElementsTo(declared *shape, handle *arrayHandle) {
 	if handle.element != nil && !prover.analyzer.preserves(declared, arrayShapeOf(handle)) {
 		prover.expose(handle.identity)
 		prover.exposeArrayParts(handle)

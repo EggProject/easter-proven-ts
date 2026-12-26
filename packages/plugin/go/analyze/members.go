@@ -230,7 +230,7 @@ func (prover *prover) exposeCopied(target *shimast.Node, stored value) {
 
 		return inner.kind != shapeScalar
 	}) {
-		prover.exposePart(target, stored)
+		prover.exposePart(target, stored, map[*identity]bool{})
 	}
 }
 
@@ -247,23 +247,24 @@ func (prover *prover) assignPart(target *shimast.Node, stored value) {
 		prover.standsIn(target.AsBinaryExpression().Right)
 		prover.assignPart(target.AsBinaryExpression().Left, stored)
 	default:
-		prover.exposePart(target, stored)
+		prover.exposePart(target, stored, map[*identity]bool{})
 		prover.assign(target, prover.destructured(target, stored))
 	}
 }
 
 // exposePart exposes a value of which a target of a pattern gets a part that is
 // not followed: the type of the target can allow a write that breaks a condition
-// of it.
-func (prover *prover) exposePart(target *shimast.Node, stored value) {
-	if !prover.analyzer.isReference(target) {
+// of it. seen are the values that were followed already: a literal can name one
+// twice.
+func (prover *prover) exposePart(target *shimast.Node, stored value, seen map[*identity]bool) {
+	if !prover.analyzer.isReference(target) || !firstVisit(seen, identityOf(stored)) {
 		return
 	}
 
 	own := ownShapeOf(stored)
 	if own == nil {
 		for _, part := range partsOfValue(stored) {
-			prover.exposePart(target, part)
+			prover.exposePart(target, part, seen)
 		}
 
 		return

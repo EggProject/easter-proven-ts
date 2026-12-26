@@ -298,7 +298,7 @@ func analyzeProgram(
 	commandFlags flags,
 ) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
 	binary, solverError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
-	copied := &solverCopy{packaged: binary, isolated: nil, failure: solverError}
+	copied := &solverCopy{packaged: binary, isolated: nil, solverError: solverError}
 
 	if solverError == nil {
 		solver.OpenAtFirstQuery(copied.open)
@@ -322,17 +322,17 @@ func analyzeProgram(
 // solverCopy is the private copy of the solver, which a run makes at its first
 // query.
 type solverCopy struct {
-	// failure is why the plugin cannot use the solver, or nil.
-	failure error
+	// solverError is why the plugin cannot use the solver, or nil.
+	solverError error
 	// packaged is the binary in its package, and isolated the copy, or nil.
 	packaged, isolated *solvers.Binary
 }
 
 // open makes the copy and returns its executable.
 func (copied *solverCopy) open() (string, error) {
-	copied.isolated, copied.failure = copied.packaged.Isolate()
-	if copied.failure != nil {
-		return "", fmt.Errorf("copying the solver: %w", copied.failure)
+	copied.isolated, copied.solverError = copied.packaged.Isolate()
+	if copied.solverError != nil {
+		return "", fmt.Errorf("copying the solver: %w", copied.solverError)
 	}
 
 	return copied.isolated.Executable, nil
@@ -341,8 +341,8 @@ func (copied *solverCopy) open() (string, error) {
 // verified is why the plugin cannot use the solver, or nil. The copy was checked
 // while it was made; without one, the files of the package are checked here.
 func (copied *solverCopy) verified() error {
-	if copied.failure != nil || copied.isolated != nil {
-		return copied.failure
+	if copied.solverError != nil || copied.isolated != nil {
+		return copied.solverError
 	}
 
 	verifyError := copied.packaged.Verify()

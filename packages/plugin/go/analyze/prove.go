@@ -40,7 +40,9 @@ type prover struct {
 	exposedSources []exposedSource
 	// exposing are the unknown values that the exposure at work has met, or nil
 	// between two of them: what a value holds can lead back to it.
-	exposing       map[exposedSource]bool
+	exposing map[exposedSource]bool
+	// exposedObjects are the objects that the exposure at work has met, or nil.
+	exposedObjects map[exposedObject]bool
 	returnShape    *shape
 	analyzer       *Analyzer
 	unstable       map[string]bool
@@ -136,6 +138,7 @@ func (analyzer *Analyzer) newProver(
 		groups:         nil,
 		exposedSources: nil,
 		exposing:       nil,
+		exposedObjects: nil,
 		name:           name,
 		state:          newSharedMap[*shimast.Symbol, value](),
 		declared:       map[*shimast.Symbol]*shape{},

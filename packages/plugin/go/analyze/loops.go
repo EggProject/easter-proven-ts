@@ -243,8 +243,10 @@ func exposesOneOf(before *sharedMap[*shimast.Symbol, value], exposures []exposur
 		return false
 	}
 
+	seen := map[*identity]bool{}
+
 	for _, held := range before.entries() {
-		if holdsIdentity([]value{held}, exposed) {
+		if holdsIdentity(held, exposed, seen) {
 			return true
 		}
 	}
@@ -265,16 +267,38 @@ func exposedSince(exposures []exposure) map[*identity]bool {
 	return exposed
 }
 
-func holdsIdentity(values []value, wanted map[*identity]bool) bool {
-	return slices.ContainsFunc(values, func(current value) bool {
-		if current.object != nil && current.object.merged != nil {
-			merged := current.object.merged
+// holdsIdentity reports whether a value is, can be or holds a wanted object.
+// Several values can hold one object, so each is searched once: the ways to it
+// double with every condition and every literal that names it twice.
+func holdsIdentity(current value, wanted, seen map[*identity]bool) bool {
+	if current.object != nil && current.object.merged != nil {
+		return slices.ContainsFunc(current.object.choices(), func(choice *objectValue) bool {
+			return holdsIdentity(objectOf(choice), wanted, seen)
+		})
+	}
 
-			return holdsIdentity([]value{objectOf(merged.whenTrue), objectOf(merged.whenFalse)}, wanted)
-		}
+	own := identityOf(current)
+	if !firstVisit(seen, own) {
+		return false
+	}
 
-		return wanted[identityOf(current)] || holdsIdentity(partsOfValue(current), wanted)
+	return wanted[own] || slices.ContainsFunc(partsOfValue(current), func(part value) bool {
+		return holdsIdentity(part, wanted, seen)
 	})
+}
+
+// firstVisit reports whether a walk meets an object for the first time, and
+// records that it did. What has no identity is new every time.
+func firstVisit(seen map[*identity]bool, object *identity) bool {
+	if seen[object] {
+		return false
+	}
+
+	if object != nil {
+		seen[object] = true
+	}
+
+	return true
 }
 
 // loopExit is the state after a loop and the condition under which it is left.
