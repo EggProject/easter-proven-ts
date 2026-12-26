@@ -217,3 +217,20 @@ class Lengths {
 export function lengthOfBoth(lengths: Lengths, names: readonly string[]): number {
   return lengths.concat(names, names);
 }
+
+interface Weighing {
+  0(first: { readonly price: number }, second: { readonly price: number }): number;
+  weigh(first: { readonly price: number }, second: { readonly price: number }): number;
+}
+
+// CP403: the function that a name in a variable stands for is not searched.
+export function weighed(weighing: Weighing, item: { readonly price: number }): number {
+  return weighing[0](item, item);
+}
+
+const methods: Weighing["weigh"][] = [spoil];
+
+// CP403: the type is that of a method, the value is any function.
+export function usedAsAMethod(item: { readonly price: number }): number {
+  return methods[0]?.(item, item) ?? 0;
+}

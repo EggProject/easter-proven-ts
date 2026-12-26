@@ -294,10 +294,7 @@ func (analyzer *Analyzer) memberEffects(callee, declaration *shimast.Node) *func
 	if !known || isNumbered(name) {
 		// An element of an array is written by every method of the array, under
 		// no name.
-		effects := analyzer.unknownEffects()
-		effects.further.written = !isDeclaredMethod(declaration)
-
-		return effects.withParameters(singleParameters(declaration))
+		return analyzer.unknownEffects().withParameters(singleParameters(declaration))
 	}
 
 	if analyzer.namesVariable(callee) {
@@ -356,13 +353,15 @@ func (analyzer *Analyzer) effectsOfMember(
 		result := noEffects(declaration)
 		analyzer.includeResolved(result, key, declaration)
 
-		others := slices.DeleteFunc(slices.Concat(analyzer.named(key, receiver), foreign),
+		others := slices.DeleteFunc(slices.Clone(analyzer.named(key, receiver)),
 			func(member memberFunction) bool {
 				return member.declaration != nil && member.declaration == declaration
 			})
 		for _, member := range others {
 			result.include(analyzer.effectsBehind(member))
 		}
+
+		analyzer.includeForeign(result, foreign)
 
 		named := analyzer.disturbanceByName(key)
 		result.disturbed = result.disturbed.joined(&named)

@@ -133,6 +133,22 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 228,
+        "contains": [
+          "item and item are passed to weighing[0] together, and parameter first of weighing[0] can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 235,
+        "contains": [
+          "item and item are passed to methods[0] together, and parameter first of methods[0] can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/weaker-names-in-loops.ts",
         "line": 45,

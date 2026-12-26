@@ -593,6 +593,27 @@ export async function both(service: Service): Promise<number> {
 `))
 }
 
+// TestCallbackBehindAMethodWritesItsArgument verifies that the readonly
+// parameters of a method say nothing about a function that the project puts in
+// its place, and enough about the method of a declared class.
+func TestCallbackBehindAMethodWritesItsArgument(test *testing.T) {
+	test.Parallel()
+
+	compared := `
+export function compared(comparing: Comparing, item: Item): number { return comparing.compare(item, item); }
+`
+	source := `
+type Item = { readonly price: number };
+type Use = (first: Item, second: Item) => number;
+declare class Comparing { compare(first: Item, second: Item): number }
+` + compared
+
+	expectMessages(test, analyzeSource(test, source))
+	expectMessages(test, analyzeSource(test, source+`
+export function make(use: Use): Comparing { return { compare: use }; }
+`), "[CP403] item and item are passed to comparing.compare together")
+}
+
 // TestMethodReplacedUnderAKeyInBrackets verifies that a method counts with the
 // function a property descriptor puts in its place, however the descriptor
 // writes the key.
