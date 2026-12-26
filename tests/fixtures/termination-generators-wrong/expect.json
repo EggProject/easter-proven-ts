@@ -369,6 +369,30 @@
           "End not proven for the call new Set([1]).union(...) in inUnion",
           "the code that gives its elements is not known, so it may never say that it is done"
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/growing-reader.ts",
+        "line": 46
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 16
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 20
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 24
       }
     ]
   }
