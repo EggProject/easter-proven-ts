@@ -182,7 +182,7 @@ npm run lint:ts
 npm run format         # npm run format:check only checks
 ```
 
-- The CI on GitHub runs the checks ("Continuous integration"); no local run is required before a push.
+- **Before a push, everything that the change affects is green on the computer:** `npm test` and `npm test -- format lint-go lint-typescript`. Before the merge, the CI on GitHub is green ("Continuous integration").
 - In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.
 - Every bug fix gets a regression test that fails without the fix.
 - Every linter runs at its strictest setting, and both linters and the format check report nothing. A number in the code is a constant whose full-word name says what it is, never a placeholder.
