@@ -51,6 +51,7 @@ func (search *hiddenFunctionSearch) addMember(owner *shimchecker.Type, property 
 	member := namedMember{
 		forms: typeForms{}, owner: owner, optional: property.Flags()&shimast.SymbolFlagsOptional != noFlags,
 	}
+	search.steps = noSteps
 	search.collectForms(
 		member.forms, "", shimchecker.Checker_getTypeOfSymbol(search.analyzer.checker, property), nil)
 

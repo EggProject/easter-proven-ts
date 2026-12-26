@@ -1,0 +1,79 @@
+package analyze_test
+
+import (
+	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// convertedPlain is a correct program: JSON.stringify calls a member toJSON, and
+// the one here cannot be called. It is proven as long as no type of the project
+// can hide a function.
+const convertedPlain = `
+interface Item { price: number }
+interface Plain { readonly name: string }
+const item: Item = { price: 5 };
+const change = (): number => { item.price = 0; return 1; };
+export function changed(): number { return change(); }
+function run(kept: object): void { JSON.stringify(kept); }
+function look(item: Item, kept: object): PositiveOrZeroNumber {
+  if (item.price !== 5) { return 0; }
+  run(kept);
+  return item.price - 5;
+}
+export function use(plain: Plain): PositiveOrZeroNumber { const kept = { toJSON: plain }; return look(item, kept); }
+`
+
+// manyLiterals is a type with 20,000 texts.
+const manyLiterals = `
+type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+type Code = ` + "`${\"a\" | \"b\"}${Digit}${Digit}${Digit}${Digit}`" + `;
+export function same(code: Code): Code { return code; }
+`
+
+// TestLargeTypesHideNoFunction verifies that the search for hidden functions
+// looks at all of a type as large as a project can have: at a union of many
+// texts, and at each member of a type by itself.
+func TestLargeTypesHideNoFunction(test *testing.T) {
+	test.Parallel()
+
+	// The search takes about 8,000 steps for this many function types.
+	const functionTypes = 12
+
+	members := growingProgram{
+		name: "", steps: functionTypes,
+		start: "type Step0 = (name: string) => void;\n",
+		step:  "type Step# = (next: Step#-) => Step#-;\n",
+		end: "interface Wide { (step: Step#): void; readonly step: Step#; readonly label: string }\n" +
+			"export function wide(value: Wide): Wide { return value; }\n",
+	}
+
+	for name, types := range map[string]string{
+		"a union of many texts":   manyLiterals,
+		"a type with two members": members.text(functionTypes),
+	} {
+		messages := analyzeSource(test, convertedPlain+types)
+		if len(messages) != settings.EmptyLength {
+			test.Errorf("%s: a correct program has mistakes: %q", name, messages)
+		}
+	}
+}
+
+// TestAFieldOfASortedLiteralIsRead verifies that the field of an element of a
+// sorted array literal, which is one of its objects, is read from each of them.
+func TestAFieldOfASortedLiteralIsRead(test *testing.T) {
+	test.Parallel()
+
+	program := func(price string) string {
+		return `
+type Item = { readonly price: PositiveOrZeroNumber };
+type Priced = { readonly price: number };
+export function sorted(): Item[] {
+  return [{ price: 2 }, { price: ` + price + ` }].toSorted((a: Priced, b: Priced): number => a.price - b.price);
+}
+`
+	}
+
+	expectMessages(test, analyzeSource(test, program("1")))
+	expectMessages(test, analyzeSource(test, program("-1")), "Contract")
+}

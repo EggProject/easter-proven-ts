@@ -137,7 +137,7 @@ func (prover *prover) orderedField(object *objectValue, name string, node *shima
 	if object.merged != nil {
 		reading := mergedReading{prover: prover, node: node, name: name, read: map[*objectValue]value{}}
 
-		return reading.fieldOf(object)
+		return reading.fieldOfChoice(object)
 	}
 
 	label := object.label + "." + name
@@ -180,13 +180,18 @@ func (reading *mergedReading) fieldOf(object *objectValue) value {
 	if object.merged == nil || object.unordered {
 		current = reading.prover.readField(object, reading.name, reading.node)
 	} else {
-		current = mergeValue(object.merged.condition,
-			reading.fieldOf(object.merged.whenTrue), reading.fieldOf(object.merged.whenFalse))
+		current = reading.fieldOfChoice(object)
 	}
 
 	reading.read[object] = current
 
 	return current
+}
+
+// fieldOfChoice reads the field of the two objects a condition chooses from.
+func (reading *mergedReading) fieldOfChoice(object *objectValue) value {
+	return mergeValue(object.merged.condition,
+		reading.fieldOf(object.merged.whenTrue), reading.fieldOf(object.merged.whenFalse))
 }
 
 // staleField is a field of an object that may have been changed through a

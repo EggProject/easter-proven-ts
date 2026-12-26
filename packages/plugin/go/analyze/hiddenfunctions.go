@@ -201,9 +201,11 @@ func (search *hiddenFunctionSearch) signatureForms(function *shimast.Node) typeF
 	checker := search.analyzer.checker
 
 	signature := checker.GetSignatureFromDeclaration(function)
+	search.steps = noSteps
 	search.collectForms(forms, resultStep, shimchecker.Checker_getReturnTypeOfSignature(checker, signature), nil)
 
 	for index, parameter := range signature.Parameters() {
+		search.steps = noSteps
 		search.collectParameter(forms, "", index, parameter, nil)
 	}
 

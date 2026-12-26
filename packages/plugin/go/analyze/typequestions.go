@@ -79,8 +79,8 @@ func (answers *typeAnswers) answer(question typeQuestion, find func() *shape) *s
 	answers.depth--
 
 	if answers.dependsOn < answers.depth {
-		current.dependsOn = answers.dependsOn
 		answers.waiting = append(answers.waiting, question)
+		answers.waitFor(answers.dependsOn, alreadyWaiting)
 	} else {
 		answers.forget(alreadyWaiting)
 
@@ -90,6 +90,15 @@ func (answers *typeAnswers) answer(question typeQuestion, find func() *shape) *s
 	answers.dependsOn = min(around, current.dependsOn)
 
 	return current.declared
+}
+
+// waitFor lets the answers since a place in waiting wait for a question further
+// out: the one they waited for has no final answer itself.
+func (answers *typeAnswers) waitFor(depth, since int) {
+	for _, question := range answers.waiting[since:] {
+		known := answers.known[question]
+		known.dependsOn = min(known.dependsOn, depth)
+	}
 }
 
 // forget drops the answers that waited for the question that is answered now.

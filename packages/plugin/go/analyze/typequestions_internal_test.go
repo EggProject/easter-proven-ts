@@ -58,3 +58,27 @@ func TestAnAnswerInsideACycleIsNotKept(test *testing.T) {
 		test.Errorf("want one search for each answer outside of the cycle, got %v", made.searches)
 	}
 }
+
+// TestAnAnswerFromTwoCyclesIsNotKept verifies that an answer found in an inner
+// cycle waits for the outer one, too: fourth is made from third, whose own
+// answer waits for second and with it for first.
+func TestAnAnswerFromTwoCyclesIsNotKept(test *testing.T) {
+	test.Parallel()
+
+	first, second, third := &shimast.Symbol{}, &shimast.Symbol{}, &shimast.Symbol{}
+	fourth, known := &shimast.Symbol{}, &shimast.Symbol{}
+	made := madeValues{
+		answers: newTypeAnswers(),
+		sources: map[*shimast.Symbol][]*shimast.Symbol{
+			first: {second, fourth, known}, second: {third, first}, third: {second}, fourth: {third},
+		},
+		known:    newShape(shapeObject, "known"),
+		searches: map[*shimast.Symbol]int{},
+	}
+
+	for _, symbol := range []*shimast.Symbol{first, fourth} {
+		if made.typeOf(symbol) != made.known {
+			test.Error("a value made from one with a type has none")
+		}
+	}
+}

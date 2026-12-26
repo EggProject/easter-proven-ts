@@ -8,7 +8,7 @@ The other pages about the code: [Inside the solver](https://github.com/EggProjec
 flowchart TD
   A["ttsc compiles packages/plugin/go and runs it with check, build or transform"] --> B["Read the options; a wrong one is CP900"]
   B --> C["Load the program; an error that TypeScript finds while it reads tsconfig.json ends the run. Ask TypeScript for its errors, also for those in the files of the project that a comment or skipLibCheck hides, except the ones that make no proof false, and in the source of projects under references"]
-  C --> D["Find, verify and copy z3; a failure is CP900"]
+  C --> D["Find the package of z3; a failure is CP900. Its files are copied and verified at the first query, or verified at the end of a run without a query"]
   D --> P["The foundations: CP900 for a project that names no source, only references, for a TypeScript setting that the proofs do not allow, and for an import of the library that finds something else"]
   P --> N["The declaration files of the project: CP020; then CP900 for the source of a second copy of a package and for a changed copy of the library"]
   N --> M["CP200 for a byte that is not valid UTF-8, anywhere in a source that the plugin analyses and only in a string literal of every other file, also of a declaration file of the project; CP200 for a field name in two spellings. Both leave out the files of a package in exclude, except its TypeScript source outside node_modules"]

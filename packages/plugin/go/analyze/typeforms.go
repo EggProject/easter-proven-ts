@@ -209,8 +209,16 @@ func (search *hiddenFunctionSearch) collectForms(
 }
 
 // isLeft counts one more type and reports whether the search does not go into
-// it.
+// it. A number or a literal has nothing inside, so it does not count: a union
+// can have a hundred thousand of them.
 func (search *hiddenFunctionSearch) isLeft(current *shimchecker.Type, outer []*shimchecker.Type) bool {
+	const entered = shimchecker.TypeFlagsObject | shimchecker.TypeFlagsUnionOrIntersection |
+		shimchecker.TypeFlagsInstantiable
+
+	if current.Flags()&entered == noFlags {
+		return false
+	}
+
 	search.steps++
 
 	return search.steps > settings.MaximumFormSteps || slices.Contains(outer, current) ||
