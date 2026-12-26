@@ -21,6 +21,9 @@ type growth struct {
 	functions map[*shimast.Node]bool
 	// enlarged are the variables whose value can get a further element.
 	enlarged map[*shimast.Symbol]bool
+	// fields are the fields of this whose list can get a further element, and that
+	// never give it to anything else.
+	fields map[*shimast.Symbol]bool
 	// shortened are the variables whose value can lose an element.
 	shortened map[*shimast.Symbol]bool
 	// inBounds are the variables whose elements are written only at an index
@@ -51,7 +54,8 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 
 	found := &growth{
 		analyzer: analyzer, loop: loop, functions: map[*shimast.Node]bool{}, enlarged: map[*shimast.Symbol]bool{},
-		shortened: map[*shimast.Symbol]bool{}, inBounds: map[*shimast.Symbol]bool{}, written: map[string]bool{},
+		fields: map[*shimast.Symbol]bool{}, shortened: map[*shimast.Symbol]bool{}, inBounds: map[*shimast.Symbol]bool{},
+		written:  map[string]bool{},
 		elements: false, replaced: false, unknown: false,
 	}
 
@@ -75,7 +79,7 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 // isNone reports whether nothing at all gets larger in the loop.
 func (found *growth) isNone() bool {
 	return !found.unknown && !found.replaced && !found.elements && len(found.enlarged) == settings.EmptyLength &&
-		len(found.written) == settings.EmptyLength
+		len(found.fields) == settings.EmptyLength && len(found.written) == settings.EmptyLength
 }
 
 // search looks at a node and what runs with it. A function that is written there
@@ -129,17 +133,59 @@ func (found *growth) inNode(node *shimast.Node) {
 	case shimast.KindNewExpression:
 		found.unknown = found.unknown || !analyzer.makesPlainObject(node)
 	case shimast.KindPropertyAccessExpression:
-		found.unknown = found.unknown || analyzer.canRunAccessor(node.Name())
+		found.inMember(node.Name())
 	case shimast.KindElementAccessExpression, shimast.KindSpreadAssignment:
-		found.unknown = found.unknown || analyzer.holdsAccessor(node.Expression())
+		found.inMembers(node.Expression())
 	case shimast.KindObjectBindingPattern:
-		found.unknown = found.unknown || analyzer.holdsAccessor(node)
+		found.inMembers(node)
 	case shimast.KindClassDeclaration, shimast.KindClassExpression, shimast.KindDecorator, shimast.KindImportKeyword,
 		shimast.KindSuperKeyword, shimast.KindWithStatement:
 		found.unknown = true
 	default:
 		found.unknown = found.unknown || runsUnknownCode(node) || analyzer.runsIterator(node) ||
 			analyzer.runsConversion(node)
+	}
+}
+
+// inMember searches the getters and setters that reading or writing a field can
+// run. An interface does not say whether the object has one, so every one of the
+// program with this name counts.
+func (found *growth) inMember(name *shimast.Node) {
+	symbol := found.analyzer.checker.GetSymbolAtLocation(name)
+	if symbol == nil {
+		found.unknown = true
+
+		return
+	}
+
+	if declaration := symbol.ValueDeclaration(); declaration != nil && isStandardLibraryFile(sourceFileOf(declaration)) {
+		return
+	}
+
+	found.inAccessors(name.Text())
+}
+
+func (found *growth) inAccessors(name string) {
+	for _, accessor := range found.analyzer.accessorsNamed(name) {
+		found.inFunction(accessor)
+	}
+}
+
+// inMembers does the same for every field that the type of an object has.
+func (found *growth) inMembers(object *shimast.Node) {
+	current := found.analyzer.checker.GetTypeAtLocation(object)
+	if current == nil || current.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags {
+		found.unknown = true
+
+		return
+	}
+
+	if found.analyzer.isArrayLike(current) {
+		return
+	}
+
+	for _, property := range found.analyzer.checker.GetPropertiesOfType(current) {
+		found.inAccessors(property.Name())
 	}
 }
 
@@ -318,6 +364,8 @@ func (analyzer *Analyzer) variableOf(expression *shimast.Node) *shimast.Symbol {
 func (found *growth) enlarge(list *shimast.Node) {
 	if symbol := found.analyzer.variableOf(list); symbol != nil {
 		found.enlarged[symbol] = true
+	} else if field := found.analyzer.ownListField(list); field != nil {
+		found.fields[field] = true
 	} else {
 		found.unknown = true
 	}
@@ -343,6 +391,10 @@ func (found *growth) inCall(call *shimast.Node) {
 		return
 	}
 
+	if analyzer.runsNoCode(call) {
+		return
+	}
+
 	if !analyzer.callsStandardLibrary(call) || !found.knowsArguments(call.Arguments()) {
 		found.unknown = true
 
@@ -364,6 +416,30 @@ func (found *growth) inCall(call *shimast.Node) {
 	default:
 		found.unknown = found.unknown || !analyzer.isPlainFunctionOf(callee.Expression(), call)
 	}
+}
+
+// runsNoCode reports whether a call is one of a function of the platform, such as
+// console.log of Node.js, that is in the list of the functions that end and gets
+// only numbers and texts: it runs only code of what it gets, and these have none.
+func (analyzer *Analyzer) runsNoCode(call *shimast.Node) bool {
+	object := skipOuter(call.Expression())
+	if accessedName(object) != nil {
+		object = skipOuter(object.Expression())
+	}
+
+	symbol := analyzer.variableOf(object)
+	signature := analyzer.checker.GetResolvedSignature(call)
+
+	if symbol == nil || signature == nil || signature.Declaration() == nil || !analyzer.arePrimitive(call.Arguments()) ||
+		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return !isPlatformFile(sourceFileOf(declaration))
+		}) {
+		return false
+	}
+
+	_, isListed := endingFunctions()[listedName(libraryName(signature.Declaration()))]
+
+	return isListed
 }
 
 // knowsArguments searches the functions among the arguments of a call. Every
@@ -476,7 +552,7 @@ func (analyzer *Analyzer) canRunAccessor(name *shimast.Node) bool {
 		return false
 	}
 
-	return symbol == nil || analyzer.accessorNames()[name.Text()]
+	return symbol == nil || len(analyzer.accessorsNamed(name.Text())) > settings.EmptyLength
 }
 
 // holdsAccessor reports whether an object has a field that canRunAccessor.
@@ -488,23 +564,41 @@ func (analyzer *Analyzer) holdsAccessor(object *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(object)
 
 	return !analyzer.isArrayLike(current) && slices.ContainsFunc(analyzer.checker.GetPropertiesOfType(current),
-		func(property *shimast.Symbol) bool { return analyzer.accessorNames()[property.Name()] })
+		func(property *shimast.Symbol) bool {
+			return len(analyzer.accessorsNamed(property.Name())) > settings.EmptyLength
+		})
 }
 
-// accessorNames are the names of every getter and setter of the program that is no
+// calculatedName stands for the name of a member that is calculated: it can be
+// every name.
+const calculatedName = ""
+
+// accessorsNamed are the getters and setters of the program that can have a name.
+func (analyzer *Analyzer) accessorsNamed(name string) []*shimast.Node {
+	accessors := analyzer.accessorsByName()
+
+	return slices.Concat(accessors[name], accessors[calculatedName])
+}
+
+// accessorsByName are the getters and setters of the program that is no
 // declaration.
-func (analyzer *Analyzer) accessorNames() map[string]bool {
+func (analyzer *Analyzer) accessorsByName() map[string][]*shimast.Node {
 	if analyzer.accessors != nil {
 		return analyzer.accessors
 	}
 
-	analyzer.accessors = map[string]bool{}
+	analyzer.accessors = map[string][]*shimast.Node{}
 
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if (node.Kind == shimast.KindGetAccessor || node.Kind == shimast.KindSetAccessor) && node.Symbol() != nil {
-			analyzer.accessors[node.Symbol().Name()] = true
+		if node.Kind == shimast.KindGetAccessor || node.Kind == shimast.KindSetAccessor {
+			name := calculatedName
+			if node.Name().Kind != shimast.KindComputedPropertyName {
+				name = nameText(node.Name())
+			}
+
+			analyzer.accessors[name] = append(analyzer.accessors[name], node)
 		}
 
 		node.ForEachChild(visit)
@@ -588,7 +682,7 @@ func (found *growth) keepsElements(symbol *shimast.Symbol) bool {
 // keepsUnnamed reports whether every list that the loop enlarges is held by one
 // variable only, so that no other list gets larger.
 func (found *growth) keepsUnnamed() bool {
-	if found.unknown {
+	if found.unknown || len(found.fields) > settings.EmptyLength {
 		return false
 	}
 
@@ -603,7 +697,8 @@ func (found *growth) keepsUnnamed() bool {
 
 // enlargesOnlyOthers reports whether every list that the loop enlarges is another
 // one than that of a variable: it was made by the declaration of its own variable,
-// behind the list of a parameter or beside another new list.
+// behind the list of a parameter or beside another new list, it is that of another
+// parameter, or only a field of this holds it.
 func (found *growth) enlargesOnlyOthers(symbol *shimast.Symbol) bool {
 	if found.unknown {
 		return false
@@ -612,7 +707,8 @@ func (found *growth) enlargesOnlyOthers(symbol *shimast.Symbol) bool {
 	isNew := found.analyzer.isNewValue(symbol)
 
 	for other := range found.enlarged {
-		if !found.isOlderThan(symbol, other) && (!isNew || !found.analyzer.isNewValue(other)) {
+		if !found.isOlderThan(symbol, other) && (!isNew || !found.analyzer.isNewValue(other)) &&
+			!found.analyzer.areTwoLists(symbol, other) {
 			return false
 		}
 	}
