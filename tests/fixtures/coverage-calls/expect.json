@@ -423,6 +423,30 @@
         "file": "src/global-name.ts",
         "line": 10,
         "contains": ["End not proven for least() in ofGlobal."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ambient-result.ts",
+        "line": 5,
+        "contains": ["End not proven for encodeURIComponent(\"tea\") in price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/direct-eval.ts",
+        "line": 5,
+        "contains": ["End not proven for eval(\"count = -1\") in computed."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-constructor.ts",
+        "line": 4,
+        "contains": ["End not proven for new Function(\"return -1\") in computed."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-constructor.ts",
+        "line": 5,
+        "contains": ["End not proven for compute() in computed."]
       }
     ]
   }

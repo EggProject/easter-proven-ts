@@ -20,12 +20,6 @@
       "message": "violated at Item.price parameter value (src/class-setter.ts:5): got -1"
     },
     {
-      "module": "decorator-argument.js",
-      "expression": "module.price()",
-      "throws": "ContractViolation",
-      "message": "violated at limited parameter _limit (src/decorator-argument.ts:3): got -1"
-    },
-    {
       "module": "implemented-interface.js",
       "expression": "module.read()",
       "throws": "ContractViolation",

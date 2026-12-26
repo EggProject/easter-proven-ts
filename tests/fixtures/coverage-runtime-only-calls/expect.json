@@ -14,18 +14,6 @@
       "message": "violated at size parameter value (src/overload-entry.ts:5): got -1"
     },
     {
-      "module": "ambient-result.js",
-      "expression": "module.price()",
-      "throws": "ContractViolation",
-      "message": "violated at price return value (src/ambient-result.ts:6): got \"tea\""
-    },
-    {
-      "module": "direct-eval.js",
-      "expression": "module.computed()",
-      "throws": "ContractViolation",
-      "message": "violated at computed return value (src/direct-eval.ts:6): got -1"
-    },
-    {
       "module": "function-bind-argument.js",
       "expression": "module.bound()()",
       "throws": "ContractViolation",
@@ -42,12 +30,6 @@
       "expression": "module.applied()",
       "throws": "ContractViolation",
       "message": "violated at kept parameter price (src/function-bind-argument.ts:3): got -1"
-    },
-    {
-      "module": "function-constructor.js",
-      "expression": "module.computed()",
-      "throws": "ContractViolation",
-      "message": "violated at computed return value (src/function-constructor.ts:5): got -1"
     },
     {
       "module": "function-type-of-argument.js",

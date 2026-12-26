@@ -888,6 +888,11 @@
       "message": "violated at pageCount parameter size"
     },
     {
+      "module": "price-steps.js",
+      "expression": "module.priceAfter(3)",
+      "returns": 0.30000000000000004
+    },
+    {
       "module": "endless-service.js",
       "expression": "module.readOrder(async () => ({ text: 'tea', isLast: true }))",
       "resolves": "tea"
