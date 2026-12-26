@@ -50,6 +50,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/import-itself.ts",
+        "line": 1,
+        "contains": ["End not proven for import("]
+      },
+      {
+        "code": "CP200",
         "file": "src/index-object.ts",
         "line": 3,
         "contains": ["End not proven for the recursion Index.valueOf -> Index.valueOf."]

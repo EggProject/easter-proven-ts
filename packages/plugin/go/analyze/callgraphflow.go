@@ -33,6 +33,8 @@ type valueFlow struct {
 	outside *entity
 	// ownLists says that a class of the project extends a list of the library.
 	ownLists bool
+	// reloads says that the project can change the cache of require.
+	reloads bool
 	// trees are the calls of functions of the library that read whole trees.
 	trees []*shimast.Node
 	// runners are the codes of places that another code runs than the one around
@@ -84,7 +86,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		unknown: newEntity(unknownEntity, nil), outside: newEntity(outsideEntity, nil),
 		library: map[*shimast.Node]*entity{}, thrown: newCell(), handled: map[handling]*valueCell{},
 		resolvers: map[*shimast.Node]*entity{}, ending: endingFunctions(), bounds: map[*entity]*entity{},
-		callbacks: map[*shimast.Node]*callbackRuns{}, ownLists: false, trees: nil,
+		callbacks: map[*shimast.Node]*callbackRuns{}, ownLists: false, reloads: false, trees: nil,
 		runners: map[*shimast.Node]*shimast.Node{},
 	}
 	flow.put(flow.thrown, flow.outside)

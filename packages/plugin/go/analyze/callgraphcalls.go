@@ -58,7 +58,17 @@ func (flow *valueFlow) newCall(site *shimast.Node, result *valueCell) *callFlow 
 // so import() and require() repeat nothing.
 func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
 	callee := skipOuter(node.Expression())
-	if callee.Kind == shimast.KindImportKeyword || flow.isRequire(node, callee) {
+	if callee.Kind == shimast.KindImportKeyword {
+		// A name with another query runs the code of the same module once more.
+		if arguments := node.Arguments(); len(arguments) == settings.EmptyLength ||
+			!isTextLiteral(arguments[settings.FirstElement]) {
+			flow.undecideOnce(node, false, "the module that it loads is not known")
+		}
+
+		return
+	}
+
+	if flow.isRequire(node, callee) {
 		return
 	}
 
@@ -456,14 +466,9 @@ func (flow *valueFlow) decide(call *callFlow) {
 // isRequire reports whether a call of a JavaScript file loads a module: TypeScript
 // takes require with a text for an import, unless the project declares the name.
 func (flow *valueFlow) isRequire(node, callee *shimast.Node) bool {
-	if node.Kind != shimast.KindCallExpression || node.Flags&shimast.NodeFlagsJavaScriptFile == 0 ||
+	if flow.reloads || node.Kind != shimast.KindCallExpression || node.Flags&shimast.NodeFlagsJavaScriptFile == 0 ||
 		callee.Kind != shimast.KindIdentifier || callee.Text() != "require" ||
-		len(node.Arguments()) != singleMember {
-		return false
-	}
-
-	module := node.Arguments()[settings.FirstElement]
-	if module.Kind != shimast.KindStringLiteral && module.Kind != shimast.KindNoSubstitutionTemplateLiteral {
+		len(node.Arguments()) != singleMember || !isTextLiteral(node.Arguments()[settings.FirstElement]) {
 		return false
 	}
 
@@ -472,6 +477,23 @@ func (flow *valueFlow) isRequire(node, callee *shimast.Node) bool {
 	return symbol == nil || !slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
 		return !flow.isForeign(declaration)
 	})
+}
+
+func isTextLiteral(node *shimast.Node) bool {
+	return node.Kind == shimast.KindStringLiteral || node.Kind == shimast.KindNoSubstitutionTemplateLiteral
+}
+
+// isRequireOnly reports whether the name require stands where it cannot reach the
+// cache of the modules: without its entry the code of a module runs again.
+func isRequireOnly(name *shimast.Node) bool {
+	switch parent := name.Parent; parent.Kind {
+	case shimast.KindCallExpression:
+		return parent.Expression() == name
+	case shimast.KindPropertyAccessExpression:
+		return parent.Name().Text() == "resolve" || parent.Name().Text() == "main"
+	default:
+		return false
+	}
 }
 
 // foreignName names a function of a package, or a function without a body.
