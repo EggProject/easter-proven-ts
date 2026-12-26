@@ -118,6 +118,11 @@
       "returns": -1
     },
     {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "module.namedByADefault()",
+      "returns": -1
+    },
+    {
       "module": "captured-variable-write.js",
       "expression": "module.byAnArrowFunction()",
       "returns": -1

@@ -59,3 +59,10 @@ export function readByConcat(items: Item[]): void {
     plain.price = -1;
   }
 }
+
+export function namedByADefault(): number {
+  const item: Item = { price: 1 };
+  const { plain = item }: { plain?: Plain } = {};
+  plain.price = -1;
+  return item.price;
+}
