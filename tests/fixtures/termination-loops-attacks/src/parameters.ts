@@ -8,13 +8,6 @@ export function callbackPushes(values: readonly number[], store: (value: number)
   return 1;
 }
 
-export function sameListTwice(values: readonly number[], target: number[]): PositiveOrZeroNumber {
-  for (const value of values) {
-    target.push(value);
-  }
-  return 1;
-}
-
 export function pushAfterAwait(values: readonly number[]): Promise<PositiveOrZeroNumber> {
   return (async (): Promise<PositiveOrZeroNumber> => {
     for (const value of values) {

@@ -1,4 +1,4 @@
-import type { NegativeOrZeroNumber, PositiveOrZeroNumber } from "@easter-proven-ts/types";
+import type { NegativeOrZeroNumber, PositiveOrZeroInteger, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 // 0.1 added ten times is not 1.
 export function floatNeverEqual(): PositiveOrZeroNumber {
@@ -102,6 +102,27 @@ function never(): boolean {
 export function behindUnknown(): PositiveOrZeroNumber {
   if (never()) {
     for (;;) {}
+  }
+  return 1;
+}
+
+// A size of 0 never brings the row closer to its limit, whatever the pages are.
+export function pagesOfZero(rows: PositiveOrZeroInteger, size: PositiveOrZeroInteger): PositiveOrZeroNumber {
+  let pages = 0;
+  for (let row = 0; row < rows; row += size) {
+    pages += 1;
+  }
+  return pages;
+}
+
+// The pages decide the end, so this is no loop without one.
+export function stopsAfterFive(rows: PositiveOrZeroInteger, size: PositiveOrZeroInteger): PositiveOrZeroNumber {
+  let pages = 0;
+  for (let row = 0; row < rows; row += size) {
+    pages += 1;
+    if (pages > 5) {
+      break;
+    }
   }
   return 1;
 }
