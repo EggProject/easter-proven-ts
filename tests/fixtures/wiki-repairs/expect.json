@@ -861,7 +861,7 @@
     },
     {
       "module": "category-level.js",
-      "expression": "(() => { const tea = { name: 'tea' }; tea.parent = tea; return module.levelOf(tea, 10); })()",
+      "expression": "module.levelOf(Array.from({ length: 12 }).reduce((parent, _, index) => ({ name: String(index), parent }), undefined), 10)",
       "throws": "RangeError",
       "message": "The categories go on above the limit."
     },
