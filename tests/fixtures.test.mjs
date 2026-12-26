@@ -202,6 +202,26 @@ const writePackages = async (packages, parent) => {
 };
 
 /**
+ * Checks a copy of a fixture, with the bytes its markers name and the packages its expect.json holds.
+ * @param {Expectation} expectation - The expect.json of the fixture.
+ * @param {string} name - The fixture.
+ * @param {string} directory - The fixture directory.
+ * @returns {Promise<void>} When every check passed.
+ */
+const checkCopy = async (expectation, name, directory) => {
+  const packages = expectation.packages ?? {};
+  const parent = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-copy-`));
+  const copy = path.join(parent, name);
+  try {
+    await writePackages(packages, parent);
+    await writeCopyWithBytes(directory, copy);
+    await checkDirectory(expectation, name, copy);
+  } finally {
+    await rm(parent, { force: true, recursive: true });
+  }
+};
+
+/**
  * Checks one fixture, in a copy when its files have markers for bytes or its expect.json holds packages.
  * @param {string} name - The fixture.
  * @returns {Promise<void>} When every check passed.
@@ -211,19 +231,9 @@ const checkFixture = async (name) => {
   const expectation = /** @type {Expectation} */ (
     JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
   );
-  if (!(expectation.hasByteMarkers ?? "packages" in expectation)) {
-    await checkDirectory(expectation, name, directory);
-    return;
-  }
-  const parent = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-copy-`));
-  try {
-    const copy = path.join(parent, name);
-    await writePackages(expectation.packages ?? {}, parent);
-    await writeCopyWithBytes(directory, copy);
-    await checkDirectory(expectation, name, copy);
-  } finally {
-    await rm(parent, { force: true, recursive: true });
-  }
+  const check =
+    (expectation.hasByteMarkers ?? "packages" in expectation) ? checkCopy : checkDirectory;
+  await check(expectation, name, directory);
 };
 
 // A fixture uses about one processor, for ttsc and z3, so as many fixtures run side by side as there are processors.
