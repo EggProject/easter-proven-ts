@@ -148,9 +148,7 @@
       },
       {
         "code": "CP200",
-        "contains": [
-          "Contract not proven for argument items[0] of prices.push in ofAnArrayPattern"
-        ],
+        "contains": ["Contract not proven for argument items[0] of prices.push in ofAnArrayPattern"],
         "file": "src/array-after-a-test-for-undefined.ts",
         "line": 24
       },
@@ -179,6 +177,12 @@
         "contains": ["Contract not proven for return value of transferred"]
       },
       {
+        "code": "CP200",
+        "file": "src/array-changed-by-reflect-apply.ts",
+        "line": 4,
+        "contains": ["Contract not proven for parameter prices[] of byReflect when it returns."]
+      },
+      {
         "code": "CP100",
         "file": "src/array-changed-where-it-can-be-absent.ts",
         "line": 7,
@@ -195,10 +199,12 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/array-changed-where-it-can-be-absent.ts",
-        "line": 13,
-        "contains": ["Contract not proven for parameter items of ofEachMapValue when it returns."]
+        "line": 14,
+        "contains": [
+          "Contract violated: argument items[0] of prices.push in ofEachMapValue can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
       },
       {
         "code": "CP200",
@@ -330,9 +336,7 @@
       },
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: argument items[0] of this.prices.splice in Basket.spliced"
-        ],
+        "contains": ["Contract violated: argument items[0] of this.prices.splice in Basket.spliced"],
         "file": "src/array-in-class-field.ts",
         "line": 19
       },
@@ -811,6 +815,12 @@
         "file": "src/field-before-a-spread.ts",
         "line": 13,
         "contains": ["Contract not proven for return value.price of namedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-changed-by-assign.ts",
+        "line": 9,
+        "contains": ["Contract not proven for field item.price of Basket.lower when it returns."]
       },
       {
         "code": "CP200",

@@ -918,6 +918,10 @@ func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePai
 	targetInner, _ := optionalInner(target)
 	sourceInner, _ := optionalInner(source)
 
+	if targetInner.isList() && sourceInner.isList() {
+		return analyzer.preservesElements(targetInner, sourceInner, seen)
+	}
+
 	if targetInner.kind != sourceInner.kind {
 		return false
 	}
@@ -925,17 +929,44 @@ func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePai
 	switch sourceInner.kind {
 	case shapeObject:
 		return analyzer.preservesFields(targetInner, sourceInner, seen)
-	case shapeArray:
-		element := &field{
-			shape: targetInner.element(), name: "", optional: false, readonly: targetInner.readonly, method: false,
-		}
-
-		return analyzer.preservesSlot(element, sourceInner.element(), seen)
 	case shapeScalar:
 		return sameContract(targetInner, sourceInner)
 	default:
 		return false
 	}
+}
+
+// preservesElements reports whether an array or a tuple keeps the condition of
+// every element of another one. Each element of an array can be at every place.
+func (analyzer *Analyzer) preservesElements(target, source *shape, seen map[shapePair]bool) bool {
+	if target.kind == source.kind && len(target.members) != len(source.members) {
+		return false
+	}
+
+	for index := range max(len(target.members), len(source.members)) {
+		element := &field{
+			shape: target.elementAt(index), name: "", optional: false, readonly: target.readonly, method: false,
+		}
+		if !analyzer.preservesSlot(element, source.elementAt(index), seen) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// isList reports whether a type is an array or a tuple.
+func (current *shape) isList() bool {
+	return current.kind == shapeArray || current.kind == shapeTuple
+}
+
+// elementAt is the type of an element of an array or a tuple.
+func (current *shape) elementAt(index int) *shape {
+	if current.kind == shapeArray {
+		return current.element()
+	}
+
+	return current.members[index]
 }
 
 // preservesFields reports whether every field of source with a condition is

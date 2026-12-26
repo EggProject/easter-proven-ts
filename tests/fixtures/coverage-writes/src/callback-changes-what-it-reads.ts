@@ -15,9 +15,7 @@ export function everyCallWrong(counter: Counter): PositiveOrZeroNumber {
   if (counter.value !== 0) {
     return 0;
   }
-  return [1, 2].every((step: number): boolean => (counter.value += 1) === 1)
-    ? 1
-    : -1;
+  return [1, 2].every((step: number): boolean => (counter.value += 1) === 1) ? 1 : -1;
 }
 export function unchanged(counter: Counter): PositiveOrZeroNumber {
   if (counter.value !== 0) {

@@ -6,9 +6,7 @@ export function changed(source: readonly number[]): PositiveOrZeroNumber {
   return total;
 }
 
-export function ofAFieldWrong(offer: {
-  readonly price?: PositiveOrZeroNumber;
-}): PositiveOrZeroNumber {
+export function ofAFieldWrong(offer: { readonly price?: PositiveOrZeroNumber }): PositiveOrZeroNumber {
   let price: number = 1;
   ({ price = -1 } = offer);
   return price;

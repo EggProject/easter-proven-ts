@@ -117,6 +117,12 @@
         "contains": ["Contract not proven for value assigned to box.value in changed."]
       },
       {
+        "code": "CP200",
+        "file": "src/generic-class-field.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter box of changed when it returns."]
+      },
+      {
         "code": "CP100",
         "file": "src/getter.ts",
         "line": 13,

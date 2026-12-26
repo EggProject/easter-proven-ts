@@ -97,10 +97,7 @@ export function callbackWrong(box: Box, run: () => void): PositiveOrZeroNumber {
   }
   return last;
 }
-export function namedComparatorWrong(
-  boxes: readonly Box[],
-  box: Box,
-): PositiveOrZeroNumber {
+export function namedComparatorWrong(boxes: readonly Box[], box: Box): PositiveOrZeroNumber {
   if (!(box.price >= 0 && box.price < 9)) {
     return 0;
   }

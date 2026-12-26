@@ -25,8 +25,24 @@
       {
         "code": "CP200",
         "file": "src/borrowed-in-callback.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for variable item.price of (anonymous function) when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
         "line": 20,
         "contains": ["Contract not proven for argument item after lower"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 21,
+        "contains": [
+          "Contract not proven for variable item.price of (anonymous function) when it returns."
+        ]
       },
       {
         "code": "CP200",
@@ -177,6 +193,12 @@
         "file": "src/stored-parts.ts",
         "line": 37,
         "contains": ["own is used after it was moved into lowered at src/stored-parts.ts:33"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stored-parts.ts",
+        "line": 37,
+        "contains": ["Contract not proven for return value of keptWrong."]
       },
       {
         "code": "CP200",

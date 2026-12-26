@@ -81,6 +81,20 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/entries-of-parameter.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter items[] of keepEntries when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/entries-of-parameter.ts",
+        "line": 7,
+        "contains": [
+          "Contract not proven for parameter items[] of keepEntries when it calls saved.push."
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/entries-of-parameter.ts",
         "line": 11,
@@ -171,6 +185,30 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 9,
+        "contains": ["Contract not proven for argument item of read in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 9,
+        "contains": ["Contract not proven for parameter items[] of run when it calls saved.push."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 9,
+        "contains": ["Contract not proven for parameter items[] of run when it calls spoil."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 9,
+        "contains": ["Contract not proven for parameter items[] of run when it returns."]
+      },
+      {
         "code": "CP403",
         "contains": [
           "[item, item] goes into parameter items of run, and holds one object twice, as item and as item: the type of one of them allows a write that breaks a condition of the other"
@@ -199,6 +237,12 @@
         "contains": [
           "one is used after it was moved into saved at src/one-object-twice-weaker.ts:9 in an earlier iteration of the loop"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/one-object-twice-weaker.ts",
+        "line": 9,
+        "contains": ["Contract not proven for argument item of read in run."]
       },
       {
         "code": "CP100",

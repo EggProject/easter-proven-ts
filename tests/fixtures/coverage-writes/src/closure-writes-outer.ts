@@ -1,8 +1,6 @@
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function counted(
-  prices: readonly PositiveOrZeroNumber[],
-): PositiveOrZeroNumber {
+export function counted(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   let count = 0;
   const add = (): void => {
     count = count + 1;

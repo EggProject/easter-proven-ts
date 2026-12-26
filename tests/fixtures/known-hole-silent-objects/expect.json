@@ -84,11 +84,6 @@
     },
     {
       "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.byReflect(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
       "expression": "((prices) => { module.ofANullableArray(prices); return prices.join(\" \"); })([1])",
       "returns": "1 -1"
     },
@@ -225,11 +220,6 @@
     {
       "module": "local-object-change.js",
       "expression": "module.byAPrototype()",
-      "returns": -1
-    },
-    {
-      "module": "local-object-change.js",
-      "expression": "((basket) => { basket.lower(); return basket.item.price; })(new module.Basket())",
       "returns": -1
     },
     {

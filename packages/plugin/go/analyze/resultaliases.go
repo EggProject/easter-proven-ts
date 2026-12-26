@@ -218,11 +218,11 @@ func (analyzer *Analyzer) canBreak(held, relied *shape) bool {
 // canBreakAs is canBreak for one object that has both types.
 func (analyzer *Analyzer) canBreakAs(held, relied *shape) bool {
 	switch held.kind {
-	case shapeObject, shapeArray:
+	case shapeObject, shapeArray, shapeTuple:
 		return analyzer.weakerName(held, relied)
 	case shapeMap, shapeSet:
 		// A write through one of them changes no object of another kind.
-		return relied.kind != shapeObject && relied.kind != shapeArray && !analyzer.preservesShown(held, relied)
+		return relied.kind != shapeObject && !relied.isList() && !analyzer.preservesShown(held, relied)
 	default:
 		return true
 	}
@@ -274,13 +274,55 @@ func partsOfShape(declared *shape) []*shape {
 }
 
 // canBeSame reports whether an object can have both types: arrays with
-// arrays, and object types when one has every required field of the other.
+// arrays and tuples, and object types when one has every required field of the
+// other. An object type can name the elements of a list: { 0: number }.
 func canBeSame(first, second *shape) bool {
-	if first.kind != second.kind {
-		return false
+	if first.isList() || second.isList() {
+		return canBeOneList(first, second)
 	}
 
-	return first.kind != shapeObject || hasRequiredFields(first, second) || hasRequiredFields(second, first)
+	return first.kind == second.kind &&
+		(first.kind != shapeObject || hasRequiredFields(first, second) || hasRequiredFields(second, first))
+}
+
+// canBeOneList is canBeSame for two types of which one is an array or a tuple.
+func canBeOneList(first, second *shape) bool {
+	if first.isList() && second.isList() {
+		return canHoldTheSame(first, second)
+	}
+
+	return first.namesElements() || second.namesElements()
+}
+
+// canHoldTheSame reports whether two lists of these types can be one: the elements of
+// a tuple can be those of the other one. An assertion gives a tuple another length.
+func canHoldTheSame(first, second *shape) bool {
+	if first.kind == shapeArray && second.kind == shapeArray {
+		return true
+	}
+
+	places := max(len(first.members), len(second.members))
+	if first.kind == second.kind {
+		places = min(len(first.members), len(second.members))
+	}
+
+	for index := range places {
+		if !canBeInOnePlace(first.elementAt(index), second.elementAt(index)) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// namesElements reports whether an object type has a field or an index signature
+// whose name is a number.
+func (current *shape) namesElements() bool {
+	return current.kind == shapeObject && (slices.ContainsFunc(current.fields, func(inner *field) bool {
+		return isNumberName(inner.name)
+	}) || slices.ContainsFunc(current.signatures, func(signature *signatureShape) bool {
+		return signature.key.Kind == shimast.KindNumberKeyword
+	}))
 }
 
 func hasRequiredFields(current, required *shape) bool {

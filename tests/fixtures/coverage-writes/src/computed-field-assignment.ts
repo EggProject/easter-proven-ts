@@ -17,13 +17,10 @@ export function changedByAKey(item: Item, name: keyof Item): void {
 }
 
 export function changedInParentheses(item: Item): void {
-  item["price"] = -1;
+  item[("price")] = -1;
 }
 
-export function changedByAJoinedKey(open: {
-  [name: string]: number;
-  price: PositiveOrZeroNumber;
-}): void {
+export function changedByAJoinedKey(open: { [name: string]: number; price: PositiveOrZeroNumber }): void {
   open["pri" + "ce"] = -1;
 }
 

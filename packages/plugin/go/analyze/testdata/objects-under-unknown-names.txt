@@ -248,3 +248,30 @@ export function f(list: Good[], absent: Good[] | undefined): void { (absent ?? l
 want: Contract not proven for parameter item.price of f when it returns
 function lower(i: Item | null): void { if (i) { i.price = -1; } }
 export function f(item: Good, absent: Item | null): PositiveOrZeroNumber { lower(absent ?? item); return item.price; }
+
+=== a right number in a tuple
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { pair[0] = 1; }
+
+=== a right number in a tuple of a list
+export function f(pairs: [string, PositiveOrZeroNumber][]): void { for (const pair of pairs) { pair[1] = 2; } }
+
+=== a tuple under the type of a list
+want: Contract not proven for parameter pair of f when it returns
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { const w: number[] = pair; w[0] = -1; }
+
+=== a tuple that a function gets as a list
+want: Contract not proven for parameter pair of f when it returns
+function lower(all: number[]): void { all.fill(-1); }
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { lower(pair); }
+
+=== a tuple under the type of an object with a number as a name
+want: Contract not proven for parameter pair of f when it returns
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { const w: { 0: number } = pair; w[0] = -1; }
+
+=== a tuple under an assertion with another length
+want: Contract not proven for parameter pair of f when it returns
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { const w = pair as unknown as [number]; w[0] = -1; }
+
+=== a list of a map under the type of a list without the condition
+want: Contract not proven for parameter all of f when it returns
+export function f(all: Map<string, [PositiveOrZeroNumber]>): void { const w: number[] | undefined = all.get("a"); if (w) { w[0] = -1; } }

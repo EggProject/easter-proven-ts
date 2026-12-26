@@ -753,12 +753,13 @@ func canBeInOnePlace(first, second *shape) bool {
 	first, _ = optionalInner(first)
 	second, _ = optionalInner(second)
 
-	return first.kind == second.kind || !isStructural(first) || !isStructural(second)
+	return first.kind == second.kind || first.isList() && second.isList() ||
+		!isStructural(first) || !isStructural(second)
 }
 
 // isStructural reports whether the kind of a type says what its values are.
 func isStructural(declared *shape) bool {
-	return declared.kind == shapeScalar || declared.kind == shapeObject || declared.kind == shapeArray
+	return declared.kind == shapeScalar || declared.kind == shapeObject || declared.isList()
 }
 
 // writesReadonly reports whether a place of type held allows a write that a

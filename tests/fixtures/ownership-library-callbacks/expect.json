@@ -103,6 +103,12 @@
         "contains": ["Contract not proven for argument items of store in use"]
       },
       {
+        "code": "CP200",
+        "file": "src/computed.ts",
+        "line": 6,
+        "contains": ["Contract not proven for parameter items of use when it returns."]
+      },
+      {
         "code": "CP100",
         "file": "src/correct-array-capture.ts",
         "line": 3,
@@ -463,6 +469,12 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/insert.ts",
+        "line": 6,
+        "contains": ["Contract not proven for parameter items of use when it returns."]
+      },
+      {
         "code": "CP100",
         "file": "src/json-write.ts",
         "line": 3,
@@ -561,6 +573,18 @@
         "contains": [
           "items is used after it was moved into parameter items of keep at src/map-foreach.ts:7, which stores it at src/map-foreach.ts:6"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-foreach.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter items of use when it calls items.clear."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-foreach.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter items of use when it returns."]
       },
       {
         "code": "CP100",
@@ -853,6 +877,18 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/set-foreach.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter items of use when it calls items.clear."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-foreach.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter items of use when it returns."]
+      },
+      {
         "code": "CP100",
         "file": "src/set-raw.ts",
         "line": 4,
@@ -897,6 +933,12 @@
         "contains": [
           "item is used after it was moved into parameter item of store at src/set.ts:6, which stores it at src/set.ts:5"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set.ts",
+        "line": 6,
+        "contains": ["Contract not proven for parameter items of use when it returns."]
       },
       {
         "code": "CP100",

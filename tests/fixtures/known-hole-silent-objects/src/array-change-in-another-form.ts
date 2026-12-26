@@ -32,6 +32,3 @@ export function byApply(prices: PositiveOrZeroNumber[]): void {
 export function byThePrototype(prices: PositiveOrZeroNumber[]): void {
   Array.prototype.push.call(prices, -1);
 }
-export function byReflect(prices: PositiveOrZeroNumber[]): void {
-  Reflect.apply(prices.push, prices, [-1]);
-}
