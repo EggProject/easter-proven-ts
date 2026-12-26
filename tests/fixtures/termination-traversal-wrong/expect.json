@@ -1,0 +1,13 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/generator-spread.ts",
+        "line": 9,
+        "contains": "End not proven for the spread of numbers() in generatorSpread"
+      }
+    ]
+  }
+}

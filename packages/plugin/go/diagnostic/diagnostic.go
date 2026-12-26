@@ -190,3 +190,48 @@ func (right *OwnershipReport) Format() string {
 
 	return Message(right.Code, builder.String())
 }
+
+// RepetitionReport describes a CP100 or a CP200 diagnostic about code that has to
+// come to its end: the traversal of an iterable or a round of runForever.
+type RepetitionReport struct {
+	Location   string
+	Function   string
+	Repetition string
+	// State is a state that the program reaches and never leaves; it is empty when
+	// the end is only not proven.
+	State      string
+	Reason     string
+	Suggestion string
+}
+
+// Code is CP100 for a repetition that provably never ends, and CP200 otherwise.
+func (right *RepetitionReport) Code() Code {
+	if right.State != "" {
+		return Disproved
+	}
+
+	return Unproven
+}
+
+// Format renders the message.
+func (right *RepetitionReport) Format() string {
+	var builder strings.Builder
+
+	if right.State != "" {
+		fmt.Fprintf(&builder, "Endless: %s in %s never ends.\n", right.Repetition, right.Function)
+	} else {
+		fmt.Fprintf(&builder, "End not proven for %s in %s.\n", right.Repetition, right.Function)
+	}
+
+	fmt.Fprintf(&builder, "  at:          %s\n", right.Location)
+	fmt.Fprintf(&builder, "  function:    %s\n", right.Function)
+
+	if right.State != "" {
+		fmt.Fprintf(&builder, "  state:       %s\n", right.State)
+	}
+
+	fmt.Fprintf(&builder, "  reason:      %s\n", right.Reason)
+	fmt.Fprintf(&builder, "  suggestion:  %s", right.Suggestion)
+
+	return Message(right.Code(), builder.String())
+}

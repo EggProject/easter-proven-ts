@@ -1,0 +1,184 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// traversalSearch looks for the reason why the traversal of an iterable may not
+// come to its end.
+type traversalSearch struct {
+	analyzer *Analyzer
+	// generators are the ones whose end is being looked for: one that reads itself
+	// is found again.
+	generators map[*shimast.Node]bool
+	// code runs between two elements.
+	code []*shimast.Node
+	// others says that code outside of it runs there too.
+	others bool
+}
+
+// unknownIterator is the reason for an iterable whose iterator is not known.
+const unknownIterator = "the code that gives its elements is not known, so it may never say that it is done"
+
+// firstReason is the first reason that is not empty.
+func firstReason(reasons ...string) string {
+	for _, reason := range reasons {
+		if reason != "" {
+			return reason
+		}
+	}
+
+	return ""
+}
+
+// endOf is why reading an iterable to its end may not end, or "" when it does.
+func (search *traversalSearch) endOf(iterable *shimast.Node) string {
+	iterable = skipOuter(iterable)
+
+	switch iterable.Kind {
+	case shimast.KindConditionalExpression:
+		choice := iterable.AsConditionalExpression()
+
+		return firstReason(search.endOf(choice.WhenTrue), search.endOf(choice.WhenFalse))
+	case shimast.KindBinaryExpression:
+		expression := iterable.AsBinaryExpression()
+		if skipsRightSide(expression.OperatorToken.Kind) {
+			return firstReason(search.endOf(expression.Left), search.endOf(expression.Right))
+		}
+	case shimast.KindIdentifier:
+		if made := search.analyzer.madeIterator(iterable); made != nil {
+			return search.endOf(made)
+		}
+	case shimast.KindCallExpression:
+		if reason, known := search.endOfCall(iterable); known {
+			return reason
+		}
+	default:
+	}
+
+	return search.endOfValue(iterable, search.analyzer.checker.GetTypeAtLocation(iterable))
+}
+
+// nextOf is why reading a number of elements of an iterable may not end.
+func (*traversalSearch) nextOf(*shimast.Node) string { return "" }
+
+// madeIterator is the expression that makes the iterator a constant holds, or
+// nil. An array, a Set or a Map is no iterator: its name says who else holds it.
+func (analyzer *Analyzer) madeIterator(identifier *shimast.Node) *shimast.Node {
+	symbol := analyzer.checker.GetSymbolAtLocation(identifier)
+	if symbol == nil {
+		return nil
+	}
+
+	symbol = analyzer.checker.SkipAlias(symbol)
+	if !isConstant(symbol) || symbol.ValueDeclaration().Initializer() == nil ||
+		!analyzer.isProjectFile(sourceFileOf(symbol.ValueDeclaration())) {
+		return nil
+	}
+
+	made := skipOuter(symbol.ValueDeclaration().Initializer())
+	if made.Kind != shimast.KindCallExpression ||
+		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(identifier)) != noCollection {
+		return nil
+	}
+
+	return made
+}
+
+// endOfCall is endOf for a call whose iterator is known: a generator of the
+// project, or a method of the standard library that gives the elements of its
+// object.
+func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
+	if generator := search.analyzer.calledGenerator(call); generator != nil {
+		return search.endOfGenerator(generator), true
+	}
+
+	return "", false
+}
+
+// collection says which kind of value a type stands for.
+type collection int
+
+const (
+	// noCollection is every value that is none of the following.
+	noCollection collection = iota
+	listCollection
+	keyedCollection
+	// fixedCollection is a value that never gets a further element: a text or a
+	// typed array.
+	fixedCollection
+)
+
+// collectionOf is the kind of value a type stands for. The names are the ones of
+// the standard library; checkTraversals relies on them because a value with an
+// iterator of its own under such a type is an error of its own.
+func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
+	switch {
+	case current == nil:
+		return noCollection
+	case current.Flags()&shimchecker.TypeFlagsStringLike != noFlags:
+		return fixedCollection
+	case analyzer.isArrayLike(current):
+		return listCollection
+	}
+
+	symbol := current.Symbol()
+	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
+		!isStandardLibraryFile(sourceFileOf(symbol.Declarations()[settings.FirstElement])) {
+		return noCollection
+	}
+
+	switch name := symbol.Name(); {
+	case slices.Contains([]string{"Set", "Map", "ReadonlySet", "ReadonlyMap"}, name):
+		return keyedCollection
+	case slices.Contains(typedArrayNames(), name):
+		return fixedCollection
+	default:
+		return noCollection
+	}
+}
+
+// typedArrayNames are the views of a buffer. One over a resizable buffer can get
+// longer, but never beyond the length that the buffer was made with.
+func typedArrayNames() []string {
+	return []string{
+		"Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
+		"Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
+	}
+}
+
+// endOfValue is endOf for a value that only its type describes.
+func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimchecker.Type) string {
+	if current != nil && current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
+		for _, member := range current.Types() {
+			if reason := search.endOfValue(iterable, member); reason != "" {
+				return reason
+			}
+		}
+
+		return ""
+	}
+
+	switch search.analyzer.collectionOf(current) {
+	case fixedCollection:
+		return ""
+	case listCollection, keyedCollection:
+		return search.growthOf(iterable)
+	default:
+		return unknownIterator
+	}
+}
+
+// growthOf is why an array, a Set or a Map may get elements while it is read.
+func (search *traversalSearch) growthOf(*shimast.Node) string {
+	if len(search.code) == settings.EmptyLength && !search.others {
+		return ""
+	}
+
+	return "the code that runs between two elements may add further ones"
+}
