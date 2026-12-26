@@ -1,0 +1,65 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-get-of-map.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for Map.prototype.get in module top level."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-program-replaces-get-of-map.ts",
+        "line": 4,
+        "contains": ["kept is returned: kept is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-get-of-map.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-program-replaces-get-of-map.ts",
+        "line": 14,
+        "contains": [
+          "kept is used after it was captured by the function at src/the-program-replaces-get-of-map.ts:3, which can run after the module top level ends."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-push.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for Array.prototype.push in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-push.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over kept in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-program-replaces-push.ts",
+        "line": 8,
+        "contains": [
+          "kept is used after it was captured by the function at src/the-program-replaces-push.ts:3, which can run after the module top level ends."
+        ]
+      }
+    ]
+  }
+}

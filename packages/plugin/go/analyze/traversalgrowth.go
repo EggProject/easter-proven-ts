@@ -34,8 +34,11 @@ type growthSearch struct {
 	present map[*shimast.Symbol]bool
 	// lent are the arguments that the parameters of the called functions stand for.
 	lent map[*shimast.Symbol]*shimast.Node
-	// functions are the ones whose code was searched.
+	// functions are the ones whose code was searched, and hidden the ones that were
+	// searched as code of a value (inHidden). isHidden says that the search is there.
 	functions map[*shimast.Node]bool
+	hidden    map[*shimast.Node]bool
+	isHidden  bool
 	// searchedValues says that the functions that unknown code can run were searched.
 	searchedValues bool
 	// added is the first code that can add an element, and repeated the first one
@@ -66,6 +69,9 @@ type holderRoot struct {
 	origin origin
 	// isPath says that the value is a field of the variable and not its value.
 	isPath bool
+	// isCaptured says that a function names the variable which can run in another call
+	// than the one that declares it.
+	isCaptured bool
 }
 
 // growthOf is why an array, a Set or a Map may get elements while it is read, or
@@ -92,8 +98,8 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 
 	growth := &growthSearch{
 		analyzer: analyzer, whole: search.whole, held: held, root: root, isAlone: false, present: search.present,
-		lent: maps.Clone(search.lent), functions: map[*shimast.Node]bool{}, searchedValues: false, added: nil,
-		repeated: nil, removes: false,
+		lent: maps.Clone(search.lent), functions: map[*shimast.Node]bool{}, hidden: map[*shimast.Node]bool{},
+		isHidden: false, searchedValues: false, added: nil, repeated: nil, removes: false,
 	}
 	growth.isAlone = root.origin == newOrigin && growth.isHeldOnce(root)
 
@@ -140,7 +146,7 @@ func (search *traversalSearch) lentValue(held *shimast.Node) (*shimast.Node, boo
 // rootOf is the variable an expression starts with, through constants that only
 // give it a second name.
 func (analyzer *Analyzer) rootOf(expression *shimast.Node) holderRoot {
-	root := holderRoot{symbol: nil, origin: unknownOrigin, isPath: false}
+	root := holderRoot{symbol: nil, origin: unknownOrigin, isPath: false, isCaptured: false}
 
 	expression = skipOuter(expression)
 	for expression.Kind == shimast.KindPropertyAccessExpression {
@@ -159,6 +165,7 @@ func (analyzer *Analyzer) rootOf(expression *shimast.Node) holderRoot {
 
 	declaration := symbol.ValueDeclaration()
 	root.symbol = symbol
+	root.isCaptured = !analyzer.runsWith(expression, declaration)
 
 	switch {
 	case declaration.Kind == shimast.KindParameter:
@@ -176,6 +183,7 @@ func (analyzer *Analyzer) rootOf(expression *shimast.Node) holderRoot {
 		skipOuter(declaration.Initializer()).Kind == shimast.KindPropertyAccessExpression:
 		same := analyzer.rootOf(declaration.Initializer())
 		same.isPath = same.isPath || root.isPath
+		same.isCaptured = same.isCaptured || root.isCaptured
 
 		return same
 	default:
@@ -337,16 +345,43 @@ func (growth *growthSearch) inAccessors(node *shimast.Node, accessors []*shimast
 			return
 		}
 
-		if growth.functions[accessor] {
-			continue
-		}
-
-		growth.functions[accessor] = true
-
-		for _, code := range append(parameterCode(accessor), accessor.Body()) {
-			growth.inCode(code)
-		}
+		growth.inHidden(accessor, func() {
+			for _, code := range append(parameterCode(accessor), accessor.Body()) {
+				growth.inCode(code)
+			}
+		})
 	}
+}
+
+// inHidden searches the code of a function that runs because a value has it, once. An
+// earlier call can have made this value: a variable that such code names from outside
+// is then the one of the earlier call, and its list can be the one that is read now.
+func (growth *growthSearch) inHidden(function *shimast.Node, search func()) {
+	wasHidden := growth.isHidden
+	growth.isHidden = true
+
+	if growth.enters(function) {
+		search()
+	}
+
+	growth.isHidden = wasHidden
+}
+
+// enters reports whether the code of a function or a class still has to be searched,
+// and records that it was.
+func (growth *growthSearch) enters(function *shimast.Node) bool {
+	searched := growth.functions
+	if growth.isHidden {
+		searched = growth.hidden
+	}
+
+	if searched[function] {
+		return false
+	}
+
+	searched[function] = true
+
+	return true
 }
 
 // iteratedPart is the expression whose elements a node takes, or the node itself.
@@ -430,6 +465,12 @@ func (growth *growthSearch) repeats(code *shimast.Node) {
 func (growth *growthSearch) inCall(call *shimast.Node) {
 	callee := skipOuter(call.Expression())
 
+	if callsBaseClass(call) {
+		growth.inBaseClass(classAround(call), call)
+
+		return
+	}
+
 	if function := growth.analyzer.calledFunction(call, callee); function != nil {
 		growth.inFunction(call, function)
 
@@ -455,7 +496,7 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 // inFunction searches the code of a function that is called, with its parameters
 // standing for the arguments. A second call can get others, so it is not known.
 func (growth *growthSearch) inFunction(call, function *shimast.Node) {
-	if growth.functions[function] {
+	if !growth.enters(function) {
 		if slices.ContainsFunc(call.Arguments(), growth.gives) {
 			growth.adds(call)
 		}
@@ -463,7 +504,13 @@ func (growth *growthSearch) inFunction(call, function *shimast.Node) {
 		return
 	}
 
-	growth.functions[function] = true
+	// An async function reads then of what it gives back or waits for, before the code
+	// behind the call runs.
+	if function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags {
+		for _, name := range settledMembers() {
+			growth.inAccessors(call, growth.analyzer.accessorsNamed(name, readAccess))
+		}
+	}
 
 	for _, code := range parameterCode(function) {
 		growth.inCode(code)
@@ -501,7 +548,7 @@ func (growth *growthSearch) inLibrary(call, callee *shimast.Node) {
 	// A method of an array, a Set or a Map changes its object and none of its
 	// arguments. A function such as Reflect.apply can change them.
 	keepsArguments := name != nil && (slices.Contains(readingFunctions(), name.Text()) ||
-		growth.analyzer.collectionOf(growth.analyzer.checker.GetTypeAtLocation(callee.Expression())) != noCollection)
+		growth.analyzer.collectionOf(growth.analyzer.presentType(callee.Expression())) != noCollection)
 
 	if callee.Kind == shimast.KindElementAccessExpression && growth.mayBeHeld(callee.Expression()) {
 		growth.adds(call)
@@ -523,7 +570,7 @@ func (growth *growthSearch) inLibrary(call, callee *shimast.Node) {
 	// A class of the project can stand behind the type of a list, and its method can
 	// change another one.
 	if growth.analyzer.runsProjectCode(call, callee) || name != nil &&
-		growth.analyzer.collectionOf(growth.analyzer.checker.GetTypeAtLocation(callee.Expression())) != noCollection &&
+		growth.analyzer.collectionOf(growth.analyzer.presentType(callee.Expression())) != noCollection &&
 		growth.analyzer.replacedOperationOf(callee.Expression()) != "" {
 		growth.inUnknown(call)
 	}
@@ -545,7 +592,7 @@ func (analyzer *Analyzer) runsProjectCode(call, callee *shimast.Node) bool {
 	switch {
 	case analyzer.isPrimitive(receiver):
 		return !analyzer.arePrimitive(call.Arguments())
-	case analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(receiver)) != noCollection:
+	case analyzer.collectionOf(analyzer.presentType(receiver)) != noCollection:
 		return isConverting && !analyzer.holdsPrimitives(receiver)
 	default:
 		return !analyzer.isPlainFunctionOf(receiver, call)
@@ -632,6 +679,7 @@ func (growth *growthSearch) rootBehind(expression *shimast.Node) holderRoot {
 
 		behind := growth.analyzer.rootOf(argument)
 		behind.isPath = behind.isPath || root.isPath
+		behind.isCaptured = behind.isCaptured || root.isCaptured
 		root = behind
 	}
 
@@ -647,7 +695,19 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 		return false
 	}
 
-	return !growth.areApart(growth.rootBehind(expression), growth.root)
+	return !growth.areApart(growth.rootBehind(expression), growth.root) && !growth.isMadeAfter(expression)
+}
+
+// isMadeAfter reports whether the function has got the value that is read from its
+// caller, and the same call of the function has made every value of an expression.
+func (growth *growthSearch) isMadeAfter(expression *shimast.Node) bool {
+	if growth.root.origin != parameterOrigin || growth.root.isPath {
+		return false
+	}
+
+	function := growth.root.symbol.ValueDeclaration().Parent
+
+	return isInside(growth.whole, function) && growth.analyzer.isMadeIn(expression, function)
 }
 
 // isOnlyInField reports whether an expression reads a private field of this whose
@@ -684,9 +744,11 @@ func (growth *growthSearch) areApart(one, other holderRoot) bool {
 
 // isOlder reports whether the value of a parameter was made before the one of a
 // constant: the function has got it before its code runs, and the constant is
-// declared in this code or in a function that runs during the traversal.
+// declared in this code or in a function that runs during the traversal. Code that a
+// value has can name the constant of an earlier call, which can be older.
 func (growth *growthSearch) isOlder(parameter, constant holderRoot) bool {
-	if parameter.origin != parameterOrigin || constant.origin != newOrigin || parameter.isPath || constant.isPath {
+	if parameter.origin != parameterOrigin || constant.origin != newOrigin || parameter.isPath || constant.isPath ||
+		growth.isHidden && constant.isCaptured {
 		return false
 	}
 
@@ -694,7 +756,7 @@ func (growth *growthSearch) isOlder(parameter, constant holderRoot) bool {
 	home := functionAround(constant.symbol.ValueDeclaration())
 
 	return isInside(constant.symbol.ValueDeclaration(), function) ||
-		home != nil && growth.functions[home] && !isInside(function, home)
+		home != nil && (growth.functions[home] || growth.hidden[home]) && !isInside(function, home)
 }
 
 // isHeldOnce reports whether nothing but a variable holds its value while the

@@ -23,6 +23,9 @@ type listReplacements struct {
 	// changed is a place that can change every list: a write or a definition of one
 	// of these names on a value that is not of a class of the program.
 	changed string
+	// prototypes says that the program can give a class another base class than the one
+	// that it names.
+	prototypes bool
 }
 
 // replacedListOperation is the first place where the program gives a list of the
@@ -51,7 +54,7 @@ func (analyzer *Analyzer) replacedOperationOf(list *shimast.Node) string {
 	switch {
 	case found.changed != "" || analyzer.isPrimitive(list) || analyzer.isPlainList(list):
 		return found.changed
-	case analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(list)):
+	case analyzer.isArrayLike(analyzer.presentType(list)):
 		return found.arrays
 	default:
 		return found.collections
@@ -87,7 +90,7 @@ func (analyzer *Analyzer) searchListReplacements() *listReplacements {
 		return analyzer.listOperations
 	}
 
-	found := &listReplacements{arrays: "", collections: "", changed: ""}
+	found := &listReplacements{arrays: "", collections: "", changed: "", prototypes: false}
 	analyzer.listOperations = found
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -117,6 +120,8 @@ func (analyzer *Analyzer) collectReplacements(
 	if found.changed == "" && analyzer.changesLists(node) {
 		found.changed = analyzer.location(file, node)
 	}
+
+	found.prototypes = found.prototypes || analyzer.changesPrototype(node)
 
 	node.ForEachChild(func(part *shimast.Node) bool {
 		analyzer.collectReplacements(file, part, found)
@@ -214,6 +219,34 @@ func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
 
 	return call == nil || len(call.Arguments()) == settings.EmptyLength ||
 		!analyzer.isOfOwnClass(call.Arguments()[settings.FirstArgument])
+}
+
+// changesPrototype reports whether a node can give a class another base class: it names
+// setPrototypeOf or __proto__, or reads or writes a field with a calculated name of an
+// object that can have one of the two.
+func (analyzer *Analyzer) changesPrototype(node *shimast.Node) bool {
+	const setterOfPrototype = "setPrototypeOf"
+
+	switch node.Kind {
+	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
+		return node.Text() == setterOfPrototype || node.Text() == ancestorMember
+	case shimast.KindElementAccessExpression:
+		index := skipOuter(node.AsElementAccessExpression().ArgumentExpression)
+		name := analyzer.checker.GetTypeAtLocation(index)
+
+		if index.Kind == shimast.KindStringLiteral || index.Kind == shimast.KindNoSubstitutionTemplateLiteral ||
+			name != nil && name.Flags()&shimchecker.TypeFlagsNumberLike != noFlags {
+			return false
+		}
+
+		object := analyzer.checker.GetTypeAtLocation(node.Expression())
+
+		return object == nil || object.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags ||
+			analyzer.checker.GetPropertyOfType(object, setterOfPrototype) != nil ||
+			isWriteTarget(node) && analyzer.checker.TypeHasCallOrConstructSignatures(object)
+	default:
+		return false
+	}
 }
 
 // listClasses are the classes of ECMAScript whose elements a loop can take.

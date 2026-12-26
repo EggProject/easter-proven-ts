@@ -282,5 +282,5 @@ func (found *growth) isOlderThan(parameter, constant *shimast.Symbol) bool {
 
 	called := functionAround(constant.ValueDeclaration())
 
-	return called != nil && found.functions[called] && !isInside(function, called)
+	return called != nil && found.isSearched(called) && !isInside(function, called)
 }

@@ -4,8 +4,6 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // functionMentions are the functions that code can run without a call that names
@@ -172,77 +170,12 @@ func (growth *growthSearch) inValues() {
 			return
 		}
 
-		if growth.functions[function] {
-			continue
-		}
-
-		growth.functions[function] = true
-
-		if code := function.Body(); code != nil {
-			growth.inCode(code)
-		} else {
-			growth.inCode(function)
-		}
-	}
-}
-
-// inConstruction searches the code that new runs for a class of the project.
-func (growth *growthSearch) inConstruction(call *shimast.Node) {
-	class := growth.analyzer.classOf(skipOuter(call.Expression()))
-	if class == nil {
-		growth.inUnknown(call)
-
-		return
-	}
-
-	for range settings.ExecutionDepthLimit {
-		for _, member := range class.Members() {
-			switch {
-			case member.Kind == shimast.KindConstructor && member.Body() != nil:
-				growth.inFunction(call, member)
-			case member.Kind == shimast.KindPropertyDeclaration && member.Initializer() != nil:
-				growth.inCode(member.Initializer())
-			default:
+		growth.inHidden(function, func() {
+			if code := function.Body(); code != nil {
+				growth.inCode(code)
+			} else {
+				growth.inCode(function)
 			}
-		}
-
-		base := extendedClass(class)
-		if base == nil || growth.analyzer.isGlobalLibrary(base) {
-			return
-		}
-
-		if class = growth.analyzer.classOf(base); class == nil {
-			break
-		}
+		})
 	}
-
-	growth.inUnknown(call)
-}
-
-// extendedClass is the expression of the class that a class extends, or nil.
-func extendedClass(class *shimast.Node) *shimast.Node {
-	clauses := class.ClassLikeData().HeritageClauses
-	if clauses == nil {
-		return nil
-	}
-
-	for _, clause := range clauses.Nodes {
-		if clause.AsHeritageClause().Token == shimast.KindExtendsKeyword {
-			return skipOuter(clause.AsHeritageClause().Types.Nodes[settings.FirstArgument].Expression())
-		}
-	}
-
-	return nil
-}
-
-// classOf is the class of the project that a name stands for, or nil.
-func (analyzer *Analyzer) classOf(name *shimast.Node) *shimast.Node {
-	symbol := analyzer.namedVariable(name)
-	if symbol == nil || symbol.ValueDeclaration() == nil ||
-		symbol.ValueDeclaration().Kind != shimast.KindClassDeclaration ||
-		!analyzer.isProjectFile(sourceFileOf(symbol.ValueDeclaration())) {
-		return nil
-	}
-
-	return symbol.ValueDeclaration()
 }

@@ -209,7 +209,9 @@ func (found *growth) isAssignedElsewhere(symbol *shimast.Symbol) bool {
 	return slices.ContainsFunc(found.analyzer.usesOf(symbol), func(use *shimast.Node) bool {
 		function := functionAround(use)
 
-		return isWriteTarget(use) && (found.functions[function] && !isInside(found.loop, function) ||
+		// The function around the loop can run again, with variables of its own.
+		return isWriteTarget(use) && (found.isInInitializer(use) ||
+			found.isSearched(function) && !isInside(found.loop, function) ||
 			found.unknown && function != functionAround(found.loop))
 	})
 }

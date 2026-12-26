@@ -1,0 +1,259 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// constructionCode is what new runs for one class of the project, without its base
+// class: the initializers of its fields and the constructor
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-initializeinstanceelements).
+type constructionCode struct {
+	initializers []*shimast.Node
+	// constructor is nil when the class has none: then the arguments go on to the base
+	// class.
+	constructor *shimast.Node
+	// fields are the names of the fields. Where a class assigns them, a base class can
+	// have a setter with such a name.
+	fields []string
+}
+
+// constructionOf is the code that new runs for a class, and whether it is known: a
+// decorator can replace the class, a method and the first value of a field, and a
+// calculated name can be that of every setter.
+func constructionOf(class *shimast.Node) (constructionCode, bool) {
+	code := constructionCode{initializers: nil, constructor: nil, fields: nil}
+
+	if contains(class, func(part *shimast.Node) bool { return part.Kind == shimast.KindDecorator }) {
+		return code, false
+	}
+
+	for _, member := range class.Members() {
+		switch {
+		case member.Kind == shimast.KindConstructor && member.Body() != nil:
+			code.constructor = member
+
+			for _, parameter := range member.Parameters() {
+				if parameter.ModifierFlags()&shimast.ModifierFlagsParameterPropertyModifier != noFlags {
+					code.fields = append(code.fields, nameText(parameter.Name()))
+				}
+			}
+		case member.Kind == shimast.KindPropertyDeclaration &&
+			member.ModifierFlags()&shimast.ModifierFlagsStatic == noFlags:
+			if member.Name().Kind == shimast.KindComputedPropertyName {
+				return code, false
+			}
+
+			code.fields = append(code.fields, nameText(member.Name()))
+			if member.Initializer() != nil {
+				code.initializers = append(code.initializers, member.Initializer())
+			}
+		default:
+		}
+	}
+
+	return code, true
+}
+
+// callsBaseClass reports whether a call runs the constructor of the base class.
+func callsBaseClass(call *shimast.Node) bool {
+	return call.Kind == shimast.KindCallExpression && call.Expression().Kind == shimast.KindSuperKeyword
+}
+
+// classAround is the class that a node stands in.
+func classAround(node *shimast.Node) *shimast.Node {
+	class := node.Parent
+	for class != nil && !isClass(class) {
+		class = class.Parent
+	}
+
+	return class
+}
+
+// constructsPlainly reports whether the constructor of a class of the library that a
+// class of the project extends runs no code of the project. The one of a Set calls add
+// for each element, which the class can replace, and the one of a Promise calls what it
+// gets, so only an error with a text and a list, a Set or a Map without elements are
+// known.
+func (analyzer *Analyzer) constructsPlainly(base *shimast.Node, arguments []*shimast.Node) bool {
+	if base.Kind != shimast.KindIdentifier || !analyzer.isGlobalLibrary(base) {
+		return false
+	}
+
+	switch base.Text() {
+	case "Error", "RangeError", "SyntaxError", "TypeError":
+		return analyzer.arePrimitive(arguments) && !slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
+			return outerAssertion(argument) != nil
+		})
+	case arrayTypeName, mapTypeName, "Set":
+		return len(arguments) == settings.EmptyLength
+	default:
+		return false
+	}
+}
+
+// inConstruction searches the code that new runs for a class of the project.
+func (found *growth) inConstruction(call *shimast.Node) {
+	class := found.analyzer.classOf(skipOuter(call.Expression()))
+	if class == nil {
+		found.unknown = true
+	} else {
+		found.inClass(class, call)
+	}
+}
+
+// inClass searches the code of a class, once, and of its base class. A constructor
+// calls the one of the base class itself, so inCall finds it there.
+func (found *growth) inClass(class, call *shimast.Node) {
+	code, isKnown := constructionOf(class)
+	if !isKnown {
+		found.unknown = true
+
+		return
+	}
+
+	if found.enters(class) {
+		for _, name := range code.fields {
+			found.inAccessors(name, writeAccess)
+		}
+
+		for _, initializer := range code.initializers {
+			found.initializers = append(found.initializers, initializer)
+			found.search(initializer)
+		}
+	}
+
+	if code.constructor != nil {
+		found.inFunction(code.constructor)
+	} else {
+		found.inBaseClass(class, call)
+	}
+}
+
+// inBaseClass searches the code of the class that a class extends, which gets the
+// arguments of a call.
+func (found *growth) inBaseClass(class, call *shimast.Node) {
+	base := extendedClass(class)
+	if base == nil {
+		return
+	}
+
+	if known := found.analyzer.classOf(base); found.analyzer.searchListReplacements().prototypes {
+		found.unknown = true
+	} else if known != nil {
+		found.inClass(known, call)
+	} else if !found.analyzer.constructsPlainly(base, call.Arguments()) {
+		found.unknown = true
+	}
+}
+
+// inConstruction searches the code that new runs for a class of the project.
+func (growth *growthSearch) inConstruction(call *shimast.Node) {
+	class := growth.analyzer.classOf(skipOuter(call.Expression()))
+	if class == nil {
+		growth.inUnknown(call)
+	} else {
+		growth.inClass(class, call)
+	}
+}
+
+// inClass searches the code of a class and of its base class. A constructor calls the
+// one of the base class itself, with the arguments that inCall finds there.
+func (growth *growthSearch) inClass(class, call *shimast.Node) {
+	code, isKnown := constructionOf(class)
+	if !isKnown {
+		growth.inUnknown(call)
+
+		return
+	}
+
+	if growth.enters(class) {
+		for _, name := range code.fields {
+			growth.inAccessors(call, growth.analyzer.accessorsNamed(name, writeAccess))
+		}
+
+		for _, initializer := range code.initializers {
+			growth.inCode(initializer)
+		}
+	}
+
+	if code.constructor != nil {
+		growth.inFunction(call, code.constructor)
+	} else {
+		growth.inBaseClass(class, call)
+	}
+}
+
+// inBaseClass searches the code of the class that a class extends, which gets the
+// arguments of a call.
+func (growth *growthSearch) inBaseClass(class, call *shimast.Node) {
+	base := extendedClass(class)
+	if base == nil {
+		return
+	}
+
+	if known := growth.analyzer.classOf(base); growth.analyzer.searchListReplacements().prototypes {
+		growth.inUnknown(call)
+	} else if known != nil {
+		growth.inClass(known, call)
+	} else if !growth.analyzer.constructsPlainly(base, call.Arguments()) {
+		growth.inUnknown(call)
+	}
+}
+
+// extendedClass is the expression of the class that a class extends, or nil.
+func extendedClass(class *shimast.Node) *shimast.Node {
+	clauses := class.ClassLikeData().HeritageClauses
+	if clauses == nil {
+		return nil
+	}
+
+	for _, clause := range clauses.Nodes {
+		if clause.AsHeritageClause().Token == shimast.KindExtendsKeyword {
+			return skipOuter(clause.AsHeritageClause().Types.Nodes[settings.FirstArgument].Expression())
+		}
+	}
+
+	return nil
+}
+
+// classOf is the class of the project that a name stands for, or nil, also for one
+// that extends itself through others.
+func (analyzer *Analyzer) classOf(name *shimast.Node) *shimast.Node {
+	class := analyzer.declaredClass(name)
+
+	seen := []*shimast.Node{}
+
+	for current := class; current != nil; {
+		if slices.Contains(seen, current) {
+			return nil
+		}
+
+		seen = append(seen, current)
+
+		base := extendedClass(current)
+		if base == nil {
+			break
+		}
+
+		current = analyzer.declaredClass(base)
+	}
+
+	return class
+}
+
+// declaredClass is the declaration of the class that a name stands for, or nil, also
+// when code assigns another value to this name.
+func (analyzer *Analyzer) declaredClass(name *shimast.Node) *shimast.Node {
+	symbol := analyzer.namedVariable(name)
+	if symbol == nil || symbol.ValueDeclaration() == nil ||
+		symbol.ValueDeclaration().Kind != shimast.KindClassDeclaration ||
+		!analyzer.isProjectFile(sourceFileOf(symbol.ValueDeclaration())) || analyzer.isAssignedAnywhere(symbol) {
+		return nil
+	}
+
+	return symbol.ValueDeclaration()
+}
