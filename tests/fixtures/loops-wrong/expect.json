@@ -31,6 +31,16 @@
           "after 2 iterations of the forEach loop at src/main.ts:28",
           "=> returns Infinity"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 46,
+        "contains": [
+          "return value of besideAnotherLoop",
+          "after 1 iteration of the for...of loop at src/main.ts:42",
+          "=> returns -1"
+        ]
       }
     ]
   }

@@ -29,7 +29,7 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	default:
 	}
 
-	prover.nextEpoch()
+	prover.nextOwnEpoch()
 }
 
 // assignProperty stores a value in object.name.
@@ -52,12 +52,9 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	written := []*shape{prover.declaredShapeOf(name)}
-	if written[settings.FirstElement].kind == shapeAnything {
-		// The name can be a key of an index signature.
-		written = append(written,
-			valuesUnder(prover.analyzer.writtenType(assigned.Expression()), []string{name.Text()})...)
-	}
+	// The name can be a key of an index signature, too.
+	written := append([]*shape{prover.declaredShapeOf(name)},
+		valuesUnder(prover.analyzer.writtenType(assigned.Expression()), []string{name.Text()})...)
 
 	for _, declared := range written {
 		prover.heldByWeaker(declared, stored, identityOf(object))
@@ -219,7 +216,21 @@ func (prover *prover) assignPropertyPart(property *shimast.Node, stored value) {
 		prover.implicitName(property.Name())
 		prover.assignPart(property.Initializer(), stored)
 	default:
-		prover.assignPart(property.Expression(), stored)
+		prover.exposeCopied(property.Expression(), stored)
+		prover.assign(skipOuter(property.Expression()), prover.destructured(property.Expression(), stored))
+	}
+}
+
+// exposeCopied exposes a value that a rest element of an object pattern copies
+// when a field of it is an object: the copy holds the same one.
+func (prover *prover) exposeCopied(target *shimast.Node, stored value) {
+	own := ownShapeOf(stored)
+	if own == nil || slices.ContainsFunc(own.fields, func(field *field) bool {
+		inner, _ := optionalInner(field.shape)
+
+		return inner.kind != shapeScalar
+	}) {
+		prover.exposePart(target, stored, map[*identity]bool{})
 	}
 }
 
@@ -236,7 +247,32 @@ func (prover *prover) assignPart(target *shimast.Node, stored value) {
 		prover.standsIn(target.AsBinaryExpression().Right)
 		prover.assignPart(target.AsBinaryExpression().Left, stored)
 	default:
+		prover.exposePart(target, stored, map[*identity]bool{})
 		prover.assign(target, prover.destructured(target, stored))
+	}
+}
+
+// exposePart exposes a value of which a target of a pattern gets a part that is
+// not followed: the type of the target can allow a write that breaks a condition
+// of it. seen are the values that were followed already: a literal can name one
+// twice.
+func (prover *prover) exposePart(target *shimast.Node, stored value, seen map[*identity]bool) {
+	if !prover.analyzer.isReference(target) || !firstVisit(seen, identityOf(stored)) {
+		return
+	}
+
+	own := ownShapeOf(stored)
+	if own == nil {
+		for _, part := range partsOfValue(stored) {
+			prover.exposePart(target, part, seen)
+		}
+
+		return
+	}
+
+	declared := prover.analyzer.writtenType(target)
+	if declared == nil || prover.analyzer.breaksInside(declared, own) {
+		prover.exposeValue(stored)
 	}
 }
 

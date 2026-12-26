@@ -25,7 +25,7 @@ flowchart TD
     S["Search the web, typescript-go and z3 for the problem and a method"] --> A["Smallest correct and smallest wrong program"]
     A --> B["Fixture with the expected diagnostics: it fails"]
     B --> C["Change the prover"]
-    C --> D["npm test -- go fixtures renaming"]
+    C --> D["Run by name: the new fixture, the tests of the changed function, and those that failed before"]
     D --> E{"Green?"}
     E -->|no| F["Find the cause; the input of the test stays"]
     F --> L{"Did a second repair of the same defect fail?"}
@@ -40,16 +40,23 @@ flowchart TD
     H --> I{"Green?"}
     I -->|no| G
     I -->|yes| J["Queries changed: count their steps before and after"]
-    J --> K(["Done"])
+    J --> R["Run the wrong programs on the base branch and on the change"]
+    R --> T{"Does the change let one pass that the base branch reports?"}
+    T -->|yes| F
+    T -->|no| P["Commit, then once in the round: npm test, the linters and the check of the format"]
+    P --> Q{"Green?"}
+    Q -->|no| F
+    Q -->|yes| K(["Push, then the review"])
 ```
 
 1. **The search, before the first edit.** Search the web for the problem: a method, a paper, or a tool that has solved it. Search the source of [typescript-go](https://github.com/microsoft/typescript-go), whose checker often handles the same case, and the [documentation](https://microsoft.github.io/z3guide/), the source and the issues of [z3](https://github.com/Z3Prover/z3). Write down the words, the links and what they say: the commit and the pull request have to name them, and the skill `pull-requests` says in which form. When nothing is found, write down the words.
 2. **Two programs.** Write the smallest correct program and the smallest wrong one, and run the plugin on both. The output shows which of the two it gets wrong today.
 3. **A failing test first.** Put both into a fixture, `tests/fixtures/<name>/`, whose `expect.json` lists every expected diagnostic with code, file and line. It fails before the change.
 4. **The change.** What the prover does not model stays an unknown value of its TypeScript type, so that what depends on it is `CP200`. A contract type stays a plain alias, never a brand (`number & { __brand: ... }`): two brands with the same key and different values combine to `never`. TypeScript drops the alias of a primitive type, so the plugin reads the contract from the type annotation in the source.
-5. **The tests:** `npm test -- go fixtures renaming`. When the second repair of the same defect has failed, stop: search again as in step 1, with other words, before you write a third one. "Evidence in the texts" of the skill `pull-requests` says when both repairs leave the work instead, and the defect gets an issue.
+5. **The tests, by name.** After each change run only the new fixture, the tests of the function that changed, and those that failed in the last run. `npm test`, which selects every test that the change affects, runs once in each round, when steps 6 to 8 are done and committed, together with the linters and the check of the format, right before the push and the review: a change in `analyze` selects every fixture, and the next repair makes the result of the run old. "Checks" of the skill `pull-requests` has the rule for both. When the second repair of the same defect has failed, stop: search again as in step 1, with other words, before you write a third one. "Evidence in the texts" of the skill `pull-requests` says when both repairs leave the work instead, and the defect gets an issue.
 6. **The coverage.** The probe of the construct stands in the fixture of its result and topic: `coverage-<topic>`, `coverage-runtime-only-<topic>`, or `known-hole-*` for a wrong result that is not repaired yet. `docs/coverage.md` lists the topics and says what a row that starts with `Evidence:` has to name. A probe in `known-hole-*` needs an open issue with the proof, and its row links it: when there is none, write it in the same work, one for all defects with the same cause, with the reason why the defect is not repaired now, and never put the defect into the wiki instead. When the status changes, the probe, every `expect.json` it touches and the row in `docs/coverage/<topic>.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree, and the row of a defect without an issue.
-7. **The cost.** When the change alters the number, the content or the order of the queries, count their steps before and after it with [scripts/count-solver-steps.mjs](scripts/count-solver-steps.mjs): [references/solver-steps.md](references/solver-steps.md).
+7. **The cost.** Load the skill `plugin-performance` before you change code under `packages/plugin/go`: it has the kinds of slow code and the test that finds each one. When the change alters the number, the content or the order of the queries, count their steps before and after it with [scripts/count-solver-steps.mjs](scripts/count-solver-steps.mjs): [references/solver-steps.md](references/solver-steps.md).
+8. **The wrong programs, before every review.** Make them from the complete list of the syntax kinds of the compiler, never from a list of your own, and check them with the plugin of the base branch and with the changed one: [references/wrong-programs.md](references/wrong-programs.md). What the base branch reports and the change lets pass is repaired before the review starts.
 
 ## Ownership
 
@@ -71,5 +78,6 @@ Today's rules stand in the wiki: [One owner at a time](https://github.com/EggPro
 ## Checks
 
 - The new fixture fails without the change and passes with it.
-- `npm test -- go fixtures renaming scripts` is green, and no input of an existing test was changed to get there.
+- The wrong programs ran on both plugins, the control program was `CP100` in both, and the change lets none pass that the base branch reports.
+- `npm test` is green, and no input of an existing test was changed to get there.
 - After a change of a script of this skill its tests pass, from the folder of the skill: `node --test scripts/test/` ([scripts/test/count-solver-steps.test.mjs](scripts/test/count-solver-steps.test.mjs)).

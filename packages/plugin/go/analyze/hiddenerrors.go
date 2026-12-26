@@ -313,7 +313,7 @@ func (analyzer *Analyzer) revealErrors() func() {
 			// that TypeScript would leave out gets what @ts-nocheck gives a file, so
 			// installed packages cost no time and report nothing. JavaScript does not:
 			// TypeScript finds other syntax errors in JavaScript it does not check.
-			file.CheckJsDirective = new(shimast.CheckJsDirective)
+			restore = append(restore, leaveOut(file))
 		}
 	}
 
@@ -331,6 +331,15 @@ func (analyzer *Analyzer) revealErrors() func() {
 			restoreFile()
 		}
 	}
+}
+
+// leaveOut gives a file what @ts-nocheck gives it. The function it returns takes it
+// away: the build writes JavaScript from a second program that has the same files.
+func leaveOut(file *shimast.SourceFile) func() {
+	checked := file.CheckJsDirective
+	file.CheckJsDirective = new(shimast.CheckJsDirective)
+
+	return func() { file.CheckJsDirective = checked }
 }
 
 // revealErrorsOf takes the effect from the comments of a file that hide

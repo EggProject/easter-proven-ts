@@ -252,12 +252,20 @@ func firstNamed(node, other *shimast.Node) *shimast.Node {
 // comesBefore reports whether a node stands before another one, by the path
 // of the file and the position in it.
 func comesBefore(node, other *shimast.Node) bool {
+	return comparePlaces(node, other) < settings.EmptyLength
+}
+
+// comparePlaces is the one order of the places in the project: the path of the
+// file, the start in it, and then the end, because f() and f()() start at one
+// place. Nodes that are sorted out of a Go map need all three: with a tie, a
+// message would depend on the run.
+func comparePlaces(node, other *shimast.Node) int {
 	file, otherFile := sourceFileOf(node), sourceFileOf(other)
 	if file != otherFile {
-		return file.FileName() < otherFile.FileName()
+		return cmp.Compare(file.FileName(), otherFile.FileName())
 	}
 
-	return node.Pos() < other.Pos()
+	return cmp.Or(cmp.Compare(node.Pos(), other.Pos()), cmp.Compare(node.End(), other.End()))
 }
 
 // include adds what a call can do when it can run another function, too.
@@ -642,13 +650,7 @@ func (analyzer *Analyzer) effectsRound(open []*shimast.Node) []*shimast.Node {
 
 	inference.reached = nil
 
-	return slices.SortedFunc(maps.Keys(next), func(first, second *shimast.Node) int {
-		if comesBefore(first, second) {
-			return -singleArgument
-		}
-
-		return singleArgument
-	})
+	return slices.SortedFunc(maps.Keys(next), comparePlaces)
 }
 
 // settle keeps the places that the round before found, because only a message

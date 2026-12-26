@@ -28,10 +28,9 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 		return !known || slices.Contains(names, name)
 	})
 
-	if !known || !slices.ContainsFunc(found, isDeclared) {
-		// The key of a Record or an index signature that names no field can be any.
-		found = append(found, valuesUnder(analyzer.writtenType(access.Expression), names)...)
-	}
+	// The key can be one of a Record or an index signature, also when a field has
+	// its name: whoever reads under the key relies on the type of the signature.
+	found = append(found, valuesUnder(analyzer.writtenType(access.Expression), names)...)
 
 	if !known {
 		// The value has no type that fits every field: only the ones that have a
@@ -45,10 +44,6 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 
 	return found
 }
-
-// isDeclared reports whether a type asks for something: a key of a Record shows
-// no declaration.
-func isDeclared(declared *shape) bool { return declared.kind != shapeAnything }
 
 // valuesUnder are the types that the index signatures of an object state for
 // the value under a key, of which the names are given when they are known: one

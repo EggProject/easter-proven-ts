@@ -1,0 +1,50 @@
+=== a value moved on out of a captured object
+want: cart is used after it was moved
+interface Cart { first?: Good }
+const saved: Good[] = [];
+export function run(): () => void { const cart: Cart = {}; return (): void => { const item: Good = { price: 1 }; cart.first = item; saved.push(item); if (cart.first !== undefined) { cart.first.price = 4; } }; }
+
+=== through a second name of the captured object
+want: alias is used after it was moved
+interface Cart { first?: Good }
+const saved: Good[] = [];
+export function run(): () => void { const cart: Cart = {}; return (): void => { const alias = cart; const item: Good = { price: 1 }; cart.first = item; saved.push(item); if (alias.first !== undefined) { alias.first.price = 4; } }; }
+
+=== stored through the second name
+want: cart is used after it was moved
+interface Cart { first?: Good }
+const saved: Good[] = [];
+export function run(): () => void { const cart: Cart = {}; return (): void => { const alias = cart; const item: Good = { price: 1 }; alias.first = item; saved.push(item); if (cart.first !== undefined) { cart.first.price = 4; } }; }
+
+=== an element of a captured list
+want: is used after it was moved
+const saved: Good[] = [];
+export function run(): () => void { const items: Good[] = []; return (): void => { const item: Good = { price: 1 }; items.push(item); saved.push(item); for (const one of items) { one.price = 4; } }; }
+
+=== only on one path
+want: cart is used after it was moved
+interface Cart { first?: Good }
+const saved: Good[] = [];
+export function run(late: boolean): () => void { const cart: Cart = {}; return (): void => { const item: Good = { price: 1 }; if (late) { cart.first = item; } saved.push(item); if (cart.first !== undefined) { cart.first.price = 4; } }; }
+
+=== the captured variable gets a new object
+interface Cart { first?: Good }
+const saved: Good[] = [];
+export function run(): () => void { let cart: Cart = {}; return (): void => { const item: Good = { price: 1 }; cart.first = item; cart = {}; saved.push(item); cart.first = { price: 4 }; }; }
+
+=== another object is moved on
+interface Cart { first?: Good }
+const saved: Good[] = [];
+export function run(): () => void { const cart: Cart = {}; return (): void => { const item: Good = { price: 1 }; const other: Good = { price: 2 }; cart.first = item; saved.push(other); if (cart.first !== undefined) { cart.first.price = 4; } }; }
+
+=== the captured list keeps several values
+export function run(): () => void { const items: Good[] = []; return (): void => { const item: Good = { price: 1 }; items.push(item); items.push({ price: 2 }); item.price = 3; }; }
+
+=== one object in two parts of a captured object
+want: holds it, too
+interface Loose { first?: Good; second?: Item }
+export function run(): () => void { const cart: Loose = {}; return (): void => { const item: Good = { price: 1 }; cart.first = item; cart.second = item; }; }
+
+=== one object in two parts of a new object
+interface Cart { first?: Good; second?: Good }
+export function run(item: Good): Cart { const cart: Cart = {}; cart.first = item; cart.second = item; return cart; }

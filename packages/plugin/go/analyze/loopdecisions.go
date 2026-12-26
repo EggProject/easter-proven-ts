@@ -23,11 +23,16 @@ const (
 // goal, value or path mentions a constant of their state, directly or
 // through the hypotheses about the constants it mentions.
 func (prover *prover) dependentLoops(current *obligation) []*loop {
+	return prover.loopsBehind(append([]smt.Term{current.goal, current.term}, current.path...))
+}
+
+// loopsBehind are the loops whose state terms depend on.
+func (prover *prover) loopsBehind(terms []smt.Term) []*loop {
 	if len(prover.loops) == settings.EmptyLength {
 		return nil
 	}
 
-	mentioned := connectedConstants(append([]smt.Term{current.goal, current.term}, current.path...), prover.hypotheses)
+	mentioned := connectedConstants(terms, prover.hypotheses)
 
 	var dependent []*loop
 

@@ -1,0 +1,82 @@
+=== a written function of Math
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+Math.abs = (): number => { shared.price = 0; return 0; };
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== a function of a text
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+Object.assign(String.prototype, { trim(): string { shared.price = 0; return ""; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } "a".trim(); return shared.price; }
+
+=== the tag of a template
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+Object.assign(String, { raw(): string { shared.price = 0; return ""; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } String.raw`a`; return shared.price; }
+
+=== through Object.assign
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+Object.assign(Math, { abs(): number { shared.price = 0; return 0; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== through a constant for it
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+const copy = Object.assign; copy(Math, { abs(): number { shared.price = 0; return 0; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== through brackets
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+Object["assign"](Math, { abs(): number { shared.price = 0; return 0; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== through a pattern
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+const { assign } = Object; assign(Math, { abs(): number { shared.price = 0; return 0; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== through globalThis
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+globalThis.Object.assign(Math, { abs(): number { shared.price = 0; return 0; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== through a constant for the one of globalThis
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+const copy = globalThis.Object.assign; copy(Math, { abs(): number { shared.price = 0; return 0; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== through brackets of globalThis
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+globalThis["Object"].assign(Math, { abs(): number { shared.price = 0; return 0; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== through a list
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+const all = [Object.assign]; all[0]?.(Math, { abs(): number { shared.price = 0; return 0; } });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== no function is put there
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+export const joined: object = Object.assign({}, { size: 1 });
+export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }

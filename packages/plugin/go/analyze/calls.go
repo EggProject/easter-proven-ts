@@ -315,10 +315,20 @@ func (prover *prover) exposeElements(declared *shape, handle *arrayHandle) {
 	}
 }
 
+// showsFacts reports whether the declared type of a result says something the
+// prover keeps: an object, an array, a condition of a scalar, or values under
+// keys that have one.
+func (analyzer *Analyzer) showsFacts(declared *shape) bool {
+	inner, _ := optionalInner(declared)
+
+	return inner.kind == shapeObject || inner.kind == shapeArray ||
+		inner.kind == shapeScalar && inner.contract.Predicate != nil || analyzer.asksUnderKeys(inner)
+}
+
 // weakerName reports whether one object can have both types and the first
 // allows a write that breaks a condition of the second.
 func (analyzer *Analyzer) weakerName(name, relied *shape) bool {
-	return canBeSame(name, relied) && !analyzer.preserves(name, relied)
+	return canBeSame(name, relied) && !analyzer.preservesShown(name, relied)
 }
 
 // obligateLent records the obligations of the arguments of an analysed
@@ -366,6 +376,10 @@ func withoutSources(values []value) []value {
 // then on.
 func (prover *prover) modelledCall(node, callee *shimast.Node, receiver value) (value, bool) {
 	result, found := prover.methodModel(node, callee, receiver)
+	if found && receiver.array == nil {
+		prover.ranReplaced(node, callee, node.Arguments()...)
+	}
+
 	if !found || !isMemberAccess(callee) || !prover.analyzer.replacesMethod(callee) {
 		return result, found
 	}
@@ -578,8 +592,7 @@ func (prover *prover) callResult(
 		declared = arrayShape(optionalShape(declared.element()))
 	}
 
-	if inner, _ := optionalInner(declared); inner.kind == shapeObject || inner.kind == shapeArray ||
-		inner.kind == shapeScalar && inner.contract.Predicate != nil {
+	if prover.analyzer.showsFacts(declared) {
 		return prover.assumeFresh(declared, calleeName+"(...)", node), true
 	}
 

@@ -114,7 +114,9 @@ type Analyzer struct {
 	conditions map[*shape]bool
 	// analysed holds the answers of isAnalysed.
 	analysed map[*shape]bool
-	reported map[string]bool
+	// underKeys is asksUnderKeys for the shapes asked about so far.
+	underKeys map[*shape]bool
+	reported  map[string]bool
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
 	forms   map[shimast.Kind]bool
@@ -148,6 +150,8 @@ type Analyzer struct {
 	proved           int
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
+	// runtimeChecks makes the run return the files with the runtime checks inserted.
+	runtimeChecks bool
 }
 
 // New creates an analyzer for program.
@@ -180,6 +184,7 @@ func New(
 		fitting:          map[typePair]bool{},
 		conditions:       map[*shape]bool{},
 		analysed:         map[*shape]bool{},
+		underKeys:        map[*shape]bool{},
 		reported:         map[string]bool{},
 		forms:            nil,
 		implicit:         nil,
@@ -194,6 +199,7 @@ func New(
 		unchanged:        map[*shimast.Symbol]bool{},
 		reportedPlaces:   map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:        true,
+		runtimeChecks:    true,
 		library:          nil,
 		diagnostics:      nil,
 		proved:           noneProved,
@@ -205,6 +211,14 @@ func New(
 // ownership.
 func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
 	analyzer.ownership = false
+
+	return analyzer
+}
+
+// WithoutRuntimeChecks makes the run return no rewritten files, for a command that
+// writes nothing: the text of the runtime checks would only be thrown away.
+func (analyzer *Analyzer) WithoutRuntimeChecks() *Analyzer {
+	analyzer.runtimeChecks = false
 
 	return analyzer
 }
@@ -414,7 +428,9 @@ func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, f
 		analyzer.proveFunction(file, functionNode, returns)
 	}
 
-	analyzer.instrument(edits, functionNode, returns)
+	if analyzer.runtimeChecks {
+		analyzer.instrument(edits, functionNode, returns)
+	}
 }
 
 // checkedReturns is what the returns of a function are proven and checked

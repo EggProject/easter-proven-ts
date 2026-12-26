@@ -1,0 +1,45 @@
+=== an intersection with a Record inside the type
+want: Contract violated: value assigned to tree.child.price in f
+interface Tree { price: PositiveOrZeroNumber; child?: Tree & Record<string, unknown> }
+export function f(tree: Tree): void { tree.child = { price: -1 }; }
+
+=== behind an alias
+want: Contract violated: value assigned to tree.child.price in f
+want: Contract violated: return value.price of g
+type Copy = Tree & Record<string, unknown>;
+interface Tree { price: PositiveOrZeroNumber; child?: Copy }
+export function f(tree: Tree): void { tree.child = { price: -1 }; }
+export function g(): Copy { return { price: -1 }; }
+
+=== in two interfaces that refer to each other
+want: Contract violated: value assigned to tree.child.price in f
+interface Leaf { price: PositiveOrZeroNumber; tree?: Tree }
+interface Tree { child?: Leaf & Record<string, unknown>; leaf?: Leaf }
+export function f(tree: Tree): void { tree.child = { price: -1 }; }
+
+=== a type that extends such an alias
+want: Contract violated: return value.price of g
+interface Tree { price: PositiveOrZeroNumber; child?: Copy }
+type Copy = Tree & Record<string, unknown>;
+interface Wider extends Copy { name: string }
+export function g(): Wider { return { price: -1, name: "a" }; }
+
+=== a correct write
+interface Tree { price: PositiveOrZeroNumber; child?: Tree & Record<string, unknown> }
+export function f(tree: Tree): void { tree.child = { price: 1 }; }
+
+=== a type that extends an alias of an object type
+want: Contract violated: return value.price of g
+want: Contract violated: return value.price of h
+type Copy = { price: PositiveOrZeroNumber };
+interface Wider extends Copy { name: string }
+export function g(): Wider { return { price: -1, name: "a" }; }
+export function h(): Copy { return { price: -1 }; }
+
+=== a type that extends an alias of an intersection
+want: Contract violated: return value.price of g
+want: Contract violated: return value.size of h
+type Copy = Good & { size: PositiveOrZeroNumber };
+interface Wider extends Copy { name: string }
+export function g(): Wider { return { price: -1, name: "a", size: 1 }; }
+export function h(): Wider { return { price: 1, name: "a", size: -1 }; }

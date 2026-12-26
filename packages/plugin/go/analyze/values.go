@@ -113,6 +113,9 @@ type objectValue struct {
 	epoch int
 	// isLiteral marks an object literal.
 	isLiteral bool
+	// hides marks an object literal that can have more fields than literal: it
+	// has the fields of an object whose type does not show all of them.
+	hides bool
 	// mutable marks an object literal that can be changed through another
 	// reference: one stored in another object or array.
 	mutable bool
@@ -238,14 +241,16 @@ func (object *objectValue) addChoices(choices []*objectValue, visited map[*objec
 
 func literalObject(fields []objectField, label string, epoch int) *objectValue {
 	return &objectValue{
-		isLiteral: true, literal: fields, shape: nil, merged: nil, cache: map[string][]cachedField{}, label: label,
+		isLiteral: true, literal: fields, hides: false, shape: nil, merged: nil,
+		cache: map[string][]cachedField{}, label: label,
 		epoch: epoch, mutable: false, identity: newIdentity(), unordered: false,
 	}
 }
 
 func shapedObject(declared *shape, label string) *objectValue {
 	return &objectValue{
-		shape: declared, label: label, isLiteral: false, literal: nil, merged: nil, cache: map[string][]cachedField{},
+		shape: declared, label: label, isLiteral: false, hides: false, literal: nil, merged: nil,
+		cache: map[string][]cachedField{},
 		epoch: noEpoch, mutable: false, identity: newIdentity(), unordered: false,
 	}
 }
@@ -407,4 +412,23 @@ func mergeKnown(condition smt.Term, left, right value) value {
 	default:
 		return scalarValue(smt.IfThenElse(condition, left.term, right.term))
 	}
+}
+
+// partsOfValue are the values that an object or array literal was written with.
+func partsOfValue(current value) []value {
+	var parts []value
+
+	if current.object != nil {
+		for index := range current.object.literal {
+			parts = append(parts, current.object.literal[index].value)
+		}
+	}
+
+	if current.array != nil {
+		for index := range current.array.snapshot.parts {
+			parts = append(parts, current.array.snapshot.parts[index].value)
+		}
+	}
+
+	return parts
 }

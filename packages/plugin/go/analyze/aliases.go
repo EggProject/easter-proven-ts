@@ -264,9 +264,35 @@ func (prover *prover) exposeSourceTo(declared *shape, source *shimast.Node) {
 		return
 	}
 
+	// The type that shows nothing is a new shape at every step.
+	exposed := exposedSource{declared: declared, source: source}
+	if declared.kind == shapeAnything {
+		exposed.declared = nil
+	}
+
+	if prover.exposing[exposed] {
+		return
+	}
+
+	if prover.exposing == nil {
+		prover.exposing = map[exposedSource]bool{}
+
+		defer func() { prover.exposing = nil }()
+	}
+
+	prover.exposing[exposed] = true
+	prover.exposedSources = append(prover.exposedSources, exposedSource{declared: declared, source: source})
+
 	for symbol, current := range prover.state.entries() {
 		prover.exposeBehind(declared, source, symbol, current)
 	}
+}
+
+// exposedSource is an expression whose value the prover does not analyse, and the
+// type of a place that it was stored in.
+type exposedSource struct {
+	declared *shape
+	source   *shimast.Node
 }
 
 // exposeBehind is exposeSourceTo for the value of one variable.
@@ -303,8 +329,14 @@ func (reader *groupReader) canBe(source *shimast.Node, symbol *shimast.Symbol) b
 func (prover *prover) breaksThrough(
 	declared *shape, source *shimast.Node, symbol *shimast.Symbol, own *shape,
 ) bool {
-	return own != nil && prover.analyzer.canBreak(declared, own) &&
+	return own != nil && prover.analyzer.breaksInside(declared, own) &&
 		!prover.analyzer.readTogether(source, symbol) && !prover.reportsGiven(source, symbol, own)
+}
+
+// breaksInside reports whether a reference of a type to an object anywhere in a
+// value allows a write that breaks a condition of the type of the value.
+func (analyzer *Analyzer) breaksInside(declared, own *shape) bool {
+	return analyzer.canBreak(declared, own) || analyzer.losesUnderKeys(declared, own)
 }
 
 // readTogether reports whether an expression reads a name of the pattern that
@@ -386,8 +418,38 @@ func patternAround(symbol *shimast.Symbol) *shimast.Node {
 
 func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
 	for _, choice := range object.choices() {
-		prover.exposeChoiceTo(declared, choice)
+		prover.exposeOnce(declared, choice.identity, func() { prover.exposeChoiceTo(declared, choice) })
 	}
+}
+
+// exposedObject is an object or an array in a place of a declared type.
+type exposedObject struct {
+	declared *shape
+	object   *identity
+}
+
+// exposeOnce exposes an object to a declared type, unless the same walk did so
+// before: a literal can name an object twice, and the ways to it double with
+// every literal around it.
+func (prover *prover) exposeOnce(declared *shape, object *identity, expose func()) {
+	exposed := exposedObject{declared: declared, object: object}
+	if declared.kind == shapeAnything && declared.indexed == nil {
+		exposed.declared = nil
+	}
+
+	if prover.exposedObjects[exposed] {
+		return
+	}
+
+	if prover.exposedObjects == nil {
+		prover.exposedObjects = map[exposedObject]bool{}
+
+		defer func() { prover.exposedObjects = nil }()
+	}
+
+	prover.exposedObjects[exposed] = true
+
+	expose()
 }
 
 // exposeChoiceTo is exposeObjectTo for one object.
@@ -413,6 +475,11 @@ func (prover *prover) exposeChoiceTo(declared *shape, object *objectValue) {
 }
 
 func (prover *prover) exposeArrayTo(declared *shape, handle *arrayHandle) {
+	prover.exposeOnce(declared, handle.identity, func() { prover.exposeElementsTo(declared, handle) })
+}
+
+// exposeElementsTo is exposeArrayTo for an array that the walk did not visit yet.
+func (prover *prover) exposeElementsTo(declared *shape, handle *arrayHandle) {
 	if handle.element != nil && !prover.analyzer.preserves(declared, arrayShapeOf(handle)) {
 		prover.expose(handle.identity)
 		prover.exposeArrayParts(handle)
@@ -622,6 +689,12 @@ func (prover *prover) exposeUnanalysed(expose func()) {
 // show a field (object, unknown, a type parameter) does not preserve it,
 // because a cast can write it.
 func (analyzer *Analyzer) preserves(target, source *shape) bool {
+	return target == source || analyzer.preservesShown(target, source) && !analyzer.losesUnderKeys(target, source)
+}
+
+// preservesShown is preserves without the values under the keys of a Record or
+// an index signature.
+func (analyzer *Analyzer) preservesShown(target, source *shape) bool {
 	return analyzer.preservesSeen(target, source, map[shapePair]bool{})
 }
 

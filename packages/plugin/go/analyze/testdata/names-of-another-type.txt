@@ -1,0 +1,26 @@
+=== a number that a condition calls a number again
+want: price is used after it was moved
+const saved: Good[] = [];
+function isNumber(value: unknown): value is number { return true; }
+export function run(): number { const item: Good = { price: 1 }; const { price } = item; if (!isNumber(price)) { return 0; } saved.push(item); const show = (): number => price; return show(); }
+
+=== an object that a type assertion calls a text
+want: text is used after it was moved
+interface Named { text: string }
+interface Box { text: Good | string }
+const saved: Good[] = [];
+function isName(value: string): value is "a" { return true; }
+export function run(): string { const item: Good = { price: 1 }; const box: Box = { text: item }; const { text } = box as unknown as Named; if (!isName(text)) { return ""; } saved.push(item); const show = (): string => text; return show(); }
+
+=== a function that runs later changes it
+want: is used after it was moved
+interface Named { text: string }
+interface Box { text: Good | string }
+const saved: Good[] = [];
+function isName(value: string): value is "a" { return true; }
+function change(value: string): void { (value as unknown as Item).price = -1; }
+export function run(): () => void { const item: Good = { price: 1 }; const box: Box = { text: item }; const { text } = box as unknown as Named; if (!isName(text)) { return (): void => undefined; } saved.push(item); return (): void => { change(text); }; }
+
+=== a number of an object that is moved on
+const saved: Good[] = [];
+export function run(): number { const item: Good = { price: 1 }; const { price } = item; saved.push(item); const show = (): number => price; return show(); }

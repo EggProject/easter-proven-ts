@@ -99,6 +99,24 @@
         "contains": ["Contract violated: return value of eitherWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/loop-after-loop.ts",
+        "line": 13,
+        "contains": [
+          "return value of evenOrOdd",
+          "a value at the start of the loop comes from another loop"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-after-loop.ts",
+        "line": 24,
+        "contains": [
+          "return value of evenOrOddWrong",
+          "a value at the start of the loop comes from another loop"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/mutual-recursion.ts",
         "line": 10,

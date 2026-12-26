@@ -46,11 +46,11 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 
 		index.bringsUnknown = index.bringsUnknown || current.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags
 
-		if index.readsBrought[current] || hidesObject(current) || search.isNoObject(current) {
+		if index.searched[current] || hidesObject(current) || search.isNoObject(current) {
 			continue
 		}
 
-		index.readsBrought[current] = true
+		index.searched[current] = true
 
 		parts := analyzer.broughtValues(current)
 		search.enter(current)

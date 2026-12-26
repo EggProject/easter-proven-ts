@@ -786,6 +786,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/field-before-a-spread.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value.price of namedWrong."]
+      },
+      {
+        "code": "CP200",
         "file": "src/finalization-registry.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of registered"]

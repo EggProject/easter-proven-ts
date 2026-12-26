@@ -13,7 +13,7 @@ flowchart TD
   P --> N["The declaration files of the project: CP020; then CP900 for the source of a second copy of a package and for a changed copy of the library"]
   N --> M["CP200 for a byte that is not valid UTF-8, anywhere in a source that the plugin analyses and only in a string literal of every other file, also of a declaration file of the project; CP200 for a field name in two spellings. Both leave out the files of a package in exclude, except its TypeScript source outside node_modules"]
   M --> E["Each file: CP900 for unchecked JavaScript, CP900 for an import when the plugin finds that it runs code of the project that TypeScript does not read, or a source of the project in place of tslib, CP200 for an import that finds a declaration file of the project, unless it is one that no compiler keeps, such as import type, or is shown to load plain data; CP200 for createElement when the plugin finds no module for it or one of the project that it does not read; CP020, then the ownership rules and the proof of its top level"]
-  E --> F["Each function: CP001, CP002, the ownership rules, the proof, the checks written into its source text"]
+  E --> F["Each function: CP001, CP002, the ownership rules, the proof, and, except for check, the checks written into its source text"]
   F --> G{"Any CP error?"}
   G -->|yes| H["Exit code 2, no output"]
   G -->|no| I{"Command?"}
@@ -21,6 +21,8 @@ flowchart TD
   I -->|build| K["Emit the changed source text as JavaScript, but nothing after a TypeScript error with noEmitOnError; the same exit codes"]
   I -->|transform| L["Print the source text of every analysed file, with the checks, as JSON for a bundler; the same exit codes"]
 ```
+
+`check` makes no text of the runtime checks (`WithoutRuntimeChecks`), because it would throw it away. `build` loads a second program to write the JavaScript, in which only the files with runtime checks are parsed again: ttsc takes every file with the same text from the first program (`LendFrom`). So the analysis gives a file back as it found it, also the `@ts-nocheck` it sets on the files of others (`revealErrors` in [hiddenerrors.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/hiddenerrors.go)). `TestTheBuildParsesOnlyTheRewrittenFiles` in [main_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main_internal_test.go) holds both, and the fixtures with a `build` also compare its diagnostics with those of `check`.
 
 A function whose signature has a `CP001` or `CP002` is not proven. A TypeScript error does not stop `build` from writing unless the project sets `noEmitOnError`, and it ends the run with exit code 2 too. main.go tests the option itself, because the compiler that writes the output does not see an error that the project hides ([loophole-output-of-hidden-error](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-output-of-hidden-error/expect.json)).
 

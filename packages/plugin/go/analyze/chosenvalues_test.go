@@ -149,6 +149,21 @@ func TestObjectsBesideOneThatIsGivenAway(test *testing.T) {
 	expectPrograms(test, "objects-given-away.txt")
 }
 
+// TestValuesInACapturedContainer verifies that a function that runs later knows
+// what it stored in an object it captured, under every name of that object.
+func TestValuesInACapturedContainer(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "captured-containers.txt")
+}
+
+// TestNamesOfAnotherTypeThanTheirObject verifies that a function that names an
+// object is seen to hold it, also when the type of the name shows a number or a
+// text there.
+func TestNamesOfAnotherTypeThanTheirObject(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "names-of-another-type.txt")
+}
+
 // TestPackagesAsObjects verifies that a constant that is not exported stays
 // trusted when a package is taken as an object.
 func TestPackagesAsObjects(test *testing.T) {
@@ -176,4 +191,75 @@ func TestWorkGoesOnAfterAFailure(test *testing.T) {
 func TestArgumentBehindASpreadReachesEveryParameter(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "arguments-behind-a-spread.txt")
+}
+
+// TestValuesUnderKeysAreChangedThroughOtherNames verifies that an object under a
+// key of a Record or an index signature is not taken as one that keeps its type
+// after another name of it allowed a write that breaks it.
+func TestValuesUnderKeysAreChangedThroughOtherNames(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "values-under-keys.txt")
+}
+
+// TestPartsOfALiteralAreSharedWithTheirCopies verifies that a spread and a
+// pattern give another name of the objects that a literal holds.
+func TestPartsOfALiteralAreSharedWithTheirCopies(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "parts-of-a-literal.txt")
+}
+
+// TestAWriteUnderAKeyFitsEveryNameOfIt verifies that a value under a key that can
+// have several names fits the field and the index signature.
+func TestAWriteUnderAKeyFitsEveryNameOfIt(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "keys-of-several-names.txt")
+}
+
+// TestAPassOfALoopSeesWhatTheOneBeforeChanged verifies that an object that the
+// end of a loop changes through a weaker type is not proven at the start of it.
+func TestAPassOfALoopSeesWhatTheOneBeforeChanged(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "changed-by-the-pass-before.txt")
+}
+
+// TestUnknownValuesInARing verifies that an unknown value that can be a part of
+// what holds it is exposed once.
+func TestUnknownValuesInARing(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "unknown-values-in-a-ring.txt")
+}
+
+// TestADisposalEndsWhatIsKnown verifies that what a using declaration runs at the end
+// of a block ends what is known, in every kind of block.
+func TestADisposalEndsWhatIsKnown(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "disposed-at-the-end.txt")
+}
+
+// TestTypesThatReferToThemselves verifies that an intersection of a type with a Record
+// inside that type asks for all of its fields.
+func TestTypesThatReferToThemselves(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "types-that-refer-to-themselves.txt")
+}
+
+// TestFunctionsPutIntoTheLibrary verifies that a call of a function of the library that
+// the project replaced ends what is known, however it was put there.
+func TestFunctionsPutIntoTheLibrary(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "functions-put-into-the-library.txt")
+}
+
+// TestFieldsBehindASpread verifies that a spread can write fields that the type of its
+// object does not show.
+func TestFieldsBehindASpread(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "fields-behind-a-spread.txt")
+}
+
+// TestMembersOfPackages verifies that only a type that can stand for an object of a package
+// with a value among its members has a getter of the package.
+func TestMembersOfPackages(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "members-of-packages.txt")
 }

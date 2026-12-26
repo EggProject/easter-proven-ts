@@ -31,6 +31,15 @@
           "the for...of loop at src/main.ts:40",
           "unrolling up to 3 iterations from the start of the loop found no counterexample"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 57,
+        "contains": [
+          "return value of laterLoop",
+          "bounded unrolling is not used: a value at the start of the loop comes from another loop"
+        ]
       }
     ]
   }

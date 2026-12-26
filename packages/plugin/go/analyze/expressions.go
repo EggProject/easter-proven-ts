@@ -96,9 +96,20 @@ func (prover *prover) value(node *shimast.Node) value {
 		return result
 	}
 
+	return prover.unmodelledValue(node)
+}
+
+// unmodelledValue is the value of an expression that the prover knows nothing
+// about.
+func (prover *prover) unmodelledValue(node *shimast.Node) value {
 	prover.walk(node)
 	prover.implicitRun(node)
-	prover.nextEpoch()
+
+	if node.Kind == shimast.KindThisKeyword {
+		prover.nextOwnEpoch()
+	} else {
+		prover.nextEpoch()
+	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
 }

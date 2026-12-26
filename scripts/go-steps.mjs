@@ -64,6 +64,7 @@ const JUDGED_FIXTURES = [
  * @type {Readonly<Partial<Record<string, readonly string[]>>>}
  */
 const TEST_DATA = {
+  [PROGRAM_PACKAGE]: Z3_PLACE,
   // The folder tests/go-virtual-project/ is that of a project that the test makes up; it has no files, but the program looks for them.
   analyze: [
     `${GO_SOURCES}/analyze/testdata/`,

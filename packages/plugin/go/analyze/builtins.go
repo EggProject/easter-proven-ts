@@ -34,13 +34,27 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 
 	result := prover.numberCall(node, object, method)
 
-	if prover.analyzer.ownership && prover.analyzer.conversionRuns(node.Arguments()...) {
+	prover.ranReplaced(node, callee, node.Arguments()...)
+
+	return result, true
+}
+
+// ranReplaced starts a new epoch after a call of a function of the library that
+// the prover models when code of the project can run in it: the conversion of an
+// argument, or a function in the place of the one of the library.
+func (prover *prover) ranReplaced(node, callee *shimast.Node, arguments ...*shimast.Node) {
+	if !prover.analyzer.ownership || !isMemberAccess(callee) {
+		return
+	}
+
+	name, known := prover.analyzer.accessedName(callee)
+	disturbed := prover.analyzer.disturbedByMethod(callee, name)
+
+	if !known || !disturbed.changesNothing() || prover.analyzer.conversionRuns(arguments...) {
 		// The arguments are converted when all of them are evaluated.
 		prover.obligateBorrowedBefore(node, nil)
 		prover.nextEpoch()
 	}
-
-	return result, true
 }
 
 // numberCall is the result of a method of Math, Number or Date, which is known

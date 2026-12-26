@@ -179,7 +179,7 @@ func (walker *ownershipWalker) functionsNamedIn(function *shimast.Node) iter.Seq
 }
 
 // canBeObject reports whether the variable that a name stands for can hold an
-// object.
+// object: its type says so, or the name was given holders although it does not.
 func (walker *ownershipWalker) canBeObject(name *shimast.Node) bool {
 	if isThisOrSuper(name) {
 		return true
@@ -187,7 +187,21 @@ func (walker *ownershipWalker) canBeObject(name *shimast.Node) bool {
 
 	symbol := walker.symbolOf(name)
 
-	return symbol == nil || walker.analyzer.isReferenceType(walker.analyzer.checker.GetTypeOfSymbol(symbol))
+	return symbol == nil || walker.holdingNames[symbol] || walker.analyzer.isMisled(name) ||
+		walker.analyzer.isReferenceType(walker.analyzer.checker.GetTypeOfSymbol(symbol))
+}
+
+// holdsObject records that a name was given the holders of an object. What was
+// found out about the functions that name it can have relied on its type.
+func (walker *ownershipWalker) holdsObject(symbol *shimast.Symbol) {
+	if walker.holdingNames[symbol] ||
+		walker.analyzer.isReferenceType(walker.analyzer.checker.GetTypeOfSymbol(symbol)) {
+		return
+	}
+
+	walker.holdingNames[symbol] = true
+	clear(walker.namingObjects)
+	clear(walker.capturedNames)
 }
 
 func isThisOrSuper(node *shimast.Node) bool {
@@ -256,7 +270,7 @@ func (walker *ownershipWalker) capturedIdentifier(node, function *shimast.Node) 
 // function walked that is declared outside a function nested in it.
 func (walker *ownershipWalker) isDeclaredAround(symbol *shimast.Symbol, function *shimast.Node) bool {
 	own := walker.holderOf(symbol)
-	if own == nil || own.kind == holderOuter || own.kind == holderCaptured || walker.function == nil &&
+	if own == nil || own.kind == holderOuter || own.isCaptured() || walker.function == nil &&
 		own.kind == holderUnknown {
 		return false
 	}

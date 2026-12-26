@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -178,10 +179,18 @@ func waits(code *shimast.Node) bool {
 // at the start of an iteration whose condition is false.
 func (prover *prover) runLoop(specification *loopSpecification) {
 	specification.changes = prover.analyzer.canChange(specification.node)
-	current := prover.startLoop(specification)
 	loopsBefore, readByIndex := len(prover.loops), prover.readByIndex
-	prover.readByIndex = false
-	exit := prover.runMainIteration(current, specification)
+
+	var (
+		current *loop
+		exit    loopExit
+	)
+
+	prover.runRepeated(func() {
+		prover.readByIndex = false
+		current = prover.startLoop(specification)
+		exit = prover.runMainIteration(current, specification)
+	})
 
 	switch {
 	case len(prover.loops) > loopsBefore:
@@ -197,6 +206,99 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 	prover.inferInvariant(current)
 	prover.unroll(current, specification)
 	prover.leaveLoop(current, specification, exit)
+}
+
+// runRepeated runs code of a loop. When it gave an object from before the loop to
+// a name of a weaker type, it runs again from the same state, until no other
+// object is given away, and what the run before recorded is dropped: a later
+// iteration sees the object as the one before left it. For an object that went
+// into code the prover does not analyse, the ownership rules report the use in
+// the next iteration.
+func (prover *prover) runRepeated(run func()) {
+	before, path := prover.state, prover.path
+	loops, obligations := len(prover.loops), len(prover.obligations)
+	observe, text := len(prover.observe), len(prover.hypothesisText)
+
+	for exposed := len(prover.exposures); ; exposed = len(prover.exposures) {
+		prover.state = before.copied()
+
+		run()
+
+		if !exposesOneOf(before, prover.exposures[exposed:]) {
+			return
+		}
+
+		prover.path = path
+		prover.loops, prover.obligations = prover.loops[:loops], prover.obligations[:obligations]
+		prover.observe, prover.hypothesisText = prover.observe[:observe], prover.hypothesisText[:text]
+		prover.nextEpoch()
+	}
+}
+
+// exposesOneOf reports whether one of the exposures gave an object that the
+// variables of a state hold to a name of a weaker type.
+func exposesOneOf(before *sharedMap[*shimast.Symbol, value], exposures []exposure) bool {
+	exposed := exposedSince(exposures)
+	if len(exposed) == settings.EmptyLength {
+		return false
+	}
+
+	seen := map[*identity]bool{}
+
+	for _, held := range before.entries() {
+		if holdsIdentity(held, exposed, seen) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// exposedSince are the objects that were exposed after the exposures were noted.
+func exposedSince(exposures []exposure) map[*identity]bool {
+	exposed := map[*identity]bool{}
+
+	for _, noted := range exposures {
+		if noted.aliasedSince == notExposed && noted.object.aliasedSince != notExposed {
+			exposed[noted.object] = true
+		}
+	}
+
+	return exposed
+}
+
+// holdsIdentity reports whether a value is, can be or holds a wanted object.
+// Several values can hold one object, so each is searched once: the ways to it
+// double with every condition and every literal that names it twice.
+func holdsIdentity(current value, wanted, seen map[*identity]bool) bool {
+	if current.object != nil && current.object.merged != nil {
+		return slices.ContainsFunc(current.object.choices(), func(choice *objectValue) bool {
+			return holdsIdentity(objectOf(choice), wanted, seen)
+		})
+	}
+
+	own := identityOf(current)
+	if !firstVisit(seen, own) {
+		return false
+	}
+
+	return wanted[own] || slices.ContainsFunc(partsOfValue(current), func(part value) bool {
+		return holdsIdentity(part, wanted, seen)
+	})
+}
+
+// firstVisit reports whether a walk meets an object for the first time, and
+// records that it did. What has no identity is new every time.
+func firstVisit(seen map[*identity]bool, object *identity) bool {
+	if seen[object] {
+		return false
+	}
+
+	if object != nil {
+		seen[object] = true
+	}
+
+	return true
 }
 
 // loopExit is the state after a loop and the condition under which it is left.
