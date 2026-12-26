@@ -46,7 +46,7 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 
 ## Ha az ágens elakad
 
-1. **First a new web search,** with other words than before, also in the source and the issues of the tool that the work builds on. The same search comes before a third repair when the second repair of the same defect has failed. What was searched and found goes into the issue or the pull request.
+1. **First a new web search,** with other words than before, also in the source and the issues of the tool that the work builds on. The same search comes before a third repair when the second repair of the same defect has failed. What was searched and found goes into the issue or the pull request. Then a trial, where it can decide ([step 6 of SKILL.md](../SKILL.md)).
 2. **Utána az advisor.** Ha a munkában van tanácsadó ágens (advisor), az dönt mindenben, ami a meglévő szabályokból, döntésekből és az issue szövegéből eldönthető. A tulajdonosnak feltett kérdés előtt az ágens a korábbi beszélgetésekben is megkeresi, nem válaszolt-e már rá.
 3. **Ami így sem dönthető el, vagy ha nincs advisor, rögtön az issue-ba kerül:** a számozott kérdések a PR-be, PR nélkül az issue-ba, utána `needs-human` ([rules.md](rules.md#ha-az-ágens-elakad)).
 4. Ha a user munka közben más módot kér (például minden kérdés rögtön hozzá menjen), azt követed, és a `settings` paranccsal az issue-ba írod (`stuck=issue`).
