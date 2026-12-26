@@ -16,7 +16,7 @@ import { test } from "node:test";
 
 /**
  * How a task runs: the file that strace sees the command open, the inputs that turbo.json states, the exit status of the command, the hash that Turborepo computes after the run, and whether the run is traced.
- * @typedef {{ readonly opened?: string, readonly inputs?: readonly string[], readonly exit?: number, readonly hashAfterwards?: string, readonly isTraced?: boolean }} Situation
+ * @typedef {{ readonly opened?: string, readonly inputs?: readonly string[], readonly exit?: number, readonly hashAfterwards?: string, readonly isTraced?: boolean, readonly missing?: readonly string[] }} Situation
  */
 
 const TASK = "check:one";
@@ -26,6 +26,7 @@ const SUCCEEDING = {
   hashAfterwards: HASH,
   inputs: ["one.txt"],
   isTraced: true,
+  missing: [],
   opened: "one.txt",
 };
 // Runs the command and gives FAKE_TRACE as what strace wrote about it.
@@ -77,7 +78,7 @@ const writeFakes = async (directory, { hashAfterwards, inputs, opened }) => {
  * @param {Required<Situation>} situation - How the task runs.
  * @returns {Promise<void>} When they are written.
  */
-const writeRepository = async (directory, { inputs, isTraced }) => {
+const writeRepository = async (directory, { inputs, isTraced, missing }) => {
   await cp(SCRIPTS_PATH, path.join(directory, "scripts"), {
     filter: (file) => !file.includes("node_modules"),
     recursive: true,
@@ -87,7 +88,7 @@ const writeRepository = async (directory, { inputs, isTraced }) => {
     "command.mjs": COMMAND,
     "one.txt": "",
     "package-lock.json": JSON.stringify({ packages: {} }),
-    "turbo-cache-key.json": JSON.stringify({ traced: isTraced }),
+    "turbo-cache-key.json": JSON.stringify({ missing, traced: isTraced }),
     "turbo.json": JSON.stringify({ globalDependencies: [], tasks: { [`//#${TASK}`]: { inputs } } }),
     "two.txt": "",
   };
@@ -128,6 +129,12 @@ await test("a task that reads what it states succeeds, as in continuous integrat
   const { output, status } = await runTask({});
   assert.equal(status, SUCCESS, output);
   assert.deepEqual(JSON.parse(output), { ci: "true", turborepo: [] });
+});
+
+await test("a test may skip itself where a program is missing", async () => {
+  const { output, status } = await runTask({ missing: ["jq"] });
+  assert.equal(status, SUCCESS, output);
+  assert.deepEqual(JSON.parse(output), { turborepo: [] });
 });
 
 await test("a task that reads a file it does not state fails, so its result is not stored", async () => {

@@ -3,6 +3,7 @@ import { CACHE_KEY_PATH, REPOSITORY_ROOT, SKIPPED_WITHOUT, SUCCESS } from "./set
 import { readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pinnedGolangciLint } from "./golangci-lint.mjs";
 import { runCaptured } from "./child-process.mjs";
 
 // The name and the version of a Linux distribution. The number of a smaller release is left out: GitHub and we get those at different times.
@@ -26,6 +27,19 @@ const systemVersion = async () => {
     return (description.match(SYSTEM_LINE) ?? []).join(" ");
   }
   return os.release();
+};
+
+/**
+ * Whether the pinned golangci-lint is installed. The test of another version skips itself too.
+ * @returns {Promise<boolean>} True when it is.
+ */
+const hasGolangciLint = async () => {
+  try {
+    await pinnedGolangciLint();
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 /**
@@ -57,14 +71,15 @@ const currentSettings = async () =>
   packageSettings(await readFile(path.join(REPOSITORY_ROOT, "package.json"), "utf8"));
 
 /**
- * The programs that are missing and without which a test skips itself. A traced task fails without them.
+ * The programs that are missing and without which a test skips itself.
  * @returns {Promise<string[]>} Their names.
  */
 const missingPrograms = async () => {
   const answers = await Promise.all(
     SKIPPED_WITHOUT.map(async (program) => ({ isThere: await isInstalled(program), program })),
   );
-  return answers.filter(({ isThere }) => !isThere).map(({ program }) => program);
+  const missing = answers.filter(({ isThere }) => !isThere).map(({ program }) => program);
+  return (await hasGolangciLint()) ? missing : ["golangci-lint", ...missing];
 };
 
 /**
@@ -81,7 +96,7 @@ const writeCacheKey = async () => {
   const isTraced = process.platform === "linux" && hasStrace;
   const key = {
     architecture: process.arch,
-    missing: isTraced ? [] : await missingPrograms(),
+    missing: await missingPrograms(),
     node: process.version,
     package: await currentSettings(),
     platform: process.platform,

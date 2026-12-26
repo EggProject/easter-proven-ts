@@ -6,13 +6,13 @@ import { readdir } from "node:fs/promises";
 import { runCaptured } from "./child-process.mjs";
 
 /**
- * Absolute paths that a command opened or asked for, those of them that it opened, folders whose content it listed, and paths where it found nothing.
- * @typedef {{ readonly found: ReadonlySet<string>, readonly listed: ReadonlySet<string>, readonly opened: ReadonlySet<string>, readonly missing: ReadonlySet<string> }} Accesses
+ * Absolute paths that a command opened or asked for, folders whose content it listed, and paths where it found nothing.
+ * @typedef {{ readonly found: ReadonlySet<string>, readonly listed: ReadonlySet<string>, readonly missing: ReadonlySet<string> }} Accesses
  */
 
 /**
  * The accesses while they are collected.
- * @typedef {{ readonly found: Pick<Set<string>, "add">, readonly listed: Pick<Set<string>, "add">, readonly opened: Pick<Set<string>, "add">, readonly missing: Pick<Set<string>, "add"> }} CollectedAccesses
+ * @typedef {{ readonly found: Pick<Set<string>, "add">, readonly listed: Pick<Set<string>, "add">, readonly missing: Pick<Set<string>, "add"> }} CollectedAccesses
  */
 
 /**
@@ -21,10 +21,7 @@ import { runCaptured } from "./child-process.mjs";
  */
 
 const LISTING_CALL = "getdents64";
-const STARTING_CALL = "execve";
 const MOVING_CALLS = new Set(["chdir", "fchdir"]);
-// A file that is opened in this way cannot be read: the program only asks where it is.
-const PLACE_ONLY = "O_PATH";
 // It sets up a ring, through which a program can read files without a call that strace sees. It fails here, as it does in a container of Docker, and programs then use the ordinary calls.
 const UNSEEN_CALL = "io_uring_setup";
 // One file for each process, so that no other process splits a line, and the folder of each relative path resolved.
@@ -66,7 +63,7 @@ const decodePath = (text) => {
  * @param {CollectedAccesses} accesses - The accesses so far.
  * @returns {void}
  */
-const addPath = ({ error = "", name, opened = "" }, asked, accesses) => {
+const addPath = ({ error = "", opened = "" }, asked, accesses) => {
   if (error === "") {
     accesses.found.add(asked);
   }
@@ -76,11 +73,6 @@ const addPath = ({ error = "", name, opened = "" }, asked, accesses) => {
   // What is no file has a name such as pipe:[1] or anon_inode:[eventfd].
   if (path.isAbsolute(opened)) {
     accesses.found.add(decodePath(opened));
-    accesses.opened.add(decodePath(opened));
-  }
-  // A program that is started is read too, although the call returns no file.
-  if (name === STARTING_CALL && error === "") {
-    accesses.opened.add(asked);
   }
 };
 
@@ -121,7 +113,7 @@ const addCall = (line, current, accesses) => {
   }
   const asked = path.resolve(folder === "" ? current : folder, decodePath(file));
   if (file !== "") {
-    addPath(call, asked, line.includes(PLACE_ONLY) ? { ...accesses, opened: new Set() } : accesses);
+    addPath(call, asked, accesses);
   }
   return folderAfter(line, call, { asked, current });
 };
@@ -137,7 +129,7 @@ const readTrace = async (directory, started) => {
    * The accesses of every process.
    * @type {Readonly<Record<keyof Accesses, Set<string>>>}
    */
-  const accesses = { found: new Set(), listed: new Set(), missing: new Set(), opened: new Set() };
+  const accesses = { found: new Set(), listed: new Set(), missing: new Set() };
   const files = await readdir(directory);
   await Promise.all(
     files.map(async (file) => {

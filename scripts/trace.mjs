@@ -34,7 +34,7 @@ const FAILURE = 1;
 const PACKAGE_FOLDER = /^node_modules\/(?:@[^/]+\/)?[^/]+/u;
 // A path of the repository that no change can touch: what npm, Git, Turborepo and our own builds put there.
 const NOT_IN_A_CHANGE = new RegExp(
-  String.raw`^(?:\.cache|${RegExp.escape(TOOLS_DIRECTORY)}|packages/z3-[^/]+/bin|turbo-cache-key\.json)(?:/|$)|(?:^|/)(?:\.git|\.next|\.turbo|dist|go\.work(?:\.sum)?|node_modules)(?:/|$)`,
+  String.raw`^(?:\.cache|${RegExp.escape(TOOLS_DIRECTORY)}|packages/z3-[^/]+/bin|turbo-cache-key\.json)(?:/|$)|(?:^|/)(?:\.git|\.next|\.turbo|dist|go\.work(?:\.\w+)?|node_modules)(?:/|$)`,
   "u",
 );
 // A file that nobody has. A task that lists a folder and reads some of its files would also read a new one that is named like those.

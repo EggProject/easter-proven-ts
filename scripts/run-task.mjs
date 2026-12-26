@@ -1,7 +1,13 @@
 // Runs the command of a task of Turborepo. Every task of turbo.json starts it, from the scripts of package.json: node scripts/run-task.mjs <program> <arguments>. The program go is the toolchain that comes with ttsc.
 //
-// Turborepo stores a result under what turbo.json states that the task reads. A file that the task reads and turbo.json does not state would bring back an old green result, so on Linux the command runs under strace, and the task fails, which stores nothing, when the two differ (scripts/trace.mjs). A traced task runs as in continuous integration (CI is set), where a missing tool fails a test: a test that skipped itself must not be stored as one that passed.
-import { ARGUMENTS_START, CACHE_KEY_PATH, NO_C_COMPILER, PROJECT_NAME } from "./settings.mjs";
+// Turborepo stores a result under what turbo.json states that the task reads. A file that the task reads and turbo.json does not state would bring back an old green result, so on Linux the command runs under strace, and the task fails, which stores nothing, when the two differ (scripts/trace.mjs). Where no program is missing, a traced task runs as in continuous integration (CI is set), so that its result is the same there. Where one is missing, a test may skip itself, and turbo-cache-key.json keeps that result apart.
+import {
+  ARGUMENTS_START,
+  CACHE_KEY_PATH,
+  EMPTY_LENGTH,
+  NO_C_COMPILER,
+  PROJECT_NAME,
+} from "./settings.mjs";
 import { bundledGo, writeGoWork } from "./go-environment.mjs";
 import { ROOT_PACKAGE } from "./statement.mjs";
 import { readFile } from "node:fs/promises";
@@ -25,17 +31,16 @@ const environmentOf = (environment) => {
 };
 
 /**
- * Whether the task has to prove what it reads.
- * @returns {Promise<boolean>} True when Turborepo runs it and scripts/test.mjs has found strace.
+ * What scripts/cache-key.mjs found on this computer.
+ * @returns {Promise<{ readonly missing: readonly string[], readonly traced: boolean }>} The programs without which a test skips itself, and whether the task has to prove what it reads: not when somebody starts it without Turborepo.
  */
-const isTraced = async () => {
+const computer = async () => {
   if ((process.env.TURBO_HASH ?? "") === "") {
-    return false;
+    return { missing: [], traced: false };
   }
-  const { traced } = /** @type {{ traced?: boolean }} */ (
+  return /** @type {{ missing: string[], traced: boolean }} */ (
     JSON.parse(await readFile(CACHE_KEY_PATH, "utf8"))
   );
-  return traced ?? false;
 };
 
 /**
@@ -60,7 +65,8 @@ const runTask = async ([started = "", ...commandArguments]) => {
   const environment = environmentOf(process.env);
   const options = { directory: process.cwd(), environment };
   const program = await programOf(started);
-  if (!(await isTraced())) {
+  const { missing, traced } = await computer();
+  if (!traced) {
     return runInherited(program, commandArguments, options);
   }
   const {
@@ -70,7 +76,9 @@ const runTask = async ([started = "", ...commandArguments]) => {
   } = process.env;
   const { output, status } = await runTraced(
     [program, ...commandArguments],
-    { ...options, environment: { ...environment, CI: "true" } },
+    missing.length === EMPTY_LENGTH
+      ? { ...options, environment: { ...environment, CI: "true" } }
+      : options,
     { hash, packageName: name === PROJECT_NAME ? ROOT_PACKAGE : name, task },
   );
   console.log(output);

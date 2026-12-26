@@ -15,14 +15,14 @@ const CHECKED = "check:one";
 /**
  * Reads lines of strace.
  * @param {readonly string[]} lines - The lines of one process, which starts in the folder /work.
- * @returns {{ readonly found: Set<string>, readonly listed: Set<string>, readonly missing: Set<string>, readonly opened: Set<string> }} The paths.
+ * @returns {{ readonly found: Set<string>, readonly listed: Set<string>, readonly missing: Set<string> }} The paths.
  */
 const accessesOf = (lines) => {
   /**
    * The paths of the lines.
-   * @type {{ readonly found: Set<string>, readonly listed: Set<string>, readonly missing: Set<string>, readonly opened: Set<string> }}
+   * @type {{ readonly found: Set<string>, readonly listed: Set<string>, readonly missing: Set<string> }}
    */
-  const accesses = { found: new Set(), listed: new Set(), missing: new Set(), opened: new Set() };
+  const accesses = { found: new Set(), listed: new Set(), missing: new Set() };
   let current = FOLDER;
   for (const line of lines) {
     current = addCall(line, current, accesses);
@@ -69,15 +69,14 @@ const absolute = (names) => new Set(names.map((name) => path.join(REPOSITORY_ROO
 
 /**
  * What a task used, when these paths of the repository were accessed.
- * @param {Partial<Record<"found" | "listed" | "missing" | "opened", readonly string[]>>} paths - The paths from the root.
+ * @param {Partial<Record<"found" | "listed" | "missing", readonly string[]>>} paths - The paths from the root.
  * @returns {ReturnType<typeof usedBy>} What it used.
  */
-const used = ({ found = [], listed = [], missing = [], opened = [] }) => {
+const used = ({ found = [], listed = [], missing = [] }) => {
   const accesses = {
-    found: absolute([...found, ...opened]),
+    found: absolute(found),
     listed: absolute(listed),
     missing: absolute(missing),
-    opened: absolute(opened),
   };
   return usedBy(accesses, { files, links });
 };
@@ -105,7 +104,6 @@ await test("the lines of strace name what a process opened, asked for, listed an
       "/work/real.txt",
     ]),
   );
-  assert.deepEqual(accesses.opened, new Set(["/bin/node", "/work/real.txt"]));
   assert.deepEqual(accesses.listed, new Set(["/work/folder"]));
   assert.deepEqual(accesses.missing, new Set(["/work/gone.txt"]));
 });
@@ -132,11 +130,10 @@ await test("a process that changes its folder looks for a relative path there", 
 });
 
 await test("what is no file does not count", () => {
-  const { found, opened } = accessesOf([
+  const { found } = accessesOf([
     'openat(AT_FDCWD</work>, "/proc/self/fd/9", O_RDONLY) = 3<pipe:[17]>',
   ]);
   assert.deepEqual(found, new Set(["/proc/self/fd/9"]));
-  assert.deepEqual(opened, new Set());
 });
 
 await test("a letter outside ASCII is read from its octal bytes", () => {
@@ -183,7 +180,6 @@ await test("a file of our own package counts by its source, not by the link of n
       found: absolute(["node_modules/@scope/own/index.js", "node_modules/@scope/other/index.js"]),
       listed: new Set(),
       missing: new Set(),
-      opened: new Set(),
     },
     { files: [...files, "packages/own/index.js"], links },
   );

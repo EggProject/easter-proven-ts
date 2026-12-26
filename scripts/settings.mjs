@@ -97,8 +97,8 @@ const WORKFLOWS_PATH = path.join(REPOSITORY_ROOT, ".github", "workflows");
 const GO_WORK_PATH = path.join(REPOSITORY_ROOT, "go.work");
 // Turborepo: its tasks, and the file by which it tells the results of one kind of computer from those of another (scripts/test.mjs writes it).
 const TURBOREPO_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, "turbo.json");
-// The programs without which a test skips itself on a computer of a developer.
-const SKIPPED_WITHOUT = ["golangci-lint", "jq", "python3"];
+// The programs without which, as without golangci-lint, a test skips itself on a computer of a developer.
+const SKIPPED_WITHOUT = ["jq", "python3"];
 // The plugin and the tests need no C compiler. ttsc names a built plugin after the content of these programs, which two computers with the same system can have in different versions, and would then build a stored plugin again.
 const NO_C_COMPILER = {
   AR: "none",

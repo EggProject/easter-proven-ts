@@ -46,9 +46,10 @@ if ! echo "$digest  $mise" | sha256sum --check --status 2>/dev/null; then
   mv "$temporary/mise" "$mise"
 fi
 
-# Everything stays in the checkout, and only its own configuration is trusted.
+# Everything stays in the checkout, and only its own configuration counts: a user of this computer or a folder above can have another one.
 export MISE_DATA_DIR="$tools/mise" MISE_CACHE_DIR="$tools/mise/cache" MISE_STATE_DIR="$tools/mise/state"
-export MISE_TRUSTED_CONFIG_PATHS="$PWD"
+export MISE_CONFIG_DIR="$tools/mise/config" MISE_SYSTEM_CONFIG_DIR="$tools/mise/config"
+export MISE_TRUSTED_CONFIG_PATHS="$PWD" MISE_CEILING_PATHS="${PWD%/*}"
 "$mise" install --locked
 # The place of the installed programs has their versions in it, these links have not.
 ln -sfn "$("$mise" where node)/bin/node" "$tools/bin/node"
