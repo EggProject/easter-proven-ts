@@ -84,7 +84,7 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 		observe: prover.unrolledObservations(current, obligation, iterations, shown, replacements),
 	}
 
-	result, solveError := prover.decide(asked)
+	result, solveError := prover.decideWithAll(asked)
 	if solveError != nil || result.Status != smt.Disproved {
 		return ""
 	}

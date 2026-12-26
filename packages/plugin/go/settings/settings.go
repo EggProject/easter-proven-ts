@@ -56,6 +56,10 @@ const (
 	// find no more than two. Each further iteration adds a query for every
 	// obligation that no iteration breaks.
 	MaximumUnrolledIterations = 3
+	// CommonQuestions is how often the goals without a constant are proven in one
+	// question: once for all, and once more without those that are false. Every
+	// goal it does not prove gets a question of its own.
+	CommonQuestions = 2
 	// MaximumSearchedTypes ends the search in a type that refers to itself and
 	// makes a new type at every step. An ended search counts as the strict
 	// answer: no fact is kept.

@@ -4,10 +4,15 @@ How the plugin finds, verifies and runs z3, how JavaScript values are written in
 
 ```mermaid
 flowchart TD
-  A["solvers.Locate: the package z3-&lt;platform&gt;, found as Node resolves a dependency of the plugin"] --> B{"Is the SHA-256 of every file the pinned one?"}
-  B -->|"no, or a file is missing"| C["CP900, no solver runs"]
-  B -->|yes| D["Binary.Isolate: copy the files into a new directory of this user, hash the bytes while writing"]
-  D --> E{"Same digests?"}
+  A["solvers.Locate: the package z3-&lt;platform&gt;, found as Node resolves a dependency of the plugin"] --> B{"Are all files there?"}
+  B -->|no| C["CP900, no solver runs"]
+  B -->|yes| Q{"Does the program need a query?"}
+  Q -->|"at the first one"| D["Binary.Isolate: copy the files into a new directory of this user, hash the bytes while writing"]
+  Q -->|"no, at the end of the run"| V["Binary.Verify: hash the files"]
+  V --> W{"Is the SHA-256 of every file the pinned one?"}
+  W -->|no| C
+  W -->|yes| X["The analysis is accepted"]
+  D --> E{"Is the SHA-256 of every file the pinned one?"}
   E -->|no| C
   E -->|yes| F["One z3 process per query, script on stdin, empty environment"]
   F --> G["Binary.Remove deletes the copy after the analysis"]
@@ -15,7 +20,7 @@ flowchart TD
 
 - **The pins are one file,** [binaries.json](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/binaries.json): for each platform the wheel of `z3-solver` on PyPI, its SHA-256, and the files with theirs. The plugin has it compiled in. [build-solver-packages.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/build-solver-packages.mjs) (`npm run solvers:build`) reads the same file, downloads the wheels and extracts the files. They are not in git.
 - **Nothing in a project chooses another z3:** no option, no environment variable, no `PATH`. A program that answers `unsat` to everything would prove every condition ([solver.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver.test.mjs)).
-- **The plugin runs the copy and never the file in the package.** A file replaced after the check of `Locate` is found by the digest of the copied bytes, or it is not read any more (`TestIsolateRejectsASwapAfterLocate` and `TestIsolatedCopyIsNotAffectedByASwap` in [solvers_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers_test.go)).
+- **The plugin runs the copy and never the file in the package.** `Locate` checks no digest, so nothing may run the file it names. A file that was replaced is found by the digest of the copied bytes, or it is not read any more (`TestIsolateRejectsASwapAfterLocate` and `TestIsolatedCopyIsNotAffectedByASwap` in [solvers_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers_test.go)).
 - **The environment of z3 is empty** (`runScript` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)). On Windows, Go adds `SYSTEMROOT`.
 - **A bundler that keeps results** runs the plugin again when a solver file changes: `transform` in [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go) lists the files as host inputs with digest and real path. ttsc takes an input as unchanged only when both are given and match.
 - **The Windows package has three more files,** `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll`. `z3.exe` imports them, and Windows looks [in the folder of the program](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order) before the system folders.
