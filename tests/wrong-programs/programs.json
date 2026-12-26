@@ -8997,6 +8997,282 @@
           "way": "inPlace"
         }
       ]
+    },
+    "getter-that-a-method-of-an-array-reads": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Loud = { toString(): string };",
+        "const shared: Item = { price: 5 };",
+        "const loud: Loud = { toString(): string { return \"a\"; } };",
+        "const given: Loud[] = [loud, loud];",
+        "Object.defineProperty(given, 0, { configurable: true, get(): Loud { {hidden} return loud; }, set: (_value: Loud): void => { } });",
+        "function look(product: Item, list: Loud[]): PositiveOrZeroNumber { if (product.price !== 5) { return 0; } {use} return product.price - 5; }",
+        "export function use(): PositiveOrZeroNumber { return look(shared, given); }",
+        ""
+      ],
+      "axes": {
+        "call": {
+          "map": {
+            "call": "list.map((_a: Loud): number => 1)"
+          },
+          "filter": {
+            "call": "list.filter((_a: Loud): boolean => true)"
+          },
+          "some": {
+            "call": "list.some((_a: Loud): boolean => false)"
+          },
+          "every": {
+            "call": "list.every((_a: Loud): boolean => true)"
+          },
+          "find": {
+            "call": "list.find((_a: Loud): boolean => false)"
+          },
+          "findIndex": {
+            "call": "list.findIndex((_a: Loud): boolean => false)"
+          },
+          "findLast": {
+            "call": "list.findLast((_a: Loud): boolean => false)"
+          },
+          "findLastIndex": {
+            "call": "list.findLastIndex((_a: Loud): boolean => false)"
+          },
+          "flatMap": {
+            "call": "list.flatMap((_a: Loud): number[] => [1])"
+          },
+          "reduce": {
+            "call": "list.reduce((sum: number, _a: Loud): number => sum, 0)"
+          },
+          "reduceRight": {
+            "call": "list.reduceRight((sum: number, _a: Loud): number => sum, 0)"
+          },
+          "includes": {
+            "call": "list.includes(product)"
+          },
+          "indexOf": {
+            "call": "list.indexOf(product)"
+          },
+          "lastIndexOf": {
+            "call": "list.lastIndexOf(product)"
+          },
+          "slice": {
+            "call": "list.slice()"
+          },
+          "concat": {
+            "call": "list.concat(list)"
+          },
+          "toReversed": {
+            "call": "list.toReversed()"
+          },
+          "reverse": {
+            "call": "list.reverse()"
+          },
+          "sort": {
+            "call": "list.sort()"
+          },
+          "sortBy": {
+            "call": "list.sort((_a: Loud, _b: Loud): number => 0)"
+          },
+          "toSorted": {
+            "call": "list.toSorted()"
+          },
+          "toSortedBy": {
+            "call": "list.toSorted((_a: Loud, _b: Loud): number => 0)"
+          },
+          "with": {
+            "call": "list.with(1, product)"
+          },
+          "toSpliced": {
+            "call": "list.toSpliced(1, 1)"
+          },
+          "at": {
+            "call": "list.at(0)"
+          },
+          "join": {
+            "call": "list.join()"
+          },
+          "toString": {
+            "call": "list.toString()"
+          },
+          "toLocaleString": {
+            "call": "list.toLocaleString()"
+          }
+        },
+        "result": {
+          "stored": {
+            "use": "const result: unknown = {call};"
+          },
+          "dropped": {
+            "use": "{call};"
+          }
+        },
+        "hidden": {
+          "change": {
+            "hidden": "shared.price = 0;",
+            "twinHidden": ""
+          }
+        }
+      },
+      "refused": [
+        {
+          "call": "findIndex"
+        },
+        {
+          "call": "findLast"
+        },
+        {
+          "call": "findLastIndex"
+        },
+        {
+          "call": "indexOf"
+        },
+        {
+          "call": "lastIndexOf"
+        },
+        {
+          "call": "slice"
+        },
+        {
+          "call": "concat"
+        },
+        {
+          "call": "toReversed"
+        },
+        {
+          "call": "reverse"
+        },
+        {
+          "call": "sort"
+        },
+        {
+          "call": "sortBy"
+        },
+        {
+          "call": "with"
+        },
+        {
+          "call": "toSpliced"
+        },
+        {
+          "call": "at"
+        },
+        {
+          "call": "join"
+        },
+        {
+          "call": "toString"
+        },
+        {
+          "call": "toLocaleString"
+        }
+      ]
+    },
+    "conversion-of-the-elements-of-an-array": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Loud = { toString(): string };",
+        "const shared: Item = { price: 5 };",
+        "const loud: Loud = { toString(): string { {hidden} return \"a\"; } };",
+        "const given: Loud[] = [loud, loud];",
+        "function look(product: Item{comma}{parameter}): PositiveOrZeroNumber { if (product.price !== 5) { return 0; } {receiver}{use} return product.price - 5; }",
+        "export function use(): PositiveOrZeroNumber { return look(shared{argument}); }",
+        ""
+      ],
+      "axes": {
+        "call": {
+          "toSorted": {
+            "call": "list.toSorted()"
+          },
+          "sort": {
+            "call": "list.sort()"
+          },
+          "join": {
+            "call": "list.join()"
+          },
+          "toString": {
+            "call": "list.toString()"
+          },
+          "toLocaleString": {
+            "call": "list.toLocaleString()"
+          },
+          "String": {
+            "call": "String(list)"
+          },
+          "template": {
+            "call": "`${ list }`"
+          },
+          "concatenated": {
+            "call": "\"a\" + String(list)"
+          }
+        },
+        "list": {
+          "parameter": {
+            "parameter": "list: Loud[]",
+            "receiver": "",
+            "argument": ", given",
+            "comma": ", "
+          },
+          "literal": {
+            "parameter": "",
+            "receiver": "const list: Loud[] = [loud, loud]; ",
+            "argument": "",
+            "comma": ""
+          },
+          "annotated": {
+            "parameter": "",
+            "receiver": "const list = [loud, loud]; ",
+            "argument": "",
+            "comma": ""
+          },
+          "constant": {
+            "parameter": "",
+            "receiver": "const list: Loud[] = given; ",
+            "argument": "",
+            "comma": ""
+          }
+        },
+        "result": {
+          "stored": {
+            "use": "const result: unknown = {call};"
+          },
+          "dropped": {
+            "use": "{call};"
+          }
+        },
+        "hidden": {
+          "change": {
+            "hidden": "shared.price = 0;",
+            "twinHidden": ""
+          }
+        }
+      },
+      "refused": [
+        {
+          "call": "sort"
+        },
+        {
+          "call": "join"
+        },
+        {
+          "call": "toString"
+        },
+        {
+          "call": "toLocaleString"
+        },
+        {
+          "call": "String"
+        },
+        {
+          "call": "template"
+        },
+        {
+          "call": "concatenated"
+        },
+        {
+          "list": "constant"
+        }
+      ]
     }
   }
 }

@@ -116,15 +116,18 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 
 // ranMembers starts a new epoch after a method of an array when functions of
 // the project that change something can run in it: one in the place of the
-// method, the getter of an element, the constructor of the result.
-func (prover *prover) ranMembers(callee *shimast.Node, method string) {
+// method, the getter of an element, the constructor of the result, and the
+// other kinds that the method runs.
+func (prover *prover) ranMembers(callee *shimast.Node, method string, kinds ...memberKind) {
 	if !prover.analyzer.ownership {
 		return
 	}
 
 	disturbed := prover.analyzer.disturbedByMethod(callee, method)
 	if !disturbed.changesNothing() ||
-		prover.analyzer.libraryRuns([]*shimast.Node{callee.Expression()}, elementsMember, speciesMember) {
+		prover.analyzer.libraryRuns(
+			[]*shimast.Node{callee.Expression()}, append(kinds, elementsMember, speciesMember)...,
+		) {
 		prover.nextEpoch()
 	}
 }

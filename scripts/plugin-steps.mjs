@@ -100,13 +100,13 @@ const foldersIn = (files, folder) => {
  */
 const packagesImportedIn = async (files, dependencies) => {
   const texts = await Promise.all(files.map(async (file) => readText(file)));
-  const imported = dependencies.filter((name) => {
-    // The name in any quotation marks, alone or with a file of the package after it: no formatter changes a fixture, and tsconfig.json can name a package too.
-    const quoted = new RegExp(`["'\`]${RegExp.escape(name)}["'\`/]`, "u");
+  return dependencies.filter((dependency) => {
+    // The types: tsconfig.json and an import name those of a package by the package, and those of Node.js by "node", which is no package.
+    const name = dependency.replace(/^@types\//u, "");
+    // The name in any quotation marks, alone or with a file or a module after it: no formatter changes a fixture, and tsconfig.json can name a package too.
+    const quoted = new RegExp(`["'\`]${RegExp.escape(name)}["'\`/:]`, "u");
     return texts.some((text) => quoted.test(text));
   });
-  const types = imported.map((name) => `@types/${name}`);
-  return [...imported, ...types.filter((name) => dependencies.includes(name))];
 };
 
 /**

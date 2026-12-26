@@ -94,6 +94,19 @@ await suite("the changes that select every step", async () => {
   );
 });
 
+await suite("the programs of the Go tests", async () => {
+  beforeEach(reset);
+  await test("a program in testdata/ selects the tests that analyse it, and neither go vet nor the linter", async () => {
+    await write("packages/plugin/go/analyze/testdata/programs.txt");
+    const selected = await selection();
+    assertSelected(selected, ["go analyze"]);
+    assert.deepEqual(
+      selected.filter((name) => name.startsWith("vet") || name === "lint-go"),
+      [],
+    );
+  });
+});
+
 await suite("the npm packages", async () => {
   beforeEach(reset);
   await Promise.all(

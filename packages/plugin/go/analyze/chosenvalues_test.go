@@ -149,8 +149,8 @@ func TestObjectsBesideOneThatIsGivenAway(test *testing.T) {
 	expectPrograms(test, "objects-given-away.txt")
 }
 
-// TestPackagesAsObjects verifies that a constant stays trusted when a package is
-// taken as an object: no package holds a module of the project.
+// TestPackagesAsObjects verifies that a constant that is not exported stays
+// trusted when a package is taken as an object.
 func TestPackagesAsObjects(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "packages-as-objects.txt")

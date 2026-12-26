@@ -321,6 +321,14 @@
         "contains": ["Contract violated: argument price of keeper() in keptWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/sorted-by-text.ts",
+        "line": 25,
+        "contains": [
+          "Contract violated: return value of changedWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/spread-argument.ts",
         "line": 8,
