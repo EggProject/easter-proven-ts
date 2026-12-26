@@ -659,7 +659,9 @@ func (index *memberIndex) declareFunction(name string, kind memberKind, member m
 
 // collectSubclass adds a class to the subclasses of every class it extends.
 // A class that extends the result of a call (a mixin) is found through the
-// types of its instances.
+// types of its instances. The search needs no limit: it goes on from the declared
+// type of each class (baseTypes), so it meets every class once, and no type that
+// is longer at every step.
 func (analyzer *Analyzer) collectSubclass(class *shimast.Node) {
 	if class.Symbol() == nil {
 		return
@@ -675,7 +677,7 @@ func (analyzer *Analyzer) collectSubclass(class *shimast.Node) {
 	open := []*shimchecker.Type{declared}
 	seen := map[*shimchecker.Type]bool{}
 
-	for len(open) > settings.EmptyLength && len(seen) < settings.MaximumSearchedTypes {
+	for len(open) > settings.EmptyLength {
 		current := open[settings.FirstElement]
 		open = open[singleArgument:]
 

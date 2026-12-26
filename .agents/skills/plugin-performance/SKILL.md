@@ -58,7 +58,7 @@ flowchart TD
 - **A limit for each call:** a search with a limit of its own for every call still takes calls times limit. One limit ends the whole search, also in the depth, and what it leaves out is unknown, never proven.
 - **An answer kept from inside a circle:** the answer to a question about a recursive type or function rests on an assumption until the circle is closed. Keep it only when nothing unfinished was used (`typequestions.go`, `unfinished` in `effects.go`); otherwise a later question gets a wrong answer, and a wrong program passes.
 - **An order that changes the counterexample:** a shorter formula with the parts in another order gives z3 another search. A proven function became `CP200` with `:named`, and one query needed 41 percent more steps with `define-fun`. Keep the order of the parts, and compare the steps of every query, not only the sum.
-- **Two maps compared through their history:** `differences` of two shared maps is cheap only when both come from one map. A state built anew is compared entry by entry.
+- **Two maps that do not come from one map:** each `newSharedMap` numbers its own keys, and `differences` reads both maps with the numbers of the first. So it pairs the values of different keys, and a wrong program can pass. Compare or join only states that come from one state, and get an empty one with `emptied`, not from `newSharedMap`.
 - **A generator that measures TypeScript:** long chains of conditions or of `+` in one function spend most of the time in the checker of TypeScript itself. Look at a profile before you blame or change our code.
 - **A gain that removes a check:** the wrong program next to the generated one still has to be reported. Write it for every gain that skips a question or shares a state.
 

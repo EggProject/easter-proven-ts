@@ -77,7 +77,7 @@ A fact about a `const` number or string is never dropped, so copy a mutable fiel
 
 ## Loops
 
-The plugin looks for an invariant, a fact that is true before the loop and stays true in every iteration. It tries every condition of the library, and each part of such a condition, for each number and string the loop assigns, each boolean, that a variable is defined, and the condition of the loop. When these are not enough, it runs up to 3 iterations from the start to find a real counterexample; that search is not used for a result that depends on several loops, a loop inside a loop, a loop over an array that is mutable or unknown, a read at an index that is not a literal, `reduceRight`, and `reduce` without a start value.
+The plugin looks for an invariant, a fact that is true before the loop and stays true in every iteration. It tries every condition of the library, and each part of such a condition, for each number and string the loop assigns, each boolean, that a variable is defined, and the condition of the loop. When these are not enough, it runs up to 3 iterations from the start to find a real counterexample; that search is not used for a result that depends on several loops, also when a loop starts with a value of an earlier one, a loop inside a loop, a loop over an array that is mutable or unknown, a read at an index that is not a literal, `reduceRight`, and `reduce` without a start value.
 
 ## The same answer on every run
 
