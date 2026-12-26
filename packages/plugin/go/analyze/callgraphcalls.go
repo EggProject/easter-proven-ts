@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -53,10 +55,10 @@ func (flow *valueFlow) newCall(site *shimast.Node, result *valueCell) *callFlow 
 }
 
 // callExpression is a call or a new expression. The code of a module runs once,
-// so import() repeats nothing.
+// so import() and require() repeat nothing.
 func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
 	callee := skipOuter(node.Expression())
-	if callee.Kind == shimast.KindImportKeyword {
+	if callee.Kind == shimast.KindImportKeyword || flow.isRequire(node, callee) {
 		return
 	}
 
@@ -449,6 +451,27 @@ func (flow *valueFlow) decide(call *callFlow) {
 	if call.unknown || !followed && len(call.missing) == settings.EmptyLength {
 		flow.undecideOnce(call.site, false, "the function that it calls is not known")
 	}
+}
+
+// isRequire reports whether a call of a JavaScript file loads a module: TypeScript
+// takes require with a text for an import, unless the project declares the name.
+func (flow *valueFlow) isRequire(node, callee *shimast.Node) bool {
+	if node.Kind != shimast.KindCallExpression || node.Flags&shimast.NodeFlagsJavaScriptFile == 0 ||
+		callee.Kind != shimast.KindIdentifier || callee.Text() != "require" ||
+		len(node.Arguments()) != singleMember {
+		return false
+	}
+
+	module := node.Arguments()[settings.FirstElement]
+	if module.Kind != shimast.KindStringLiteral && module.Kind != shimast.KindNoSubstitutionTemplateLiteral {
+		return false
+	}
+
+	symbol := flow.graph.analyzer.checker.GetSymbolAtLocation(callee)
+
+	return symbol == nil || !slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return !flow.isForeign(declaration)
+	})
 }
 
 // foreignName names a function of a package, or a function without a body.
