@@ -93,12 +93,23 @@ type loopDecision struct {
 }
 
 // decideAfterLoops decides an obligation that the invariants Houdini found
-// do not prove: Spacer searches an invariant over the boolean abstraction of
-// the candidates of each loop it depends on; bounded unrolling of a single
-// loop looks for a real counterexample; otherwise it is CP200 with what was
-// tried.
+// do not prove: bounded unrolling of a single loop looks for a real
+// counterexample; Spacer searches an invariant over the boolean abstraction of
+// the candidates of each loop it depends on; otherwise it is CP200 with what was
+// tried. Unrolling comes first, because it costs z3 less, and a counterexample
+// it finds leaves nothing to search an invariant for.
 func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, loops []*loop, candidate string) {
 	tried := loopDecision{spacer: nil, unrolled: ""}
+
+	tried.unrolled = "bounded unrolling is used only for an obligation that depends on one loop"
+	if len(loops) == singleArgument {
+		counterexample := prover.unrolledCounterexample(loops[settings.FirstElement], current, &tried)
+		if counterexample != "" {
+			analyzer.reportLoopCounterexample(prover, current, counterexample)
+
+			return
+		}
+	}
 
 	for _, dependent := range slices.Backward(loops) {
 		answer := prover.spacer(dependent, current)
@@ -109,16 +120,6 @@ func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, 
 		}
 
 		tried.spacer = append(tried.spacer, answer)
-	}
-
-	tried.unrolled = "bounded unrolling is used only for an obligation that depends on one loop"
-	if len(loops) == singleArgument {
-		counterexample := prover.unrolledCounterexample(loops[settings.FirstElement], current, &tried)
-		if counterexample != "" {
-			analyzer.reportLoopCounterexample(prover, current, counterexample)
-
-			return
-		}
 	}
 
 	analyzer.reportUnproven(prover.file, current.node, &diagnostic.UnprovenReport{

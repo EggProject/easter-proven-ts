@@ -76,14 +76,56 @@ func (analyzer *Analyzer) hasConditions(declared *shape) bool {
 		return known
 	}
 
-	analyzer.conditions[declared] = false
-	found := declared.kind == shapeUnsupported ||
-		declared.kind == shapeScalar && declared.contract.Predicate != nil ||
-		slices.ContainsFunc(declared.members, analyzer.hasConditions) ||
-		slices.ContainsFunc(declared.fields, func(current *field) bool { return analyzer.hasConditions(current.shape) })
+	seen := map[*shape]bool{}
+	found := anyPart(declared, seen, func(part *shape) bool {
+		return analyzer.conditions[part] || part.kind == shapeUnsupported ||
+			part.kind == shapeScalar && part.contract.Predicate != nil
+	})
 	analyzer.conditions[declared] = found
 
+	if !found {
+		for part := range seen {
+			analyzer.conditions[part] = false
+		}
+	}
+
 	return found
+}
+
+// isAnalysed reports whether the prover can prove every condition inside a
+// shape for a value of that shape. A condition in a part it does not analyse,
+// such as a union or a tuple, is always CP200, also for a value that was checked.
+func (analyzer *Analyzer) isAnalysed(declared *shape) bool {
+	if known, found := analyzer.analysed[declared]; found {
+		return known
+	}
+
+	known := !anyPart(declared, map[*shape]bool{}, func(part *shape) bool {
+		inner, _ := optionalInner(part)
+
+		return inner.kind != shapeScalar && inner.kind != shapeObject && inner.kind != shapeArray &&
+			analyzer.hasConditions(inner)
+	})
+	analyzer.analysed[declared] = known
+
+	return known
+}
+
+// anyPart reports whether a shape, or a part anywhere in it, is one that is
+// looked for. A type can lead back to itself, so the parts are a graph: seen
+// holds those of the whole search, and each is visited once. The answer is
+// only for the shape the search starts with: a part that leads back to one
+// that is not decided yet has no answer of its own.
+func anyPart(declared *shape, seen map[*shape]bool, isSought func(part *shape) bool) bool {
+	if seen[declared] {
+		return false
+	}
+
+	seen[declared] = true
+	inside := func(part *shape) bool { return anyPart(part, seen, isSought) }
+
+	return isSought(declared) || slices.ContainsFunc(declared.members, inside) ||
+		slices.ContainsFunc(declared.fields, func(current *field) bool { return inside(current.shape) })
 }
 
 // obligateShape records that a value stored in a place satisfies the shape
@@ -218,6 +260,10 @@ func (prover *prover) obligateObject(declared *shape, stored value, where place)
 	defer recorded()
 
 	for _, declaredField := range declared.fields {
+		if prover.keepsField(declared, stored.object, declaredField) {
+			continue
+		}
+
 		prover.obligateField(declaredField, stored.object, where)
 	}
 }

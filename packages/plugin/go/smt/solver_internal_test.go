@@ -106,7 +106,7 @@ func TestMemoryLimitYieldsUnknown(test *testing.T) {
 
 	const limit, exhausted = "(set-option :memory_max_size %d)", 1
 
-	solver := Solver{Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit}
+	solver := Solver{open: nil, Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit}
 	left := Variable("left", Float)
 	query := &Query{
 		Declarations: []Declaration{{Name: left.Text, Sort: Float}},

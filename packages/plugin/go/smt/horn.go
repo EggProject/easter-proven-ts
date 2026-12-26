@@ -120,7 +120,7 @@ func (application *Application) term() Term {
 // when it is satisfiable (an invariant exists), Disproved when false is
 // derivable, Unknown otherwise.
 func (solver *Solver) CheckHorn(query *HornQuery) (Result, error) {
-	output, runError := runScript(solver.Path, solver.HornScript(query))
+	output, runError := solver.run(solver.HornScript(query))
 	if runError != nil {
 		return unanswered(), runError
 	}

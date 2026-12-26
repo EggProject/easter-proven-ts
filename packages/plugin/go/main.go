@@ -209,7 +209,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	// The solver has no path until a verified copy exists, and then runs nothing.
+	// The solver has no path until a verified copy exists, and runs nothing without one.
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
 	analyzer := analyze.New(loaded.program, commandFlags.workingDirectory, options, solver)
 	typeScriptDiagnostics := analyzer.TypeScriptDiagnostics()
@@ -272,40 +272,78 @@ func parseOptions(pluginsJSON string) (configuration.Options, []driver.Diagnosti
 // own platform package, verified against the digests compiled into the
 // plugin (package solvers); when it is missing or differs, the build stops
 // with one CP900, and no solver runs. The solver runs from a private copy of
-// the package, made while its bytes are hashed (solvers.Binary.Isolate), which
-// is removed when the analysis is done.
+// the package, made at the first query while its bytes are hashed
+// (solvers.Binary.Isolate), which is removed when the analysis is done. A run
+// without a query makes no copy, and the package is verified at its end.
 func analyzeProgram(
 	analyzer *analyze.Analyzer,
 	solver *smt.Solver,
 	commandFlags flags,
 ) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
-	binary, locateError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
-	if locateError == nil {
-		isolated, isolateError := binary.Isolate()
-		if isolateError == nil {
-			solver.Path = isolated.Executable
+	binary, solverError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
+	copied := &solverCopy{packaged: binary, isolated: nil, failure: solverError}
 
-			defer removeIsolated(isolated)
-		}
+	if solverError == nil {
+		solver.OpenAtFirstQuery(copied.open)
 
-		locateError = isolateError
+		defer copied.remove()
 	}
 
 	result := analyzer.Run()
-	if locateError == nil {
+
+	solverError = copied.verified()
+	if solverError == nil {
 		return result, binary, result.Diagnostics
 	}
 
 	return result, nil, append(
-		[]driver.Diagnostic{analyze.ConfigurationDiagnostic("z3 solver unavailable: " + locateError.Error())},
+		[]driver.Diagnostic{analyze.ConfigurationDiagnostic("z3 solver unavailable: " + solverError.Error())},
 		withoutSolverFailures(result.Diagnostics)...,
 	)
 }
 
-// removeIsolated removes the private copy of the solver; a failure to remove
-// it is reported on stderr.
-func removeIsolated(isolated *solvers.Binary) {
-	removeError := isolated.Remove()
+// solverCopy is the private copy of the solver, which a run makes at its first
+// query.
+type solverCopy struct {
+	// failure is why the plugin cannot use the solver, or nil.
+	failure error
+	// packaged is the binary in its package, and isolated the copy, or nil.
+	packaged, isolated *solvers.Binary
+}
+
+// open makes the copy and returns its executable.
+func (copied *solverCopy) open() (string, error) {
+	copied.isolated, copied.failure = copied.packaged.Isolate()
+	if copied.failure != nil {
+		return "", fmt.Errorf("copying the solver: %w", copied.failure)
+	}
+
+	return copied.isolated.Executable, nil
+}
+
+// verified is why the plugin cannot use the solver, or nil. The copy was checked
+// while it was made; without one, the files of the package are checked here.
+func (copied *solverCopy) verified() error {
+	if copied.failure != nil || copied.isolated != nil {
+		return copied.failure
+	}
+
+	verifyError := copied.packaged.Verify()
+	if verifyError != nil {
+		return fmt.Errorf("checking the solver: %w", verifyError)
+	}
+
+	return nil
+}
+
+// remove removes the copy, if there is one; a failure to remove it is reported on
+// stderr.
+func (copied *solverCopy) remove() {
+	if copied.isolated == nil {
+		return
+	}
+
+	removeError := copied.isolated.Remove()
 	if removeError != nil {
 		failureLog().Print(removeError)
 	}

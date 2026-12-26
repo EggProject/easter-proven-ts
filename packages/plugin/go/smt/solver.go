@@ -66,9 +66,15 @@ const memoryReason = "memory limit exhausted"
 // settings.ResourceLimit; tests set other limits. A solver without a path runs
 // nothing and answers every query with an UnavailableError.
 type Solver struct {
+	// open gives the path at the first query, or is nil (OpenAtFirstQuery).
+	open   func() (string, error)
 	Path   string
 	Rlimit uint64
 }
+
+// OpenAtFirstQuery makes the solver ask for its path when it gets its first
+// query, once: a program without a question needs no copy of z3.
+func (solver *Solver) OpenAtFirstQuery(open func() (string, error)) { solver.open = open }
 
 // UnavailableError reports that the z3 binary could not be started.
 type UnavailableError struct {
@@ -136,12 +142,28 @@ func (solver *Solver) Script(query *Query) string {
 
 // Check decides query.
 func (solver *Solver) Check(query *Query) (Result, error) {
-	output, runError := runScript(solver.Path, solver.Script(query))
+	output, runError := solver.run(solver.Script(query))
 	if runError != nil {
 		return Result{Reason: "", Model: nil, Status: Unknown}, runError
 	}
 
 	return parseOutput(output, query)
+}
+
+// run runs z3 on a script.
+func (solver *Solver) run(script string) (string, error) {
+	if open := solver.open; open != nil {
+		solver.open = nil
+
+		path, openError := open()
+		if openError != nil {
+			return "", &UnavailableError{Cause: openError}
+		}
+
+		solver.Path = path
+	}
+
+	return runScript(solver.Path, script)
 }
 
 // limits are the options that bound the work and the memory of z3.

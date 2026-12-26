@@ -139,12 +139,13 @@ func (binaryError *BinaryError) Error() string {
 
 func (binaryError *BinaryError) Unwrap() error { return binaryError.Cause }
 
-// Binary is a verified solver binary and the files it was verified with.
+// Binary is a solver binary and the files of its package. Nothing of it is
+// checked until Isolate or Verify reads the files.
 type Binary struct {
-	// Digests maps the absolute path of every verified file to its SHA-256 digest.
+	// Digests maps the absolute path of every file to its pinned SHA-256 digest.
 	Digests map[string]string
-	// RealPaths maps the absolute path of every verified file to its path
-	// with every symbolic link resolved.
+	// RealPaths maps the absolute path of every file to its path with every
+	// symbolic link resolved.
 	RealPaths  map[string]string
 	Executable string
 	// packageName, relativeExecutable and files are what Isolate copies.
@@ -153,17 +154,18 @@ type Binary struct {
 	// privateDirectory holds the copy that Isolate made; it is empty for the
 	// binary Locate returns.
 	privateDirectory string
-	files            []verifiedFile
+	files            []pinnedFile
 }
 
-// verifiedFile is a file of a platform package: its absolute path, its path in
+// pinnedFile is a file of a platform package: its absolute path, its path in
 // the package and its pinned SHA-256 digest.
-type verifiedFile struct {
+type pinnedFile struct {
 	path, relative, digest string
 }
 
-// Locate finds the platform package of solver for the running platform and
-// verifies every file of it. The package is resolved as Node resolves a
+// Locate finds the platform package of solver for the running platform and the
+// files of it. It reads none of them: the check belongs to their use, in Isolate,
+// and a check here would read every file twice. The package is resolved as Node resolves a
 // dependency of @easter-proven-ts/plugin, and the plugin package as Node
 // resolves it from projectDirectory.
 func Locate(solver, projectDirectory string) (*Binary, error) {
@@ -194,7 +196,7 @@ func Locate(solver, projectDirectory string) (*Binary, error) {
 		return nil, packageError
 	}
 
-	return verify(packageDirectory, packageName, &platform)
+	return filesOf(packageDirectory, packageName, &platform)
 }
 
 // resolvePackage returns the real directory of the package name that Node
@@ -241,8 +243,8 @@ func packageIn(directory, name string) (string, bool) {
 	return resolved, linkError == nil
 }
 
-// verify checks the SHA-256 digest of every file of a platform package.
-func verify(packageDirectory, packageName string, platform *Platform) (*Binary, error) {
+// filesOf lists every file of a platform package.
+func filesOf(packageDirectory, packageName string, platform *Platform) (*Binary, error) {
 	binary := &Binary{
 		Digests:            make(map[string]string, len(platform.Files)),
 		RealPaths:          make(map[string]string, len(platform.Files)),
@@ -250,43 +252,44 @@ func verify(packageDirectory, packageName string, platform *Platform) (*Binary, 
 		packageName:        packageName,
 		relativeExecutable: filepath.FromSlash(platform.Executable),
 		privateDirectory:   "",
-		files:              make([]verifiedFile, settings.EmptyLength, len(platform.Files)),
+		files:              make([]pinnedFile, settings.EmptyLength, len(platform.Files)),
 	}
 
 	for _, file := range platform.Files {
-		path := filepath.Join(packageDirectory, filepath.FromSlash(file.Path))
-
-		found, digestError := digestOf(path)
-		if digestError != nil {
-			return nil, &BinaryError{
-				Cause: digestError, Subject: path, Package: packageName, Expected: file.SHA256, Searched: "", Found: "",
-				Problem: FileUnreadable,
-			}
+		listed := pinnedFile{
+			path:     filepath.Join(packageDirectory, filepath.FromSlash(file.Path)),
+			relative: filepath.FromSlash(file.Path), digest: file.SHA256,
 		}
 
-		if found != file.SHA256 {
-			return nil, &BinaryError{
-				Cause: nil, Subject: path, Package: packageName, Expected: file.SHA256, Searched: "", Found: found,
-				Problem: DigestMismatch,
-			}
-		}
-
-		resolved, linkError := filepath.EvalSymlinks(path)
+		resolved, linkError := filepath.EvalSymlinks(listed.path)
 		if linkError != nil {
-			return nil, &BinaryError{
-				Cause: linkError, Subject: path, Package: packageName, Expected: file.SHA256, Searched: "", Found: "",
-				Problem: FileUnreadable,
-			}
+			return nil, binary.unreadable(listed, linkError)
 		}
 
-		binary.Digests[path] = found
-		binary.RealPaths[path] = resolved
-		binary.files = append(binary.files, verifiedFile{
-			path: path, relative: filepath.FromSlash(file.Path), digest: file.SHA256,
-		})
+		binary.Digests[listed.path] = file.SHA256
+		binary.RealPaths[listed.path] = resolved
+		binary.files = append(binary.files, listed)
 	}
 
 	return binary, nil
+}
+
+// Verify checks the SHA-256 digest of every file of the package, for a run that
+// asked the solver nothing and so made no copy: a package that is not the pinned
+// one is reported there, too.
+func (binary *Binary) Verify() error {
+	for _, file := range binary.files {
+		found, digestError := digestOf(file.path)
+		if digestError != nil {
+			return binary.unreadable(file, digestError)
+		}
+
+		if found != file.digest {
+			return binary.mismatch(file, found)
+		}
+	}
+
+	return nil
 }
 
 // digestOf is the SHA-256 digest of a file in hexadecimal. The file is read
@@ -312,14 +315,14 @@ func digestOf(path string) (string, error) {
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-// Isolate copies every verified file of binary into a new directory that only
+// Isolate copies every file of binary into a new directory that only
 // the user who runs the plugin can open, and checks the SHA-256 digest of the
 // bytes it writes, as it writes them, against the pinned digest. It returns
 // the copy: its Executable is the program the plugin runs, its Digests and
 // RealPaths still name the files of the package, and Remove deletes it. A file
-// of the package swapped after Locate checked it is either caught here,
-// because the bytes copied are the bytes hashed, or never read, because the
-// copy was made before the swap. Files are streamed, never held in memory.
+// of the package that was swapped is either caught here, because the bytes
+// copied are the bytes hashed, or never read, because the copy was made before
+// the swap. Files are streamed, never held in memory.
 func (binary *Binary) Isolate() (*Binary, error) {
 	directory, directoryError := os.MkdirTemp("", settings.PrivateDirectoryPrefix)
 	if directoryError != nil {
@@ -357,7 +360,7 @@ func (binary *Binary) Remove() error {
 
 // copyVerified copies one file into directory, at its path in the package,
 // and fails when the bytes written are not the pinned ones.
-func (binary *Binary) copyVerified(file verifiedFile, directory string) error {
+func (binary *Binary) copyVerified(file pinnedFile, directory string) error {
 	target := filepath.Join(directory, file.relative)
 
 	makeError := os.MkdirAll(filepath.Dir(target), settings.PrivateDirectoryMode)
@@ -376,17 +379,22 @@ func (binary *Binary) copyVerified(file verifiedFile, directory string) error {
 	}
 
 	if found != file.digest {
-		return &BinaryError{
-			Cause: nil, Subject: file.path, Package: binary.packageName, Expected: file.digest, Searched: "",
-			Found: found, Problem: DigestMismatch,
-		}
+		return binary.mismatch(file, found)
 	}
 
 	return nil
 }
 
-// unreadable reports a file of the package that could not be copied.
-func (binary *Binary) unreadable(file verifiedFile, cause error) error {
+// mismatch reports a file of the package that is not the pinned one.
+func (binary *Binary) mismatch(file pinnedFile, found string) error {
+	return &BinaryError{
+		Cause: nil, Subject: file.path, Package: binary.packageName, Expected: file.digest, Searched: "",
+		Found: found, Problem: DigestMismatch,
+	}
+}
+
+// unreadable reports a file of the package that could not be read or copied.
+func (binary *Binary) unreadable(file pinnedFile, cause error) error {
 	return &BinaryError{
 		Cause: cause, Subject: file.path, Package: binary.packageName, Expected: file.digest, Searched: "",
 		Found: "", Problem: FileUnreadable,

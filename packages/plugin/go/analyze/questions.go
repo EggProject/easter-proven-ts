@@ -21,9 +21,37 @@ type question struct {
 	shown smt.Term
 }
 
-// decide asks z3 without the definitions first, which cost it many steps. Only
-// a counterexample that a definition can exclude needs them.
+// decide asks z3 without the facts of the unrolled iterations first. They
+// describe only what those iterations read, so a proof seldom needs them, and
+// they are up to settings.MaximumUnrolledIterations copies of the facts of each
+// loop. Only a proof counts: every other answer comes from the whole question.
 func (prover *prover) decide(asked *question) (smt.Result, error) {
+	narrower := *asked
+	narrower.known = prover.withoutUnrolled(asked.known)
+
+	if len(narrower.known) < len(asked.known) {
+		result, checkError := prover.decideWithAll(&narrower)
+		if checkError != nil || result.Status == smt.Proved {
+			return result, checkError
+		}
+	}
+
+	return prover.decideWithAll(asked)
+}
+
+// withoutUnrolled are the positions of the hypotheses that no unrolled iteration
+// made.
+func (prover *prover) withoutUnrolled(positions []int) []int {
+	return slices.DeleteFunc(slices.Clone(positions), func(position int) bool {
+		return slices.ContainsFunc(prover.loops, func(current *loop) bool {
+			return position >= current.unrolledHypotheses.start && position < current.unrolledHypotheses.end
+		})
+	})
+}
+
+// decideWithAll asks z3 without the definitions first, which cost it many steps. Only
+// a counterexample that a definition can exclude needs them.
+func (prover *prover) decideWithAll(asked *question) (smt.Result, error) {
 	kept := prover.withoutDefinitions(asked.known)
 
 	result, checkError := prover.check(asked, kept)

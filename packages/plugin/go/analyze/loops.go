@@ -91,6 +91,9 @@ type loop struct {
 	bodyHypotheses int
 	observeStart   int
 	obligations    span
+	// unrolledHypotheses are the positions of the hypotheses that the unrolled
+	// iterations made.
+	unrolledHypotheses span
 }
 
 // loopSpecification describes a loop to runLoop.
@@ -230,6 +233,8 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		bodyHypotheses:   settings.EmptyLength,
 		observeStart:     len(prover.observe),
 		obligations:      span{start: settings.EmptyLength, end: settings.EmptyLength},
+
+		unrolledHypotheses: span{start: settings.EmptyLength, end: settings.EmptyLength},
 	}
 
 	prover.startLoopEpoch(specification)
@@ -396,7 +401,7 @@ func (prover *prover) leaveLoop(current *loop, specification *loopSpecification,
 // unroll executes up to settings.MaximumUnrolledIterations iterations from the state
 // before the loop, for bounded unrolling. Their obligations are dropped:
 // the main iteration records them. Their hypotheses stay, because they only
-// describe new constants.
+// describe new constants, but a question is asked without them first (decide).
 func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 	if current.unrollReason != "" {
 		return
@@ -410,6 +415,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 		prover.hypothesisText,
 	)
 	prover.state, prover.path = copyState(current.before), current.entryPath
+	current.unrolledHypotheses.start = len(prover.hypotheses)
 
 	for iteration := range settings.MaximumUnrolledIterations {
 		prover.startLoopEpoch(specification)
@@ -434,6 +440,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 		})
 	}
 
+	current.unrolledHypotheses.end = len(prover.hypotheses)
 	prover.obligations, prover.observe = prover.obligations[:obligations], prover.observe[:observe]
 	prover.path, prover.hypothesisText = path, prover.hypothesisText[:text]
 	prover.startLoopEpoch(specification)
