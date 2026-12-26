@@ -19,10 +19,24 @@ func (proof *recursionProof) prove() {
 	}
 
 	for index, call := range proof.graph.undecided {
-		if index == settings.EmptyLength || proof.graph.undecided[index-singleMember].site != call.site {
+		if (index == settings.EmptyLength || proof.graph.undecided[index-singleMember].site != call.site) &&
+			!proof.isPartOfReport(call) {
 			proof.reportUndecided(proof.graph.undecided[index:])
 		}
 	}
+}
+
+// isPartOfReport reports whether a call that nobody wrote, such as a conversion
+// of what a package gives, stands around or inside of a call that is reported
+// because it waits for the analysis of packages.
+func (proof *recursionProof) isPartOfReport(call undecidedCall) bool {
+	return call.waiting && call.reason == hiddenRun && slices.ContainsFunc(
+		proof.graph.undecided, func(other undecidedCall) bool {
+			return other.waiting && other.reason != hiddenRun && sourceFileOf(other.site) == sourceFileOf(call.site) &&
+				(other.site.Pos() >= call.site.Pos() && other.site.End() <= call.site.End() ||
+					call.site.Pos() >= other.site.Pos() && call.site.End() <= other.site.End())
+		},
+	)
 }
 
 // reportUndecided reports the first call of a list with all of its reasons.
