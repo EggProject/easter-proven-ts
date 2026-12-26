@@ -842,6 +842,14 @@
       },
       {
         "code": "CP200",
+        "file": "src/weaker-name-in-a-callback.ts",
+        "line": 13,
+        "contains": [
+          "Contract not proven for parameter item.price of chosenInACallback when it calls lower."
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/weaker-name-of-an-element.ts",
         "line": 8,
         "contains": ["Contract not proven for parameter items[] of readByAt when it returns"]

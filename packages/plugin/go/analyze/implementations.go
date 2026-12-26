@@ -172,8 +172,10 @@ type memberIndex struct {
 	detached  map[*shimast.Node]bool
 	// brought are the types of the objects that code outside the project made, by
 	// the members that hold a value: a getter of that code can be behind each
-	// (broughtgetters.go). readsBrought remembers the types that fit one.
+	// (broughtgetters.go). searched are the types the search has met, and
+	// readsBrought remembers for a type whether it fits one.
 	brought      map[string][]*shimchecker.Type
+	searched     map[*shimchecker.Type]bool
 	readsBrought map[*shimchecker.Type]bool
 	// bringsNone are the types that bringsIn has searched.
 	bringsNone map[*shimchecker.Type]bool
@@ -213,7 +215,7 @@ type memberIndex struct {
 	generates bool
 	// sends is set when code outside the project gets an object of the project.
 	sends bool
-	// bringsAll is set when the types of readsBrought were too many or too
+	// bringsAll is set when the types in searched were too many or too
 	// large to end the search.
 	bringsAll bool
 	// bringsUnknown is set when code outside the project gives a value whose
@@ -562,7 +564,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
-		readsBrought: map[*shimchecker.Type]bool{}, bringsNone: map[*shimchecker.Type]bool{},
+		searched: map[*shimchecker.Type]bool{}, readsBrought: map[*shimchecker.Type]bool{}, bringsNone: map[*shimchecker.Type]bool{},
 		sends: false, bringsAll: false, bringsUnknown: false,
 	}
 

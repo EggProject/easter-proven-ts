@@ -114,7 +114,9 @@ type Analyzer struct {
 	conditions map[*shape]bool
 	// analysed holds the answers of isAnalysed.
 	analysed map[*shape]bool
-	reported map[string]bool
+	// underKeys is asksUnderKeys for the shapes asked about so far.
+	underKeys map[*shape]bool
+	reported  map[string]bool
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
 	forms   map[shimast.Kind]bool
@@ -182,6 +184,7 @@ func New(
 		fitting:          map[typePair]bool{},
 		conditions:       map[*shape]bool{},
 		analysed:         map[*shape]bool{},
+		underKeys:        map[*shape]bool{},
 		reported:         map[string]bool{},
 		forms:            nil,
 		implicit:         nil,

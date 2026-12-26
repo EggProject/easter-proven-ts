@@ -9607,6 +9607,178 @@
           }
         }
       }
+    },
+    "part-of-a-literal-under-another-name": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "type Item = { price: number };",
+        "function change(item: {weak}): void { item.price = {value}; }",
+        "export function use(): PositiveOrZeroNumber { {copy} {write} {result} }",
+        ""
+      ],
+      "axes": {
+        "copy": {
+          "spread": {
+            "copy": "const held: { item: Good } = { item: { price: 1 } }; const copy: { item: {weak} } = { ...held };",
+            "part": "copy.item",
+            "result": "return held.item.price;"
+          },
+          "pattern": {
+            "copy": "const held: { item: Good } = { item: { price: 1 } }; const { item } = held;",
+            "part": "item",
+            "result": "return held.item.price;"
+          },
+          "nestedPattern": {
+            "copy": "const held: { inner: { item: Good } } = { inner: { item: { price: 1 } } }; const { inner: { item } } = held;",
+            "part": "item",
+            "result": "return held.inner.item.price;"
+          },
+          "patternWithDefault": {
+            "copy": "const held: { item: Good } = { item: { price: 1 } }; const { item = { price: 2 } } = held;",
+            "part": "item",
+            "result": "return held.item.price;"
+          },
+          "rest": {
+            "copy": "const held: { item: Good } = { item: { price: 1 } }; const { ...rest } = held;",
+            "part": "rest.item",
+            "result": "return held.item.price;"
+          },
+          "assigned": {
+            "copy": "const held: { item: Good } = { item: { price: 1 } }; let item: {weak} = { price: 1 }; ({ item } = held);",
+            "part": "item",
+            "result": "return held.item.price;"
+          },
+          "assignedNested": {
+            "copy": "const held: { inner: { item: Good } } = { inner: { item: { price: 1 } } }; let item: {weak} = { price: 1 }; ({ inner: { item } } = held);",
+            "part": "item",
+            "result": "return held.inner.item.price;"
+          },
+          "assignedRest": {
+            "copy": "const held: { item: Good } = { item: { price: 1 } }; let rest: { item: {weak} } = { item: { price: 1 } }; ({ ...rest } = held);",
+            "part": "rest.item",
+            "result": "return held.item.price;"
+          },
+          "spreadList": {
+            "copy": "const held: Good[] = [{ price: 1 }]; const copy: {weak}[] = [...held]; const item: {weak} = copy[0] ?? { price: 1 };",
+            "part": "item",
+            "result": "const first = held[0]; return first === undefined ? 0 : first.price;"
+          }
+        },
+        "write": {
+          "call": {
+            "write": "change({part});"
+          },
+          "name": {
+            "write": "const other: {weak} = {part}; other.price = {value};"
+          }
+        },
+        "weak": {
+          "item": {
+            "weak": "Item",
+            "value": "-1",
+            "twinWeak": "Good",
+            "twinValue": "5"
+          }
+        }
+      },
+      "refused": [
+        {
+          "copy": "nestedPattern"
+        },
+        {
+          "copy": "patternWithDefault"
+        },
+        {
+          "copy": "rest"
+        },
+        {
+          "copy": "assignedNested"
+        },
+        {
+          "copy": "assignedRest"
+        },
+        {
+          "copy": "spreadList"
+        }
+      ]
+    },
+    "object-changed-by-the-pass-before": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "type Item = { price: number };",
+        "type Look = { readonly price: number };",
+        "function change(item: {weak}): void { item.price = {value}; }",
+        "function read(item: Good): PositiveOrZeroNumber { return item.price; }",
+        "function make(item: Good): { first: Good; second: Good } { return { first: item, second: item }; }",
+        "export function use(): PositiveOrZeroNumber { {object} let found: PositiveOrZeroNumber = 0; {loop} return found; }",
+        ""
+      ],
+      "axes": {
+        "object": {
+          "variable": {
+            "object": "const item: Good = { price: 1 };",
+            "first": "item",
+            "second": "item"
+          },
+          "let": {
+            "object": "let item: Good = { price: 1 };",
+            "first": "item",
+            "second": "item"
+          },
+          "members": {
+            "object": "const made = make({ price: 1 });",
+            "first": "made.first",
+            "second": "made.second"
+          }
+        },
+        "loop": {
+          "for": {
+            "loop": "for (let pass = 0; pass < 2; pass += 1) { found = read({first}); {spoil} }"
+          },
+          "while": {
+            "loop": "let pass = 0; while (pass < 2) { pass += 1; found = read({first}); {spoil} }"
+          },
+          "do": {
+            "loop": "let pass = 0; do { pass += 1; found = read({first}); {spoil} } while (pass < 2);"
+          },
+          "of": {
+            "loop": "for (const pass of [1, 2]) { void pass; found = read({first}); {spoil} }"
+          },
+          "forEach": {
+            "loop": "[1, 2].forEach((pass: number): void => { void pass; found = read({first}); {spoil} });"
+          },
+          "return": {
+            "loop": "for (let pass = 0; pass < 5; pass += 1) { const now: PositiveOrZeroNumber = read({first}); if (pass === 1) { return now; } {spoil} }"
+          },
+          "continue": {
+            "loop": "for (let pass = 0; pass < 5; pass += 1) { if (pass === 1) { return read({first}); } {spoil} if (pass > 1) { continue; } }"
+          },
+          "labelled": {
+            "loop": "outer: for (let pass = 0; pass < 5; pass += 1) { if (pass === 1) { return read({first}); } {spoil} if (pass > 1) { break outer; } }"
+          },
+          "nested": {
+            "loop": "for (let pass = 0; pass < 2; pass += 1) { found = read({first}); for (let turn = 0; turn < 2; turn += 1) { {spoil} } }"
+          }
+        },
+        "spoil": {
+          "call": {
+            "spoil": "change({second});"
+          },
+          "name": {
+            "spoil": "const other: {weak} = {second}; other.price = {value};"
+          }
+        },
+        "weak": {
+          "item": {
+            "weak": "Item",
+            "value": "-1",
+            "twinWeak": "Good",
+            "twinValue": "2"
+          }
+        }
+      }
     }
   }
 }

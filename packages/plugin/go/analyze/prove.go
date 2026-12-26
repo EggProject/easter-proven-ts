@@ -35,7 +35,12 @@ type prover struct {
 	scope *shimast.Node
 	// groups are the values of the scope that can share an object; nil until a
 	// call asks for them.
-	groups         *groupReader
+	groups *groupReader
+	// exposedSources are the unknown values stored so far, for sourceExposed.
+	exposedSources []exposedSource
+	// exposing are the unknown values that the exposure at work has met, or nil
+	// between two of them: what a value holds can lead back to it.
+	exposing       map[exposedSource]bool
 	returnShape    *shape
 	analyzer       *Analyzer
 	unstable       map[string]bool
@@ -102,6 +107,8 @@ type prover struct {
 	// resumed is the epoch in which the code that runs through a generator
 	// last ran.
 	resumed int
+	// disturbed is set when a call or a loop can have changed an object.
+	disturbed bool
 	// past is set while epoch is an earlier one: what is read then is kept beside
 	// what is known now.
 	past bool
@@ -127,6 +134,8 @@ func (analyzer *Analyzer) newProver(
 		file:           file,
 		scope:          scope,
 		groups:         nil,
+		exposedSources: nil,
+		exposing:       nil,
 		name:           name,
 		state:          newSharedMap[*shimast.Symbol, value](),
 		declared:       map[*shimast.Symbol]*shape{},
@@ -165,7 +174,7 @@ func (analyzer *Analyzer) newProver(
 		readByIndex:    false,
 		chainStops:     nil,
 
-		exposingUnanalysed: false, resumed: firstEpoch, loosenings: notLoosened,
+		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
 
 		unrolledPosition: notUnrolling,
 	}
@@ -326,7 +335,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	prover.bindBigInteger(declaration, symbol, name.Text())
 
 	declared := prover.analyzer.shapeOf(declaration.Type)
-	if symbol == nil || declared.kind == shapeAnything ||
+	if symbol == nil || prover.analyzer.showsNothing(declared) ||
 		declared.kind == shapeScalar && declared.contract.DefinitionError != nil {
 		return
 	}

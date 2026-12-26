@@ -1,0 +1,28 @@
+=== one of two names
+want: Contract violated: value assigned to
+type Both = { a: Item } & Record<string, Good>;
+export function f(both: Both, key: "a" | "b"): void { both[key] = { price: -1 }; }
+
+=== the name of the field
+want: Contract violated: value assigned to
+type Both = { a: Item } & Record<string, Good>;
+export function f(both: Both): void { both.a = { price: -1 }; }
+
+=== a signature for some names
+want: Contract violated: value assigned to
+type Some = { a: Item; [key: `n${string}`]: Good };
+export function f(some: Some, key: "a" | "nb"): void { some[key] = { price: -1 }; }
+
+=== a target of a pattern
+want: Contract violated: value assigned to
+type Both = { a: Item } & Record<string, Good>;
+export function f(both: Both, key: "a" | "b"): void { ({ item: both[key] } = { item: { price: -1 } }); }
+
+=== a weaker name of the value
+want: Contract not proven for parameter both of f when it returns
+type Both = { a: Item } & Record<string, Good>;
+export function f(both: Both, key: "a" | "b"): void { const item: Item = { price: 1 }; both[key] = item; item.price = -1; }
+
+=== a signature without a condition
+interface Loose { a: Item; [key: string]: Item }
+export function f(loose: Loose, key: "a" | "b"): void { loose[key] = { price: -1 }; loose.a = { price: -2 }; }

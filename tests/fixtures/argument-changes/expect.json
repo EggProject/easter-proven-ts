@@ -2853,7 +2853,7 @@
         "file": "src/overriding-field.ts",
         "line": 9,
         "contains": [
-          "item is used after it was moved into parameter item of base.keep at src/overriding-field.ts:9, which stores it at src/overriding-field.ts:7"
+          "item is used after it was moved into parameter item of base.keep at src/overriding-field.ts:9, which stores it at src/namespace-member.ts:11"
         ]
       },
       {

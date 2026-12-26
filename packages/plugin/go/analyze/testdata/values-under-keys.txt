@@ -1,0 +1,93 @@
+=== two members of one result
+want: Contract not proven for return value of f
+const make = (item: Good): { all: Record<string, Good>; one: Good } => ({ all: { a: item }, one: item });
+function low(item: Item): void { item.price = -1; }
+export function f(): Record<string, Good> { const made = make({ price: 1 }); low(made.one); return made.all; }
+
+=== a write in the code itself
+want: Contract not proven for return value of f
+const make = (item: Good): { all: Record<string, Good>; one: Good } => ({ all: { a: item }, one: item });
+export function f(): Record<string, Good> { const made = make({ price: 1 }); const item: Item = made.one; item.price = -1; return made.all; }
+
+=== a member under a key
+want: Contract not proven for return value of f
+function low(item: Item): void { item.price = -1; }
+const make = (item: Good): Record<string, Good> => ({ a: item, b: item });
+export function f(): Record<string, Good> { const made = make({ price: 1 }); const one = made["b"]; if (one !== undefined) { low(one); } return made; }
+
+=== an awaited result
+want: Contract not proven for return value of f
+function low(item: Item): void { item.price = -1; }
+const make = async (item: Good): Promise<{ all: Record<string, Good>; one: Good }> => ({ all: { a: item }, one: item });
+export async function f(): Promise<Record<string, Good>> { const made = await make({ price: 1 }); low(made.one); return made.all; }
+
+=== a literal with the item
+want: Contract not proven for return value of f
+function low(item: Item): void { item.price = -1; }
+export function f(): Record<string, Good> { const item: Good = { price: 1 }; const all: Record<string, Good> = { a: item }; low(item); return all; }
+
+=== a weaker index signature
+want: Contract not proven for parameter all of f when it returns
+function put(all: { [key: string]: Item }): void { all["a"] = { price: -1 }; }
+export function f(all: Record<string, Good>): void { put(all); }
+
+=== fields of a class
+want: Contract not proven for return value of f
+function low(item: Item): void { item.price = -1; }
+class Shop { constructor(readonly all: Record<string, Good>, readonly one: Good) {} }
+export function f(): Record<string, Good> { const item: Good = { price: 1 }; const shop = new Shop({ a: item }, item); low(shop.one); return shop.all; }
+
+=== a method changes the field
+want: Contract not proven for return value of Shop.get
+function low(item: Item): void { item.price = -1; }
+class Shop { constructor(private readonly all: Record<string, Good>, private readonly one: Good) {} public spoil(): void { low(this.one); } public get(): Record<string, Good> { this.spoil(); return this.all; } }
+export const shop = new Shop({}, { price: 1 });
+
+=== only readers
+const make = (item: Good): { all: Record<string, Good>; one: Good } => ({ all: { a: item }, one: item });
+function look(item: Good): number { return item.price; }
+export function f(): Record<string, Good> { const made = make({ price: 1 }); look(made.one); return made.all; }
+
+=== a field beside a counter
+class Shop { private count: number = 0; private readonly all: Record<string, Good> = {}; public get(): Record<string, Good> { this.count += 1; return this.all; } }
+export const shop = new Shop();
+
+=== a type that names itself
+type Tree = { [key: string]: Tree };
+function count(tree: Tree): number { return Object.keys(tree).length; }
+export function f(tree: Tree): Tree { count(tree); return tree; }
+
+=== a result with more parts than the search reads
+want: made can be the object that low(one) changes
+interface Shop {
+  field0?: { size0: number }; field1?: { size1: number }; field2?: { size2: number }; field3?: { size3: number }; field4?: { size4: number };
+  field5?: { size5: number }; field6?: { size6: number }; field7?: { size7: number }; field8?: { size8: number }; field9?: { size9: number };
+  field10?: { size10: number }; field11?: { size11: number }; field12?: { size12: number }; field13?: { size13: number }; field14?: { size14: number };
+  field15?: { size15: number }; field16?: { size16: number }; field17?: { size17: number }; field18?: { size18: number }; field19?: { size19: number };
+  field20?: { size20: number }; field21?: { size21: number }; field22?: { size22: number }; field23?: { size23: number }; field24?: { size24: number };
+  field25?: { size25: number }; field26?: { size26: number }; field27?: { size27: number }; field28?: { size28: number }; field29?: { size29: number };
+  field30?: { size30: number }; field31?: { size31: number }; field32?: { size32: number }; field33?: { size33: number }; field34?: { size34: number };
+  field35?: { size35: number }; field36?: { size36: number }; field37?: { size37: number }; field38?: { size38: number }; field39?: { size39: number };
+  field40?: { size40: number }; field41?: { size41: number }; field42?: { size42: number }; field43?: { size43: number }; field44?: { size44: number };
+  field45?: { size45: number }; field46?: { size46: number }; field47?: { size47: number }; field48?: { size48: number }; field49?: { size49: number };
+  field50?: { size50: number }; field51?: { size51: number }; field52?: { size52: number }; field53?: { size53: number }; field54?: { size54: number };
+  field55?: { size55: number }; field56?: { size56: number }; field57?: { size57: number }; field58?: { size58: number }; field59?: { size59: number };
+  field60?: { size60: number }; field61?: { size61: number }; field62?: { size62: number }; field63?: { size63: number }; field64?: { size64: number };
+  field65?: { size65: number }; field66?: { size66: number }; field67?: { size67: number }; field68?: { size68: number }; field69?: { size69: number };
+  field70?: { size70: number }; field71?: { size71: number }; field72?: { size72: number }; field73?: { size73: number }; field74?: { size74: number };
+  field75?: { size75: number }; field76?: { size76: number }; field77?: { size77: number }; field78?: { size78: number }; field79?: { size79: number };
+  field80?: { size80: number }; field81?: { size81: number }; field82?: { size82: number }; field83?: { size83: number }; field84?: { size84: number };
+  field85?: { size85: number }; field86?: { size86: number }; field87?: { size87: number }; field88?: { size88: number }; field89?: { size89: number };
+  field90?: { size90: number }; field91?: { size91: number }; field92?: { size92: number }; field93?: { size93: number }; field94?: { size94: number };
+  field95?: { size95: number }; field96?: { size96: number }; field97?: { size97: number }; field98?: { size98: number }; field99?: { size99: number };
+  field100?: { size100: number }; field101?: { size101: number }; field102?: { size102: number }; field103?: { size103: number }; field104?: { size104: number };
+  field105?: { size105: number }; field106?: { size106: number }; field107?: { size107: number }; field108?: { size108: number }; field109?: { size109: number };
+  field110?: { size110: number }; field111?: { size111: number }; field112?: { size112: number }; field113?: { size113: number }; field114?: { size114: number };
+  field115?: { size115: number }; field116?: { size116: number }; field117?: { size117: number }; field118?: { size118: number }; field119?: { size119: number };
+  field120?: { size120: number }; field121?: { size121: number }; field122?: { size122: number }; field123?: { size123: number }; field124?: { size124: number };
+  field125?: { size125: number }; field126?: { size126: number }; field127?: { size127: number }; field128?: { size128: number }; field129?: { size129: number };
+  all: Record<string, Good>;
+}
+function low(item: Item): void { item.price = -1; }
+const make = (item: Good): { made: Shop; one: Good } => ({ made: { all: { a: item } }, one: item });
+export function f(): Shop { const { made, one } = make({ price: 1 }); low(one); return made; }

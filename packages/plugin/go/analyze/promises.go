@@ -286,7 +286,7 @@ func (prover *prover) settledDeclared(call, typed *shimast.Node, declared *shape
 
 	return prover.chain(call, func(call *shimast.Node) value {
 		return prover.callGiving(call, func(*shimast.Node, []value) (value, bool) {
-			if declared.kind == shapeAnything {
+			if prover.analyzer.showsNothing(declared) {
 				return prover.unanalysedSettled(call, typed), true
 			}
 
@@ -315,8 +315,7 @@ func (prover *prover) settledOptional(call, typed *shimast.Node, declared *shape
 // array or a contract with a condition, or an unanalysed value of the type
 // of node otherwise.
 func (prover *prover) declaredResult(declared *shape, label string, node *shimast.Node) (value, bool) {
-	if inner, _ := optionalInner(declared); inner.kind == shapeObject || inner.kind == shapeArray ||
-		inner.kind == shapeScalar && inner.contract.Predicate != nil {
+	if prover.analyzer.showsFacts(declared) {
 		return prover.assumeFresh(declared, label, node), true
 	}
 

@@ -610,7 +610,7 @@ func (analyzer *Analyzer) weakerIndexed(target, source *shape) bool {
 
 	return all(pairs, func(pair shapePair) bool { return canBeInOnePlace(pair.target, pair.source) }) &&
 		slices.ContainsFunc(pairs, func(pair shapePair) bool {
-			return !analyzer.preserves(pair.target, pair.source)
+			return !analyzer.preservesShown(pair.target, pair.source)
 		})
 }
 

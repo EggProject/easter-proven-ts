@@ -387,18 +387,22 @@ func joinedShape(kind shapeKind, name string, members []*shape) *shape {
 }
 
 // withIndex gives a shape the type of the values under its keys, in a copy: the
-// shape can belong to a declaration.
+// shape can belong to a declaration. The copy is filled again when that shape is
+// not complete: interface Tree { child?: Tree & Record<string, unknown> }.
 func (analyzer *Analyzer) withIndex(current, indexed *shape) *shape {
 	if indexed == nil {
 		return current
 	}
 
-	analyzer.waitsFor(current)
+	copied := anythingShape()
+	analyzer.fillShape(copied, func() {
+		analyzer.waitsFor(current)
 
-	copied := *current
-	copied.indexed = indexed
+		*copied = *current
+		copied.indexed = indexed
+	})
 
-	return &copied
+	return copied
 }
 
 // literalTypeShape resolves a string, number, boolean or null literal type.
@@ -710,14 +714,34 @@ func (analyzer *Analyzer) baseShapes(declaration *shimast.Node) []*shape {
 	var bases []*shape
 
 	for _, base := range extendedTypes(clauses.Nodes) {
-		if resolved := analyzer.heritageShape(base); resolved.kind == shapeObject {
-			analyzer.waitsFor(resolved)
+		resolved := analyzer.heritageShape(base)
+		analyzer.waitsFor(resolved)
 
-			bases = append(bases, resolved)
-		}
+		bases = append(bases, analyzer.objectParts(resolved)...)
 	}
 
 	return bases
+}
+
+// objectParts are the object shapes whose fields a type has: itself, or the
+// members of an intersection.
+func (analyzer *Analyzer) objectParts(current *shape) []*shape {
+	switch current.kind {
+	case shapeObject:
+		return []*shape{current}
+	case shapeIntersection:
+		var parts []*shape
+
+		for _, member := range current.members {
+			analyzer.waitsFor(member)
+
+			parts = append(parts, analyzer.objectParts(member)...)
+		}
+
+		return parts
+	default:
+		return nil
+	}
 }
 
 // extendedTypes returns the types of the extends clauses.
@@ -757,16 +781,7 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 		return anythingShape()
 	}
 
-	if known, found := analyzer.declaredShapes[declaration]; found {
-		return known
-	}
-
-	resolved := newShape(shapeObject, symbol.Name())
-	resolved.declaration = declaration
-	analyzer.declaredShapes[declaration] = resolved
-	analyzer.fillShape(resolved, func() { analyzer.addMembers(resolved, symbol.Declarations()) })
-
-	return resolved
+	return analyzer.declaredShape(base, symbol, declaration)
 }
 
 // heritageName returns the name in a type an interface or class extends.
