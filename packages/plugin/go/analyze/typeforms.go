@@ -227,24 +227,40 @@ func (search *hiddenFunctionSearch) isLeft(current *shimchecker.Type, outer []*s
 
 // isDeeplyNested reports whether a type has more types of its own declaration
 // around it, each made later than the one before: Pipe<Pipe<Pipe<...>>> never
-// ends. The checker of TypeScript has the same rule (isDeeplyNestedType).
+// ends. The checker of TypeScript has the same rule (isDeeplyNestedType). A
+// type that the source writes is not made by such a declaration, and one with
+// an alias is another type than one with another alias.
 func isDeeplyNested(current *shimchecker.Type, outer []*shimchecker.Type) bool {
-	if current.Symbol() == nil {
-		return false
-	}
-
 	var previous *shimchecker.Type
 
 	around := settings.EmptyLength
 
 	for _, container := range outer {
-		if container.Symbol() == current.Symbol() && (previous == nil || container.Id() > previous.Id()) {
+		if comesFromOneDeclaration(container, current) && (previous == nil || container.Id() > previous.Id()) {
 			previous = container
 			around++
 		}
 	}
 
 	return around >= settings.MaximumNestedTypes
+}
+
+// comesFromOneDeclaration reports whether one declaration can have made both
+// types while it was put into itself.
+func comesFromOneDeclaration(left, right *shimchecker.Type) bool {
+	const written = shimchecker.ObjectFlagsFromTypeNode
+
+	return left.Symbol() != nil && left.Symbol() == right.Symbol() && aliasOf(left) == aliasOf(right) &&
+		(left.ObjectFlags()|right.ObjectFlags())&written == noFlags
+}
+
+// aliasOf is the name the project gives a type, or nil.
+func aliasOf(current *shimchecker.Type) *shimast.Symbol {
+	if current.Alias() == nil {
+		return nil
+	}
+
+	return current.Alias().Symbol()
 }
 
 // isFunctionByParts reports whether a type is an intersection that can be called.

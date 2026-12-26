@@ -33,7 +33,8 @@ export function same(code: Code): Code { return code; }
 
 // TestLargeTypesHideNoFunction verifies that the search for hidden functions
 // looks at all of a type as large as a project can have: at a union of many
-// texts, and at each member of a type by itself.
+// texts, at each member of a type by itself, and at types that stand in
+// one another as the project writes them.
 func TestLargeTypesHideNoFunction(test *testing.T) {
 	test.Parallel()
 
@@ -48,9 +49,17 @@ func TestLargeTypesHideNoFunction(test *testing.T) {
 			"export function wide(value: Wide): Wide { return value; }\n",
 	}
 
+	const namedLevels = `
+interface Box<Value> { readonly held: Value; (): Value }
+type First = Box<Second>; type Second = Box<Third>; type Third = Box<Fourth>; type Fourth = Box<Fifth>;
+type Fifth = Box<string>;
+export function box(value: First): First { return value; }
+`
+
 	for name, types := range map[string]string{
-		"a union of many texts":   manyLiterals,
-		"a type with two members": members.text(functionTypes),
+		"five types of one interface": namedLevels,
+		"a union of many texts":       manyLiterals,
+		"a type with two members":     members.text(functionTypes),
 	} {
 		messages := analyzeSource(test, convertedPlain+types)
 		if len(messages) != settings.EmptyLength {

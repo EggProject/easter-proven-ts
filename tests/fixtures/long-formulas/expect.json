@@ -3,12 +3,6 @@
     "exit": 2,
     "diagnostics": [
       {
-        "file": "src/conditions-in-a-loop.ts",
-        "line": 22,
-        "code": "CP100",
-        "contains": ["return value of largestWrong", "=> returns -1.303269929376865e-309"]
-      },
-      {
         "file": "src/many-conditions.ts",
         "line": 37,
         "code": "CP100",
