@@ -1,12 +1,12 @@
-// Tests how the build of the solver platform packages (scripts/build-solver-packages.mjs) ends when the download fails: only a missing network has a status of its own, with which "npm test" leaves out what needs z3. The program runs as a copy in a folder of its own, where an answer of the test takes the place of the download.
+// Tests that the build of the solver platform packages (scripts/build-solver-packages.mjs) fails when a download gives no answer, or another file than the pinned one: a build that ends well without z3 would leave out the tests that need it. The program runs as a copy in a folder of its own, where an answer of the test takes the place of the download.
 import {
   BINARIES_PATH,
-  NO_NETWORK,
   PROJECT_NAME,
   REPOSITORY_ROOT,
   SCRIPTS_PATH,
+  SUCCESS,
 } from "#scripts/settings.mjs";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -56,23 +56,23 @@ const withCopy = async (action) => {
   }
 };
 
-await test("a build without a network ends with a status of its own, and one with a wrong file does not", async () => {
-  await withCopy(async (directory) => {
-    const offline = await buildWith(directory, '{ throw new TypeError("fetch failed"); }');
-    assert.equal(offline.status, NO_NETWORK, offline.output);
-    const wrong = await buildWith(directory, 'new Response("other")');
-    assert.match(wrong.output, /sha256 mismatch/u);
-    assert.notEqual(wrong.status, NO_NETWORK);
-  });
-});
+const answers = [
+  {
+    answer: '{ throw new TypeError("fetch failed"); }',
+    message: /fetch failed/u,
+    name: "no answer",
+  },
+  { answer: 'new Response("", { status: 503 })', message: /HTTP 503/u, name: "an error" },
+  { answer: 'new Response("other")', message: /sha256 mismatch/u, name: "another file" },
+];
 
-await test("a wrong address is no missing network", async () => {
-  await withCopy(async (directory) => {
-    const pins = path.join(directory, path.relative(REPOSITORY_ROOT, BINARIES_PATH));
-    const text = await readFile(pins, "utf8");
-    await writeFile(pins, text.replaceAll('"https://', '"'));
-    const { output, status } = await buildWith(directory, 'new Response("other")');
-    assert.match(output, /Invalid URL/u);
-    assert.notEqual(status, NO_NETWORK);
+for (const { answer, message, name } of answers) {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- node:test runs them one after the other
+  await test(`the build fails with ${name}`, async () => {
+    await withCopy(async (directory) => {
+      const { output, status } = await buildWith(directory, answer);
+      assert.notEqual(status, SUCCESS);
+      assert.match(output, message);
+    });
   });
-});
+}

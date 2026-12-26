@@ -146,7 +146,7 @@ const runSteps = async (steps, name, directory) => {
 };
 
 /**
- * Installs the dependencies of the directories of an example: always in continuous integration and in every traced run, whose result can be stored, otherwise only where they are not those of the lock file.
+ * Installs the dependencies of the directories of an example: always where CI is set, as it is in the CI and in a traced run on a computer that has every program, otherwise only where they are not those of the lock file.
  * @param {readonly string[]} directories - The directories still to install.
  * @param {string} name - The example.
  * @returns {Promise<void>} When every directory is installed.

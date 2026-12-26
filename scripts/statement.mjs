@@ -33,7 +33,7 @@ import { runCapturedBytes } from "./child-process.mjs";
 
 /**
  * The file turbo.json, as far as it is read here.
- * @typedef {{ readonly globalDependencies: readonly string[], readonly tasks: Readonly<Record<string, { readonly inputs?: readonly string[] }>> }} Configuration
+ * @typedef {{ readonly globalDependencies: readonly string[], readonly globalPassThroughEnv?: readonly string[], readonly tasks: Readonly<Record<string, { readonly env?: readonly string[], readonly inputs?: readonly string[] }>> }} Configuration
  */
 
 // The name of the package in the root of the repository, for Turborepo.
@@ -136,6 +136,13 @@ const statementOf = (name, { globalCacheInputs, tasks }, { globalDependencies, t
 };
 
 /**
+ * Reads turbo.json.
+ * @returns {Promise<Configuration>} Its content.
+ */
+const readConfiguration = async () =>
+  /** @type {Configuration} */ (JSON.parse(await readFile(TURBOREPO_CONFIGURATION_PATH, "utf8")));
+
+/**
  * Asks Turborepo which files it counts for a task.
  * @param {string} packageName - The package of the task.
  * @param {string} task - The task.
@@ -149,7 +156,7 @@ const askTurborepo = async (packageName, task, environment) => {
       directory: REPOSITORY_ROOT,
       environment: { ...NO_TELEMETRY, ...environment },
     }),
-    readFile(TURBOREPO_CONFIGURATION_PATH, "utf8"),
+    readConfiguration(),
   ]);
   if (status !== SUCCESS) {
     throw new Error(`turbo run ${task} --filter=${packageName} --dry=json: ${errors}`);
@@ -157,8 +164,16 @@ const askTurborepo = async (packageName, task, environment) => {
   return statementOf(
     `${packageName}#${task}`,
     /** @type {Plan} */ (JSON.parse(Buffer.from(output, "latin1").toString("utf8"))),
-    /** @type {Configuration} */ (JSON.parse(configuration)),
+    configuration,
   );
 };
 
-export { LITERAL_START, ROOT_PACKAGE, askTurborepo, isStated, patternsOf, statementOf };
+export {
+  LITERAL_START,
+  ROOT_PACKAGE,
+  askTurborepo,
+  isStated,
+  patternsOf,
+  readConfiguration,
+  statementOf,
+};

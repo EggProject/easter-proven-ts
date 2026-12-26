@@ -171,11 +171,7 @@ await test("setup.sh stops on a system without a pinned mise", async () => {
 const logged = (name, status) => `#!/bin/sh\necho "${name} $*" >>"$FAKE_LOG"\nexit ${status}\n`;
 
 // The locks that killed runs have left. The fake stops at each, as Git does at its own and ttsc at that of the build.
-const LOCKS = [
-  "node_modules/.cache/ttsc/plugins/key.lock.v3/owner",
-  ".git/config.lock",
-  ".git/index.lock",
-];
+const LOCKS = [".cache/ttsc/plugins/key.lock.v3/owner", ".git/config.lock", ".git/index.lock"];
 const FAKE_GIT = `#!/bin/sh
 echo "git $*" >>"$FAKE_LOG"
 for lock in ${LOCKS.join(" ")}; do if [ -e "$lock" ]; then exit ${GIT_FAILED}; fi; done

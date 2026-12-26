@@ -31,7 +31,17 @@ Turborepo makes a hash of the content of every file that a task states, of its c
 - **The npm packages of the root.** Turborepo counts them in the hash of every task, but with `--affected` it selects only the tasks of the root for a new version ([how it detects that](https://github.com/vercel/turborepo/blob/main/crates/turborepo-task-filter/src/task_change_detector.rs)). [scripts/comparison.mjs](../scripts/comparison.mjs) therefore leaves nothing out when an entry of a downloaded package in `package-lock.json` differs.
 - **What runs the tasks:** the files in `globalDependencies` of `turbo.json`, among them the workflow `ci.yml` and what prepares its jobs.
 - **The settings of the root:** Turborepo itself looks at the packages, the commands and the workspaces in `package.json`. For a change of another field, for example `imports`, `npm test` leaves nothing out either.
-- **The computer:** `npm test` writes the system, its version, the processor, the version of Node.js, whether strace works and which programs are missing, without which a test skips itself, into `turbo-cache-key.json`, which Git ignores. A result from macOS therefore never stands for one from Linux, and one without a trace never for one with it. Two tests of a file that cannot be read skip themselves for root, who reads everything, so their two tasks also state `RUNS_AS_ROOT`, which `npm test` sets, and the test of the skill `clean` states `HAS_ZSH`, because it asks that shell for its commands where it is there.
+- **The computer:** `npm test` writes the system, its version, the processor, the version of Node.js, whether strace works and which programs are missing, without which a test skips itself, into `turbo-cache-key.json`, which Git ignores. A result from macOS therefore never stands for one from Linux, and one without a trace never for one with it. Two tests of a file that cannot be read skip themselves for root, who reads everything, so their two tasks also state `RUNS_AS_ROOT`, which `npm test` sets, and the test of the skill `clean` states `HAS_ZSH`, because it asks that shell for its commands where it is there. The file also has the patterns of `.git/info/exclude`, which take files away from the linters in one checkout only.
+
+A stored result stands for every computer, so nothing else of the computer where it was made may change it. For a traced task [scripts/run-task.mjs](../scripts/run-task.mjs) and [scripts/surroundings.mjs](../scripts/surroundings.mjs) take care of that, in the way of the build systems that share results ([Bazel on the environment of a test](https://bazel.build/reference/test-encyclopedia#initial-conditions), [Nix](https://nix.dev/manual/nix/2.36/store/building)):
+
+| Of the computer                                                                           | What happens to it                                                                                                                                           |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| variables of the environment, for example `NODE_OPTIONS`, `GOFLAGS` or `TZ`               | the command gets only those in `KEPT_VARIABLES` and `TASK_ENVIRONMENT` of [scripts/settings.mjs](../scripts/settings.mjs), and those that `turbo.json` names |
+| the settings of the user of npm, Git, Go and other programs                               | the home folder of the command is `.cache/home` in the repository, where only the caches of these programs are                                               |
+| an `.npmrc` in the root, which npm reads before the task starts                           | it stands in `globalDependencies`                                                                                                                            |
+| a file that Git ignores, or one in a folder above the repository, such as `.editorconfig` | the task that reads it fails, so nothing is stored                                                                                                           |
+| the versions of the programs of the system, such as Git, its load, the time, the network  | they do not count: two computers would never share a result. A run of the CI with the input `fresh` looks at every check again on the computers of GitHub    |
 
 A change of a Go test also runs what uses the plugin: ttsc names a built plugin after every file in its folder, the tests too, and would build a stored one again when one of them differs. It names it after the C compiler as well, which can differ between two computers, so the tasks run without one (`NO_C_COMPILER` in [scripts/settings.mjs](../scripts/settings.mjs)).
 
@@ -56,7 +66,7 @@ The results are also stored on a server of the owner, a [DuckTors cache server](
 - **The CI never writes.** What a pull request could store, every later run would trust. Its token can only read, and `TURBO_CACHE=local:rw,remote:r` in [ci.yml](../.github/workflows/ci.yml) keeps Turborepo from trying.
 - **Every result is signed** (`signature` in `turbo.json`), and Turborepo ignores one whose signature is wrong ([Turborepo on signatures](https://turborepo.dev/docs/core-concepts/remote-caching#artifact-integrity-and-authenticity-verification)).
 - **Only the step that runs the tasks gets the variables,** and [scripts/run-task.mjs](../scripts/run-task.mjs) leaves them out of the environment of every command. That keeps them out of the output and out of what a program reads by accident. It is no protection against a hostile one: it runs as the same user as Turborepo and could read them there. So a dependency that runs in a task is trusted like the code of the repository, and a pull request from a fork gets no variables at all.
-- **Without the server everything still works.** Turborepo then runs what it does not find. A wrong token shows itself only in that: every task says `cache miss`.
+- **Without the server everything still works.** `npm test` asks it for a sign of life first ([scripts/cache-server.mjs](../scripts/cache-server.mjs)). Without an answer in time (`CACHE_SERVER_TIMEOUT`) it prints a notice and runs everything without the server, because Turborepo would wait the time limit of `turbo.json` again for each task: with a limit of 5 seconds, a run of 12 empty tasks took 28 seconds. When the server stops in the middle of a run, Turborepo does wait, up to the time limit of the job; start the run again then. With a server that answers, Turborepo runs what it does not find. A wrong token shows itself only in that: every task says `cache miss`.
 
 | Message of Turborepo or the server | Meaning                                                                 |
 | ---------------------------------- | ----------------------------------------------------------------------- |
@@ -80,7 +90,7 @@ npm test -- format       # these run only by their name: build, format, lint-go,
 - **Compared with another commit:** set `TURBO_SCM_BASE` to it.
 - **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test` once before it, because it writes `turbo-cache-key.json`.
 - **One run at a time in a checkout.** Two would build the plugin into the same folder.
-- **Without a network** a z3 package that is not in place cannot be downloaded. `npm test` then prints a notice with the chosen tasks that need it, leaves them out as whole tasks, the Go tests of `analyze`, `smt` and `solvers` among them, and runs the others. In the CI it fails. Every other failure of its build fails the run everywhere.
+- **Without a network** a z3 package that is not in place cannot be downloaded, and the tasks that need it fail with its build, on every computer. The others still run.
 - **After a change of `package-lock.json`** run `npm ci`. With other installed packages `npm test` and every task stop, because a run would store what the old packages gave as the result of the new ones.
 
 ## An example
@@ -129,6 +139,7 @@ The message names the task and the file or the folder:
 ```text
 ✖ //#check:examples:react-vite reads examples/shared.json, but turbo.json does not state it
 ✖ //#check:examples:react-vite does not read examples/old.json, but turbo.json states it
+✖ //#check:examples:react-vite reads ../.editorconfig, which no commit has: move or delete it
 ✖ a file that //#check:examples:react-vite states changed in the run
 ```
 

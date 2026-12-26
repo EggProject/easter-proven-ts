@@ -32,11 +32,11 @@ const SUCCEEDING = {
   missing: [],
   opened: "one.txt",
 };
-// Runs the command and gives FAKE_TRACE as what strace wrote about it.
+// Runs the command and gives the file trace.txt as what strace wrote about it.
 const FAKE_STRACE = `#!/bin/sh
 while [ $# -gt 0 ]; do
   case "$1" in
-    --output=*) cp "$FAKE_TRACE" "\${1#--output=}.1" ;;
+    --output=*) cp "$(dirname "$0")/../trace.txt" "\${1#--output=}.1" ;;
     --*) ;;
     *) break ;;
   esac
@@ -45,13 +45,17 @@ done
 "$@"
 `;
 // Prints the environment that the task gets, and ends with its argument as the status.
-const COMMAND = `console.log(JSON.stringify({ ci: process.env.CI, turborepo: Object.keys(process.env).filter((name) => name.startsWith("TURBO_")) }));
+const COMMAND = `const { CI: ci, HAS_ONE: stated, HOME: home, NODE_OPTIONS: options, TZ: zone } = process.env;
+const turborepo = Object.keys(process.env).filter((name) => name.startsWith("TURBO_"));
+console.log(JSON.stringify({ ci, home, options, stated, turborepo, zone }));
 process.exitCode = Number(process.argv[${String(ARGUMENTS_START)}]);
 `;
 
 const RUNNER = "scripts/run-task.mjs";
 // What Turborepo and npm hand on to a task.
 const VARIABLES = {
+  HAS_ONE: "true",
+  NODE_OPTIONS: "--no-warnings",
   TURBO_HASH: HASH,
   TURBO_TOKEN: "secret",
   npm_lifecycle_event: TASK,
@@ -62,7 +66,7 @@ const VARIABLES = {
  * Writes the programs that stand in for Turborepo and strace, and what they answer.
  * @param {string} directory - The repository.
  * @param {Required<Situation>} situation - How the task runs.
- * @returns {Promise<Record<string, string>>} The environment that finds them.
+ * @returns {Promise<{ readonly PATH: string }>} The environment that finds them.
  */
 const writeFakes = async (directory, { hashAfterwards, inputs, opened }) => {
   const [programs, trace, plan] = ["programs", "trace.txt", "plan.json"].map((name) =>
@@ -81,7 +85,7 @@ const writeFakes = async (directory, { hashAfterwards, inputs, opened }) => {
   await writeExecutable(turborepo, `#!/bin/sh\ncat "${plan}"\n`);
   await writeFile(plan, JSON.stringify({ globalCacheInputs: { files: {} }, tasks: [planned] }));
   await writeFile(trace, `openat(AT_FDCWD<${directory}>, "${target}", O_RDONLY) = 3<${target}>\n`);
-  return { FAKE_TRACE: trace, PATH: pathWith(programs) };
+  return { PATH: pathWith(programs) };
 };
 
 /**
@@ -97,13 +101,17 @@ const writeRepository = async (directory, { inputs, installed, isTraced, missing
     recursive: true,
   });
   const files = {
-    ".gitignore": "node_modules/\n",
+    ".gitignore": "node_modules/\n*.log\n",
     "command.mjs": COMMAND,
+    "ignored.log": "",
     "node_modules/.package-lock.json": JSON.stringify({ packages: installed }),
     "one.txt": "",
     "package-lock.json": JSON.stringify({ packages: { "": {} } }),
     "turbo-cache-key.json": JSON.stringify({ missing, traced: isTraced }),
-    "turbo.json": JSON.stringify({ globalDependencies: [], tasks: { [`//#${TASK}`]: { inputs } } }),
+    "turbo.json": JSON.stringify({
+      globalDependencies: [],
+      tasks: { [`//#${TASK}`]: { env: ["HAS_ONE"], inputs } },
+    }),
     "two.txt": "",
   };
   await Promise.all(
@@ -133,22 +141,44 @@ const runTask = async (given) => {
   });
 };
 
-await test("a task that reads what it states succeeds, as in continuous integration and without the variables of Turborepo", async () => {
+/**
+ * What the command printed about its environment.
+ * @param {string} output - The output.
+ * @returns {{ readonly ci?: string, readonly home?: string, readonly options?: string, readonly stated?: string, readonly turborepo: readonly string[], readonly zone?: string }} The variables.
+ */
+const environmentIn = (output) => {
+  const variables =
+    /** @type {{ ci?: string, home?: string, options?: string, stated?: string, turborepo: string[], zone?: string }} */ (
+      JSON.parse(output)
+    );
+  return variables;
+};
+
+await test("a task that reads what it states succeeds, as in continuous integration and with no other variables than the stated ones", async () => {
   const { output, status } = await runTask({});
   assert.equal(status, SUCCESS, output);
-  assert.deepEqual(JSON.parse(output), { ci: "true", turborepo: [] });
+  const { home = "", ...others } = environmentIn(output);
+  assert.deepEqual(others, { ci: "true", stated: "true", turborepo: [], zone: "UTC" });
+  // The settings of the user are in another one.
+  assert.ok(home.endsWith(path.join(".cache", "home")));
 });
 
 await test("a test may skip itself where a program is missing, and then does not read its files", async () => {
   const { output, status } = await runTask({ inputs: ["one.txt", "two.txt"], missing: ["jq"] });
   assert.equal(status, SUCCESS, output);
-  assert.deepEqual(JSON.parse(output), { turborepo: [] });
+  assert.ok(!("ci" in environmentIn(output)));
 });
 
 await test("a task that reads a file it does not state fails, so its result is not stored", async () => {
   const { output, status } = await runTask({ inputs: [], opened: "two.txt" });
   assert.notEqual(status, SUCCESS);
   assert.match(output, /^✖ \/\/#check:one reads two\.txt, but turbo\.json does not state it$/mu);
+});
+
+await test("a task that reads a file which Git ignores fails, because no other computer has it", async () => {
+  const { output, status } = await runTask({ opened: "ignored.log" });
+  assert.notEqual(status, SUCCESS);
+  assert.match(output, /^✖ \/\/#check:one reads ignored\.log, which no commit has/mu);
 });
 
 await test("a task that states a file it does not read fails", async () => {
@@ -198,7 +228,7 @@ await test("an interrupted task fails and leaves no trace in the temporary folde
 await test("without strace a task runs untraced", async () => {
   const { output, status } = await runTask({ isTraced: false, opened: "two.txt" });
   assert.equal(status, SUCCESS, output);
-  assert.deepEqual(JSON.parse(output), { turborepo: [] });
+  assert.deepEqual(environmentIn(output).turborepo, []);
 });
 
 await test("a program that cannot start, or that a signal ends, has not succeeded", async () => {

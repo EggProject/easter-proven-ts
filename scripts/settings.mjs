@@ -123,8 +123,22 @@ const TTSC_PACKAGE_PATH = path.join(NODE_MODULES_PATH, "ttsc");
 const TTSC_PATH = path.join(TTSC_PACKAGE_PATH, "lib", "launcher", "ttsc.js");
 const TURBOREPO_PATH = path.join(NODE_MODULES_PATH, ".bin", "turbo");
 const OXLINT_PATH = path.join(NODE_MODULES_PATH, ".bin", "oxlint");
-// Where ttsc keeps the built plugin. The examples and the tests share it, so that it is built once.
-const PLUGIN_CACHE_PATH = path.join(NODE_MODULES_PATH, ".cache", "ttsc");
+// Where ttsc keeps the built plugin. The examples and the tests share it, so that it is built once, and it stands outside of node_modules, which every new installation deletes.
+const PLUGIN_CACHE_PATH = path.join(REPOSITORY_ROOT, ".cache", "ttsc");
+
+// What every task finds in its environment, whoever starts it. The home folder is one of this repository, where the caches of npm, Go and golangci-lint stay and nobody has settings. The time zone and the language are those that Bazel gives its tests.
+const TASK_ENVIRONMENT = {
+  ...NO_C_COMPILER,
+  GIT_CONFIG_NOSYSTEM: "1",
+  HOME: path.join(REPOSITORY_ROOT, ".cache", "home"),
+  LC_CTYPE: "C.UTF-8",
+  TTSC_CACHE_DIR: PLUGIN_CACHE_PATH,
+  TZ: "UTC",
+};
+// What a traced task gets from the environment of its computer besides the variables that turbo.json names: where the programs and the temporary files are, and who signs for the server that the network goes through.
+const KEPT_VARIABLES = ["NODE_EXTRA_CA_CERTS", "PATH", "TMPDIR"];
+// How many seconds "npm test" waits for the first answer of the cache server.
+const CACHE_SERVER_TIMEOUT = 20;
 
 // How many issues one description can name, because GitHub is asked about all of them at once, and anyone can write a description.
 const MOST_ISSUES = 20;
@@ -133,8 +147,6 @@ const MOST_ISSUES = 20;
 const SUCCESS = 0;
 // The status with which the command given to a script fails in a test.
 const COMMAND_FAILED = 3;
-// The status with which the build of the z3 packages ends without a network, that of a passing failure in sysexits.h.
-const NO_NETWORK = 75;
 // The position of the first argument in process.argv, after Node.js and the script.
 const ARGUMENTS_START = 2;
 const EMPTY_LENGTH = 0;
@@ -152,11 +164,12 @@ export {
   BINARIES_PATH,
   BUNDLED_MODULE_VERSION,
   CACHE_KEY_PATH,
+  CACHE_SERVER_TIMEOUT,
+  KEPT_VARIABLES,
   NO_C_COMPILER,
   NO_TELEMETRY,
   SKIPPED_WITHOUT,
   COMMAND_FAILED,
-  NO_NETWORK,
   CONTAINER_CHECKOUT_PATH,
   CONTAINER_COMMAND,
   CONTAINER_DIGEST_LENGTH,
@@ -198,6 +211,7 @@ export {
   PACKAGES_PATH,
   PLUGIN_CACHE_PATH,
   PLUGIN_GO_PATH,
+  TASK_ENVIRONMENT,
   PROJECT_NAME,
   REGISTRY_ADDRESS,
   REGISTRY_TIMEOUT,

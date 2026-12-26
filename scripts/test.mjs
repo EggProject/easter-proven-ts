@@ -10,11 +10,11 @@ import {
   TURBOREPO_PATH,
 } from "./settings.mjs";
 import { glob, readFile } from "node:fs/promises";
-import { runCapturedBytes, runInherited } from "./child-process.mjs";
 import { comparisonOf } from "./comparison.mjs";
 import os from "node:os";
 import { parseArgs as parseArguments } from "node:util";
-import { tasksWithoutSolver } from "./missing-solver.mjs";
+import { runInherited } from "./child-process.mjs";
+import { variablesOfCache } from "./cache-server.mjs";
 import { writeCacheKey } from "./cache-key.mjs";
 import { writeGoWork } from "./go-environment.mjs";
 
@@ -26,16 +26,16 @@ const ALONE = new Set(["lint-go", "lint-typescript", "renaming", "solver"]);
 const ONE_AT_A_TIME = 1;
 const ROOT_USER = 0;
 const zsh = await Array.fromAsync(glob("/bin/zsh"));
+const cacheVariables = await variablesOfCache(process.env);
 
 /**
  * The tasks of turbo.json.
- * @returns {Promise<Readonly<Record<string, { readonly dependsOn?: readonly string[] }>>>} The tasks by the name that Turborepo takes.
+ * @returns {Promise<Readonly<Record<string, object>>>} The tasks by the name that Turborepo takes.
  */
 const readTasks = async () => {
-  const { tasks } =
-    /** @type {{ tasks: Readonly<Record<string, { readonly dependsOn?: readonly string[] }>> }} */ (
-      JSON.parse(await readFile(TURBOREPO_CONFIGURATION_PATH, "utf8"))
-    );
+  const { tasks } = /** @type {{ tasks: Readonly<Record<string, object>> }} */ (
+    JSON.parse(await readFile(TURBOREPO_CONFIGURATION_PATH, "utf8"))
+  );
   return tasks;
 };
 
@@ -50,6 +50,7 @@ const optionsOfTurborepo = (base) => {
     environment: {
       ...NO_TELEMETRY,
       ...process.env,
+      ...cacheVariables,
       // The test of the skill clean asks this program for its builtins, where it is there.
       HAS_ZSH: String(zsh.length !== EMPTY_LENGTH),
       // Two tasks of turbo.json name it: root reads every file, so a test of an unreadable one skips itself.
@@ -77,27 +78,6 @@ const runTasks = async (tasks, limit, { base, options }) => {
     ["run", ...tasks, ...options, ...run],
     optionsOfTurborepo(base),
   );
-};
-
-/**
- * The tasks that a run would start, those that others need among them.
- * @param {readonly string[]} tasks - The names of the tasks.
- * @param {{ readonly base: string, readonly options: readonly string[] }} comparison - As for a run.
- * @returns {Promise<string[]>} Their names, each with its package.
- * @throws {Error} When Turborepo fails.
- */
-const plannedTasks = async (tasks, { base, options }) => {
-  const words = ["run", ...tasks, ...options, "--dry=json"];
-  const { errors, output, status } = await runCapturedBytes(
-    TURBOREPO_PATH,
-    words,
-    optionsOfTurborepo(base),
-  );
-  if (status !== SUCCESS) {
-    throw new Error(`turbo ${words.join(" ")}: ${errors}`);
-  }
-  const plan = /** @type {{ tasks: { taskId: string }[] }} */ (JSON.parse(output));
-  return plan.tasks.map(({ taskId }) => taskId);
 };
 
 /**
@@ -144,14 +124,6 @@ await writeGoWork();
  */
 const chosenTasks = (isAlone) =>
   (tasks.get(isAlone) ?? []).flatMap((kind) => kinds.get(kind) ?? []);
-const withoutComparison = { ...comparison, options: [] };
-const leftOut = await tasksWithoutSolver(everyTask, [...chosenTasks(false), ...chosenTasks(true)], {
-  plan: async (names) => plannedTasks(names, comparison),
-  run: async (names) => runTasks(names, ONE_AT_A_TIME, withoutComparison),
-});
-const [several, single] = [false, true].map((isAlone) =>
-  chosenTasks(isAlone).filter((name) => !leftOut.includes(name)),
-);
-const together = await runTasks(several, os.availableParallelism(), comparison);
-const alone = await runTasks(single, ONE_AT_A_TIME, comparison);
+const together = await runTasks(chosenTasks(false), os.availableParallelism(), comparison);
+const alone = await runTasks(chosenTasks(true), ONE_AT_A_TIME, comparison);
 process.exitCode = together === SUCCESS ? alone : together;

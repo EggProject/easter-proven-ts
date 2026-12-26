@@ -48,7 +48,7 @@ jobs:
         run: node scripts/home-folder-check.mjs range "$BASE" "$HEAD"
       # Called by itself, not by "npm test": a defect in what runs the checks could leave out its own test too, and then every job would be green without a test.
       - name: Test what selects, runs and traces the checks, and the workflows
-        run: node --test tests/affected.test.mjs tests/run-task.test.mjs tests/runner.test.mjs tests/tasks.test.mjs tests/trace.test.mjs tests/workflows.test.mjs
+        run: node --test tests/affected.test.mjs tests/cache-server.test.mjs tests/run-task.test.mjs tests/runner.test.mjs tests/surroundings.test.mjs tests/tasks.test.mjs tests/trace.test.mjs tests/workflows.test.mjs
       - name: Check the formatting with the pinned Oxfmt 0.84.0
         run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} format
         # The cache on our server, which a run only reads: what a pull request could store there, every later run would trust. Only this step gets the variables. A pull request from a fork gets no secret, and then Turborepo uses no server.

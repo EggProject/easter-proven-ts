@@ -85,6 +85,21 @@ const missingPrograms = async () => {
 };
 
 /**
+ * What this checkout ignores besides .gitignore: the linters and the check of the format leave these files out too.
+ * @returns {Promise<string[]>} The patterns.
+ */
+const ignoredHere = async () => {
+  const words = ["rev-parse", "--git-path", "info/exclude"];
+  const { output } = await runCaptured("git", words, { directory: REPOSITORY_ROOT });
+  try {
+    const text = await readFile(path.resolve(REPOSITORY_ROOT, output.trim()), "utf8");
+    return text.split("\n").filter((line) => line !== "" && !line.startsWith("#"));
+  } catch {
+    return [];
+  }
+};
+
+/**
  * Writes the file.
  * @returns {Promise<void>} When it is written.
  * @throws {Error} When the npm packages are not those of the lock file, because their result would be stored under it, and when continuous integration cannot trace: its results have to be traced.
@@ -100,6 +115,7 @@ const writeCacheKey = async () => {
   }
   const key = {
     architecture: process.arch,
+    ignored: await ignoredHere(),
     missing: await missingPrograms(),
     node: process.version,
     package: await currentSettings(),

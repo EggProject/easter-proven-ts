@@ -10,6 +10,7 @@ import { LITERAL_START, askTurborepo, isStated } from "./statement.mjs";
 import { READ_WITHOUT_EFFECT, STATED_WITHOUT_USE } from "./trace-exceptions.mjs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { readTrace, runUnderStrace } from "./system-calls.mjs";
+import { foreignFiles } from "./surroundings.mjs";
 import os from "node:os";
 import path from "node:path";
 import { repositoryFiles } from "./repository-files.mjs";
@@ -34,7 +35,7 @@ const FAILURE = 1;
 const PACKAGE_FOLDER = /^node_modules\/(?:@[^/]+\/)?[^/]+/u;
 // A path of the repository that no change can touch: what npm, Git, Turborepo, Next.js and our own builds put there.
 const NOT_IN_A_CHANGE = new RegExp(
-  String.raw`^(?:\.cache|${RegExp.escape(TOOLS_DIRECTORY)}|packages/z3-[^/]+/bin|turbo-cache-key\.json)(?:/|$)|(?:^|/)(?:\.git|\.next|\.turbo|dist|go\.work(?:\.\w+)?|next-env\.d\.ts|node_modules)(?:/|$)`,
+  String.raw`^(?:\.cache|${RegExp.escape(TOOLS_DIRECTORY)}|packages/(?:plugin|types)/LICENSE|packages/z3-[^/]+/bin|turbo-cache-key\.json)(?:/|$)|(?:^|/)(?:\.git|\.next|\.turbo|dist|go\.work(?:\.\w+)?|next-env\.d\.ts|node_modules)(?:/|$)`,
   "u",
 );
 // A file that nobody has. A task that lists a folder and reads some of its files would also read a new one that is named like those.
@@ -214,7 +215,15 @@ const judge = async (run, accesses, { ask, hash, isComplete }) => {
     return run;
   }
   const [statement, files, links] = await Promise.all([ask(), repositoryFiles(), ownLinks()]);
+  const known = new Set(files);
+  const foreign = await foreignFiles(
+    accesses.found,
+    (file) => known.has(file) || NOT_IN_A_CHANGE.test(file),
+  );
   const differences = [
+    ...foreign.map(
+      (file) => `✖ ${statement.name} reads ${file}, which no commit has: move or delete it`,
+    ),
     // Turborepo computed the hash before the run. The result belongs to other files when somebody has changed one since then.
     ...(statement.hash === hash
       ? []

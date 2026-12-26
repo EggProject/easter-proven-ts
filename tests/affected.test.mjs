@@ -74,8 +74,27 @@ const readByEverything = [
   "turbo.json",
 ];
 
-await create();
-const everything = await planned([]);
+/**
+ * Deletes the copy.
+ * @returns {Promise<void>} When it is gone.
+ */
+const deleteCopy = async () => rm(directory, { force: true, recursive: true });
+
+/**
+ * Makes the copy. node:test runs no hook when this fails, so it cleans up itself.
+ * @returns {Promise<string[]>} Every task.
+ */
+const prepare = async () => {
+  try {
+    await create();
+    return await planned([]);
+  } catch (error) {
+    await deleteCopy();
+    throw error;
+  }
+};
+
+const everything = await prepare();
 const byKind = Map.groupBy(everything, (name) => name.replace(/(?<=^\w+[: ]).*/u, ""));
 
 /**
@@ -158,4 +177,4 @@ await test("a tag with the name of the branch of main does not take its place", 
   await assertSelected(["examples:node-cli", LINT]);
 });
 
-await rm(directory, { force: true, recursive: true });
+await deleteCopy();

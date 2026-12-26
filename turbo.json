@@ -8,21 +8,24 @@
   },
   "globalDependencies": [
     "**/.gitattributes",
+    "!.cache/**",
+    ".npmrc",
     ".github/actions/**",
     ".github/workflows/ci.yml",
     "turbo-cache-key.json",
     "scripts/cache-key.mjs",
+    "scripts/cache-server.mjs",
     "scripts/child-process.mjs",
     "scripts/comparison.mjs",
     "scripts/current-packages.mjs",
     "scripts/go-environment.mjs",
     "scripts/golangci-lint.mjs",
-    "scripts/missing-solver.mjs",
     "scripts/repository-files.mjs",
     "scripts/run-task.mjs",
     "scripts/settings.mjs",
     "scripts/setup.sh",
     "scripts/statement.mjs",
+    "scripts/surroundings.mjs",
     "scripts/system-calls.mjs",
     "scripts/test.mjs",
     "scripts/trace.mjs",
@@ -50,7 +53,6 @@
     "NODE_USE_ENV_PROXY",
     "NO_PROXY",
     "NPM_CONFIG_REGISTRY",
-    "NPM_CONFIG_USERCONFIG",
     "SSL_CERT_FILE",
     "https_proxy",
     "no_proxy",
@@ -94,7 +96,7 @@
         "$TURBO_ROOT$/scripts/build-plugin.mjs",
         "$TURBO_ROOT$/tests/fixtures/steel-thread-fixed/{package.json,pnpm-workspace.yaml,tsconfig.json}"
       ],
-      "outputs": ["$TURBO_ROOT$/node_modules/.cache/ttsc/plugins/**"],
+      "outputs": ["$TURBO_ROOT$/.cache/ttsc/plugins/**"],
       "outputLogs": "new-only"
     },
     "@easter-proven-ts/plugin#build:z3": {
@@ -387,10 +389,12 @@
       "inputs": [
         "scripts/**",
         "!scripts/release/node_modules/**",
+        "tests/cache-server.test.mjs",
         "tests/current-packages.test.mjs",
         "tests/run-task.test.mjs",
         "tests/runner.test.mjs",
         "tests/setup-fakes.mjs",
+        "tests/surroundings.test.mjs",
         "tests/trace.test.mjs"
       ],
       "outputLogs": "new-only"

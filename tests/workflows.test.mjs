@@ -48,9 +48,16 @@ const nameOutsideOfDrafts = (name) =>
 
 const FINAL_NAME = nameOutsideOfDrafts(FINAL_JOB);
 // A defect in what they test could leave out its own test, and then every job would be green without a test. The job format runs them without Turborepo.
-const TESTED_OUTSIDE = ["affected", "run-task", "runner", "tasks", "trace", "workflows"].map(
-  (name) => `tests/${name}.test.mjs`,
-);
+const TESTED_OUTSIDE = [
+  "affected",
+  "cache-server",
+  "run-task",
+  "runner",
+  "surroundings",
+  "tasks",
+  "trace",
+  "workflows",
+].map((name) => `tests/${name}.test.mjs`);
 const TEST_COMMAND = "npm test -- ";
 const CHECKOUT = "actions/checkout";
 const WHOLE_HISTORY = 0;

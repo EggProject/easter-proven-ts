@@ -5,12 +5,14 @@ import {
   ARGUMENTS_START,
   CACHE_KEY_PATH,
   EMPTY_LENGTH,
+  KEPT_VARIABLES,
   NO_C_COMPILER,
   PROJECT_NAME,
   REPOSITORY_ROOT,
+  TASK_ENVIRONMENT,
 } from "./settings.mjs";
+import { ROOT_PACKAGE, readConfiguration } from "./statement.mjs";
 import { bundledGo, writeGoWork } from "./go-environment.mjs";
-import { ROOT_PACKAGE } from "./statement.mjs";
 import { readFile } from "node:fs/promises";
 import { requireInstalled } from "./current-packages.mjs";
 import { runInherited } from "./child-process.mjs";
@@ -21,15 +23,27 @@ const GO = "go";
 const TURBOREPO_VARIABLES = "TURBO_";
 
 /**
- * The environment of the command.
- * @param {Readonly<Record<string, string | undefined>>} environment - The one of this process.
- * @returns {Record<string, string | undefined>} The same without the variables of Turborepo, and without a C compiler.
+ * The names of the variables that turbo.json hands on: those of the network and of the caches of Go, and those that a task states.
+ * @returns {Promise<string[]>} The names.
  */
-const environmentOf = (environment) => {
-  const others = Object.entries(environment).filter(
-    ([name]) => !name.startsWith(TURBOREPO_VARIABLES),
+const statedVariables = async () => {
+  const { globalPassThroughEnv: handedOn = [], tasks } = await readConfiguration();
+  return [handedOn, ...Object.values(tasks).map(({ env = [] }) => env)].flat();
+};
+
+/**
+ * The environment of the command. The result of a traced task is stored for every computer, so it gets no other variable than those named here and in turbo.json: npm and Turborepo hand on more, for example NODE_OPTIONS.
+ * @param {Readonly<Record<string, string | undefined>>} environment - The one of this process.
+ * @param {boolean} isTraced - Whether the task has to prove what it reads.
+ * @returns {Promise<Record<string, string | undefined>>} The variables.
+ */
+const environmentOf = async (environment, isTraced) => {
+  const stated = new Set(await statedVariables());
+  const names = stated.union(new Set(KEPT_VARIABLES));
+  const kept = Object.entries(environment).filter(([name]) =>
+    isTraced ? names.has(name) : !name.startsWith(TURBOREPO_VARIABLES),
   );
-  return { ...Object.fromEntries(others), ...NO_C_COMPILER };
+  return { ...Object.fromEntries(kept), ...(isTraced ? TASK_ENVIRONMENT : NO_C_COMPILER) };
 };
 
 /**
@@ -85,10 +99,10 @@ const taskOf = ({
  * @returns {Promise<number>} The exit status.
  */
 const runTask = async ([started = "", ...commandArguments]) => {
-  const environment = environmentOf(process.env);
+  const { missing, traced } = await computer();
+  const environment = await environmentOf(process.env, traced);
   const options = { directory: process.cwd(), environment };
   const program = await programOf(started);
-  const { missing, traced } = await computer();
   if (!traced) {
     return runInherited(program, commandArguments, options);
   }
