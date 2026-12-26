@@ -4,10 +4,12 @@ What a green build shows, what it does not show, and where the known defects are
 
 For every function, callback, field initializer and the top level of every module, no input of the declared types makes one of these values break its condition: a returned value, an argument, a value stored in a variable, a field or an element whose type has a condition.
 
+Each of them also ends: no loop, no recursion and no reading of a list, a `Set`, a generator or another iterable goes on for ever. Work that is endless on purpose is a call of [`runForever`](https://github.com/EggProject/easter-proven-ts/wiki/Work-Without-an-End). What the end does not say is in [Time, depth and memory](#time-depth-and-memory).
+
 It does not show:
 
 - that the condition is the one you need. A function that returns `0` for every input is a proven `PositiveOrZeroNumber`. Tests stay necessary.
-- that a function ends. The condition of a value after an endless loop counts as proven.
+- when a function ends, and whether its calls fit on the stack, see [Time, depth and memory](#time-depth-and-memory).
 - that an awaited `Promise` settles. Each `await` is the warning [CP201](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp201), and the build does not fail for it.
 - which values are thrown. A path that throws only ends.
 - a change of an object by code the plugin does not see: a package, plain JavaScript that kept a reference, or a variable of the module that holds the same object. The next check at run time finds a broken value.
@@ -16,6 +18,18 @@ It does not show:
 - that a value in a declaration file for another kind of file, such as `styles.d.css.ts`, has the declared type ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)). Nothing compares the two, and a guard such as `value >= 0` also accepts the text `"5"`, see [A declaration file of the project](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-declaration-file-of-the-project).
 - that the module which runs is the one TypeScript reads, with which the plugin proves. A setting such as `paths` can make another one run, see [Another module runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#another-module-runs).
 - anything about [the wrong programs that pass](#wrong-programs-that-pass) and [the ones that only the emitted check stops](#found-only-at-run-time).
+
+## Time, depth and memory
+
+The proof of an end says that the number of rounds and calls is finite, and nothing about how many there are. The limits of today:
+
+- **Time.** `for (let index = 0; index < 9007199254740991; index++) {}` ends, after 104 days with a thousand million rounds in a second.
+- **The depth of a recursion.** Too many calls inside one another end with `RangeError: Maximum call stack size exceeded`. The language states no limit, and each engine has its own: Node.js 26 stopped one and the same recursion after 12,524 calls, and with `--stack-size=500` after 6,328. When the depth follows the input, write a loop or hand a limit down, as [this function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/category-level.ts) does.
+- **Regular expressions.** `/^(a+)+$/` took 2.4 seconds for 28 letters `a` and a `!`, and each further letter doubles the time. Do not put a repetition into a repetition when the text comes from outside.
+- **Memory.** A `Set` and a text that grow reach a limit of the engine, which throws an `Error`. A loop that ends only in this way counts as endless.
+- **A value that contains itself.** The type `{ readonly parent: Category | undefined }` allows a category that is its own parent. A function that follows the parents without a limit is `CP200`, because the plugin does not know that the value has no circle ([#30](https://github.com/EggProject/easter-proven-ts/issues/30)). At run time the emitted check of such a parameter follows the fields as well, so a value with a circle ends with the `RangeError` of the stack and not with a `ContractViolation` ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)).
+
+Sources: [the method and its measurements](https://github.com/EggProject/easter-proven-ts/blob/main/docs/termination.md), [Node.js on the depth of the stack](https://nodejs.org/en/blog/vulnerability/january-2026-dos-mitigation-async-hooks), [OWASP on regular expressions](https://community.owasp.org/attacks/Regular_expression_Denial_of_Service_-_ReDoS).
 
 ## Wrong programs that pass
 
