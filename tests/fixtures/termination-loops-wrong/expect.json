@@ -1,0 +1,13 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 5,
+        "contains": ["end of the while loop in asIssue", "runForever"]
+      }
+    ]
+  }
+}

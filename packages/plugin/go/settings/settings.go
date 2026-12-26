@@ -18,6 +18,9 @@ const (
 	// LibraryPackage is the package of the library: only a contract declared
 	// in it is accepted.
 	LibraryPackage = NpmScope + "/types"
+	// RunForever is the function of the library for work that is endless on
+	// purpose: every message about a loop that is not proven to end names it.
+	RunForever = "runForever"
 	// PluginVersion is the version that "plugin version" prints. It is a
 	// placeholder, the same as in every package.json in packages/: no file
 	// states the version of a release after 0.2.3, its tag and its GitHub
@@ -56,6 +59,15 @@ const (
 	// find no more than two. Each further iteration adds a query for every
 	// obligation that no iteration breaks.
 	MaximumUnrolledIterations = 3
+	// MaximumPairedMeasures is the number of measures of a loop up to which pairs
+	// of them are tried: each number that a loop changes gives two, and every
+	// further one adds a query for each other one.
+	MaximumPairedMeasures = 8
+	// LongestMeasuredText is the length up to which a text that gets longer in
+	// every round ends a loop, 2 ** 30. It is more than the longest text of V8, 2 **
+	// 29 - 24 units, and less than what the prover knows of every text, so that
+	// only the condition of the loop can prove it.
+	LongestMeasuredText = 1 << 30
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.
