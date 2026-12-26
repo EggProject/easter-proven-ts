@@ -8,13 +8,13 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// use says what a mention of a variable does with the array, the Set or the Map
+// mentionUse says what a mention of a variable does with the array, the Set or the Map
 // that it holds.
-type use int
+type mentionUse int
 
 const (
 	// readsValue neither changes the value nor gives it away.
-	readsValue use = iota
+	readsValue mentionUse = iota
 	// growsValue adds an element.
 	growsValue
 	// lendsValue gives the value to a function that ends before the code goes on.
@@ -25,22 +25,36 @@ const (
 	sharesValue
 )
 
+// mentionSearch looks at every mention of a variable. A function that gets the
+// value and only reads it is no further holder, also a generator that keeps it
+// until its last step; parameters are the ones whose mentions are looked at.
+type mentionSearch struct {
+	analyzer   *Analyzer
+	parameters map[*shimast.Symbol]bool
+}
+
+// newMentionSearch is a search that has not looked at a parameter yet.
+func (analyzer *Analyzer) newMentionSearch() *mentionSearch {
+	return &mentionSearch{analyzer: analyzer, parameters: map[*shimast.Symbol]bool{}}
+}
+
 // neverGrows reports whether no code of the project adds an element to the value
 // of a constant after it was made.
 func (analyzer *Analyzer) neverGrows(symbol *shimast.Symbol) bool {
-	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		return analyzer.useOf(mention) == readsValue
-	})
+	search := analyzer.newMentionSearch()
+
+	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool { return search.useOf(mention) == readsValue })
 }
 
-// isOnlyHolder reports whether nothing but a constant of a function holds its
+// holdsAlone reports whether nothing but a constant of a function holds its
 // value while the function waits: no function captured it, and no code got it
 // that can keep it.
-func (analyzer *Analyzer) isOnlyHolder(symbol *shimast.Symbol) bool {
+func (analyzer *Analyzer) holdsAlone(symbol *shimast.Symbol) bool {
 	home := enclosingFunction(symbol.ValueDeclaration())
+	search := analyzer.newMentionSearch()
 
 	return home != nil && analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		return analyzer.useOf(mention) != sharesValue && enclosingFunction(mention) == home
+		return search.useOf(mention) != sharesValue && enclosingFunction(mention) == home
 	})
 }
 
@@ -97,7 +111,7 @@ func (analyzer *Analyzer) namesVariable(identifier *shimast.Node, symbol *shimas
 }
 
 // useOf is what a mention of a variable does with its value.
-func (analyzer *Analyzer) useOf(mention *shimast.Node) use {
+func (search *mentionSearch) useOf(mention *shimast.Node) mentionUse {
 	node := withOuter(mention)
 	parent := node.Parent
 
@@ -118,11 +132,11 @@ func (analyzer *Analyzer) useOf(mention *shimast.Node) use {
 		return returnsValue
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		if parent.Expression() == node {
-			return analyzer.useOfMember(parent)
+			return search.analyzer.useOfMember(parent)
 		}
 	case shimast.KindCallExpression, shimast.KindNewExpression:
 		if parent.Expression() != node {
-			return analyzer.useOfArgument(parent)
+			return search.useOfArgument(parent, node)
 		}
 	default:
 	}
@@ -131,7 +145,7 @@ func (analyzer *Analyzer) useOf(mention *shimast.Node) use {
 }
 
 // useOfMember is what an access of a member does with the value.
-func (analyzer *Analyzer) useOfMember(access *shimast.Node) use {
+func (analyzer *Analyzer) useOfMember(access *shimast.Node) mentionUse {
 	if isWriteTarget(access) {
 		return growsValue
 	}
@@ -177,8 +191,35 @@ func getsReceiver(callback *shimast.Node) bool {
 	return len(callback.Parameters()) > argumentsBeforeReceiver || getsAllArguments(callback)
 }
 
+// onlyReads reports whether a function neither changes nor keeps the value of its
+// parameter.
+func (search *mentionSearch) onlyReads(function *shimast.Node, position int) bool {
+	if position < 0 || position >= len(function.Parameters()) {
+		return false
+	}
+
+	parameter := function.Parameters()[position]
+	symbol := parameter.Symbol()
+
+	if symbol == nil || parameter.Name().Kind != shimast.KindIdentifier ||
+		parameter.AsParameterDeclaration().DotDotDotToken != nil {
+		return false
+	}
+
+	if search.parameters[symbol] {
+		return true
+	}
+
+	search.parameters[symbol] = true
+
+	return search.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+		return mention.Parent == parameter || search.useOf(mention) == readsValue
+	})
+}
+
 // useOfArgument is what a call or a new does with a value that it gets.
-func (analyzer *Analyzer) useOfArgument(call *shimast.Node) use {
+func (search *mentionSearch) useOfArgument(call, argument *shimast.Node) mentionUse {
+	analyzer := search.analyzer
 	callee := skipOuter(call.Expression())
 
 	if call.Kind == shimast.KindNewExpression {
@@ -189,8 +230,15 @@ func (analyzer *Analyzer) useOfArgument(call *shimast.Node) use {
 		return sharesValue
 	}
 
-	if function := analyzer.calledFunction(call, callee); function != nil && isPlainFunction(function) {
-		return lendsValue
+	if function := analyzer.calledFunction(call, callee); function != nil {
+		switch {
+		case search.onlyReads(function, slices.Index(call.Arguments(), argument)):
+			return readsValue
+		case isPlainFunction(function):
+			return lendsValue
+		default:
+			return sharesValue
+		}
 	}
 
 	if name := accessedName(callee); name != nil && analyzer.callsStandardLibrary(call) &&

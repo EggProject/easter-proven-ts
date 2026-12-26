@@ -354,6 +354,9 @@ func (search *pathSearch) inLoop(loop *shimast.Node) exits {
 	round := search.in(parts.body)
 	goesOn := round.falls || round.continues[loop]
 	left := round.breaks[loop]
+	// The steps of an iterator and a pattern in the head can throw.
+	round.throws = round.throws || loop.Kind == shimast.KindForOfStatement || loop.Kind == shimast.KindForInStatement ||
+		goesOn && !(isCalm(parts.between) && isCalm(parts.condition))
 
 	delete(round.breaks, loop)
 	delete(round.continues, loop)

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -60,24 +61,27 @@ type holderRoot struct {
 // "" when it does not.
 func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	analyzer := search.analyzer
-	if len(search.code) == settings.EmptyLength && !search.others || analyzer.makesCollection(held) {
+	held, isPath := search.lentValue(held)
+
+	if len(search.code) == settings.EmptyLength && !search.others || !isPath && analyzer.makesCollection(held) {
 		return ""
 	}
 
 	root := analyzer.rootOf(held)
+	root.isPath = root.isPath || isPath
 	if root.symbol != nil && !root.isPath && root.origin != parameterOrigin && root.origin != unknownOrigin &&
 		analyzer.neverGrows(root.symbol) {
 		return ""
 	}
 
 	name := nodeText(sourceFileOf(held), held)
-	if search.others && !(root.origin == newOrigin && !root.isPath && analyzer.isOnlyHolder(root.symbol)) {
-		return "other code runs at each await or yield of the traversal, and it can add an element to " + name
+	if search.others && !(root.origin == newOrigin && !root.isPath && analyzer.holdsAlone(root.symbol)) {
+		return "other code runs at each await of the traversal, and it " + addsElement + name
 	}
 
 	growth := &growthSearch{
 		analyzer: analyzer, held: held, root: root, present: search.present,
-		lent: map[*shimast.Symbol]*shimast.Node{}, functions: map[*shimast.Node]bool{}, added: nil, repeated: nil,
+		lent: maps.Clone(search.lent), functions: map[*shimast.Node]bool{}, added: nil, repeated: nil,
 		removes: false,
 	}
 	for _, code := range search.code {
@@ -94,7 +98,26 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	}
 
 	return nodeText(sourceFileOf(found), found) + " at " + analyzer.location(sourceFileOf(found), found) +
-		" can add an element to " + name + " during the traversal, and every added element is read too"
+		" " + addsElement + name + " during the traversal, and every added element is read too"
+}
+
+// lentValue is the expression that a parameter of a generator stands for, and
+// whether the value is a field of it.
+func (search *traversalSearch) lentValue(held *shimast.Node) (*shimast.Node, bool) {
+	isPath := false
+
+	for range len(search.lent) {
+		root := search.analyzer.rootOf(held)
+
+		argument := search.lent[root.symbol]
+		if argument == nil {
+			break
+		}
+
+		held, isPath = skipOuter(argument), isPath || root.isPath
+	}
+
+	return held, isPath
 }
 
 // rootOf is the variable an expression starts with, through constants that only
@@ -112,7 +135,7 @@ func (analyzer *Analyzer) rootOf(expression *shimast.Node) holderRoot {
 		return root
 	}
 
-	symbol := analyzer.variableOf(expression)
+	symbol := analyzer.namedVariable(expression)
 	if symbol == nil || symbol.ValueDeclaration() == nil {
 		return root
 	}
@@ -144,8 +167,8 @@ func (analyzer *Analyzer) rootOf(expression *shimast.Node) holderRoot {
 	return root
 }
 
-// variableOf is the variable that an identifier names, through an import, or nil.
-func (analyzer *Analyzer) variableOf(identifier *shimast.Node) *shimast.Symbol {
+// namedVariable is the variable that an identifier names, through an import, or nil.
+func (analyzer *Analyzer) namedVariable(identifier *shimast.Node) *shimast.Symbol {
 	identifier = skipOuter(identifier)
 	if identifier.Kind != shimast.KindIdentifier {
 		return nil
@@ -257,7 +280,7 @@ func (growth *growthSearch) inTarget(target *shimast.Node) {
 			return
 		}
 
-		index := growth.analyzer.variableOf(target.AsElementAccessExpression().ArgumentExpression)
+		index := growth.analyzer.namedVariable(target.AsElementAccessExpression().ArgumentExpression)
 		if index != nil && growth.present[index] {
 			growth.repeats(target)
 		} else {
@@ -369,7 +392,7 @@ func (growth *growthSearch) inGrowing(call *shimast.Node, method string) {
 	case method == "push" || method == "unshift" || method == "splice":
 		growth.adds(call)
 	default:
-		key := growth.analyzer.variableOf(arguments[settings.FirstArgument])
+		key := growth.analyzer.namedVariable(arguments[settings.FirstArgument])
 		if key != nil && growth.present[key] {
 			growth.repeats(call)
 		} else {

@@ -18,6 +18,8 @@ type traversalSearch struct {
 	generators map[*shimast.Node]bool
 	// present are the variables that hold the key of the element that is read.
 	present map[*shimast.Symbol]bool
+	// lent are the parameters in the code that stand for the iterable itself.
+	lent map[*shimast.Symbol]*shimast.Node
 	// code runs between two elements.
 	code []*shimast.Node
 	// others says that code outside of it runs there too.
@@ -60,14 +62,15 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 		if reason, known := search.endOfCall(iterable); known {
 			return reason
 		}
+	case shimast.KindNewExpression:
+		if method := search.analyzer.ownIterator(iterable); method != nil {
+			return search.endOfIterator(method)
+		}
 	default:
 	}
 
 	return search.endOfValue(iterable, search.analyzer.checker.GetTypeAtLocation(iterable))
 }
-
-// nextOf is why reading a number of elements of an iterable may not end.
-func (*traversalSearch) nextOf(*shimast.Node) string { return "" }
 
 // madeIterator is the expression that makes the iterator a constant holds, or
 // nil. An array, a Set or a Map is no iterator: its name says who else holds it.
@@ -84,7 +87,7 @@ func (analyzer *Analyzer) madeIterator(identifier *shimast.Node) *shimast.Node {
 	}
 
 	made := skipOuter(symbol.ValueDeclaration().Initializer())
-	if made.Kind != shimast.KindCallExpression ||
+	if made.Kind != shimast.KindCallExpression && made.Kind != shimast.KindNewExpression ||
 		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(identifier)) != noCollection {
 		return nil
 	}
@@ -98,15 +101,51 @@ func (analyzer *Analyzer) madeIterator(identifier *shimast.Node) *shimast.Node {
 func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
 	analyzer := search.analyzer
 	if generator := analyzer.calledGenerator(call); generator != nil {
-		return search.endOfGenerator(generator), true
+		return search.endOfGenerator(generator, call.Arguments()), true
 	}
 
-	if viewed, _ := analyzer.viewOf(call); viewed != skipOuter(call) &&
-		!isArrayType(analyzer, analyzer.checker.GetTypeAtLocation(call)) {
+	returned := analyzer.checker.GetTypeAtLocation(call)
+	if !analyzer.callsStandardLibrary(call) || isArrayType(analyzer, returned) {
+		return "", false
+	}
+
+	if viewed, _ := analyzer.viewOf(call); viewed != call {
 		return search.endOf(viewed), true
 	}
 
-	return "", false
+	callee := skipOuter(call.Expression())
+	name := accessedName(callee)
+
+	switch {
+	case name == nil:
+		return "", false
+	case name.Text() == "matchAll":
+		// Each match begins behind the one before.
+		return "", true
+	case isLazy(name.Text(), returned):
+		return search.endOfDerived(call, callee, name.Text()), true
+	default:
+		return "", false
+	}
+}
+
+// endOfDerived is endOf for an iterator that a method of another one makes. A
+// limited number of elements ends, and every other one ends with its source.
+func (search *traversalSearch) endOfDerived(call, callee *shimast.Node, name string) string {
+	arguments := call.Arguments()
+
+	switch {
+	case name == "take" && len(arguments) == singleArgument &&
+		skipOuter(arguments[settings.FirstArgument]).Kind == shimast.KindNumericLiteral:
+		return ""
+	case name == "from" && len(arguments) == singleArgument:
+		return search.endOf(arguments[settings.FirstArgument])
+	default:
+		inner := *search
+		inner.code = append(slices.Clone(search.code), arguments...)
+
+		return inner.endOf(callee.Expression())
+	}
 }
 
 // isArrayType reports whether a type is an array: Object.keys returns a new one,
