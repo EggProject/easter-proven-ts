@@ -445,6 +445,7 @@
         "examples/{.browserslistrc,browserslist}",
         "packages/types/**",
         "!packages/types/LICENSE",
+        "scripts/current-packages.mjs",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"
@@ -459,6 +460,7 @@
         "examples/*/example.json",
         "packages/types/**",
         "!packages/types/LICENSE",
+        "scripts/current-packages.mjs",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"
@@ -483,6 +485,7 @@
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
+        "scripts/current-packages.mjs",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"
@@ -507,6 +510,7 @@
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
+        "scripts/current-packages.mjs",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"

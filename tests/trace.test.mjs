@@ -209,7 +209,16 @@ await test("a task has to state every file that it reads, looks for or would fin
     // Turborepo counts the lock file itself.
     [{ missing: ["package-lock.json"] }, []],
     // What npm and Turborepo write is in no change.
-    [{ missing: ["node_modules/yaml/index.js", ".turbo/cache/one.json"] }, []],
+    [
+      {
+        missing: [
+          "examples/one/next-env.d.ts",
+          "node_modules/yaml/index.js",
+          ".turbo/cache/one.json",
+        ],
+      },
+      [],
+    ],
   ];
   for (const [paths, expected] of cases) {
     assert.deepEqual(notStated(statement, used(paths), files), expected);
