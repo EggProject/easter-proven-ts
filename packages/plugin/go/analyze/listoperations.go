@@ -13,9 +13,13 @@ import (
 // Set, a Map or a text another iterator, push, pop, shift, unshift or length than
 // ECMAScript does, or "" for a kind that does not occur.
 type listReplacements struct {
-	// made is a place that can make such a list: a class that extends a built-in
-	// one, a Proxy, or an assertion that makes a list of an object that is none.
-	made string
+	// arrays is a place that can make such a list: a class that extends a built-in
+	// one and declares such an operation, a Proxy, or an assertion that makes a list
+	// of an object that is none.
+	arrays string
+	// collections is the same for a Set, a Map and every other value that has
+	// elements. An object of their classes is no value of the type of an array.
+	collections string
 	// changed is a place that can change every list: a write or a definition of one
 	// of these names on a value that is not of a class of the program.
 	changed string
@@ -31,19 +35,49 @@ func (analyzer *Analyzer) replacedListOperation() string {
 		return found.changed
 	}
 
-	return found.made
+	if found.arrays != "" {
+		return found.arrays
+	}
+
+	return found.collections
 }
 
 // replacedOperationOf is the place that can give a list, a Set, a Map or a text an
 // operation of its own, or "". A class or a Proxy cannot for a value that a literal
-// or the library makes.
+// or the library makes, and neither can for a text.
 func (analyzer *Analyzer) replacedOperationOf(list *shimast.Node) string {
-	symbol := analyzer.variableOf(list)
-	if analyzer.makesValue(list) || symbol != nil && analyzer.isNewValue(symbol) {
-		return analyzer.searchListReplacements().changed
+	found := analyzer.searchListReplacements()
+
+	switch {
+	case found.changed != "" || analyzer.isPrimitive(list) || analyzer.isPlainList(list):
+		return found.changed
+	case analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(list)):
+		return found.arrays
+	default:
+		return found.collections
+	}
+}
+
+// isPlainList reports whether an expression gives a list, a Set or a Map that a
+// literal or the library has made, so that it has the operations of the library. A
+// method such as map gives a list of the class of its own list.
+func (analyzer *Analyzer) isPlainList(expression *shimast.Node) bool {
+	if symbol := analyzer.variableOf(expression); symbol != nil {
+		return analyzer.isNewValue(symbol) && analyzer.isPlainList(symbol.ValueDeclaration().Initializer())
 	}
 
-	return analyzer.replacedListOperation()
+	if !analyzer.makesValue(expression) {
+		return false
+	}
+
+	call := skipOuter(expression)
+	if call.Kind != shimast.KindCallExpression {
+		return true
+	}
+
+	receiver := skipOuter(call.Expression()).Expression()
+
+	return !analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(receiver)) || analyzer.isPlainList(receiver)
 }
 
 // searchListReplacements searches every file that is no declaration, also one that
@@ -53,7 +87,7 @@ func (analyzer *Analyzer) searchListReplacements() *listReplacements {
 		return analyzer.listOperations
 	}
 
-	found := &listReplacements{made: "", changed: ""}
+	found := &listReplacements{arrays: "", collections: "", changed: ""}
 	analyzer.listOperations = found
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -70,8 +104,14 @@ func (analyzer *Analyzer) collectReplacements(
 	node *shimast.Node,
 	found *listReplacements,
 ) {
-	if found.made == "" && analyzer.makesOwnList(node) {
-		found.made = analyzer.location(file, node)
+	if made := analyzer.makesOwnList(node); made != nil {
+		if found.arrays == "" && (isUnknownType(made) || analyzer.isArrayLike(made)) {
+			found.arrays = analyzer.location(file, node)
+		}
+
+		if found.collections == "" && !analyzer.isArrayLike(made) {
+			found.collections = analyzer.location(file, node)
+		}
 	}
 
 	if found.changed == "" && analyzer.changesLists(node) {
@@ -85,19 +125,45 @@ func (analyzer *Analyzer) collectReplacements(
 	})
 }
 
-// makesOwnList reports whether a node can make a list whose operations are not
-// those of the library.
-func (analyzer *Analyzer) makesOwnList(node *shimast.Node) bool {
+// isUnknownType reports whether a value of a type can be everything.
+func isUnknownType(current *shimchecker.Type) bool {
+	return current.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown|
+		shimchecker.TypeFlagsUnionOrIntersection|shimchecker.TypeFlagsTypeParameter) != noFlags
+}
+
+// makesOwnList is the type of the lists that a node can make and whose operations
+// are not those of the library, or nil.
+func (analyzer *Analyzer) makesOwnList(node *shimast.Node) *shimchecker.Type {
 	switch node.Kind {
 	case shimast.KindHeritageClause:
-		return analyzer.extendsList(node)
+		return analyzer.extendedList(node)
 	case shimast.KindIdentifier:
-		return node.Text() == "Proxy" && !isTypeNode(node.Parent)
+		if node.Text() == "Proxy" {
+			return analyzer.madeByProxy(node)
+		}
 	case shimast.KindAsExpression, shimast.KindTypeAssertionExpression:
-		return analyzer.assertsList(node)
+		if analyzer.assertsList(node) {
+			return analyzer.checker.GetTypeAtLocation(node)
+		}
 	default:
-		return false
 	}
+
+	return nil
+}
+
+// madeByProxy is the type of a Proxy that can be a list. Code that names Proxy
+// without new can make every value with it.
+func (analyzer *Analyzer) madeByProxy(name *shimast.Node) *shimchecker.Type {
+	made := withOuter(name).Parent
+	if made.Kind != shimast.KindNewExpression || skipOuter(made.Expression()) != name {
+		return analyzer.checker.GetAnyType()
+	}
+
+	if current := analyzer.checker.GetTypeAtLocation(made); analyzer.mayBeList(current) {
+		return current
+	}
+
+	return nil
 }
 
 // changesLists reports whether a node can give an existing list another operation.
@@ -148,17 +214,38 @@ func listClasses() []string {
 	}
 }
 
-// extendsList reports whether a class extends a list of the library, or a value
-// whose class is not known.
-func (analyzer *Analyzer) extendsList(clause *shimast.Node) bool {
-	if clause.AsHeritageClause().Token != shimast.KindExtendsKeyword ||
-		clause.Parent.Kind == shimast.KindInterfaceDeclaration {
+// extendedList is the type of the list of the library that a class extends with an
+// operation of its own, or of a value whose class is not known, or nil. A class
+// that extends such a class of the program again is no other place.
+func (analyzer *Analyzer) extendedList(clause *shimast.Node) *shimchecker.Type {
+	if clause.AsHeritageClause().Token != shimast.KindExtendsKeyword || !isClass(clause.Parent) {
+		return nil
+	}
+
+	base := analyzer.checker.GetTypeAtLocation(clause.AsHeritageClause().Types.Nodes[settings.FirstElement])
+	if !analyzer.mayBeList(base) {
+		return nil
+	}
+
+	if !isUnknownType(base) && !slices.ContainsFunc(clause.Parent.Members(), declaresOperation) {
+		return nil
+	}
+
+	return base
+}
+
+// declaresOperation reports whether a member of a class has the name of an operation
+// of a list, or a name that is calculated, such as [Symbol.iterator].
+func declaresOperation(member *shimast.Node) bool {
+	name := member.Name()
+	if name == nil {
 		return false
 	}
 
-	return slices.ContainsFunc(clause.AsHeritageClause().Types.Nodes, func(base *shimast.Node) bool {
-		return analyzer.mayBeList(analyzer.checker.GetTypeAtLocation(base))
-	})
+	return name.Kind == shimast.KindComputedPropertyName ||
+		isListOperation(nameText(name)) || slices.Contains([]string{
+		lengthProperty, "size", "values", "keys", "entries", "add", "set", "delete", "clear", spliceMethod,
+	}, nameText(name))
 }
 
 // mayBeList reports whether a value of a type can be a list of the library: it is
