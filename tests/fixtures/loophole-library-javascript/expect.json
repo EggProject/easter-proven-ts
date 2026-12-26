@@ -11,12 +11,26 @@
         ]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/added.ts",
+        "line": 10,
+        "contains": ["goes on after this await"]
+      },
+      {
         "code": "CP900",
         "file": "src/entry.ts",
         "line": 2,
         "contains": [
           "the import of \"#forever\" can load ./vendor/fake.js, which does not belong to the library of this plugin, so runForever could do anything; install @easter-proven-ts/types from the release of the plugin without a change"
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/entry.ts",
+        "line": 6,
+        "contains": ["goes on after this await"]
       }
     ]
   },

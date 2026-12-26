@@ -20,6 +20,15 @@
       },
       {
         "code": "CP200",
+        "file": "src/price.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for lowest() in price",
+          "no analysis of the package shows that lowest ends"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/renamed.ts",
         "line": 1,
         "contains": [
@@ -31,6 +40,15 @@
         "severity": "warning",
         "file": "src/later.ts",
         "line": 2
+      },
+      {
+        "code": "CP200",
+        "file": "src/later.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for loaded.lowest() in later",
+          "the function that it calls is not known"
+        ]
       }
     ]
   },
