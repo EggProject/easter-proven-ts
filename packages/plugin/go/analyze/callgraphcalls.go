@@ -59,11 +59,7 @@ func (flow *valueFlow) newCall(site *shimast.Node, result *valueCell) *callFlow 
 func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
 	callee := skipOuter(node.Expression())
 	if callee.Kind == shimast.KindImportKeyword {
-		// A name with another query runs the code of the same module once more.
-		if arguments := node.Arguments(); len(arguments) == settings.EmptyLength ||
-			!isTextLiteral(arguments[settings.FirstElement]) {
-			flow.undecideOnce(node, false, "the module that it loads is not known")
-		}
+		flow.importCall(node)
 
 		return
 	}
@@ -92,6 +88,15 @@ func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
 
 	flow.each(flow.of(callee), func(target *entity) { flow.enter(call, target) })
 	flow.declaredCallee(call)
+}
+
+// importCall is a call of import(). A name with another query runs the code of the same
+// module once more.
+func (flow *valueFlow) importCall(node *shimast.Node) {
+	if arguments := node.Arguments(); len(arguments) == settings.EmptyLength ||
+		!isTextLiteral(arguments[settings.FirstElement]) {
+		flow.undecideOnce(node, false, "the module that it loads is not known")
+	}
 }
 
 // passArguments are the values of the arguments of a call. After a spread the
@@ -282,20 +287,30 @@ func (flow *valueFlow) run(call *callFlow, target *entity) {
 	case packageEntity:
 		flow.enterPackage(call, target)
 	case resolverEntity:
-		call.known = true
-
-		for _, argument := range call.arguments {
-			flow.move(flow.settle(call.site, argument), target.settles)
-		}
+		flow.enterResolver(call, target)
 	case outsideEntity, unknownEntity:
-		call.outside = call.outside || target.kind == outsideEntity
-		call.unknown = call.unknown || target.kind == unknownEntity
-		flow.put(call.result, target)
-		flow.giveAway(call)
-	case objectEntity:
-		// An object that is no function cannot be called: the call throws.
+		flow.enterOutside(call, target)
 	default:
+		// An object that is no function cannot be called: the call throws.
 	}
+}
+
+// enterResolver is a call of a function that settles a Promise.
+func (flow *valueFlow) enterResolver(call *callFlow, target *entity) {
+	call.known = true
+
+	for _, argument := range call.arguments {
+		flow.move(flow.settle(call.site, argument), target.settles)
+	}
+}
+
+// enterOutside is a call of a function that comes from outside of the project, or that is
+// not known.
+func (flow *valueFlow) enterOutside(call *callFlow, target *entity) {
+	call.outside = call.outside || target.kind == outsideEntity
+	call.unknown = call.unknown || target.kind == unknownEntity
+	flow.put(call.result, target)
+	flow.giveAway(call)
 }
 
 // enterPackage is a call of a function without a body in the project. Nothing
@@ -455,17 +470,19 @@ func (flow *valueFlow) runHidden(
 // without a call in the source.
 const hiddenRun = "it runs code that is not known"
 
+// isFollowed reports whether a call has a target that needs no other proof here: its code
+// is followed, or code outside of the project gives it.
+func (call *callFlow) isFollowed() bool { return call.known || call.outside }
+
 // decide tells the graph why the target or the end of a call is not known.
 func (flow *valueFlow) decide(call *callFlow) {
-	followed := call.known || call.outside
-
 	for _, missing := range call.missing {
-		if call.values[missing.target] || !followed {
+		if call.values[missing.target] || !call.isFollowed() {
 			flow.undecideOnce(call.site, true, missing.reason)
 		}
 	}
 
-	if call.unknown || !followed && len(call.missing) == settings.EmptyLength {
+	if call.unknown || !call.isFollowed() && len(call.missing) == settings.EmptyLength {
 		flow.undecideOnce(call.site, false, "the function that it calls is not known")
 	}
 }
@@ -473,9 +490,7 @@ func (flow *valueFlow) decide(call *callFlow) {
 // isRequire reports whether a call of a JavaScript file loads a module: TypeScript
 // takes require with a text for an import, unless the project declares the name.
 func (flow *valueFlow) isRequire(node, callee *shimast.Node) bool {
-	if flow.reloads || node.Kind != shimast.KindCallExpression || node.Flags&shimast.NodeFlagsJavaScriptFile == 0 ||
-		callee.Kind != shimast.KindIdentifier || callee.Text() != "require" ||
-		len(node.Arguments()) != singleMember || !isTextLiteral(node.Arguments()[settings.FirstElement]) {
+	if flow.reloads || !looksLikeRequire(node, callee) {
 		return false
 	}
 
@@ -484,6 +499,13 @@ func (flow *valueFlow) isRequire(node, callee *shimast.Node) bool {
 	return symbol == nil || !slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
 		return !flow.isForeign(declaration)
 	})
+}
+
+// looksLikeRequire reports whether a call of a JavaScript file is require with one text.
+func looksLikeRequire(node, callee *shimast.Node) bool {
+	return node.Kind == shimast.KindCallExpression && node.Flags&shimast.NodeFlagsJavaScriptFile != noFlags &&
+		callee.Kind == shimast.KindIdentifier && callee.Text() == "require" &&
+		len(node.Arguments()) == singleMember && isTextLiteral(node.Arguments()[settings.FirstElement])
 }
 
 func isTextLiteral(node *shimast.Node) bool {
@@ -542,19 +564,23 @@ const globalScope = "global"
 // ownerPrefix is the name of the interface, the class or the object type around a
 // declaration, followed by a point, or nothing.
 func ownerPrefix(owner *shimast.Node) string {
-	switch {
-	case owner == nil:
-		return ""
-	case owner.Kind == shimast.KindInterfaceDeclaration || isClass(owner):
-		if owner.Name() != nil {
-			return owner.Name().Text() + memberSeparator
-		}
-	case owner.Kind == shimast.KindTypeLiteral && owner.Parent != nil && owner.Parent.Name() != nil:
-		return owner.Parent.Name().Text() + memberSeparator
-	case owner.Kind == shimast.KindModuleBlock && owner.Parent.Name().Text() != globalScope:
-		return owner.Parent.Name().Text() + memberSeparator
-	default:
+	if name := ownerName(owner); name != nil {
+		return name.Text() + memberSeparator
 	}
 
 	return ""
+}
+
+func ownerName(owner *shimast.Node) *shimast.Node {
+	switch {
+	case owner == nil:
+		return nil
+	case owner.Kind == shimast.KindInterfaceDeclaration || isClass(owner):
+		return owner.Name()
+	case owner.Kind == shimast.KindTypeLiteral && owner.Parent != nil,
+		owner.Kind == shimast.KindModuleBlock && owner.Parent.Name().Text() != globalScope:
+		return owner.Parent.Name()
+	default:
+		return nil
+	}
 }

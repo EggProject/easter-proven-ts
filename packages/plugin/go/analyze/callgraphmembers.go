@@ -17,6 +17,7 @@ type memberUse struct {
 	// into gets what is read, written is what is written, or nil.
 	into    *valueCell
 	written *valueCell
+	seen    map[*entity]bool
 	name    string
 	// named is false when the name is not known: then it can be every member.
 	named bool
@@ -25,7 +26,6 @@ type memberUse struct {
 	platform bool
 	// hidden says that the language or the library reads the member.
 	hidden bool
-	seen   map[*entity]bool
 }
 
 func (*valueFlow) newUse(site *shimast.Node, receivers, into *valueCell) *memberUse {
@@ -131,10 +131,14 @@ func (flow *valueFlow) readWhole(held *entity, use *memberUse) {
 		flow.put(use.into, held)
 	case libraryEntity:
 		flow.readLibrary(held, use)
-	case functionEntity, classEntity, objectEntity, resolverEntity:
 	default:
 	}
 
+	flow.readMixed(held, use)
+}
+
+// readMixed gives the elements of an object that the library made, for any name.
+func (flow *valueFlow) readMixed(held *entity, use *memberUse) {
 	if held.mixed && (held.named || !use.hidden) {
 		flow.move(flow.member(held, elementsMember), use.into)
 	}
@@ -243,19 +247,10 @@ func (flow *valueFlow) undecideOnce(site *shimast.Node, waiting bool, reason str
 // from outside of the project, and then it is an object of the declared class or
 // of a class that extends it.
 func (flow *valueFlow) declaredMember(node *shimast.Node, use *memberUse) {
-	checker := flow.graph.analyzer.checker
-
-	name := node.Name()
-	if node.Kind == shimast.KindElementAccessExpression {
-		name = node.AsElementAccessExpression().ArgumentExpression
-	}
-
-	symbol := checker.GetSymbolAtLocation(name)
+	symbol := flow.accessedSymbol(node)
 	if symbol == nil {
 		return
 	}
-
-	symbol = checker.SkipAlias(symbol)
 
 	for _, declaration := range symbol.Declarations() {
 		switch {
@@ -272,6 +267,23 @@ func (flow *valueFlow) declaredMember(node *shimast.Node, use *memberUse) {
 			flow.declaredIn(declaration, use)
 		}
 	}
+}
+
+// accessedSymbol is the member that an access names, or nil.
+func (flow *valueFlow) accessedSymbol(access *shimast.Node) *shimast.Symbol {
+	checker := flow.graph.analyzer.checker
+
+	name := access.Name()
+	if access.Kind == shimast.KindElementAccessExpression {
+		name = access.AsElementAccessExpression().ArgumentExpression
+	}
+
+	symbol := checker.GetSymbolAtLocation(name)
+	if symbol == nil {
+		return nil
+	}
+
+	return checker.SkipAlias(symbol)
 }
 
 // declaredIn adds a member that a declaration of the project describes, and what
@@ -299,41 +311,56 @@ func (flow *valueFlow) declaredIn(declaration *shimast.Node, use *memberUse) {
 // overridden adds the members of a name of all classes that extend a class.
 func (flow *valueFlow) overridden(class *shimast.Node, name string, use *memberUse) {
 	for _, subclass := range flow.subclasses[class] {
-		for _, member := range subclass.Members() {
-			if member.Name() == nil {
-				continue
-			}
+		flow.membersNamed(subclass, name, use)
+		flow.overridden(subclass, name, use)
+	}
+}
 
-			if own, known := flow.memberName(member.Name()); known && own == name {
-				flow.ownMember(member, use)
-			}
+// membersNamed adds the members of a class with a name.
+func (flow *valueFlow) membersNamed(class *shimast.Node, name string, use *memberUse) {
+	for _, member := range class.Members() {
+		if member.Name() == nil {
+			continue
 		}
 
-		flow.overridden(subclass, name, use)
+		if own, known := flow.memberName(member.Name()); known && own == name {
+			flow.ownMember(member, use)
+		}
 	}
 }
 
 // ownMember adds what one declaration of a member gives.
 func (flow *valueFlow) ownMember(declaration *shimast.Node, use *memberUse) {
+	if declaration.Kind == shimast.KindSetAccessor {
+		flow.ownSetter(declaration, use)
+
+		return
+	}
+
+	if use.into == nil {
+		return
+	}
+
 	switch declaration.Kind {
 	case shimast.KindGetAccessor:
-		if isCode(declaration) && use.into != nil {
+		if isCode(declaration) {
 			flow.runHidden(use.site, flow.function(declaration).held, use.receivers, nil, use.into)
 		}
-	case shimast.KindSetAccessor:
-		if isCode(declaration) && use.written != nil {
-			flow.runHidden(
-				use.site, flow.function(declaration).held, use.receivers, []*valueCell{use.written}, newCell(),
-			)
-		}
 	case shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
-		if use.into != nil && declaration.Initializer() != nil {
+		if declaration.Initializer() != nil {
 			flow.move(flow.of(declaration.Initializer()), use.into)
 		}
 	default:
-		if use.into != nil {
-			flow.declaredValue(declaration, use.into)
-		}
+		flow.declaredValue(declaration, use.into)
+	}
+}
+
+// ownSetter runs one declared setter for what is written.
+func (flow *valueFlow) ownSetter(declaration *shimast.Node, use *memberUse) {
+	if isCode(declaration) && use.written != nil {
+		flow.runHidden(
+			use.site, flow.function(declaration).held, use.receivers, []*valueCell{use.written}, newCell(),
+		)
 	}
 }
 
@@ -417,17 +444,24 @@ func (flow *valueFlow) assignMembers(target *shimast.Node, value *valueCell) {
 		case shimast.KindPropertyAssignment:
 			flow.assign(property.Initializer(), flow.memberOf(property, property.Name(), value))
 		case shimast.KindShorthandPropertyAssignment:
-			read := flow.memberOf(property, property.Name(), value)
-			if initial := property.AsShorthandPropertyAssignment().ObjectAssignmentInitializer; initial != nil {
-				flow.move(flow.of(initial), read)
-			}
-
-			if symbol := flow.graph.analyzer.checker.GetShorthandAssignmentValueSymbol(property); symbol != nil {
-				flow.move(read, flow.variable(flow.graph.analyzer.checker.SkipAlias(symbol)))
-			}
+			flow.assignShorthand(property, value)
 		default:
 			flow.assign(property.Expression(), flow.copyOf(property, value))
 		}
+	}
+}
+
+// assignShorthand is ({ name } = value) and ({ name = initial } = value).
+func (flow *valueFlow) assignShorthand(property *shimast.Node, value *valueCell) {
+	checker := flow.graph.analyzer.checker
+
+	read := flow.memberOf(property, property.Name(), value)
+	if initial := property.AsShorthandPropertyAssignment().ObjectAssignmentInitializer; initial != nil {
+		flow.move(flow.of(initial), read)
+	}
+
+	if symbol := checker.GetShorthandAssignmentValueSymbol(property); symbol != nil {
+		flow.move(read, flow.variable(checker.SkipAlias(symbol)))
 	}
 }
 
@@ -475,16 +509,21 @@ func (flow *valueFlow) bind(name *shimast.Node, value *valueCell) {
 			flow.move(value, flow.variable(symbol))
 		}
 	case shimast.KindArrayBindingPattern:
-		elements := flow.iterate(name.Parent, value)
-
-		for _, element := range name.Elements() {
-			if element.Kind == shimast.KindBindingElement && element.Name() != nil {
-				flow.bindElement(element, elements)
-			}
-		}
+		flow.bindElements(name, value)
 	default:
 		for _, element := range name.Elements() {
 			flow.bindMember(element, value)
+		}
+	}
+}
+
+// bindElements binds the elements of an array pattern.
+func (flow *valueFlow) bindElements(pattern *shimast.Node, value *valueCell) {
+	elements := flow.iterate(pattern.Parent, value)
+
+	for _, element := range pattern.Elements() {
+		if element.Kind == shimast.KindBindingElement && element.Name() != nil {
+			flow.bindElement(element, elements)
 		}
 	}
 }

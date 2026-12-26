@@ -135,18 +135,33 @@ func (flow *valueFlow) constantFunction(name *shimast.Node) *shimast.Node {
 	}
 
 	declaration := checker.SkipAlias(symbol).ValueDeclaration()
-
-	switch {
-	case declaration == nil || flow.isForeign(declaration):
-		return nil
-	case declaration.Kind == shimast.KindFunctionDeclaration && isCode(declaration):
-		return declaration
-	case declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration) &&
-		declaration.Initializer() != nil && isCode(skipOuter(declaration.Initializer())):
-		return skipOuter(declaration.Initializer())
-	default:
+	if declaration == nil || flow.isForeign(declaration) {
 		return nil
 	}
+
+	return declaredFunction(declaration)
+}
+
+// declaredFunction is the function that a declaration always stands for, or nil.
+func declaredFunction(declaration *shimast.Node) *shimast.Node {
+	if declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration) {
+		return functionIn(declaration.Initializer())
+	}
+
+	if declaration.Kind == shimast.KindFunctionDeclaration && isCode(declaration) {
+		return declaration
+	}
+
+	return nil
+}
+
+// functionIn is the function that an initializer writes, or nil.
+func functionIn(initializer *shimast.Node) *shimast.Node {
+	if initializer == nil || !isCode(skipOuter(initializer)) {
+		return nil
+	}
+
+	return skipOuter(initializer)
 }
 
 // settlesInTimer reports whether an executor hands the functions that settle the

@@ -148,7 +148,7 @@ func (flow *valueFlow) spread() {
 		cell.queued = false
 
 		// A watcher can add watchers and entities to the cell it watches.
-		for index := 0; index < len(cell.watchers); index++ {
+		for index := settings.FirstElement; index < len(cell.watchers); index++ {
 			watcher := cell.watchers[index]
 			for watcher.told < len(cell.inOrder) {
 				held := cell.inOrder[watcher.told]

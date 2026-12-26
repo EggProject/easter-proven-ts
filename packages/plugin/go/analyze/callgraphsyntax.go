@@ -197,7 +197,7 @@ func (flow *valueFlow) binary(node *shimast.Node, into *valueCell) {
 	expression := node.AsBinaryExpression()
 	left, right := expression.Left, expression.Right
 
-	switch kind := expression.OperatorToken.Kind; kind {
+	switch expression.OperatorToken.Kind {
 	case shimast.KindCommaToken:
 		flow.move(flow.of(right), into)
 	case shimast.KindEqualsToken:
@@ -219,35 +219,32 @@ func (flow *valueFlow) binary(node *shimast.Node, into *valueCell) {
 	case shimast.KindInstanceOfKeyword:
 		flow.runMember(node, flow.of(right), symbolMember("hasInstance"), []*valueCell{flow.of(left)}, newCell())
 	default:
-		flow.convert(node, left)
-		flow.convert(node, right)
+		flow.calculate(node, expression)
+	}
+}
 
-		if isAssignmentOperator(kind) {
-			flow.assign(left, newCell())
-		}
+// calculate is an operator that converts its operands, and one such as += that also
+// writes its result.
+func (flow *valueFlow) calculate(node *shimast.Node, expression *shimast.BinaryExpression) {
+	flow.convert(node, expression.Left)
+	flow.convert(node, expression.Right)
+
+	if isAssignmentOperator(expression.OperatorToken.Kind) {
+		flow.assign(expression.Left, newCell())
 	}
 }
 
 func (flow *valueFlow) unary(node *shimast.Node, _ *valueCell) {
-	changed, operator := operandAndOperator(node)
-	if operator == shimast.KindExclamationToken {
+	if node.Kind == shimast.KindPrefixUnaryExpression &&
+		node.AsPrefixUnaryExpression().Operator == shimast.KindExclamationToken {
 		return
 	}
 
-	flow.convert(node, changed)
+	flow.convert(node, unaryOperand(node))
 
-	if operator == shimast.KindPlusPlusToken || operator == shimast.KindMinusMinusToken {
-		flow.assign(changed, newCell())
+	if isIncrement(node) {
+		flow.assign(unaryOperand(node), newCell())
 	}
-}
-
-// operandAndOperator is the operand and the operator of a unary expression.
-func operandAndOperator(node *shimast.Node) (*shimast.Node, shimast.Kind) {
-	if node.Kind == shimast.KindPrefixUnaryExpression {
-		return node.AsPrefixUnaryExpression().Operand, node.AsPrefixUnaryExpression().Operator
-	}
-
-	return node.AsPostfixUnaryExpression().Operand, node.AsPostfixUnaryExpression().Operator
 }
 
 func (flow *valueFlow) template(node *shimast.Node, _ *valueCell) {
@@ -324,7 +321,7 @@ func (flow *valueFlow) elementsOf(held *entity, elements *valueCell) {
 	switch held.kind {
 	case outsideEntity, unknownEntity, packageEntity:
 		flow.put(elements, held)
-	case functionEntity, classEntity, objectEntity, libraryEntity, resolverEntity:
+	default:
 	}
 
 	flow.move(flow.member(held, elementsMember), elements)
@@ -340,6 +337,7 @@ func (flow *valueFlow) runIterator(site *shimast.Node, iterators, elements *valu
 
 	use := flow.newUse(site, rounds, elements)
 	use.name, use.named = doneValueMember, true
+
 	flow.each(rounds, func(held *entity) { flow.read(held, use) })
 }
 
@@ -444,8 +442,7 @@ func isInsideElement(node *shimast.Node) bool {
 // visit follows a node and everything in it. Types and declarations of what
 // exists elsewhere run nothing.
 func (flow *valueFlow) visit(node *shimast.Node) {
-	if isTypeNode(node) || node.Kind == shimast.KindInterfaceDeclaration ||
-		node.Kind == shimast.KindTypeAliasDeclaration || isStatement(node) && isAmbient(node) {
+	if isOnlyDescription(node) {
 		return
 	}
 
@@ -458,8 +455,7 @@ func (flow *valueFlow) visit(node *shimast.Node) {
 		flow.statement(node)
 	}
 
-	if _, isExpression := flow.kinds[node.Kind]; isExpression && node.Kind != shimast.KindIdentifier &&
-		node.Kind != shimast.KindThisKeyword && node.Kind != shimast.KindSuperKeyword {
+	if _, isExpression := flow.kinds[node.Kind]; isExpression && !isSimpleName(node) {
 		flow.of(node)
 	}
 
@@ -470,38 +466,70 @@ func (flow *valueFlow) visit(node *shimast.Node) {
 	})
 }
 
+// isOnlyDescription reports whether a node is a type, or a declaration of what exists
+// elsewhere.
+func isOnlyDescription(node *shimast.Node) bool {
+	return isTypeNode(node) || node.Kind == shimast.KindInterfaceDeclaration ||
+		node.Kind == shimast.KindTypeAliasDeclaration || isStatement(node) && isAmbient(node)
+}
+
+func isSimpleName(node *shimast.Node) bool {
+	return node.Kind == shimast.KindIdentifier || node.Kind == shimast.KindThisKeyword ||
+		node.Kind == shimast.KindSuperKeyword
+}
+
 // statement follows a statement or a declaration.
 func (flow *valueFlow) statement(node *shimast.Node) {
 	switch node.Kind {
 	case shimast.KindVariableDeclaration:
 		flow.variableDeclaration(node)
 	case shimast.KindReturnStatement:
-		if function := nearestFunction(node); node.Expression() != nil && function != nil {
-			flow.returned(node, function, node.Expression())
-		}
+		flow.returnStatement(node)
 	case shimast.KindThrowStatement:
 		flow.move(flow.of(node.Expression()), flow.thrown)
 	case shimast.KindCatchClause:
-		if caught := node.AsCatchClause().VariableDeclaration; caught != nil {
-			flow.bind(caught.Name(), flow.thrown)
-		}
+		flow.catchClause(node)
 	case shimast.KindForOfStatement:
 		flow.forOf(node)
 	case shimast.KindForInStatement:
-		if target := node.AsForInOrOfStatement().Initializer; target.Kind != shimast.KindVariableDeclarationList {
-			flow.assign(target, newCell())
-		}
+		flow.forIn(node)
 	case shimast.KindExportAssignment:
-		if symbol := node.Symbol(); symbol != nil {
-			flow.move(flow.of(node.Expression()), flow.variable(symbol))
-		}
+		flow.exportAssignment(node)
 	case shimast.KindDecorator:
-		flow.undecideOnce(node, false, "a decorator is not analysed")
-		flow.each(flow.of(node.Expression()), func(target *entity) {
-			flow.runHidden(node, target, newCell(), []*valueCell{flow.singleValue(flow.outside)}, newCell())
-		})
+		flow.decorator(node)
 	default:
 	}
+}
+
+func (flow *valueFlow) returnStatement(node *shimast.Node) {
+	if function := nearestFunction(node); node.Expression() != nil && function != nil {
+		flow.returned(node, function, node.Expression())
+	}
+}
+
+func (flow *valueFlow) catchClause(node *shimast.Node) {
+	if caught := node.AsCatchClause().VariableDeclaration; caught != nil {
+		flow.bind(caught.Name(), flow.thrown)
+	}
+}
+
+func (flow *valueFlow) forIn(node *shimast.Node) {
+	if target := node.AsForInOrOfStatement().Initializer; target.Kind != shimast.KindVariableDeclarationList {
+		flow.assign(target, newCell())
+	}
+}
+
+func (flow *valueFlow) exportAssignment(node *shimast.Node) {
+	if symbol := node.Symbol(); symbol != nil {
+		flow.move(flow.of(node.Expression()), flow.variable(symbol))
+	}
+}
+
+func (flow *valueFlow) decorator(node *shimast.Node) {
+	flow.undecideOnce(node, false, "a decorator is not analysed")
+	flow.each(flow.of(node.Expression()), func(target *entity) {
+		flow.runHidden(node, target, newCell(), []*valueCell{flow.singleValue(flow.outside)}, newCell())
+	})
 }
 
 // variableDeclaration gives the initializer to the names. Leaving the block of a

@@ -20,18 +20,24 @@ const flattening = "the list can hold itself"
 // readAgain adds these edges, when the values of all places are known.
 func (flow *valueFlow) readAgain() {
 	for _, site := range flow.trees {
-		var codes []*shimast.Node
-
-		for _, run := range flow.graph.runs[flow.graph.runner(site)] {
-			if run.site == site && !slices.Contains(codes, run.code) {
-				codes = append(codes, run.code)
-			}
-		}
-
+		codes := flow.codesAt(site)
 		for _, code := range codes {
 			flow.readResult(site, code, codes)
 		}
 	}
+}
+
+// codesAt are the codes that a call can run, each one once.
+func (flow *valueFlow) codesAt(site *shimast.Node) []*shimast.Node {
+	var codes []*shimast.Node
+
+	for _, run := range flow.graph.runs[flow.graph.runner(site)] {
+		if run.site == site && !slices.Contains(codes, run.code) {
+			codes = append(codes, run.code)
+		}
+	}
+
+	return codes
 }
 
 // readResult adds the edges from one code to those of the codes of the same place
@@ -42,35 +48,52 @@ func (flow *valueFlow) readResult(site, code *shimast.Node, codes []*shimast.Nod
 		return
 	}
 
-	tree, inOrder := map[*entity]bool{}, []*entity(nil)
-	add := func(cell *valueCell) {
-		for _, held := range cell.inOrder {
-			if !tree[held] {
-				tree[held] = true
-				inOrder = append(inOrder, held)
-			}
-		}
-	}
-
-	add(made.result)
-
-	for index := 0; index < len(inOrder); index++ {
-		flow.eachOwner(inOrder[index], map[*entity]bool{}, func(owner *entity) {
-			add(owner.every)
-			add(owner.getters)
-		})
-	}
-
-	if !slices.ContainsFunc(inOrder, func(held *entity) bool { return flow.isMadeBy(code, held) }) {
+	tree := flow.treeOf(made.result)
+	if !slices.ContainsFunc(tree.inOrder, func(held *entity) bool { return flow.isMadeBy(code, held) }) {
 		return
 	}
 
 	for _, next := range codes {
-		runs, found := flow.functions[next]
-		if found && (tree[runs.held] || flow.isCallbackAt(site, runs.held)) {
+		if flow.runsOn(tree, site, next) {
 			flow.graph.add(codeRun{from: code, code: next, site: site, direct: false})
 		}
 	}
+}
+
+// runsOn reports whether a code of a place runs on what a tree holds.
+func (flow *valueFlow) runsOn(tree *valueTree, site, code *shimast.Node) bool {
+	runs, found := flow.functions[code]
+
+	return found && (tree.holds[runs.held] || flow.isCallbackAt(site, runs.held))
+}
+
+// valueTree is everything that a value holds, at any depth.
+type valueTree struct {
+	holds   map[*entity]bool
+	inOrder []*entity
+}
+
+func (tree *valueTree) add(cell *valueCell) {
+	for _, held := range cell.inOrder {
+		if !tree.holds[held] {
+			tree.holds[held] = true
+			tree.inOrder = append(tree.inOrder, held)
+		}
+	}
+}
+
+func (flow *valueFlow) treeOf(value *valueCell) *valueTree {
+	tree := &valueTree{holds: map[*entity]bool{}, inOrder: nil}
+	tree.add(value)
+
+	for index := settings.FirstElement; index < len(tree.inOrder); index++ {
+		flow.eachOwner(tree.inOrder[index], map[*entity]bool{}, func(owner *entity) {
+			tree.add(owner.every)
+			tree.add(owner.getters)
+		})
+	}
+
+	return tree
 }
 
 // eachOwner tells watch of an entity, and of every entity whose members it has

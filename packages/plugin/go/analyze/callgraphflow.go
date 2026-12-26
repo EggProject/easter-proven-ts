@@ -25,19 +25,10 @@ type valueFlow struct {
 	// made are the objects that the library makes in a call, by the call.
 	made  map[*shimast.Node]*entity
 	moves map[cellMove]bool
-	// waiting are the cells with watchers that do not know all entities.
-	waiting []*valueCell
-	calls   []*callFlow
 	// kinds are the ways in which the expressions of each kind of syntax flow.
 	kinds   map[shimast.Kind]func(node *shimast.Node, into *valueCell)
 	unknown *entity
 	outside *entity
-	// ownLists says that a class of the project extends a list of the library.
-	ownLists bool
-	// reloads says that the project can change the cache of require.
-	reloads bool
-	// trees are the calls of functions of the library that read whole trees.
-	trees []*shimast.Node
 	// runners are the codes of places that another code runs than the one around
 	// them: the base of a class without a constructor runs in its construction.
 	runners map[*shimast.Node]*shimast.Node
@@ -52,19 +43,28 @@ type valueFlow struct {
 	ending    map[string]endingFunction
 	bounds    map[*entity]*entity
 	callbacks map[*shimast.Node]*callbackRuns
+	// waiting are the cells with watchers that do not know all entities.
+	waiting []*valueCell
+	calls   []*callFlow
+	// trees are the calls of functions of the library that read whole trees.
+	trees []*shimast.Node
+	// ownLists says that a class of the project extends a list of the library.
+	ownLists bool
+	// reloads says that the project can change the cache of require.
+	reloads bool
 }
 
 // functionFlow is what a function gets and gives.
 type functionFlow struct {
 	held *entity
 	// this holds the receivers, passed every argument of every call.
-	this       *valueCell
-	passed     *valueCell
-	parameters []*valueCell
-	result     *valueCell
-	yields     *valueCell
+	this   *valueCell
+	passed *valueCell
+	result *valueCell
+	yields *valueCell
 	// iterator is the generator object that a call of a generator gives.
-	iterator *entity
+	iterator   *entity
+	parameters []*valueCell
 }
 
 // classFlow is a class: the value of its name, its instances and its base.
@@ -124,6 +124,7 @@ func (flow *valueFlow) expressionKinds() map[shimast.Kind]func(node *shimast.Nod
 	inner := func(node *shimast.Node, into *valueCell) { flow.move(flow.of(node.Expression()), into) }
 	nothing := func(*shimast.Node, *valueCell) {}
 	function := func(node *shimast.Node, into *valueCell) { flow.put(into, flow.function(node).held) }
+	class := func(node *shimast.Node, into *valueCell) { flow.put(into, flow.class(node).held) }
 
 	return map[shimast.Kind]func(node *shimast.Node, into *valueCell){
 		shimast.KindIdentifier:                    flow.identifier,
@@ -131,7 +132,7 @@ func (flow *valueFlow) expressionKinds() map[shimast.Kind]func(node *shimast.Nod
 		shimast.KindSuperKeyword:                  flow.superValue,
 		shimast.KindFunctionExpression:            function,
 		shimast.KindArrowFunction:                 function,
-		shimast.KindClassExpression:               func(node *shimast.Node, into *valueCell) { flow.put(into, flow.class(node).held) },
+		shimast.KindClassExpression:               class,
 		shimast.KindObjectLiteralExpression:       flow.objectLiteral,
 		shimast.KindArrayLiteralExpression:        flow.arrayLiteral,
 		shimast.KindPropertyAccessExpression:      flow.access,
@@ -324,28 +325,38 @@ func (flow *valueFlow) variable(symbol *shimast.Symbol) *valueCell {
 // libraryValue is a function of the library that is used as a value, such as
 // values.map(String), or an object of the library, such as Math.
 func (flow *valueFlow) libraryValue(node, declaration *shimast.Node, into *valueCell) {
-	checker := flow.graph.analyzer.checker
-
-	used := checker.GetTypeAtLocation(node)
+	used := flow.graph.analyzer.checker.GetTypeAtLocation(node)
 	if used == nil {
 		return
 	}
 
-	isFunction := false
+	called := flow.calledDeclarations(used)
+	for _, function := range called {
+		flow.put(into, flow.libraryFunction(function))
+	}
 
-	for _, kind := range []shimchecker.SignatureKind{shimchecker.SignatureKindCall, shimchecker.SignatureKindConstruct} {
-		for _, signature := range shimchecker.Checker_getSignaturesOfType(checker, used, kind) {
-			if signature.Declaration() != nil {
-				isFunction = true
+	if len(called) == settings.EmptyLength && used.Flags()&shimchecker.TypeFlagsObject != noFlags {
+		flow.put(into, flow.libraryFunction(declaration))
+	}
+}
 
-				flow.put(into, flow.libraryFunction(signature.Declaration()))
-			}
+// calledDeclarations are the declarations that a call of a value of a type, or its
+// construction, runs.
+func (flow *valueFlow) calledDeclarations(used *shimchecker.Type) []*shimast.Node {
+	checker := flow.graph.analyzer.checker
+
+	var declarations []*shimast.Node
+
+	for _, signature := range slices.Concat(
+		shimchecker.Checker_getSignaturesOfType(checker, used, shimchecker.SignatureKindCall),
+		shimchecker.Checker_getSignaturesOfType(checker, used, shimchecker.SignatureKindConstruct),
+	) {
+		if signature.Declaration() != nil {
+			declarations = append(declarations, signature.Declaration())
 		}
 	}
 
-	if !isFunction && used.Flags()&shimchecker.TypeFlagsObject != 0 {
-		flow.put(into, flow.libraryFunction(declaration))
-	}
+	return declarations
 }
 
 // libraryFunction is the entity of a function or an object that a declaration of
@@ -390,7 +401,7 @@ func (flow *valueFlow) keyName(key *shimast.Node) (string, bool) {
 
 	switch key.Kind {
 	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral, shimast.KindNumericLiteral:
-		if _, parseError := strconv.ParseFloat(key.Text(), 64); parseError == nil {
+		if isNumber(key.Text()) {
 			return elementsMember, true
 		}
 
@@ -404,6 +415,12 @@ func (flow *valueFlow) keyName(key *shimast.Node) (string, bool) {
 	}
 
 	return "", false
+}
+
+func isNumber(text string) bool {
+	_, parseError := strconv.ParseFloat(text, settings.DoubleBits)
+
+	return parseError == nil
 }
 
 // symbolTypeName is the global object with the well-known symbols.

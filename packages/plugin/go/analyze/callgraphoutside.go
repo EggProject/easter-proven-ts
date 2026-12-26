@@ -46,31 +46,23 @@ func (flow *valueFlow) isPlain(current *shimchecker.Type) bool {
 // expression: every way to it goes through a declaration with a type, and through
 // no assertion and no any.
 func (flow *valueFlow) isChecked(expression *shimast.Node) bool {
-	checker := flow.graph.analyzer.checker
-
 	switch expression.Kind {
-	case shimast.KindParenthesizedExpression, shimast.KindNonNullExpression, shimast.KindSatisfiesExpression:
+	case shimast.KindParenthesizedExpression, shimast.KindNonNullExpression, shimast.KindSatisfiesExpression,
+		shimast.KindAwaitExpression:
 		return flow.isChecked(expression.Expression())
 	case shimast.KindIdentifier:
-		symbol := checker.GetSymbolAtLocation(expression)
-
-		return symbol != nil && !slices.ContainsFunc(
-			checker.SkipAlias(symbol).Declarations(),
-			func(declaration *shimast.Node) bool { return !flow.isTyped(declaration) },
-		)
+		return flow.isCheckedName(expression)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return !isAnyType(checker.GetTypeAtLocation(expression.Expression())) && flow.isChecked(expression.Expression())
+		return !isAnyType(flow.graph.analyzer.checker.GetTypeAtLocation(expression.Expression())) &&
+			flow.isChecked(expression.Expression())
 	case shimast.KindCallExpression:
 		return flow.givesChecked(expression)
-	case shimast.KindAwaitExpression:
-		return flow.isChecked(expression.Expression())
 	case shimast.KindConditionalExpression:
 		branches := expression.AsConditionalExpression()
 
-		return flow.isChecked(branches.WhenTrue) && flow.isChecked(branches.WhenFalse)
+		return flow.areChecked(branches.WhenTrue, branches.WhenFalse)
 	case shimast.KindBinaryExpression:
-		return flow.isChecked(expression.AsBinaryExpression().Left) &&
-			flow.isChecked(expression.AsBinaryExpression().Right)
+		return flow.areChecked(expression.AsBinaryExpression().Left, expression.AsBinaryExpression().Right)
 	case shimast.KindThisKeyword, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
 		shimast.KindTemplateExpression, shimast.KindNumericLiteral, shimast.KindTrueKeyword, shimast.KindFalseKeyword,
 		shimast.KindArrowFunction, shimast.KindFunctionExpression, shimast.KindRegularExpressionLiteral:
@@ -78,6 +70,23 @@ func (flow *valueFlow) isChecked(expression *shimast.Node) bool {
 	default:
 		return false
 	}
+}
+
+func (flow *valueFlow) areChecked(expressions ...*shimast.Node) bool {
+	return !slices.ContainsFunc(expressions, func(expression *shimast.Node) bool {
+		return !flow.isChecked(expression)
+	})
+}
+
+// isCheckedName reports whether every declaration of a name states what it holds.
+func (flow *valueFlow) isCheckedName(name *shimast.Node) bool {
+	checker := flow.graph.analyzer.checker
+	symbol := checker.GetSymbolAtLocation(name)
+
+	return symbol != nil && !slices.ContainsFunc(
+		checker.SkipAlias(symbol).Declarations(),
+		func(declaration *shimast.Node) bool { return !flow.isTyped(declaration) },
+	)
 }
 
 // isTyped reports whether the checks see what a declaration gets: it states its
@@ -100,7 +109,7 @@ func (flow *valueFlow) isTyped(declaration *shimast.Node) bool {
 	}
 
 	list := declaration.Parent
-	if list.Flags&shimast.NodeFlagsConst == 0 {
+	if list.Flags&shimast.NodeFlagsConst == noFlags {
 		return false
 	}
 
@@ -134,9 +143,7 @@ func (flow *valueFlow) givesChecked(call *shimast.Node) bool {
 		return false
 	}
 
-	return !slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
-		return !flow.isChecked(argument)
-	})
+	return flow.areChecked(call.Arguments()...)
 }
 
 // isAnyType reports whether a type says nothing about a value.

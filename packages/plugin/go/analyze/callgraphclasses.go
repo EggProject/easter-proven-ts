@@ -15,13 +15,7 @@ func (flow *valueFlow) findSubclasses(node *shimast.Node) {
 	}
 
 	if isClass(node) {
-		if heritage := baseExpression(node); heritage != nil {
-			for _, declaration := range flow.declarationsOf(skipOuter(heritage)) {
-				if isClass(declaration) {
-					flow.subclasses[declaration] = append(flow.subclasses[declaration], node)
-				}
-			}
-		}
+		flow.noteSubclass(node)
 	}
 
 	node.ForEachChild(func(child *shimast.Node) bool {
@@ -29,6 +23,20 @@ func (flow *valueFlow) findSubclasses(node *shimast.Node) {
 
 		return false
 	})
+}
+
+// noteSubclass notes a class for the class that it extends.
+func (flow *valueFlow) noteSubclass(class *shimast.Node) {
+	heritage := baseExpression(class)
+	if heritage == nil {
+		return
+	}
+
+	for _, declaration := range flow.declarationsOf(skipOuter(heritage)) {
+		if isClass(declaration) {
+			flow.subclasses[declaration] = append(flow.subclasses[declaration], class)
+		}
+	}
 }
 
 // declarationsOf are the declarations of the name that an expression uses.
@@ -158,27 +166,35 @@ func (flow *valueFlow) classMember(made *classFlow, member *shimast.Node) {
 			flow.constructor(made, member)
 		}
 	case shimast.KindMethodDeclaration, shimast.KindGetAccessor, shimast.KindSetAccessor:
-		owner, this := made.instance, made.self
-		if isStaticMember(member) {
-			owner, this = made.held, made.statics
-		}
-
 		if isCode(member) {
-			flow.method(owner, member, this)
-			flow.declare(owner, member)
+			flow.classMethod(made, member)
 		}
 	case shimast.KindPropertyDeclaration:
-		owner := made.instance
-		if isStaticMember(member) {
-			owner = made.held
-		}
-
-		flow.declare(owner, member)
-
-		if member.Initializer() != nil {
-			flow.move(flow.of(member.Initializer()), flow.memberCell(owner, member, ""))
-		}
+		flow.field(made, member)
 	default:
+	}
+}
+
+func (flow *valueFlow) classMethod(made *classFlow, member *shimast.Node) {
+	owner, this := made.instance, made.self
+	if isStaticMember(member) {
+		owner, this = made.held, made.statics
+	}
+
+	flow.method(owner, member, this)
+	flow.declare(owner, member)
+}
+
+func (flow *valueFlow) field(made *classFlow, member *shimast.Node) {
+	owner := made.instance
+	if isStaticMember(member) {
+		owner = made.held
+	}
+
+	flow.declare(owner, member)
+
+	if member.Initializer() != nil {
+		flow.move(flow.of(member.Initializer()), flow.memberCell(owner, member, ""))
 	}
 }
 

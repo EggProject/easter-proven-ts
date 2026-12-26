@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -35,9 +36,9 @@ type callGraph struct {
 	known    map[codeRun]bool
 	// parts are the strongly connected parts by the codes in them.
 	parts     map[*shimast.Node]*recursivePart
+	files     map[*shimast.SourceFile]int
 	inOrder   []*recursivePart
 	undecided []undecidedCall
-	files     map[*shimast.SourceFile]int
 }
 
 // codeRun is an edge of the graph: from can run code at site.
@@ -91,15 +92,11 @@ func (analyzer *Analyzer) newCallGraph() *callGraph {
 
 // order compares two places of the source: by file, then by position.
 func (graph *callGraph) order(left, right *shimast.Node) int {
-	if difference := graph.files[sourceFileOf(left)] - graph.files[sourceFileOf(right)]; difference != 0 {
-		return difference
-	}
-
-	if difference := left.Pos() - right.Pos(); difference != 0 {
-		return difference
-	}
-
-	return left.End() - right.End()
+	return cmp.Or(
+		graph.files[sourceFileOf(left)]-graph.files[sourceFileOf(right)],
+		left.Pos()-right.Pos(),
+		left.End()-right.End(),
+	)
 }
 
 // add records an edge once.
@@ -203,15 +200,24 @@ func (graph *callGraph) reaches(from *shimast.Node, wanted func(code *shimast.No
 			return true
 		}
 
-		for _, run := range graph.runs[code] {
-			if !seen[run.code] {
-				seen[run.code] = true
-				waiting = append(waiting, run.code)
-			}
-		}
+		waiting = append(waiting, graph.newRuns(code, seen)...)
 	}
 
 	return false
+}
+
+// newRuns are the codes that a code can run and that were not seen before.
+func (graph *callGraph) newRuns(code *shimast.Node, seen map[*shimast.Node]bool) []*shimast.Node {
+	var found []*shimast.Node
+
+	for _, run := range graph.runs[code] {
+		if !seen[run.code] {
+			seen[run.code] = true
+			found = append(found, run.code)
+		}
+	}
+
+	return found
 }
 
 // component is the strongly connected part of a code, or nil when the code
