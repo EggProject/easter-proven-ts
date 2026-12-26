@@ -27,11 +27,6 @@ const (
 func writtenProject(test *testing.T) flags {
 	test.Helper()
 
-	const (
-		folderMode = 0o700
-		fileMode   = 0o600
-	)
-
 	// The temporary directory of macOS is a symbolic link; TypeScript names the
 	// files by their real paths.
 	directory, resolveError := filepath.EvalSymlinks(test.TempDir())
@@ -48,12 +43,12 @@ func writtenProject(test *testing.T) flags {
 	} {
 		file := filepath.Join(directory, filepath.FromSlash(name))
 
-		folderError := os.MkdirAll(filepath.Dir(file), folderMode)
+		folderError := os.MkdirAll(filepath.Dir(file), settings.PrivateDirectoryMode)
 		if folderError != nil {
 			test.Fatal(folderError)
 		}
 
-		writeError := os.WriteFile(file, []byte(text), fileMode)
+		writeError := os.WriteFile(file, []byte(text), settings.PrivateFileMode)
 		if writeError != nil {
 			test.Fatal(writeError)
 		}
