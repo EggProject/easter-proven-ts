@@ -182,7 +182,7 @@ npm run format         # npm run format:check only checks
 ```
 
 - **Before a push, everything that the change affects is green on the computer:** `npm test` and `npm test -- format lint-go lint-typescript`. Before the merge, the CI on GitHub is green ("Continuous integration").
-- In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.
+- In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice. z3 is no such tool, because `npm test` builds it itself: when that fails, the tests that need it fail everywhere.
 - Every bug fix gets a regression test that fails without the fix.
 - Every linter runs at its strictest setting, and both linters and the format check report nothing.
 - A number in the code is a constant whose full-word name says what it is, never a placeholder.
