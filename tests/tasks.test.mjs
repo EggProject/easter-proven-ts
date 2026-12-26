@@ -22,6 +22,8 @@ import { test } from "node:test";
 const LINK_TO_SKILLS = ".claude/skills";
 const PLUGIN = "@easter-proven-ts/plugin";
 const RUNNER = "scripts/run-task.mjs ";
+// Its result would contain the solver of this platform too, and Turborepo would write it over the one that other tasks are running. The program itself keeps every file that is in place.
+const EVERY_SOLVER_PACKAGE = `${PLUGIN}#build:z3-packages`;
 const ONCE = 1;
 const { matchesGlob } = path;
 
@@ -99,12 +101,17 @@ await test("every script of a task is a task of turbo.json and the other way rou
   }
 });
 
-await test("no task leaves out its inputs or the cache, and the results on the server are signed", () => {
+await test("no task leaves out its inputs, and the results are stored and signed", () => {
   for (const [name, { cache = true, inputs }] of Object.entries(tasks)) {
     assert.ok(Array.isArray(inputs), `${name} states its inputs`);
-    assert.equal(cache, true, `${name} is stored`);
+    assert.equal(cache, name !== EVERY_SOLVER_PACKAGE, `${name} is stored`);
   }
   assert.equal(/** @type {{ signature?: unknown }} */ (remoteCache).signature, true);
+});
+
+await test("no folder below the root has a .gitattributes, because every task states only that of the root", () => {
+  const below = files.filter((file) => file.toLowerCase().endsWith("/.gitattributes"));
+  assert.deepEqual(below, []);
 });
 
 await test("every test file of JavaScript belongs to exactly one task", () => {

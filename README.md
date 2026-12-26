@@ -154,7 +154,7 @@ npm run format       # Oxfmt 0.84.0 formats the repository; npm run format:check
 flowchart LR
   A["npm run container"] --> B["Build the image, with a builder of this checkout"]
   B --> C["Copy the checkout into the volume"]
-  C --> D["scripts/setup.sh: mise, and with it Node.js and golangci-lint; npm packages"]
+  C --> D["scripts/setup.sh: mise, and with it Node.js and golangci-lint; npm packages; z3 package of this platform"]
   D --> E["Run the command"]
   E --> F["npm run container:clean removes what was made for this checkout"]
 ```

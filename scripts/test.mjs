@@ -4,6 +4,7 @@
 import {
   EMPTY_LENGTH,
   MAIN_BRANCH,
+  NO_TELEMETRY,
   REPOSITORY_ROOT,
   SUCCESS,
   TURBOREPO_CONFIGURATION_PATH,
@@ -14,6 +15,7 @@ import { runCaptured, runInherited } from "./child-process.mjs";
 import os from "node:os";
 import { parseArgs as parseArguments } from "node:util";
 import { readFile } from "node:fs/promises";
+import { writeGoWork } from "./go-environment.mjs";
 
 const KIND = /(?:^|#)(?:check:)?(?<kind>[^#:]+)(?=:|$)/u;
 // They run only when their name is given.
@@ -21,6 +23,7 @@ const NO_TESTS = new Set(["build", "format", "lint-go", "lint-typescript"]);
 // Each of these uses every processor by itself, and the linter of TypeScript needs the packages of the examples, which their tests install again.
 const ALONE = new Set(["lint-go", "lint-typescript", "renaming", "solver"]);
 const ONE_AT_A_TIME = 1;
+const ROOT_USER = 0;
 
 /**
  * The tasks of turbo.json by their kind.
@@ -65,7 +68,13 @@ const runTasks = async (tasks, limit, { base, options }) => {
   const run = [`--concurrency=${String(limit)}`, "--continue=dependencies-successful"];
   return runInherited(TURBOREPO_PATH, ["run", ...tasks, ...options, ...run], {
     directory: REPOSITORY_ROOT,
-    environment: { TURBO_TELEMETRY_DISABLED: "1", ...process.env, TURBO_SCM_BASE: base },
+    environment: {
+      ...NO_TELEMETRY,
+      ...process.env,
+      // Two tasks of turbo.json name it: root reads every file, so a test of an unreadable one skips itself.
+      RUNS_AS_ROOT: String(process.getuid?.() === ROOT_USER),
+      TURBO_SCM_BASE: base,
+    },
   });
 };
 
@@ -75,7 +84,8 @@ const runTasks = async (tasks, limit, { base, options }) => {
  * @returns {Promise<{ readonly base: string, readonly options: readonly string[] }>} The commit, and the option of Turborepo.
  */
 const comparisonOf = async (isEverything) => {
-  const { TURBO_SCM_BASE: base = MAIN_BRANCH } = process.env;
+  const { TURBO_SCM_BASE: given = "" } = process.env;
+  const base = given === "" ? MAIN_BRANCH : given;
   if (isEverything) {
     return { base, options: [] };
   }
@@ -128,6 +138,8 @@ const chosenTasks = (isAlone) =>
   (tasks.get(isAlone) ?? []).flatMap((kind) => kinds.get(kind) ?? []);
 const comparison = await comparisonOf(values.all);
 await writeCacheKey();
+// Before the tasks start, because a task that wrote it for the first time would disturb the build of the plugin.
+await writeGoWork();
 const together = await runTasks(chosenTasks(false), os.availableParallelism(), comparison);
 const alone = await runTasks(chosenTasks(true), ONE_AT_A_TIME, comparison);
 process.exitCode = together === SUCCESS ? alone : together;

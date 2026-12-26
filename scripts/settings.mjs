@@ -109,6 +109,8 @@ const NO_C_COMPILER = {
   GCCGO: "none",
   PKG_CONFIG: "none",
 };
+// Turborepo sends nothing to its maker.
+const NO_TELEMETRY = { TURBO_TELEMETRY_DISABLED: "1" };
 const CACHE_KEY_PATH = path.join(REPOSITORY_ROOT, "turbo-cache-key.json");
 const GO_LINT_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, ".golangci.yml");
 const OXLINT_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, ".oxlintrc.json");
@@ -147,6 +149,7 @@ export {
   BUNDLED_MODULE_VERSION,
   CACHE_KEY_PATH,
   NO_C_COMPILER,
+  NO_TELEMETRY,
   SKIPPED_WITHOUT,
   COMMAND_FAILED,
   CONTAINER_CHECKOUT_PATH,

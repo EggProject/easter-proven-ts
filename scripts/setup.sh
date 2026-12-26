@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes a checkout ready for work on Linux: Node.js and golangci-lint, which mise installs by mise.toml and mise.lock, and the npm packages. What is in place already is kept, so it can run again at any time.
+# Makes a checkout ready for work on Linux: Node.js and golangci-lint, which mise installs by mise.toml and mise.lock, the npm packages, and the z3 package of this platform. What is in place already is kept, so it can run again at any time.
 set -eu
 cd "$(dirname "$0")/.."
 

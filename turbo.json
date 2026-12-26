@@ -88,13 +88,13 @@
       "outputLogs": "new-only"
     },
     "@easter-proven-ts/plugin#build:z3-packages": {
+      "cache": false,
       "dependsOn": ["build:z3"],
       "inputs": [
         "go/solvers/binaries.json",
         "$TURBO_ROOT$/scripts/build-solver-packages.mjs",
         "$TURBO_ROOT$/scripts/zip.mjs"
       ],
-      "outputs": ["$TURBO_ROOT$/packages/z3-*/bin/**"],
       "outputLogs": "new-only"
     },
     "@easter-proven-ts/plugin#check:lint-go": {
@@ -388,6 +388,7 @@
       "outputLogs": "new-only"
     },
     "//#check:scripts:skill-clean": {
+      "env": ["RUNS_AS_ROOT"],
       "inputs": [".agents/skills/clean/scripts/**"],
       "outputLogs": "new-only"
     },
@@ -402,6 +403,7 @@
       "outputLogs": "new-only"
     },
     "//#check:scripts:skill-skill-authoring": {
+      "env": ["RUNS_AS_ROOT"],
       "inputs": [
         ".agents/skills/skill-authoring/scripts/**",
         "!.agents/skills/skill-authoring/scripts/test/fixtures/text-lint/.hidden/**",

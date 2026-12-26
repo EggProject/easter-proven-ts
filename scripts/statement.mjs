@@ -1,6 +1,7 @@
 // What a task of Turborepo states: which files count for its result, by the plan of Turborepo and by turbo.json. scripts/trace.mjs compares it with what the task reads.
 import {
   EMPTY_LENGTH,
+  NO_TELEMETRY,
   REPOSITORY_ROOT,
   SUCCESS,
   TURBOREPO_CONFIGURATION_PATH,
@@ -146,7 +147,7 @@ const askTurborepo = async (packageName, task, environment) => {
   const [{ errors, output, status }, configuration] = await Promise.all([
     runCapturedBytes(TURBOREPO_PATH, ["run", task, `--filter=${packageName}`, "--dry=json"], {
       directory: REPOSITORY_ROOT,
-      environment,
+      environment: { ...NO_TELEMETRY, ...environment },
     }),
     readFile(TURBOREPO_CONFIGURATION_PATH, "utf8"),
   ]);

@@ -31,7 +31,7 @@ Turborepo makes a hash of the content of every file that a task states, of its c
 - **The npm packages of the root.** When one of them changes, everything runs.
 - **What runs the tasks:** the files in `globalDependencies` of `turbo.json`.
 - **The settings of the root:** Turborepo itself looks at the packages, the commands and the workspaces in `package.json`. For a change of another field, for example `imports`, `npm test` leaves nothing out ([scripts/cache-key.mjs](../scripts/cache-key.mjs)).
-- **The computer:** `npm test` writes the system, its version, the processor, the version of Node.js, whether strace is there and which programs are missing, without which a test skips itself, into `turbo-cache-key.json`, which Git ignores. A result from macOS therefore never stands for one from Linux, and one without a trace never for one with it.
+- **The computer:** `npm test` writes the system, its version, the processor, the version of Node.js, whether strace is there and which programs are missing, without which a test skips itself, into `turbo-cache-key.json`, which Git ignores. A result from macOS therefore never stands for one from Linux, and one without a trace never for one with it. Two tests of a file that cannot be read skip themselves for root, who reads everything, so their two tasks also state `RUNS_AS_ROOT`, which `npm test` sets.
 
 A change of a Go test also runs what uses the plugin: ttsc names a built plugin after every file in its folder, the tests too, and would build a stored one again when one of them differs. It names it after the C compiler as well, which can differ between two computers, so the tasks run without one (`NO_C_COMPILER` in [scripts/settings.mjs](../scripts/settings.mjs)).
 
@@ -43,7 +43,7 @@ A defect in these programs could leave out its own test, and every job would be 
 
 ## The cache on the server
 
-The results are also stored on a server of the owner, a [DuckTors cache server](https://ducktors.github.io/turborepo-remote-cache/). Everything stands there: the output of the tests and the linters, the built plugin and the z3 packages.
+The results are also stored on a server of the owner, a [DuckTors cache server](https://ducktors.github.io/turborepo-remote-cache/). Everything stands there: the output of the tests and the linters, the built plugin and the z3 package of the platform that ran. The packages of all platforms are not stored, because Turborepo would write the one of this platform over a z3 that other tasks are running; the program that builds them keeps every file that is in place.
 
 | Who                                                                | Reads | Writes |
 | ------------------------------------------------------------------ | ----- | ------ |

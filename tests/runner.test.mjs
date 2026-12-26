@@ -1,6 +1,6 @@
 // Tests what "npm test" asks of Turborepo: which tasks, whether it looks at the change, and that a failure or an unknown name is never a success. The program runs as a copy in a folder of its own, where small programs stand in for Turborepo and for strace.
 import { ARGUMENTS_START, COMMAND_FAILED, SCRIPTS_PATH, SUCCESS } from "#scripts/settings.mjs";
-import { cp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { takeCalls, withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -34,6 +34,18 @@ const BASE = "refs/remotes/origin/main";
 const AFFECTED = "--affected";
 
 /**
+ * Makes the folders of ttsc from which the go.work is written.
+ * @param {string} directory - The folder of the copy.
+ * @returns {Promise<void>} When they exist.
+ */
+const makeEmptyTtsc = async (directory) => {
+  const trees = ["bridge", "shim"].map((tree) =>
+    path.join(directory, "node_modules", "ttsc", tree),
+  );
+  await Promise.all(trees.map(async (tree) => mkdir(tree, { recursive: true })));
+};
+
+/**
  * Runs "npm test" in a folder of its own.
  * @param {readonly string[]} given - Its arguments.
  * @param {{ readonly before?: string, readonly failure?: string, readonly hasBase?: boolean, readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, whether Git has the commit to compare with, whether there is a strace, and more variables of the environment.
@@ -48,6 +60,7 @@ const runTests = async (
     const log = path.join(directory, "log");
     await mkdir(programs);
     await Promise.all([
+      makeEmptyTtsc(directory),
       cp(SCRIPTS_PATH, path.join(directory, "scripts"), {
         filter: (file) => !file.includes("node_modules"),
         recursive: true,
@@ -125,6 +138,33 @@ await test("names select the kinds of the tasks, and --all does not look at the 
 await test("a base that the environment names is the one that is compared", async () => {
   const { calls } = await runTests(["scripts"], { variables: { TURBO_SCM_BASE: "one-commit" } });
   assert.ok(calls.every((call) => call.startsWith("one-commit ")));
+  const empty = await runTests(["scripts"], { variables: { TURBO_SCM_BASE: "" } });
+  assert.ok(empty.calls.every((call) => call.startsWith(`${BASE} `)));
+});
+
+await test("the go.work that is in place already stays the same file, because ttsc discards a build during which it is replaced", async () => {
+  await withDirectory(async (directory) => {
+    const scripts = path.join(directory, "scripts");
+    await Promise.all([
+      cp(SCRIPTS_PATH, scripts, {
+        filter: (file) => !file.includes("node_modules"),
+        recursive: true,
+      }),
+      makeEmptyTtsc(directory),
+    ]);
+    const write = async () => {
+      const { output, status } = await runCaptured(
+        process.execPath,
+        [path.join(scripts, "go-environment.mjs")],
+        {},
+      );
+      assert.equal(status, SUCCESS, output);
+      const { ctimeMs, ino } = await stat(path.join(directory, "go.work"));
+      return { ctimeMs, ino };
+    };
+    const first = await write();
+    assert.deepEqual(await write(), first);
+  });
 });
 
 await test("without the commit to compare with nothing is left out", async () => {
