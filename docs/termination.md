@@ -34,7 +34,7 @@ flowchart TD
   A["The state at the head of the loop: any values that the proven invariants allow"] --> B["One round: the condition holds and the path comes back to the head, also through continue"]
   B --> C{"Does any path come back?"}
   C -->|no| Z(["The loop has one round and ends"])
-  C -->|yes| D["The next candidate: a number, the length of a text or a list, a pair"]
+  C -->|yes| D["The next candidate: a list that is emptied or filled, a number, a text that gets shorter, a pair"]
   D --> E{"z3: is there a round in which it does not rise or fall?"}
   E -->|unsat| Z
   E -->|"sat or unknown, and a candidate is left"| D
@@ -49,7 +49,7 @@ flowchart TD
 - `NaN` compares false with everything, so a value that can be `NaN` neither rises nor falls.
 - `value * 0.1` reaches 0 after 324 rounds from 1, and `value * 0.9` stays at the number 2.5e-323 for ever, because the result is rounded up to the same number. z3 tells the two apart, because it calculates with the rounding.
 
-**Why it is not enough for a `bigint`.** It has no largest value, so a rising `bigint` needs a proven bound.
+**Why it is not enough for a `bigint`.** It has no largest value, so a rising `bigint` needs a proven bound. The plugin does not calculate with `bigint`, so a loop that ends only because of one is `CP200`.
 
 ### The length of something that can grow
 
@@ -57,11 +57,12 @@ In `for (let index = 0; index < values.length; index++) { values.push(1); }` the
 
 So **the upper bound of a length is no hypothesis of the check when the repetition can make a list, a set, a map or a text longer.** The same holds for every value that is made during such a repetition, because the bound can hide behind it: the result of `size(values)` with the return type `PositiveOrZeroInteger`, a getter, an element. Values that exist before the repetition and do not change keep their bounds. What is left as a proof does not use the bound:
 
-- the length falls, as in a queue that only gets shorter;
-- a fixed limit minus the length falls, as in `while (values.length < 10) { values.push(1); }`;
+- a list that only one variable holds loses an element in every round, and the condition asks whether one is left;
+- a list that only one variable holds gets an element in every round, and the condition keeps its length below a fixed limit, as in `while (values.length < 10) { values.push(1); }`;
+- a text gets shorter in every round, or longer while the condition keeps it below a fixed limit;
 - another number of the loop rises or falls by itself.
 
-How the length changes is part of the check: `push` adds the number of its arguments, which can be 0, and `pop` of an empty list changes nothing. When code that the plugin does not see can change the list, the change is not known. An `await` and a `yield` are such places: other code runs there, and it can hold the same list, also when the parameter is `readonly`.
+`push` without an argument or with a spread can add nothing, and `pop` of an empty list takes nothing away, so neither counts as such a round. When code that the plugin does not see can change the list, the change is not known. An `await` and a `yield` are such places: other code runs there, and it can hold the same list, also when the parameter is `readonly`. The search for what can grow counts every kind of syntax that it does not know as such code.
 
 ### Two values in an order
 
@@ -74,7 +75,7 @@ How the length changes is part of the check: `push` adds the number of its argum
 - **No round can leave.** The invariants prove that every round comes back to the head, and nothing in the body can throw. `for (;;) {}` is the simplest one.
 - **A round that changes nothing.** The state at the start of the loop comes back unchanged. The comparison is `=` of SMT-LIB and not `===`: `0 === -0`, but `1 / 0` and `1 / -0` differ, so a loop can leave with one and stay with the other. The comparison covers everything that the round reads or changes.
 
-In both cases the program has to reach the loop with these values. A value that the plugin only knows by its type, for example the result of a call, may never occur, so a loop behind it is `CP200` and not `CP100`.
+In both cases the program has to reach the loop with these values, so the code in front of the loop and in it has to be known exactly. A value that the plugin only knows by its type, for example the result of a call, may never occur, so a loop behind it is `CP200` and not `CP100`. A loop in which one number stays and another one changes, such as a counter of pages beside a step of 0, is `CP200` as well: no state comes back.
 
 ## Recursion
 
@@ -122,7 +123,25 @@ flowchart TD
 - **A `Set` and a `Map`** count what is added, not their size. An element that is deleted and added again is visited again, so `all.delete(item); all.add(item);` never ends although the size stays 1.
 - **A generator** may be endless. Then two things are proven: each step ends (no endless path between two `yield`s, and none in a `finally`, which runs when the reader leaves), and the reader leaves. A reader that leaves on every path needs only the first. A reader that goes to the end needs a generator that ends.
 - `filter` of an endless generator does not keep the first of the two: one step can search for ever.
-- An iterator that is written by hand is code like any other: its `next` and `return` are proven to end, and a traversal of it needs a value that rises or falls.
+- An iterator that is written by hand is code like any other: its `next` and `return` are proven to end. That it says at some time that it is done is proven only by the run that the next section describes. The run follows an iterator in an object literal; one that an object of a class gives, with a `next` of its own, is `CP200`.
+
+### A run of the code itself
+
+A generator and the code that reads it often depend on nothing from outside. Then the plugin runs both step by step, as JavaScript does, for at most 100,000 steps:
+
+```mermaid
+flowchart TD
+  A["Run the function from its start, with every value that is known"] --> B{"Does a branch or a call need a value that is not known?"}
+  B -->|yes| C["Stop: the other rules decide"]
+  B -->|no| D{"What does the run show?"}
+  D -->|"the reader leaves, or the source ends"| E(["Proven"])
+  D -->|"a state that it had before comes back"| F(["CP100 with the values of the state"])
+  D -->|"neither within the limit of steps"| C
+```
+
+**Why a state that comes back is a proof.** The state has everything that decides the next step: the variables of every open scope with the objects behind them, and how far each traversal is. The same state leads to the same steps, and so to the same state again. The run began at the start of the function and used no unknown value, so every call of the function gets there. Without this second half it is no proof, and the answer stays `CP200`.
+
+So `for (const value of digits()) { if (value === 3) { break; } }` is proven, where `digits` counts from 0 to 9 and begins again, and with `value === 11` it is `CP100`. A generator without an end whose reader leaves by a counter of its own beside a condition from outside is `CP200` today, `numbers().take(1000)` in its place is proven.
 
 ## Repetition in asynchronous code
 
@@ -141,7 +160,7 @@ A `Promise` that was stored before may be settled already, and an `await` of a s
 
 The main loop of a server has no end, and no proof can give it one. It is written with `runForever` of `@easter-proven-ts/types`, which calls its callback, waits for it and does this again. The plugin does not prove that `runForever` ends. It proves the rest: every round ends, and every round lets other work run, because an `await` stands on every path that ends the round normally.
 
-`runForever` is known by the digest of the library and not by its name, so a function of a project with the same name gets no exception.
+`runForever` is known by the digest of the library and not by its name, so a function of a project with the same name gets no exception. The round has to be written into the call. A wait counts as none only when it is proven to end with the microtasks: `await undefined`, `await Promise.resolve()`, a function whose own waits are of this kind. A `Promise` that was made in front of the rounds can be settled already, and nothing shows it; for it there is only the warning at the `await`.
 
 An `await` is a border of the proof. Whether the `Promise` behind it settles is not proven yet, so each `await` gets the warning `CP201`, and the build does not fail for it.
 
@@ -149,12 +168,29 @@ An `await` is a border of the proof. Whether the `Promise` behind it settles is 
 
 `while (!(await isReady())) {}`, reading until `done` and `for await` over a source from outside have no end that can be proven, because the input can be endless. No tool proves it. They are `CP200`, and the message shows the form that can be proven: a counter with a limit, and an `Error` behind it.
 
+## Code that the plugin does not read
+
+A function of ECMAScript or of the platform ends when its specification says so, and the plugin has a list of them, each with its clause. The list also says whether the function runs code of the project: `sort` runs its comparator, `JSON.stringify` runs `toJSON`, `setTimeout` runs its callback later. `dispatchEvent`, `abort`, `click` and `emit` are left out on purpose, because they run every listener before they return.
+
+A function that is not in the list, and every function of a package that the project does not `exclude`, is `CP200`: its code can run for ever, and no declaration says it. Reading the JavaScript of packages is [#47](https://github.com/EggProject/easter-proven-ts/issues/47).
+
 ## What the proof does not cover
 
 - **The depth of the stack.** A recursion that ends can still be too deep. The limit depends on the engine: the same recursion reached 12,524 levels, 6,328 with `--stack-size=500` and 25,528 with `--stack-size=2000`. ECMAScript states no limit.
 - **The time.** `for (let index = 0; index < 9007199254740991; index++) {}` ends. With a thousand million rounds in a second that takes 104 days.
 - **A regular expression that needs exponential time.** `/^(a+)+$/` on 28 letters `a` and a `!` took 2.4 seconds, and each further letter doubles the time.
+- **A value that contains itself.** `{ readonly parent: Category | undefined }` allows a category that is its own parent. A walk along such a field without a limit is `CP200`; that the value has no circle can only follow from who holds it ([#30](https://github.com/EggProject/easter-proven-ts/issues/30)). The check that the plugin writes at the entry of a function follows the same fields. For a value with a circle it ends with `RangeError: Maximum call stack size exceeded` and not with a `ContractViolation`, also when the function itself has a limit ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)).
 - **The memory and the limits of an engine.** A `Set` in V8 throws an error after 16,777,216 elements, a text when it gets longer than about 2^29 letters. A loop that would end only by such an error counts as endless.
+
+## Where it is in the code
+
+| Part              | Code                                                                                                                                                                                                                                                                                                                                                                               | Programs                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| loops             | [termination.go](../packages/plugin/go/analyze/termination.go), [terminationmeasures.go](../packages/plugin/go/analyze/terminationmeasures.go), [terminationlists.go](../packages/plugin/go/analyze/terminationlists.go), [terminationgrowth.go](../packages/plugin/go/analyze/terminationgrowth.go), [terminationendless.go](../packages/plugin/go/analyze/terminationendless.go) | [correct](../tests/fixtures/termination-loops-correct/src/main.ts), [wrong](../tests/fixtures/termination-loops-wrong/src/main.ts)                                                                                                                                                                                               |
+| recursion         | [callgraph.go](../packages/plugin/go/analyze/callgraph.go), [recursion.go](../packages/plugin/go/analyze/recursion.go), [recursionmeasures.go](../packages/plugin/go/analyze/recursionmeasures.go), [recursionreports.go](../packages/plugin/go/analyze/recursionreports.go), [endingfunctions.go](../packages/plugin/go/analyze/endingfunctions.go)                               | [correct](../tests/fixtures/termination-recursion-correct/src/mutual-falling.ts), [wrong](../tests/fixtures/termination-recursion-wrong/src/swing.ts), [hidden calls](../tests/fixtures/termination-recursion-hidden/src/getter-recursion.ts), [undecided](../tests/fixtures/termination-recursion-undecided/src/cyclic-tree.ts) |
+| traversal         | [traversal.go](../packages/plugin/go/analyze/traversal.go), [traversalgrowth.go](../packages/plugin/go/analyze/traversalgrowth.go), [generators.go](../packages/plugin/go/analyze/generators.go), [traversalruns.go](../packages/plugin/go/analyze/traversalruns.go)                                                                                                               | [correct](../tests/fixtures/termination-generators-proven/src/readers.ts), [wrong](../tests/fixtures/termination-generators-wrong/src/readers.ts), [collections that grow](../tests/fixtures/termination-traversal-wrong/src/growing-collections.ts)                                                                             |
+| asynchronous code | [callgraphturns.go](../packages/plugin/go/analyze/callgraphturns.go), [settling.go](../packages/plugin/go/analyze/settling.go)                                                                                                                                                                                                                                                     | [correct](../tests/fixtures/termination-recursion-async-correct/src/timer-self.ts), [wrong](../tests/fixtures/termination-recursion-async-wrong/src/microtask-self.ts), [the warnings](../tests/fixtures/termination-await-warnings/src/main.ts)                                                                                 |
+| `runForever`      | [foreverrules.go](../packages/plugin/go/analyze/foreverrules.go), [the library](../packages/types/index.mjs)                                                                                                                                                                                                                                                                       | [rounds](../tests/fixtures/termination-run-forever-rules/src/silent-rounds.ts), [a run](../tests/fixtures/termination-run-forever-runtime/expect.json)                                                                                                                                                                           |
 
 ## What was tried and does not work
 

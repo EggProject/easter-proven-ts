@@ -37,12 +37,12 @@ export async function takeOrders(
 }
 ```
 
-- **It adds no pause.** Each path on which a round ends needs an `await` of something from outside: the next order, a request, a timer. Without one the next round starts before a timer or a request gets its turn, and the rest of the program stands still.
+- **It adds no pause.** Each path on which a round ends needs an `await` of something from outside: the next order, a request, a timer. Without one the next round starts before a timer or a request gets its turn, and the rest of the program stands still. The build reports it: [A round of `runForever` waits for nothing](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#a-round-of-runforever-waits-for-nothing).
 - **It handles no error.** When a round throws, no further round runs, and the `Promise` of `runForever` is rejected with the same error. This is the only way in which it ends.
 - **A round has to end** like every other function: a loop in it needs its own proof.
 - **No code runs behind it,** so write `return await runForever(...)` in a function that returns a value. A call that is only awaited is `TS2355` or `TS2366` there, and `TS2534` in a function that returns `Promise<never>`.
 
-The other names of the library are types and vanish from the JavaScript. `runForever` is a function, so the program loads the library when it runs: without a bundler the library belongs into `dependencies`. It is an ECMAScript module. In a package without `"type": "module"` the option `module` has to be `commonjs`, `esnext`, `node20`, `nodenext` or `preserve`; with `node16` and `node18` TypeScript refuses the import with `TS1479`, and an `import type` with `TS1541`.
+The other names of the library are types and vanish from the JavaScript. `runForever` is a function, so the program loads the library when it runs: without a bundler the library belongs into `dependencies`. It has one file for `import` and one for `require`, so every setting of `module` works, in a package with `"type": "module"` and in one without it.
 
 ## Work that goes on after an error
 
@@ -104,7 +104,20 @@ export async function takeOrders(
 }
 ```
 
-The build stops at this line and at a second loop, which reads one order in parts until the last one. The steps of the person who has to decide:
+The build stops:
+
+```text
+[CP200] Contract not proven for end of the for loop in takeOrders.
+  at:          src/endless-service.ts:14
+  function:    takeOrders
+  obligation:  end of the for loop
+  condition:   that every run of the loop ends
+  hypotheses:  (none)
+  reason:      every round waits for something outside the loop, and nothing shows that it comes: the input can be endless
+  suggestion:  limit the rounds, for example: for (let parts = 0; parts < 1000; parts++) { ... } throw new Error("The work did not end within 1000 parts."); work that is endless on purpose is written with runForever of @easter-proven-ts/types
+```
+
+It stops at a second loop too, which reads one order in parts until the last one. The steps of the person who has to decide:
 
 1. **Open the line behind `at` in the message.** `reason` says why the end is not proven, and `suggestion` names both forms.
 2. **Decide for each loop whether it is meant to go on.** The main loop is: the service has to take every order that will ever come. The reading of one order is not: an order has a last part.
@@ -119,7 +132,7 @@ When step 2 or step 5 has no answer, the build stays red until somebody knows it
 
 - A limit that is not finite, such as `Infinity`.
 - A flag that is changed only by code that runs later, in a loop without an `await`: that code never gets its turn.
-- `await undefined` or `await Promise.resolve()` in a round: they let no timer and no request run.
+- `await undefined` or `await Promise.resolve()` in a round: they let no timer and no request run. The same holds for a `Promise` that was made in front of the rounds and is settled already; for this one there is no error, only the warning `CP201` at its `await`.
 - A function of your own with the name `runForever`: only the one of the library counts.
 
-Sources: [the wrong service](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/endless-service.ts), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/endless-service.ts), [a run of `runForever`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-run-forever-runtime/expect.json), [its code](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.js).
+Sources: [the wrong service](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/endless-service.ts), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/endless-service.ts), [a run of `runForever`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-run-forever-runtime/expect.json), its code for [`import`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.mjs) and for [`require`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.js).

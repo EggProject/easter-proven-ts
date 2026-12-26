@@ -13,6 +13,8 @@ import (
 // come to its end.
 type traversalSearch struct {
 	analyzer *Analyzer
+	// whole is the statement or the expression that holds the traversal.
+	whole *shimast.Node
 	// generators are the ones whose end is being looked for: one that reads itself
 	// is found again.
 	generators map[*shimast.Node]bool
@@ -217,7 +219,14 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 		return ""
 	}
 
-	switch search.analyzer.collectionOf(current) {
+	kind := search.analyzer.collectionOf(current)
+
+	if place := search.analyzer.replacedOperationOf(iterable); place != "" && kind != noCollection {
+		return "the program replaces an operation of the built-in lists at " + place + ", so " +
+			nodeText(sourceFileOf(iterable), iterable) + " can have elements without an end"
+	}
+
+	switch kind {
 	case fixedCollection:
 		return ""
 	case listCollection, keyedCollection:

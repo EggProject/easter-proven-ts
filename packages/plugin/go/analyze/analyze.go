@@ -116,7 +116,9 @@ type Analyzer struct {
 	library          []*Contract
 	workingDirectory string
 	// executions are what the runs of functions and modules showed.
-	executions  map[*shimast.Node]executionResult
+	executions map[*shimast.Node]executionResult
+	// endingLoops are the loops of generators that end for every reader.
+	endingLoops map[*shimast.Node]bool
 	diagnostics []driver.Diagnostic
 	options     configuration.Options
 	proved      int
@@ -155,6 +157,7 @@ func New(
 		accessors:        nil,
 		listOperations:   nil,
 		executions:       map[*shimast.Node]executionResult{},
+		endingLoops:      map[*shimast.Node]bool{},
 		ownership:        true,
 		library:          nil,
 		diagnostics:      nil,

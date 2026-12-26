@@ -161,6 +161,10 @@ func (search *traversalSearch) endOfPart(node *shimast.Node) string {
 
 // endOfLoop is why a loop may not end, or "" when it does.
 func (analyzer *Analyzer) endOfLoop(loop *shimast.Node) string {
+	if analyzer.endingLoops[loop] {
+		return ""
+	}
+
 	return "nothing proves that its loop at " + analyzer.location(sourceFileOf(loop), loop) + " ends"
 }
 
@@ -189,9 +193,22 @@ func (prover *prover) generatorLoopEnds(loop *shimast.Node) (decided, ends bool,
 		return false, false, ""
 	}
 
-	covered := analyzer.yieldsInEveryRound(loop) || analyzer.endsForEveryReader(loop, function)
+	analyzer.endingLoops[loop] = prover.endsByMeasure(loop)
+
+	covered := analyzer.endingLoops[loop] || analyzer.yieldsInEveryRound(loop) ||
+		analyzer.endsForEveryReader(loop, function)
 
 	return covered, covered, ""
+}
+
+// endsByMeasure reports whether the loop that the prover runs ends by the rules for
+// all loops: then the generator can be read to its end as well.
+func (prover *prover) endsByMeasure(loop *shimast.Node) bool {
+	if len(prover.loops) == settings.EmptyLength || goesOnWhile(loop) == nil {
+		return false
+	}
+
+	return prover.movesList(loop) || prover.hasMeasure(prover.loops[len(prover.loops)-1], loop)
 }
 
 // endsForEveryReader reports whether a for...of statement of a generator comes to
