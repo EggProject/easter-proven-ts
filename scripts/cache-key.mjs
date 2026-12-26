@@ -1,5 +1,11 @@
 // Writes turbo-cache-key.json, which turbo.json names as a file that every task reads: what a result depends on and no file of a task states. scripts/test.mjs writes it before Turborepo starts.
-import { CACHE_KEY_PATH, REPOSITORY_ROOT, SKIPPED_WITHOUT, SUCCESS } from "./settings.mjs";
+import {
+  CACHE_KEY_PATH,
+  EMPTY_LENGTH,
+  REPOSITORY_ROOT,
+  SKIPPED_WITHOUT,
+  SUCCESS,
+} from "./settings.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { canTrace } from "./system-calls.mjs";
 import os from "node:os";
@@ -100,23 +106,40 @@ const ignoredHere = async () => {
 };
 
 /**
- * Writes the file.
- * @returns {Promise<void>} When it is written.
- * @throws {Error} When the npm packages are not those of the lock file, because their result would be stored under it, and when continuous integration cannot trace: its results have to be traced.
+ * Requires in continuous integration that nothing is missing. A task does not get CI or GITHUB_ACTIONS from its computer, so a test could not see there that it must not skip itself.
+ * @param {boolean} isTraced - Whether the tasks can be traced.
+ * @param {readonly string[]} missing - The programs that are missing.
+ * @returns {void}
+ * @throws {Error} When something is missing in continuous integration.
  */
-const writeCacheKey = async () => {
-  await requireInstalled(REPOSITORY_ROOT);
-  const isTraced = await canTrace();
+const requireComplete = (isTraced, missing) => {
   const { CI = "", GITHUB_ACTIONS = "" } = process.env;
-  if (!isTraced && CI + GITHUB_ACTIONS !== "") {
+  if (CI + GITHUB_ACTIONS === "") {
+    return;
+  }
+  if (!isTraced) {
     throw new Error(
       "strace is missing or cannot trace, and without it no task proves what it reads",
     );
   }
+  if (missing.length > EMPTY_LENGTH) {
+    throw new Error(`continuous integration needs what is missing here: ${missing.join(", ")}`);
+  }
+};
+
+/**
+ * Writes the file.
+ * @returns {Promise<void>} When it is written.
+ * @throws {Error} When the npm packages are not those of the lock file, because their result would be stored under it, and when something is missing in continuous integration.
+ */
+const writeCacheKey = async () => {
+  await requireInstalled(REPOSITORY_ROOT);
+  const [isTraced, missing] = await Promise.all([canTrace(), missingPrograms()]);
+  requireComplete(isTraced, missing);
   const key = {
     architecture: process.arch,
     ignored: await ignoredHere(),
-    missing: await missingPrograms(),
+    missing,
     node: process.version,
     package: await currentSettings(),
     platform: process.platform,

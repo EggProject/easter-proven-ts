@@ -247,6 +247,19 @@ await test("a result without a trace never stands for one that was traced, and c
   }
 });
 
+await test("in continuous integration nothing runs where a program is missing, because a test would skip itself", async () => {
+  for (const variable of ["CI", "GITHUB_ACTIONS"]) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each run copies the scripts
+    const { calls, output, status } = await runTests(["scripts"], {
+      variables: { [variable]: "true" },
+    });
+    assert.notEqual(status, SUCCESS);
+    // On another system strace is missing first.
+    assert.match(output, /missing here: golangci-lint, jq, python3|strace is missing/u);
+    assert.deepEqual(calls, []);
+  }
+});
+
 await test("with other npm packages than those of the lock file nothing runs", async () => {
   const installed = JSON.stringify({ packages: { "node_modules/old": { version: "1.0.0" } } });
   const { calls, output, status } = await runTests([], { installed });

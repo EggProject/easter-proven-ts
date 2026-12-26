@@ -45,13 +45,15 @@ done
 "$@"
 `;
 // Prints the environment that the task gets, and ends with its argument as the status.
-const COMMAND = `const { CI: ci, HAS_ONE: stated, HOME: home, NODE_OPTIONS: options, TZ: zone } = process.env;
+const COMMAND = `const { CI: ci, HAS_ONE: stated, HOME: home, NODE_OPTIONS: options, TTSC_CACHE_DIR: plugin, TZ: zone } = process.env;
 const turborepo = Object.keys(process.env).filter((name) => name.startsWith("TURBO_"));
-console.log(JSON.stringify({ ci, home, options, stated, turborepo, zone }));
+console.log(JSON.stringify({ ci, home, options, plugin, stated, turborepo, zone }));
 process.exitCode = Number(process.argv[${String(ARGUMENTS_START)}]);
 `;
 
 const RUNNER = "scripts/run-task.mjs";
+// Where turbo.json takes the built plugin from.
+const PLUGIN_CACHE = path.join(".cache", "ttsc");
 // What Turborepo and npm hand on to a task.
 const VARIABLES = {
   HAS_ONE: "true",
@@ -144,11 +146,11 @@ const runTask = async (given) => {
 /**
  * What the command printed about its environment.
  * @param {string} output - The output.
- * @returns {{ readonly ci?: string, readonly home?: string, readonly options?: string, readonly stated?: string, readonly turborepo: readonly string[], readonly zone?: string }} The variables.
+ * @returns {{ readonly ci?: string, readonly home?: string, readonly options?: string, readonly plugin?: string, readonly stated?: string, readonly turborepo: readonly string[], readonly zone?: string }} The variables.
  */
 const environmentIn = (output) => {
   const variables =
-    /** @type {{ ci?: string, home?: string, options?: string, stated?: string, turborepo: string[], zone?: string }} */ (
+    /** @type {{ ci?: string, home?: string, options?: string, plugin?: string, stated?: string, turborepo: string[], zone?: string }} */ (
       JSON.parse(output)
     );
   return variables;
@@ -157,10 +159,11 @@ const environmentIn = (output) => {
 await test("a task that reads what it states succeeds, as in continuous integration and with no other variables than the stated ones", async () => {
   const { output, status } = await runTask({});
   assert.equal(status, SUCCESS, output);
-  const { home = "", ...others } = environmentIn(output);
+  const { home = "", plugin = "", ...others } = environmentIn(output);
   assert.deepEqual(others, { ci: "true", stated: "true", turborepo: [], zone: "UTC" });
   // The settings of the user are in another one.
   assert.ok(home.endsWith(path.join(".cache", "home")));
+  assert.ok(plugin.endsWith(PLUGIN_CACHE));
 });
 
 await test("a test may skip itself where a program is missing, and then does not read its files", async () => {
@@ -225,10 +228,12 @@ await test("an interrupted task fails and leaves no trace in the temporary folde
   });
 });
 
-await test("without strace a task runs untraced", async () => {
+await test("without strace a task runs untraced, and finds the plugin in the same folder", async () => {
   const { output, status } = await runTask({ isTraced: false, opened: "two.txt" });
   assert.equal(status, SUCCESS, output);
-  assert.deepEqual(environmentIn(output).turborepo, []);
+  const { plugin = "", turborepo } = environmentIn(output);
+  assert.deepEqual(turborepo, []);
+  assert.ok(plugin.endsWith(PLUGIN_CACHE), plugin);
 });
 
 await test("a program that cannot start, or that a signal ends, has not succeeded", async () => {

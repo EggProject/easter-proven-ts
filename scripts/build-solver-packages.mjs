@@ -2,6 +2,8 @@
 import {
   ARGUMENTS_START,
   BINARIES_PATH,
+  DOWNLOAD_RETRIES,
+  DOWNLOAD_RETRY_WAIT,
   EMPTY_LENGTH,
   EXECUTABLE_MODE,
   FILE_MODE,
@@ -12,6 +14,7 @@ import { constants } from "node:http2";
 import { createHash } from "node:crypto";
 import { extractMember } from "./zip.mjs";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 /**
  * A file of a platform package: its name in the wheel, its path in the package and its SHA-256 digest.
@@ -64,6 +67,8 @@ const pinnedSolvers = async () => {
   return parsed;
 };
 
+const NO_RETRY = 0;
+const ONE_TRY = 1;
 // The argument that stands for the platform of this computer.
 const CURRENT = "current";
 
@@ -101,19 +106,48 @@ const isBuilt = async (directory, platform) => {
 };
 
 /**
+ * Downloads a file.
+ * @param {string} address - Its address.
+ * @returns {Promise<Buffer>} The content.
+ * @throws {Error} When the download fails.
+ */
+const downloadOnce = async (address) => {
+  const response = await fetch(address);
+  if (response.status !== constants.HTTP_STATUS_OK) {
+    throw new Error(
+      `build-solver-packages: download of ${address} failed with HTTP ${response.status}`,
+    );
+  }
+  return Buffer.from(await response.arrayBuffer());
+};
+
+/**
+ * Downloads a file, and tries again after a failure.
+ * @param {string} address - Its address.
+ * @param {number} [retries] - How many times it tries again.
+ * @returns {Promise<Buffer>} The content.
+ * @throws {Error} When the last try fails too.
+ */
+const download = async (address, retries = DOWNLOAD_RETRIES) => {
+  try {
+    return await downloadOnce(address);
+  } catch (error) {
+    if (retries === NO_RETRY) {
+      throw error;
+    }
+  }
+  await setTimeout(DOWNLOAD_RETRY_WAIT);
+  return download(address, retries - ONE_TRY);
+};
+
+/**
  * Downloads a pinned wheel and returns it after its digest is checked.
  * @param {PinnedPlatform} platform - The pins of the package.
  * @returns {Promise<Buffer>} The wheel.
  * @throws {Error} When the download fails or the digest differs.
  */
 const downloadWheel = async (platform) => {
-  const response = await fetch(platform.wheel);
-  if (response.status !== constants.HTTP_STATUS_OK) {
-    throw new Error(
-      `build-solver-packages: download of ${platform.wheel} failed with HTTP ${response.status}`,
-    );
-  }
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = await download(platform.wheel);
   return verified(bytes, platform.wheelSha256, platform.wheel);
 };
 

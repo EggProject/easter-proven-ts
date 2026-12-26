@@ -5,9 +5,10 @@ RUN apt-get update \
   && apt-get install --yes --no-install-recommends ca-certificates curl git jq libatomic1 python3 rsync strace \
   && rm -rf /var/lib/apt/lists/*
 
-# CI: a tool that is missing fails the tests. HOME: the caches of npm, Go and golangci-lint stay in the volume, and npm ci does not delete them.
+# CI: a tool that is missing fails the tests. HOME and TTSC_CACHE_DIR: the caches of npm, Go, golangci-lint and ttsc stay in the volume, npm ci does not delete them, and scripts/container-entrypoint.sh finds the locks of ttsc, also of a command that starts it directly.
 ENV CI=true \
-  HOME=/workspace/.cache/home
+  HOME=/workspace/.cache/home \
+  TTSC_CACHE_DIR=/workspace/.cache/ttsc
 
 WORKDIR /workspace
 ENTRYPOINT ["/source/scripts/container-entrypoint.sh"]

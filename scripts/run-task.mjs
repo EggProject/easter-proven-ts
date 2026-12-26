@@ -6,7 +6,7 @@ import {
   CACHE_KEY_PATH,
   EMPTY_LENGTH,
   KEPT_VARIABLES,
-  NO_C_COMPILER,
+  PLUGIN_ENVIRONMENT,
   PROJECT_NAME,
   REPOSITORY_ROOT,
   TASK_ENVIRONMENT,
@@ -43,7 +43,7 @@ const environmentOf = async (environment, isTraced) => {
   const kept = Object.entries(environment).filter(([name]) =>
     isTraced ? names.has(name) : !name.startsWith(TURBOREPO_VARIABLES),
   );
-  return { ...Object.fromEntries(kept), ...(isTraced ? TASK_ENVIRONMENT : NO_C_COMPILER) };
+  return { ...Object.fromEntries(kept), ...(isTraced ? TASK_ENVIRONMENT : PLUGIN_ENVIRONMENT) };
 };
 
 /**

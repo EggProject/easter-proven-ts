@@ -76,3 +76,18 @@ for (const { answer, message, name } of answers) {
     });
   });
 }
+
+await test("a download that fails is tried again", async () => {
+  await withCopy(async (directory) => {
+    // The second answer is there, but it is another file, and that is no reason to ask again.
+    const answer = `{
+      globalThis.asked = (globalThis.asked ?? 0) + 1;
+      console.log("asked", globalThis.asked);
+      return globalThis.asked === 1 ? new Response("", { status: 503 }) : new Response("other");
+    }`;
+    const { output, status } = await buildWith(directory, answer);
+    assert.notEqual(status, SUCCESS);
+    assert.deepEqual(output.match(/^asked \d$/gmu), ["asked 1", "asked 2"]);
+    assert.match(output, /sha256 mismatch/u);
+  });
+});

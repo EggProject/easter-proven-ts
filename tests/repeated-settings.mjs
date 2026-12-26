@@ -85,7 +85,11 @@ const copies = [
   { file: MISE_CONFIGURATION, text: `golangci-lint" = "${settings.GOLANGCI_LINT_VERSION}"\n` },
   { file: SETUP_ACTION, text: `/${settings.TOOLS_DIRECTORY}/bin"` },
   { file: "Dockerfile", text: `WORKDIR ${settings.CONTAINER_VOLUME_PATH}\n` },
-  { file: "Dockerfile", text: `HOME=${settings.CONTAINER_VOLUME_PATH}/.cache/home\n` },
+  { file: "Dockerfile", text: `HOME=${settings.CONTAINER_VOLUME_PATH}/.cache/home \\\n` },
+  {
+    file: "Dockerfile",
+    text: `TTSC_CACHE_DIR=${settings.CONTAINER_VOLUME_PATH}/${inRepository(settings.PLUGIN_CACHE_PATH)}\n`,
+  },
   { file: "Dockerfile", text: `ENTRYPOINT ["${settings.CONTAINER_CHECKOUT_PATH}/scripts/` },
   {
     file: ENTRYPOINT,

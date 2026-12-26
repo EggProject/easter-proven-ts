@@ -23,6 +23,8 @@ const MISE_VERSION = "2026.12.18";
 const MISE_RELEASES_ADDRESS = "https://github.com/jdx/mise/releases/download";
 // How often scripts/setup.sh repeats a download that failed.
 const DOWNLOAD_RETRIES = 3;
+// How many milliseconds scripts/build-solver-packages.mjs waits before it tries again.
+const DOWNLOAD_RETRY_WAIT = 1000;
 const MISE_LINUX_X64_SHA256 = "a893a2fe6f59886986587b6aaa982cd0d7f978eba68b30a5e0959ad564183438";
 const MISE_LINUX_ARM64_SHA256 = "e8588cfda7830a6970146e1de6d23dd4d8f5d8ad03c29555df485cec5ab64c67";
 // Where scripts/setup.sh puts everything that it installs, from the root of a checkout: Git ignores the directory, so the copy into the container neither brings nor deletes it. scripts/container-entrypoint.sh and .gitignore repeat it.
@@ -126,13 +128,14 @@ const OXLINT_PATH = path.join(NODE_MODULES_PATH, ".bin", "oxlint");
 // Where ttsc keeps the built plugin. The examples and the tests share it, so that it is built once, and it stands outside of node_modules, which every new installation deletes.
 const PLUGIN_CACHE_PATH = path.join(REPOSITORY_ROOT, ".cache", "ttsc");
 
-// What every task finds in its environment, whoever starts it. The home folder is one of this repository, where the caches of npm, Go and golangci-lint stay and nobody has settings. The time zone and the language are those that Bazel gives its tests.
+// What decides under which name and where ttsc keeps the built plugin. Every task gets it, also one without a trace, because turbo.json stores this folder.
+const PLUGIN_ENVIRONMENT = { ...NO_C_COMPILER, TTSC_CACHE_DIR: PLUGIN_CACHE_PATH };
+// What a traced task finds in its environment, whoever starts it. The home folder is one of this repository, where the caches of npm, Go and golangci-lint stay and nobody has settings. The time zone and the language are those that Bazel gives its tests.
 const TASK_ENVIRONMENT = {
-  ...NO_C_COMPILER,
+  ...PLUGIN_ENVIRONMENT,
   GIT_CONFIG_NOSYSTEM: "1",
   HOME: path.join(REPOSITORY_ROOT, ".cache", "home"),
   LC_CTYPE: "C.UTF-8",
-  TTSC_CACHE_DIR: PLUGIN_CACHE_PATH,
   TZ: "UTC",
 };
 // What a traced task gets from the environment of its computer besides the variables that turbo.json names: where the programs and the temporary files are, and who signs for the server that the network goes through.
@@ -179,6 +182,7 @@ export {
   EMPTY_LENGTH,
   EXAMPLES_PATH,
   DOWNLOAD_RETRIES,
+  DOWNLOAD_RETRY_WAIT,
   EXECUTABLE_MODE,
   FILES_ADDRESS,
   FILE_MODE,
@@ -210,6 +214,7 @@ export {
   OXLINT_PATH,
   PACKAGES_PATH,
   PLUGIN_CACHE_PATH,
+  PLUGIN_ENVIRONMENT,
   PLUGIN_GO_PATH,
   TASK_ENVIRONMENT,
   PROJECT_NAME,
