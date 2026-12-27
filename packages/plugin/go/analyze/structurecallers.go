@@ -48,21 +48,24 @@ func (found *structures) changedByCaller(part *recursivePart, names []string) *o
 }
 
 // runningWith are the codes that can run in a call from outside that reaches a part of the
-// call graph.
+// call graph: everything behind each code that another program can run and that leads to the
+// part. Both ways go over each edge once, also in a project with thousands of functions.
 func (found *structures) runningWith(part *recursivePart) map[*shimast.Node]bool {
 	graph := found.analyzer.recursion.graph
-	running := map[*shimast.Node]bool{}
+	runners := map[*shimast.Node][]*shimast.Node{}
 
-	for code := range graph.runs {
-		reached := graph.reachedFrom(code)
-
-		if found.startsOutside(code) &&
-			slices.ContainsFunc(part.codes, func(walked *shimast.Node) bool { return reached[walked] }) {
-			maps.Copy(running, reached)
+	for code, runs := range graph.runs {
+		for _, run := range runs {
+			runners[run.code] = append(runners[run.code], code)
 		}
 	}
 
-	return running
+	leading := reachedFrom(part.codes, func(code *shimast.Node) []*shimast.Node { return runners[code] })
+	maps.DeleteFunc(leading, func(code *shimast.Node, _ bool) bool { return !found.startsOutside(code) })
+
+	return reachedFrom(slices.Collect(maps.Keys(leading)), func(code *shimast.Node) []*shimast.Node {
+		return graph.newRuns(code, map[*shimast.Node]bool{})
+	})
 }
 
 // startsOutside reports whether another program can run a code. It cannot run the code of a
@@ -71,15 +74,21 @@ func (found *structures) startsOutside(code *shimast.Node) bool {
 	return (shimast.IsFunctionLike(code) || isClass(code)) && found.isVisible(code)
 }
 
-// reachedFrom are the codes that a code can run, and the code itself.
-func (graph *callGraph) reachedFrom(code *shimast.Node) map[*shimast.Node]bool {
+// reachedFrom are the codes to which steps lead from some codes, and these codes themselves.
+func reachedFrom(
+	codes []*shimast.Node, steps func(code *shimast.Node) []*shimast.Node,
+) map[*shimast.Node]bool {
 	reached := map[*shimast.Node]bool{}
 
-	graph.reaches(code, func(next *shimast.Node) bool {
-		reached[next] = true
+	for waiting := slices.Clone(codes); len(waiting) > settings.EmptyLength; {
+		code := waiting[len(waiting)-singleMember]
+		waiting = waiting[:len(waiting)-singleMember]
 
-		return false
-	})
+		if !reached[code] {
+			reached[code] = true
+			waiting = append(waiting, steps(code)...)
+		}
+	}
 
 	return reached
 }
