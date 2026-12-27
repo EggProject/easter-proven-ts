@@ -194,7 +194,10 @@ func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 
 		for _, user := range analyzer.memberIndex().thisUsers {
 			if analyzer.isDetached(user) {
-				result.receiver = result.receiver.joined(analyzer.effectsOf(user).receiver)
+				receiver := analyzer.effectsOf(user).receiver
+				// There can be thousands of types, so detachedOwners reads them where they are asked for.
+				receiver.through = nil
+				result.receiver = result.receiver.joined(receiver)
 			}
 		}
 
@@ -206,6 +209,7 @@ func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 func (analyzer *Analyzer) unknownEffects() *functionEffects {
 	effects := anyEffects()
 	effects.receiver = effects.receiver.joined(analyzer.detachedReceiver())
+	effects.receiver.through = &receiverTypes{owners: map[*shimast.Node]bool{}, strange: true}
 	effects.further.guessed = true
 
 	return effects

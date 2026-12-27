@@ -666,6 +666,7 @@ func (walker *ownershipWalker) keepsProperties(function *shimast.Node) {
 			walker.places(holders, placedValue{
 				declared: declared, at: parameter.Name(), from: parameter.Name(),
 				into: "the field " + declarationName(parameter),
+				lent: false, written: "",
 			})
 		}
 	}
@@ -1429,6 +1430,7 @@ func (walker *ownershipWalker) markMoved(current *holder, holders []*holder, rec
 
 	walker.places([]*holder{current}, placedValue{
 		declared: record.declared, at: record.at, from: record.at, into: record.into,
+		lent: false, written: "",
 	})
 	walker.state.moved[current] = moved
 	walker.moves++

@@ -24,8 +24,8 @@ type lentArgument struct {
 	parameter string
 	// into names the place the argument goes to when no parameter does.
 	into    string
-	effect  parameterEffect
 	holders []*holder
+	effect  parameterEffect
 	// callback marks a function written as the argument: its holders are what
 	// it captures.
 	callback bool
@@ -60,7 +60,8 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 
 	for symbol := range effects.written {
 		walker.changedHolders(walker.symbolHolders(symbol), true)
-		walker.changedInside(walker.symbolHolders(symbol))
+		walker.changedAnywhere(walker.symbolHolders(symbol))
+		walker.changedAs(walker.symbolHolders(symbol), walker.analyzer.bindingType(symbol))
 	}
 }
 
@@ -82,6 +83,7 @@ func (walker *ownershipWalker) changesLent(node *shimast.Node, holders []*holder
 	}
 
 	walker.changesPending(node, holders, declared)
+	walker.breaksLent(node, holders, declared)
 }
 
 // changeLent applies the change a callee makes to one argument. A call that was
@@ -90,15 +92,15 @@ func (walker *ownershipWalker) changeLent(node *shimast.Node, lent *lentArgument
 	walker.changedHolders(lent.holders, lent.isSeenWriting())
 	walker.guessesWrite(lent)
 
-	if lent.effect.changed && (lent.effect.inner || !walker.isParameterItself(lent.node)) {
-		walker.changedInside(lent.holders)
-	}
+	walker.changedAt(lent.node, lent.holders, lent.effect.places)
+	walker.changeOf(lent)
 
 	if walker.changes(lent) && !walker.isStartedElement(node) {
 		walker.disturbsStarted(node, lent.holders)
 	}
 
 	walker.changesPending(node, lent.holders, lent.placed())
+	walker.breaksLentThrough(node, lent)
 }
 
 // applyEffect applies what a callee does to one argument.
@@ -151,31 +153,24 @@ func (walker *ownershipWalker) moveLent(lent *lentArgument, record *moveRecord) 
 	walker.moveInto(lent.node, given, record, "pass a new object with the same fields")
 }
 
-// changedParts are the values an argument holds, when a callee can change one of them.
-func (walker *ownershipWalker) changedParts(lent *lentArgument) []heldPart {
+// holdsRepeated reports an argument that a callee can change when it holds one object
+// in two parts whose types do not fit each other. into names where it goes. A write to
+// another object inside the argument leaves both parts as they are.
+func (walker *ownershipWalker) holdsRepeated(lent *lentArgument, into string) {
 	if !lent.effect.changed || walker.summary != nil {
-		return nil
+		return
 	}
 
 	parts := walker.partsOf(lent.node)
-	if lent.effect.inner || slices.ContainsFunc(parts, isWhole) {
-		return parts
-	}
-
-	return nil
-}
-
-// holdsRepeated reports an argument that a callee can change when it holds one object
-// in two parts whose types do not fit each other. into names where it goes. A callee that
-// only writes a field of the argument itself leaves both parts as they are.
-func (walker *ownershipWalker) holdsRepeated(lent *lentArgument, into string) {
-	parts := walker.changedParts(lent)
 	if len(parts) <= singleArgument {
 		return
 	}
 
 	for _, current := range mutableHolders(lent.holders) {
-		place := placedValue{declared: lent.placed(), at: lent.node, from: lent.node, into: into}
+		place := placedValue{
+			declared: lent.placed(), at: lent.node, from: lent.node, into: into,
+			lent: false, written: lent.effect.places,
+		}
 		if lent.effect.guessed && walker.analyzer.canStrangerBreak(current.shownType()) {
 			place.declared = nil
 		}

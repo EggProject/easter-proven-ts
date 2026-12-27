@@ -114,6 +114,10 @@ type Analyzer struct {
 	// until they are asked for, and commonObjects remembers which types one of them has.
 	madeFields    []map[string]bool
 	commonObjects map[shapePair]bool
+	// unseen are the members that the shape of a type leaves out, and completedShapes the
+	// types with them, as far as they were asked for.
+	unseen          map[*shape]*unseenMembers
+	completedShapes map[*shape]*shape
 	// assignedIn are the names that a function assigns, as far as they were asked for.
 	assignedIn map[*shimast.Node]map[string]bool
 	// typeTrusts are what is known of the values of names without an assertion.
@@ -190,6 +194,8 @@ func New(
 		refused:           map[refusedOwner]bool{},
 		madeFields:        nil,
 		commonObjects:     map[shapePair]bool{},
+		unseen:            map[*shape]*unseenMembers{},
+		completedShapes:   map[*shape]*shape{},
 		assignedIn:        map[*shimast.Node]map[string]bool{},
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},

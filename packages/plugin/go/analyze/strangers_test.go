@@ -56,6 +56,21 @@ func TestCallbackThatLoosensItsArgument(test *testing.T) {
 	expectPrograms(test, "callbacks-that-loosen-an-argument.txt")
 }
 
+// TestChangeAfterACallThatCanKeepTheArgument verifies that an object which a function that
+// nobody can name can hold is not changed through a weaker type afterwards.
+func TestChangeAfterACallThatCanKeepTheArgument(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "changes-after-a-call-that-can-keep-the-argument.txt")
+}
+
+// TestMembersThatAShapeLeavesOut verifies that a function which nobody can name counts,
+// too, when it reaches the argument through an accessor, an inherited member or the type
+// argument of a generic type.
+func TestMembersThatAShapeLeavesOut(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "members-that-a-shape-leaves-out.txt")
+}
+
 // TestMethodThatHidesAFieldOfAPackageType verifies that a type which only a package
 // writes counts too, when an object of it has the field that the method hides.
 func TestMethodThatHidesAFieldOfAPackageType(test *testing.T) {

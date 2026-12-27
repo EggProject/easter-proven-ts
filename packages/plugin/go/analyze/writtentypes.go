@@ -515,14 +515,14 @@ func (analyzer *Analyzer) unionOf(parts []*shape) *shape {
 	return either
 }
 
-// receiverType is the type of this in a member of a class.
+// receiverType is the type of this in a member of a class or of an object literal, or nil.
 func (analyzer *Analyzer) receiverType(this *shimast.Node) *shape {
 	owner := thisOwner(this)
-	if owner == nil || owner.Parent == nil || !isClass(owner.Parent) {
+	if owner == nil || shimast.IsFunctionLike(owner) && thisParameterOf(owner) != nil {
 		return nil
 	}
 
-	return analyzer.classShape(owner.Parent)
+	return analyzer.memberOwnerType(owner.Parent)
 }
 
 // extendedType is the type of super in a class that extends a collection of the
@@ -572,6 +572,7 @@ func (analyzer *Analyzer) classShape(class *shimast.Node) *shape {
 	}
 
 	resolved := newShape(shapeObject, thisKeyword)
+	resolved.declaration = class
 	analyzer.classShapes[class] = resolved
 	resolved.fields = analyzer.declarationFields([]*shimast.Node{class})
 

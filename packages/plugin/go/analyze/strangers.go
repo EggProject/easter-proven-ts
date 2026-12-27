@@ -259,7 +259,8 @@ func (analyzer *Analyzer) canDo(parameter lentParameter, asked strangeWrite) boo
 	}
 
 	return !analyzer.canShare(parameter.declared, asked.value, asked.value) ||
-		parameter.declared != nil && analyzer.breaksHidden(parameter.declared, asked.value)
+		parameter.declared != nil && (analyzer.breaksHidden(parameter.declared, asked.value) ||
+			analyzer.breaksUnseen(parameter.declared, asked.value))
 }
 
 // breaksHidden reports whether a write through one type breaks a condition of another when
@@ -268,7 +269,8 @@ func (analyzer *Analyzer) canDo(parameter lentParameter, asked strangeWrite) boo
 func (analyzer *Analyzer) breaksHidden(through, value *shape) bool {
 	return slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
 		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool {
-			return analyzer.haveCommonObject(target, source) && analyzer.breaksShared(target, source)
+			// The fields that the two share are cheap to compare, the types of the project are not.
+			return analyzer.breaksShared(target, source) && analyzer.haveCommonObject(target, source)
 		})
 	})
 }
@@ -289,9 +291,23 @@ func (analyzer *Analyzer) breaksShared(target, source *shape) bool {
 func (analyzer *Analyzer) canReach(through, value *shape) bool {
 	return through == nil || value == nil || slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
 		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool {
-			return canBeOneObject(target, source) || analyzer.haveCommonObject(target, source)
+			return analyzer.canBeSame(target, source) || analyzer.haveCommonObject(target, source)
 		})
 	})
+}
+
+// canBeSame is canBeOneObject with the members that the shapes leave out.
+func (analyzer *Analyzer) canBeSame(target, source *shape) bool {
+	if analyzer.unseenIn(target).scalar || analyzer.unseenIn(source).scalar {
+		return false
+	}
+
+	if target.kind != shapeFunction && source.kind != shapeFunction &&
+		(analyzer.unseenIn(target).collects || analyzer.unseenIn(source).collects) {
+		return true
+	}
+
+	return canBeOneObject(analyzer.completed(target), analyzer.completed(source))
 }
 
 // canBeOneObject reports whether an object of one type can be one of another, where a
@@ -384,7 +400,7 @@ func (walker *ownershipWalker) lentToStranger(record *moveRecord, given []*holde
 
 	if len(stays) > settings.EmptyLength {
 		walker.places(stays, placedValue{
-			declared: record.declared, at: record.at, from: record.at, into: record.into,
+			declared: record.declared, at: record.at, from: record.at, into: record.into, lent: true, written: "",
 		})
 	}
 }

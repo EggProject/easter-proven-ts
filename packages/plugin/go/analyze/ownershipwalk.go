@@ -775,22 +775,22 @@ func (walker *ownershipWalker) writtenThrough(container *shimast.Node) {
 		holders := walker.containerHolders(container)
 		walker.disturbsStarted(container, holders)
 		walker.changesPending(container, holders, walker.analyzer.writtenType(container))
+		walker.breaksLent(container, holders, walker.analyzer.writtenType(container))
 
 		return
 	}
 
 	if skipOuter(container).Kind == shimast.KindSuperKeyword {
 		walker.changedHolders([]*holder{walker.receiver}, true)
+		walker.changedAs([]*holder{walker.receiver}, nil)
 
 		return
 	}
 
 	holders := walker.containerHolders(container)
 	walker.changedHolders(holders, true)
-
-	if !walker.isParameterItself(container) {
-		walker.changedInside(holders)
-	}
+	walker.changedAt(container, holders, atItself)
+	walker.changedAs(holders, walker.analyzer.writtenType(container))
 }
 
 // isParameterItself reports whether an expression names a parameter of the function that
@@ -804,16 +804,37 @@ func (walker *ownershipWalker) isParameterItself(expression *shimast.Node) bool 
 	declaration := walker.symbolOf(expression).ValueDeclaration()
 
 	return declaration != nil && declaration.Kind == shimast.KindParameter && !isRest(declaration) &&
+		declaration.Initializer() == nil &&
 		declaration.Parent == walker.function &&
 		!walker.analyzer.assignedAnywhere(declaration.Parent)[expression.Text()]
 }
 
-// changedInside records in a summary that a change can reach an object that the values of
-// holders hold.
-func (walker *ownershipWalker) changedInside(holders []*holder) {
+// changedAt records in a summary which objects inside the values of holders a change can
+// reach: places inside what an expression gives.
+func (walker *ownershipWalker) changedAt(expression *shimast.Node, holders []*holder, places writtenPlaces) {
+	name, path := walker.pathTo(expression)
+	if name != nil && !walker.isParameterItself(name) {
+		name = nil
+	}
+
+	for _, current := range holders {
+		effect := walker.effectOn(current)
+
+		switch {
+		case effect == nil:
+		case name == nil || walker.holderOf(walker.symbolOf(name)) != current:
+			effect.places = effect.places.joined(anywhere)
+		default:
+			effect.places = effect.places.joined(places.under(path))
+		}
+	}
+}
+
+// changedAnywhere is changedAt for a change that can reach every object.
+func (walker *ownershipWalker) changedAnywhere(holders []*holder) {
 	for _, current := range holders {
 		if effect := walker.effectOn(current); effect != nil {
-			effect.inner = true
+			effect.places = effect.places.joined(anywhere)
 		}
 	}
 }
@@ -857,6 +878,11 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 	containers := walker.containerHolders(container)
 	added := walker.holdersOf(value)
 
+	if len(added) > settings.EmptyLength {
+		// From here on the object stands under two names inside the container.
+		walker.changedAnywhere(containers)
+	}
+
 	if !mayHold(containers, added) || walker.namesItself(added, declared) {
 		walker.storedOutside(value, place, declared)
 
@@ -864,7 +890,9 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 	}
 
 	if slices.ContainsFunc(containers, func(current *holder) bool { return current.kind != holderLocal }) {
-		walker.keptInside(containers, added, placedValue{declared: declared, at: value, from: value, into: place})
+		walker.keptInside(containers, added, placedValue{
+			declared: declared, at: value, from: value, into: place, lent: false, written: "",
+		})
 	}
 
 	if walker.summary == nil {

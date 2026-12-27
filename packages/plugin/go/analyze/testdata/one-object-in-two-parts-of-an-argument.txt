@@ -80,3 +80,46 @@ want: holds one object twice, as i and as i
 type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }[] };
 function t(o: O): number { o.b.forEach((b: { price: number }): void => { b.price = -1; }); return o.a.price; }
 export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: [i] }); }
+
+=== another part
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Three { a: Good; b: Weak; log: number[]; box: { n: number } }
+function w(t: Three): number { t.log.push(1); t.box.n = 2; t.a.price = 2; return t.a.price + t.b.price; }
+export function f(): number { const h: Good = { price: 1 }; return w({ a: h, b: h, log: [], box: { n: 1 } }); }
+
+=== another part one call further
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Three { a: Good; b: Weak; log: number[] }
+function note(log: number[]): void { log.push(1); } function v(t: Three): void { note(t.log); }
+function w(t: Three): number { v(t); return t.a.price + t.b.price; }
+export function f(): number { const h: Good = { price: 1 }; return w({ a: h, b: h, log: [] }); }
+
+=== deep inside
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Deep { a: { in: Good }; b: { in: { price: number } } }
+function w(t: Deep): number { t.b.in.price = -1; return t.a.in.price; }
+export function f(): number { const h: { in: Good } = { in: { price: 1 } }; return w({ a: h, b: h }); }
+
+=== one call further
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Three { a: Good; b: Weak }
+function low(t: Three): void { t.b.price = -1; } function w(t: Three): number { low(t); return t.a.price; }
+export function f(): number { const h: Good = { price: 1 }; return w({ a: h, b: h }); }
+
+=== a default value
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Two { a: Good; b: Weak }
+function w(t: Two, u: Weak = t.b): PositiveOrZeroNumber { u.price = -1; return t.a.price; }
+export function f(): PositiveOrZeroNumber { const h: Good = { price: 1 }; return w({ a: h, b: h }); }
+
+=== the parameter itself given on in a new object
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Two { a: Good; b: Weak }
+function low(o: { t: Two }): void { o.t.b.price = -1; }
+function w(t: Two): number { low({ t }); return t.a.price; }
+export function f(): number { const h: Good = { price: 1 }; return w({ a: h, b: h }); }
+
+=== recursion
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number; next: Weak | null } interface Two { a: Good; b: Weak }
+function low(o: Weak): void { if (o.next !== null) { low(o.next); } o.price = -1; }
+function w(t: Two): number { low(t.b); return t.a.price; }
+export function f(): number { const h: { price: PositiveOrZeroNumber; next: Weak | null } = { price: 1, next: null }; return w({ a: h, b: h }); }

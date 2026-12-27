@@ -243,14 +243,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP401",
-        "file": "src/import-name.ts",
-        "line": 6,
-        "contains": [
-          "item is used after it was moved into parameter item of runImportName at src/import-name.ts:6, which can store it, because its body is not visible"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/import-name.ts",
         "line": 6,
@@ -261,14 +253,6 @@
         "file": "src/import-star.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP401",
-        "file": "src/import-star.ts",
-        "line": 6,
-        "contains": [
-          "item is used after it was moved into parameter item of a.runImportStar at src/import-star.ts:6, which can store it, because its body is not visible"
-        ]
       },
       {
         "code": "CP100",
@@ -293,14 +277,6 @@
         "file": "src/namespace.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP401",
-        "file": "src/namespace.ts",
-        "line": 6,
-        "contains": [
-          "item is used after it was moved into parameter item of N.runNamespace at src/namespace.ts:6, which can store it, because its body is not visible"
-        ]
       },
       {
         "code": "CP100",
@@ -391,14 +367,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP401",
-        "file": "src/star-pattern.ts",
-        "line": 6,
-        "contains": [
-          "item is used after it was moved into parameter item of a.runStarPattern at src/star-pattern.ts:6, which can store it, because its body is not visible"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/star-pattern.ts",
         "line": 6,
@@ -409,14 +377,6 @@
         "file": "src/star-renamed.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP401",
-        "file": "src/star-renamed.ts",
-        "line": 6,
-        "contains": [
-          "item is used after it was moved into parameter item of a.runStarRenamed at src/star-renamed.ts:6, which can store it, because its body is not visible"
-        ]
       },
       {
         "code": "CP100",

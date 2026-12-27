@@ -28,6 +28,8 @@ type keptPlace struct {
 // parameterEffect is what a call of a function does with the argument of one
 // parameter. An argument with none of these is only read during the call.
 type parameterEffect struct {
+	// through are the types through which a method changes its receiver.
+	through *receiverTypes
 	// kept is where the value is stored so that it outlives the call, or nil.
 	kept *keptPlace
 	// escaped is where something other than the result of the call holds the
@@ -36,6 +38,8 @@ type parameterEffect struct {
 	// awaited is the first await after which the function still uses the value,
 	// or nil: the part after it runs when the call has returned its promise.
 	awaited *shimast.Node
+	// places are the objects that the write can reach, inside the value.
+	places writtenPlaces
 	// abandoned is set when the promise of the call can be rejected while code
 	// that it started still uses the value.
 	abandoned bool
@@ -51,9 +55,6 @@ type parameterEffect struct {
 	changed bool
 	unseen  bool
 	written bool
-	// inner is set when the write can reach an object that the value holds, and not only a
-	// field of the value itself.
-	inner bool
 	// guessed is set when a function that nobody can name can write the value: the
 	// functions that can stand there decide (canStrangerWrite).
 	guessed bool
@@ -77,7 +78,7 @@ func invisiblePlace() *keptPlace {
 func noEffect() parameterEffect {
 	return parameterEffect{
 		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, unseen: false, written: false,
-		inner: false, guessed: false, returned: false,
+		places: "", guessed: false, returned: false, through: nil,
 		escaped: nil, thrown: false, enclosed: false, abandoned: false,
 	}
 }
@@ -86,7 +87,7 @@ func noEffect() parameterEffect {
 func anyEffect() parameterEffect {
 	return parameterEffect{
 		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, loosened: false,
-		changed: true, unseen: true, written: false, inner: true, guessed: false,
+		changed: true, unseen: true, written: false, places: anywhere, guessed: false, through: ownedBy(nil),
 		returned: true, thrown: true, enclosed: true, abandoned: false,
 	}
 }
@@ -224,7 +225,8 @@ func (effect parameterEffect) changing(other parameterEffect) parameterEffect {
 	effect.changed = effect.changed || other.changed
 	effect.unseen = effect.unseen || other.unseen
 	effect.written = effect.written || other.written
-	effect.inner = effect.inner || other.inner
+	effect.places = effect.places.joined(other.places)
+	effect.through = effect.through.joined(other.through)
 	effect.guessed = effect.guessed || other.guessed
 
 	return effect
@@ -325,10 +327,17 @@ func (effects *functionEffects) copied() *functionEffects {
 	return &result
 }
 
+func (effect parameterEffect) equal(other parameterEffect) bool {
+	// The types are compared by what they are: each walk makes them anew.
+	other.through = cmp.Or(sameTypes(effect.through, other.through), other.through)
+
+	return effect == other
+}
+
 func (effects *functionEffects) equal(other *functionEffects) bool {
-	return effects.receiver == other.receiver && effects.further == other.further &&
-		effects.surrounding == other.surrounding &&
-		slices.Equal(effects.parameters, other.parameters) &&
+	return effects.receiver.equal(other.receiver) && effects.further.equal(other.further) &&
+		effects.surrounding.equal(other.surrounding) &&
+		slices.EqualFunc(effects.parameters, other.parameters, parameterEffect.equal) &&
 		effects.unknown == other.unknown && effects.callsBack == other.callsBack &&
 		effects.disturbed.equal(&other.disturbed) && effects.byLibrary.equal(&other.byLibrary) &&
 		maps.Equal(effects.written, other.written)
@@ -807,6 +816,10 @@ func invisibleEffects(declaration *shimast.Node) *functionEffects {
 		effects.guesses()
 	}
 
+	if declaration.Body() == nil {
+		effects.receiver.through = ownedBy(declaration.Parent)
+	}
+
 	return effects.withParameters(singleParameters(declaration))
 }
 
@@ -827,6 +840,7 @@ func anyEffects() *functionEffects {
 		surrounding: noEffect(),
 	}
 	effects.receiver.changed, effects.receiver.unseen = true, true
+	effects.receiver.through = ownedBy(nil)
 
 	return effects
 }

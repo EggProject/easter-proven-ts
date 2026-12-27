@@ -3681,6 +3681,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/shorthand-captured-returned.ts",
+        "line": 18,
+        "contains": [
+          "item changes the object that went into parameter item of make at src/shorthand-captured-returned.ts:16, which can still hold it, through a type that allows a write that breaks a condition of it"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/shorthand-captured-returned.ts",
         "line": 18,
@@ -3753,6 +3761,22 @@
         "file": "src/shorthand-function-returned.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shorthand-function-returned.ts",
+        "line": 20,
+        "contains": [
+          "held changes the object that went into parameter item of make at src/shorthand-function-returned.ts:19, which can still hold it, through a type that allows a write that breaks a condition of it"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shorthand-function-returned.ts",
+        "line": 21,
+        "contains": [
+          "item changes the object that went into parameter item of make at src/shorthand-function-returned.ts:19, which can still hold it, through a type that allows a write that breaks a condition of it"
+        ]
       },
       {
         "code": "CP200",

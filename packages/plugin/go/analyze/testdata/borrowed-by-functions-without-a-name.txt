@@ -335,3 +335,8 @@ type P = { price: PositiveOrZeroNumber };
 function run(resolve: (value: { size: number }) => void): void { resolve({ size: 1 }); }
 export function at(): Promise<{ size: number }> { return new Promise(run); }
 export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a text with a brand is no object
+type Brand<Value, Name extends string> = Value & { readonly __brand: Name };
+interface Good { id: Brand<string, "Item">; price: PositiveOrZeroNumber } interface S { take(g: Good): void; name(id: Brand<string, "Shelf">): void }
+export function f(s: S, h: Good): string { s.take(h); return h.id; }

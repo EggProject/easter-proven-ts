@@ -353,7 +353,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 
 		if walker.analyzer.getsNoObject(argument) {
 			effect := noEffect()
-			effect.changed, effect.written, effect.inner = true, true, true
+			effect.changed, effect.written, effect.places = true, true, anywhere
 
 			return effect
 		}
@@ -972,9 +972,10 @@ func (walker *ownershipWalker) rejects(node, declaration *shimast.Node, effects 
 		return
 	}
 
-	for _, lent := range walker.lentTo(node, declaration, effects) {
-		if lent.effect.thrown {
-			for _, current := range lent.holders {
+	lent := walker.lentTo(node, declaration, effects)
+	for index := range lent {
+		if lent[index].effect.thrown {
+			for _, current := range lent[index].holders {
 				walker.rejected[current.ofBinding()] = true
 			}
 		}
