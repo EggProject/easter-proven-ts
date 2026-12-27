@@ -171,9 +171,6 @@ func (current *formulas) next() pair {
 const (
 	randomRounds      = 100
 	operationsOfRound = 60
-	// longestPlainText ends a round whose text without names grew too long to
-	// be compared.
-	longestPlainText = 50_000
 )
 
 // TestNamesKeepTheOrderOfTheParts builds random terms and compares the text of a
@@ -205,7 +202,7 @@ func namedInRound(test *testing.T, formulas *formulas) int {
 
 	for range operationsOfRound {
 		made := formulas.next()
-		if len(made.plain) > longestPlainText {
+		if len(made.plain) > settings.LongestTestText {
 			break
 		}
 

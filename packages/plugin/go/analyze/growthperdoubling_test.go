@@ -14,9 +14,6 @@ import (
 
 const (
 	endOfFunction = "}\n"
-	// largestGrowthPerDoubling is how many times more memory a program needs that
-	// is twice as large. Four times is the square.
-	largestGrowthPerDoubling = 3
 	// The number of steps after which work that grows with the square needs more
 	// memory than the rest of the analysis.
 	someSteps      = 100
@@ -157,7 +154,7 @@ func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 
 			test.Logf("%d steps allocate %d bytes, and twice as many %d", program.steps, small, large)
 
-			if large > small*largestGrowthPerDoubling {
+			if large > small*settings.LargestTestGrowthPerDoubling {
 				test.Errorf("%d steps allocate %d bytes, and twice as many %d", program.steps, small, large)
 			}
 		})

@@ -62,7 +62,7 @@ want: Contract not proven for return value of f
 export function f(p: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber { let a = 1; switch (1) { default: p.forEach((x: PositiveOrZeroNumber): void => { a = -1; }); } return a; }
 
 === do around callback
-want: Contract not proven for return value of f
+want: Contract violated: return value of f
 export function f(p: readonly number[]): PositiveOrZeroNumber { let low = 1; do { p.forEach((): void => { low = -1; }); } while (false); return low; }
 
 === label pattern

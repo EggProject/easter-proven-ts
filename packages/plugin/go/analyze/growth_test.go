@@ -27,8 +27,6 @@ const (
 	firstStep = 1
 	// furtherSteps make a walk that doubles at every step four times as long.
 	furtherSteps = 2
-	// largestGrowth is how many times more memory they can need.
-	largestGrowth = 1.5
 	// The number of steps after which a doubling walk needs more memory than the
 	// rest of the analysis.
 	fewSteps  = 14
@@ -246,7 +244,7 @@ func expectGrowth(test *testing.T, smaller, larger string) {
 func expectSmallGrowth(test *testing.T, small, large uint64) {
 	test.Helper()
 
-	if float64(large) > float64(small)*largestGrowth {
+	if float64(large) > float64(small)*settings.LargestTestGrowth {
 		test.Errorf("the smaller program allocates %d bytes, and the larger one %d", small, large)
 	}
 }
@@ -294,9 +292,7 @@ export function same(pipe: Pipe<string>): Pipe<string> { return pipe; }
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestATypeWithoutAnEndIsLeft(test *testing.T) {
-	const mostMemory = 40_000_000
-
-	if used := allocated(test, endlessType); used > mostMemory {
+	if used := allocated(test, endlessType); used > settings.MostMemoryOfOneEndlessType {
 		test.Errorf(allocatesTooMuch, used)
 	}
 }

@@ -216,6 +216,29 @@ const (
 	// (https://docs.npmjs.com/cli/using-npm/config#umask).
 	TestFileMode       = 0o644
 	TestExecutableMode = 0o755
+	// LargestTestGrowth is how many times more memory a program with two more steps
+	// can need. A walk that doubles at every step needs four times as much.
+	LargestTestGrowth = 1.5
+	// LargestTestGrowthPerDoubling is how many times more memory a program needs
+	// that is twice as large. Four times is the square.
+	LargestTestGrowthPerDoubling = 3
+	// LargestTestFormulaGrowth is how many times longer the largest query of a
+	// program can be when the program has twice as many conditions.
+	LargestTestFormulaGrowth = 3
+	// LongestTestText ends a round with random terms whose text without names grew
+	// too long to be compared.
+	LongestTestText = 50_000
+	// MostMemoryOfOneEndlessType is how many bytes the analysis of a program with
+	// a type that has no end can allocate, and MostMemoryOfEndlessTypeCalls is
+	// that of 100 calls with such a type.
+	MostMemoryOfOneEndlessType   = 40_000_000
+	MostMemoryOfEndlessTypeCalls = 150_000_000
+	// MostMemoryOfAGrowingType is the same for a type whose text grows at every
+	// step, MostMemoryOfOneComparison for two types without an end that are
+	// compared, and MostMemoryOfSmallTypes for a few lines with other types.
+	MostMemoryOfAGrowingType  = 1_000_000_000
+	MostMemoryOfOneComparison = 600_000_000
+	MostMemoryOfSmallTypes    = 400_000_000
 )
 
 // Shared constants: no settings, but constants that more than one package of the

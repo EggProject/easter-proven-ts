@@ -41,8 +41,6 @@ export function run(wide: Wide, item: { price: number }, counter: Counter): Posi
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestATypeThatGrowsEndsEverySearch(test *testing.T) {
-	const mostMemory = 1_000_000_000
-
 	used := allocated(test, `
 interface Grow<Value extends string> { readonly text: Value; readonly next: Grow<`+"`${Value}${Value}`"+`> }
 declare function send(value: Grow<"ab">): Grow<"ab">;
@@ -51,7 +49,7 @@ export function pass(list: Grow<"ab">[]): Grow<"ab"> | undefined {
   return list.find((one: Grow<"ab">): boolean => one.text === "ab");
 }
 `)
-	if used > mostMemory {
+	if used > settings.MostMemoryOfAGrowingType {
 		test.Errorf(allocatesTooMuch, used)
 	}
 }
@@ -85,14 +83,11 @@ export function use%[1]d(pipe: Pipe<Part%[1]d>): number {
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAnEndlessTypeIsLeftEarlyAtEveryCall(test *testing.T) {
-	const (
-		calls      = 100
-		mostMemory = 150_000_000
-	)
+	const calls = 100
 
 	for _, nested := range []string{"Pipe<Value>", "{ readonly inner: Value }", "() => Value"} {
 		test.Run(nested, func(test *testing.T) {
-			if used := allocated(test, callsOfPipe(nested, calls)); used > mostMemory {
+			if used := allocated(test, callsOfPipe(nested, calls)); used > settings.MostMemoryOfEndlessTypeCalls {
 				test.Errorf(allocatesTooMuch, used)
 			}
 		})
@@ -104,15 +99,13 @@ func TestAnEndlessTypeIsLeftEarlyAtEveryCall(test *testing.T) {
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestBothSidesOfAComparisonHaveALimit(test *testing.T) {
-	const mostMemory = 600_000_000
-
 	used := allocated(test, hiddenFunction+`
 interface Same { (): Same }
 interface Grow<Value extends unknown[]> { (): Grow<[...Value, 1]> }
 declare function pass(value: Grow<[]>): void;
 export function take(value: Same): void { pass(value); }
 `)
-	if used > mostMemory {
+	if used > settings.MostMemoryOfOneComparison {
 		test.Errorf(allocatesTooMuch, used)
 	}
 }
@@ -139,10 +132,7 @@ func chained(types int) string {
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestSmallTypesNeedLittleMemory(test *testing.T) {
-	const (
-		mostMemory = 400_000_000
-		interfaces = 22
-	)
+	const interfaces = 22
 
 	sets := growingProgram{
 		name: "", steps: interfaces, start: "interface Step0 { (value: number): number }\n",
@@ -163,7 +153,7 @@ interface Grow<Value extends { text: string }> {
 		"sets of types": sets.text(interfaces),
 	} {
 		test.Run(name, func(test *testing.T) {
-			if used := allocated(test, source); used > mostMemory {
+			if used := allocated(test, source); used > settings.MostMemoryOfSmallTypes {
 				test.Errorf(allocatesTooMuch, used)
 			}
 		})

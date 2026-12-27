@@ -19,12 +19,14 @@ func (prover *prover) unrolledCounterexample(current *loop, obligation *obligati
 		return ""
 	}
 
+	left := settings.EmptyLength
+
 	for iterations := range len(current.unrolled) + singleArgument {
 		asked := prover.questionAfter(current, obligation, iterations)
 		if prover.dependsOnOther(current, asked) {
-			tried.unrolled = "bounded unrolling is not used: a value at the start of the loop comes from another loop"
+			left++
 
-			return ""
+			continue
 		}
 
 		if found := prover.counterexampleOf(asked, obligation); found != "" {
@@ -33,10 +35,27 @@ func (prover *prover) unrolledCounterexample(current *loop, obligation *obligati
 		}
 	}
 
-	tried.unrolled = "unrolling up to " + strconv.Itoa(len(current.unrolled)) + iterationsText(len(current.unrolled)) +
-		" from the start of the loop found no counterexample"
+	tried.unrolled = current.triedIterations(left)
 
 	return ""
+}
+
+// triedIterations says what the unrolling of a loop tried without a counterexample.
+// Some numbers of iterations are left out, because their state depends on another
+// loop.
+func (current *loop) triedIterations(left int) string {
+	const reason = "a value at the start of the loop comes from another loop"
+	if left > len(current.unrolled) {
+		return "bounded unrolling is not used: " + reason
+	}
+
+	tried := "unrolling up to " + strconv.Itoa(len(current.unrolled)) + iterationsText(len(current.unrolled)) +
+		" from the start of the loop found no counterexample"
+	if left == settings.EmptyLength {
+		return tried
+	}
+
+	return tried + ", without " + strconv.Itoa(left) + " of the numbers of iterations: " + reason
 }
 
 // dependsOnOther reports whether a question about a loop from its start depends on

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // Each condition that changes a variable uses the value before it twice. The
@@ -12,10 +14,6 @@ import (
 // gets a name.
 
 const (
-	// largestFormula is how many times longer the largest query of a program
-	// can be when the program has twice as many conditions.
-	largestFormula = 3
-
 	fewConditions  = 20
 	namedParts     = 12
 	fewLoopSteps   = 6
@@ -73,7 +71,9 @@ func TestAFormulaGrowsWithTheProgram(test *testing.T) {
 			test.Parallel()
 
 			small := largestQuery(test, program.text(program.few))
-			if large := largestQuery(test, program.text(program.few*twice)); large > small*largestFormula {
+
+			large := largestQuery(test, program.text(program.few*twice))
+			if large > small*settings.LargestTestFormulaGrowth {
 				test.Errorf("the longest query has %d bytes, and with twice as many conditions %d", small, large)
 			}
 		})
