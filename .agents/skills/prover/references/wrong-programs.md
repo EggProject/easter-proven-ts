@@ -5,16 +5,16 @@ Before every review of a change of the plugin, wrong programs run on the plugin 
 ```mermaid
 flowchart TD
     A["Take the complete list of the syntax kinds"] --> B["For each kind: a wrong program where the changed rule meets it, or the reason why there is none; for a rule about types also every kind of type in every use"]
-    B --> C{"Is each program really wrong, as step 3 says?"}
+    B --> C{"Is each program really wrong, and each twin correct, as step 3 says?"}
     C -->|no| B
     C -->|yes| D["Check all of them with the plugin of the base branch and with the changed one"]
     D --> E{"Is the control program CP100 in both?"}
     E -->|no| F["Repair the project of the programs: the run shows nothing"]
     F --> D
-    E -->|yes| G{"Does the change let a program pass that the base branch reports?"}
+    E -->|yes| G{"Does the change let a wrong program pass that the base branch reports, or refuse a correct twin that it accepts?"}
     G -->|yes| H["Repair the change, and keep the program as step 5 says"]
     H --> D
-    G -->|no| I{"Does a program pass on both?"}
+    G -->|no| I{"Does a wrong program pass on both, or do both refuse a correct twin?"}
     I -->|yes| J{"A known defect: can it be repaired in the same work?"}
     J -->|yes| L["Repair it, and keep the program as step 5 says"]
     L --> D
@@ -25,12 +25,12 @@ flowchart TD
 
 1. **The list comes from the compiler, never from memory.** A list made by hand lacks exactly the form that nobody thought of, and then every test made from it lacks the form too. [docs/coverage-elements/syntax-kinds.md](../../../../docs/coverage-elements/syntax-kinds.md) has every kind of `SyntaxKind` of the installed TypeScript with a probe, or with the reason why no program contains it, and `tests/elements.test.mjs` fails when one is missing. When the change is about built-in functions, also take [the list of these](../../../../docs/coverage-elements/built-in-functions-and-values.md).
 2. **One wrong program for each kind,** with the construct in the place that the changed rule reads: for a rule about calls, for example, as the callee, as an argument and around the call. A probe of the list shows how the construct is written. Where a kind cannot stand there, write down the reason, for example that it is a token of a construct that another program has. Forms that only a combination gives, such as a conditional expression inside a spread, belong to the kind that stands outside. **When the changed rule reads a type, a script also writes the product: every kind of type** (interface, class, generic, mapped, conditional, `infer`, intersection, utility type and the rest of the type nodes of the list) **in every use that the rule reads** (field, key, method, destructuring, element of a loop, callback, optional chain and the like), each once wrong and once correct. The defects that a list of single kinds leaves stand in such pairs, and the correct twin shows when the change refuses correct code.
-3. **A program is wrong only when a call returns a wrong value.** Compile the programs without the plugin and run them; one that returns a correct value shows nothing. When the changed rule is not about a value but, for example, about a missing type (`CP001`) or a second holder of an object (`CP403`), the program is wrong when it breaks this rule, and this run is left out.
+3. **A program is wrong only when a call returns a wrong value.** Compile the programs without the plugin and run them; one that returns a correct value shows nothing. A correct twin is the opposite: every call of it returns a correct value. When the changed rule is not about a value but, for example, about a missing type (`CP001`) or a second holder of an object (`CP403`), the program is wrong when it breaks this rule, and this run is left out.
 4. **The control program** stands in the same project, for example a function that returns -1 as `PositiveOrZeroNumber`. When it is not `CP100`, the plugin did not read the project, and no other result counts.
 5. **Both plugins.** Make a worktree of the freshly fetched base branch, in the worktree folder, and run `npm ci` and `npm run solvers:build` in it. Put the same project, with the `tsconfig.json` of a fixture, into a folder below `tests/fixtures/` of each checkout, and run `npx ttsc check --cwd <folder>` in each; the first run in a checkout builds its plugin, which takes minutes. Compare for each program whether it is reported, not the wording. The folder is not committed, and it is deleted before `npm test`, which takes every folder there for a fixture; keep the programs in the temp folder for the next round. A program that found a defect stays as a test: when the defect depends on a combination of forms, as the value or the axis that makes it, in a family of [tests/wrong-programs/programs.json](../../../../tests/wrong-programs/programs.json), because the tests then try it in every combination and with its correct twin; otherwise as a fixture. The form of a family stands in the wiki, in ["Programs made to be wrong"](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules#programs-made-to-be-wrong).
 6. **What the result means:**
-   - The base branch reports a program and the change lets it pass: a regression. It is repaired before the review starts, also when the form is rare.
-   - Both let it pass: a known defect, which is repaired in the same work or gets an issue, as step 6 of the skill says.
+   - The base branch reports a program and the change lets it pass: a regression. It is repaired before the review starts, also when the form is rare. A correct twin that the base branch accepts and the change refuses is one too.
+   - Both let it pass, or both refuse a correct twin: a known defect, which is repaired in the same work or gets an issue, as step 6 of the skill says.
    - The base branch lets it pass and the change reports it: a hole that the change closes. Its row in `docs/coverage` changes.
 7. **The pull request** says in its section `## Testing` how many kinds the list has, how many programs ran, how many kinds have none, the commit of both plugins, and how many programs each of them let pass.
 
