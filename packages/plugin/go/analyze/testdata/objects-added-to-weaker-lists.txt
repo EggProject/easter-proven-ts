@@ -157,7 +157,8 @@ export function f(all: Map<string, Good[]>, key: string, more: Good): void { con
 === ok untyped twice
 export function f(more: Good, other: Good): number { const list = []; list.push(more); list.push(other); return list.length; }
 
-=== ok inferred twice
+=== inferred twice
+want: Contract not proven for argument items[0].price of list.push in f
 export function f(more: Good, other: Good): number { const list = [more]; list.push(other); list.push(other); return list.length; }
 
 === with text

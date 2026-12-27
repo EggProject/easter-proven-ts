@@ -19,19 +19,21 @@ import (
 // keyedTypes are the declared types of the fields that object[key] can write,
 // or one shape without checks when no field is known.
 func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*shape {
-	if elements := prover.analyzer.elementsWritten(access); elements != nil {
+	analyzer := prover.analyzer
+	container := prover.changedType(access.Expression)
+	names, known := analyzer.namesOfKey(access.ArgumentExpression)
+
+	if elements := analyzer.elementsWritten(container, names); elements != nil {
 		return elements
 	}
 
-	analyzer := prover.analyzer
-	names, known := analyzer.namesOfKey(access.ArgumentExpression)
 	found := prover.fieldsNamed(access, func(name string) bool {
 		return !known || slices.Contains(names, name)
 	})
 
 	// The key can be one of a Record or an index signature, also when a field has
 	// its name: whoever reads under the key relies on the type of the signature.
-	found = append(found, valuesUnder(analyzer.writtenType(access.Expression), names)...)
+	found = append(found, valuesUnder(container, names)...)
 
 	if !known {
 		// The value has no type that fits every field: only the ones that have a
@@ -186,36 +188,72 @@ func (prover *prover) checkedField(key *shimast.Node, property *shimast.Symbol) 
 }
 
 // elementsWritten are the types of the elements of an array or a tuple that a
-// write can reach, or nil for another object.
-func (analyzer *Analyzer) elementsWritten(access *shimast.ElementAccessExpression) []*shape {
-	written := analyzer.writtenType(access.Expression)
-	if element := analyzer.elementType(written); element != nil {
-		return []*shape{element}
-	}
-
-	if written == nil {
+// write can reach, or nil for another object. One of several lists asks for all of theirs.
+// The names are those of the key, or nil when they are not known.
+func (analyzer *Analyzer) elementsWritten(list *shape, names []string) []*shape {
+	if list == nil {
 		return nil
 	}
 
-	inner, _ := optionalInner(written)
-	if inner.kind != shapeTuple {
+	inner, _ := optionalInner(list)
+
+	switch inner.kind {
+	case shapeArray, shapeSet:
+		return []*shape{inner.element()}
+	case shapeTuple:
+		return positionsNamed(inner, names)
+	case shapeUnion, shapeIntersection:
+		return analyzer.elementsOfAll(inner.members, names)
+	default:
 		return nil
 	}
+}
 
-	names, known := analyzer.namesOfKey(access.ArgumentExpression)
-	if !known {
-		return inner.members
-	}
-
+func (analyzer *Analyzer) elementsOfAll(lists []*shape, names []string) []*shape {
 	var elements []*shape
 
-	for index, member := range inner.members {
+	for _, list := range lists {
+		if isNullish(list) {
+			continue
+		}
+
+		written := analyzer.elementsWritten(list, names)
+		if written == nil {
+			return nil
+		}
+
+		for _, element := range written {
+			elements = analyzer.appendAlike(elements, element)
+		}
+	}
+
+	return elements
+}
+
+func positionsNamed(tuple *shape, names []string) []*shape {
+	if names == nil {
+		return tuple.members
+	}
+
+	elements := []*shape{}
+
+	for index, member := range tuple.members {
 		if slices.Contains(names, strconv.Itoa(index)) {
 			elements = append(elements, member)
 		}
 	}
 
 	return elements
+}
+
+// elementWritten is the type that what a method puts into a list has to be of, or nil.
+func (analyzer *Analyzer) elementWritten(list *shape) *shape {
+	elements := analyzer.elementsWritten(list, nil)
+	if len(elements) == settings.EmptyLength {
+		return nil
+	}
+
+	return analyzer.intersectionOf(elements)
 }
 
 // unionParts are the members of a union, or the type itself. A type parameter

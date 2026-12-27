@@ -3319,12 +3319,6 @@
         "contains": ["item is returned: item is declared outside this function"]
       },
       {
-        "code": "CP200",
-        "file": "src/reduce-captured.ts",
-        "line": 10,
-        "contains": ["Contract not proven for parameter item.price of f when it returns."]
-      },
-      {
         "code": "CP401",
         "file": "src/reduce-captured.ts",
         "line": 15,
@@ -4735,6 +4729,14 @@
         "file": "src/generator-value.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of g"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-pattern-default.ts",
+        "line": 14,
+        "contains": [
+          "Contract violated: value assigned to second.price in change can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

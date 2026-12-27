@@ -8,6 +8,12 @@
   },
   "runtime": [
     {
+      "module": "generic-result-under-assertion.js",
+      "expression": "module.rest()",
+      "throws": "ContractViolation",
+      "message": "violated at rest return value"
+    },
+    {
       "module": "overload-entry.js",
       "expression": "module.size(-1)",
       "throws": "ContractViolation",

@@ -5604,11 +5604,7 @@
           }
         }
       },
-      "refused": [
-        {
-          "list": "mapped"
-        }
-      ]
+      "refused": []
     },
     "lists-under-keys": {
       "text": [

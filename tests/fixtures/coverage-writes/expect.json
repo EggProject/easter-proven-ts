@@ -1129,6 +1129,54 @@
         "contains": [
           "Contract violated: value assigned to one.value in replacedWrong can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-of-one-of-several-objects.ts",
+        "line": 16,
+        "contains": [
+          "Contract violated: value assigned to product.offer.price in changedWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-of-one-of-several-objects.ts",
+        "line": 21,
+        "contains": [
+          "Contract violated: value assigned to offer.price in throughAConstantWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/inferred-list-change.ts",
+        "line": 21,
+        "contains": [
+          "Contract violated: value assigned to same(prices)[0] in elementWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/inferred-list-change.ts",
+        "line": 25,
+        "contains": [
+          "Contract violated: argument items[0] of hold(prices).inner.push in pushWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/inferred-list-change.ts",
+        "line": 29,
+        "contains": [
+          "Contract violated: argument items[0] of prices.push in eitherWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 72,
+        "contains": [
+          "Contract violated: value assigned to plain.price in inTheDefaultOfAParameter can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

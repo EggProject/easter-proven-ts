@@ -73,7 +73,7 @@ function same<Type>(value: Type[]): Type { return value[0]!; }
 export function use(item: Good[]): PositiveOrZeroNumber { const other = same(item); other.price = -1; return 1; }
 
 === wrong generic list numbers
-want: Contract not proven for parameter item[] of use when it returns
+want: Contract violated: value assigned to other[0] in use
 function same<Type>(value: Type): Type { return value; }
 export function use(item: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const other = same(item); other[0] = -1; return 1; }
 
@@ -85,17 +85,13 @@ function same<Type>(value: Type): Type { return value; }
 export function use(item: Good): PositiveOrZeroNumber { const other = same<Weak>(item); other.price = -1; return item.price; }
 
 === wrong generic box
-want: Contract not proven for value assigned to other.held in use
-want: Contract not proven for return value of use
-want: Contract not proven for parameter item.held of use when it returns
+want: Contract violated: value assigned to other.held in use
 type Box1<One> = { held: One };
 function same<Type>(value: Type): Type { return value; }
 export function use(item: Box1<PositiveOrZeroNumber>): PositiveOrZeroNumber { const other = same(item); other.held = -1; return item.held; }
 
 === wrong generic interface
-want: Contract not proven for value assigned to other.held in use
-want: Contract not proven for return value of use
-want: Contract not proven for parameter item.held of use when it returns
+want: Contract violated: value assigned to other.held in use
 interface Box1<One> { held: One }
 function same<Type>(value: Type): Type { return value; }
 export function use(item: Box1<PositiveOrZeroNumber>): PositiveOrZeroNumber { const other = same(item); other.held = -1; return item.held; }

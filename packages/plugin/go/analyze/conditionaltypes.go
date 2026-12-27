@@ -171,7 +171,7 @@ func (analyzer *Analyzer) argumentsRelateTo(
 ) relation {
 	for index, target := range targets {
 		if !hasInferredPlace(target) {
-			if analyzer.identityOf(sources[index]) != analyzer.identityOf(analyzer.shapeOf(target)) {
+			if !analyzer.isSameType(sources[index], analyzer.shapeOf(target)) {
 				return undecidedRelation
 			}
 		} else if analyzer.relatesTo(sources[index], target, inferred) != related {
@@ -180,6 +180,27 @@ func (analyzer *Analyzer) argumentsRelateTo(
 	}
 
 	return related
+}
+
+// isSameType reports whether two shapes are known to stand for one type. The shapes of two
+// types that the plugin does not read look the same.
+func (analyzer *Analyzer) isSameType(first, second *shape) bool {
+	return first == second || analyzer.identityOf(first) == analyzer.identityOf(second) &&
+		!hidesType(first, map[*shape]bool{})
+}
+
+// hidesType reports whether a type that the plugin does not read stands in a shape. An
+// object is identified by its declaration, so what stands in it does not count.
+func hidesType(current *shape, seen map[*shape]bool) bool {
+	if current.kind == shapeObject || seen[current] {
+		return false
+	}
+
+	seen[current] = true
+
+	return current.unresolved || slices.ContainsFunc(current.members, func(member *shape) bool {
+		return hidesType(member, seen)
+	})
 }
 
 // awaitedShape is what await gives for a value of a type: Awaited of the standard

@@ -34,29 +34,35 @@ func (prover *prover) typeOfField(
 	}
 
 	object := name.Parent.Expression()
-	if !prover.isCopied(object, symbol) {
+	if !prover.hasSeveralTypes(object, symbol) {
 		if declared := prover.writtenType(name, symbol, accessor); declared != nil {
 			return declared
 		}
 	}
 
-	if declared := prover.memberOf(prover.objectType(object), text); declared != nil {
+	join := prover.analyzer.intersectionOf
+	if accessor == shimast.KindGetAccessor {
+		join = prover.analyzer.unionOf
+	}
+
+	if declared := prover.joinedMember(prover.objectType(object), text, join); declared != nil {
 		return declared
 	}
 
 	return prover.spreadFieldType(object, text)
 }
 
-// isCopied reports whether a spread can have copied a field into an object. TypeScript names
-// only one declaration for it then, also when the spread object has several.
-func (prover *prover) isCopied(object *shimast.Node, symbol *shimast.Symbol) bool {
+// hasSeveralTypes reports whether a spread can have copied a field into an object, or the
+// object is one of several. TypeScript names only one declaration for it then, also when
+// there are several.
+func (prover *prover) hasSeveralTypes(object *shimast.Node, symbol *shimast.Symbol) bool {
 	if symbol == nil || len(typedDeclarations(symbol, shimast.KindGetAccessor)) == settings.EmptyLength {
 		return false
 	}
 
 	made := prover.objectType(object)
 
-	return made != nil && made.inferred
+	return made != nil && (made.inferred || made.kind == shapeUnion)
 }
 
 // isLiteralKey reports whether the key of an element access is written out.
@@ -185,15 +191,19 @@ func declarationAround(declaration *shimast.Node) *shimast.Node {
 func (prover *prover) calleeType(callee *shimast.Node) *shape {
 	switch {
 	case callee.Kind == shimast.KindPropertyAccessExpression:
-		return prover.memberOf(prover.objectType(callee.Expression()), callee.Name().Text())
+		return prover.calledMember(callee.Expression(), callee.Name().Text())
 	case callee.Kind == shimast.KindElementAccessExpression &&
 		isLiteralKey(callee.AsElementAccessExpression().ArgumentExpression):
-		return prover.memberOf(
-			prover.objectType(callee.Expression()), callee.AsElementAccessExpression().ArgumentExpression.Text(),
-		)
+		return prover.calledMember(callee.Expression(), callee.AsElementAccessExpression().ArgumentExpression.Text())
 	default:
 		return prover.objectType(callee)
 	}
+}
+
+// calledMember is the type of a method: an argument has to be of the parameter types of
+// all that it can be.
+func (prover *prover) calledMember(object *shimast.Node, name string) *shape {
+	return prover.joinedMember(prover.objectType(object), name, prover.analyzer.intersectionOf)
 }
 
 // methodScopes are what the type parameters around a callee stand for at a call
@@ -236,9 +246,15 @@ func functionsIn(current *shape) []*shape {
 	return functions
 }
 
-// memberOf is the type of a field of an object type, or nil. A field that each
-// member of a union has is of all their types when it is written.
+// memberOf is the type of a field of an object type that is read, or nil.
 func (prover *prover) memberOf(container *shape, name string) *shape {
+	return prover.joinedMember(container, name, prover.analyzer.unionOf)
+}
+
+// joinedMember is the type of a field of an object type, or nil. A field that each
+// member of a union has is of one of their types when it is read, and what is written
+// into it has to be of all of them.
+func (prover *prover) joinedMember(container *shape, name string, join func(types []*shape) *shape) *shape {
 	if container == nil {
 		return nil
 	}
@@ -262,7 +278,7 @@ func (prover *prover) memberOf(container *shape, name string) *shape {
 		return nil
 	}
 
-	return prover.analyzer.intersectionOf(declared)
+	return join(declared)
 }
 
 // fieldOf is the type of a field of one object type, or nil. No field of a type without a
@@ -288,7 +304,8 @@ func (prover *prover) isObjectWithoutContract(access *shimast.Node) bool {
 
 	declared := prover.objectType(access.Expression())
 
-	return declared != nil && prover.analyzer.isContractFree(declared, map[*shape]bool{})
+	return declared != nil && declared.kind != shapeNever &&
+		prover.analyzer.isContractFree(declared, map[*shape]bool{})
 }
 
 // objectType is the declared type of an expression whose fields are accessed,
@@ -509,6 +526,8 @@ func (analyzer *Analyzer) elementOf(container *shape) *shape {
 		return analyzer.unionOf(container.members)
 	case shapeMap:
 		return newShape(shapeTuple, container.name, container.members...)
+	case shapeUnion:
+		return analyzer.elementOfEach(container.members)
 	default:
 		if analyzer.isContractFree(container, map[*shape]bool{}) {
 			return freeShape()
@@ -516,6 +535,37 @@ func (analyzer *Analyzer) elementOf(container *shape) *shape {
 
 		return nil
 	}
+}
+
+// elementOfEach is elementOf for a list that is one of several, or nil when one of them
+// is no list.
+func (analyzer *Analyzer) elementOfEach(lists []*shape) *shape {
+	var elements []*shape
+
+	for _, list := range lists {
+		if isNullish(list) {
+			continue
+		}
+
+		element := analyzer.elementOf(list)
+		if element == nil {
+			return nil
+		}
+
+		elements = analyzer.appendAlike(elements, element)
+	}
+
+	return analyzer.unionOf(elements)
+}
+
+// changedType is the type through which a list is changed, or nil. The annotation alone
+// shows less: that of a generic function names a type parameter.
+func (prover *prover) changedType(list *shimast.Node) *shape {
+	if inferred := prover.objectType(list); inferred != nil && !inferred.unresolved {
+		return inferred
+	}
+
+	return prover.analyzer.writtenType(list)
 }
 
 // variableType is the declared type of a variable, or the type of what it is

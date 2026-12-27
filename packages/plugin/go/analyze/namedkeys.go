@@ -116,10 +116,12 @@ func (analyzer *Analyzer) isCheckedName(declared *shimast.Node) bool {
 
 func comparesNames(declared *shape) bool {
 	switch declared.kind {
-	case shapeLiteral, shapeScalar, shapeTypeof:
+	case shapeScalar, shapeTypeof:
 		return true
-	case shapeUnion, shapeIntersection:
+	case shapeLiteral:
 		// The check of an enum lets First | Second through, which is no name of a member.
+		return orCombined(declared) == ""
+	case shapeUnion, shapeIntersection:
 		return all(declared.members, comparesNames) && combinedValues(declared.members) == ""
 	default:
 		return false

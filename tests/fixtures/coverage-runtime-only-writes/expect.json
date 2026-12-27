@@ -8,6 +8,12 @@
   },
   "runtime": [
     {
+      "module": "setter-under-weaker-type.js",
+      "expression": "module.lowered()",
+      "throws": "ContractViolation",
+      "message": "parameter next"
+    },
+    {
       "module": "array-hole.js",
       "expression": "module.withHole()",
       "throws": "ContractViolation",

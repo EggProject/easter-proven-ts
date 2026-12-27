@@ -56,7 +56,7 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 
 	// The name can be a key of an index signature, too.
 	written := append([]*shape{prover.declaredShapeOf(name, shimast.KindSetAccessor)},
-		valuesUnder(prover.analyzer.writtenType(assigned.Expression()), []string{name.Text()})...)
+		valuesUnder(prover.changedType(assigned.Expression()), []string{name.Text()})...)
 
 	for _, declared := range written {
 		prover.heldByWeaker(declared, stored, identityOf(object))
@@ -124,7 +124,7 @@ func (prover *prover) assignKeyed(
 // prover does not analyse the list, and no annotation shows what its elements
 // have to satisfy.
 func (prover *prover) exposeUntyped(list *shimast.Node, changed value) {
-	if !changed.isKnown() && prover.analyzer.isArrayLikeNode(list) && prover.analyzer.writtenType(list) == nil {
+	if !changed.isKnown() && prover.analyzer.isArrayLikeNode(list) && prover.changedType(list) == nil {
 		prover.exposeSourceTo(anythingShape(), list)
 	}
 }
@@ -136,7 +136,11 @@ func (prover *prover) exposeUntyped(list *shimast.Node, changed value) {
 // alias exposed the array, so its facts are unknown after the write. It
 // returns nil when nothing is to be kept.
 func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle) *shape {
-	declared := prover.declaredTypeOf(expression)
+	declared := prover.objectType(expression)
+	if declared == nil || declared.unresolved {
+		declared = prover.declaredTypeOf(expression)
+	}
+
 	if declared == nil {
 		if handle.identity.exposedSince != notExposed {
 			return nil
@@ -146,37 +150,12 @@ func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHand
 	}
 
 	inner, _ := optionalInner(declared)
-
-	switch inner.kind {
-	case shapeArray:
-		return inner.element()
-	case shapeUnsupported:
+	if inner.kind == shapeUnsupported {
 		// The object that has the array is not followed.
 		return inner
-	default:
 	}
 
-	return prover.analyzer.commonElement(inner)
-}
-
-// commonElement is the element type that all arrays of an intersection have, or
-// nil for any other shape.
-func (analyzer *Analyzer) commonElement(declared *shape) *shape {
-	if declared.kind != shapeIntersection {
-		return nil
-	}
-
-	elements := make([]*shape, settings.EmptyLength, len(declared.members))
-
-	for _, member := range declared.members {
-		if member.kind != shapeArray {
-			return nil
-		}
-
-		elements = append(elements, member.element())
-	}
-
-	return analyzer.intersectionOf(elements)
+	return prover.analyzer.elementWritten(inner)
 }
 
 // declaredTypeOf is the declared type of an expression that names a binding
@@ -458,14 +437,11 @@ func arrayChangeArguments() map[string]int {
 // receiver must keep, or nil when the receiver is no array. The declared type
 // shows it for one of two arrays that a condition chooses.
 func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
-	switch {
-	case receiver.array != nil:
+	if receiver.array != nil {
 		return prover.writtenElement(callee.Expression(), receiver.array)
-	case prover.analyzer.isArrayLikeNode(callee.Expression()):
-		return prover.analyzer.elementType(prover.analyzer.writtenType(callee.Expression()))
-	default:
-		return nil
 	}
+
+	return prover.analyzer.elementWritten(prover.changedType(callee.Expression()))
 }
 
 // obligateArrayChange records that every element push, unshift, splice or
@@ -478,9 +454,11 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 	prover.keepsLength(node, callee)
 
 	added := prover.addedArguments(node, callee)
-	if added.first < added.end {
-		prover.exposeUntyped(callee.Expression(), receiver)
+	if added.first >= added.end {
+		return
 	}
+
+	prover.exposeUntyped(callee.Expression(), receiver)
 
 	element := prover.changedElement(callee, receiver)
 	if element == nil || !prover.analyzer.hasConditions(element) {

@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
@@ -72,13 +74,14 @@ func (analyzer *Analyzer) keywordShape(keyword shimast.Kind) *shape {
 }
 
 // listType is the type of an array literal, or nil when one of its elements is not
-// known. What an empty one gets later is not known either.
+// known. What an empty one gets later is not known either. Where TypeScript infers a
+// tuple, such as under a pattern or in Promise.all, each place has its own type.
 func (prover *prover) listType(literal *shimast.Node) *shape {
 	if len(literal.Elements()) == settings.EmptyLength {
 		return nil
 	}
 
-	var elements []*shape
+	elements := make([]*shape, settings.EmptyLength, len(literal.Elements()))
 
 	for _, element := range literal.Elements() {
 		found := prover.typeOfElement(element)
@@ -86,10 +89,20 @@ func (prover *prover) listType(literal *shimast.Node) *shape {
 			return nil
 		}
 
-		elements = prover.analyzer.appendAlike(elements, found)
+		elements = append(elements, found)
 	}
 
-	return arrayShape(prover.analyzer.unionOf(elements))
+	if shimchecker.IsTupleType(prover.analyzer.checker.GetTypeAtLocation(literal)) &&
+		!slices.ContainsFunc(literal.Elements(), isSpread) {
+		return newShape(shapeTuple, nodeText(sourceFileOf(literal), literal), elements...)
+	}
+
+	var different []*shape
+	for _, element := range elements {
+		different = prover.analyzer.appendAlike(different, element)
+	}
+
+	return arrayShape(prover.analyzer.unionOf(different))
 }
 
 // typeOfElement is the type of what stands at one place of an array literal. A long list of
