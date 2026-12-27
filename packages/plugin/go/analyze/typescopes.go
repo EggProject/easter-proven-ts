@@ -116,7 +116,7 @@ func (analyzer *Analyzer) fillAfter(resolved *shape, sources []*shape, fill func
 	}
 
 	fill()
-	analyzer.completed(resolved)
+	analyzer.markFilled(resolved)
 }
 
 func (analyzer *Analyzer) isIncomplete(current *shape) bool { return analyzer.incomplete[current] }
@@ -133,9 +133,9 @@ func (analyzer *Analyzer) giveUpWaiting() {
 	analyzer.waiting = nil
 }
 
-// completed marks a shape as filled and fills those that waited for it.
-func (analyzer *Analyzer) completed(resolved *shape) {
-	delete(analyzer.incomplete, resolved)
+// markFilled marks a shape as filled and fills those that waited for it.
+func (analyzer *Analyzer) markFilled(resolved *shape) {
+	analyzer.markComplete(resolved)
 
 	for {
 		index := slices.IndexFunc(analyzer.waiting, func(waiting waitingShape) bool {
@@ -148,7 +148,17 @@ func (analyzer *Analyzer) completed(resolved *shape) {
 		next := analyzer.waiting[index]
 		analyzer.waiting = slices.Delete(analyzer.waiting, index, index+singleMember)
 		analyzer.within(next.scope, next.fill)
-		delete(analyzer.incomplete, next.resolved)
+		analyzer.markComplete(next.resolved)
+	}
+}
+
+// markComplete ends the wait for a shape. One that was filled with an intersection is
+// a copy of it, so it is merged by itself.
+func (analyzer *Analyzer) markComplete(resolved *shape) {
+	delete(analyzer.incomplete, resolved)
+
+	if resolved.kind == shapeIntersection {
+		analyzer.unmerged = append(analyzer.unmerged, resolved)
 	}
 }
 

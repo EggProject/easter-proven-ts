@@ -17,6 +17,9 @@ type valueDisturbance struct {
 	// later is set when the function can still use the value after its first
 	// await, so until its promise settles.
 	later bool
+	// abandoned is set when the promise of the function can be rejected while
+	// code that it started can still change the value.
+	abandoned bool
 	// returned is set when the result can be the value, hold it or be a part
 	// of it.
 	returned bool
@@ -30,6 +33,7 @@ type valueDisturbance struct {
 func undisturbed() valueDisturbance {
 	return valueDisturbance{
 		changed: false, held: false, later: false, returned: false, asserted: false, linked: false,
+		abandoned: false,
 	}
 }
 
@@ -41,6 +45,8 @@ func (value valueDisturbance) joined(other valueDisturbance) valueDisturbance {
 		returned: value.returned || other.returned,
 		asserted: value.asserted || other.asserted,
 		linked:   value.linked || other.linked,
+
+		abandoned: value.abandoned || other.abandoned,
 	}
 }
 
@@ -76,7 +82,9 @@ func noDisturbance() disturbance {
 
 // anyDisturbance is what code that is not visible can do: everything.
 func anyDisturbance() disturbance {
-	value := valueDisturbance{changed: true, held: true, later: true, returned: true, asserted: false, linked: true}
+	value := valueDisturbance{
+		changed: true, held: true, later: true, returned: true, asserted: false, linked: true, abandoned: false,
+	}
 
 	return disturbance{
 		receiver: value, parameters: nil, further: value, others: true, gives: true, throws: true, closes: true,

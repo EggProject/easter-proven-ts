@@ -184,6 +184,10 @@ func (analyzer *Analyzer) sameIntersection(parts []*shape) *shape {
 	resolved := analyzer.combinedIntersection(parts)
 	analyzer.intersections[identity] = resolved
 
+	if analyzer.depth == settings.EmptyLength {
+		analyzer.mergeObjects()
+	}
+
 	return resolved
 }
 
@@ -204,15 +208,23 @@ func (analyzer *Analyzer) partlyKnownIntersection(members []*shape) *shape {
 	}
 
 	resolved := analyzer.intersectionOf(known)
-	if resolved.kind != shapeObject || analyzer.incomplete[resolved] {
+	analyzer.mergeObject(resolved)
+
+	if resolved.kind != shapeObject {
 		return analyzer.knownWhole(
 			newShape(shapeIntersection, joinedNames(members, intersectionSeparator), members...))
 	}
 
-	open := *resolved
+	// The object is copied when it is complete: interface Item { copy?: Item & Other }.
+	open := newShape(shapeObject, resolved.name)
 	open.open = true
 
-	return &open
+	analyzer.fillAfter(open, []*shape{resolved}, func() {
+		*open = *resolved
+		open.open = true
+	})
+
+	return open
 }
 
 // distributedIntersection takes the first union of an intersection apart.
@@ -221,6 +233,8 @@ func (analyzer *Analyzer) distributedIntersection(parts []*shape) *shape {
 
 	index := slices.IndexFunc(parts, func(part *shape) bool { return part.kind == shapeUnion })
 	if index == notFound {
+		analyzer.unmerged = append(analyzer.unmerged, whole)
+
 		return whole
 	}
 

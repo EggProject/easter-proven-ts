@@ -13,6 +13,15 @@ const followingEpoch = 1
 // can be written holds only in the epoch it was read in.
 func (prover *prover) nextEpoch() {
 	prover.epoch = prover.reserveEpoch()
+	prover.disturbed = true
+}
+
+// nextOwnEpoch is nextEpoch for code that runs no other: a write, which has the
+// obligations of the type it writes through, or this.
+func (prover *prover) nextOwnEpoch() {
+	disturbed := prover.disturbed
+	prover.nextEpoch()
+	prover.disturbed = disturbed
 }
 
 // reserveEpoch is an epoch for code that runs beside the current one, such as a

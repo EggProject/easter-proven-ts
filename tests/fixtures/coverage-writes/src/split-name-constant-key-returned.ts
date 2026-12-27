@@ -12,3 +12,9 @@ export function returnedWithItsCondition(both: Both): PositiveOrZeroNumber {
   return both["\uD83D\
 \uDE00"];
 }
+
+export function returnedAfterACorrectWrite(both: Both): PositiveOrZeroNumber {
+  both[key] = 2;
+  return both["\uD83D\
+\uDE00"];
+}

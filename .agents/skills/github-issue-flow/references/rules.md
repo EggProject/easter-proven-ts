@@ -99,7 +99,7 @@ gh label create path-leak --repo OWNER/REPO --color d1242f --description 'A text
 
 ## Ha az ágens elakad
 
-First the agent searches the web again, with other words than before. Utána a tanácsadó ágens (advisor) dönt mindenben, ami a meglévő szabályokból, döntésekből és az issue szövegéből eldönthető. Ami így sem dönthető el, vagy ha nincs advisor, az rögtön az issue-ba kerül, ezekkel a lépésekkel. Ha a user munka közben más módot kér, azt követed, és a `settings` paranccsal az issue-ba írod (`stuck=issue`: minden kérdés rögtön hozzá megy). A részletek: [work.md](work.md#ha-az-ágens-elakad).
+First the agent searches the web again, with other words than before, and runs a trial where it can decide. Utána a tanácsadó ágens (advisor) dönt mindenben, ami a meglévő szabályokból, döntésekből és az issue szövegéből eldönthető. Ami így sem dönthető el, vagy ha nincs advisor, az rögtön az issue-ba kerül, ezekkel a lépésekkel. Ha a user munka közben más módot kér, azt követed, és a `settings` paranccsal az issue-ba írod (`stuck=issue`: minden kérdés rögtön hozzá megy). A részletek: [work.md](work.md#ha-az-ágens-elakad).
 
 1. A kérdéseit számozva a PR-be írja, vagy ha még nincs PR, az issue-ba.
 2. Csak utána teszi fel magától a `needs-human` labelt (`needs-human` parancs). Az issue megjelenik a Rád vár nézetben.

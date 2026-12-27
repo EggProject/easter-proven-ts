@@ -65,3 +65,10 @@ func TestTypesAgreeWithTheChecker(test *testing.T) {
 		test.Error(message)
 	}
 }
+
+// TestIntersectionsOfObjects verifies that an intersection of object types is proven like
+// one object type with the fields of all of them.
+func TestIntersectionsOfObjects(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "intersections-of-objects.txt")
+}

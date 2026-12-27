@@ -11,9 +11,9 @@ interface Held {
 function make(item: Item): () => Held {
   return (): Held => ({ item });
 }
-export function use(): number {
+export function use(): PositiveOrZeroNumber {
   const item: Item = { price: 5 };
   const held = make(item);
   held().item.price = 1;
-  return item.price;
+  return item.price - 5;
 }

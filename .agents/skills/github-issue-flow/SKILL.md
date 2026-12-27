@@ -97,7 +97,7 @@ flowchart TD
     T -->|igen| U["A függőség újbóli vizsgálata"]
     U --> I{"Elakadt az ágens?"}
     T -->|nem| I
-    I -->|igen| AC["Search the web again, with other words"]
+    I -->|igen| AC["Search the web again, with other words, and run a trial where it can decide"]
     AC --> AD{"Does it solve the problem?"}
     AD -->|yes| H
     AD -->|no| R{"Eldönti az advisor?"}
@@ -186,7 +186,7 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
 
    **The work begins with a web search, before the first edit,** also when the issue has sources already: the search looks for a known method, a fixed version and others who met the same problem. The links, or the words of a search that found nothing, go into the commits and the pull request, in the form that the skill `pull-requests` gives.
 
-6. **Elakadás.** Before anybody is asked, the agent searches the web again, with other words than before, and does this too before a third repair, when the second repair of the same defect has failed. A question names what was searched and found. Előbb a tanácsadó ágens (advisor) dönt mindenben, ami a meglévő szabályokból és döntésekből eldönthető. Ami így sem dönthető el, vagy ha nincs advisor, vagy ha a user így kérte (`stuck=issue`), az rögtön az issue-ba kerül: az ágens előbb a kérdéseit írja meg számozva a PR-be, vagy ha még nincs PR, az issue-ba, és csak utána teszi fel a `needs-human` labelt. Az issue megjelenik a Rád vár nézetben.
+6. **Elakadás.** Before anybody is asked, the agent searches the web again, with other words than before, and does this too before a third repair, when the second repair of the same defect has failed. Where a trial can tell the possible answers apart, the agent runs it before the question, for example a small program with each of them: what looks like a decision of the user is often settled by the result together with a rule that stands already. Then the answer goes into the issue with its proof, and nobody is asked. A question names what was searched and found, what the trial showed, and the answer that the agent recommends. Előbb a tanácsadó ágens (advisor) dönt mindenben, ami a meglévő szabályokból és döntésekből eldönthető. Ami így sem dönthető el, vagy ha nincs advisor, vagy ha a user így kérte (`stuck=issue`), az rögtön az issue-ba kerül: az ágens előbb a kérdéseit írja meg számozva a PR-be, vagy ha még nincs PR, az issue-ba, és csak utána teszi fel a `needs-human` labelt. Az issue megjelenik a Rád vár nézetben.
 
    ```bash
    gh pr comment PR --repo OWNER/REPO --body-file kerdesek.md

@@ -779,13 +779,6 @@ func takenFromArray(container *shape, method string) *shape {
 	}
 }
 
-// The methods of an array, a Set, a Map or a text that several parts of the plugin
-// name.
-const (
-	reverseMethod = "reverse"
-	sliceMethod   = "slice"
-)
-
 // takingMethods are the methods of an array that return one of its elements.
 func takingMethods() []string {
 	return []string{"at", findMethod, findLastMethod, popMethod, shiftMethod}

@@ -8,6 +8,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
@@ -28,10 +29,9 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 		return !known || slices.Contains(names, name)
 	})
 
-	if !known || !slices.ContainsFunc(found, isDeclared) {
-		// The key of a Record or an index signature that names no field can be any.
-		found = append(found, valuesUnder(analyzer.writtenType(access.Expression), names)...)
-	}
+	// The key can be one of a Record or an index signature, also when a field has
+	// its name: whoever reads under the key relies on the type of the signature.
+	found = append(found, valuesUnder(analyzer.writtenType(access.Expression), names)...)
 
 	if !known {
 		// The value has no type that fits every field: only the ones that have a
@@ -45,10 +45,6 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 
 	return found
 }
-
-// isDeclared reports whether a type asks for something: a key of a Record shows
-// no declaration.
-func isDeclared(declared *shape) bool { return declared.kind != shapeAnything }
 
 // valuesUnder are the types that the index signatures of an object state for
 // the value under a key, of which the names are given when they are known: one
@@ -118,9 +114,7 @@ func (signature *signatureShape) fitsOne(names []string) bool {
 func (signature *signatureShape) fits(name string) bool {
 	switch signature.key.Kind {
 	case shimast.KindNumberKeyword:
-		_, notANumber := strconv.ParseFloat(name, settings.DoubleBits)
-
-		return notANumber == nil
+		return isNumberName(name)
 	case shimast.KindSymbolKeyword:
 		return isSymbolName(name)
 	case shimast.KindTemplateLiteralType:
@@ -132,6 +126,28 @@ func (signature *signatureShape) fits(name string) bool {
 	default:
 		return true
 	}
+}
+
+// isNumberName reports whether a name is the text of a number, as TypeScript asks
+// it (isNumericLiteralName): "01" and "inf" are other names than those of the
+// numbers that Go reads in them.
+func isNumberName(name string) bool {
+	number, notANumber := strconv.ParseFloat(name, settings.DoubleBits)
+
+	return notANumber == nil && name != negativeZeroName && predicate.FormatNumber(number) == name
+}
+
+// negativeZeroName is no text of a number: JavaScript writes -0 as "0".
+const negativeZeroName = "-0"
+
+// canNameLength reports whether a key in brackets can be the name of the length of
+// an array. A number never is.
+func (analyzer *Analyzer) canNameLength(key *shimast.Node) bool {
+	if names, known := analyzer.namesOfKey(key); known {
+		return slices.Contains(names, lengthProperty)
+	}
+
+	return analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsNumberLike == noFlags
 }
 
 // symbolNamePrefix starts the name the compiler gives a property whose key is a
@@ -219,9 +235,9 @@ func (analyzer *Analyzer) unionParts(current *shimchecker.Type) []*shimchecker.T
 }
 
 // namesOfKey are the names a key in brackets can stand for, or false when its
-// type does not list them, or an assertion gave it that type.
+// type does not list them, or is no proof of them (namedkeys.go).
 func (analyzer *Analyzer) namesOfKey(key *shimast.Node) ([]string, bool) {
-	if analyzer.isAssertedKey(key, map[*shimast.Symbol]bool{}) {
+	if !analyzer.isNamedKey(key) {
 		return nil, false
 	}
 
@@ -239,29 +255,4 @@ func (analyzer *Analyzer) namesOfKey(key *shimast.Node) ([]string, bool) {
 	}
 
 	return names, true
-}
-
-// isAssertedKey reports whether a key has its type from an assertion or from a
-// value of type any, at the write or where the variable it names starts.
-func (analyzer *Analyzer) isAssertedKey(key *shimast.Node, seen map[*shimast.Symbol]bool) bool {
-	if outerAssertion(key) != nil ||
-		analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsAny != noFlags {
-		return true
-	}
-
-	key = skipOuter(key)
-	if key.Kind != shimast.KindIdentifier {
-		return false
-	}
-
-	symbol := analyzer.valueSymbol(key)
-	if symbol == nil || seen[symbol] || symbol.ValueDeclaration() == nil ||
-		symbol.ValueDeclaration().Kind != shimast.KindVariableDeclaration ||
-		symbol.ValueDeclaration().Initializer() == nil {
-		return false
-	}
-
-	seen[symbol] = true
-
-	return analyzer.isAssertedKey(symbol.ValueDeclaration().Initializer(), seen)
 }

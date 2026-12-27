@@ -40,8 +40,9 @@ func givesEither(operator shimast.Kind) bool {
 }
 
 // assignedNames returns the names of every identifier assigned in node (see
-// assignedExpression), outside nested functions, and none for nil.
-func assignedNames(node *shimast.Node) map[string]bool {
+// assignedExpression), outside nested functions, and none for nil. The callback of
+// an inlined forEach is no nested function: it runs as code of the scope.
+func (analyzer *Analyzer) assignedNames(node *shimast.Node) map[string]bool {
 	names := map[string]bool{}
 	if node == nil {
 		return names
@@ -55,7 +56,7 @@ func assignedNames(node *shimast.Node) map[string]bool {
 		}
 
 		current.ForEachChild(func(child *shimast.Node) bool {
-			visit(child, nested || shimast.IsFunctionLike(child))
+			visit(child, nested || shimast.IsFunctionLike(child) && !analyzer.isInlinedForEachCallback(child))
 
 			return false
 		})

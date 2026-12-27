@@ -15,7 +15,9 @@
     {
       "module": "main.js",
       "expression": "module.local(2)",
-      "resolves": { "items": [2] }
+      "resolves": {
+        "items": [2]
+      }
     },
     {
       "module": "main.js",

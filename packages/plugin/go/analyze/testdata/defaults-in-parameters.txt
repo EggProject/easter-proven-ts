@@ -1,0 +1,93 @@
+=== pattern default inline
+want: Contract violated: argument p of need in (anonymous function)
+function need(p: PositiveOrZeroNumber): number { return p; }
+export function f(): void { (({ a = need(-1) }: { a?: number }): void => { void a; })({}); }
+
+=== pattern default declared
+want: Contract violated: argument p of need in f
+function need(p: PositiveOrZeroNumber): number { return p; }
+export function f({ a = need(-1) }: { a?: number }): number { return a; }
+
+=== pattern default nested
+want: Contract violated: argument p of need in f
+function need(p: PositiveOrZeroNumber): number { return p; }
+export function f({ b: { a = need(-1) } }: { b: { a?: number } }): number { return a; }
+
+=== pattern list default
+want: Contract violated: argument p of need in f
+function need(p: PositiveOrZeroNumber): number { return p; }
+export function f([a = need(-1)]: number[]): number { return a; }
+
+=== pattern key
+want: Contract violated: argument p of need in f
+function need(p: PositiveOrZeroNumber): "a" { return p > 0 ? "a" : "a"; }
+export function f({ [need(-1)]: a }: { a: number }): number { return a; }
+
+=== pattern local default
+want: Contract violated: argument p of need in f
+function need(p: PositiveOrZeroNumber): number { return p; }
+export function f(o: { a?: number }): number { const { a = need(-1) } = o; return a; }
+
+=== pattern whole default
+want: Contract violated: default value of parameter { a }.a
+export function f({ a }: { a: PositiveOrZeroNumber } = { a: -1 }): number { return a; }
+
+=== pattern default constructor
+want: Contract violated: argument p of need in C.constructor
+function need(p: PositiveOrZeroNumber): number { return p; }
+export class C { constructor({ a = need(-1) }: { a?: number }) { void a; } }
+
+=== pattern default earlier
+want: Contract violated: argument p of need in f
+function need(p: PositiveOrZeroNumber): number { return p; }
+export function f(b: number, { a = need(b) }: { a?: number }): number { return a; }
+
+=== parameter in default
+want: Contract not proven for return value of f
+want: Contract not proven for parameter g.price of f when it returns
+export function f(g: Good, { b = g }: { b?: { price: number } }): PositiveOrZeroNumber { b.price = -1; return g.price; }
+
+=== parameter in default held
+want: Contract not proven for return value of f
+want: Contract not proven for parameter g.price of f when it returns
+export function f(g: Good, { b = { held: g } }: { b?: { held: { price: number } } }): PositiveOrZeroNumber { b.held.price = -1; return g.price; }
+
+=== parameter in default given back
+want: Contract not proven for parameter g.price of f when it returns
+export function f(g: Good, { b = g }: { b?: { price: number } }): void { b.price = -1; }
+
+=== parameter in default held given back
+want: Contract not proven for parameter g.price of f when it returns
+export function f(g: Good, { b = { held: g } }: { b?: { held: { price: number } } }): void { b.held.price = -1; }
+
+=== parameter in list default given back
+want: Contract not proven for parameter g.price of f when it returns
+export function f(g: Good, [b = g]: { price: number }[]): void { b.price = -1; }
+
+=== parameter in whole default given back
+want: Contract not proven for parameter g.price of f when it returns
+export function f(g: Good, { b }: { b: { price: number } } = { b: g }): void { b.price = -1; }
+
+=== parameter in unknown default given back
+want: Contract not proven for parameter g.price of f when it returns
+export function f(g: Good, b: unknown = g): void { (b as { price: number }).price = -1; }
+
+=== local default held
+want: Contract not proven for parameter g.price of f when it returns
+export function f(g: Good, o: { b?: { held: { price: number } } }): void { const { b = { held: g } } = o; b.held.price = -1; }
+
+=== assignment default
+want: Contract not proven for parameter g.price of f when it returns
+export function f(g: Good, o: { b?: { price: number } }): void { let b: { price: number }; ({ b = g } = o); b.price = -1; }
+
+=== earlier pattern name in default
+want: Contract not proven for parameter g.price of f when it returns
+export function f({ g, b = g }: { g: Good; b?: { price: number } }): void { b.price = -1; }
+
+=== control
+export function f(g: Good, { b = g }: { b?: Good }): number { return b.price; }
+
+=== control 3
+want: Contract not proven for default value of parameter b in f
+const none: Good[] = [];
+export function f({ b = none }: { b?: readonly Good[] }): number { return b.length; }

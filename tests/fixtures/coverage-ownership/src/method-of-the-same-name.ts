@@ -8,6 +8,7 @@ export function lowerLast(): void {
   last.price = -1;
 }
 class Archive {
+  public readonly size: number = 1;
   public keep(item: { readonly price: number }): number {
     last = item;
     return 1;
@@ -20,8 +21,7 @@ class Reader {
   }
 }
 export function hiddenWrong(item: Item): PositiveOrZeroNumber {
-  const hidden: any = new Archive();
-  const reader: Reader = hidden;
+  const reader: Reader = new Archive();
   reader.keep(item);
   lowerLast();
   return item.price;

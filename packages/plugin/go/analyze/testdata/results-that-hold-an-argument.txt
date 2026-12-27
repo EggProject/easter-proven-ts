@@ -1,0 +1,63 @@
+=== a result that removes a listener
+class Emitter { private readonly listeners: Set<() => void> = new Set(); on(l: () => void): () => void { this.listeners.add(l); return (): void => { this.listeners.delete(l); }; } emit(): void { for (const l of this.listeners) { l(); } } }
+export function f(e: Emitter, l: () => void): void { const off = e.on(l); e.emit(); off(); }
+
+=== the result writes this under a weaker type
+want: Contract not proven for return value of f
+class E { price: PositiveOrZeroNumber = 1; on(): () => void { const l: { price: number } = this; return (): void => { l.price = -1; }; } }
+export function f(e: E): PositiveOrZeroNumber { const off = e.on(); off(); return e.price; }
+
+=== the result changes this
+want: Contract not proven for parameter e.price of f when it calls off
+class E { price: PositiveOrZeroNumber = 1; on(): () => void { return (): void => { this.price = 7; }; } }
+export function f(e: E): PositiveOrZeroNumber { const off = e.on(); e.price = 9; const b = e.price; off(); return e.price - b; }
+
+=== the result changes the argument
+want: Contract not proven for parameter p.price of f when it calls go
+type P = { price: PositiveOrZeroNumber };
+function lend(p: P): () => void { return (): void => { p.price = 7; }; }
+export function f(p: P): PositiveOrZeroNumber { const go = lend(p); p.price = 9; const b = p.price; go(); return p.price - b; }
+
+=== the result breaks the condition of the argument
+want: p is used after it was moved into parameter p of lend
+type P = { price: PositiveOrZeroNumber };
+function lend(p: { price: number }): () => void { return (): void => { p.price = -7; }; }
+export function f(p: P): PositiveOrZeroNumber { const go = lend(p); go(); return p.price; }
+
+=== the result is stored and runs later
+want: p is used after it was moved into parameter p of keep
+type P = { price: PositiveOrZeroNumber }; const calls: (() => void)[] = [];
+function lend(p: { price: number }): () => void { return (): void => { p.price = -7; }; }
+function keep(p: P): void { calls.push(lend(p)); }
+function run(): void { for (const c of calls) { c(); } }
+export function f(p: P): PositiveOrZeroNumber { keep(p); run(); return p.price; }
+
+=== the result is put into a field
+want: Contract not proven for parameter p.price of f when it calls b.go
+type P = { price: PositiveOrZeroNumber }; class Box { go: () => void = (): void => {}; }
+function lend(p: P): () => void { return (): void => { p.price = 7; }; }
+export function f(b: Box, p: P): PositiveOrZeroNumber { b.go = lend(p); p.price = 9; const x = p.price; b.go(); return p.price - x; }
+
+=== the result runs after an await
+want: lend(p) goes into parameter argument 1 of setTimeout, and parameter p of lend
+type P = { price: PositiveOrZeroNumber };
+function lend(p: P): () => void { return (): void => { p.price = 7; }; }
+export async function f(p: P): Promise<PositiveOrZeroNumber> { setTimeout(lend(p), 1); p.price = 9; const x = p.price; await null; return p.price - x; }
+
+=== the result gets the same object
+want: Contract violated: return value of (anonymous function)
+type P = { price: PositiveOrZeroNumber };
+function lend(p: P): (q: { price: PositiveOrZeroNumber }) => PositiveOrZeroNumber { return (q: P): PositiveOrZeroNumber => { q.price = 5; const b = q.price; p.price = 0; return q.price - b; }; }
+export function f(p: P): PositiveOrZeroNumber { const go = lend(p); return go(p); }
+
+=== the object is stored under a weaker type afterwards
+want: p goes into kept, and parameter p of lend
+type P = { price: PositiveOrZeroNumber }; const kept: { price: number }[] = [];
+function lend(p: P): () => PositiveOrZeroNumber { return (): PositiveOrZeroNumber => p.price; }
+export function f(p: P): PositiveOrZeroNumber { const go = lend(p); kept.push(p); for (const k of kept) { k.price = -1; } return go(); }
+
+=== the condition stands in a subclass
+want: s is used after it was moved into parameter this of s.on
+class Base { price: number = 1; on(): () => void { return (): void => { this.price = -1; }; } }
+class Sub extends Base { override price: PositiveOrZeroNumber = 1; }
+export function f(s: Sub): PositiveOrZeroNumber { const off = s.on(); off(); return s.price; }

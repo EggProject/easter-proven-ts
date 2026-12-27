@@ -20,22 +20,21 @@ type lentArgument struct {
 	// declared is the declared type of the parameter, or nil when it is not
 	// known.
 	declared *shape
+	// place is where the argument stands in a call of a function of the project, or nil.
+	place *lentPlace
 	// parameter names the parameter in messages.
 	parameter string
 	// into names the place the argument goes to when no parameter does.
 	into    string
-	effect  parameterEffect
 	holders []*holder
+	effect  parameterEffect
 	// callback marks a function written as the argument: its holders are what
 	// it captures.
 	callback bool
 	// callbackChanges marks a callback that can change what it captures.
 	callbackChanges bool
-	// readonly marks a parameter of a deeply readonly type, and promised one of
-	// a declared method, whose bodies in the project are part of effect. A
-	// function type does not show the parameters of the function behind it.
+	// readonly marks a parameter of a deeply readonly type.
 	readonly bool
-	promised bool
 }
 
 // applyCall applies what a callee does to the arguments of a call, and
@@ -62,7 +61,9 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 	walker.summary.callsBack = walker.summary.callsBack || effects.callsBack
 
 	for symbol := range effects.written {
-		walker.changedHolders(walker.symbolHolders(symbol))
+		walker.changedHolders(walker.symbolHolders(symbol), true)
+		walker.changedAnywhere(walker.symbolHolders(symbol))
+		walker.changedAs(walker.symbolHolders(symbol), walker.analyzer.bindingType(symbol))
 	}
 }
 
@@ -84,6 +85,25 @@ func (walker *ownershipWalker) changesLent(node *shimast.Node, holders []*holder
 	}
 
 	walker.changesPending(node, holders, declared)
+	walker.breaksLent(node, holders, declared)
+}
+
+// changeLent applies the change a callee makes to one argument. A call that was
+// started before is disturbed only by a change that changes confirms.
+func (walker *ownershipWalker) changeLent(node *shimast.Node, lent *lentArgument) {
+	walker.changedHolders(lent.holders, lent.isSeenWriting())
+	walker.guessesWrite(lent)
+
+	walker.changedAt(lent.node, lent.holders, lent.effect.places)
+	declared := walker.changeType(lent)
+	walker.changeOf(lent, declared)
+
+	if walker.changes(lent) && !walker.isStartedElement(node) {
+		walker.disturbsStarted(node, lent.holders)
+	}
+
+	walker.changesPending(node, lent.holders, declared)
+	walker.breaksLentThrough(node, lent, declared)
 }
 
 // applyEffect applies what a callee does to one argument.
@@ -93,21 +113,22 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 	}
 
 	if lent.effect.asserted {
-		walker.assertedHolders(lent.holders)
+		walker.retypes(lent.holders, walker.analyzer.valueAfter(lent.effect))
 	}
 
 	if lent.effect.changed && len(lent.holders) > settings.EmptyLength {
-		walker.changedHolders(lent.holders)
-		walker.changesLent(node, lent.holders, lent.placed())
-	}
-
-	if lent.effect.thrown {
-		walker.throws(walker.leftByCall(lent))
+		walker.changeLent(node, lent)
 	}
 
 	into := lent.into
 	if into == "" {
 		into = parameterOf(lent.parameter, nodeText(walker.file, calleeOf(node)))
+	}
+
+	walker.holdsRepeated(lent, into)
+
+	if lent.effect.thrown {
+		walker.throws(walker.leftByCall(lent))
 	}
 
 	record := moveRecord{
@@ -118,19 +139,69 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 
 	switch {
 	case lent.effect.kept != nil:
-		walker.keepLent(lent, lent.effect.kept)
-
-		record.stores = walker.storesAt(lent.effect.kept)
-		walker.moveInto(lent.node, walker.givenAway(lent), &record, "pass a new object with the same fields")
+		walker.moveLent(node, lent, &record)
 	case lent.effect.awaited != nil:
 		walker.heldUntilSettled(node, lent, &record)
 	default:
 	}
 }
 
+// moveLent moves an argument to the callee that keeps it, for the holders that lose it.
+func (walker *ownershipWalker) moveLent(node *shimast.Node, lent *lentArgument, record *moveRecord) {
+	walker.keepLent(lent, lent.effect.kept)
+
+	record.stores = walker.storesAt(lent.effect.kept)
+	given := walker.givenAway(lent)
+	walker.lentToStranger(node, record, given, lent)
+	walker.moveInto(lent.node, given, record, "pass a new object with the same fields")
+}
+
+// holdsRepeated reports an argument that a callee can change when it holds one object
+// in two parts whose types do not fit each other. into names where it goes. A write to
+// another object inside the argument leaves both parts as they are.
+func (walker *ownershipWalker) holdsRepeated(lent *lentArgument, into string) {
+	if !lent.effect.changed || walker.summary != nil {
+		return
+	}
+
+	parts := walker.partsOf(lent.node)
+	if len(parts) <= singleArgument {
+		return
+	}
+
+	declared := walker.writtenAs(lent)
+
+	for _, current := range mutableHolders(lent.holders) {
+		place := placedValue{
+			declared: declared, at: lent.node, from: lent.node, into: into,
+			lent: false, written: lent.effect.places,
+		}
+		if lent.effect.guessed && walker.analyzer.canStrangerBreak(current.shownType()) {
+			place.declared = nil
+		}
+
+		walker.reportRepeated(current, parts, place)
+	}
+}
+
+// writtenAs is the type through which a callee can write an argument, also when another
+// method runs in its place, or nil when it is not known.
+func (walker *ownershipWalker) writtenAs(lent *lentArgument) *shape {
+	if lent.place != nil && walker.changesUnderOther(lent) {
+		return nil
+	}
+
+	return lent.placed()
+}
+
 // keepLent records in a summary that a callee keeps an argument.
 func (walker *ownershipWalker) keepLent(lent *lentArgument, place *keptPlace) {
-	walker.keep(lent.holders, place, lent.placed())
+	declared := lent.placed()
+	if !lent.effect.loosened {
+		declared = walker.heldAs(lent)
+	}
+
+	walker.keep(lent.holders, lent.node, place, declared)
 }
 
 // placed is the type through which the callee, and the place it stores the
@@ -143,12 +214,23 @@ func (lent *lentArgument) placed() *shape {
 	return lent.declared
 }
 
-// assertedHolders records in a summary that a type assertion gives the value
-// of these holders another type.
-func (walker *ownershipWalker) assertedHolders(holders []*holder) {
+// retypes records that the value of these holders gets another type than the
+// declared one: by an assertion, instanceof, in, or a type predicate. given is what
+// assertedValue answers for the new type.
+func (walker *ownershipWalker) retypes(holders []*holder, given *shape) {
+	gained := given == walker.analyzer.everyValue
+
 	for _, current := range holders {
+		binding := current.ofBinding()
+		if gained || binding.retyped == walker.analyzer.everyValue || walker.analyzer.canRely(binding.declared) {
+			binding.retyped = walker.analyzer.everyValue
+		} else {
+			binding.retyped = walker.analyzer.plainValue
+		}
+
 		if effect := walker.effectOn(current); effect != nil {
 			effect.asserted = true
+			effect.gained = effect.gained || gained
 		}
 	}
 }
@@ -173,17 +255,23 @@ func (walker *ownershipWalker) storesAt(place *keptPlace) string {
 // of the parameter type may go on using it, unless the callee stores the value
 // where it can be written.
 func (walker *ownershipWalker) givenAway(lent *lentArgument) []*holder {
-	var given []*holder
-
-	for _, current := range lent.holders {
+	return slices.DeleteFunc(mutableHolders(lent.holders), func(current *holder) bool {
 		conditional := current.declared == nil || walker.analyzer.hasConditions(current.declared)
-		if current.mutable && (!lent.readonly || lent.effect.loosened && conditional ||
-			!walker.analyzer.keepsConditions(current.declared, lent.declared)) {
-			given = append(given, current)
-		}
-	}
 
-	return given
+		return walker.isLentOnly(lent, current) || lent.readonly && (!lent.isLoosened() || !conditional) &&
+			walker.analyzer.keepsConditionsOf(current.declared, current.declared, lent.declared)
+	})
+}
+
+// isLoosened reports whether the place that keeps an argument can have a type that
+// allows a write that the parameter does not.
+func (lent *lentArgument) isLoosened() bool {
+	return lent.effect.loosened || lent.effect.kept != nil && lent.effect.kept.elsewhere
+}
+
+// mutableHolders are the holders through which a value can be written.
+func mutableHolders(holders []*holder) []*holder {
+	return slices.DeleteFunc(slices.Clone(holders), func(current *holder) bool { return !current.mutable })
 }
 
 // heldUntilSettled handles an argument an async callee still uses after its
@@ -192,13 +280,7 @@ func (walker *ownershipWalker) givenAway(lent *lentArgument) []*holder {
 // leave it alone, too. Any other call holds it.
 func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentArgument, record *moveRecord) {
 	if walker.settlesHere(node) {
-		for _, current := range lent.holders {
-			if effect := walker.effectOn(current); effect != nil && effect.awaited == nil {
-				effect.awaited = lent.effect.awaited
-			}
-		}
-
-		walker.starts(node, lent)
+		walker.waitsFor(node, lent)
 
 		return
 	}
@@ -209,6 +291,22 @@ func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentAr
 	record.stores = ", which uses it after its await at " +
 		walker.analyzer.location(sourceFileOf(lent.effect.awaited), lent.effect.awaited)
 	walker.moveInto(lent.node, mutable, record, "await the call where it is written")
+}
+
+// waitsFor records what a call that is awaited where it is written still uses
+// after its first await.
+func (walker *ownershipWalker) waitsFor(node *shimast.Node, lent *lentArgument) {
+	for _, current := range lent.holders {
+		if effect := walker.effectOn(current); effect != nil && effect.awaited == nil {
+			effect.awaited = lent.effect.awaited
+		}
+	}
+
+	if canAbandon(node, lent.effect.abandoned) {
+		walker.abandons(node, lent)
+	}
+
+	walker.starts(node, lent)
 }
 
 // settlesHere reports whether the promise a call returns is awaited where
@@ -228,7 +326,7 @@ func settlesHere(analyzer *Analyzer, node, function *shimast.Node) bool {
 	case placed.parent.Kind == shimast.KindAwaitExpression:
 		return true
 	case placed.parent.Kind == shimast.KindReturnStatement:
-		return !leavesThroughFinally(placed.parent)
+		return functionAround(placed.parent) == function && !leavesThroughFinally(placed.parent)
 	case placed.parent.Kind == shimast.KindArrowFunction:
 		return placed.parent == function
 	case placed.parent.Kind == shimast.KindArrayLiteralExpression:
@@ -244,9 +342,7 @@ func settlesHere(analyzer *Analyzer, node, function *shimast.Node) bool {
 func (analyzer *Analyzer) settlesInArray(array, function *shimast.Node) bool {
 	list := outerParent(array)
 
-	return list.parent != nil && list.parent.Kind == shimast.KindCallExpression &&
-		slices.Contains(settlingCallees(), nodeText(sourceFileOf(array), calleeOf(list.parent))) &&
-		analyzer.declaredInStandardLibrary(list.parent) && settlesHere(analyzer, list.parent, function)
+	return list.parent != nil && analyzer.settlesTogether(list.parent) && settlesHere(analyzer, list.parent, function)
 }
 
 // leavesThroughFinally reports whether a finally block runs between a return
@@ -287,12 +383,36 @@ func (walker *ownershipWalker) lentTogether(node *shimast.Node, lent []lentArgum
 
 // changes reports whether a callee can change an argument, or a callback
 // written there what it captures.
-func (lent *lentArgument) changes() bool {
+func (walker *ownershipWalker) changes(lent *lentArgument) bool {
 	if lent.callback {
 		return lent.callbackChanges
 	}
 
-	return lent.effect.changed && (lent.effect.written || !lent.readonly || !lent.promised)
+	return lent.isSeenWriting() || lent.effect.guessed && walker.canStrangerChange(lent)
+}
+
+// isSeenWriting reports whether a callee can change an argument by what a body or
+// the type of the parameter shows.
+func (lent *lentArgument) isSeenWriting() bool {
+	return lent.effect.written || lent.effect.unseen && !lent.readonly
+}
+
+// canStrangerChange reports whether a function nobody can name can change an
+// argument. In a summary the caller decides, which knows the type of the value.
+func (walker *ownershipWalker) canStrangerChange(lent *lentArgument) bool {
+	return walker.summary != nil || lent.declared == nil ||
+		slices.ContainsFunc(lent.holders, func(current *holder) bool {
+			return walker.analyzer.canStrangerWrite(current.shownType())
+		})
+}
+
+// guessesWrite records in a summary that a function nobody can name gets an argument.
+func (walker *ownershipWalker) guessesWrite(lent *lentArgument) {
+	for _, current := range lent.holders {
+		if effect := walker.effectOn(current); effect != nil {
+			effect.guessed = effect.guessed || lent.effect.guessed
+		}
+	}
 }
 
 // lentPair reports two arguments that share a holder when one of them can be
@@ -300,7 +420,7 @@ func (lent *lentArgument) changes() bool {
 // parameters they are.
 func (walker *ownershipWalker) lentPair(together, calleeName string, first, second *lentArgument) {
 	changing := first
-	if !changing.changes() {
+	if !walker.changes(changing) {
 		changing = second
 	}
 
@@ -308,15 +428,20 @@ func (walker *ownershipWalker) lentPair(together, calleeName string, first, seco
 		return
 	}
 
-	if !changing.changes() {
+	if !walker.changes(changing) {
 		walker.keptPair(together, calleeName, first, second)
 
 		return
 	}
 
 	how := parameterOf(changing.parameter, calleeName) + " can change them"
-	if changing.callback {
-		how = "the function passed as " + parameterOf(changing.parameter, calleeName) + " can change them"
+
+	switch {
+	case changing.callback:
+		how = "the function passed as " + how
+	case changing.readonly:
+		how += ": readonly does not bind the function that is called"
+	default:
 	}
 
 	walker.report(second.node, diagnostic.SecondHolder,
@@ -357,14 +482,14 @@ func (walker *ownershipWalker) passedPair(first, second *lentArgument) string {
 func (walker *ownershipWalker) livesTwice(first, second *lentArgument) bool {
 	return !first.callback && !second.callback && slices.ContainsFunc(first.holders, func(current *holder) bool {
 		return current.mutable && slices.Contains(second.holders, current) &&
-			!walker.analyzer.canShare(first.placed(), second.placed(), current.declared)
+			!walker.analyzer.canShare(first.placed(), second.placed(), current.shownType())
 	})
 }
 
 // returnedPair is keptPair for two arguments that the result of the call can
 // hold: { first, second } of a function that puts its parameters together.
 func (walker *ownershipWalker) returnedPair(node *shimast.Node, first, second *lentArgument) {
-	if first.changes() || second.changes() || first.effect.kept != nil || second.effect.kept != nil ||
+	if walker.changes(first) || walker.changes(second) || first.effect.kept != nil || second.effect.kept != nil ||
 		!first.effect.returned || !second.effect.returned ||
 		!walker.analyzer.holdsReferences(node) || !walker.livesTwice(first, second) {
 		return
@@ -425,7 +550,7 @@ func (walker *ownershipWalker) reliedFrom(argument *lentArgument, current *holde
 	switch {
 	case fixesFields(argument.declared, map[*shape]bool{}):
 		return " has a readonly field"
-	case walker.analyzer.canBreak(written, argument.declared):
+	case walker.analyzer.breaksInside(written, argument.declared):
 		return " has a condition that the type of " + current.name + " does not keep"
 	default:
 		return ""
@@ -478,24 +603,70 @@ func (walker *ownershipWalker) lentTo(
 
 		// An argument without a parameter gets into the function in arguments only.
 		if parameter := parameterAt(parameters, position.index); argument != nil && parameter != nil {
-			effect := walker.analyzer.atArgument(effects, arguments, index)
-			lent = append(lent, walker.lentThrough(argument, parameter, effect))
+			through := walker.lentThrough(argument, parameter, walker.analyzer.atArgument(effects, arguments, index))
+			walker.reachesBody(node, position.index, parameter, &through)
+			through.reaches(walker.analyzer, walker.analyzer.parametersReached(parameters, arguments, index))
+
+			through.place = &lentPlace{
+				parameter: parameter, node: argument, call: node, disturbed: undisturbed(), index: position.index,
+			}
+			lent = append(lent, through)
 		}
 	}
 
 	return lent
 }
 
+// reachesBody sets the type that the body behind an overload has for an argument
+// when it does not keep the conditions of the overload.
+func (walker *ownershipWalker) reachesBody(
+	call *shimast.Node, index int, resolved *shimast.Node, lent *lentArgument,
+) {
+	if isMemberAccess(calleeOf(call)) {
+		return
+	}
+
+	analyzer := walker.analyzer
+
+	function := analyzer.bodyRun(call)
+	if function == nil {
+		return
+	}
+
+	if own := parameterAt(argumentParameters(function), index); !analyzer.keepsParameter(own, resolved) {
+		lent.declared, lent.readonly = nil, false
+
+		if own != nil && own.Type() != nil {
+			lent.declared, lent.readonly = analyzer.argumentShape(own), analyzer.readonlyParameter(own)
+		}
+	}
+}
+
+// reaches sets what holds for an argument that can go to several parameters:
+// each of them has a type of its own.
+func (lent *lentArgument) reaches(analyzer *Analyzer, parameters []*shimast.Node) {
+	if len(parameters) > singleArgument {
+		lent.declared, lent.readonly = nil, all(parameters, analyzer.readonlyParameter)
+	}
+}
+
 // lentThrough is an argument with its holders that a parameter gets.
 func (walker *ownershipWalker) lentThrough(argument, parameter *shimast.Node, effect parameterEffect) lentArgument {
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: declarationName(parameter), holders: nil, effect: effect,
-		callback: false, callbackChanges: false, readonly: walker.analyzer.readonlyParameter(parameter), into: "",
-		promised: isDeclaredMethod(parameter.Parent),
+		callback: false, callbackChanges: false, readonly: walker.analyzer.readonlyParameter(parameter),
+		place: nil, into: "",
 	}
 
-	if parameter.Type() != nil && parameter.AsParameterDeclaration().DotDotDotToken == nil {
+	isRest := parameter.AsParameterDeclaration().DotDotDotToken != nil
+
+	switch {
+	case parameter.Type() == nil:
+	case !isRest || isSpread(argument):
 		lent.declared = walker.analyzer.shapeOf(parameter.Type())
+	default:
+		lent.declared = walker.analyzer.elementType(walker.analyzer.shapeOf(parameter.Type()))
+		lent.effect.places = effect.places.inElements()
 	}
 
 	walker.lentHolders(&lent)
@@ -532,7 +703,7 @@ func (walker *ownershipWalker) lentReceiver(
 	parameter := thisParameterOf(declaration)
 	lent := lentArgument{
 		node: nil, declared: nil, parameter: thisKeyword, holders: nil, effect: effects.receiver, callback: false,
-		callbackChanges: false, readonly: false, promised: isDeclaredMethod(declaration), into: "",
+		callbackChanges: false, readonly: false, place: nil, into: "",
 	}
 
 	if node.Kind == shimast.KindNewExpression ||
@@ -544,6 +715,9 @@ func (walker *ownershipWalker) lentReceiver(
 
 	lent.node = callee.Expression()
 	lent.holders = unionOfHolders(walker.holdersOf(lent.node), walker.declarationHolders(lent.node))
+
+	lent.readonly = !walker.analyzer.isMisled(lent.node) &&
+		walker.analyzer.hasReadonlyFields(walker.analyzer.checker.GetTypeAtLocation(lent.node))
 
 	if parameter != nil {
 		lent.declared = walker.analyzer.shapeOf(parameter.Type())
@@ -634,12 +808,12 @@ func (analyzer *Analyzer) foreignInside(current *shimchecker.Type, seen map[*shi
 		return true
 	case len(seen) >= settings.MaximumSearchedTypes:
 		return false
+	case !analyzer.isReferenceType(current):
+		return true
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		seen[current] = true
 
 		return all(current.Types(), foreign)
-	case current.Flags()&referenceFlags == noFlags:
-		return true
 	default:
 		seen[current] = true
 
@@ -685,10 +859,10 @@ func (analyzer *Analyzer) outsideClass(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return false
+	case !analyzer.isReferenceType(current):
+		return true
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return all(current.Types(), analyzer.outsideClass)
-	case current.Flags()&referenceFlags == noFlags:
-		return true
 	default:
 		return analyzer.foreignType(current) && current.Symbol().ValueDeclaration() != nil &&
 			slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current),

@@ -1,0 +1,156 @@
+=== a of one
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of items.values()) { one.price = 1; } return 1; }
+
+=== b of one
+export function use(items: Good[]): PositiveOrZeroNumber { const step = items.values().next(); if (step.done === true) { return 0; } return 1; }
+
+=== d of one
+export function use(items: Map<string, Good>): PositiveOrZeroNumber { for (const one of items.values()) { one.price = 1; } return 1; }
+
+=== f of one
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of items) { one.price = 1; } return 1; }
+
+=== g of one
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of items.slice()) { one.price = 1; } return 1; }
+
+=== h of one
+want: Contract not proven for return value of walk
+function* walk(items: Good[]): Generator<Good, void> { for (const one of items) { yield one; } }
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of walk(items)) { one.price = 1; } return 1; }
+
+=== i of one
+export function use(items: Map<string, Good>): PositiveOrZeroNumber { for (const [, one] of items) { one.price = 1; } return 1; }
+
+=== j of one
+export function use(items: Map<string, Good>): PositiveOrZeroNumber { for (const [, one] of items.entries()) { one.price = 1; } return 1; }
+
+=== k of one
+export function use(items: Set<Good>): PositiveOrZeroNumber { for (const one of items) { one.price = 1; } for (const one of items.values()) { one.price = 1; } return 1; }
+
+=== l of one
+export function use(items: Map<string, Good>): PositiveOrZeroNumber { for (const one of [...items.values()]) { one.price = 1; } return 1; }
+
+=== m of one
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of items.filter((item: Good): boolean => item.price > 1)) { one.price = 1; } return 1; }
+
+=== n of one
+export function use(items: Good[]): PositiveOrZeroNumber { const sorted = items.toSorted((a: Good, b: Good): number => a.price - b.price); for (const one of sorted) { one.price = 1; } return 1; }
+
+=== o of one
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of items.concat(items)) { one.price = 1; } return 1; }
+
+=== p of one
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of Array.from(items)) { one.price = 1; } return 1; }
+
+=== q of one
+export function use(items: Good[]): PositiveOrZeroNumber { items.forEach((one: Good): void => { one.price = 1; }); return 1; }
+
+=== r of one
+class Shop { private readonly items = new Map<string, Good>(); public clear(): void { for (const one of this.items.values()) { one.price = 0; } for (const [, one] of this.items) { one.price = 0; } } }
+export function use(shop: Shop): PositiveOrZeroNumber { shop.clear(); return 1; }
+
+=== wrong generator weak
+want: Contract not proven for parameter items[] of use when it returns
+function* walk(items: Good[]): Generator<{ price: number }, void> { for (const one of items) { yield one; } }
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of walk(items)) { one.price = -1; } return 1; }
+
+=== wrong generator name
+want: Contract not proven for parameter items[] of use when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+function* walk(items: Good[]): Generator<Good, void> { for (const one of items) { yield one; } }
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of walk(items)) { hit(one); } return 1; }
+
+=== wrong concat
+want: Contract not proven for parameter items[] of use when it returns
+export function use(items: Good[], raw: { price: number }[]): PositiveOrZeroNumber { for (const one of raw.concat(items)) { one.price = -1; } return 1; }
+
+=== nested map
+want: Contract not proven for parameter all.price of change when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const change = (all: Good): void => { new Map([["a", all]]).forEach((one: { price: number }): void => { hit(one); }); }; change(item); return item.price; }
+
+=== function map
+want: Contract not proven for parameter all.price of change when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function change(all: Good): void { new Map([["a", all]]).forEach((one: { price: number }): void => { hit(one); }); }
+
+=== nested set
+want: Contract not proven for parameter all.price of change when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const change = (all: Good): void => { new Set([all]).forEach((one: { price: number }): void => { hit(one); }); }; change(item); return item.price; }
+
+=== nested list
+want: Contract not proven for parameter all.price of change when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const change = (all: Good): void => { [all].map((one: { price: number }): number => { hit(one); return 1; }); }; change(item); return item.price; }
+
+=== wrong set callback
+want: Contract not proven for parameter all of change when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function change(all: Set<Good>): void { all.forEach((one: { price: number }): void => { hit(one); }); }
+
+=== wrong map callback name
+want: Contract not proven for parameter all of change when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function change(all: Map<string, Good>): void { all.forEach(hit); }
+
+=== wrong map callback whole
+want: Contract not proven for parameter all of change when it returns
+export function change(all: Map<string, Good>): void { all.forEach((_one: Good, key: string, whole: Map<string, { price: number }>): void => { whole.get(key)!.price = -1; }); }
+
+=== wrong from callback
+want: Contract not proven for parameter all[] of change when it returns
+export function change(all: Good[]): void { Array.from(all, (one: { price: number }): number => { one.price = -1; return 1; }); }
+
+=== wrong from set
+want: Contract not proven for parameter all of change when it returns
+export function change(all: Set<Good>): void { Array.from(all, (one: { price: number }): number => { one.price = -1; return 1; }); }
+
+=== wrong group
+want: Contract not proven for parameter all[] of change when it returns
+export function change(all: Good[]): void { Object.groupBy(all, (one: { price: number }): string => { one.price = -1; return ""; }); }
+
+=== wrong iterator map
+want: Contract not proven for parameter all[] of change when it returns
+export function change(all: Good[]): void { all.values().forEach((one: { price: number }): void => { one.price = -1; }); }
+
+=== wrong then
+want: Contract not proven for parameter all.price of change when it awaits
+want: Contract not proven for parameter all.price of change when it returns
+export async function change(all: Good): Promise<void> { await Promise.resolve(all).then((one: { price: number }): void => { one.price = -1; }); }
+
+=== wrong find last
+want: Contract not proven for parameter all[] of change when it returns
+export function change(all: Good[]): void { all.findLast((one: { price: number }): boolean => { one.price = -1; return true; }); }
+
+=== wrong define one
+want: Contract not proven for parameter all.price of change when it returns
+export function change(all: Good): void { const other: { all: { price: number } } = { all: { price: 1 } }; Object.defineProperties(other, { all: { value: all } }); other.all.price = -1; }
+
+=== wrong reflect set
+want: Contract not proven for parameter all.price of change when it returns
+export function change(all: Good): void { const other: { all: { price: number } } = { all: { price: 1 } }; Reflect.set(other, "all", all); other.all.price = -1; }
+
+=== wrong assign typed
+want: Contract not proven for parameter all.price of change when it returns
+export function change(all: Good): void { const other: { all: { price: number } } = { all: { price: 1 } }; Object.assign(other, { all }); other.all.price = -1; }
+
+=== wrong assign holder
+want: Contract not proven for parameter all.held.price of change when it returns
+export function change(all: { held: Good }): void { const other: { held: { price: number } } = { held: { price: 1 } }; Object.assign(other, all); other.held.price = -1; }
+
+=== ok map callback
+export function change(all: Map<string, Good>): void { all.forEach((one: Good, key: string): void => { one.price = key.length; }); }
+
+=== ok map read
+export function change(all: Map<string, Good>): number { let sum = 0; all.forEach((one: { readonly price: number }): void => { sum += one.price; }); return sum; }
+
+=== iterator each
+want: Contract not proven for parameter all.price of change when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function change(all: Good): void { [all].values().forEach((one: { price: number }): void => { hit(one); }); }
+
+=== nested field
+want: Contract not proven for parameter all.price of change when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function change(all: Good): void { const other: { in: { all?: Good } } = { in: {} }; other.in.all = all; hit(other.in.all); }

@@ -16,3 +16,15 @@ export function given(): Weak {
 export function givenWrong(): Weak {
   return Shop.kept;
 }
+
+namespace Store {
+  export const kept: { price: PositiveOrZeroNumber } = { price: 1 };
+  export const plain: Weak = { price: 1 };
+}
+
+export function givenOfANamespace(): Weak {
+  return Store.plain;
+}
+export function givenOfANamespaceWrong(): Weak {
+  return Store.kept;
+}

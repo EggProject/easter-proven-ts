@@ -310,12 +310,12 @@
     {
       "module": "guards.js",
       "expression": "module.negativeOrZeroInteger(-0)",
-      "returns": -0.0
+      "returns": 0
     },
     {
       "module": "guards.js",
       "expression": "module.negativeOrZeroIntegerReceived(-0)",
-      "returns": -0.0
+      "returns": 0
     },
     {
       "module": "guards.js",
@@ -440,12 +440,12 @@
     {
       "module": "guards.js",
       "expression": "module.negativeOrZeroNumber(-0)",
-      "returns": -0.0
+      "returns": 0
     },
     {
       "module": "guards.js",
       "expression": "module.negativeOrZeroNumberReceived(-0)",
-      "returns": -0.0
+      "returns": 0
     },
     {
       "module": "guards.js",
@@ -830,12 +830,12 @@
     {
       "module": "guards.js",
       "expression": "module.positiveOrZeroInteger(-0)",
-      "returns": -0.0
+      "returns": 0
     },
     {
       "module": "guards.js",
       "expression": "module.positiveOrZeroIntegerReceived(-0)",
-      "returns": -0.0
+      "returns": 0
     },
     {
       "module": "guards.js",
@@ -960,12 +960,12 @@
     {
       "module": "guards.js",
       "expression": "module.positiveOrZeroNumber(-0)",
-      "returns": -0.0
+      "returns": 0
     },
     {
       "module": "guards.js",
       "expression": "module.positiveOrZeroNumberReceived(-0)",
-      "returns": -0.0
+      "returns": 0
     },
     {
       "module": "guards.js",

@@ -595,12 +595,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/split-name-constant-key-returned.ts",
-        "line": 12,
-        "contains": ["Contract not proven for return value of returnedWithItsCondition"]
-      },
-      {
         "code": "CP100",
         "file": "src/computed-field-assignment.ts",
         "line": 7,
@@ -883,6 +877,218 @@
         "file": "src/weaker-name-of-an-element.ts",
         "line": 8,
         "contains": ["Contract not proven for parameter items[] of readByAt when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/asserted-key.ts",
+        "line": 8,
+        "contains": [
+          "Contract violated: value assigned to item[key] in assignedLater can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/asserted-key.ts",
+        "line": 13,
+        "contains": [
+          "Contract violated: value assigned to item[names.key] in readFromAField can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/asserted-key.ts",
+        "line": 18,
+        "contains": [
+          "Contract violated: value assigned to item[key] in readInALoop can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/captured-part-under-another-type.ts",
+        "line": 17,
+        "contains": ["Contract not proven for variable shelf.first.price of lower when it returns."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-read-after-text-call.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of searchedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-in-a-callback.ts",
+        "line": 13,
+        "contains": [
+          "Contract not proven for parameter item.price of chosenInACallback when it calls lower."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 24,
+        "contains": [
+          "Contract not proven for parameter shelf.item.price of copiedObject when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 28,
+        "contains": ["Contract not proven for parameter items[] of copiedArray when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 34,
+        "contains": [
+          "Contract not proven for parameter shelf.item.price of constantAssertion when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 40,
+        "contains": ["Contract not proven for parameter items of underAKey when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 46,
+        "contains": ["Contract not proven for parameter items[] of givenBack when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 51,
+        "contains": ["Contract not proven for parameter items[] of fromAnIterator when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 57,
+        "contains": [
+          "Contract not proven for parameter items of inACallback when it calls items.forEach."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 57,
+        "contains": ["Contract not proven for parameter items of inACallback when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 65,
+        "contains": [
+          "Contract not proven for parameter item.price of definedOnAnObject when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 72,
+        "contains": [
+          "Contract not proven for parameter item.price of inTheDefaultOfAParameter when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 78,
+        "contains": [
+          "Contract not proven for variable plains.first.price of change when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 78,
+        "contains": ["Contract not proven for argument plains.first after lower in change."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 91,
+        "contains": ["Contract not proven for field item.price of Shop.lowered when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 96,
+        "contains": [
+          "Contract not proven for field item.price of Shop.storedAndReadBack when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 96,
+        "contains": [
+          "Contract not proven for parameter other.item.price of Shop.storedAndReadBack when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 8,
+        "contains": ["Contract not proven for parameter items of readFromAMap when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for parameter item.price of destructured when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 20,
+        "contains": [
+          "Contract not proven for parameter item.price of heldByAReference when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 27,
+        "contains": [
+          "Contract not proven for parameter item.price of heldByAnArray when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 34,
+        "contains": ["Contract not proven for parameter item.price of heldByAMap when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 42,
+        "contains": [
+          "Contract not proven for parameter shelf.first.price of readByObjectValues when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 50,
+        "contains": ["Contract not proven for parameter items[] of readBySlice when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 58,
+        "contains": ["Contract not proven for parameter items[] of readByConcat when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 37,
+        "contains": ["Contract not proven for parameter items in underAKey"]
       }
     ]
   }

@@ -35,7 +35,17 @@ type prover struct {
 	scope *shimast.Node
 	// groups are the values of the scope that can share an object; nil until a
 	// call asks for them.
-	groups         *groupReader
+	groups *groupReader
+	// spreads are the values of the spread arguments evaluated so far.
+	spreads map[*shimast.Node]value
+	// exposedSources are the unknown values stored so far, for sourceExposed.
+	exposedSources []exposedSource
+	// exposing are the unknown values that the exposure at work has met, or nil
+	// between two of them: what a value holds can lead back to it.
+	exposing map[exposedSource]bool
+	// exposedAround are the objects whose containers the exposure at work has
+	// exposed, or nil between two of them: two objects can hold each other.
+	exposedAround  map[*identity]bool
 	returnShape    *shape
 	analyzer       *Analyzer
 	unstable       map[string]bool
@@ -56,6 +66,9 @@ type prover struct {
 	// callee's parameter types give after the call: passing them does not
 	// expose them.
 	lending map[*identity]bool
+	// lendingSources are the arguments of that call that are not known and that it
+	// leaves as they are.
+	lendingSources map[*shimast.Node]bool
 	// exposures are the objects in the order they were exposed in, with what
 	// was so before.
 	exposures      []exposure
@@ -86,6 +99,8 @@ type prover struct {
 	// borrowed are the parameters of the function and the constants of a module
 	// it uses, which must have their declared types wherever other code runs.
 	borrowed []borrowedValue
+	// followed are the names whose values are not known.
+	followed []*followedName
 	// chainStops are the conditions under which the optional chain being
 	// evaluated stops at one of its ?.
 	chainStops []smt.Term
@@ -104,6 +119,8 @@ type prover struct {
 	// resumed is the epoch in which the code that runs through a generator
 	// last ran.
 	resumed int
+	// disturbed is set when a call or a loop can have changed an object.
+	disturbed bool
 	// past is set while epoch is an earlier one: what is read then is kept beside
 	// what is known now.
 	past bool
@@ -113,6 +130,8 @@ type prover struct {
 	// exposingUnanalysed is set while values are exposed to code the prover
 	// does not analyse.
 	exposingUnanalysed bool
+	// passingToLibrary is set while a function of the library gets its arguments.
+	passingToLibrary bool
 	// resolves marks a function whose declared return type is Promise<Type>:
 	// returnShape is Type, and a returned expression is proven by the value
 	// it resolves to.
@@ -129,6 +148,9 @@ func (analyzer *Analyzer) newProver(
 		file:           file,
 		scope:          scope,
 		groups:         nil,
+		spreads:        map[*shimast.Node]value{},
+		exposedSources: nil,
+		exposing:       nil,
 		name:           name,
 		state:          map[*shimast.Symbol]value{},
 		declared:       map[*shimast.Symbol]*shape{},
@@ -164,12 +186,15 @@ func (analyzer *Analyzer) newProver(
 		statements:     nil,
 		loops:          nil,
 		borrowed:       nil,
+		followed:       nil,
 		lending:        nil,
+		lendingSources: nil,
 		exposures:      nil,
 		readByIndex:    false,
 		chainStops:     nil,
 
-		exposingUnanalysed: false, resumed: firstEpoch,
+		passingToLibrary: false, exposedAround: nil,
+		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch,
 
 		unrolledPosition: notUnrolling,
 	}
@@ -222,7 +247,12 @@ func (analyzer *Analyzer) sortOfType(node *shimast.Node) (smt.Sort, bool) {
 		return smt.Float, false
 	}
 
-	flags := typeAtNode.Flags()
+	return sortOf(typeAtNode)
+}
+
+// sortOf maps a TypeScript type to an SMT sort.
+func sortOf(current *shimchecker.Type) (smt.Sort, bool) {
+	flags := current.Flags()
 	switch {
 	case flags&shimchecker.TypeFlagsNumberLike != noFlags:
 		return smt.Float, true
@@ -263,7 +293,10 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
 	for _, parameter := range function.Parameters() {
 		prover.bindParameter(parameter)
+		prover.followParameter(parameter)
 	}
+
+	prover.followFields(code)
 
 	body := function.Body()
 	if body.Kind != shimast.KindBlock {
@@ -323,6 +356,8 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 
 	switch {
 	case name == nil || parameter.Type() == nil:
+		prover.standsIn(parameter.Initializer())
+		prover.runPattern(name, prover.standsIn)
 	case isPattern(name):
 		prover.bindParameterPattern(parameter)
 	case name.Kind == shimast.KindIdentifier:
@@ -337,8 +372,10 @@ func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
 	prover.bindBigInteger(declaration, symbol, name.Text())
 
 	declared := prover.analyzer.shapeOf(declaration.Type)
-	if symbol == nil || declared.kind == shapeAnything ||
+	if symbol == nil || prover.analyzer.showsNothing(declared) ||
 		declared.kind == shapeScalar && declared.contract.DefinitionError != nil {
+		prover.standsIn(declaration.Initializer)
+
 		return
 	}
 
@@ -353,6 +390,26 @@ func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
 	prover.escape(name.Text(), prover.state[symbol])
 	prover.observeValue(name.Text(), prover.state[symbol])
 	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state[symbol])
+}
+
+// runPattern evaluates the computed keys and the default values in the pattern of a
+// parameter, which run at every call: standsIn is what happens to a default value. The
+// names keep the values nobody knows.
+func (prover *prover) runPattern(pattern *shimast.Node, standsIn func(standard *shimast.Node)) {
+	if pattern == nil {
+		return
+	}
+
+	pattern.ForEachChild(func(element *shimast.Node) bool {
+		if element.Kind == shimast.KindBindingElement {
+			binding := element.AsBindingElement()
+			prover.implicitName(binding.PropertyName)
+			standsIn(binding.Initializer)
+			prover.runPattern(element.Name(), standsIn)
+		}
+
+		return false
+	})
 }
 
 // recordBorrowed records a parameter whose value is an object or an array:
@@ -378,6 +435,7 @@ func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, n
 		optional:  false,
 		written:   false,
 	})
+	prover.havoc(fallback, defaultLeftOut)
 }
 
 func (prover *prover) symbolOf(identifier *shimast.Node) *shimast.Symbol {

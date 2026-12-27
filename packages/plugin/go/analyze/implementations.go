@@ -77,6 +77,12 @@ type memberFunction struct {
 	// declaration is the function, or nil when the member gets a value that
 	// is not a function written in the project under a name.
 	declaration *shimast.Node
+	// owner is the class or the object literal that a value nobody knows is written
+	// in, or nil.
+	owner *shimast.Node
+	// into is the type of the object that the project puts the function into, or nil
+	// when any object can have it.
+	into *shimchecker.Type
 	// given marks a member that code outside the project can replace because it
 	// got the object: the project has lost that object with all it holds, so
 	// for the question who holds a value the member does not count. The value a
@@ -98,6 +104,10 @@ type memberFunction struct {
 	// inherits is set for a member of a class that extends one from outside the
 	// project.
 	inherits bool
+	// unnamed is set when the project puts the function into an object under a name that
+	// is not known, and text when that name is no symbol (unnamedwrites.go).
+	unnamed bool
+	text    bool
 }
 
 // unknownMember is a function nobody knows in the place of a member.
@@ -108,7 +118,7 @@ func unknownMember() memberFunction { return projectMember(nil) }
 func projectMember(declaration *shimast.Node) memberFunction {
 	return memberFunction{
 		declaration: declaration, given: false, trap: false, uncallable: false, placed: false,
-		written: false, inherits: false,
+		written: false, inherits: false, owner: nil, into: nil, unnamed: false, text: false,
 	}
 }
 
@@ -172,21 +182,48 @@ type memberIndex struct {
 	detached  map[*shimast.Node]bool
 	// brought are the types of the objects that code outside the project made, by
 	// the members that hold a value: a getter of that code can be behind each
-	// (broughtgetters.go). readsBrought remembers the types that fit one.
+	// (broughtgetters.go). searched are the types the search has met, and
+	// readsBrought remembers for a type whether it fits one.
 	brought      map[string][]*shimchecker.Type
+	searched     map[*shimchecker.Type]bool
 	readsBrought map[*shimchecker.Type]bool
 	// counted are the types whose size the search has added (countParts).
 	counted map[*shimchecker.Type]bool
 	// callsHidden reports whether a function can have a type that cannot be
 	// called (hidesFunctions).
 	callsHidden func() bool
+	// foreign are the declarations with members that are no class and no object
+	// literal of the project, by the names of their members (collectForeign), and
+	// behindClass remembers what foreignMembers found.
+	foreign     func() map[string][]*shimast.Node
+	behindClass map[foreignKey][]memberFunction
+	// claimed are the classes whose type an assertion gives an object, or nil for
+	// the type any, by what the object is (collectClaimed).
+	claimed map[*shimast.Symbol][]*shimast.Node
+	// unseen are the types of objects that do not show who made the object, by
+	// the names of their members (collectUnseen), and fromAny those that a value
+	// of the type any gets.
+	unseen  map[string][]*shimchecker.Type
+	fromAny func() map[string][]*shimchecker.Type
+	// promised are the types that type predicates without a proof give, and
+	// untyped those that values of the type any get where they stand.
+	promised []*shimchecker.Type
+	untyped  func() []*shimchecker.Type
+	// retyped are the assertions that TypeScript would not accept as they are, and
+	// underType and untypedAs remember the answers of canBeUnderType and isUntyped.
+	retyped   []retyping
+	underType map[typePair]bool
+	untypedAs map[*shimchecker.Type]bool
+	// fromLibrary reports whether an object that is written into can be one of the
+	// library, by its type.
+	fromLibrary func(into *shimchecker.Type) bool
 	// errorClasses are the types of the errors the project declares.
 	errorClasses []*shimchecker.Type
 	// typedCalls are the calls that show only the type of the function they run.
 	typedCalls []*shimast.Node
 	// thisUsers are the functions of namesThis in the order of the files.
 	thisUsers []*shimast.Node
-	// broughtParts is the size of the types searched for readsBrought.
+	// broughtParts is the size of the types in searched.
 	broughtParts int
 	// disguised is set when an assertion hides a function, or an object of the
 	// project, under the type of an object of the library (collectDisguise).
@@ -202,7 +239,7 @@ type memberIndex struct {
 	generates bool
 	// sends is set when code outside the project gets an object of the project.
 	sends bool
-	// bringsAll is set when the types of readsBrought were too many or too
+	// bringsAll is set when the types in searched were too many or too
 	// large to end the search.
 	bringsAll bool
 	// bringsUnknown is set when code outside the project gives a value whose
@@ -233,7 +270,7 @@ func (analyzer *Analyzer) calledEffects(node, declaration *shimast.Node) *functi
 		return analyzer.effectsOf(function)
 	}
 
-	return invisibleEffects(declaration)
+	return valueEffects(declaration)
 }
 
 // namesClass reports whether an expression is the name of a class
@@ -261,11 +298,27 @@ func (analyzer *Analyzer) memberEffects(callee, declaration *shimast.Node) *func
 	}
 
 	if analyzer.namesVariable(callee) {
-		return invisibleEffects(declaration)
+		return valueEffects(declaration)
 	}
 
-	return analyzer.effectsOfMember(memberKey{name: name, kind: calledMember}, declaration,
-		analyzer.checker.GetTypeAtLocation(callee.Expression()))
+	key := memberKey{name: name, kind: calledMember}
+	receiver := analyzer.checker.GetTypeAtLocation(callee.Expression())
+
+	if analyzer.namesClass(skipOuter(callee.Expression())) {
+		// The name of a class always stands for that class.
+		return analyzer.effectsOfMember(key, declaration, receiver, nil)
+	}
+
+	return analyzer.effectsOfMember(key, declaration, receiver, analyzer.foreignMembers(name, receiver))
+}
+
+// valueEffects are the effects of a function value: a method that is read from its
+// object is one, too, and then its name shows none of the functions it can be.
+func valueEffects(declaration *shimast.Node) *functionEffects {
+	effects := invisibleEffects(declaration)
+	effects.guesses()
+
+	return effects
 }
 
 // namesVariable reports whether a member is a variable of a namespace or of an
@@ -290,24 +343,35 @@ func memberNameOf(access *shimast.Node) *shimast.Node {
 
 // effectsOfMember joins what the member TypeScript resolves, its overrides and
 // every function with its name do (named); without a declaration it resolves
-// none. Every call of the member gets the same result, so nobody may change it.
+// none. foreign are the functions of objects that no class of the project made
+// (foreignMembers). Every call of the member gets the same result, so nobody may
+// change it.
 func (analyzer *Analyzer) effectsOfMember(
-	key memberKey, declaration *shimast.Node, receiver *shimchecker.Type,
+	key memberKey, declaration *shimast.Node, receiver *shimchecker.Type, foreign []memberFunction,
 ) *functionEffects {
 	asked := joinedKey{
-		member: key, resolved: declaration, byName: false,
+		member: key, resolved: declaration, foreign: nil, byName: false,
 		ofArray: receiver != nil && analyzer.isArrayLike(receiver),
+	}
+
+	if analyzer.dependsOnReceiver(key, receiver, foreign) {
+		asked.foreign = receiver
 	}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
 		result := noEffects(declaration)
-		analyzer.includeResolved(result, key, declaration)
+		analyzer.includeResolved(result, key, declaration, receiver)
 
-		for _, member := range analyzer.named(key, receiver) {
-			if member.declaration == nil || member.declaration != declaration {
-				result.include(analyzer.effectsBehind(member))
-			}
+		others := slices.DeleteFunc(slices.Clone(analyzer.named(key, receiver)),
+			func(member memberFunction) bool {
+				return member.declaration != nil && member.declaration == declaration
+			})
+		for _, member := range others {
+			result.include(analyzer.effectsOfOther(member, receiver))
 		}
+
+		analyzer.includeForeign(result, foreign)
+		analyzer.includeLibraryStore(result, key.name, receiver)
 
 		named := analyzer.disturbanceByName(key)
 		result.disturbed = result.disturbed.joined(&named)
@@ -318,12 +382,18 @@ func (analyzer *Analyzer) effectsOfMember(
 
 // includeResolved adds what the member does that TypeScript resolves, and the
 // functions that stand in its place in the classes that extend its class.
-func (analyzer *Analyzer) includeResolved(result *functionEffects, key memberKey, declaration *shimast.Node) {
+func (analyzer *Analyzer) includeResolved(
+	result *functionEffects, key memberKey, declaration *shimast.Node, receiver *shimchecker.Type,
+) {
 	if declaration == nil {
 		return
 	}
 
 	result.include(analyzer.effectsOf(declaration))
+
+	if analyzer.isExportedAs(key.name, receiver) {
+		result.guesses()
+	}
 
 	class := classOfMember(declaration)
 	if class == nil {
@@ -336,6 +406,33 @@ func (analyzer *Analyzer) includeResolved(result *functionEffects, key memberKey
 			result.include(analyzer.effectsOf(override))
 		}
 	}
+}
+
+// isExported reports whether a module or a namespace of the project gives something
+// under a name: as an object it can stand behind a type with that member, and its
+// variable shows only the type of the function.
+func (analyzer *Analyzer) isExported(name string) bool {
+	return len(analyzer.exporters(name)) > settings.EmptyLength
+}
+
+func (analyzer *Analyzer) exporters(name string) []*shimast.Node {
+	declarations := slices.Clone(analyzer.memberIndex().foreign()[name])
+
+	return slices.DeleteFunc(declarations, func(declaration *shimast.Node) bool {
+		return declaration.Kind != shimast.KindSourceFile && declaration.Kind != shimast.KindModuleDeclaration ||
+			!analyzer.isProjectFile(sourceFileOf(declaration))
+	})
+}
+
+// isExportedAs reports whether such a module or namespace can be the receiver of a call.
+// Only a class shows which objects cannot stand behind it (standsBehind).
+func (analyzer *Analyzer) isExportedAs(name string, receiver *shimchecker.Type) bool {
+	return slices.ContainsFunc(analyzer.exporters(name), func(declaration *shimast.Node) bool {
+		return receiver == nil || !analyzer.isOfClass(receiver) ||
+			slices.ContainsFunc(analyzer.objectTypes(declaration), func(owner *shimchecker.Type) bool {
+				return analyzer.standsBehind(owner, receiver)
+			})
+	})
 }
 
 // isNumbered reports whether a name is that of an element of an array.
@@ -374,7 +471,7 @@ func (analyzer *Analyzer) accessorEffects(node *shimast.Node, name string, kind 
 	}
 
 	effects := analyzer.effectsOfMember(key, analyzer.declaredAccessor(node, name, kind),
-		analyzer.checker.GetTypeAtLocation(node.Expression()))
+		analyzer.checker.GetTypeAtLocation(node.Expression()), nil)
 	if behind.changesNothing() {
 		return effects
 	}
@@ -383,6 +480,14 @@ func (analyzer *Analyzer) accessorEffects(node *shimast.Node, name string, kind 
 	result.disturbed = result.disturbed.joined(&behind)
 
 	return result
+}
+
+// canBeGetter reports whether a getter can stand behind a member: it gives any object, also
+// one that is in another member.
+func (analyzer *Analyzer) canBeGetter(node *shimast.Node, name string) bool {
+	unseen := analyzer.disturbedByUnseenGetter(node, name, getterMember)
+
+	return analyzer.hasMember(memberKey{name: name, kind: getterMember}) || !unseen.changesNothing()
 }
 
 // disturbedByUnseenGetter is what a getter does that is not one of the project:
@@ -445,10 +550,29 @@ func (analyzer *Analyzer) declaredAccessor(node *shimast.Node, name string, kind
 // hasMember reports whether a member with a name can run a function of the
 // project.
 func (analyzer *Analyzer) hasMember(key memberKey) bool {
-	functions := analyzer.memberIndex().functions
+	return len(analyzer.memberIndex().under(key)) > settings.EmptyLength
+}
 
-	return len(functions[key]) > settings.EmptyLength ||
-		len(functions[memberKey{name: anyName, kind: key.kind}]) > settings.EmptyLength
+// under are the functions that a member with a name can run: also those whose
+// own name is not known. Every question about the functions behind a name is
+// asked here, because the ones under the name alone are never all of them.
+func (index *memberIndex) under(key memberKey) []memberFunction {
+	unnamed := index.functions[memberKey{name: anyName, kind: key.kind}]
+	if len(unnamed) == settings.EmptyLength || key.name == anyName {
+		return index.functions[key]
+	}
+
+	return slices.Concat(index.functions[key], unnamed)
+}
+
+// calledUnder are the functions that a call of a member with a name can run. One that
+// was put into an object under an unknown name counts where the type of the receiver
+// can be the one of that object.
+func (analyzer *Analyzer) calledUnder(name string, callee *shimast.Node) []memberFunction {
+	receiver := analyzer.checker.GetTypeAtLocation(callee.Expression())
+
+	return slices.DeleteFunc(slices.Clone(analyzer.memberIndex().under(memberKey{name: name, kind: calledMember})),
+		func(member memberFunction) bool { return !analyzer.canHaveUnnamed(member, name, receiver) })
 }
 
 func isAccessor(declaration *shimast.Node, kind memberKind) bool {
@@ -459,15 +583,16 @@ func isAccessor(declaration *shimast.Node, kind memberKind) bool {
 // disturbanceByName is what the functions of the project that a member with a
 // name can run do not leave as it is.
 func (analyzer *Analyzer) disturbanceByName(key memberKey) disturbance {
-	asked := joinedKey{member: key, resolved: nil, byName: true, ofArray: false}
+	asked := joinedKey{member: key, resolved: nil, byName: true, ofArray: false, foreign: nil}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
 		result := noEffects(nil)
 
 		members := analyzer.runMembers(key)
 		if !key.kind.isRunByLibrary() {
-			members = slices.Concat(analyzer.memberIndex().functions[key],
-				analyzer.memberIndex().functions[memberKey{name: anyName, kind: key.kind}])
+			// What an object of the type of the receiver can have is asked by its name (named).
+			members = slices.DeleteFunc(slices.Clone(analyzer.memberIndex().under(key)),
+				func(member memberFunction) bool { return member.unnamed })
 		}
 
 		for _, member := range members {
@@ -511,14 +636,21 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
 		disguised: false, generates: false, moves: false, callsHidden: sync.OnceValue(analyzer.hidesFunctions),
-		narrowed: map[*shimast.Symbol]bool{}, elementNarrowed: false,
+		foreign: sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},
+		claimed: map[*shimast.Symbol][]*shimast.Node{},
+		unseen:  map[string][]*shimchecker.Type{}, fromAny: sync.OnceValue(analyzer.collectFromAny),
+		promised: nil, untyped: sync.OnceValue(analyzer.collectUntyped),
+		retyped: nil, underType: map[typePair]bool{}, untypedAs: map[*shimchecker.Type]bool{},
+		fromLibrary: analyzer.fromLibrary,
+		narrowed:    map[*shimast.Symbol]bool{}, elementNarrowed: false,
 		misled: map[*shimast.Symbol]bool{}, loose: map[*shimast.Symbol]bool{},
 		named: map[askedMember][]memberFunction{}, replaced: map[string]bool{}, errorClasses: nil, givesErrors: false,
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
-		readsBrought: map[*shimchecker.Type]bool{}, counted: map[*shimchecker.Type]bool{},
-		sends: false, bringsAll: false, bringsUnknown: false, broughtParts: settings.EmptyLength,
+		searched: map[*shimchecker.Type]bool{}, readsBrought: map[*shimchecker.Type]bool{},
+		counted: map[*shimchecker.Type]bool{}, sends: false, bringsAll: false, bringsUnknown: false,
+		broughtParts: settings.EmptyLength,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -703,12 +835,15 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 	member.uncallable = !analyzer.holdsFunction(source)
 	member.placed = analyzer.isPlacedIn(target.Expression())
 	member.written = !analyzer.isOwnPlace(target.Expression())
+	member.into = analyzer.holderOfUnnamed(target.Expression())
 
 	switch {
 	case !analyzer.canRun(source, name), !known && analyzer.isPosition(target):
 	case known:
 		analyzer.effects.members.add(name, calledMember, member)
 	default:
+		member.unnamed = true
+		member.text = analyzer.isText(target.AsElementAccessExpression().ArgumentExpression)
 		analyzer.addToEveryName(analyzer.checker.GetTypeAtLocation(target.Expression()), member)
 	}
 }
@@ -832,6 +967,11 @@ func (analyzer *Analyzer) collectDeclaredMember(node *shimast.Node) {
 	member := projectMember(declaration)
 	member.uncallable = analyzer.isUncallable(node)
 	member.inherits = isClass(node.Parent) && analyzer.leavesProject(node.Parent)
+
+	if declaration == nil {
+		member.owner = node.Parent
+	}
+
 	analyzer.addDeclared(node, memberKey{name: name, kind: kind}, member)
 
 	if isClass(node.Parent) && known && declaration != nil && !isStatic(node) {
@@ -845,7 +985,9 @@ func (analyzer *Analyzer) addDeclared(node *shimast.Node, key memberKey, member 
 	analyzer.effects.members.declareFunction(key.name, key.kind, member)
 
 	if key.kind == getterMember && analyzer.givesFunction(node) {
-		analyzer.effects.members.declareFunction(key.name, calledMember, unknownMember())
+		given := unknownMember()
+		given.owner = node.Parent
+		analyzer.effects.members.declareFunction(key.name, calledMember, given)
 	}
 }
 
@@ -855,7 +997,7 @@ func (analyzer *Analyzer) isUncallable(member *shimast.Node) bool {
 	switch member.Kind {
 	case shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
 		return !analyzer.holdsFunction(member.Initializer())
-	case shimast.KindShorthandPropertyAssignment:
+	case shimast.KindShorthandPropertyAssignment, shimast.KindParameter:
 		return !analyzer.holdsFunction(member.Name())
 	default:
 		return false
@@ -876,6 +1018,10 @@ func (analyzer *Analyzer) declaredFunction(node *shimast.Node, name string) (*sh
 		return analyzer.functionValue(node.Initializer()), true
 	case shimast.KindShorthandPropertyAssignment:
 		return analyzer.functionOfSymbol(analyzer.checker.GetShorthandAssignmentValueSymbol(node)), true
+	case shimast.KindParameter:
+		// constructor(readonly run: () => void) declares a field, and the caller
+		// writes it.
+		return nil, isParameterProperty(node)
 	default:
 		return nil, false
 	}
@@ -903,7 +1049,7 @@ func (analyzer *Analyzer) isPlacedIn(object *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(object)
 
 	return current == nil || current.Flags()&shimchecker.TypeFlagsObject == noFlags ||
-		analyzer.isLibraryObject(current) || inStandardLibrary(current.Symbol())
+		analyzer.isLibraryObject(current) || inStandardLibrary(current.Symbol()) && !analyzer.isDictionary(current)
 }
 
 // isPosition reports whether a member is accessed by a number: an element of
@@ -913,7 +1059,16 @@ func (analyzer *Analyzer) isPosition(target *shimast.Node) bool {
 		return false
 	}
 
-	key := analyzer.checker.GetTypeAtLocation(target.AsElementAccessExpression().ArgumentExpression)
+	return analyzer.isNumberKey(target)
+}
+
+// isNumberKey reports whether a member is accessed by a number, which names no method.
+func (analyzer *Analyzer) isNumberKey(access *shimast.Node) bool {
+	if access.Kind != shimast.KindElementAccessExpression {
+		return false
+	}
+
+	key := analyzer.checker.GetTypeAtLocation(access.AsElementAccessExpression().ArgumentExpression)
 
 	return key != nil && key.Flags()&shimchecker.TypeFlagsNumberLike != noFlags
 }
@@ -969,8 +1124,8 @@ func (analyzer *Analyzer) canTypeBeCalled(current *shimchecker.Type) bool {
 // nameWrittenIn is the name a member of a class or an object literal is
 // written with, or anyName for another node and for a name that is not known.
 func (analyzer *Analyzer) nameWrittenIn(member *shimast.Node) (string, bool) {
-	if member.Parent == nil || !isClass(member.Parent) && member.Parent.Kind != shimast.KindObjectLiteralExpression ||
-		member.Name() == nil {
+	if member.Parent == nil || member.Name() == nil || !isParameterProperty(member) &&
+		!isClass(member.Parent) && member.Parent.Kind != shimast.KindObjectLiteralExpression {
 		return anyName, false
 	}
 

@@ -242,6 +242,9 @@ func (prover *prover) bindParameterPattern(parameter *shimast.Node) {
 	declared := prover.analyzer.destructuredShape(parameter)
 	prover.obligateDefault(declaration.Initializer, declared, declarationName(parameter))
 
+	// The default values follow with the names that they stand in for.
+	prover.runPattern(parameter.Name(), func(*shimast.Node) {})
+
 	names, _ := prover.analyzer.patternNames(parameter.Name(), declared)
 	for _, bound := range names {
 		text := nodeText(prover.file, bound.name)

@@ -334,18 +334,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/intersection-type.ts",
-        "line": 5,
-        "contains": ["Contract not proven for return value of item"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/intersection-type.ts",
-        "line": 8,
-        "contains": ["Contract not proven for return value of itemWrong"]
-      },
-      {
-        "code": "CP200",
         "file": "src/lying-type-guard.ts",
         "line": 3,
         "contains": ["Contract not proven for return value of isPrice"]
@@ -1253,6 +1241,38 @@
         "file": "src/union-with-function.ts",
         "line": 15,
         "contains": ["Contract violated: return value of madeWrong can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/extended-type-alias.ts",
+        "line": 19,
+        "contains": [
+          "Contract violated: return value.price of teaWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/extended-type-alias.ts",
+        "line": 23,
+        "contains": [
+          "Contract violated: value assigned to item.copy.price in copiedWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/intersection-of-recursive-types.ts",
+        "line": 17,
+        "contains": [
+          "Contract violated: return value.next.next.price of madeWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/intersection-type.ts",
+        "line": 8,
+        "contains": [
+          "Contract violated: return value.price of itemWrong can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

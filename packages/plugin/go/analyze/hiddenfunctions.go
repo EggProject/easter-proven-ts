@@ -208,11 +208,9 @@ func (search *hiddenFunctionSearch) signatureForms(function *shimast.Node) typeF
 // object: a function of the project answers it, or the prototype of a function
 // can be another one.
 func (search *hiddenFunctionSearch) hidesInstance(node *shimast.Node) bool {
-	index := search.analyzer.memberIndex()
-
 	return node.AsBinaryExpression().OperatorToken.Kind == shimast.KindInstanceOfKeyword &&
-		(index.moves ||
-			len(index.functions[memberKey{name: hasInstanceSymbol, kind: calledMember}]) > settings.EmptyLength)
+		(search.analyzer.memberIndex().moves ||
+			search.analyzer.hasMember(memberKey{name: hasInstanceSymbol, kind: calledMember}))
 }
 
 // hidesArgument reports whether a call hides a function that it gets: in a
@@ -288,5 +286,5 @@ func (analyzer *Analyzer) parsesText(node *shimast.Node) bool {
 	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(node).Declaration())
 
 	return function.owner == jsonObject && function.name == parseMethod &&
-		!slices.ContainsFunc(index.functions[memberKey{name: parseMethod, kind: calledMember}], index.reachesLibrary)
+		!slices.ContainsFunc(index.under(memberKey{name: parseMethod, kind: calledMember}), index.reachesLibrary)
 }

@@ -51,15 +51,124 @@ func (path partPath) under(step string) partPath {
 // is no part of what the other path leads to.
 func (path partPath) after(read partPath) (partPath, bool) {
 	if strings.Contains(string(path), pathSign+unknownStep) || strings.Contains(string(read), pathSign+unknownStep) ||
-		strings.HasPrefix(string(read)+pathSign, string(path)+pathSign) {
+		read.goesThrough(path) {
 		return wholeValue, true
 	}
 
-	if strings.HasPrefix(string(path), string(read)+pathSign) {
-		return path[len(read):], true
+	if path.goesThrough(read) {
+		steps := strings.Split(string(path), pathSign)[strings.Count(string(read), pathSign):]
+
+		return partPath(strings.TrimPrefix(strings.Join(steps, pathSign), steps[settings.FirstElement])), true
 	}
 
 	return wholeValue, false
+}
+
+// writtenPlaces are the paths to the objects that a function can write inside a value, each
+// with a placeEnd behind it.
+type writtenPlaces string
+
+const (
+	placeEnd = "\x01"
+	// atItself is a write to a field of the value itself, and anywhere one that can reach
+	// every object inside it.
+	atItself writtenPlaces = placeEnd
+	anywhere writtenPlaces = pathSign + unknownStep + placeEnd
+)
+
+func (places writtenPlaces) paths() []partPath {
+	written := strings.Split(strings.TrimSuffix(string(places), placeEnd), placeEnd)
+	paths := make([]partPath, len(written))
+
+	for index, path := range written {
+		paths[index] = partPath(path)
+	}
+
+	return paths
+}
+
+// joined are the places of both, in one order. Too many of them count as every place, which
+// no further one changes: the effects of functions that call each other may only grow.
+func (places writtenPlaces) joined(other writtenPlaces) writtenPlaces {
+	switch {
+	case places == other || other == "":
+		return places
+	case places == "":
+		return other
+	}
+
+	paths := append(places.paths(), other.paths()...)
+	slices.Sort(paths)
+	paths = slices.Compact(paths)
+
+	if len(paths) > settings.MaximumWrittenPlaces || slices.Contains(paths, partPath(pathSign+unknownStep)) {
+		return anywhere
+	}
+
+	result := writtenPlaces("")
+	for _, path := range paths {
+		result += writtenPlaces(path) + atItself
+	}
+
+	return result
+}
+
+// under are the places in a value that holds this one at a path.
+func (places writtenPlaces) under(outer partPath) writtenPlaces {
+	if places == "" || outer == wholeValue {
+		return places
+	}
+
+	result := writtenPlaces("")
+
+	for _, path := range places.paths() {
+		inner := outer + path
+		if strings.Count(string(inner), pathSign) > settings.MaximumPathSteps {
+			return anywhere
+		}
+
+		result = result.joined(writtenPlaces(inner) + atItself)
+	}
+
+	return result
+}
+
+// reaches reports whether an object written at a path can be a part, or be inside it.
+func (path partPath) reaches(part partPath) bool {
+	return strings.Contains(string(path+part), pathSign+unknownStep) || path.goesThrough(part)
+}
+
+// goesThrough reports whether a path can begin with another one. An element by its number
+// can be any element.
+func (path partPath) goesThrough(outer partPath) bool {
+	steps, begin := strings.Split(string(path), pathSign), strings.Split(string(outer), pathSign)
+
+	return len(steps) >= len(begin) && !slices.ContainsFunc(begin, func(step string) bool {
+		own := steps[settings.FirstElement]
+		steps = steps[singleArgument:]
+
+		return own != step && (own != anyElement || !isNumbered(step)) && (step != anyElement || !isNumbered(own))
+	})
+}
+
+// inElements are the places in one element of a list that holds this one.
+func (places writtenPlaces) inElements() writtenPlaces {
+	result := writtenPlaces("")
+	if places == "" {
+		return result
+	}
+
+	for _, path := range places.paths() {
+		if strings.Contains(string(path), pathSign+unknownStep) {
+			return anywhere
+		}
+
+		if inner, found := path.after(wholeValue.under(anyElement)); found {
+			result = result.joined(writtenPlaces(inner) + atItself)
+		}
+	}
+
+	return result
 }
 
 // partsOf are the values an expression gives, with the way to each of them in
@@ -211,11 +320,12 @@ func (walker *ownershipWalker) stepOfAccess(member *shimast.Node) string {
 		return anyElement
 	}
 
-	if name, known := walker.analyzer.accessedName(member); known {
-		return name
+	name, known := walker.analyzer.accessedName(member)
+	if !known || walker.analyzer.canBeGetter(member, name) {
+		return unknownStep
 	}
 
-	return unknownStep
+	return name
 }
 
 // holdsParts records what a variable holds that gets the value of an expression.
@@ -342,7 +452,7 @@ func (walker *ownershipWalker) reportRepeated(current *holder, parts []heldPart,
 
 	for index, first := range parts {
 		for _, second := range parts[index+singleArgument:] {
-			if !walker.breaksRepeated(first, second, place.declared) {
+			if !walker.breaksRepeated(first, second, place) {
 				continue
 			}
 
@@ -358,17 +468,33 @@ func (walker *ownershipWalker) reportRepeated(current *holder, parts []heldPart,
 	}
 }
 
-// breaksRepeated reports whether two parts of a value of type declared can not
-// hold one object. Two members read from one object whose own types do not fit
-// each other are no such object: whoever made it was asked to keep them apart.
-func (walker *ownershipWalker) breaksRepeated(first, second heldPart, declared *shape) bool {
-	if first.at == second.at || areAlternatives(first.at, second.at) {
-		return false
+// writesPart reports whether the function that gets a value can write one part of it in a
+// way that breaks a condition of the other one. Without places the value goes where every
+// later write counts.
+func (walker *ownershipWalker) writesPart(part, other heldPart, place placedValue) bool {
+	if place.written == "" || place.declared == nil {
+		return true
 	}
 
 	analyzer := walker.analyzer
-	if analyzer.canShare(
-		analyzer.typeUnder(declared, first.path), analyzer.typeUnder(declared, second.path), first.holder.declared) {
+
+	return slices.ContainsFunc(place.written.paths(), func(path partPath) bool { return path.reaches(part.path) }) &&
+		!analyzer.keepsConditionsOf(part.holder.shownType(), analyzer.typeUnder(place.declared, part.path),
+			analyzer.typeUnder(place.declared, other.path))
+}
+
+// breaksRepeated reports whether two parts of a value that goes into a place can not
+// hold one object. Two members read from one object whose own types do not fit
+// each other are no such object: whoever made it was asked to keep them apart.
+func (walker *ownershipWalker) breaksRepeated(first, second heldPart, place placedValue) bool {
+	if first.at == second.at || areAlternatives(first.at, second.at) ||
+		!walker.writesPart(first, second, place) && !walker.writesPart(second, first, place) {
+		return false
+	}
+
+	analyzer, declared := walker.analyzer, place.declared
+	if walker.canStandAt(analyzer.typeUnder(declared, first.path), analyzer.typeUnder(declared, second.path),
+		first.holder, first.at, second.at) {
 		return false
 	}
 

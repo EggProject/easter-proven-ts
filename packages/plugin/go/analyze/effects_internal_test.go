@@ -9,7 +9,8 @@ func TestEffectsOfAMemberAreJoinedOnce(test *testing.T) {
 
 	inference := newEffectsInference()
 	key := joinedKey{
-		resolved: nil, member: memberKey{name: "lower", kind: calledMember}, byName: false, ofArray: false,
+		resolved: nil, foreign: nil, byName: false, ofArray: false,
+		member: memberKey{name: "lower", kind: calledMember},
 	}
 
 	first := inference.joinedOnce(key, func() *functionEffects { return noEffects(nil) })
@@ -27,7 +28,8 @@ func TestUnfinishedEffectsOfAMemberAreJoinedAgain(test *testing.T) {
 
 	inference := newEffectsInference()
 	key := joinedKey{
-		resolved: nil, member: memberKey{name: "lower", kind: calledMember}, byName: false, ofArray: false,
+		resolved: nil, foreign: nil, byName: false, ofArray: false,
+		member: memberKey{name: "lower", kind: calledMember},
 	}
 
 	inference.joinedOnce(key, func() *functionEffects {

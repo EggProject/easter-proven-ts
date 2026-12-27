@@ -30,6 +30,33 @@ func (analyzer *Analyzer) objectFields(current *shape) ([]*field, bool) {
 	}
 }
 
+// mergeObjects turns the intersections of object types that were found into the one
+// object type that each is: a field of it has the conditions of every member that
+// declares it. It runs when no shape waits for another one, and changes the shapes
+// themselves, because recursive types name them already.
+func (analyzer *Analyzer) mergeObjects() {
+	analyzer.depth++
+	defer func() { analyzer.depth-- }()
+
+	for len(analyzer.unmerged) > settings.EmptyLength {
+		last := len(analyzer.unmerged) - singleMember
+		next := analyzer.unmerged[last]
+		analyzer.unmerged = analyzer.unmerged[:last]
+		analyzer.mergeObject(next)
+	}
+}
+
+// mergeObject is mergeObjects for one shape. It keeps any other type as it is.
+func (analyzer *Analyzer) mergeObject(current *shape) {
+	if current.kind != shapeIntersection {
+		return
+	}
+
+	if fields, known := analyzer.objectFields(current); known {
+		current.kind, current.members, current.fields = shapeObject, nil, fields
+	}
+}
+
 // intersectionFields are the fields of all members of an intersection. A field
 // of two members has both types.
 func (analyzer *Analyzer) intersectionFields(members []*shape) ([]*field, bool) {

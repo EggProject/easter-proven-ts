@@ -1,16 +1,20 @@
-// Builds the platform packages of the solvers the plugin ships (packages/<solver>-<platform>, for example packages/z3-linux-x64). For each platform it downloads the pinned wheel from PyPI, checks the wheel's SHA-256, extracts the pinned files and checks each file's SHA-256. The pins are packages/plugin/go/solvers/binaries.json, the same digests the plugin checks at every run. A package whose files already match is left as it is, and the wheels are handled one after the other, so only one is in memory at a time. Arguments: the platforms to build (linux-x64, darwin-arm64, ...); without arguments every platform is built. See docs/wiki/Inside-the-Solver.md for why z3 is a pinned binary over stdin.
+// Builds the platform packages of the solvers the plugin ships (packages/<solver>-<platform>, for example packages/z3-linux-x64). For each platform it downloads the pinned wheel from PyPI, checks the wheel's SHA-256, extracts the pinned files and checks each file's SHA-256. The pins are packages/plugin/go/solvers/binaries.json, the same digests the plugin checks at every run. A package whose files already match is left as it is, and the wheels are handled one after the other, so only one is in memory at a time. Arguments: the platforms to build (linux-x64, darwin-arm64, ..., or current for the one of this computer); without arguments every platform is built. See docs/wiki/Inside-the-Solver.md for why z3 is a pinned binary over stdin.
 import {
   ARGUMENTS_START,
   BINARIES_PATH,
+  DOWNLOAD_RETRIES,
+  DOWNLOAD_RETRY_WAIT,
   EMPTY_LENGTH,
   EXECUTABLE_MODE,
   FILE_MODE,
   PACKAGES_PATH,
 } from "./settings.mjs";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { constants } from "node:http2";
 import { createHash } from "node:crypto";
 import { extractMember } from "./zip.mjs";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 /**
  * A file of a platform package: its name in the wheel, its path in the package and its SHA-256 digest.
@@ -63,6 +67,11 @@ const pinnedSolvers = async () => {
   return parsed;
 };
 
+const NO_RETRY = 0;
+const ONE_TRY = 1;
+// The argument that stands for the platform of this computer.
+const CURRENT = "current";
+
 /**
  * The npm name of the platform this process runs on, for example linux-x64.
  * @returns {string} The name.
@@ -97,19 +106,49 @@ const isBuilt = async (directory, platform) => {
 };
 
 /**
+ * Downloads a file.
+ * @param {string} address - Its address.
+ * @returns {Promise<Buffer>} The content.
+ * @throws {Error} When the download fails.
+ */
+const downloadOnce = async (address) => {
+  const response = await fetch(address);
+  if (response.status !== constants.HTTP_STATUS_OK) {
+    throw new Error(
+      `build-solver-packages: download of ${address} failed with HTTP ${response.status}`,
+    );
+  }
+  return Buffer.from(await response.arrayBuffer());
+};
+
+/**
+ * Downloads a file, and tries again after a failure.
+ * @param {string} address - Its address.
+ * @param {number} [retries] - How many times it tries again.
+ * @returns {Promise<Buffer>} The content.
+ * @throws {Error} When the last try fails too.
+ */
+const download = async (address, retries = DOWNLOAD_RETRIES) => {
+  try {
+    return await downloadOnce(address);
+  } catch (error) {
+    if (retries === NO_RETRY) {
+      throw error;
+    }
+  }
+  await setTimeout(DOWNLOAD_RETRY_WAIT);
+  return download(address, retries - ONE_TRY);
+};
+
+/**
  * Downloads a pinned wheel and returns it after its digest is checked.
  * @param {PinnedPlatform} platform - The pins of the package.
  * @returns {Promise<Buffer>} The wheel.
  * @throws {Error} When the download fails or the digest differs.
  */
 const downloadWheel = async (platform) => {
-  const response = await fetch(platform.wheel);
-  if (!response.ok) {
-    throw new Error(
-      `build-solver-packages: download of ${platform.wheel} failed with HTTP ${response.status}`,
-    );
-  }
-  return verified(Buffer.from(await response.arrayBuffer()), platform.wheelSha256, platform.wheel);
+  const bytes = await download(platform.wheel);
+  return verified(bytes, platform.wheelSha256, platform.wheel);
 };
 
 /**
@@ -195,11 +234,22 @@ const plannedBuilds = (pinned, platforms) => {
 const buildSolverPackages = async (platforms) =>
   buildInOrder(plannedBuilds(await pinnedSolvers(), platforms));
 
-if (import.meta.main) {
-  const built = await buildSolverPackages(process.argv.slice(ARGUMENTS_START));
+/**
+ * Builds what the arguments name, and says what it built.
+ * @returns {Promise<void>} When it is built.
+ */
+const build = async () => {
+  const platforms = process.argv.slice(ARGUMENTS_START);
+  const built = await buildSolverPackages(
+    platforms.map((platform) => (platform === CURRENT ? currentPlatform() : platform)),
+  );
   for (const directory of built) {
     console.log(`built and verified ${directory}`);
   }
+};
+
+if (import.meta.main) {
+  await build();
 }
 
 export { buildSolverPackages, currentPlatform, packageDirectory, pinnedSolvers };

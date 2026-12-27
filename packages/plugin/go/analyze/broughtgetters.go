@@ -45,18 +45,18 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 
 		index.bringsUnknown = index.bringsUnknown || current.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags
 
-		if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
+		if index.searched[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
 			continue
 		}
 
-		index.readsBrought[current] = true
+		index.searched[current] = true
 
 		parts := analyzer.broughtValues(current)
 		index.broughtParts += len(parts)
 
 		analyzer.countParts(current)
 
-		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
+		index.bringsAll = len(index.searched) > settings.MaximumBroughtTypes ||
 			index.broughtParts > settings.MaximumBroughtParts
 
 		open = append(open, parts...)
@@ -122,6 +122,8 @@ func (analyzer *Analyzer) broughtValues(current *shimchecker.Type) []*shimchecke
 		return parts
 	}
 
+	parts = append(parts, analyzer.broughtUnderKeys(current)...)
+
 	for _, property := range analyzer.broughtProperties(current) {
 		part := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property)
 		if !analyzer.isCallableType(part) {
@@ -129,6 +131,24 @@ func (analyzer *Analyzer) broughtValues(current *shimchecker.Type) []*shimchecke
 		}
 
 		parts = append(parts, part)
+	}
+
+	return parts
+}
+
+// broughtUnderKeys records the members that the index signatures of a type show,
+// which can have every name, and returns their types.
+func (analyzer *Analyzer) broughtUnderKeys(current *shimchecker.Type) []*shimchecker.Type {
+	index := analyzer.effects.members
+	signatures := shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)
+	parts := make([]*shimchecker.Type, settings.EmptyLength, len(signatures))
+
+	for _, indexed := range signatures {
+		if !analyzer.isCallableType(indexed.ValueType()) {
+			index.brought[anyName] = append(index.brought[anyName], current)
+		}
+
+		parts = append(parts, indexed.ValueType())
 	}
 
 	return parts
@@ -162,7 +182,9 @@ func (analyzer *Analyzer) isBrought(value *shimast.Node, name string) bool {
 		return analyzer.isReferenceType(receiver) && !analyzer.isArrayLike(receiver)
 	}
 
-	return analyzer.isReferenceType(receiver) && slices.ContainsFunc(index.brought[name],
+	// A member that an index signature shows can have every name.
+	return analyzer.isReferenceType(receiver) && slices.ContainsFunc(
+		slices.Concat(index.brought[name], index.brought[anyName]),
 		func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) })
 }
 

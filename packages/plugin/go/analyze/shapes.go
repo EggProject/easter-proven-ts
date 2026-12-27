@@ -60,6 +60,15 @@ type shape struct {
 	// scope what the type parameters in it stand for.
 	signature *shimast.Node
 	scope     *typeScope
+	// reference is a generic type with its type arguments whose structure is not read:
+	// Promise<Item>, Box<Item>.
+	reference *shimast.Node
+	// written is the annotation of a type whose structure is not read, or of an object type
+	// without a name.
+	written *shimast.Node
+	// dependent is set when a type parameter in written stands for a type argument, which
+	// the annotation does not show.
+	dependent bool
 	// name is the type as messages show it: Item, readonly Item[], Item | undefined.
 	name string
 	// literal is the JavaScript text of a literal type ("open", 1, true, null,
@@ -95,6 +104,8 @@ type shape struct {
 	fixed bool
 	// partlyIndexed is set when indexed is only for the names of signatures.
 	partlyIndexed bool
+	// writableKeys is set when an index signature lets code write under a key.
+	writableKeys bool
 }
 
 // field is one field of an object shape.
@@ -143,11 +154,10 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
-		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
-		fields: nil, signature: nil, scope: nil, readonly: false, unresolved: false, open: false,
-		contractFree: false,
-		enumerated:   false, void: false,
-		indexed: nil, signatures: nil, partlyIndexed: false, outside: false, fixed: false,
+		kind: kind, name: name, members: members, contract: nil, declaration: nil, reference: nil, written: nil,
+		dependent: false, literal: "", fields: nil, signature: nil, scope: nil, readonly: false, unresolved: false,
+		open: false, contractFree: false, enumerated: false, void: false, indexed: nil, signatures: nil,
+		partlyIndexed: false, writableKeys: false, outside: false, fixed: false,
 	}
 }
 
@@ -170,6 +180,10 @@ func (analyzer *Analyzer) shapeOf(typeNode *shimast.Node) *shape {
 		resolved.fixed = analyzer.readonlyThroughout(analyzer.checker.GetTypeAtLocation(typeNode))
 	}
 
+	if resolved.written == nil && needsAnnotation(resolved) {
+		resolved.written, resolved.dependent = typeNode, analyzer.isScoped(typeNode)
+	}
+
 	resolvedAnnotations[typeNode] = resolved
 
 	return resolved
@@ -184,9 +198,21 @@ func (analyzer *Analyzer) whole(resolve func() *shape) *shape {
 
 	if analyzer.depth == settings.EmptyLength {
 		analyzer.giveUpWaiting()
+		analyzer.mergeObjects()
 	}
 
 	return resolved
+}
+
+// needsAnnotation reports whether only the annotation of a type tells what its shape leaves
+// out.
+func needsAnnotation(resolved *shape) bool {
+	return hidesParts(resolved) || resolved.kind == shapeObject && resolved.declaration == nil
+}
+
+// hidesParts reports whether a type shows nothing of the objects that its values are.
+func hidesParts(declared *shape) bool {
+	return declared.kind == shapeAnything || declared.kind == shapeUnsupported || declared.kind == shapeNonPrimitive
 }
 
 // resolveShape resolves a type annotation that is not resolved yet.
@@ -286,12 +312,17 @@ func literalShape(text string) *shape {
 // notStructural is the shape of a type the plugin does not check
 // structurally: nothing to check, or CP200 when a library contract is in it.
 func (analyzer *Analyzer) notStructural(typeNode *shimast.Node) *shape {
+	resolved := unresolvedShape()
 	if analyzer.containsContract(typeNode) {
-		return newShape(shapeUnsupported, nodeText(sourceFileOf(typeNode), typeNode))
+		resolved = newShape(shapeUnsupported, nodeText(sourceFileOf(typeNode), typeNode))
+	} else {
+		resolved.contractFree = !analyzer.isOpen(typeNode) && analyzer.thisIn(typeNode) == nil
 	}
 
-	resolved := unresolvedShape()
-	resolved.contractFree = !analyzer.isOpen(typeNode) && analyzer.thisIn(typeNode) == nil
+	if typeNode.Kind == shimast.KindTypeReference && len(typeNode.TypeArguments()) > settings.EmptyLength &&
+		!analyzer.isScoped(typeNode) {
+		resolved.reference = typeNode
+	}
 
 	return resolved
 }
@@ -446,7 +477,8 @@ func indexesOf(members []*shape) *shape {
 }
 
 // withIndex gives a shape the type of the values under its keys, in a copy: the
-// shape can belong to a declaration.
+// shape can belong to a declaration. The copy is filled again when that shape is
+// not complete: interface Tree { child?: Tree & Record<string, unknown> }.
 func (analyzer *Analyzer) withIndex(current, indexed *shape) *shape {
 	if indexed == nil {
 		return current
@@ -456,7 +488,7 @@ func (analyzer *Analyzer) withIndex(current, indexed *shape) *shape {
 
 	analyzer.fillAfter(copied, []*shape{current}, func() {
 		*copied = *current
-		copied.indexed = indexed
+		copied.indexed, copied.writableKeys = indexed, true
 	})
 
 	return copied
@@ -705,7 +737,7 @@ func (analyzer *Analyzer) withRecordIndex(typeNode *shimast.Node, symbol *shimas
 		*resolved = *used
 
 		if used.kind != shapeObject {
-			resolved.indexed = indexed
+			resolved.indexed, resolved.writableKeys = indexed, true
 		}
 	})
 
@@ -846,28 +878,36 @@ func unsupportedField(name string) *field {
 // among the members of an object type state.
 func (analyzer *Analyzer) addIndexes(resolved *shape, members []*shimast.Node) {
 	for _, member := range members {
-		if member.Kind != shimast.KindIndexSignature {
-			continue
-		}
-
-		key := member.Parameters()[settings.FirstElement].Type()
-		if key.Kind == shimast.KindStringKeyword {
-			resolved.indexed, resolved.partlyIndexed = analyzer.shapeOf(member.Type()), false
-		} else {
-			resolved.signatures = append(resolved.signatures,
-				&signatureShape{key: key, shape: analyzer.shapeOf(member.Type())})
+		if member.Kind == shimast.KindIndexSignature {
+			analyzer.addIndex(resolved, member)
 		}
 	}
 
 	if resolved.indexed == nil || resolved.partlyIndexed {
-		resolved.indexed = resolved.underSignatures()
+		resolved.indexed = analyzer.oneOf(resolved.underSignatures())
 		resolved.partlyIndexed = resolved.indexed != nil
 	}
 }
 
-// underSignatures is the type of a value under a key that is not known, when no
+func (analyzer *Analyzer) addIndex(resolved *shape, signature *shimast.Node) {
+	resolved.writableKeys = resolved.writableKeys || !isReadonlyMember(signature)
+
+	key := signature.Parameters()[settings.FirstElement].Type()
+	if key.Kind == shimast.KindStringKeyword {
+		resolved.indexed, resolved.partlyIndexed = analyzer.shapeOf(signature.Type()), false
+	} else {
+		resolved.signatures = append(resolved.signatures,
+			&signatureShape{key: key, shape: analyzer.shapeOf(signature.Type())})
+	}
+}
+
+func isReadonlyMember(member *shimast.Node) bool {
+	return member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags
+}
+
+// underSignatures are the types of a value under a key that is not known, when no
 // signature is for every name: that of one of the others.
-func (current *shape) underSignatures() *shape {
+func (current *shape) underSignatures() []*shape {
 	values := make([]*shape, settings.EmptyLength, len(current.signatures))
 
 	for _, signature := range current.signatures {
@@ -876,12 +916,13 @@ func (current *shape) underSignatures() *shape {
 		}
 	}
 
-	return eitherShape(values)
+	return values
 }
 
 // inheritIndexes gives an object the index signatures of a type that it
 // extends. A signature of its own replaces them.
 func (current *shape) inheritIndexes(base *shape) {
+	current.writableKeys = current.writableKeys || base.writableKeys
 	current.signatures = append(current.signatures, base.signatures...)
 
 	if current.indexed == nil && !base.partlyIndexed {
@@ -1024,7 +1065,7 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 		name:     name,
 		shape:    memberShape,
 		optional: member.QuestionToken() != nil,
-		readonly: member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags,
+		readonly: isReadonlyMember(member),
 		private:  isPrivate(member),
 		numeric:  isNumericName(member.Name()),
 		method:   member.Kind == shimast.KindMethodSignature || member.Kind == shimast.KindMethodDeclaration,

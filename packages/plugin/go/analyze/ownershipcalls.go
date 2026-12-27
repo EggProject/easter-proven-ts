@@ -47,9 +47,7 @@ func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) 
 	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction, shapePattern, shapeNever:
 		return true
 	case shapeObject:
-		return !slices.ContainsFunc(declared.fields, func(current *field) bool {
-			return analyzer.isWritableField(current) || !current.method && !readonlyMember(current.shape)
-		})
+		return analyzer.hasReadonlyParts(declared, readonlyMember)
 	case shapeArray, shapeTuple:
 		return declared.readonly && !slices.ContainsFunc(declared.members, func(member *shape) bool {
 			return !readonlyMember(member)
@@ -59,6 +57,18 @@ func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) 
 	default:
 		return declared.fixed
 	}
+}
+
+// hasReadonlyParts is deeplyReadonly for an object: for its fields and for the values
+// under its keys.
+func (analyzer *Analyzer) hasReadonlyParts(declared *shape, isReadonly func(part *shape) bool) bool {
+	if declared.writableKeys || declared.indexed != nil && !isReadonly(declared.indexed) {
+		return false
+	}
+
+	return !slices.ContainsFunc(declared.fields, func(current *field) bool {
+		return analyzer.isWritableField(current) || !current.method && !isReadonly(current.shape)
+	})
 }
 
 // isWritableField reports whether something can write a field: a method only
@@ -75,6 +85,7 @@ func (analyzer *Analyzer) isWritableField(current *field) bool {
 // what the callee does with them.
 func (walker *ownershipWalker) call(node *shimast.Node) {
 	callee := walker.operands(node)
+	walker.checkedByPredicate(node)
 
 	switch declaration := walker.analyzer.projectCallee(node); {
 	case declaration != nil:
@@ -93,6 +104,28 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 		walker.defaultConstructor(node)
 	default:
 		walker.outsideCall(node)
+	}
+}
+
+// checkedByPredicate applies that a type predicate gives the arguments of a
+// call another type.
+func (walker *ownershipWalker) checkedByPredicate(node *shimast.Node) {
+	signature := walker.analyzer.checker.GetResolvedSignature(node)
+	if signature == nil || signature.Declaration() == nil {
+		return
+	}
+
+	predicate := predicateOf(signature.Declaration())
+	if predicate == nil {
+		return
+	}
+
+	given := walker.analyzer.assertedValue(predicate)
+
+	for _, argument := range argumentsOf(node) {
+		if argument != nil {
+			walker.retypes(walker.holdersOf(argument), given)
+		}
 	}
 }
 
@@ -201,7 +234,7 @@ func (walker *ownershipWalker) lentOutside(argument *shimast.Node, name string) 
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: name, holders: nil,
 		effect:   anyEffect(),
-		callback: false, callbackChanges: false, readonly: false, promised: false, into: "",
+		callback: false, callbackChanges: false, readonly: false, place: nil, into: "",
 	}
 
 	if argument.Kind != shimast.KindSpreadElement &&
@@ -274,11 +307,16 @@ func (walker *ownershipWalker) callback(node, argument *shimast.Node, elements [
 		walker.furtherArguments(node, argument, function, elements)
 	}
 
+	var declared *shape
+	if callee := skipOuter(calleeOf(node)); function == nil && isMemberAccess(callee) {
+		// It borrows the elements as in a call of its own (strangers).
+		declared, effect.guessed = walker.analyzer.writtenType(callee.Expression()), true
+	}
+
 	walker.applyEffect(node, &lentArgument{
-		node: argument, declared: nil, parameter: "the elements", holders: elements,
-		effect: effect, callback: false, callbackChanges: false, readonly: false,
-		promised: false,
-		into:     "",
+		node: argument, declared: declared, parameter: "the elements", holders: elements,
+		effect: effect, callback: false, callbackChanges: false, readonly: false, place: nil,
+		into: "",
 	})
 }
 
@@ -304,7 +342,7 @@ func (walker *ownershipWalker) furtherArguments(node, callback, function *shimas
 		})
 		walker.applyEffect(node, &lentArgument{
 			node: argument, declared: nil, parameter: "", holders: holders, effect: effect,
-			callback: false, callbackChanges: false, readonly: false, promised: false,
+			callback: false, callbackChanges: false, readonly: false, place: nil,
 			into: "the function " + nodeText(walker.file, calleeOf(node)) + " runs",
 		})
 	}
@@ -322,7 +360,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 
 		if walker.analyzer.getsNoObject(argument) {
 			effect := noEffect()
-			effect.changed, effect.written = true, true
+			effect.changed, effect.written, effect.places = true, true, anywhere
 
 			return effect
 		}
@@ -335,7 +373,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 
 	effect := effects.onAnyArgument()
 	if effect.kept == nil && effect.awaited != nil {
-		effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited, unproven: false}
+		effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited, unproven: false, elsewhere: false}
 	}
 
 	return effect
@@ -427,6 +465,11 @@ func (walker *ownershipWalker) storedArguments(node, callee *shimast.Node, metho
 	arguments := node.Arguments()
 	if method == fillMethod {
 		arguments = arguments[:min(len(arguments), singleArgument)]
+	}
+
+	if spread := slices.IndexFunc(arguments, isSpread); spread >= settings.FirstElement {
+		// The elements of a spread argument have positions that are not known.
+		first = min(first, spread)
 	}
 
 	for _, argument := range arguments[min(first, len(arguments)):] {
@@ -715,8 +758,8 @@ func sameArrayMethods() []string {
 // elements.
 func elementMethods() []string {
 	return []string{
-		filterMethod, sliceMethod, "concat", toSortedMethod, "toReversed", "toSpliced", "with",
-		findMethod, findLastMethod, "at", "flat", popMethod, shiftMethod, spliceMethod, valuesMethod,
+		filterMethod, sliceMethod, concatMethod, toSortedMethod, toReversedMethod, "toSpliced", "with", findMethod,
+		findLastMethod, "at", "flat", popMethod, shiftMethod, spliceMethod, valuesMethod,
 	}
 }
 
@@ -816,6 +859,10 @@ func (walker *ownershipWalker) leftByCall(lent *lentArgument) []*holder {
 // The promise of an async function holds what the function throws, too.
 func (walker *ownershipWalker) givenBack(lent *lentArgument, asynchronous bool) []*holder {
 	switch {
+	case walker.summary == nil && lent.isHeldByResult():
+		walker.encloses(lent.holders)
+
+		return walker.notGivenAway(lent)
 	case lent.isGiven():
 		return nil
 	case walker.isLostByCall(lent):
@@ -834,7 +881,7 @@ func (walker *ownershipWalker) givenBack(lent *lentArgument, asynchronous bool) 
 // isGiven reports whether the body of the callee stores an argument at a
 // place that is known.
 func (lent *lentArgument) isGiven() bool {
-	return lent.effect.kept != nil && lent.effect.kept.node != nil
+	return lent.effect.kept != nil && !lent.effect.kept.isGuessed()
 }
 
 // notGivenAway are the holders that keep the value of an argument the callee
@@ -932,9 +979,10 @@ func (walker *ownershipWalker) rejects(node, declaration *shimast.Node, effects 
 		return
 	}
 
-	for _, lent := range walker.lentTo(node, declaration, effects) {
-		if lent.effect.thrown {
-			for _, current := range lent.holders {
+	lent := walker.lentTo(node, declaration, effects)
+	for index := range lent {
+		if lent[index].effect.thrown {
+			for _, current := range lent[index].holders {
 				walker.rejected[current.ofBinding()] = true
 			}
 		}
@@ -966,11 +1014,20 @@ func (analyzer *Analyzer) isReferenceType(current *shimchecker.Type) bool {
 		return true
 	}
 
-	if current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags {
+	switch {
+	case current.Flags()&shimchecker.TypeFlagsIntersection != noFlags:
+		// string & { brand: "Id" } is a text: TypeScript gives it to every place for one.
+		return all(current.Types(), analyzer.isReferenceType)
+	case current.Flags()&shimchecker.TypeFlagsUnion != noFlags:
 		return slices.ContainsFunc(current.Types(), analyzer.isReferenceType)
-	}
+	case current.Flags()&shimchecker.TypeFlagsInstantiableNonPrimitive != noFlags:
+		// A type parameter that extends string stands for a text.
+		constraint := analyzer.checker.GetBaseConstraintOfType(current)
 
-	return current.Flags()&referenceFlags != noFlags
+		return hidesObject(constraint) || analyzer.isReferenceType(constraint)
+	default:
+		return current.Flags()&referenceFlags != noFlags
+	}
 }
 
 // isObjectLike reports whether the value of an expression can be an object
@@ -996,24 +1053,36 @@ func (analyzer *Analyzer) typeHoldsReferences(current *shimchecker.Type) bool {
 	return analyzer.hasPartOf(current, analyzer.isReferenceType)
 }
 
-// hasPartOf reports whether an element of an array type or a field of an
-// object type can be a value of the types that are asked for.
+// hasPartOf reports whether an element of an array type, or a field or a value under a
+// key of an object type, can be a value of the types that are asked for.
 func (analyzer *Analyzer) hasPartOf(current *shimchecker.Type, asked func(part *shimchecker.Type) bool) bool {
 	switch {
 	case current == nil:
 		return true
+	case !analyzer.isReferenceType(current):
+		return false
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool {
 			return analyzer.hasPartOf(member, asked)
 		})
 	case current.Flags()&shimchecker.TypeFlagsObject == noFlags:
-		return current.Flags()&referenceFlags != noFlags
+		return true
 	case analyzer.isArrayLike(current):
 		return slices.ContainsFunc(shimchecker.Checker_getTypeArguments(analyzer.checker, current), asked)
 	default:
-		return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current),
-			func(property *shimast.Symbol) bool {
-				return asked(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
-			})
+		return analyzer.hasMemberOf(current, asked)
 	}
+}
+
+func (analyzer *Analyzer) hasMemberOf(current *shimchecker.Type, asked func(part *shimchecker.Type) bool) bool {
+	for _, indexed := range shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current) {
+		if asked(indexed.ValueType()) {
+			return true
+		}
+	}
+
+	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current),
+		func(property *shimast.Symbol) bool {
+			return asked(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
+		})
 }

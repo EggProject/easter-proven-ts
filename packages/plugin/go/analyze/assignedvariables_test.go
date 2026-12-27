@@ -51,12 +51,17 @@ func TestVariablesWhoseValuesAreNotFollowed(test *testing.T) {
 
 	programs := map[string]reportedProgram{}
 
-	for name, body := range map[string]string{
-		"a pattern that assigns": "let box = first; [box] = [second]; box.set(-1);",
-		"a loop that assigns":    "let box = first; for (box of [second]) { box.set(-1); }",
+	for name, body := range map[string]reportedProgram{
+		"a pattern that assigns": {
+			// The pattern also stores second in a place of another type.
+			want: append(isUndecided(), unprovenCode), source: "let box = first; [box] = [second]; box.set(-1);",
+		},
+		"a loop that assigns": {
+			want: isUnfollowed(), source: "let box = first; for (box of [second]) { box.set(-1); }",
+		},
 	} {
-		programs[name] = reportedProgram{want: isUnfollowed(), source: boxedValue + `
-export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body + endOfFunction}
+		programs[name] = reportedProgram{want: body.want, source: boxedValue + `
+export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body.source + endOfFunction}
 	}
 
 	programs["an object that is not followed"] = reportedProgram{want: isUnfollowed(), source: boxedValue + `
@@ -104,7 +109,7 @@ func TestWritesToObjectsWithAHiddenCondition(test *testing.T) {
 
 	for name, declared := range map[string]reportedProgram{
 		"an argument of a mapped type": {
-			want: isUndecided(), source: "type Held = Partial<Record<string, PositiveNumber>>;",
+			want: append(isUndecided(), unprovenCode), source: "type Held = Partial<Record<string, PositiveNumber>>;",
 		},
 		"an index signature of conditions": {
 			want: undecidedType, source: "interface Held { [name: string]: PositiveNumber }",

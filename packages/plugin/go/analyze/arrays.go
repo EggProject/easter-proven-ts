@@ -427,7 +427,12 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 
 	label := nodeText(prover.file, node)
 	if !known {
-		return arrayOf(prover.unknownArray(label))
+		unknown := arrayOf(prover.unknownArray(label))
+		if prover.analyzer.holdsReferences(node) {
+			unknown.source = node
+		}
+
+		return unknown
 	}
 
 	if len(parts) == len(elements) && !hasSpread(parts) {

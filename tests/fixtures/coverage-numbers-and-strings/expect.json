@@ -1056,16 +1056,16 @@
         "contains": ["Contract not proven for return value of isKnown"]
       },
       {
-        "code": "CP100",
-        "file": "src/lone-surrogate.ts",
-        "line": 12,
-        "contains": ["return value of confused can break PositiveOrZeroNumber", "=> returns -1"]
-      },
-      {
         "code": "CP200",
         "file": "src/invalid-utf-8.ts",
         "line": 6,
         "contains": ["Contract not proven for source text", "the byte 0xed is not valid UTF-8"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lone-surrogate.ts",
+        "line": 12,
+        "contains": ["return value of confused can break PositiveOrZeroNumber", "=> returns -1"]
       },
       {
         "code": "CP100",
@@ -1722,6 +1722,18 @@
         "file": "src/field-name-in-two-spellings.ts",
         "line": 64,
         "contains": ["Contract not proven for parameter twice in readParentheses"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 34,
+        "contains": ["Contract not proven for value assigned to twice[\"\\uD83D\\"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 37,
+        "contains": ["Contract not proven for parameter twice of writeElement when it returns"]
       }
     ]
   },

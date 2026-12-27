@@ -29,7 +29,7 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	default:
 	}
 
-	prover.nextEpoch()
+	prover.nextOwnEpoch()
 }
 
 // assignProperty stores a value in object.name.
@@ -52,12 +52,11 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	written := []*shape{prover.declaredShapeOf(name)}
-	if written[settings.FirstElement].kind == shapeAnything {
-		// The name can be a key of an index signature.
-		written = append(written,
-			valuesUnder(prover.analyzer.writtenType(assigned.Expression()), []string{name.Text()})...)
-	}
+	prover.exposeWrittenHolders(assigned.Expression(), object)
+
+	// The name can be a key of an index signature, too.
+	written := append([]*shape{prover.declaredShapeOf(name)},
+		valuesUnder(prover.analyzer.writtenType(assigned.Expression()), []string{name.Text()})...)
 
 	for _, declared := range written {
 		prover.heldByWeaker(declared, stored, identityOf(object))
@@ -93,12 +92,16 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 
 	switch {
 	case object.array != nil:
+		if prover.analyzer.canNameLength(access.ArgumentExpression) {
+			prover.assignLength(object.array, where)
+		}
+
 		if element := prover.writtenElement(access.Expression, object.array); element != nil {
 			prover.heldByWeaker(element, stored, object.array.identity)
 			prover.obligateShape(element, stored, where)
 		}
 	default:
-		prover.exposeUntyped(access.Expression, object)
+		prover.exposeWrittenHolders(access.Expression, object)
 		prover.assignKeyed(access, object, stored, where)
 	}
 }
@@ -246,7 +249,21 @@ func (prover *prover) assignPropertyPart(property *shimast.Node, stored value) {
 		prover.implicitName(property.Name())
 		prover.assignPart(property.Initializer(), stored)
 	default:
-		prover.assignPart(property.Expression(), stored)
+		prover.exposeCopied(property.Expression(), stored)
+		prover.assign(skipOuter(property.Expression()), prover.destructured(property.Expression(), stored))
+	}
+}
+
+// exposeCopied exposes a value that a rest element of an object pattern copies
+// when a field of it is an object: the copy holds the same one.
+func (prover *prover) exposeCopied(target *shimast.Node, stored value) {
+	own := ownShapeOf(stored)
+	if own == nil || slices.ContainsFunc(own.fields, func(field *field) bool {
+		inner, _ := optionalInner(field.shape)
+
+		return inner.kind != shapeScalar
+	}) {
+		prover.exposePart(target, stored)
 	}
 }
 
@@ -263,9 +280,36 @@ func (prover *prover) assignPart(target *shimast.Node, stored value) {
 		prover.standsIn(target.AsBinaryExpression().Right)
 		prover.assignPart(target.AsBinaryExpression().Left, stored)
 	default:
+		prover.exposePart(target, stored)
 		prover.assign(target, prover.destructured(target, stored))
 	}
 }
+
+// exposePart exposes a value of which a target of a pattern gets a part that is
+// not followed: the type of the target can allow a write that breaks a condition
+// of it.
+func (prover *prover) exposePart(target *shimast.Node, stored value) {
+	if !prover.analyzer.isReference(target) {
+		return
+	}
+
+	own := ownShapeOf(stored)
+	if own == nil {
+		for _, part := range partsOfValue(stored) {
+			prover.exposePart(target, part)
+		}
+
+		return
+	}
+
+	declared := prover.analyzer.writtenType(target)
+	if declared == nil || prover.analyzer.breaksInside(declared, own) {
+		prover.exposeValue(stored)
+	}
+}
+
+// defaultLeftOut is why a name that a default value assigns is not known after it.
+const defaultLeftOut = "assigned in a default value, which can be left out"
 
 // standsIn evaluates the default value of a target, which runs or not.
 func (prover *prover) standsIn(standard *shimast.Node) {
@@ -274,7 +318,7 @@ func (prover *prover) standsIn(standard *shimast.Node) {
 	}
 
 	prover.value(standard)
-	prover.havoc(standard, "assigned in a default value, which can be left out")
+	prover.havoc(standard, defaultLeftOut)
 }
 
 // takenValue is the value a part of an assignment pattern takes from the value
@@ -376,11 +420,17 @@ const (
 	popMethod     = "pop"
 	valuesMethod  = "values"
 	entriesMethod = "entries"
+	sliceMethod   = "slice"
+	reverseMethod = "reverse"
 	keysMethod    = "keys"
 	getMethod     = "get"
-	shiftMethod   = "shift"
-	fillMethod    = "fill"
-	spliceMethod  = "splice"
+	// toReversedMethod gives a new array.
+	toReversedMethod = "toReversed"
+	concatMethod     = "concat"
+	fromMethod       = "from"
+	shiftMethod      = "shift"
+	fillMethod       = "fill"
+	spliceMethod     = "splice"
 )
 
 // arrayChangeArguments are the methods that add elements to an array, and
@@ -397,25 +447,17 @@ func arrayChangeArguments() map[string]int {
 }
 
 // changedElement is the element type the elements a method call adds to its
-// receiver must keep, or nil when the receiver is no array or the type has no
-// conditions. The declared type shows it for one of two arrays that a condition
-// chooses.
+// receiver must keep, or nil when the receiver is no array. The declared type
+// shows it for one of two arrays that a condition chooses.
 func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
-	var element *shape
-
 	switch {
 	case receiver.array != nil:
-		element = prover.writtenElement(callee.Expression(), receiver.array)
+		return prover.writtenElement(callee.Expression(), receiver.array)
 	case prover.analyzer.isArrayLikeNode(callee.Expression()):
-		element = prover.analyzer.elementType(prover.analyzer.writtenType(callee.Expression()))
+		return prover.analyzer.elementType(prover.analyzer.writtenType(callee.Expression()))
 	default:
-	}
-
-	if element == nil || !prover.analyzer.hasConditions(element) {
 		return nil
 	}
-
-	return element
 }
 
 // obligateArrayChange records that every element push, unshift, splice or
@@ -433,27 +475,21 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 	}
 
 	element := prover.changedElement(callee, receiver)
-	if element == nil {
+	if element == nil || !prover.analyzer.hasConditions(element) {
 		return
 	}
 
-	calleeName := nodeText(prover.file, callee)
-
 	for index := added.first; index < added.end; index++ {
-		argumentNode := node.Arguments()[index]
 		position := "items[" + strconv.Itoa(index-added.first) + "]"
-		where := place{
-			node:      argumentNode,
-			target:    target(argumentPrefix+position, ofCallee+calleeName, passesPrefix+position, equalsText),
+		prover.obligateAdded(element, receiver, arguments[index], place{
+			node: node.Arguments()[index],
+			target: target(
+				argumentPrefix+position, ofCallee+nodeText(prover.file, callee), passesPrefix+position, equalsText),
 			path:      "",
 			condition: nil,
 			optional:  false,
 			written:   receiver.array == nil,
-		}
-
-		if receiver.array != nil || !prover.keepsWritten(element, argumentNode, arguments[index]) {
-			prover.obligateAdded(element, receiver, arguments[index], where)
-		}
+		})
 	}
 }
 
@@ -478,10 +514,44 @@ func (prover *prover) keepsLength(node, callee *shimast.Node) {
 	}, "the number of elements of "+text)
 }
 
+// exposeAddedArguments exposes, after a call of push, unshift, splice or fill, what it
+// added to an array whose element type has no conditions: the array gives it out
+// under a type that allows every write.
+func (prover *prover) exposeAddedArguments(node, callee *shimast.Node, receiver value, arguments []value) {
+	if !isMemberAccess(callee) {
+		return
+	}
+
+	element := prover.changedElement(callee, receiver)
+	if element == nil || prover.analyzer.hasConditions(element) {
+		return
+	}
+
+	added := prover.addedArguments(node, callee)
+	for index := added.first; index < added.end; index++ {
+		prover.exposeAdded(element, node.Arguments()[index], arguments[index])
+	}
+}
+
+// exposeAdded exposes an argument, or every element of a spread one, that a method
+// adds to an array of elements of the type.
+func (prover *prover) exposeAdded(element *shape, node *shimast.Node, argument value) {
+	if isSpread(node) {
+		prover.exposeElementsTo(element, prover.spreadOr(node, argument))
+	} else {
+		prover.exposeTo(element, argument)
+	}
+}
+
 // obligateAdded records that an argument, or every element of a spread one,
 // satisfies the element type of the array it is added to.
 func (prover *prover) obligateAdded(element *shape, receiver, argument value, where place) {
+	if receiver.array == nil && prover.keepsWritten(element, where.node, argument) {
+		return
+	}
+
 	if where.node.Kind == shimast.KindSpreadElement {
+		prover.exposeAdded(element, where.node, argument)
 		prover.obligateUnknown(element, where, "the elements of "+nodeText(prover.file, where.node))
 
 		return

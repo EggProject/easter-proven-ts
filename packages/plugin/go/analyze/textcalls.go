@@ -146,6 +146,51 @@ func (prover *prover) excludes(condition smt.Term) bool {
 	return slices.ContainsFunc(prover.path, func(known smt.Term) bool { return known.Text == negated.Text })
 }
 
+// callsTextMethod reports whether a call runs a method of a text or a number of
+// the standard library that changes no object. A function put in the place of the
+// method can change one, and so can the conversion of a value to a text or a
+// number, also of one whose type an assertion gives, and a callback.
+func (analyzer *Analyzer) callsTextMethod(node, callee *shimast.Node) bool {
+	if !isMemberAccess(callee) || !analyzer.callsStandardLibrary(node) ||
+		!analyzer.arePlainArguments(node.Arguments()) {
+		return false
+	}
+
+	name, known := analyzer.accessedName(callee)
+	if !known || !analyzer.isOfText(callee) {
+		return false
+	}
+
+	disturbed := analyzer.disturbedByMethod(callee, name)
+
+	return disturbed.changesNothing() && !analyzer.conversionRuns(callee.Expression()) &&
+		!analyzer.expressionRuns(callee, name, node.Arguments()) &&
+		all(node.Arguments(), func(argument *shimast.Node) bool {
+			return analyzer.regularExpression(argument) != nil || !analyzer.conversionRuns(argument)
+		})
+}
+
+// isOfText reports whether a member is one of a text or a number.
+func (analyzer *Analyzer) isOfText(callee *shimast.Node) bool {
+	_, isScalar := analyzer.sortOfType(callee.Expression())
+
+	return isScalar
+}
+
+// expressionRuns reports whether a method of a text can run a function of the project
+// that changes something where it reaches a regular expression: exec, the flags and
+// the symbols. The method asks a text for its symbol too, and match makes a regular
+// expression from a text (ECMAScript, RegExpExec, GetMethod).
+func (analyzer *Analyzer) expressionRuns(callee *shimast.Node, name string, arguments []*shimast.Node) bool {
+	return analyzer.isOfText(callee) && slices.Contains(patternMethods(), name) &&
+		analyzer.libraryRuns(slices.Concat([]*shimast.Node{callee.Expression()}, arguments), matchMember, speciesMember)
+}
+
+// patternMethods are the methods of a text that take a regular expression.
+func patternMethods() []string {
+	return []string{"match", "matchAll", "replace", "replaceAll", "search", splitMethod}
+}
+
 // arePlainArguments reports whether every argument is a number, a text,
 // undefined or a regular expression literal, whose conversion runs no code of
 // the program.
@@ -392,6 +437,8 @@ func (prover *prover) taggedTemplate(node *shimast.Node) value {
 		return prover.calledTag(node, tag)
 	}
 
+	defer prover.ranReplaced(node, tag)
+
 	raw := func(part *shimast.Node) string { return rawText(nodeText(prover.file, part)) }
 
 	if tagged.Template.Kind == shimast.KindNoSubstitutionTemplateLiteral {
@@ -474,8 +521,7 @@ func (prover *prover) calledTag(node, tag *shimast.Node) value {
 	prover.obligateBorrowedDuring(node, calleeName, nil)
 
 	if resolved := prover.analysedCallee(node, calleeName); resolved.declaration != nil {
-		lent := lending{identities: nil, call: calleeName, values: nil, before: prover.epoch}
-		prover.obligateLent(lent, resolved.declaration, calleeName, nodes, arguments)
+		prover.obligateLent(prover.lendsNothing(tag, calleeName), resolved.declaration, calleeName, nodes, arguments)
 	} else {
 		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
 	}

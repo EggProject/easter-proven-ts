@@ -185,7 +185,8 @@ func (analyzer *Analyzer) isTakenBy(function *shimast.Node, taken takenMember) b
 // object can have more than its type shows.
 func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 	asked := joinedKey{
-		member: memberKey{name: anyName, kind: detachedMember}, resolved: nil, byName: true, ofArray: false,
+		member:   memberKey{name: anyName, kind: detachedMember},
+		resolved: nil, foreign: nil, byName: true, ofArray: false,
 	}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
@@ -193,7 +194,10 @@ func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 
 		for _, user := range analyzer.memberIndex().thisUsers {
 			if analyzer.isDetached(user) {
-				result.receiver = result.receiver.joined(analyzer.effectsOf(user).receiver)
+				receiver := analyzer.effectsOf(user).receiver
+				// There can be thousands of types, so detachedOwners reads them where they are asked for.
+				receiver.through = nil
+				result.receiver = result.receiver.joined(receiver)
 			}
 		}
 
@@ -205,8 +209,24 @@ func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 func (analyzer *Analyzer) unknownEffects() *functionEffects {
 	effects := anyEffects()
 	effects.receiver = effects.receiver.joined(analyzer.detachedReceiver())
+	effects.receiver.through = &receiverTypes{owners: map[*shimast.Node]bool{}, strange: true}
+	effects.further.guessed = true
 
 	return effects
+}
+
+// includeForeign adds what the members of objects do that no class of the
+// project made. One that is not found is a method of a declared type, so the
+// types of its parameters say what it writes.
+func (analyzer *Analyzer) includeForeign(result *functionEffects, foreign []memberFunction) {
+	for _, member := range foreign {
+		effects := analyzer.effectsBehind(member)
+		if member.declaration == nil {
+			effects.further.guessed = false
+		}
+
+		result.include(effects)
+	}
 }
 
 // effectsBehind are the effects of a function that a member can run.

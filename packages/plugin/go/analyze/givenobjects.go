@@ -12,7 +12,7 @@ import shimast "github.com/microsoft/typescript-go/shim/ast"
 // an object that the function makes of a class of the project, or, for a variable
 // that is declared with a literal, an object from outside the function.
 func (prover *prover) reportsGiven(source *shimast.Node, symbol *shimast.Symbol, own *shape) bool {
-	if len(objectsIn(own)) != singleMember {
+	if symbol == nil || len(objectsIn(own)) != singleMember {
 		return false
 	}
 
@@ -43,7 +43,8 @@ func (prover *prover) holdsLiteral(symbol *shimast.Symbol) bool {
 	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
 		declaration.Initializer() != nil &&
 		skipOuter(declaration.Initializer()).Kind == shimast.KindObjectLiteralExpression &&
-		(isConstant(symbol) || !prover.volatile[symbol.Name()] && !assignedNames(prover.scope)[symbol.Name()])
+		(isConstant(symbol) || !prover.volatile[symbol.Name()] &&
+			!prover.analyzer.assignedNames(prover.scope)[symbol.Name()])
 }
 
 func isParameter(symbol *shimast.Symbol) bool {

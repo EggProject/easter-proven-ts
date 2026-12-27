@@ -39,7 +39,11 @@ const receiverPosition = -1
 // holder is a binding a value can belong to. A local binding's value can
 // belong to several holders: const alias = item belongs to alias and to item.
 type holder struct {
-	symbol *shimast.Symbol
+	// retyped is the type of every value when an assertion or a check gives this one
+	// another type than the declared one, so that the declared type does not show where it
+	// fits; nil otherwise.
+	retyped *shape
+	symbol  *shimast.Symbol
 	// declared is the type through which the binding is written (bindingType), or
 	// nil when it is not known.
 	declared *shape
@@ -171,7 +175,7 @@ type ownershipState struct {
 	released map[*shimast.Symbol]releasedVariable
 	// started are the holders of what a call still uses that Promise.all runs
 	// together with the elements after it.
-	started map[*holder]startedUse
+	started map[startedKey]startedUse
 	// placed are the places outside the function that hold a value.
 	placed map[*holder][]placedValue
 	// parts are the values that a variable got as parts of its value.
@@ -191,7 +195,7 @@ func newOwnershipState() *ownershipState {
 		captured: map[*holder]*shimast.Node{},
 		reached:  map[*shimast.Symbol][]*holder{},
 		released: map[*shimast.Symbol]releasedVariable{},
-		started:  map[*holder]startedUse{},
+		started:  map[startedKey]startedUse{},
 		placed:   map[*holder][]placedValue{},
 		parts:    map[*shimast.Symbol][]heldPart{},
 		loosened: map[*holder][]looseChange{},
@@ -327,9 +331,11 @@ func (state *ownershipState) replace(old, replacement *holder) {
 		delete(state.moved, old)
 	}
 
-	if use, started := state.started[old]; started {
-		state.started[replacement] = use
-		delete(state.started, old)
+	for key, use := range maps.Clone(state.started) {
+		if key.holder == old {
+			state.started[startedKey{holder: replacement, call: key.call}] = use
+			delete(state.started, key)
+		}
 	}
 }
 
@@ -486,6 +492,9 @@ type ownershipWalker struct {
 	// captured, and rejected are those a promise can be rejected with.
 	enclosed map[*holder]bool
 	rejected map[*holder]bool
+	// abandoned are the holders of what calls can still use after the code that
+	// is walked ended with an error (abandons).
+	abandoned map[startedKey]startedUse
 	// sharedParts are the holders that the names of a pattern have in common.
 	sharedParts map[*shimast.Node]*holder
 	// capturedNames remembers what a nested function captures.
@@ -534,7 +543,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		visited: map[*shimast.Node]bool{}, statementKinds: nil, expressionKinds: nil, holderKinds: nil,
 		former: map[formerValue]*holder{}, pending: map[*shimast.Node]*shimast.Symbol{},
 		thrown: nil, unnamed: map[*shimast.Symbol]bool{}, finishing: settings.EmptyLength, moves: settings.EmptyLength,
-		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{},
+		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{}, abandoned: map[startedKey]startedUse{},
 		capturedNames: map[*shimast.Node][]capturedName{}, laterFunctions: map[*shimast.Node]*laterCode{},
 		functionNames: map[*shimast.Node]*functionNames{}, sharedParts: map[*shimast.Node]*holder{},
 	}
@@ -656,9 +665,11 @@ func (walker *ownershipWalker) keepsProperties(function *shimast.Node) {
 		if isParameterProperty(parameter) {
 			holders, declared := walker.symbolHolders(walker.symbolOf(parameter.Name())),
 				walker.analyzer.shapeOf(parameter.Type())
-			walker.keep(holders, walker.placeOf(parameter), declared)
+			walker.keep(holders, parameter.Name(), walker.placeOf(parameter), declared)
 			walker.places(holders, placedValue{
-				declared: declared, at: parameter.Name(), into: "the field " + declarationName(parameter),
+				declared: declared, at: parameter.Name(), from: parameter.Name(),
+				into: "the field " + declarationName(parameter),
+				lent: false, written: "",
 			})
 		}
 	}
@@ -667,7 +678,8 @@ func (walker *ownershipWalker) keepsProperties(function *shimast.Node) {
 // isParameterProperty reports whether a parameter of a constructor declares a
 // field, too.
 func isParameterProperty(parameter *shimast.Node) bool {
-	return parameter.ModifierFlags()&shimast.ModifierFlagsParameterPropertyModifier != noFlags
+	return parameter.Kind == shimast.KindParameter &&
+		parameter.ModifierFlags()&shimast.ModifierFlagsParameterPropertyModifier != noFlags
 }
 
 // bindArguments binds the parameters of a function to the holders of its
@@ -773,7 +785,7 @@ func (walker *ownershipWalker) newHolder(symbol *shimast.Symbol, declaration *sh
 	created := &holder{
 		symbol: symbol, declared: nil, name: symbol.Name(), kind: holderOuter, position: receiverPosition,
 		iterated: nil, mutable: mutable, origin: nil, apart: nil,
-		shared: false, declaration: false,
+		shared: false, declaration: false, retyped: nil,
 	}
 
 	created.declared = walker.analyzer.bindingType(symbol)
@@ -858,7 +870,7 @@ func (walker *ownershipWalker) capturedByMove(owner *shimast.Node) bool {
 func (walker *ownershipWalker) receiverHolder() *holder {
 	receiver := &holder{
 		symbol: nil, declared: nil, name: thisKeyword, kind: holderUnknown, position: receiverPosition, mutable: false,
-		iterated: nil, origin: nil, apart: nil, shared: false, declaration: false,
+		iterated: nil, origin: nil, apart: nil, shared: false, declaration: false, retyped: nil,
 	}
 	if walker.function == nil {
 		return receiver
@@ -944,10 +956,10 @@ func (analyzer *Analyzer) mutableType(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return true
+	case !analyzer.isReferenceType(current):
+		return false
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(current.Types(), analyzer.mutableType)
-	case current.Flags()&referenceFlags == noFlags:
-		return false
 	default:
 		return len(shimchecker.Checker_getSignaturesOfType(analyzer.checker, current, shimchecker.SignatureKindCall)) ==
 			settings.EmptyLength && len(shimchecker.Checker_getSignaturesOfType(
@@ -1180,20 +1192,23 @@ func (walker *ownershipWalker) usesArguments(identifier *shimast.Node) {
 	}
 
 	effect := anyEffect()
+	effect.written = true
 	effect.kept = walker.placeOf(identifier)
 	walker.summary.onEveryArgument(effect)
 }
 
 // keep records in a summary that the arguments among holders are stored at a
-// place of a declared type that outlives the call.
-func (walker *ownershipWalker) keep(holders []*holder, place *keptPlace, declared *shape) {
+// place of a declared type that outlives the call. value is the expression stored.
+func (walker *ownershipWalker) keep(
+	holders []*holder, value *shimast.Node, place *keptPlace, declared *shape,
+) {
 	for _, current := range holders {
 		effect := walker.effectOn(current)
 		if effect == nil {
 			continue
 		}
 
-		effect.loosened = effect.loosened || walker.isLoosened(current, declared)
+		effect.loosened = effect.loosened || walker.isLoosened(current, value, declared)
 
 		walker.stores[place.node] = true
 
@@ -1204,14 +1219,42 @@ func (walker *ownershipWalker) keep(holders []*holder, place *keptPlace, declare
 }
 
 // isLoosened reports whether a place of a declared type allows a write that
-// the type of a value does not.
-func (walker *ownershipWalker) isLoosened(value *holder, declared *shape) bool {
-	return !walker.analyzer.keepsConditions(declared, value.declared) ||
-		writesReadonly(declared, value.declared, map[shapePair]bool{})
+// the type of the holder of a value does not.
+func (walker *ownershipWalker) isLoosened(current *holder, value *shimast.Node, declared *shape) bool {
+	if !walker.analyzer.keepsConditionsOf(current.declared, declared, current.declared) {
+		return true
+	}
+
+	if given := walker.partRead(current, value); given != nil {
+		return writesReadonly(declared, given, map[shapePair]bool{})
+	}
+
+	return writesReadonlyPart(declared, current.declared)
+}
+
+// partRead is the type of a part of a holder that an expression such as
+// parameters.targets reads, or of all of it, and nil for any other expression.
+func (walker *ownershipWalker) partRead(current *holder, value *shimast.Node) *shape {
+	if value == nil {
+		return nil
+	}
+
+	read := skipOuter(value)
+
+	object := read
+	for object.Kind == shimast.KindPropertyAccessExpression {
+		object = skipOuter(object.Expression())
+	}
+
+	if object.Kind != shimast.KindIdentifier || current.symbol == nil || walker.symbolOf(object) != current.symbol {
+		return nil
+	}
+
+	return walker.analyzer.writtenType(read)
 }
 
 func (walker *ownershipWalker) placeOf(node *shimast.Node) *keptPlace {
-	return &keptPlace{file: walker.file, node: node, unproven: false}
+	return &keptPlace{file: walker.file, node: node, unproven: false, elsewhere: false}
 }
 
 // reasonSeparator separates what happened from why it is not allowed.
@@ -1285,7 +1328,7 @@ func (walker *ownershipWalker) ending() string {
 // the function owns moves there, any other value gets a second holder.
 func (walker *ownershipWalker) storedOutside(value *shimast.Node, place string, declared *shape) {
 	holders := walker.holdersOf(value)
-	walker.keep(holders, walker.placeOf(value), declared)
+	walker.keep(holders, value, walker.placeOf(value), declared)
 
 	for _, current := range holders {
 		if current.owned() && current.mutable {
@@ -1388,7 +1431,10 @@ func (walker *ownershipWalker) markMoved(current *holder, holders []*holder, rec
 		moved.element = holders[index]
 	}
 
-	walker.places([]*holder{current}, placedValue{declared: record.declared, at: record.at, into: record.into})
+	walker.places([]*holder{current}, placedValue{
+		declared: record.declared, at: record.at, from: record.at, into: record.into,
+		lent: false, written: "",
+	})
 	walker.state.moved[current] = moved
 	walker.moves++
 	walker.disturbsStarted(record.at, []*holder{current})

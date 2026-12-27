@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -70,7 +71,7 @@ func (walker *ownershipWalker) implicitlyHeld(
 
 	walker.applyEffect(node, &lentArgument{
 		node: node, declared: nil, parameter: thisKeyword, holders: holders, effect: effect,
-		callback: false, callbackChanges: false, readonly: false, promised: false,
+		callback: false, callbackChanges: false, readonly: false, place: nil,
 		into: "parameter " + thisKeyword + " of " + what,
 	})
 }
@@ -84,10 +85,31 @@ func (walker *ownershipWalker) givenToSetter(node, stored *shimast.Node, functio
 	}
 
 	walker.applyEffect(node, &lentArgument{
-		node: stored, declared: walker.analyzer.writtenType(node), parameter: "", holders: walker.holdersOf(stored),
-		effect: effect, callback: false, callbackChanges: false, readonly: false, promised: false,
+		node: stored, declared: walker.analyzer.givenType(node, functions), parameter: "",
+		holders: walker.holdersOf(stored), effect: effect,
+		callback: false, callbackChanges: false, readonly: false, place: nil,
 		into: "the setter " + nodeText(walker.file, node),
 	})
+}
+
+// givenType is the type under which the setters behind a member get a value, or nil when it
+// is not known or one of them gets the value under a type without a condition of another.
+func (analyzer *Analyzer) givenType(node *shimast.Node, functions []memberFunction) *shape {
+	given := analyzer.writtenType(node)
+
+	for _, member := range functions {
+		if member.declaration == nil || member.declaration.Kind != shimast.KindSetAccessor {
+			return nil
+		}
+
+		own := analyzer.argumentShape(member.declaration.Parameters()[settings.FirstElement])
+		if given = cmp.Or(given, own); !analyzer.keepsConditionsOf(given, own, given) ||
+			!analyzer.keepsConditionsOf(own, given, own) {
+			return nil
+		}
+	}
+
+	return given
 }
 
 // membersBehind are the accessors that can be behind an element access whose
@@ -125,7 +147,7 @@ func (analyzer *Analyzer) libraryRuns(values []*shimast.Node, kinds ...memberKin
 func (analyzer *Analyzer) isArrayLikeNode(node *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(node)
 
-	return current != nil && analyzer.isArrayLike(current)
+	return current != nil && analyzer.isArrayLike(analyzer.checker.GetNonNullableType(current))
 }
 
 // converted handles values that are converted to a number or a string, which
@@ -152,7 +174,7 @@ func (walker *ownershipWalker) testedInstance(expression *shimast.BinaryExpressi
 
 	walker.applyEffect(expression.AsNode(), &lentArgument{
 		node: expression.Left, declared: nil, parameter: "", holders: walker.holdersOf(expression.Left),
-		effect: effect, callback: false, callbackChanges: false, readonly: false, promised: false,
+		effect: effect, callback: false, callbackChanges: false, readonly: false, place: nil,
 		into: "the test " + nodeText(walker.file, expression.AsNode()),
 	})
 }
@@ -298,12 +320,12 @@ func (analyzer *Analyzer) iteratesOutside(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return false
+	case !analyzer.isReferenceType(current):
+		return true
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return !slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool {
 			return !analyzer.iteratesOutside(member)
 		})
-	case current.Flags()&referenceFlags == noFlags:
-		return true
 	case current.Flags()&shimchecker.TypeFlagsObject == noFlags:
 		return false
 	default:

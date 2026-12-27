@@ -21,7 +21,7 @@ const jumpReason = "assigned in a loop with break, continue or a label, which th
 // carriedBy are the bindings assigned in node that exist before it, in
 // declaration order: the state a loop carries from one iteration to the next.
 func (prover *prover) carriedBy(node *shimast.Node) []*shimast.Symbol {
-	assigned := assignedNames(node)
+	assigned := prover.analyzer.assignedNames(node)
 
 	var carried []*shimast.Symbol
 
@@ -350,7 +350,7 @@ func (prover *prover) forEachIteration(callback *shimast.Node, receiver value, l
 
 	body := callback.Body()
 	if body.Kind == shimast.KindBlock {
-		return prover.executeStatements(body.AsBlock().Statements.Nodes)
+		return prover.executeBlock(body)
 	}
 
 	prover.value(body)
@@ -383,6 +383,10 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 
 		if receiver.array == nil {
 			element = prover.assumeFresh(declared, text, name)
+			if receiver.source != nil {
+				prover.exposeSourceTo(declared, receiver.source)
+				element.source = receiver.source
+			}
 		}
 	}
 

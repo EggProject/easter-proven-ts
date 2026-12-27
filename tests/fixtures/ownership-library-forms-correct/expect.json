@@ -29,6 +29,18 @@
       {
         "code": "CP200",
         "file": "src/cloned.ts",
+        "line": 27,
+        "contains": ["Contract not proven for return value.price of copyOfAPartStored."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cloned.ts",
+        "line": 27,
+        "contains": ["Contract not proven for return value.sizes of copyOfAPartStored."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cloned.ts",
         "line": 36,
         "contains": ["Contract not proven for return value of copyGivenOut"]
       }

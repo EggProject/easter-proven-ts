@@ -1,0 +1,46 @@
+=== a catch block
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+class Lease { [Symbol.dispose](): void { shared.price = 0; } }
+class Empty { [Symbol.dispose](): void { } }
+export function f(): PositiveNumber { let seen: number = 1; const lease = new Lease(); try { throw new Error("no"); } catch { using held = lease; seen = shared.price; } if (seen === 0) { return 1; } return shared.price; }
+
+=== a try block
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+class Lease { [Symbol.dispose](): void { shared.price = 0; } }
+class Empty { [Symbol.dispose](): void { } }
+export function f(): PositiveNumber { let seen: number = 1; const lease = new Lease(); try { using held = lease; seen = shared.price; } catch { return 1; } if (seen === 0) { return 1; } return shared.price; }
+
+=== a finally block
+want: Contract not proven for return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+class Lease { [Symbol.dispose](): void { shared.price = 0; } }
+class Empty { [Symbol.dispose](): void { } }
+export function f(): PositiveNumber { let seen: number = 1; const lease = new Lease(); try { seen = 1; } finally { using held = lease; seen = shared.price; } if (seen === 0) { return 1; } return shared.price; }
+
+=== the callback of forEach
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+class Lease { [Symbol.dispose](): void { shared.price = 0; } }
+class Empty { [Symbol.dispose](): void { } }
+export function f(): PositiveNumber { let seen: number = 1; const lease = new Lease(); [1].forEach((one: number): void => { using held = lease; seen = shared.price; }); if (seen === 0) { return 1; } return shared.price; }
+
+=== a plain block
+want: Contract violated: return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+class Lease { [Symbol.dispose](): void { shared.price = 0; } }
+class Empty { [Symbol.dispose](): void { } }
+export function f(): PositiveNumber { let seen: number = 1; const lease = new Lease(); { using held = lease; seen = shared.price; } if (seen === 0) { return 1; } return shared.price; }
+
+=== a catch block without a disposal
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const shared: Good = { price: 1 };
+class Lease { [Symbol.dispose](): void { shared.price = 0; } }
+class Empty { [Symbol.dispose](): void { } }
+export function f(): PositiveNumber { let seen: number = 1; const lease = new Lease(); try { throw new Error("no"); } catch { seen = shared.price; } if (seen === 0) { return 1; } return shared.price; }

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -38,7 +39,12 @@ type identity struct {
 	// elementOrigins are the arrays a new array got its elements from. The new
 	// array itself is another object.
 	elementOrigins []*identity
-	contractEpoch  int
+	// holders are the containers that the object was stored in.
+	holders []holdingPlace
+	// held are the expressions of the values stored in the object, or in an object
+	// that was read from it, that the prover does not know.
+	held          []*shimast.Node
+	contractEpoch int
 	// exposedSince is the epoch in which a reference whose type does not
 	// carry the contract started to point to the object, or notExposed.
 	exposedSince int
@@ -49,16 +55,25 @@ type identity struct {
 	// loose is set when another reference can write what the declared type of
 	// the object has as readonly.
 	loose bool
+	// captured marks an object bound to a name that a nested function uses other
+	// than by reading it.
+	captured bool
 	// outer marks a constant declared outside the function: other functions
 	// can write it during a call.
 	outer bool
 }
 
+// holdingPlace is a place of a declared type inside a container.
+type holdingPlace struct {
+	declared  *shape
+	container *identity
+}
+
 func newIdentity() *identity {
 	return &identity{
-		parentObject: nil, parentArray: nil, origins: nil, elementOrigins: nil, contract: nil,
-		contractEpoch: noEpoch, contractCall: "", exposedSince: notExposed, aliasedSince: notExposed,
-		loose: false, outer: false, snapshots: map[int]*arraySnapshot{},
+		parentObject: nil, parentArray: nil, origins: nil, elementOrigins: nil, holders: nil, held: nil,
+		contract: nil, contractEpoch: noEpoch, contractCall: "", exposedSince: notExposed, aliasedSince: notExposed,
+		loose: false, captured: false, outer: false, snapshots: map[int]*arraySnapshot{},
 	}
 }
 
@@ -237,14 +252,49 @@ func (prover *prover) exposeTo(declared *shape, stored value) {
 		prover.loosenTo(declared, stored)
 	}
 
-	switch {
-	case stored.object != nil && !prover.lending[stored.object.identity]:
-		prover.exposeObjectTo(declared, stored.object)
-	case stored.array != nil && !prover.lending[stored.array.identity]:
-		prover.exposeArrayTo(declared, stored.array)
-	case stored.source != nil:
+	if !prover.lending[identityOf(stored)] {
+		prover.exposeKnownTo(declared, stored)
+	}
+
+	// An array whose elements are not known has a source, too: [...items].
+	if stored.source != nil && !prover.lendingSources[stored.source] {
 		prover.exposeSourceTo(declared, stored.source)
+	}
+}
+
+// exposeKnownTo is exposeTo for an object or an array the prover knows. One of two
+// objects has no identity of its own.
+func (prover *prover) exposeKnownTo(declared *shape, stored value) {
+	switch {
+	case stored.object != nil:
+		prover.exposeObjectTo(declared, stored.object)
+	case stored.array != nil:
+		prover.exposeArrayTo(declared, stored.array)
 	default:
+	}
+
+	if current := identityOf(stored); current != nil {
+		prover.exposeHeld(declared, current)
+	}
+}
+
+// exposeHeld is exposeTo for the unknown values that an object, or a container that it
+// was read from, holds: a part that is read can be each of them.
+func (prover *prover) exposeHeld(declared *shape, current *identity) {
+	for around := current; around != nil; around = around.parent() {
+		for _, source := range around.held {
+			prover.exposeSourceTo(declared, source)
+		}
+	}
+}
+
+// hold records that an unknown value is stored in an object, and so in every container
+// that the object was read from.
+func (current *identity) hold(source *shimast.Node) {
+	for around := current; around != nil; around = around.parent() {
+		if !slices.Contains(around.held, source) {
+			around.held = append(around.held, source)
+		}
 	}
 }
 
@@ -255,24 +305,47 @@ func (prover *prover) exposeTo(declared *shape, stored value) {
 // readonly. What a function captured is changed by its code and not through its
 // type, and a copy of an object is another one.
 func (prover *prover) exposeSourceTo(declared *shape, source *shimast.Node) {
-	if prover.analyzer.isCallable(source) || prover.analyzer.namesClone(skipOuter(source)) {
+	if prover.analyzer.isCallable(source) || prover.analyzer.makesSeparate(skipOuter(source)) {
 		return
 	}
 
-	for symbol, current := range prover.state {
-		prover.exposeBehind(declared, source, symbol, current)
+	// The type that shows nothing is a new shape at every step.
+	exposed := exposedSource{declared: declared, source: source}
+	if declared.kind == shapeAnything {
+		exposed.declared = nil
 	}
+
+	if prover.exposing[exposed] {
+		return
+	}
+
+	if prover.exposing == nil {
+		prover.exposing = map[exposedSource]bool{}
+
+		defer func() { prover.exposing = nil }()
+	}
+
+	prover.exposing[exposed] = true
+	prover.exposedSources = append(prover.exposedSources, exposedSource{declared: declared, source: source})
+
+	prover.eachName(func(name *followedName) { prover.exposeBehind(declared, source, name) })
 }
 
-// exposeBehind is exposeSourceTo for the value of one variable.
-func (prover *prover) exposeBehind(declared *shape, source *shimast.Node, symbol *shimast.Symbol, current value) {
-	groups := prover.valueGroups()
-	if prover.writesReadonly(declared, current) && groups.canBe(source, symbol) {
-		prover.loosenValue(current)
+// exposedSource is an expression whose value the prover does not analyse, and the
+// type of a place that it was stored in.
+type exposedSource struct {
+	declared *shape
+	source   *shimast.Node
+}
+
+// exposeBehind is exposeSourceTo for the value of one name.
+func (prover *prover) exposeBehind(declared *shape, source *shimast.Node, name *followedName) {
+	if prover.writesReadonly(declared, name.value) && prover.canBe(source, name) {
+		prover.loosenValue(name.value)
 	}
 
-	if prover.breaksThrough(declared, source, symbol, ownShapeOf(current)) && groups.canBe(source, symbol) {
-		prover.exposeValue(current)
+	if prover.breaksThrough(declared, source, name) && prover.canBe(source, name) {
+		prover.exposeValue(name.value)
 	}
 }
 
@@ -293,13 +366,27 @@ func (reader *groupReader) canBe(source *shimast.Node, symbol *shimast.Symbol) b
 	return group != nil && group.root() == reader.symbolGroup(symbol).root()
 }
 
+// canBeReceiver reports whether an expression can give the object that the function is
+// called on, or a part of it.
+func (reader *groupReader) canBeReceiver(source *shimast.Node) bool {
+	group := reader.groupOf(source)
+
+	return group != nil && reader.receiver != nil && group.root() == reader.receiver.root()
+}
+
 // breaksThrough reports whether a write through an expression, as a value of
-// type declared, can break a condition of the value of a variable.
-func (prover *prover) breaksThrough(
-	declared *shape, source *shimast.Node, symbol *shimast.Symbol, own *shape,
-) bool {
-	return own != nil && prover.analyzer.canBreak(declared, own) &&
-		!prover.analyzer.readTogether(source, symbol) && !prover.reportsGiven(source, symbol, own)
+// type declared, can break a condition of the value of a name.
+func (prover *prover) breaksThrough(declared *shape, source *shimast.Node, name *followedName) bool {
+	own := ownShapeOf(name.value)
+
+	return own != nil && prover.analyzer.breaksInside(declared, own) &&
+		!prover.analyzer.readTogether(source, name.symbol) && !prover.reportsGiven(source, name.symbol, own)
+}
+
+// breaksInside reports whether a reference of a type to an object anywhere in a
+// value allows a write that breaks a condition of the type of the value.
+func (analyzer *Analyzer) breaksInside(declared, own *shape) bool {
+	return analyzer.canBreak(declared, own) || analyzer.losesUnderKeys(declared, own)
 }
 
 // readTogether reports whether an expression reads a name of the pattern that
@@ -387,6 +474,8 @@ func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
 		return
 	}
 
+	prover.exposeHolders(declared, object.identity)
+
 	if object.shape != nil && !prover.analyzer.preserves(declared, object.shape) {
 		prover.expose(object.identity)
 		prover.exposeObjectParts(object)
@@ -408,6 +497,8 @@ func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
 }
 
 func (prover *prover) exposeArrayTo(declared *shape, handle *arrayHandle) {
+	prover.exposeHolders(declared, handle.identity)
+
 	if handle.element != nil && !prover.analyzer.preserves(declared, arrayShapeOf(handle)) {
 		prover.expose(handle.identity)
 		prover.exposeArrayParts(handle)
@@ -450,6 +541,136 @@ func arrayShapeOf(handle *arrayHandle) *shape {
 	return arrayShape
 }
 
+// exposeWrittenHolders is exposeHolders for a write through a value. A value that
+// the prover does not know can be each of the objects that its expression can
+// give.
+func (prover *prover) exposeWrittenHolders(written *shimast.Node, object value) {
+	switch {
+	case object.object != nil && object.object.merged != nil:
+		prover.exposeWrittenHolders(written, objectOf(object.object.merged.whenTrue))
+		prover.exposeWrittenHolders(written, objectOf(object.object.merged.whenFalse))
+	case identityOf(object) != nil:
+		prover.exposeHolders(ownShapeOf(object), identityOf(object))
+	case !object.isKnown():
+		prover.exposeWrittenUnknown(written)
+	default:
+	}
+}
+
+// exposeWrittenUnknown is exposeWrittenHolders for a value the prover does not know.
+func (prover *prover) exposeWrittenUnknown(written *shimast.Node) {
+	declared := prover.analyzer.writtenType(written)
+	if declared == nil {
+		declared = anythingShape()
+	}
+
+	prover.eachName(func(name *followedName) {
+		if prover.writtenBehind(declared, written, name) && !prover.allowsTheSame(declared, written, name) {
+			prover.exposeValue(name.value)
+		}
+	})
+}
+
+// allowsTheSame reports whether the annotations do not show what can be written
+// through an expression, and TypeScript gives it the type of the name, or of a part of
+// it: same(item), where function same<Type>(value: Type): Type.
+func (prover *prover) allowsTheSame(declared *shape, written *shimast.Node, name *followedName) bool {
+	return declared.kind == shapeAnything && declarationOf(name.symbol) != nil &&
+		prover.analyzer.showsConditions(written) &&
+		prover.analyzer.typeOccursIn(written, declarationOf(name.symbol))
+}
+
+// showsConditions reports whether TypeScript's type of an expression has the
+// conditions of its fields in its declaration. An array, and a type with parameters,
+// is the same type for number as for an alias of it.
+func (analyzer *Analyzer) showsConditions(expression *shimast.Node) bool {
+	declaration := declarationIn(analyzer.checker.GetTypeAtLocation(expression))
+	if declaration == nil {
+		return false
+	}
+
+	for around := declaration; around.Kind != shimast.KindSourceFile; around = around.Parent {
+		if takesTypes(around) && around.TypeParameters() != nil {
+			return false
+		}
+	}
+
+	return declaration.Kind == shimast.KindInterfaceDeclaration || declaration.Kind == shimast.KindTypeLiteral ||
+		isClass(declaration)
+}
+
+// takesTypes reports whether a declaration can have type parameters.
+func takesTypes(node *shimast.Node) bool {
+	return isClass(node) || shimast.IsFunctionLike(node) || node.Kind == shimast.KindInterfaceDeclaration ||
+		node.Kind == shimast.KindTypeAliasDeclaration
+}
+
+func declarationIn(current *shimchecker.Type) *shimast.Node {
+	if current == nil || current.Symbol() == nil || len(current.Symbol().Declarations()) != singleDeclaration {
+		return nil
+	}
+
+	return current.Symbol().Declarations()[settings.FirstElement]
+}
+
+// otherUnderKeys reports whether a type gives the values under its keys a kind that a
+// field of an object does not have: no object has the types Record<string, Item[]>
+// and { price: number }.
+func otherUnderKeys(keyed, object *shape) bool {
+	if keyed.indexed == nil {
+		return false
+	}
+
+	under, _ := optionalInner(keyed.indexed)
+
+	return showsKind(under) && slices.ContainsFunc(object.fields, func(current *field) bool {
+		inner, _ := optionalInner(current.shape)
+
+		return !current.optional && showsKind(inner) && inner.kind != under.kind
+	})
+}
+
+// showsKind reports whether every value of a type is a scalar, or an object, or an
+// array.
+func showsKind(declared *shape) bool {
+	return declared.kind == shapeScalar || declared.kind == shapeObject || declared.kind == shapeArray
+}
+
+// writtenBehind reports whether a write to an object of a type, which an expression
+// gives, can break a condition of the value of a name: the object can be that value
+// or an object in it. The write changes no object that the written one holds.
+func (prover *prover) writtenBehind(declared *shape, written *shimast.Node, name *followedName) bool {
+	own := ownShapeOf(name.value)
+	if own == nil || !prover.analyzer.hasConditions(own) || prover.analyzer.readTogether(written, name.symbol) {
+		return false
+	}
+
+	if prover.isWrittenUnion(own, written, name) {
+		return false
+	}
+
+	inner := prover.analyzer.objectPart(declared)
+
+	names := []*shape{inner}
+	if inner.kind == shapeUnion {
+		names = inner.members
+	}
+
+	relied := objectsIn(own)
+
+	return slices.ContainsFunc(names, func(weaker *shape) bool {
+		return slices.ContainsFunc(relied, func(part *shape) bool {
+			return prover.analyzer.canBreakAs(weaker, part) && !otherUnderKeys(weaker, part)
+		})
+	}) && prover.canBe(written, name) && !prover.reportsGiven(written, name.symbol, own)
+}
+
+// isWrittenUnion reports whether a write goes through a name whose type is a union:
+// the value is proven for the field of each of its types.
+func (prover *prover) isWrittenUnion(own *shape, written *shimast.Node, name *followedName) bool {
+	return own.kind == shapeUnion && name.symbol != nil && prover.symbolOf(skipOuter(written)) == name.symbol
+}
+
 // expose marks a container, every container it was read from, and their
 // origins. The origins can lead back to it (identitySearch).
 func (prover *prover) expose(current *identity) {
@@ -462,23 +683,66 @@ func (prover *prover) expose(current *identity) {
 	search.finds(current)
 }
 
+// isExposed reports whether a container is exposed already to code like the one
+// the exposure at work is for.
+func (prover *prover) isExposed(current *identity) bool {
+	return current.exposedSince != notExposed && (current.aliasedSince != notExposed || prover.exposingUnanalysed)
+}
+
 // markExposed records the epoch a container is first exposed in, and the
 // epoch analysed code first aliases it in.
 func (prover *prover) markExposed(current *identity) {
-	if current.exposedSince != notExposed && (current.aliasedSince != notExposed || prover.exposingUnanalysed) {
+	if !prover.isExposed(current) {
+		prover.exposures = append(prover.exposures, exposure{
+			object: current, exposedSince: current.exposedSince, aliasedSince: current.aliasedSince,
+		})
+
+		if current.exposedSince == notExposed {
+			current.exposedSince = prover.epoch
+		}
+
+		if current.aliasedSince == notExposed && !prover.exposingUnanalysed {
+			current.aliasedSince = prover.epoch
+		}
+	}
+
+	prover.exposeAround(current)
+}
+
+// exposeAround exposes the containers that an exposed object was stored in, but
+// for a function of the library, as exposeHolders does.
+func (prover *prover) exposeAround(current *identity) {
+	if prover.passingToLibrary || len(current.holders) == settings.EmptyLength || prover.exposedAround[current] {
 		return
 	}
 
-	prover.exposures = append(prover.exposures, exposure{
-		object: current, exposedSince: current.exposedSince, aliasedSince: current.aliasedSince,
-	})
+	if prover.exposedAround == nil {
+		prover.exposedAround = map[*identity]bool{}
 
-	if current.exposedSince == notExposed {
-		current.exposedSince = prover.epoch
+		defer func() { prover.exposedAround = nil }()
 	}
 
-	if current.aliasedSince == notExposed && !prover.exposingUnanalysed {
-		current.aliasedSince = prover.epoch
+	prover.exposedAround[current] = true
+
+	for _, place := range current.holders {
+		prover.expose(place.container)
+	}
+}
+
+// exposeHolders exposes the containers that an object was stored in, when a
+// write through a reference of type declared, or of no type for nil, can break a
+// condition of the place it has there. The object can have got into them before
+// it had a type of its own: const item = { price: 1 }; order.item = item. A
+// function of the library that gets the object writes none of them.
+func (prover *prover) exposeHolders(declared *shape, current *identity) {
+	if prover.passingToLibrary {
+		return
+	}
+
+	for _, place := range current.holders {
+		if declared == nil || !prover.analyzer.preserves(declared, place.declared) {
+			prover.expose(place.container)
+		}
 	}
 }
 
@@ -574,17 +838,26 @@ func (prover *prover) exposeArrayParts(handle *arrayHandle) {
 
 // exposeNested marks a value inside an exposed container, once.
 func (prover *prover) exposeNested(current value) {
+	if inside := identityOf(current); inside != nil {
+		prover.exposeHeld(anythingShape(), inside)
+	}
+
 	switch {
-	case current.object != nil && current.object.identity.exposedSince == notExposed:
+	case current.object == nil && current.array == nil:
+		prover.exposeNestedSource(current.source)
+	case current.object != nil && !prover.isExposed(current.object.identity):
 		prover.expose(current.object.identity)
 		prover.exposeObjectParts(current.object)
-	case current.array != nil && current.array.identity.exposedSince == notExposed:
+	case current.array != nil && !prover.isExposed(current.array.identity):
 		prover.expose(current.array.identity)
 		prover.exposeArrayParts(current.array)
-	case current.object == nil && current.array == nil && current.source != nil &&
-		prover.analyzer.canBeObject(current.source):
-		prover.exposeSourceTo(anythingShape(), current.source)
 	default:
+	}
+}
+
+func (prover *prover) exposeNestedSource(source *shimast.Node) {
+	if source != nil && prover.analyzer.canBeObject(source) {
+		prover.exposeSourceTo(anythingShape(), source)
 	}
 }
 
@@ -593,6 +866,10 @@ func (prover *prover) exposeNested(current value) {
 // through any type whenever it is called.
 func (prover *prover) escape(name string, current value) {
 	if prover.escaping[name] {
+		if known := identityOf(current); known != nil {
+			known.captured = true
+		}
+
 		prover.exposeUnanalysed(func() { prover.exposeValue(current) })
 	}
 }
@@ -615,6 +892,12 @@ func (prover *prover) exposeUnanalysed(expose func()) {
 // show a field (object, unknown, a type parameter) does not preserve it,
 // because a cast can write it.
 func (analyzer *Analyzer) preserves(target, source *shape) bool {
+	return target == source || analyzer.preservesShown(target, source) && !analyzer.losesUnderKeys(target, source)
+}
+
+// preservesShown is preserves without the values under the keys of a Record or
+// an index signature.
+func (analyzer *Analyzer) preservesShown(target, source *shape) bool {
 	return analyzer.preservesSeen(target, source, map[shapePair]bool{})
 }
 
@@ -635,6 +918,10 @@ func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePai
 	targetInner, _ := optionalInner(target)
 	sourceInner, _ := optionalInner(source)
 
+	if targetInner.isList() && sourceInner.isList() {
+		return analyzer.preservesElements(targetInner, sourceInner, seen)
+	}
+
 	if targetInner.kind != sourceInner.kind {
 		return false
 	}
@@ -642,22 +929,50 @@ func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePai
 	switch sourceInner.kind {
 	case shapeObject:
 		return analyzer.preservesFields(targetInner, sourceInner, seen)
-	case shapeArray:
-		element := &field{
-			shape: targetInner.element(), name: "", optional: false, readonly: targetInner.readonly,
-			private: false, numeric: false, method: false,
-		}
-
-		held := *element
-		held.shape = sourceInner.element()
-
-		return analyzer.preservesSlot(element, &held, seen)
 	case shapeScalar:
 		return sameContract(targetInner, sourceInner)
 	default:
 		// The same union, tuple, Map or Set can be written in two places.
 		return analyzer.identityOf(targetInner) == analyzer.identityOf(sourceInner)
 	}
+}
+
+// preservesElements reports whether an array or a tuple keeps the condition of
+// every element of another one. Each element of an array can be at every place.
+func (analyzer *Analyzer) preservesElements(target, source *shape, seen map[shapePair]bool) bool {
+	if target.kind == source.kind && len(target.members) != len(source.members) {
+		return false
+	}
+
+	for index := range max(len(target.members), len(source.members)) {
+		element := &field{
+			shape: target.elementAt(index), name: "", optional: false, readonly: target.readonly,
+			private: false, numeric: false, method: false,
+		}
+
+		held := *element
+		held.shape = source.elementAt(index)
+
+		if !analyzer.preservesSlot(element, &held, seen) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// isList reports whether a type is an array or a tuple.
+func (current *shape) isList() bool {
+	return current.kind == shapeArray || current.kind == shapeTuple
+}
+
+// elementAt is the type of an element of an array or a tuple.
+func (current *shape) elementAt(index int) *shape {
+	if current.kind == shapeArray {
+		return current.element()
+	}
+
+	return current.members[index]
 }
 
 // preservesFields reports whether every field of source with a condition is
