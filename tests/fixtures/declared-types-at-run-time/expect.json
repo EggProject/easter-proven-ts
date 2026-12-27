@@ -129,6 +129,22 @@
     },
     {
       "module": "values.js",
+      "expression": "module.isNamed(module.Mixed.Name)",
+      "returns": true
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isNamed(module.Mixed.Size)",
+      "returns": false
+    },
+    {
+      "module": "values.js",
+      "expression": "module.isNamed('y')",
+      "throws": "ContractViolation",
+      "message": "violated at isNamed parameter value (src/values.ts:28): got \"y\""
+    },
+    {
+      "module": "values.js",
       "expression": "module.isAllowed(3)",
       "returns": true
     },

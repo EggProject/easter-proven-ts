@@ -52,3 +52,17 @@ export function read(holder: Holder): PositiveOrZeroNumber { return holder.box.p
 want: Contract not proven for parameter holder in read
 interface Holder { get box(): { price: PositiveOrZeroNumber }; set box(value: { price: number }) }
 export function read(holder: Holder): PositiveOrZeroNumber { return holder.box.price; }
+
+=== a set of a generic type that asks for more than its get gives
+want: Contract not proven for value assigned to box.value in wrong
+interface Box<Type> { get value(): number; set value(next: Type) }
+export function wrong(box: Box<PositiveOrZeroNumber>): void { box.value = -1; }
+
+=== a set of a generic type under a key
+want: Contract not proven for value assigned to box[key] in wrong
+interface Box<Type> { get value(): number; set value(next: Type | string) }
+export function wrong(box: Box<PositiveOrZeroNumber>, key: "value"): void { box[key] = -1; }
+
+=== a set of a generic type without a condition
+interface Box<Type> { get value(): number; set value(next: Type | string) }
+export function right(box: Box<number>): number { box.value = -1; box.value = "2"; return box.value; }

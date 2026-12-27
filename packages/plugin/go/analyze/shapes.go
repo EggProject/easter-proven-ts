@@ -103,6 +103,8 @@ type shape struct {
 	// fixed marks a type whose structure is not read, and that TypeScript shows
 	// as readonly all the way down (readonlyThroughout).
 	fixed bool
+	// unfollowed marks the type of a field of an object that the plugin does not follow.
+	unfollowed bool
 	// partlyIndexed is set when indexed is only for the names of signatures.
 	partlyIndexed bool
 	// writableKeys is set when an index signature lets code write under a key.
@@ -159,6 +161,7 @@ func newShape(kind shapeKind, name string, members ...*shape) *shape {
 		dependent: false, literal: "", fields: nil, signature: nil, scope: nil, readonly: false, unresolved: false,
 		open: false, contractFree: false, enumerated: false, void: false, indexed: nil, signatures: nil,
 		partlyIndexed: false, writableKeys: false, outside: false, fixed: false,
+		unfollowed: false,
 	}
 }
 
@@ -1137,7 +1140,9 @@ func (analyzer *Analyzer) methodShape(signature *shimast.Node, name string) *sha
 }
 
 // accessorShape is the shape of a property that is declared with get. When its
-// set takes another type than the get gives, no shape is that of the property.
+// set takes another type than the get gives, no shape is that of the property. A
+// write into it is found by the declaration of the set, but not when that names a
+// type parameter: such a set cannot be checked when it can have a condition.
 func (analyzer *Analyzer) accessorShape(getter *shimast.Node, name string) *shape {
 	given := getter.Type()
 	taken := setterAnnotation(getter, name)
@@ -1151,6 +1156,8 @@ func (analyzer *Analyzer) accessorShape(getter *shimast.Node, name string) *shap
 	case taken == nil || isWrittenAlike(given, taken) ||
 		analyzer.identityOf(analyzer.shapeOf(given)) == analyzer.identityOf(analyzer.shapeOf(taken)):
 		return analyzer.shapeOf(given)
+	case analyzer.isScoped(taken) && analyzer.mayHaveConditions(analyzer.shapeOf(taken), map[*shape]bool{}):
+		return newShape(shapeUnsupported, nodeText(sourceFileOf(taken), taken))
 	default:
 		return analyzer.notStructural(given)
 	}

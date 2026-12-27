@@ -19,6 +19,9 @@ import (
 // checked as that one. Otherwise each member is tried to its end, and what was
 // found correct on the way is taken back when the member does not fit. What rests
 // on nothing outside of the union stays, so that it is not checked again.
+// When two members fit alike and contain the union themselves, each part is tried
+// inside the trial of the one before, so there a list of about twenty thousand
+// parts overflows the stack.
 //
 // Checks of types that are not recursive end by themselves and remember nothing.
 

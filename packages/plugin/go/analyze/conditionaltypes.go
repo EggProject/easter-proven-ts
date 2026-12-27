@@ -126,8 +126,8 @@ func (analyzer *Analyzer) relatesTo(
 	}
 }
 
-// hasInferredPlace reports whether infer stands in a type, outside of a
-// conditional type inside of it, which has its own places.
+// hasInferredPlace reports whether infer stands anywhere in a type. The places of a
+// conditional type inside of it count too: that type stays undecided then.
 func hasInferredPlace(typeNode *shimast.Node) bool {
 	return typeNode.Kind == shimast.KindInferType || typeNode.ForEachChild(hasInferredPlace)
 }
@@ -322,8 +322,10 @@ func mayNeedMore(signature, target *shimast.Node) bool {
 		return false
 	}
 
+	needed, given := argumentParameters(signature), argumentParameters(target)
+
 	return isClassLike(signature) || slices.ContainsFunc(
-		argumentParameters(signature)[min(len(target.Parameters()), len(argumentParameters(signature))):],
+		needed[min(len(given), len(needed)):],
 		func(parameter *shimast.Node) bool {
 			return parameter.QuestionToken() == nil && parameter.Initializer() == nil && !isRestParameter(parameter)
 		},

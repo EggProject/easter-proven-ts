@@ -666,13 +666,90 @@ func (prover *prover) tellsTypeArguments(call, callee *shimast.Node) bool {
 // mayPassConditions reports whether an argument can be an object with
 // conditions.
 func (prover *prover) mayPassConditions(argument *shimast.Node) bool {
-	if !mayBeObject(prover.analyzer.checker.GetTypeAtLocation(argument)) {
+	passed := prover.analyzer.checker.GetTypeAtLocation(argument)
+	if !mayBeObject(passed) || prover.analyzer.foreignType(passed) {
 		return false
 	}
 
-	declared := prover.objectType(argument)
+	if declared := prover.objectType(argument); declared != nil {
+		return prover.analyzer.mayHaveConditions(declared, map[*shape]bool{})
+	}
 
-	return declared == nil || prover.analyzer.mayHaveConditions(declared, map[*shape]bool{})
+	return outerAssertion(argument) != nil || prover.mayMakeConditions(skipOuter(argument))
+}
+
+// mayMakeConditions is mayPassConditions for an expression without a declared type:
+// a function shows what it takes and returns, and a literal has only what is written
+// into it.
+func (prover *prover) mayMakeConditions(made *shimast.Node) bool {
+	switch made.Kind {
+	case shimast.KindArrowFunction, shimast.KindFunctionExpression:
+		return slices.ContainsFunc(signatureTypes(made), prover.mayNameConditions)
+	case shimast.KindArrayLiteralExpression:
+		return slices.ContainsFunc(made.Elements(), func(element *shimast.Node) bool {
+			return prover.mayPassConditions(spreadOr(element))
+		})
+	case shimast.KindObjectLiteralExpression:
+		return slices.ContainsFunc(made.Properties(), func(property *shimast.Node) bool {
+			return prover.mayWriteConditions(property)
+		})
+	case shimast.KindIdentifier:
+		return prover.mayHoldConditions(prover.symbolOf(made))
+	case shimast.KindNewExpression:
+		return !prover.analyzer.namedOutside(prover.analyzer.checker.GetTypeAtLocation(made)) ||
+			slices.ContainsFunc(made.TypeArguments(), prover.mayNameConditions) ||
+			slices.ContainsFunc(made.Arguments(), prover.mayPassConditions)
+	default:
+		return true
+	}
+}
+
+func (prover *prover) mayNameConditions(typeNode *shimast.Node) bool {
+	return typeNode == nil || prover.analyzer.isOpen(typeNode) || prover.analyzer.containsContract(typeNode)
+}
+
+// mayWriteConditions is mayPassConditions for what a property writes into an object
+// literal. A method, a get and a set count as one with conditions.
+func (prover *prover) mayWriteConditions(property *shimast.Node) bool {
+	switch property.Kind {
+	case shimast.KindPropertyAssignment, shimast.KindSpreadAssignment:
+		return prover.mayPassConditions(spreadOr(property))
+	case shimast.KindShorthandPropertyAssignment:
+		return mayBeObject(prover.analyzer.checker.GetTypeAtLocation(property.Name())) &&
+			prover.mayHoldConditions(prover.assignedSymbol(property.Name()))
+	default:
+		return true
+	}
+}
+
+// spreadOr is the expression in a part of a literal: ...parts, name: value, or an
+// element itself.
+func spreadOr(part *shimast.Node) *shimast.Node {
+	switch part.Kind {
+	case shimast.KindSpreadElement, shimast.KindSpreadAssignment:
+		return part.Expression()
+	case shimast.KindPropertyAssignment:
+		return part.Initializer()
+	default:
+		return part
+	}
+}
+
+// mayHoldConditions is mayPassConditions for a variable. One without a declared type
+// has to be a constant, whose value is written where it is declared.
+func (prover *prover) mayHoldConditions(symbol *shimast.Symbol) bool {
+	if declared := prover.variableType(symbol); declared != nil {
+		return prover.analyzer.mayHaveConditions(declared, map[*shape]bool{})
+	}
+
+	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
+		return true
+	}
+
+	constant := symbol.Declarations()[settings.FirstElement]
+
+	return constant.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(constant) ||
+		constant.Type() != nil || constant.Initializer() == nil || prover.mayPassConditions(constant.Initializer())
 }
 
 func mayBeObject(current *shimchecker.Type) bool {

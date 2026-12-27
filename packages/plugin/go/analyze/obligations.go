@@ -138,9 +138,16 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 	case shapeArray:
 		prover.obligateArray(inner, stored, where)
 	default:
-		prover.obligateUnknown(inner, where, where.target.what(where.path)+" (a "+inner.name+
-			" value the prover does not analyse)")
+		prover.obligateUnknown(inner, where, where.target.what(where.path)+" ("+whyUnknown(inner)+")")
 	}
+}
+
+func whyUnknown(declared *shape) string {
+	if declared.unfollowed {
+		return "the prover does not know " + declared.name + "; write the type of the variable that holds the object"
+	}
+
+	return "a " + declared.name + " value the prover does not analyse"
 }
 
 // provenMember leaves the function types out of a union for a known value: a

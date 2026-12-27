@@ -75,3 +75,21 @@ export function right(box: Box<PositiveOrZeroNumber>): void { const copy = { ...
 export function free(box: Box<number>): void { const { value, ...rest } = box; const copy = { ...box }; copy.value = -1; copy.next = value; }
 export function same<Type>(box: Box<Type>, value: Type): Box<Type> { const copy = { ...box }; copy.value = value; return copy; }
 export function wrong(box: Box<PositiveOrZeroNumber>): void { const copy = { ...box }; copy.value = -1; }
+
+=== one object that is spread at two places
+want: Contract violated: value assigned to copy.count in wrong
+interface Counted { readonly count: PositiveOrZeroNumber }
+interface Loose { readonly count: number }
+interface Part { readonly count?: number }
+export function wrong(first: boolean, loose: Loose, item: Counted, part: Part): void {
+  const extra = { ...part };
+  const copy = first ? { ...loose, ...extra } : { ...item, ...extra };
+  copy.count = -5;
+}
+
+=== one object that is spread twice into the same copy
+want: Contract violated: value assigned to copy.count in wrong
+interface Counted { readonly count: PositiveOrZeroNumber }
+interface Part { readonly count?: number }
+export function right(item: Counted, part: Part): void { const extra = { ...part }; const copy = { ...item, ...extra, ...extra }; copy.count = 5; }
+export function wrong(item: Counted, part: Part): void { const extra = { ...part }; const copy = { ...item, ...extra, ...extra }; copy.count = -5; }

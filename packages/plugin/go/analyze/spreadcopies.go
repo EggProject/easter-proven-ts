@@ -17,8 +17,12 @@ import (
 type spreadCopies struct {
 	prover *prover
 	name   string
-	// seen are the expressions that were followed, so that state = { ...state } ends.
-	seen map[*shimast.Node]bool
+	// followed is what each expression has given. One that is still followed counts as
+	// one whose object can lack the field, so state = { ...state } ends and an earlier
+	// spread is never left out.
+	followed map[*shimast.Node]copiedField
+	// reading are the objects whose fields are being read, so that this ends too.
+	reading map[*shimast.Node]bool
 	// declared are the types of the field in what was spread.
 	declared []*shape
 }
@@ -38,7 +42,10 @@ const (
 // spreadFieldType is the type of a field of an object that is made of spreads, or
 // nil when the object, or one that it copies, is not followed.
 func (prover *prover) spreadFieldType(object *shimast.Node, name string) *shape {
-	copies := spreadCopies{prover: prover, name: name, seen: map[*shimast.Node]bool{}, declared: nil}
+	copies := spreadCopies{
+		prover: prover, name: name, declared: nil,
+		followed: map[*shimast.Node]copiedField{}, reading: map[*shimast.Node]bool{},
+	}
 	if copies.follow(object) == fieldUnknown {
 		return nil
 	}
@@ -53,17 +60,19 @@ func (copies *spreadCopies) follow(expression *shimast.Node) copiedField {
 	}
 
 	expression = skipOuter(expression)
-	if copies.seen[expression] {
-		return fieldSure
+	if known, found := copies.followed[expression]; found {
+		return known
 	}
 
-	copies.seen[expression] = true
+	copies.followed[expression] = fieldPossible
 
 	if expression.Kind == shimast.KindObjectLiteralExpression {
-		return copies.followLiteral(expression)
+		copies.followed[expression] = copies.followLiteral(expression)
+	} else {
+		copies.followed[expression] = copies.followAll(copies.valuesOf(expression))
 	}
 
-	return copies.followAll(copies.valuesOf(expression))
+	return copies.followed[expression]
 }
 
 // followAll adds the types of the field in each of the values that an expression
@@ -135,11 +144,12 @@ func expressionOf(variable *shimast.Node, stored storedValue) *shimast.Node {
 // themselves.
 func (copies *spreadCopies) valuesOfField(object *shimast.Node, name string) []*shimast.Node {
 	object = skipOuter(object)
-	if copies.seen[object] {
+	if copies.reading[object] {
 		return nil
 	}
 
-	copies.seen[object] = true
+	copies.reading[object] = true
+	defer delete(copies.reading, object)
 
 	if object.Kind == shimast.KindObjectLiteralExpression {
 		return valueWritten(object, name)

@@ -218,6 +218,9 @@ enum Level { Low = 1, High = size() }
 enum Flags { First = 1 << 0, Other = "abc".length }
 export function right(level: Level): Level { return level; }
 export function flags(value: Flags): Flags { return value; }
+enum Mixed { Name = "x", Low = -3, Size = "abc".length }
+export function name(): Mixed { return Mixed.Name; }
+export function mixed(value: Mixed): number { return value === Mixed.Name ? 1 : 2; }
 `,
 		"two keys renamed to the same one": `
 interface Item { size: number; price: PositiveNumber }

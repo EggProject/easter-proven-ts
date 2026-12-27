@@ -131,6 +131,10 @@ export function wrong({ inner: { price } = { price: -1 } }: { inner?: { price: P
 type Of<Type> = Type extends { toString(): string } ? PositiveNumber : number;
 export function wrong(): Of<{ size: number }> { return -1; }
 `},
+		"a conditional type that infers this from a function with a parameter": {want: isUndecided(), source: `
+type Of<Type> = Type extends (this: infer This) => unknown ? number : PositiveNumber;
+export function wrong(): Of<(price: number) => void> { return -1; }
+`},
 		"a conditional type that infers from a member of every object": {want: isUndecided(), source: `
 type Of<Type> = Type extends { valueOf: infer Method } ? PositiveNumber : number;
 export function wrong(): Of<{ size: number }> { return -1; }
@@ -180,6 +184,65 @@ export class Box<Type> {
 		"a method of a generic type without a condition": `
 interface Box<Type> { value: Type; set(value: Type): void }
 export function filled(boxes: Map<string, Box<number>>): void { for (const [, box] of boxes) { box.set(-1); } }
+`,
+	})
+}
+
+// What a generic object is made from has the conditions that are written into it, also
+// when no type is declared for it.
+func TestWrongValuesForObjectsMadeFromLiterals(test *testing.T) {
+	test.Parallel()
+	expectWrongPrograms(test, map[string]reportedProgram{
+		"an object with a condition in a literal that a generic object is made from": {
+			want: append(isViolated(), unprovenCode), source: `
+interface Item { price: PositiveNumber }
+interface Box<Type> { value: Type }
+declare function boxed<Type>(value: Type): Box<Type>;
+export function wrong(item: Item): void { const box = boxed({ item }); box.value.item.price = -1; }
+`,
+		},
+		"an object with a condition from a function that a generic object is made from": {want: isViolated(), source: `
+interface Item { price: PositiveNumber }
+interface Box<Type> { value: Type }
+declare function boxed<Type>(value: Type): Box<Type>;
+declare function made(): Item;
+export function wrong(): void { const box = boxed((): Item => made()); box.value().price = -1; }
+`},
+	})
+}
+
+func TestCorrectValuesOfObjectsMadeFromLiterals(test *testing.T) {
+	test.Parallel()
+	expectCorrectPrograms(test, map[string]string{
+		"what is made from a literal or a function without a condition": `
+class Box<Type> { constructor(public value: Type) {} set(value: Type): void { this.value = value; } }
+function boxed<Type>(value: Type): Box<Type> { return new Box<Type>(value); }
+export function literals(): void {
+  const list = [1, 2];
+  const box = boxed({ size: 1, list, inner: { texts: ["one"] } });
+  box.set({ size: -2, list: [-3], inner: { texts: [] } });
+  const made = new Box({ size: 1 });
+  made.value = { size: -2 };
+}
+export function functions(): void { const box = boxed((): number => 5); box.set((): number => -5); }
+export function named(): void { const item = { size: 1 }; const box = boxed(item); box.set({ size: -2 }); }
+export function ofTheLibrary(): void {
+  const dates = boxed(new Date());
+  dates.set(new Date(5));
+  const counts = boxed(new Map<string, number>());
+  counts.set(new Map<string, number>());
+}
+`,
+		"an object from a literal in a variable with a type": `
+interface Box<Type> { value: Type }
+export function inAnArray(box: Box<number>): void {
+  const boxes: Box<number>[] = [box];
+  for (const one of boxes) { one.value = -1; }
+}
+export function fromTheLibrary(box: Box<number>): void {
+  const copy: Box<number> = structuredClone(box);
+  copy.value = -1;
+}
 `,
 	})
 }

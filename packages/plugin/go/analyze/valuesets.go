@@ -17,7 +17,8 @@ import (
 // type, and the classes of the standard library that are checked by name.
 
 // enumShape is the union of the values of the members of an enum. A member
-// whose value the compiler does not compute can be any number.
+// whose value the compiler does not compute can be any number, and the texts of
+// other members stay beside it.
 func (analyzer *Analyzer) enumShape(symbol *shimast.Symbol, declaration *shimast.Node) *shape {
 	if known, found := analyzer.declaredShapes[declaration]; found {
 		return known
@@ -35,11 +36,8 @@ func (analyzer *Analyzer) enumShape(symbol *shimast.Symbol, declaration *shimast
 		}
 	}
 
-	resolved := analyzer.unionOf(literals)
-	if index := slices.IndexFunc(literals, func(literal *shape) bool { return literal.kind == shapeScalar }); index !=
-		notFound {
-		resolved = literals[index]
-	} else {
+	resolved := analyzer.unionOf(withoutCoveredNumbers(literals))
+	if !isScalarShape(resolved) {
 		named := *resolved
 		named.name = symbol.Name()
 		named.declaration = declaration
@@ -50,6 +48,20 @@ func (analyzer *Analyzer) enumShape(symbol *shimast.Symbol, declaration *shimast
 
 	return resolved
 }
+
+// withoutCoveredNumbers leaves the numbers out when a member can be any number: it
+// can have the number of another member.
+func withoutCoveredNumbers(members []*shape) []*shape {
+	if !slices.ContainsFunc(members, isScalarShape) {
+		return members
+	}
+
+	return slices.DeleteFunc(members, func(member *shape) bool {
+		return member.kind == shapeLiteral && !isStringLiteralText(member.literal)
+	})
+}
+
+func isScalarShape(current *shape) bool { return current.kind == shapeScalar }
 
 // enumMemberShape is the literal type of a member of an enum.
 func (analyzer *Analyzer) enumMemberShape(member *shimast.Node) *shape {

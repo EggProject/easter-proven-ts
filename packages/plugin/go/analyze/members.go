@@ -403,7 +403,10 @@ func (prover *prover) openField(name *shimast.Node) *shape {
 		return anythingShape()
 	}
 
-	return newShape(shapeUnsupported, "the type of "+nodeText(prover.file, name.Parent))
+	unknown := newShape(shapeUnsupported, "the type of "+nodeText(prover.file, name.Parent))
+	unknown.unfollowed = true
+
+	return unknown
 }
 
 // declaresField reports whether a declaration makes a field: a parameter of a
