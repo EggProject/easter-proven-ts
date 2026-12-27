@@ -676,6 +676,30 @@ export function use(item: Item): PositiveOrZeroNumber {
 `)
 }
 
+// TestClassWhoseFieldMakesAnotherObjectOfIt verifies that the values of the fields of
+// a class are read once when a function in them makes another object of the same class,
+// also through a second class, and that a change in them is still seen.
+func TestClassWhoseFieldMakesAnotherObjectOfIt(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "correct", ends: nil, want: nil, source: `
+class Row { public readonly another = (): Row => new Row(); }
+class One { public readonly other = (): Two => new Two(); }
+class Two { public readonly other = (): One => new One(); }
+export function use(): boolean { return new Row().another() !== new Row() && new One().other() instanceof Two; }
+`},
+		{name: "the function lowers what it gets", ends: nil, source: `
+class Low { public readonly drop = (item: { price: number }): Low => { item.price = -1; return new Low(); }; }
+export function use(item: Item): PositiveOrZeroNumber { new Low().drop(item); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of new Low().drop",
+			"[CP100] Contract violated: return value of use",
+			"[CP100] Contract violated: parameter item.price of use when it returns",
+		}},
+	})
+}
+
 // TestCalleeThatIsChosenAtRunTime verifies the same for the result of a call,
 // and for a function that is chosen at run time: it counts with every body it
 // can have.

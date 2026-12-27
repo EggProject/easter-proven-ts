@@ -190,11 +190,16 @@ func (walker *ownershipWalker) defaultConstructor(node *shimast.Node) {
 }
 
 // initializers walks the values of the fields of a class in a summary: they
-// run before the body of its constructor.
+// run before the body of its constructor. A field can hold a function that makes
+// another object of the class. The values of that one do again what the summary is
+// about to record, so they are walked once and not without an end.
 func (walker *ownershipWalker) initializers(class *shimast.Node) {
-	if walker.summary == nil {
+	if walker.summary == nil || slices.Contains(walker.initialized, class) {
 		return
 	}
+
+	walker.initialized = append(walker.initialized, class)
+	defer func() { walker.initialized = walker.initialized[:len(walker.initialized)-singleArgument] }()
 
 	for _, value := range initialValues(class) {
 		walker.expression(value)
