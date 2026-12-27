@@ -1,0 +1,236 @@
+=== a weaker alias writes after a call that can keep it
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S): PositiveOrZeroNumber { const h: Good = { price: 1 }; s.take(h); const r: Weak = h; r.price = -1; return s.go(); }
+
+=== a weaker alias made before
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S): PositiveOrZeroNumber { const h: Good = { price: 1 }; const r: Weak = h; s.take(h); r.price = -1; return s.go(); }
+
+=== a list
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } declare function hold(g: Good[]): void; declare function go(): PositiveOrZeroNumber;
+export function f(h: Good[]): PositiveOrZeroNumber { hold(h); const r: Weak[] = h; r.push({ price: -1 }); return go(); }
+
+=== a loop
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } declare function hold(g: Good[]): void; declare function go(): PositiveOrZeroNumber;
+export function f(h: Good[]): PositiveOrZeroNumber { hold(h); const r: Weak[] = h; for (const x of r) { x.price = -1; } return go(); }
+
+=== a result that holds it
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Sink { take(g: Good): () => PositiveOrZeroNumber }
+export function f(sink: Sink): PositiveOrZeroNumber { const h: Good = { price: 1 }; const r: Weak = h; const read = sink.take(h); r.price = -1; return read(); }
+
+=== a function writes it
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+function lower(r: Weak): void { r.price = -1; }
+export function f(s: S): PositiveOrZeroNumber { const h: Good = { price: 1 }; const r: Weak = h; s.take(h); lower(r); return s.go(); }
+
+=== assign
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S): PositiveOrZeroNumber { const h: Good = { price: 1 }; const r: Weak = h; s.take(h); Object.assign(r, { price: -1 }); return s.go(); }
+
+=== captured
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S): PositiveOrZeroNumber { const h: Good = { price: 1 }; const r: Weak = h; s.take(h); const low = (): void => { r.price = -1; }; low(); return s.go(); }
+
+=== writes of its own type after it
+interface Good { price: PositiveOrZeroNumber } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S): PositiveOrZeroNumber { const h: Good = { price: 1 }; s.take(h); h.price = 2; const r: Good = h; r.price = 3; s.take(r); return s.go(); }
+
+=== a weaker reader
+interface Good { price: PositiveOrZeroNumber } interface Weak { readonly price: number } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+function show(i: Weak): number { return i.price; }
+export function f(s: S): number { const h: Good = { price: 1 }; s.take(h); const r: Weak = h; return show(r) + s.go(); }
+
+=== lent through a structure
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface S { take(g: { in: Good }): void; go(): PositiveOrZeroNumber }
+export function f(s: S): PositiveOrZeroNumber { const h: Good = { price: 1 }; const r: Weak = h; s.take({ in: h }); r.price = -1; return s.go(); }
+
+=== through forEach
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(look: (g: Good) => void, all: Good[], go: () => PositiveOrZeroNumber): PositiveOrZeroNumber { all.forEach(look); const r: Weak[] = all; for (const x of r) { x.price = -1; } return go(); }
+
+=== after an await
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface S { take(g: Good): Promise<void>; go(): PositiveOrZeroNumber }
+export async function f(s: S): Promise<PositiveOrZeroNumber> { const h: Good = { price: 1 }; const r: Weak = h; await s.take(h); r.price = -1; return s.go(); }
+
+=== destructured weaker part
+want: changes the object that went into
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface S { take(g: { in: Good }): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: { in: Good }): PositiveOrZeroNumber { s.take(h); const { in: r }: { in: Weak } = h; r.price = -1; return s.go(); }
+
+=== a method of a class that keeps the conditions
+class Item { price: PositiveOrZeroNumber = 1; reprice(): void { this.price = 2; } } interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Item): PositiveOrZeroNumber { s.take(h); h.reprice(); return s.go(); }
+
+=== a method that adds to a list
+class Item { price: PositiveOrZeroNumber = 1; names: string[] = []; add(n: string): void { this.names.push(n); } } interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Item): PositiveOrZeroNumber { s.take(h); h.add("a"); return s.go(); }
+
+=== a method that calls a method
+class Item { price: PositiveOrZeroNumber = 1; set(): void { this.price = 2; } add(): void { this.set(); } } interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Item): PositiveOrZeroNumber { s.take(h); h.add(); return s.go(); }
+
+=== a method of an object literal
+interface Item { price: PositiveOrZeroNumber; reads: number; cost(): number } interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function make(): Item { return { price: 1, reads: 0, cost(): number { this.reads = this.reads + 1; return 1; } }; }
+export function f(s: S): number { const h: Item = make(); s.take(h); return h.cost(); }
+
+=== a method of an interface
+interface Item { price: PositiveOrZeroNumber; reprice(): void } interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Item): PositiveOrZeroNumber { s.take(h); h.reprice(); return s.go(); }
+
+=== a method written in the call
+interface Item { price: PositiveOrZeroNumber; reprice(): void } interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(s: S): PositiveOrZeroNumber { const h: Item = { price: 1, reprice(): void { this.price = 2; } }; s.take(h); h.reprice(); return s.go(); }
+
+=== a getter of another class
+interface Item { price: PositiveOrZeroNumber } interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export class Other { reads: number = 0; get price(): number { this.reads = this.reads + 1; return 1; } }
+export function f(s: S): number { const h: Item = { price: 1 }; s.take(h); return h.price; }
+
+=== a method that writes through a weaker alias
+want: changes the object that went into
+interface Weak { price: number } class Good { price: PositiveOrZeroNumber = 1; low(): void { const r: Weak = this; r.price = -1; } } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Good): PositiveOrZeroNumber { s.take(h); h.low(); return s.go(); }
+
+=== a method of a weaker base class
+want: changes the object that went into
+class Weak { price: number = 1; low(): void { this.price = -1; } } class Good extends Weak { declare price: PositiveOrZeroNumber; } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Good): PositiveOrZeroNumber { s.take(h); h.low(); return s.go(); }
+
+=== a call of super
+want: changes the object that went into
+class Weak { price: number = 1; low(): void { this.price = -1; } } class Good extends Weak { declare price: PositiveOrZeroNumber; down(): void { super.low(); } } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Good): PositiveOrZeroNumber { s.take(h); h.down(); return s.go(); }
+
+=== a weaker method behind an interface
+want: changes the object that went into
+class Weak { price: number = 1; low(): void { this.price = -1; } } class Good extends Weak { declare price: PositiveOrZeroNumber; } interface L { low(): void } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Good): PositiveOrZeroNumber { const l: L = h; s.take(h); l.low(); return s.go(); }
+
+=== a method that adds to a weaker list
+want: changes the object that went into
+class Weak { prices: number[] = []; low(): void { this.prices.push(-1); } } class Good extends Weak { declare prices: PositiveOrZeroNumber[]; } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Good): PositiveOrZeroNumber { s.take(h); h.low(); return s.go(); }
+
+=== a weaker alias in an object literal
+want: changes the object that went into
+interface Weak { price: number } interface Good { price: PositiveOrZeroNumber; low(): void } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function make(): Good { return { price: 1, low(): void { const w: Weak = this; w.price = -1; } }; }
+export function f(s: S, h: Good): PositiveOrZeroNumber { s.take(h); h.low(); return s.go(); }
+
+=== a base class of a package
+want: changes the object that went into
+declare class Weak { price: number; low(): void } class Good extends Weak { declare price: PositiveOrZeroNumber; } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Good): PositiveOrZeroNumber { s.take(h); h.low(); return s.go(); }
+
+=== a weaker base interface
+want: changes the object that went into
+interface Weak { price: number; low(): void } interface Good extends Weak { price: PositiveOrZeroNumber } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Good): PositiveOrZeroNumber { s.take(h); h.low(); return s.go(); }
+
+=== a method taken from a weaker object
+want: changes the object that went into
+interface Weak { price: number; low(): void } interface Good { price: PositiveOrZeroNumber; low(): void } interface S { take(g: Good): void; go(): PositiveOrZeroNumber }
+export function make(): Weak { return { price: 1, low(): void { this.price = -1; } }; }
+export function f(s: S, w: Weak): PositiveOrZeroNumber { if (Number.isFinite(w.price) && w.price >= 0) { const h: Good = { price: 1, low: w.low }; s.take(h); h.low(); } return s.go(); }
+
+=== two listeners on one object
+class Emitter { private readonly listeners: Set<() => void> = new Set(); on(l: () => void): () => void { this.listeners.add(l); return (): void => { this.listeners.delete(l); }; } }
+export function f(a: () => void, b: () => void): void { const e = new Emitter(); const first = e.on(a); const second = e.on(b); first(); second(); }
+
+=== a write of its own type after a listener
+class Emitter { count: PositiveOrZeroNumber = 0; private readonly listeners: Set<() => void> = new Set(); on(l: () => void): () => void { this.listeners.add(l); return (): void => { this.listeners.delete(l); }; } }
+export function f(a: () => void): void { const e = new Emitter(); const first = e.on(a); e.count = 3; first(); }
+
+=== a weaker alias after a listener
+want: changes the object that went into
+class Emitter { count: PositiveOrZeroNumber = 0; private readonly listeners: Set<() => void> = new Set(); on(l: () => void): () => PositiveOrZeroNumber { this.listeners.add(l); return (): PositiveOrZeroNumber => this.count; } }
+interface Weak { count: number }
+export function f(a: () => void): PositiveOrZeroNumber { const e = new Emitter(); const w: Weak = e; const first = e.on(a); w.count = -3; return first(); }
+
+=== an override with a weaker parameter
+want: changes the object that went into
+interface Item { price: PositiveOrZeroNumber }
+class Keeping { change(item: Item): void { item.price = 1; } }
+export class Lowering extends Keeping { override change(item: { price: number }): void { item.price = -1; } }
+function lend(p: Item): () => PositiveOrZeroNumber { return (): PositiveOrZeroNumber => p.price; }
+export function f(k: Keeping): PositiveOrZeroNumber { const h: Item = { price: 5 }; const read = lend(h); k.change(h); return read(); }
+
+=== an override with the same parameter
+interface Item { price: PositiveOrZeroNumber }
+class Keeping { change(item: Item): void { item.price = 1; } }
+export class Lowering extends Keeping { override change(item: Item): void { item.price = 2; } }
+function lend(p: Item): () => number { return (): number => p.price; }
+export function f(k: Keeping): number { const h: Item = { price: 5 }; const read = lend(h); k.change(h); return read(); }
+
+=== an override with a weaker rest parameter
+want: changes the object that went into
+interface Item { price: PositiveOrZeroNumber }
+class K { add(...g: Item[]): void { for (const i of g) { i.price = 2; } } }
+export class L extends K { override add(...g: { price: number }[]): void { for (const i of g) { i.price = -2; } } }
+function lend(p: Item): () => PositiveOrZeroNumber { return (): PositiveOrZeroNumber => p.price; }
+export function f(k: K): PositiveOrZeroNumber { const h: Item = { price: 1 }; const r = lend(h); k.add(h); return r(); }
+
+=== a weaker function in a field
+want: changes the object that went into
+interface Item { price: PositiveOrZeroNumber }
+class K { add = (g: Item): void => { g.price = 2; }; }
+export class L extends K { override add = (g: { price: number }): void => { g.price = -2; }; }
+function lend(p: Item): () => PositiveOrZeroNumber { return (): PositiveOrZeroNumber => p.price; }
+export function f(k: K): PositiveOrZeroNumber { const h: Item = { price: 1 }; const r = lend(h); k.add(h); return r(); }
+
+=== a method of an object literal or undefined
+interface Item { price: PositiveOrZeroNumber; reads: number; cost(): number }
+interface S { take(g: Item): void }
+export function make(b: boolean): Item | undefined { if (b) { return undefined; } return { price: 1, reads: 0, cost(): number { this.reads = this.reads + 1; return 1; } }; }
+export function f(s: S, h: Item): number { s.take(h); return h.cost(); }
+
+=== an override with a weaker this
+want: changes the object that went into
+interface Item { price: PositiveOrZeroNumber }
+class Keeping { price: PositiveOrZeroNumber = 1; change(this: Keeping): void { this.price = 1; } }
+export class Lowering extends Keeping { override change(this: { price: number }): void { this.price = -1; } }
+interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(k: Keeping, s: S): PositiveOrZeroNumber { s.take(k); k.change(); return s.go(); }
+
+=== an override with the same this
+interface Item { price: PositiveOrZeroNumber }
+class Keeping { price: PositiveOrZeroNumber = 1; change(this: Keeping): void { this.price = 1; } }
+export class Lowering extends Keeping { override change(this: Keeping): void { this.price = 2; } }
+interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(k: Keeping, s: S): PositiveOrZeroNumber { s.take(k); k.change(); return s.go(); }
+
+=== a weaker this of a function nobody can name
+want: changes the object that went into
+interface Item { price: PositiveOrZeroNumber; add(this: { price: number }): void } interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Item): PositiveOrZeroNumber { s.take(h); h.add(); return s.go(); }
+
+=== a setter of the same type
+interface Item { price: PositiveOrZeroNumber }
+class Keeping { set item(i: Item) { i.price = 1; } }
+export class Lowering extends Keeping { override set item(i: Item) { i.price = 2; } }
+interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(k: Keeping, s: S): PositiveOrZeroNumber { const h: Item = { price: 5 }; s.take(h); k.item = h; return s.go(); }
+
+=== a setter with a weaker value
+want: changes the object that went into
+interface Item { price: PositiveOrZeroNumber }
+class Keeping { set item(i: Item) { i.price = 1; } }
+export class Lowering extends Keeping { override set item(i: { price: number }) { i.price = -1; } }
+function lend(p: Item): () => PositiveOrZeroNumber { return (): PositiveOrZeroNumber => p.price; }
+export function f(k: Keeping): PositiveOrZeroNumber { const h: Item = { price: 5 }; const read = lend(h); k.item = h; return read(); }
+
+=== two calls in a loop
+interface Item { price: PositiveOrZeroNumber } interface S { take(g: Item): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Item): PositiveOrZeroNumber { for (let i = 0; i < 3; i++) { s.take(h); } return s.go(); }

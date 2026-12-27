@@ -496,7 +496,7 @@ func (flow *programFlow) enterFunction(call *callFlow, target *entity) {
 
 // pass connects the arguments of a call with the parameters of a function.
 func (flow *programFlow) pass(call *callFlow, made *functionCells) {
-	first := firstParameter(made.held.node)
+	first := leadingThisParameters(made.held.node)
 
 	for index, argument := range call.arguments {
 		flow.move(argument, made.passed)

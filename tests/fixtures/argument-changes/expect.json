@@ -3136,14 +3136,6 @@
       {
         "code": "CP401",
         "file": "src/outside-given-nested.ts",
-        "line": 19,
-        "contains": [
-          "t is used after it was moved into parameter given of patch at src/outside-given-nested.ts:16, which can store it, because its body is not visible"
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/outside-given-nested.ts",
         "line": 20,
         "contains": [
           "item is used after it was moved into parameter item of t.step at src/outside-given-nested.ts:19, which can store it, because its body is not visible"
@@ -3168,14 +3160,6 @@
         "contains": [
           "End not proven for patch(t) in module top level",
           "no analysis of the package shows that patch ends"
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/outside-given.ts",
-        "line": 19,
-        "contains": [
-          "t is used after it was moved into parameter given of patch at src/outside-given.ts:16, which can store it, because its body is not visible"
         ]
       },
       {
@@ -3661,7 +3645,7 @@
         "file": "src/pushed-closure.ts",
         "line": 25,
         "contains": [
-          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/array-subclass.ts:11"
+          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/pushed-closure.ts:12"
         ]
       },
       {
@@ -3669,7 +3653,7 @@
         "file": "src/pushed-closure.ts",
         "line": 26,
         "contains": [
-          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/array-subclass.ts:11"
+          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/pushed-closure.ts:12"
         ]
       },
       {
@@ -4171,12 +4155,18 @@
         ]
       },
       {
-        "code": "CP401",
+        "code": "CP403",
         "file": "src/shorthand-captured-returned.ts",
         "line": 18,
         "contains": [
-          "item is used after it was moved into parameter item of make at src/shorthand-captured-returned.ts:16, which stores it at src/shorthand-captured-returned.ts:12"
+          "item changes the object that went into parameter item of make at src/shorthand-captured-returned.ts:16, which can still hold it, through a type that allows a write that breaks a condition of it"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorthand-captured-returned.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -4247,12 +4237,26 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP401",
+        "code": "CP403",
+        "file": "src/shorthand-function-returned.ts",
+        "line": 20,
+        "contains": [
+          "held changes the object that went into parameter item of make at src/shorthand-function-returned.ts:19, which can still hold it, through a type that allows a write that breaks a condition of it"
+        ]
+      },
+      {
+        "code": "CP403",
         "file": "src/shorthand-function-returned.ts",
         "line": 21,
         "contains": [
-          "item is used after it was moved into parameter item of make at src/shorthand-function-returned.ts:19, which stores it at src/shorthand-function-returned.ts:12"
+          "item changes the object that went into parameter item of make at src/shorthand-function-returned.ts:19, which can still hold it, through a type that allows a write that breaks a condition of it"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorthand-function-returned.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -4265,7 +4269,7 @@
         "file": "src/shorthand-function-stored.ts",
         "line": 24,
         "contains": [
-          "item is used after it was moved into parameter item of make at src/shorthand-function-stored.ts:23, which stores it at src/array-subclass.ts:11"
+          "item is used after it was moved into parameter item of make at src/shorthand-function-stored.ts:23, which stores it at src/shorthand-function-stored.ts:13"
         ]
       },
       {

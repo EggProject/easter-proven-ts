@@ -118,6 +118,7 @@
     "tests/fixtures/ownership-correct-storing",
     "tests/fixtures/ownership-errors",
     "tests/fixtures/ownership-facts",
+    "tests/fixtures/ownership-function-values-correct",
     "tests/fixtures/ownership-hidden-calls-correct",
     "tests/fixtures/ownership-hidden-calls-wrong",
     "tests/fixtures/ownership-holders-correct",

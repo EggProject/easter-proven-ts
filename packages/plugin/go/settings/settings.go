@@ -138,6 +138,9 @@ const (
 	// follows before it tells no two values apart any more. A project of 116 files with loops
 	// needs 80 thousand.
 	GivenWorkLimit = 2_000_000
+	// MaximumWrittenPlaces is how many objects inside an argument the ownership rules tell
+	// apart when a function writes them. A function that writes more can write every one.
+	MaximumWrittenPlaces = 16
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.

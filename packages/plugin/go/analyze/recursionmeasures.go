@@ -78,7 +78,7 @@ func (prover *prover) startCode(function *shimast.Node) {
 
 	entries := make([]sizedValue, settings.EmptyLength, len(function.Parameters()))
 
-	for _, parameter := range function.Parameters()[firstParameter(function):] {
+	for _, parameter := range function.Parameters()[leadingThisParameters(function):] {
 		entry := unknownValue()
 
 		if name := parameter.Name(); name.Kind == shimast.KindIdentifier &&

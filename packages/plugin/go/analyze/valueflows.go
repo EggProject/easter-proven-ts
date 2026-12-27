@@ -109,12 +109,12 @@ func (group *valueGroup) lost(place *keptPlace) {
 
 // unproven is a place at which the analysis loses sight of a value.
 func (*groupReader) unproven(node *shimast.Node) *keptPlace {
-	return &keptPlace{file: sourceFileOf(node), node: node, unproven: true}
+	return &keptPlace{file: sourceFileOf(node), node: node, unproven: true, elsewhere: false}
 }
 
 // heldAt is a place that holds a value after the call.
 func (*groupReader) heldAt(node *shimast.Node) *keptPlace {
-	return &keptPlace{file: sourceFileOf(node), node: node, unproven: false}
+	return &keptPlace{file: sourceFileOf(node), node: node, unproven: false, elsewhere: false}
 }
 
 // valueFate is what the ways of a value inside a function show of it.

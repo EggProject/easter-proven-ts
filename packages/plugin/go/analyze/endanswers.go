@@ -1,0 +1,59 @@
+package analyze
+
+import (
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+)
+
+// endAnswers is what the proof that every loop, recursion and traversal ends remembers of
+// the program, so that no question is answered twice in one run.
+type endAnswers struct {
+	// sharing follows where the values from outside of the program come from (givenFlow).
+	sharing *programFlow
+	// growths remembers what the code of each loop can make larger (growthIn).
+	growths map[*shimast.Node]*growth
+	// uses remembers for each file where its variables are named (usesOf).
+	uses map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node
+	// accessors are the places that give a member code of its own, by its name, once
+	// read.
+	accessors map[string][]memberCode
+	// hiding says for a class whether other code can get one of its objects (hidesObjects).
+	hiding map[*shimast.Node]bool
+	// givenGlobals says for an object of the library whether the program can replace it
+	// (givesGlobal).
+	givenGlobals map[string]bool
+	// listOperations are the places that replace an operation of a list, once
+	// searched (searchListReplacements).
+	listOperations *listReplacements
+	// executions are what the runs of functions and modules showed.
+	executions map[*shimast.Node]executionResult
+	// guards are the checks that keep code from outside of the program from making a
+	// loop endless.
+	guards *sizeGuards
+	// endingLoops are the loops of generators that end for every reader.
+	endingLoops map[*shimast.Node]bool
+	// mentions are the functions that code can run without naming them.
+	mentions *functionMentions
+	// recursion proves that the calls of the project end.
+	recursion *recursionProof
+	// structures proves that a walk along the parts of a value ends.
+	structures *structures
+}
+
+// newEndAnswers are the answers before the first question.
+func newEndAnswers() endAnswers {
+	return endAnswers{
+		sharing:        nil,
+		growths:        map[*shimast.Node]*growth{},
+		uses:           map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
+		accessors:      nil,
+		hiding:         map[*shimast.Node]bool{},
+		givenGlobals:   map[string]bool{},
+		listOperations: nil,
+		executions:     map[*shimast.Node]executionResult{},
+		guards:         newSizeGuards(),
+		endingLoops:    map[*shimast.Node]bool{},
+		mentions:       nil,
+		recursion:      nil,
+		structures:     nil,
+	}
+}

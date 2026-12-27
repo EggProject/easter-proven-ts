@@ -80,6 +80,9 @@ type Result struct {
 
 // Analyzer holds per-run state.
 type Analyzer struct {
+	// endAnswers is what the proof that everything ends remembers.
+	endAnswers
+
 	program *driver.Program
 	checker *shimchecker.Checker
 	solver  *smt.Solver
@@ -104,6 +107,37 @@ type Analyzer struct {
 	madeShapes map[*shimast.Node]*shape
 	// resolvingTypes are the expressions whose writtenType is being found.
 	resolvingTypes map[*shimast.Node]bool
+	// strangeParameters are the parameters of the functions that a function value
+	// can be, nil until they are asked for, and strangeWrites remembers what they
+	// can do to a value (strangers).
+	strangeParameters map[lentParameter]bool
+	strangeWrites     map[strangeWrite]bool
+	// libraryStores remembers which types an object of the library can stand behind
+	// (isLibraryStore), and refused which objects TypeScript refuses as a receiver.
+	libraryStores map[foreignKey]bool
+	refused       map[refusedOwner]bool
+	// madeFields are the names of the fields of every object that the project shows, nil
+	// until they are asked for, and commonObjects remembers which types one of them has.
+	madeFields    []map[string]bool
+	commonObjects map[shapePair]bool
+	// unseenBreaks remembers the answers of breaksUnseen, openBreaks the questions of the
+	// one that is being answered, and conditionFree the
+	// declarations from which no condition is reached.
+	unseenBreaks  map[shapePair]bool
+	openBreaks    map[shapePair]bool
+	conditionFree map[*shimast.Symbol]bool
+	// detachedReceivers is the answer of detachedOwners.
+	detachedReceivers *receiverTypes
+	// everyValue is the type of a value whose declared type shows nothing (holder.retyped),
+	// and plainValue the one of such a value that no condition can stand on.
+	everyValue *shape
+	plainValue *shape
+	// unseen are the members that the shape of a type leaves out, and completedShapes the
+	// types with them, as far as they were asked for.
+	unseen          map[*shape]*unseenMembers
+	completedShapes map[*shape]*shape
+	// assignedIn are the names that a function assigns, as far as they were asked for.
+	assignedIn map[*shimast.Node]map[string]bool
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -137,37 +171,7 @@ type Analyzer struct {
 	identifiers map[*shimast.SourceFile]map[string][]*shimast.Node
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
-	unchanged map[*shimast.Symbol]bool
-	// sharing follows where the values from outside of the program come from (givenFlow).
-	sharing *programFlow
-	// growths remembers what the code of each loop can make larger (growthIn).
-	growths map[*shimast.Node]*growth
-	// uses remembers for each file where its variables are named (usesOf).
-	uses map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node
-	// accessors are the places that give a member code of its own, by its name, once
-	// read.
-	accessors map[string][]memberCode
-	// hiding says for a class whether other code can get one of its objects (hidesObjects).
-	hiding map[*shimast.Node]bool
-	// givenGlobals says for an object of the library whether the program can replace it
-	// (givesGlobal).
-	givenGlobals map[string]bool
-	// listOperations are the places that replace an operation of a list, once
-	// searched (searchListReplacements).
-	listOperations *listReplacements
-	// executions are what the runs of functions and modules showed.
-	executions map[*shimast.Node]executionResult
-	// guards are the checks that keep code from outside of the program from making a
-	// loop endless.
-	guards *sizeGuards
-	// endingLoops are the loops of generators that end for every reader.
-	endingLoops map[*shimast.Node]bool
-	// mentions are the functions that code can run without naming them.
-	mentions *functionMentions
-	// recursion proves that the calls of the project end.
-	recursion *recursionProof
-	// structures proves that a walk along the parts of a value ends.
-	structures       *structures
+	unchanged        map[*shimast.Symbol]bool
 	workingDirectory string
 	options          configuration.Options
 	// library is every contract of the library, ordered by name, once read.
@@ -203,6 +207,21 @@ func New(
 		bindingTypes:      map[*shimast.Symbol]*shape{},
 		madeShapes:        map[*shimast.Node]*shape{},
 		resolvingTypes:    map[*shimast.Node]bool{},
+		strangeParameters: nil,
+		strangeWrites:     map[strangeWrite]bool{},
+		libraryStores:     map[foreignKey]bool{},
+		refused:           map[refusedOwner]bool{},
+		madeFields:        nil,
+		commonObjects:     map[shapePair]bool{},
+		unseenBreaks:      map[shapePair]bool{},
+		openBreaks:        map[shapePair]bool{},
+		conditionFree:     map[*shimast.Symbol]bool{},
+		detachedReceivers: nil,
+		everyValue:        anythingShape(),
+		plainValue:        anythingShape(),
+		unseen:            map[*shape]*unseenMembers{},
+		completedShapes:   map[*shape]*shape{},
+		assignedIn:        map[*shimast.Node]map[string]bool{},
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
@@ -218,23 +237,11 @@ func New(
 		identifiers:       map[*shimast.SourceFile]map[string][]*shimast.Node{},
 		unchanged:         map[*shimast.Symbol]bool{},
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
-		sharing:           nil,
-		growths:           map[*shimast.Node]*growth{},
-		uses:              map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
-		accessors:         nil,
-		hiding:            map[*shimast.Node]bool{},
-		givenGlobals:      map[string]bool{},
-		listOperations:    nil,
-		executions:        map[*shimast.Node]executionResult{},
-		guards:            newSizeGuards(),
-		endingLoops:       map[*shimast.Node]bool{},
-		mentions:          nil,
+		endAnswers:        newEndAnswers(),
 		ownership:         true,
 		library:           nil,
 		diagnostics:       nil,
 		proved:            noneProved,
-		recursion:         nil,
-		structures:        nil,
 	}
 }
 

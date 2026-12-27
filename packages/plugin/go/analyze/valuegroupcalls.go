@@ -830,7 +830,7 @@ func (reader *groupReader) ranByMembers(call *groupCall, name string) {
 func (reader *groupReader) usedByMembers(call *groupCall, name string) {
 	receiver := reader.analyzer.checker.GetTypeAtLocation(call.callee.Expression())
 	for _, member := range reader.analyzer.named(memberKey{name: name, kind: calledMember}, receiver) {
-		reader.usedBy(call, reader.analyzer.effectsBehind(member))
+		reader.usedBy(call, reader.analyzer.effectsOfOther(member, receiver))
 	}
 }
 

@@ -18,6 +18,20 @@
       },
       {
         "code": "CP100",
+        "file": "src/change-after-the-call.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/change-after-the-call.ts",
+        "line": 16,
+        "contains": [
+          "draft changes the object that went into parameter item of shelf.put at src/change-after-the-call.ts:15, which can still hold it, through a type that allows a write that breaks a condition of it"
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/conversion-stores-object.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]

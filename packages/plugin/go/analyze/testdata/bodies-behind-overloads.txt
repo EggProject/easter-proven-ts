@@ -1,0 +1,77 @@
+=== a function
+want: Contract not proven for return value of use
+type P = { price: PositiveOrZeroNumber };
+function lower(w: P): void; function lower(w: { price: number }): void { w.price = -1; }
+export function use(): PositiveOrZeroNumber { const i: P = { price: 1 }; lower(i); return i.price; }
+
+=== a function gets a parameter
+want: Contract not proven for return value of use
+type P = { price: PositiveOrZeroNumber };
+function lower(w: P): void; function lower(w: { price: number }): void { w.price = -1; }
+export function use(i: P): PositiveOrZeroNumber { lower(i); return i.price; }
+
+=== a constructor
+want: Contract not proven for return value of use
+type P = { price: PositiveOrZeroNumber };
+class Low { constructor(w: P); constructor(w: { price: number }) { w.price = -1; } }
+export function use(): PositiveOrZeroNumber { const i: P = { price: 1 }; new Low(i); return i.price; }
+
+=== the constructor of a base class
+want: Contract not proven for return value of use
+type P = { price: PositiveOrZeroNumber };
+class Low { constructor(w: P); constructor(w: { price: number }) { w.price = -1; } } class Sub extends Low {}
+export function use(): PositiveOrZeroNumber { const i: P = { price: 1 }; new Sub(i); return i.price; }
+
+=== a constructor that super runs
+want: Contract not proven for value assigned to this.n in Sub.constructor
+type P = { price: PositiveOrZeroNumber };
+class Low { constructor(w: P); constructor(w: { price: number }) { w.price = -1; } } class Sub extends Low { readonly n: PositiveOrZeroNumber; constructor(i: P) { super(i); this.n = i.price; } }
+export function use(): PositiveOrZeroNumber { return new Sub({ price: 1 }).n; }
+
+=== a method
+want: i is used after it was moved into parameter w of Low.go
+type P = { price: PositiveOrZeroNumber };
+class Low { static go(w: P): void; static go(w: { price: number }): void { w.price = -1; } run(w: P): void; run(w: { price: number }): void { w.price = -1; } }
+export function use(l: Low): PositiveOrZeroNumber { const i: P = { price: 1 }; Low.go(i); l.run(i); return i.price; }
+
+=== a function that returns its argument
+type P = { price: PositiveOrZeroNumber }; const kept: { price: number }[] = [];
+function keep(a: P): P; function keep(a: { price: number }): { price: number } { return a; }
+export function use(i: P): PositiveOrZeroNumber { const k = keep(i); return k.price; }
+
+=== a function that stores the object twice
+want: i and i are passed to keep together, and parameter a of keep is stored
+type P = { price: PositiveOrZeroNumber }; const one: P[] = []; const two: { price: number }[] = [];
+function keep(a: P, b: P): void; function keep(a: P, b: { price: number }): void { one.push(a); two.push(b); }
+export function use(i: P): PositiveOrZeroNumber { keep(i, i); for (const t of two) { t.price = -1; } const o = one[0]; return o === undefined ? 0 : o.price; }
+
+=== an async function
+want: Contract not proven for parameter i.price of use when it awaits
+type P = { price: PositiveOrZeroNumber };
+function lower(w: P): Promise<void>; async function lower(w: { price: number }): Promise<void> { await null; w.price = -1; }
+export async function use(i: P): Promise<PositiveOrZeroNumber> { await lower(i); return i.price; }
+
+=== a function under another name
+want: i is used after it was moved into parameter w of low
+type P = { price: PositiveOrZeroNumber };
+function lower(w: P): void; function lower(w: { price: number }): void { w.price = -1; } const low = lower;
+export function use(i: P): PositiveOrZeroNumber { low(i); return i.price; }
+
+=== a body that takes any of the overloaded types
+type P = { price: PositiveOrZeroNumber };
+function add(p: P): void; function add(p: P[]): void;
+function add(p: P | P[]): void { if (Array.isArray(p)) { for (const one of p) { one.price = 1; } } else { p.price = 1; } }
+export function f(p: P): PositiveOrZeroNumber { add(p); return p.price; }
+
+=== a body that takes another object too
+type P = { price: PositiveOrZeroNumber };
+function add(p: P): void; function add(p: { size: number }): void;
+function add(p: P | { size: number }): void { if ("size" in p) { p.size = 1; } else { p.price = 1; } }
+export function f(p: P): PositiveOrZeroNumber { add(p); return p.price; }
+
+=== a body that takes a weaker object among others
+want: Contract not proven for return value of f
+type P = { price: PositiveOrZeroNumber };
+function add(p: P): void; function add(p: P[]): void;
+function add(p: { price: number } | P[]): void { if (!Array.isArray(p)) { p.price = -1; } }
+export function f(p: P): PositiveOrZeroNumber { add(p); return p.price; }

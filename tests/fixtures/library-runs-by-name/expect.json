@@ -30,14 +30,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP401",
-        "file": "src/callback-this.ts",
-        "line": 9,
-        "contains": [
-          "box is used after it was moved into parameter box of run at src/callback-this.ts:8, which can store it, because its body is not visible"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/callback-this.ts",
         "line": 9,
@@ -499,14 +491,6 @@
         ]
       },
       {
-        "code": "CP402",
-        "file": "src/element-changes-itself.ts",
-        "line": 12,
-        "contains": [
-          "[loud, loud] cannot be moved into parameter items of use, which can store it, because its body is not visible: loud is declared outside this function"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/element-changes-itself.ts",
         "line": 12,
@@ -608,14 +592,6 @@
         "contains": ["End not proven for String(kept) in act", "it runs code that is not known"]
       },
       {
-        "code": "CP401",
-        "file": "src/false-type-through-any.ts",
-        "line": 6,
-        "contains": [
-          "loud is used after it was moved into parameter loud of act at src/false-type-through-any.ts:6, which can store it, because its body is not visible"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/false-type-through-any.ts",
         "line": 6,
@@ -652,14 +628,6 @@
         "contains": [
           "End not proven for JSON.stringify(kept) in act",
           "it runs code that is not known"
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/false-type-through-predicate.ts",
-        "line": 6,
-        "contains": [
-          "loud is used after it was moved into parameter loud of act at src/false-type-through-predicate.ts:6, which can store it, because its body is not visible"
         ]
       },
       {
@@ -1411,14 +1379,6 @@
         ]
       },
       {
-        "code": "CP402",
-        "file": "src/promise-changes-itself.ts",
-        "line": 12,
-        "contains": [
-          "[loud, loud] cannot be moved into parameter items of use, which can store it, because its body is not visible: loud is declared outside this function"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/promise-changes-itself.ts",
         "line": 12,
@@ -1814,14 +1774,6 @@
         "contains": [
           "End not proven for product.price - 5 in use",
           "it runs code that is not known"
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/spread-hidden-by-assertion.ts",
-        "line": 12,
-        "contains": [
-          "[loud, loud] cannot be moved into parameter items of use, which can store it, because its body is not visible: loud is declared outside this function"
         ]
       },
       {

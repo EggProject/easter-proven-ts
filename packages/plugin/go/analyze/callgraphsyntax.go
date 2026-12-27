@@ -624,9 +624,9 @@ func (flow *programFlow) function(node *shimast.Node) *functionCells {
 	return made
 }
 
-// firstParameter is the number of parameters named this before the first one that
+// leadingThisParameters is how many parameters named this stand before the first one that
 // gets an argument.
-func firstParameter(function *shimast.Node) int {
+func leadingThisParameters(function *shimast.Node) int {
 	if parameters := function.Parameters(); len(parameters) > settings.EmptyLength &&
 		isThisParameter(parameters[settings.FirstElement]) {
 		return singleParameter

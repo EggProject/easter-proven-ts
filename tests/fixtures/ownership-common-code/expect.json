@@ -167,7 +167,7 @@
         "file": "src/services-called-together.ts",
         "line": 83,
         "contains": [
-          "view and view are passed to Promise.all together, and parameter this of view.lower can change them: readonly does not bind the function that is called"
+          "view and view are passed to Promise.all together, and parameter this of view.read can change them: readonly does not bind the function that is called"
         ]
       },
       {

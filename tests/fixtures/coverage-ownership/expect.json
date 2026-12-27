@@ -17,6 +17,23 @@
         "contains": ["Contract not proven for return value of storedWrong."]
       },
       {
+        "code": "CP401",
+        "file": "src/argument-of-a-function-value.ts",
+        "line": 22,
+        "contains": [
+          "coin is used after it was moved into parameter coin of store at src/argument-of-a-function-value.ts:20, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/argument-of-a-function-value.ts",
+        "line": 30,
+        "contains": [
+          "End not proven for the for...of over rules in allowed",
+          "rule.allows(parcel) at src/argument-of-a-function-value.ts:31 can add an element to rules during the traversal"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/borrowed-in-callback.ts",
         "line": 13,
@@ -146,6 +163,14 @@
         "line": 21,
         "contains": [
           "Contract not proven for parameter item.price of spoilFromAPair when it returns."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/object-behind-a-class.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was moved into parameter item of reader.add at src/object-behind-a-class.ts:15, which can store it, because its body is not visible"
         ]
       },
       {

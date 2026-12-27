@@ -133,7 +133,7 @@ func parametersOf(code *shimast.Node) []*shimast.Node {
 		return nil
 	}
 
-	return function.Parameters()[firstParameter(function):]
+	return function.Parameters()[leadingThisParameters(function):]
 }
 
 // arcInto is what a call gives to a parameter, when it is a part of a parameter of the

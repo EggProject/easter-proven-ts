@@ -360,7 +360,7 @@ func parameterGiven(code, call *shimast.Node, position int) *shimast.Node {
 		return nil
 	}
 
-	index := position + firstParameter(function)
+	index := position + leadingThisParameters(function)
 	if index >= len(function.Parameters()) ||
 		function.Parameters()[index].AsParameterDeclaration().DotDotDotToken != nil || mentionsArguments(function) {
 		return nil

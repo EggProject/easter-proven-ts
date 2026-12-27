@@ -111,13 +111,20 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 // call another type.
 func (walker *ownershipWalker) checkedByPredicate(node *shimast.Node) {
 	signature := walker.analyzer.checker.GetResolvedSignature(node)
-	if signature == nil || signature.Declaration() == nil || predicateOf(signature.Declaration()) == nil {
+	if signature == nil || signature.Declaration() == nil {
 		return
 	}
 
+	predicate := predicateOf(signature.Declaration())
+	if predicate == nil {
+		return
+	}
+
+	given := walker.analyzer.assertedValue(predicate)
+
 	for _, argument := range argumentsOf(node) {
 		if argument != nil {
-			walker.retypes(walker.holdersOf(argument))
+			walker.retypes(walker.holdersOf(argument), given)
 		}
 	}
 }
@@ -232,7 +239,7 @@ func (walker *ownershipWalker) lentOutside(argument *shimast.Node, name string) 
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: name, holders: nil,
 		effect:   anyEffect(),
-		callback: false, callbackChanges: false, readonly: false, into: "",
+		callback: false, callbackChanges: false, readonly: false, place: nil, into: "",
 	}
 
 	if argument.Kind != shimast.KindSpreadElement &&
@@ -305,9 +312,15 @@ func (walker *ownershipWalker) callback(node, argument *shimast.Node, elements [
 		walker.furtherArguments(node, argument, function, elements)
 	}
 
+	var declared *shape
+	if callee := skipOuter(calleeOf(node)); function == nil && isMemberAccess(callee) {
+		// It borrows the elements as in a call of its own (strangers).
+		declared, effect.guessed = walker.analyzer.writtenType(callee.Expression()), true
+	}
+
 	walker.applyEffect(node, &lentArgument{
-		node: argument, declared: nil, parameter: "the elements", holders: elements,
-		effect: effect, callback: false, callbackChanges: false, readonly: false,
+		node: argument, declared: declared, parameter: "the elements", holders: elements,
+		effect: effect, callback: false, callbackChanges: false, readonly: false, place: nil,
 		into: "",
 	})
 }
@@ -334,7 +347,7 @@ func (walker *ownershipWalker) furtherArguments(node, callback, function *shimas
 		})
 		walker.applyEffect(node, &lentArgument{
 			node: argument, declared: nil, parameter: "", holders: holders, effect: effect,
-			callback: false, callbackChanges: false, readonly: false,
+			callback: false, callbackChanges: false, readonly: false, place: nil,
 			into: "the function " + nodeText(walker.file, calleeOf(node)) + " runs",
 		})
 	}
@@ -352,7 +365,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 
 		if walker.analyzer.getsNoObject(argument) {
 			effect := noEffect()
-			effect.changed, effect.written = true, true
+			effect.changed, effect.written, effect.places = true, true, anywhere
 
 			return effect
 		}
@@ -365,7 +378,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 
 	effect := effects.onAnyArgument()
 	if effect.kept == nil && effect.awaited != nil {
-		effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited, unproven: false}
+		effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited, unproven: false, elsewhere: false}
 	}
 
 	return effect
@@ -864,6 +877,10 @@ func (walker *ownershipWalker) leftByCall(lent *lentArgument) []*holder {
 // The promise of an async function holds what the function throws, too.
 func (walker *ownershipWalker) givenBack(lent *lentArgument, asynchronous bool) []*holder {
 	switch {
+	case walker.summary == nil && lent.isHeldByResult():
+		walker.encloses(lent.holders)
+
+		return walker.notGivenAway(lent)
 	case lent.isGiven():
 		return nil
 	case walker.isLostByCall(lent):
@@ -882,7 +899,7 @@ func (walker *ownershipWalker) givenBack(lent *lentArgument, asynchronous bool) 
 // isGiven reports whether the body of the callee stores an argument at a
 // place that is known.
 func (lent *lentArgument) isGiven() bool {
-	return lent.effect.kept != nil && lent.effect.kept.node != nil
+	return lent.effect.kept != nil && !lent.effect.kept.isGuessed()
 }
 
 // notGivenAway are the holders that keep the value of an argument the callee
@@ -980,9 +997,10 @@ func (walker *ownershipWalker) rejects(node, declaration *shimast.Node, effects 
 		return
 	}
 
-	for _, lent := range walker.lentTo(node, declaration, effects) {
-		if lent.effect.thrown {
-			for _, current := range lent.holders {
+	lent := walker.lentTo(node, declaration, effects)
+	for index := range lent {
+		if lent[index].effect.thrown {
+			for _, current := range lent[index].holders {
 				walker.rejected[current.ofBinding()] = true
 			}
 		}

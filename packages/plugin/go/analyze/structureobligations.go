@@ -76,7 +76,7 @@ type givenArgument struct {
 
 // argumentOf finds what an edge of the call graph gives to a parameter.
 func (found *structures) argumentOf(run codeRun, parameter *shimast.Node) givenArgument {
-	position := slices.Index(parameter.Parent.Parameters(), parameter) - firstParameter(parameter.Parent)
+	position := slices.Index(parameter.Parent.Parameters(), parameter) - leadingThisParameters(parameter.Parent)
 
 	switch {
 	case run.direct && found.makesList(run):

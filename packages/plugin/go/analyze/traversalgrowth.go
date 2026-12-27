@@ -911,7 +911,7 @@ func (growth *growthSearch) rootBehind(expression *shimast.Node) holderRoot {
 func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	analyzer := growth.analyzer
 
-	if !analyzer.canBeSame(expression, growth.held) || analyzer.makesCollection(expression) ||
+	if !analyzer.canStandForSame(expression, growth.held) || analyzer.makesCollection(expression) ||
 		analyzer.isOnlyInField(expression, growth.held) || analyzer.isOnlyInField(growth.held, expression) {
 		return false
 	}
@@ -998,11 +998,11 @@ func (growth *growthSearch) isHeldOnce(root holderRoot) bool {
 	return root.symbol != nil && !root.isPath && growth.analyzer.isOnlyHolder(root.symbol, growth.whole)
 }
 
-// canBeSame reports whether two expressions can stand for the same value: an array
+// canStandForSame reports whether two expressions can stand for the same value: an array
 // is no Set, a Set no Map, and an expression that makes an object gives a new one.
 // Every other type that is not primitive can be each, also an interface with one
 // method of a Set.
-func (analyzer *Analyzer) canBeSame(expression, held *shimast.Node) bool {
+func (analyzer *Analyzer) canStandForSame(expression, held *shimast.Node) bool {
 	switch skipOuter(expression).Kind {
 	case shimast.KindObjectLiteralExpression, shimast.KindFunctionExpression, shimast.KindArrowFunction,
 		shimast.KindNewExpression:
