@@ -316,10 +316,29 @@ func (flow *programFlow) bindFunction(call *callFlow, target *entity) {
 		flow.pass(call, flow.function(target.node))
 		flow.put(call.result, flow.boundOf(target))
 	case classEntity:
-		flow.move(call.receiver, flow.class(target.node).passed)
+		flow.passToClass(call, target)
 		flow.put(call.result, flow.boundOf(target))
 	default:
 		flow.put(call.result, target)
+		flow.bindUnfollowed(call)
+
+		// A function of the library hands what it gets to no other code.
+		if flow.given != nil && target.kind != libraryEntity {
+			flow.giveAway(call)
+		}
+	}
+}
+
+// passToClass gives the arguments of bind to the constructor of a class. The new object is
+// its this, whatever bind gets for it.
+func (flow *programFlow) passToClass(call *callFlow, target *entity) {
+	made := flow.class(target.node)
+	flow.move(call.receiver, made.passed)
+
+	if constructor := constructorOf(target.node); constructor != nil {
+		passing := *call
+		passing.receiver = made.self
+		flow.pass(&passing, flow.function(constructor))
 	}
 }
 

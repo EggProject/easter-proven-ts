@@ -345,6 +345,15 @@
       {
         "code": "CP200",
         "file": "src/parameters.ts",
+        "line": 45,
+        "contains": [
+          "End not proven for the for...of over values in fieldHoldsParameter",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameters.ts",
         "line": 53,
         "contains": ["End not proven for the for...of over values in namesListAgain"]
       },

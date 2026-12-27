@@ -10,3 +10,11 @@ export class Basket {
     }
   }
 }
+
+// The program itself gives the list.
+export function give(basket: Basket): void {
+  const [all] = basket.all();
+  if (all !== undefined) {
+    basket.addAll(all);
+  }
+}

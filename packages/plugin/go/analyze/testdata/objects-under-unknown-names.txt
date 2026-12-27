@@ -253,7 +253,6 @@ export function f(item: Good, absent: Item | null): PositiveOrZeroNumber { lower
 export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { pair[0] = 1; }
 
 === a right number in a tuple of a list
-end not proven: for the for...of over pairs in f
 export function f(pairs: [string, PositiveOrZeroNumber][]): void { for (const pair of pairs) { pair[1] = 2; } }
 
 === a tuple under the type of a list

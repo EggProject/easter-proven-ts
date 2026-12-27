@@ -9,3 +9,8 @@ class Basket {
 }
 const basket = new Basket();
 export { basket };
+
+// The program itself gives the list.
+export function give(basket: Basket): void {
+  basket.addAll(basket["items"]);
+}

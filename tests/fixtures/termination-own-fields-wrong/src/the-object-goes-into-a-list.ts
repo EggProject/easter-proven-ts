@@ -11,3 +11,8 @@ export function f(): Basket[] {
   const basket = new Basket();
   return [basket];
 }
+
+// The program itself gives the list.
+export function give(basket: Basket): void {
+  basket.addAll(basket["items"]);
+}

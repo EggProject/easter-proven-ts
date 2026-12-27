@@ -8,3 +8,8 @@ class Basket {
   }
 }
 export const basket = new Basket();
+
+// The program itself gives the list.
+export function give(basket: Basket): void {
+  basket.addAll(basket["items"]);
+}

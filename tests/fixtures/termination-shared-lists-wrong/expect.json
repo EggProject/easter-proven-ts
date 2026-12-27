@@ -4,6 +4,64 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/a-bound-method.ts",
+        "line": 6,
+        "contains": ["End not proven for the for...of over names in byMethod"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-bound-method.ts",
+        "line": 6,
+        "contains": [
+          "names is used after it was moved into parameter argument 2 of put at src/a-bound-method.ts:5, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-bound-method.ts",
+        "line": 7,
+        "contains": [
+          "groups is used after it was moved into parameter argument 1 of groups.set.bind at src/a-bound-method.ts:4"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-bound-method.ts",
+        "line": 15,
+        "contains": ["End not proven for the for...of over names in byArguments"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-bound-method.ts",
+        "line": 15,
+        "contains": [
+          "names is used after it was moved into parameter argument 3 of groups.set.bind at src/a-bound-method.ts:13"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-bound-method.ts",
+        "line": 16,
+        "contains": [
+          "groups is used after it was moved into parameter argument 1 of groups.set.bind at src/a-bound-method.ts:13"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-bound-method.ts",
+        "line": 27,
+        "contains": ["End not proven for the for...of over names in byConstructor"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-bound-method.ts",
+        "line": 27,
+        "contains": [
+          "names is used after it was moved into parameter argument 2 of Keeps.bind at src/a-bound-method.ts:25"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/a-calculated-name.ts",
         "line": 6,
         "contains": [
@@ -464,6 +522,20 @@
           "End not proven for the for...of over list in run.",
           "found?.push(entry) at src/find-gives-the-list.ts:7 can add an element to list during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-from.ts",
+        "line": 6,
+        "contains": ["End not proven for the for...of over names in run"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/iterator-from.ts",
+        "line": 6,
+        "contains": [
+          "names is used after it was moved into parameter argument 1 of Iterator.from at src/iterator-from.ts:3"
         ]
       },
       {

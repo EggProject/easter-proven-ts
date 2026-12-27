@@ -53,6 +53,80 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/given.ts",
+        "line": 41,
+        "contains": [
+          "all cannot be moved into parameter kept of AddsToItsOwnSet, which stores it at src/getters.ts:50: all is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 45,
+        "contains": ["readOnes is passed to read"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 46,
+        "contains": ["readOnes is passed to readWithAnIndex"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 49,
+        "contains": ["readOnes is passed to readByAddition"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 50,
+        "contains": ["readOnes is passed to readByAdditionWithAnIndex"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 51,
+        "contains": ["chosenOnes is passed to readByChoice"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 55,
+        "contains": ["writtenOnes is passed to written"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 56,
+        "contains": ["writtenOnes is passed to writtenByIncrement"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 57,
+        "contains": ["writtenOnes is passed to writtenByIncrementWithAnIndex"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 58,
+        "contains": ["writtenOnes is passed to writtenByPattern"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 59,
+        "contains": ["writtenOnes is passed to writtenByForOf"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 68,
+        "contains": ["failures is passed to byTypeOfTheLibrary"]
+      },
+      {
         "code": "CP200",
         "file": "src/reads-and-writes.ts",
         "line": 57,
@@ -183,7 +257,7 @@
         "line": 168,
         "contains": [
           "End not proven for the for...of over from in writtenByName",
-          "element[name] at src/reads-and-writes.ts:169 can add an element to from during the traversal",
+          "collected.add(collected.size + value) at src/reads-and-writes.ts:51 can add an element to from during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -211,7 +285,7 @@
         "line": 18,
         "contains": [
           "End not proven for the for...of over from in byName",
-          "failures.push(\"message\") at src/unnamed-fields.ts:84 can add an element to from during the traversal",
+          "this.#run() at src/getters.ts:42 can add an element to from during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -230,7 +304,7 @@
         "line": 38,
         "contains": [
           "End not proven for the for...of over from in bySpread",
-          "failures.push(\"message\") at src/unnamed-fields.ts:84 can add an element to from during the traversal",
+          "names.push(\"price\") at src/unnamed-fields.ts:11 can add an element to from during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -249,7 +323,7 @@
         "line": 59,
         "contains": [
           "End not proven for the for...of over from in byRest",
-          "failures.push(\"message\") at src/unnamed-fields.ts:84 can add an element to from during the traversal",
+          "names.push(\"price\") at src/unnamed-fields.ts:11 can add an element to from during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },

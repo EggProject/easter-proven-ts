@@ -37,6 +37,7 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	if protocols()[owner] {
 		call.known = true
 		flow.put(call.result, flow.answerAt(call.site))
+		flow.stepsThrough(call)
 
 		return
 	}
@@ -58,12 +59,22 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	flow.runOwn(call, run.behaviour, run.contents)
 	flow.noteTrees(run)
 
-	if !run.isListed {
-		flow.writeAnywhere(call, run.contents)
-	}
+	flow.writeUnlisted(run, owner)
 
 	if !givesPrimitive(target.node) {
 		flow.move(run.contents, call.result)
+	}
+}
+
+// writeUnlisted is what a function that is not in the list of those that end can write, and
+// what it keeps when it is bind, as in groups.set["bind"](groups).
+func (flow *programFlow) writeUnlisted(run *libraryRun, owner string) {
+	if !run.isListed {
+		flow.writeAnywhere(run.call, run.contents)
+	}
+
+	if slices.Contains(functionOwners(), owner) {
+		flow.bindUnfollowed(run.call)
 	}
 }
 

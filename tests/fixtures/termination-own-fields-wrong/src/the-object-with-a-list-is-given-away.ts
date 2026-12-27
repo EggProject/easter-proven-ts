@@ -12,3 +12,8 @@ export function f(): object[] {
   basket.addAll([1]);
   return [basket];
 }
+
+// The program itself gives the list.
+export function give(basket: Basket): void {
+  basket.addAll(basket["items"]);
+}

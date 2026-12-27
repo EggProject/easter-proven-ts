@@ -8,3 +8,8 @@ class Basket {
   }
 }
 export class Open extends Basket {}
+
+// The program itself gives the list.
+export function give(basket: Open): void {
+  basket.addAll(basket["items"]);
+}

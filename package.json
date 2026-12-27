@@ -170,6 +170,7 @@
     "tests/fixtures/termination-generators-recursive-correct",
     "tests/fixtures/termination-generators-recursive-wrong",
     "tests/fixtures/termination-generators-wrong",
+    "tests/fixtures/termination-given-by-another-program",
     "tests/fixtures/termination-global-replaced",
     "tests/fixtures/termination-loops-attacks",
     "tests/fixtures/termination-loops-correct",

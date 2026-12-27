@@ -1,5 +1,5 @@
 // Each getter runs code that adds an element to the Set that is read, and no function
-// that another program calls with this Set and this object ends.
+// that gets this Set and this object, as in given.ts, ends.
 
 export const all = new Set<number>([1]);
 

@@ -80,6 +80,8 @@ type givenValues struct {
 	collections map[string]collectionMethod
 	// pairs are the entries that entries gives at a place.
 	pairs map[*shimast.Node]*entity
+	// bound are the functions that bindUnfollowed makes at a call.
+	bound map[*shimast.Node]*entity
 	// steps counts the inclusions, up to settings.GivenWorkLimit.
 	steps int
 }
@@ -112,6 +114,7 @@ func (flow *programFlow) followGiven() {
 		waiting:     map[*entity][]func(){},
 		collections: collectionMethods(),
 		pairs:       map[*shimast.Node]*entity{},
+		bound:       map[*shimast.Node]*entity{},
 		steps:       settings.EmptyLength,
 	}
 	flow.given.answers.origin = &givenOrigin{
@@ -454,9 +457,67 @@ func (flow *programFlow) writeUnnamed(call *callFlow, callee *shimast.Node) {
 // writeUnknown is writeAnywhere for a function that is not known: Reflect.apply(open.push,
 // open, [list]) runs one of the library too.
 func (flow *programFlow) writeUnknown(call *callFlow, target *entity) {
-	if flow.given != nil && target.kind == unknownEntity && len(call.arguments) > settings.EmptyLength {
+	if flow.given == nil || target.kind != unknownEntity {
+		return
+	}
+
+	if target != flow.unknown {
+		flow.runBound(call, target)
+	}
+
+	if len(call.arguments) > settings.EmptyLength {
 		flow.writeGiven(call)
 	}
+}
+
+// bindUnfollowed is what bind gives for a function without a body in the project, such as
+// groups.set.bind(groups). Its calls name neither the object nor the arguments that bind
+// got, so it keeps them.
+func (flow *programFlow) bindUnfollowed(call *callFlow) {
+	if flow.given == nil {
+		return
+	}
+
+	bound, found := flow.given.bound[call.site]
+	if !found {
+		bound = newEntity(unknownEntity, call.site)
+		flow.given.bound[call.site] = bound
+	}
+
+	flow.put(call.result, bound)
+	flow.move(call.receiver, bound.every)
+
+	for _, argument := range call.arguments {
+		flow.move(argument, bound.every)
+	}
+}
+
+// runBound is a call of a function that bindUnfollowed made: it can write everything that
+// it gets, and everything that bind got, to a member of each of these, and it can run the
+// functions among them.
+func (flow *programFlow) runBound(call *callFlow, bound *entity) {
+	given, isNew := flow.result(call.site, bound.every, "bound")
+	if !isNew {
+		return
+	}
+
+	flow.move(bound.every, given)
+
+	for _, argument := range call.arguments {
+		flow.move(argument, given)
+	}
+
+	contents := newCell()
+	flow.move(given, contents)
+	flow.each(given, func(held *entity) {
+		flow.membersOf(held, contents)
+
+		if flow.keepsArguments(held) {
+			flow.move(contents, flow.member(held, anyMember))
+		}
+	})
+
+	flow.runCallbacks(call, contents, append([]*valueCell{bound.every}, call.arguments...))
 }
 
 // writeGiven writes the arguments of a call, their members and its object to each of them.
@@ -617,8 +678,17 @@ func (flow *programFlow) meetGiven(one, other *entity) bool {
 // isKeptGiven reports whether the program handed a value from outside to other code again.
 func (flow *programFlow) isKeptGiven(asked *entity) bool {
 	return slices.ContainsFunc(flow.given.kept.inOrder, func(held *entity) bool {
-		return held.isWhole() || held.origin != nil && !held.origin.isBack() && held.origin.leadsTo(asked.origin)
+		return held.isWhole() && !held.isLibraryFunction() ||
+			held.origin != nil && !held.origin.isBack() && held.origin.leadsTo(asked.origin)
 	})
+}
+
+// isLibraryFunction reports whether an entity is a function of the library, or what bind
+// gives for a function without a body in the project. It is no list, a Set or a Map, so it is
+// none that a caller gave.
+func (held *entity) isLibraryFunction() bool {
+	return held.kind == libraryEntity && shimast.IsFunctionLike(held.node) ||
+		held.kind == unknownEntity && held.node != nil
 }
 
 // isGiven reports whether an entity stands for a value that the program does not make.
@@ -774,6 +844,18 @@ func (flow *programFlow) handedOver(call *callFlow) []*valueCell {
 	}
 
 	return append(slices.Clone(call.arguments), call.receiver)
+}
+
+// stepsThrough gives a call such as Iterator.from(lists).next() what the object of the call
+// holds: the library can have made this iterator over lists of the program.
+func (flow *programFlow) stepsThrough(call *callFlow) {
+	if flow.given == nil {
+		return
+	}
+
+	step := flow.madeBy(call.site)
+	flow.put(call.result, step)
+	flow.each(call.receiver, func(held *entity) { flow.membersOf(held, flow.member(step, elementsName)) })
 }
 
 // attributes is what a component gets from the package that renders it. The flow does not
