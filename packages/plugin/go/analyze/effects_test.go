@@ -802,8 +802,16 @@ func TestFieldsOfAClassThatIsNotNamedCount(test *testing.T) {
 		{name: "a type parameter", want: wrong, source: madeWhileRead(
 			raises+"function make<Kind extends typeof Base>(kind: Kind): object { return new kind(); }\n",
 			"make(Base);")},
-		{name: "a class of the library as a value", want: nil, source: madeWhileRead(
-			"function make(Kind: typeof Date): object { return new Kind(); }\n", "make(Date);")},
+		{name: "behind the type of a class of the library", want: wrong, source: madeWhileRead(
+			"class Low extends AbortController "+raising+
+				"function make(Kind: typeof AbortController): object { return new Kind(); }\n", "make(Low);")},
+		{name: "a constructor that an assertion hides", want: wrong, source: madeWhileRead(
+			"class Plain {}\nclass Base { public constructor() { current.price = 5; } }\n"+
+				"class Low extends (Base as unknown as typeof Plain) {}\n", makes)},
+		// Another class can stand behind this, so the correct program is refused, too.
+		{name: "a plain field through this", want: wrong, source: madeWhileRead(
+			"class Low { public readonly raised: number = 5; public static make(): Low { return new this(); } }\n",
+			"Low.make();")},
 		{name: "a plain field, inherited", want: nil, source: madeWhileRead("class Base "+plain+inherits, makes)},
 		{name: "a plain field in an error", want: nil, source: madeWhileRead("class Low extends Error "+plain, makes)},
 		{name: "a plain field behind a constant", want: nil, source: madeWhileRead("const Low = class "+plain, makes)},
@@ -839,6 +847,53 @@ func TestCapturedVariableThatGetsAnotherObject(test *testing.T) {
 		{name: "never assigned", want: nil, source: declared +
 			"const read = (): number => held.price; if (read() > item.price) { throw new Error(\"low\"); }" + uses},
 	})
+}
+
+// TestObjectMadeAfterTheParameter verifies that a constant which holds only its own
+// literal is never the object of a parameter, and that each part of this is needed.
+func TestObjectMadeAfterTheParameter(test *testing.T) {
+	test.Parallel()
+
+	const (
+		start   = "export function use(item: Item): PositiveOrZeroNumber { "
+		counter = "const counter: { price: number } = "
+		literal = "{ price: 1 }; "
+		lower   = "const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; " +
+			"lower(); return item.price; }"
+		kept = "[CP200] Contract not proven for variable item.price of lower when it returns"
+	)
+
+	expectCases(test, []effectCase{
+		{name: "another object", want: nil, source: start + counter + literal +
+			"const lower = (): void => { counter.price = item.price; }; lower(); return item.price; }"},
+		{name: "another object in a field", want: nil, source: start + counter + literal +
+			"class Step { public readonly seen: number = (counter.price = item.price); } new Step(); return 1; }"},
+		{name: "a captured variable that gets a new literal", want: nil, source: `
+export function use(): void {
+  let best: Item = { price: 1 };
+  const counter: { price: number } = { price: 0 };
+  const visit = (next: number): void => { if (next > best.price) { counter.price = next; } };
+  best = { price: 2 };
+  visit(3);
+}
+`},
+	})
+
+	for name, source := range map[string]string{
+		"the parameter gets the literal":   start + counter + literal + "item = counter; " + lower,
+		"the constant holds the parameter": start + counter + "item; " + lower,
+		"the variable gets the parameter": start + "let counter: { price: number } = " + literal +
+			"counter = item; " + lower,
+		"the literal holds the parameter": start + "const counter: { inner: { price: number } } = { inner: item }; " +
+			strings.ReplaceAll(lower, "counter.price", "counter.inner.price"),
+		"the literal is made before": "export function around(): PositiveOrZeroNumber { " + counter + literal +
+			strings.ReplaceAll(start, "export function", "function") + lower + " return use(counter); }",
+	} {
+		messages := analyzeSource(test, ownershipTypes+source)
+		if !slices.ContainsFunc(messages, func(message string) bool { return strings.HasPrefix(message, kept) }) {
+			test.Errorf("%s: %q", name, messages)
+		}
+	}
 }
 
 // TestConstantsThatNameEachOtherEndTheAnalysis verifies that the analysis of code that

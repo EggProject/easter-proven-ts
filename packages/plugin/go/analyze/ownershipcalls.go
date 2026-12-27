@@ -189,7 +189,7 @@ func (walker *ownershipWalker) isDefaultConstructor(node *shimast.Node) bool {
 }
 
 // inheritedConstructor records in a summary what the fields run when new or super(...)
-// makes an object and none of its classes in the project has a constructor. A
+// makes an object and TypeScript shows no constructor of the project for it. A
 // field can hold a function that makes an object of the same class or of another one,
 // so what the fields do is found once for each class, as for a function (effectsOf),
 // and not again at every such place.
@@ -213,10 +213,23 @@ func (walker *ownershipWalker) inheritedConstructor(node *shimast.Node) {
 		}
 
 		seen[class] = true
-		walker.runs(walker.analyzer.effectsOf(class))
-
-		made = extendedBy(class)
+		made = walker.constructs(class)
 	}
+}
+
+// constructs records what one class runs when an object is made, and returns the
+// expression whose class runs next, or nil.
+func (walker *ownershipWalker) constructs(class *shimast.Node) *shimast.Node {
+	if constructor := constructorOf(class); constructor != nil {
+		// An assertion hides it from TypeScript. It calls super(...) itself.
+		walker.runs(walker.analyzer.effectsOf(constructor))
+
+		return nil
+	}
+
+	walker.runs(walker.analyzer.effectsOf(class))
+
+	return extendedBy(class)
 }
 
 // classValue is the expression whose class new makes an object of, or whose constructor
@@ -235,8 +248,9 @@ func classValue(node *shimast.Node) *shimast.Node {
 }
 
 // hiddenClass records that the class which an expression stands for is not known. One
-// of the project can write every variable of the project in its fields; only a class
-// whose type is declared outside of it cannot.
+// of the project can write every variable of the project in its fields, also behind the
+// type of a class of the library, which it can extend. Only a name that is declared
+// outside of the project always stands for a class from there.
 func (walker *ownershipWalker) hiddenClass(made *shimast.Node) {
 	if walker.analyzer.namesLibrary(made) {
 		return
@@ -244,10 +258,8 @@ func (walker *ownershipWalker) hiddenClass(made *shimast.Node) {
 
 	walker.unanalysedCall()
 
-	symbol := walker.analyzer.checker.GetTypeAtLocation(made).Symbol()
-	if symbol == nil || slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-		return walker.analyzer.isProjectFile(sourceFileOf(declaration))
-	}) {
+	declaration := declarationOf(walker.analyzer.valueSymbol(walker.analyzer.behindConstants(made)))
+	if declaration == nil || walker.analyzer.isProjectFile(sourceFileOf(declaration)) {
 		walker.runs(anyEffects())
 	}
 }
