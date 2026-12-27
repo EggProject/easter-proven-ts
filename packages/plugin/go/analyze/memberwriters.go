@@ -106,6 +106,10 @@ func isCalledOnWriter(callee *shimast.Node) bool {
 // collectWrites adds what a call of a function of memberWriters writes.
 func (analyzer *Analyzer) collectWrites(name string, node *shimast.Node) {
 	arguments := node.Arguments()
+	if name == setPrototypeMethod && len(arguments) > settings.EmptyLength {
+		analyzer.rebases(arguments[settings.FirstElement])
+	}
+
 	if slices.ContainsFunc(arguments, isSpread) {
 		analyzer.addUnderAnyName()
 
@@ -113,6 +117,35 @@ func (analyzer *Analyzer) collectWrites(name string, node *shimast.Node) {
 	}
 
 	analyzer.collectWritten(name, node, arguments)
+}
+
+// rebases records that the first argument of setPrototypeOf, or the object of which
+// __proto__ is written, gets another prototype.
+func (analyzer *Analyzer) rebases(target *shimast.Node) {
+	if isMemberAccess(target) {
+		if name, _ := analyzer.accessedName(target); name == prototypeName {
+			target = target.Expression()
+		}
+	}
+
+	analyzer.effects.members.rebased = analyzer.effects.members.rebased || analyzer.canBeClass(target)
+}
+
+// canBeClass reports whether an expression can stand for a class. A new object can not,
+// and neither can this in a constructor or a method of an object.
+func (analyzer *Analyzer) canBeClass(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	switch expression.Kind {
+	case shimast.KindObjectLiteralExpression, shimast.KindArrayLiteralExpression, shimast.KindNewExpression:
+		return false
+	case shimast.KindThisKeyword:
+		return analyzer.hidesType(expression) || len(shimchecker.Checker_getSignaturesOfType(
+			analyzer.checker, analyzer.checker.GetTypeAtLocation(expression), shimchecker.SignatureKindConstruct)) >
+			settings.EmptyLength
+	default:
+		return true
+	}
 }
 
 func (analyzer *Analyzer) collectWritten(name string, node *shimast.Node, arguments []*shimast.Node) {

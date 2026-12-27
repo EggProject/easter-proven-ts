@@ -20,6 +20,9 @@ type construction struct {
 	// unseen is set when a decorator, or a base class that is not known, can
 	// run other code.
 	unseen bool
+	// replaced is set when the project changes the prototype of a class: any class of it
+	// can then be the base.
+	replaced bool
 }
 
 // constructionOf is the construction of a new expression whose class is known
@@ -32,12 +35,19 @@ func (analyzer *Analyzer) constructionOf(node *shimast.Node) *construction {
 		return nil
 	}
 
-	result := &construction{runs: nil, library: nil, unseen: false}
+	result := &construction{runs: nil, library: nil, unseen: false, replaced: false}
 	seen := map[*shimast.Node]bool{}
+	inherits := calleeOf(node).Kind == shimast.KindSuperKeyword
 
 	for class != nil && !seen[class] {
 		seen[class] = true
+		inherits = inherits || extendedBy(class) != nil
 		class = analyzer.constructs(result, class)
+	}
+
+	if inherits && analyzer.memberIndex().rebased {
+		// Another constructor can stand in the place of the inherited one.
+		result.unseen, result.replaced = true, true
 	}
 
 	return result
@@ -65,7 +75,7 @@ func (analyzer *Analyzer) constructs(made *construction, class *shimast.Node) *s
 
 	if base != nil && next == nil {
 		made.library = base
-		made.unseen = made.unseen || !analyzer.namesLibrary(base)
+		made.unseen = made.unseen || !analyzer.namesLibraryClass(base)
 	}
 
 	return next

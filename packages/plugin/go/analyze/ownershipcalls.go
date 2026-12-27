@@ -210,6 +210,10 @@ func (walker *ownershipWalker) inheritedConstructor(node *shimast.Node) {
 	}
 
 	walker.hiddenClass(made.library)
+
+	if made.replaced {
+		walker.runs(anyEffects())
+	}
 }
 
 // hiddenClass records that the class which an expression stands for is not known. One
@@ -218,18 +222,41 @@ func (walker *ownershipWalker) inheritedConstructor(node *shimast.Node) {
 // outside of the project always stands for a class from there; a field with such a
 // name, like constructor, can hold every class.
 func (walker *ownershipWalker) hiddenClass(made *shimast.Node) {
-	if made == nil || walker.analyzer.namesLibraryClass(made) {
+	if made == nil || walker.analyzer.namesLibraryClass(walker.analyzer.behindConstants(made)) {
 		return
 	}
 
 	walker.unanalysedCall()
 
-	value := walker.analyzer.behindConstants(made)
-
-	declaration := declarationOf(walker.analyzer.valueSymbol(value))
-	if declaration == nil || isMemberAccess(value) || walker.analyzer.isProjectFile(sourceFileOf(declaration)) {
+	if !walker.analyzer.namesPackageClass(walker.analyzer.behindConstants(made)) {
 		walker.runs(anyEffects())
 	}
+}
+
+// namesPackageClass reports whether an expression always stands for a class of a
+// package: a name that the package declares, also as a member of its module.
+func (analyzer *Analyzer) namesPackageClass(made *shimast.Node) bool {
+	symbol := analyzer.valueSymbol(made)
+	if isMemberAccess(made) {
+		if !analyzer.isDeclaredOutside(analyzer.valueSymbol(skipOuter(made.Expression()))) {
+			return false
+		}
+
+		symbol = analyzer.valueSymbol(memberNameOf(made))
+	}
+
+	declaration := declarationOf(symbol)
+
+	return analyzer.isDeclaredOutside(symbol) && !inStandardLibrary(symbol) &&
+		(isClass(declaration) || declaration.Kind == shimast.KindVariableDeclaration)
+}
+
+// isDeclaredOutside reports whether a symbol has a declaration, and none in a file of
+// the project.
+func (analyzer *Analyzer) isDeclaredOutside(symbol *shimast.Symbol) bool {
+	declaration := declarationOf(symbol)
+
+	return declaration != nil && !analyzer.isProjectFile(sourceFileOf(declaration))
 }
 
 // globalObjectName names the object that holds every global value.
@@ -246,9 +273,10 @@ func (analyzer *Analyzer) namesLibraryClass(made *shimast.Node) bool {
 		return true
 	}
 
-	global := skipOuter(made.Expression())
+	global, name := skipOuter(made.Expression()), memberNameOf(made).Text()
 
-	return global.Kind == shimast.KindIdentifier && global.Text() == globalObjectName
+	return global.Kind == shimast.KindIdentifier && global.Text() == globalObjectName &&
+		len(analyzer.runMembers(memberKey{name: name, kind: placedMember})) == settings.EmptyLength
 }
 
 // initializers walks the values of the fields of a class in its summary, or in that

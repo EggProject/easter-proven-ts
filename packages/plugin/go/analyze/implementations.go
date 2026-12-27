@@ -245,6 +245,9 @@ type memberIndex struct {
 	// bringsUnknown is set when code outside the project gives a value whose
 	// type does not show what it is: a member of it can be a getter.
 	bringsUnknown bool
+	// rebased is set when the project gives something another prototype that can be a
+	// class: super(...) then runs another constructor (canBeClass).
+	rebased bool
 	// moves is set when the project gives an object the members of another one,
 	// as its own or through the prototype (collectMove).
 	moves bool
@@ -262,6 +265,11 @@ func (analyzer *Analyzer) calledEffects(node, declaration *shimast.Node) *functi
 	}
 
 	callee := calleeOf(node)
+	if isMemberAccess(callee) && node.Kind == shimast.KindNewExpression {
+		// The member can hold a class that extends the one of its type.
+		return valueEffects(declaration)
+	}
+
 	if isMemberAccess(callee) {
 		return analyzer.memberEffects(callee, declaration)
 	}
@@ -635,8 +643,9 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		subclasses: map[*shimast.Node][]*shimast.Node{},
 		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
-		disguised: false, generates: false, moves: false, callsHidden: sync.OnceValue(analyzer.hidesFunctions),
-		foreign: sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},
+		disguised: false, generates: false, moves: false, rebased: false,
+		callsHidden: sync.OnceValue(analyzer.hidesFunctions),
+		foreign:     sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},
 		claimed: map[*shimast.Symbol][]*shimast.Node{},
 		unseen:  map[string][]*shimchecker.Type{}, fromAny: sync.OnceValue(analyzer.collectFromAny),
 		promised: nil, untyped: sync.OnceValue(analyzer.collectUntyped),
@@ -820,6 +829,7 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 	if known && name == prototypeName {
 		analyzer.effects.members.add(superName, calledMember, unknownMember())
 		analyzer.effects.members.moves = true
+		analyzer.rebases(target)
 
 		return
 	}

@@ -4163,14 +4163,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP401",
-        "file": "src/typeof-class.ts",
-        "line": 23,
-        "contains": [
-          "item is used after it was moved into parameter given of made at src/typeof-class.ts:22, which can store it, because its body is not visible"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/typeof-class.ts",
         "line": 23,

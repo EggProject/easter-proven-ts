@@ -866,11 +866,8 @@ func TestConstructorReadFromAnObject(test *testing.T) {
 	test.Parallel()
 
 	const (
-		raising  = "{ public readonly raised: number = (current.price = 5); }\n"
-		plain    = "{ public readonly raised: number = 5; }\n"
-		raises   = "class Base " + raising
-		inherits = "class Low extends Base {}\n"
-		makes    = "new Low();"
+		raising = "{ public readonly raised: number = (current.price = 5); }\n"
+		makes   = "new Low();"
 	)
 
 	wrong := []string{currentCanChange}
@@ -882,6 +879,12 @@ func TestConstructorReadFromAnObject(test *testing.T) {
 			"class Low "+raising+"const Kind = new Low().constructor as typeof Low;\n", "new Kind();")},
 		{name: "a base through the field constructor", want: wrong, source: madeWhileRead(
 			"class Base "+raising+"class Low extends (new Base().constructor as typeof Base) {}\n", makes)},
+		{name: "the field constructor under a type with a constructor", want: wrong, source: madeWhileRead(
+			"class Base { public constructor() {} }\nclass Low extends Base "+raising+
+				"const low: Base = new Low();\n", "new (low.constructor as typeof Base)();")},
+		{name: "a base with a constructor through the field constructor", want: wrong, source: madeWhileRead(
+			"class Base { public constructor() { current.price = 5; } }\n"+
+				"class Low extends (new Base().constructor as typeof Base) {}\n", makes)},
 		{name: "a constant with a class that has a constructor", want: wrong, source: madeWhileRead(
 			"const Low = class { public constructor() { current.price = 5; } };\n", makes)},
 		{name: "a constant with a class whose constructor changes nothing", want: nil, source: madeWhileRead(
@@ -889,6 +892,82 @@ func TestConstructorReadFromAnObject(test *testing.T) {
 		{name: "a class of the library through a global object", want: nil, source: madeWhileRead(
 			"", "new globalThis.Date(); new Intl.NumberFormat();")},
 	})
+}
+
+// TestClassInThePlaceOfAnother verifies that a class of the project counts which stands
+// in the place of a class of the library, or of the base that a class names.
+func TestClassInThePlaceOfAnother(test *testing.T) {
+	test.Parallel()
+
+	const (
+		raising  = "{ public readonly raised: number = (current.price = 5); }\n"
+		replaces = "class Low extends Date " + raising + "globalThis.Date = Low as unknown as DateConstructor;\n"
+		plain    = "class Plain {}\nclass Raising " + raising
+		changes  = "Object.setPrototypeOf(Low, Raising);\n"
+		makes    = "new Low();"
+	)
+
+	wrong := []string{currentCanChange}
+
+	expectCases(test, []effectCase{
+		{name: "a global name", want: wrong, source: madeWhileRead(replaces, "new Date();")},
+		{name: "through the global object", want: wrong, source: madeWhileRead(replaces, "new globalThis.Date();")},
+		{name: "behind a constant", want: wrong, source: madeWhileRead(
+			replaces+"const Kind = Date;\n", "new Kind();")},
+		{name: "another base", want: wrong, source: madeWhileRead(
+			plain+"class Low extends Plain {}\n"+changes, makes)},
+		{name: "another base for super(...)", want: wrong, source: madeWhileRead(
+			plain+"class Low extends Plain { public constructor() { super(); } }\n"+changes, makes)},
+		{name: "another base through __proto__", want: wrong, source: madeWhileRead(plain+
+			"class Low extends Plain {}\n(Low as unknown as { __proto__: unknown }).__proto__ = Raising;\n", makes)},
+		{name: "another base in a static method", want: wrong, source: madeWhileRead(plain+
+			"class Low extends Plain { public static change(): void { "+
+			"Object.setPrototypeOf(this, Raising); } }\n", makes)},
+		{name: "another prototype of an object", want: nil, source: madeWhileRead(
+			"class Plain {}\nclass Low extends Plain {}\nObject.setPrototypeOf({}, null);\n", makes)},
+		{name: "a class without a base", want: nil, source: madeWhileRead(
+			"class Plain {}\nObject.setPrototypeOf({}, null);\n", "new Plain();")},
+	})
+}
+
+// TestClassOfAPackage verifies that a class of a package counts the same, imported by its
+// name or as a member of the module, and that a field of the package holds any class.
+func TestClassOfAPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		shop    = "export class Thing {}\nexport const kinds: { Kind: typeof Thing };\n"
+		runs    = "exports.Thing = class {};\nexports.kinds = { Kind: exports.Thing };\n"
+		list    = "const kinds: { readonly Kind: typeof Thing } = { Kind: Low };\n"
+		raising = "class Low extends Thing { public readonly raised: number = (current.price = 5); }\n"
+		thing   = "import { Thing } from \"shop\";\n"
+		ofKinds = "new kinds.Kind();"
+	)
+
+	wrong := []string{currentCanChange}
+
+	for name, one := range map[string]struct {
+		classes, made string
+		want          []string
+	}{
+		"imported alone":     {classes: thing, made: "new Thing();", want: nil},
+		"in its module":      {classes: "import * as shop from \"shop\";\n", made: "new shop.Thing();", want: nil},
+		"in its field":       {classes: "import { kinds } from \"shop\";\n", made: ofKinds, want: wrong},
+		"in a field of ours": {classes: thing + raising + list, made: ofKinds, want: wrong},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					installedShop + "/index.d.ts": shop,
+					installedShop + "/index.js":   runs,
+					mainFile:                      madeWhileRead(one.classes, one.made),
+				},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+			}), one.want...)
+		})
+	}
 }
 
 // TestObjectMadeAfterTheParameter verifies that a constant which holds only its own
