@@ -208,9 +208,7 @@ type Analyzer struct {
 	constants *constantUses
 	// reportedPlaces remembers for a function what placesReported found.
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
-	// identifiers are the identifiers of each file by their text.
-	identifiers map[*shimast.SourceFile]map[string][]*shimast.Node
-	// mentions are those of them that name a variable, by the variable.
+	// mentions are the places of a file that write a name, by the variable it names.
 	mentions map[writtenName]map[*shimast.Symbol][]*shimast.Node
 	// namedVariables is what is known about the variables that keys come from.
 	namedVariables map[askedVariable]namedVariable
@@ -266,7 +264,6 @@ func New(
 		forms:             nil,
 		implicit:          nil,
 		effects:           newEffectsInference(),
-		identifiers:       map[*shimast.SourceFile]map[string][]*shimast.Node{},
 		mentions:          map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
 		namedVariables:    map[askedVariable]namedVariable{},
 		nameUses:          map[*shimast.SourceFile]*nameUses{},

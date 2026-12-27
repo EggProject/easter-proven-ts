@@ -48,19 +48,19 @@ interface Loose { price: number }
 export function run(flag: boolean, again: boolean): PositiveOrZeroNumber { let kept: Checked = { price: 1 }; if (flag) { kept = { price: 2 }; } const other: Loose = again ? kept : { price: 0 }; other.price = -5; return kept.price; }
 
 === an assignment as a constant without a type
-want: may have been changed through a reference whose type has no contract
+want: value assigned to other.price in run can break
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let kept: Checked; const other = (kept = { price: 1 }); other.price = -5; return kept.price; }
 
 === a write through the assignment itself
-want: may have been changed through a reference whose type has no contract
+want: value assigned to (kept = { price: 1 }).price in run can break
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let kept: Checked; (kept = { price: 1 }).price = -5; return kept.price; }
 
 === a write under a key through an assignment
-want: may have been changed through a reference whose type has no contract
+want: value assigned to other["price"] in run can break
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let kept: Checked; const other = (kept = { price: 1 }); other["price"] = -5; return kept.price; }
@@ -87,7 +87,52 @@ function same<Type>(value: Type): Type { return value; }
 export function run(): PositiveOrZeroNumber { const kept: Checked = { price: 1 }; const other = same(kept); other.price = 5; return kept.price; }
 
 === a write through a weaker type of the assigned value
-want: may have been changed through a reference whose type has no contract
+want: value assigned to (kept = { price: 1 } as Loose).price in run can break
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let kept: Checked; (kept = { price: 1 } as Loose).price = -5; return kept.price; }
+
+=== an asserted literal in an assignment, as a constant without a type
+want: value assigned to other.price in run can break
+interface Checked { price: PositiveOrZeroNumber } interface Loose { price: number } export function run(): PositiveOrZeroNumber { let kept: Checked; const other = (kept = { price: 1 } as Loose); other.price = -5; return kept.price; }
+
+=== an asserted literal in an assignment, as a variable without a type
+want: value assigned to other.price in run can break
+interface Checked { price: PositiveOrZeroNumber } interface Loose { price: number } export function run(): PositiveOrZeroNumber { let kept: Checked; let other = (kept = { price: 1 } as Loose); other.price = -5; return kept.price; }
+
+=== an asserted literal in an assignment, in an object
+want: value assigned to held.a.price in run can break
+interface Checked { price: PositiveOrZeroNumber } interface Loose { price: number } export function run(): PositiveOrZeroNumber { let kept: Checked; const held = { a: (kept = { price: 1 } as Loose) }; held.a.price = -5; return kept.price; }
+
+=== an asserted literal in an assignment, in a list
+want: value assigned to one.price in run can break
+interface Checked { price: PositiveOrZeroNumber } interface Loose { price: number } export function run(): PositiveOrZeroNumber { let kept: Checked; const held = [kept = { price: 1 } as Loose]; const one = held[0]; if (one !== undefined) { one.price = -5; } return kept.price; }
+
+=== asserted literals in the assignments of a condition
+want: Contract not proven for return value of run
+interface Checked { price: PositiveOrZeroNumber } interface Loose { price: number } export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; (flag ? (kept = { price: 1 } as Loose) : (kept = { price: 2 } as Loose)).price = -5; return kept.price; }
+
+=== an asserted literal in an assignment to a variable whose type comes later
+want: value assigned to other.price in run can break
+interface Checked { price: PositiveOrZeroNumber } interface Loose { price: number } export function run(): PositiveOrZeroNumber { let kept: Checked; let other; other = (kept = { price: 1 } as Loose); other.price = -5; return kept.price; }
+
+=== literals in the assignments of a condition
+want: Contract not proven for return value of run
+interface Checked { price: PositiveOrZeroNumber } export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; (flag ? (kept = { price: 1 }) : (kept = { price: 2 })).price = -5; return kept.price; }
+
+=== an object chosen between an assignment and a literal
+want: Contract not proven for return value of run
+interface Checked { price: PositiveOrZeroNumber } interface Loose { price: number } export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked = { price: 1 }; (flag ? (kept = { price: 1 } as Loose) : { price: 1 }).price = -5; return kept.price; }
+
+=== a correct write through an assignment without a type
+interface Checked { price: PositiveOrZeroNumber } export function run(): PositiveOrZeroNumber { let kept: Checked; const other = (kept = { price: 1 }); other.price = 5; return kept.price; }
+
+=== a write to a field without a condition through an assignment
+interface Checked { price: PositiveOrZeroNumber; size: number } export function run(): PositiveOrZeroNumber { let kept: Checked; const other = (kept = { price: 1, size: 1 }); other.size = -5; return kept.price; }
+
+=== a correct write to an inner object through an assignment
+interface Checked { price: PositiveOrZeroNumber } export function run(): PositiveOrZeroNumber { let kept: { inner: Checked }; const other = (kept = { inner: { price: 1 } }); other.inner.price = 5; return kept.inner.price; }
+
+=== a correct write through a generic function, with an interface declared twice
+function same<T>(value: T): T { return value; } interface Twice { price: PositiveOrZeroNumber } interface Twice { size: number }
+export function run(): PositiveOrZeroNumber { const t: Twice = { price: 1, size: 1 }; const o = same(t); o.price = 5; return t.price; }

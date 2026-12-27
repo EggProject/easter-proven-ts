@@ -607,30 +607,76 @@ func (prover *prover) exposeWrittenHolders(written *shimast.Node, object value) 
 		}
 	case identityOf(object) != nil:
 		prover.exposeHolders(ownShapeOf(object), identityOf(object))
-
-		if prover.writesUntyped(written, ownShapeOf(object)) {
-			prover.expose(identityOf(object))
-		}
 	case !object.isKnown():
 		prover.exposeWrittenUnknown(written)
 	default:
 	}
 }
 
+// askedByObject are the types that the object of a write asks of the stored value,
+// where the expression that names it does not show them: const b = (a = { price: 1 })
+// has the type of the literal, and the object that of a. The keys are not known
+// without names.
+func (prover *prover) askedByObject(written *shimast.Node, object value, names nameSet) []*shape {
+	if object.object == nil {
+		return nil
+	}
+
+	if object.object.merged != nil {
+		var asked []*shape
+		for _, choice := range object.object.choices() {
+			asked = append(asked, prover.askedByObject(written, objectOf(choice), names)...)
+		}
+
+		return asked
+	}
+
+	own, given := object.object.shape, object.object.identity
+	if own == nil || given == nil || prover.isExposed(given) || !prover.writesUntyped(written, own) {
+		return nil
+	}
+
+	return append(prover.analyzer.fieldsAsked(own, names), valuesUnder(own, names)...)
+}
+
+// fieldsAsked are the types with a condition of the fields that a key can name, or of
+// all fields without names.
+func (analyzer *Analyzer) fieldsAsked(own *shape, names nameSet) []*shape {
+	var asked []*shape
+
+	inner, _ := optionalInner(own)
+	for _, current := range inner.fields {
+		if (names == nil || names[current.name]) && analyzer.hasConditions(current.shape) {
+			asked = append(asked, current.shape)
+		}
+	}
+
+	return asked
+}
+
 // writesUntyped reports whether a write through an expression can break a condition
-// of the type own that its object has, because an operator gives the expression a
-// weaker type, or it has the type of a literal: const b = (a = { price: 1 }).
+// of the type own that its object has, because the expression has a weaker type, or
+// that of a literal: const b = (a = { price: 1 }).
 func (prover *prover) writesUntyped(written *shimast.Node, own *shape) bool {
-	if own == nil {
-		return false
-	}
-
 	declared := prover.analyzer.writtenType(written)
-	if declared != nil {
-		return skipOuter(written).Kind == shimast.KindBinaryExpression && prover.analyzer.breaksInside(declared, own)
+	if declared == nil {
+		declared = prover.analyzer.declaredByType(written)
 	}
 
-	return prover.analyzer.breaksInside(anythingShape(), own) && !prover.analyzer.showsConditions(written)
+	return prover.analyzer.breaksInside(declared, own)
+}
+
+// declaredByType is TypeScript's type of an expression as its declaration writes it, or a
+// shape without checks when that does not show its conditions.
+func (analyzer *Analyzer) declaredByType(expression *shimast.Node) *shape {
+	if analyzer.showsConditions(expression) {
+		declaration := declarationIn(analyzer.checker.GetTypeAtLocation(expression))
+		if shown := analyzer.memberOwnerType(declaration); shown != nil {
+			return shown
+		}
+	}
+
+	return anythingShape()
 }
 
 // exposeWrittenUnknown is exposeWrittenHolders for a value the prover does not know.
@@ -681,12 +727,24 @@ func takesTypes(node *shimast.Node) bool {
 		node.Kind == shimast.KindTypeAliasDeclaration
 }
 
+// declarationIn is the declaration of a type, or the first one of an interface that is
+// declared in several parts, or nil.
 func declarationIn(current *shimchecker.Type) *shimast.Node {
-	if current == nil || current.Symbol() == nil || len(current.Symbol().Declarations()) != singleDeclaration {
+	if current == nil || current.Symbol() == nil {
 		return nil
 	}
 
-	return current.Symbol().Declarations()[settings.FirstElement]
+	declarations := current.Symbol().Declarations()
+	if len(declarations) == settings.EmptyLength ||
+		len(declarations) != singleDeclaration && slices.ContainsFunc(declarations, isNoInterface) {
+		return nil
+	}
+
+	return declarations[settings.FirstElement]
+}
+
+func isNoInterface(declaration *shimast.Node) bool {
+	return declaration.Kind != shimast.KindInterfaceDeclaration
 }
 
 // otherUnderKeys reports whether a type gives the values under its keys a kind that a

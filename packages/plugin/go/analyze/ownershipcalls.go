@@ -332,11 +332,21 @@ func (analyzer *Analyzer) standIns(callee *shimast.Node) []memberFunction {
 // name, or a class that extends one of the library has it.
 func (analyzer *Analyzer) surelyStandIn(key memberKey, receiver *shimchecker.Type) []memberFunction {
 	return slices.DeleteFunc(slices.Clone(analyzer.memberIndex().functions[key]), func(member memberFunction) bool {
-		owner := ownerOf(member)
-
-		return !member.placed && (!member.inherits ||
-			owner != nil && !analyzer.canBeOneObject(analyzer.typeOfOwner(owner), receiver))
+		return !member.placed && (!member.inherits || !analyzer.canBeOwnedBy(ownerOf(member), receiver))
 	})
+}
+
+// canBeOwnedBy reports whether an object of a type can be one of a class, or of one
+// that is not known. The objects of a class with type parameters have every type for
+// them, so only its members count.
+func (analyzer *Analyzer) canBeOwnedBy(owner *shimast.Node, receiver *shimchecker.Type) bool {
+	if owner == nil {
+		return true
+	}
+
+	made := analyzer.typeOfOwner(owner)
+
+	return analyzer.canBeOneObject(made, receiver) || analyzer.hasTypeOf(made, receiver)
 }
 
 // callbacks applies what the functions a method of the standard library runs

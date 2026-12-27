@@ -345,7 +345,8 @@ type writtenName struct {
 }
 
 // namedIn are the identifiers of a file with a text by what they name, looked up once:
-// many functions of a file can have a variable of the same name.
+// many functions of a file can have a variable of the same name. A type is left out: it
+// reads nothing and writes nothing.
 func (analyzer *Analyzer) namedIn(file *shimast.SourceFile, text string) map[*shimast.Symbol][]*shimast.Node {
 	asked := writtenName{file: file, text: text}
 	if known, found := analyzer.mentions[asked]; found {
@@ -354,38 +355,12 @@ func (analyzer *Analyzer) namedIn(file *shimast.SourceFile, text string) map[*sh
 
 	named := map[*shimast.Symbol][]*shimast.Node{}
 
-	for _, identifier := range analyzer.identifiersOf(file)[text] {
+	for _, identifier := range analyzer.usesIn(file).written[text] {
 		symbol := analyzer.valueSymbol(identifier)
 		named[symbol] = append(named[symbol], identifier)
 	}
 
 	analyzer.mentions[asked] = named
-
-	return named
-}
-
-// identifiersOf are the identifiers of a file by their text, read once.
-func (analyzer *Analyzer) identifiersOf(file *shimast.SourceFile) map[string][]*shimast.Node {
-	if known, found := analyzer.identifiers[file]; found {
-		return known
-	}
-
-	named := map[string][]*shimast.Node{}
-
-	var visit func(node *shimast.Node) bool
-
-	visit = func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindIdentifier {
-			named[node.Text()] = append(named[node.Text()], node)
-		}
-
-		node.ForEachChild(visit)
-
-		return false
-	}
-	visit(file.AsNode())
-
-	analyzer.identifiers[file] = named
 
 	return named
 }

@@ -121,3 +121,30 @@ interface H { run(x: A): void }
 export function f(cb: H["run"], a: A): PositiveOrZeroNumber { cb(a); return a.price; }
 type Both<T> = T extends string ? { held: { [Key in "price" | "size" | "weight"]: PositiveOrZeroNumber } }["held"] : never;
 export function go<T extends string>(raw: unknown): void { const both = raw as Both<T>; void both; }
+
+=== a conditional type of a tuple
+want: moved into parameter x of cb
+interface A { price: PositiveOrZeroNumber; size: PositiveOrZeroNumber } interface B { price: number; weight: number }
+export function low(b: B): void { b.price = -1; }
+interface H { run(x: A): void }
+export function f(cb: H["run"], a: A): PositiveOrZeroNumber { cb(a); return a.price; }
+type Both<T> = [T] extends [{ weight: number }] ? T : never;
+export function go<T extends A>(raw: unknown): void { const both = raw as Both<T>; void both; }
+
+=== a conditional type of a type in parentheses
+want: moved into parameter x of cb
+interface A { price: PositiveOrZeroNumber; size: PositiveOrZeroNumber } interface B { price: number; weight: number }
+export function low(b: B): void { b.price = -1; }
+interface H { run(x: A): void }
+export function f(cb: H["run"], a: A): PositiveOrZeroNumber { cb(a); return a.price; }
+type Both<T> = (T) extends { weight: number } ? T : never;
+export function go<T extends A>(raw: unknown): void { const both = raw as Both<T>; void both; }
+
+=== a conditional type of another conditional type
+want: moved into parameter x of cb
+interface A { price: PositiveOrZeroNumber; size: PositiveOrZeroNumber } interface B { price: number; weight: number }
+export function low(b: B): void { b.price = -1; }
+interface H { run(x: A): void }
+export function f(cb: H["run"], a: A): PositiveOrZeroNumber { cb(a); return a.price; }
+type Box<T> = T extends string ? never : A; type Both<T> = Box<T> extends { weight: number } ? Box<T> : never;
+export function go<T extends number>(raw: unknown): void { const both = raw as Both<T>; void both; }

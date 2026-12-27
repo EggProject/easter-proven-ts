@@ -47,3 +47,14 @@ export function run(): void { const item: Good = { price: 1 }; const own = funct
 === a generator with a name that runs to its end
 const saved: Good[] = [];
 export function run(): void { const item: Good = { price: 1 }; const own = function* inner(): Generator<number, void, undefined> { yield item.price; }; for (const _value of own()) { } saved.push(item); }
+
+=== a function that gives itself to a helper that runs it at once
+interface Tree { value: number; children: Tree[] }
+function each(nodes: Tree[], run: (node: Tree) => void): void { for (const node of nodes) { run(node); } }
+export function values(roots: Tree[]): number[] { const found: number[] = []; each(roots, function visit(node: Tree): void { found.push(node.value); each(node.children, visit); }); return found; }
+
+=== a function that gives itself to a helper that keeps it
+want: found is used after it was captured
+interface Tree { value: number; children: Tree[] } const kept: ((node: Tree) => void)[] = [];
+function each(nodes: Tree[], run: (node: Tree) => void): void { kept.push(run); }
+export function values(roots: Tree[]): number[] { const found: number[] = []; each(roots, function visit(node: Tree): void { found.push(node.value); each(node.children, visit); }); return found; }

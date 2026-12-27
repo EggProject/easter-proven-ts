@@ -121,17 +121,38 @@ func (possible *possibleNames) collectAll(nodes []*shimast.Node) {
 }
 
 // collectConditional reads the two branches. In the first one the type that is asked about
-// has the fields of what it extends, too.
+// has the fields of what it extends, too, also for [Type] extends [Priced]. Those of a type
+// parameter wait until it gives names.
 func (possible *possibleNames) collectConditional(node *shimast.ConditionalTypeNode) {
-	if node.CheckType.Kind == shimast.KindTypeReference {
-		named := resolveTypeSymbol(possible.analyzer.checker, node.CheckType.AsTypeReferenceNode().TypeName)
-		if named != nil {
-			possible.give(named, node.ExtendsType)
-		}
+	asked, extended := withoutWrapper(node.CheckType), withoutWrapper(node.ExtendsType)
+
+	var parameter *shimast.Symbol
+	if asked.Kind == shimast.KindTypeReference {
+		parameter = resolveTypeSymbol(possible.analyzer.checker, asked.AsTypeReferenceNode().TypeName)
+	}
+
+	if parameter != nil && parameter.Flags()&shimast.SymbolFlagsTypeParameter != noFlags {
+		possible.give(parameter, extended)
+	} else {
+		possible.collect(extended)
 	}
 
 	possible.collect(node.TrueType)
 	possible.collect(node.FalseType)
+}
+
+// withoutWrapper is a type without its parentheses and without tuples of one element.
+func withoutWrapper(node *shimast.Node) *shimast.Node {
+	for {
+		switch {
+		case node.Kind == shimast.KindParenthesizedType:
+			node = node.Type()
+		case node.Kind == shimast.KindTupleType && len(node.AsTupleTypeNode().Elements.Nodes) == singleMember:
+			node = node.AsTupleTypeNode().Elements.Nodes[settings.FirstElement]
+		default:
+			return node
+		}
+	}
 }
 
 // collectGiven reads the arguments of a type alias whose parameters can give field names.

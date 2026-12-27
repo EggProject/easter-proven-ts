@@ -129,3 +129,22 @@ want: item is used after it was captured
 const saved: Good[] = [];
 class Late { forEach(callback: (value: number, index: number, all: number[]) => void): void { setTimeout((): void => { callback(1, 0, []); }, 0); } }
 export function run(list: number[]): void { Object.setPrototypeOf(list, new Late()); const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; list.forEach(own); saved.push(item); }
+
+=== a subclass of Array that runs the callback later
+want: item is used after it was captured
+const saved: Good[] = []; const later: (() => void)[] = [];
+class Late extends Array<number> { override forEach(callback: (value: number, index: number, all: number[]) => void): void { later.push((): void => { callback(1, 0, []); }); } }
+export function start(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+export function go(): void { start(new Late()); }
+
+=== a generic subclass of Array that runs the callback later
+want: item is used after it was captured
+const saved: Good[] = []; const later: (() => void)[] = [];
+class Late<Value> extends Array<Value> { override forEach(callback: (value: Value, index: number, all: Value[]) => void): void { later.push((): void => { callback(undefined as never, 0, []); }); } }
+export function start(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+export function go(): void { start(new Late<number>()); }
+
+=== a list without a subclass
+const saved: Good[] = [];
+export function start(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+export function go(): void { start([]); }

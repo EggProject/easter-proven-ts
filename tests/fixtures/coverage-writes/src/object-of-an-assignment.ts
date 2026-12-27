@@ -24,3 +24,9 @@ export function changed(): PositiveOrZeroNumber {
   other.price = 2;
   return kept.price;
 }
+export function changedWithoutATypeWrong(): PositiveOrZeroNumber {
+  let kept: Checked;
+  const other = (kept = { price: 1 } as Loose);
+  other.price = -1;
+  return kept.price;
+}

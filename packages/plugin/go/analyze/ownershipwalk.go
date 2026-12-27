@@ -1380,7 +1380,7 @@ func (walker *ownershipWalker) givesItselfAway(function *shimast.Node) bool {
 	places := walker.analyzer.usesIn(walker.file).places[walker.symbolOf(function.Name())]
 
 	return slices.ContainsFunc(places, func(name *shimast.Node) bool {
-		return !isCallee(name) && !walker.runsAsCallback(name)
+		return !isCallee(name) && !walker.runsAsCallback(name) && !walker.passedToProjectFunction(name)
 	})
 }
 
