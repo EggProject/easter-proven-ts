@@ -379,17 +379,20 @@ func (analyzer *Analyzer) sharesType(alias *resultAlias, own *shape) bool {
 
 // hasTypeInside reports whether a type, or a part of it, has the conditions of another
 // type. TypeScript does not show them: for it Box<PositiveNumber> is Box<number>. A generic
-// type can stand in it more than once, so that each of them has to have them.
+// type can stand in it more than once, so that each of them has to have them. What is
+// written through one of several types has to fit all of them, so one that is there is enough.
+// The type of a list that the prover follows has no alias, and a list stands for each of
+// its lists.
 func (analyzer *Analyzer) hasTypeInside(container, wanted *shape) bool {
-	return all(objectsOf(wanted), func(object *shape) bool {
+	return slices.ContainsFunc(objectsOf(wanted), func(object *shape) bool {
 		alike := slices.DeleteFunc(objectsIn(container), func(part *shape) bool {
-			return part.kind != object.kind || part.declaration != object.declaration
+			return part.kind != object.kind || !part.isList() && part.declaration != object.declaration
 		})
 		isKept := func(part *shape) bool {
 			return analyzer.preserves(part, object) && analyzer.preserves(object, part)
 		}
 
-		return slices.ContainsFunc(alike, isKept) && (object.use == nil || all(alike, isKept))
+		return slices.ContainsFunc(alike, isKept) && (object.use == nil || object.isList() || all(alike, isKept))
 	})
 }
 

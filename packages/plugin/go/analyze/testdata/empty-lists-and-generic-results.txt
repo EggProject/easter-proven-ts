@@ -255,6 +255,27 @@ interface Box<T> { value: T }
 function weaker(pair: { first: Box<PositiveOrZeroNumber>; second: Box<number> }): Box<number> { return pair.first; }
 export function f(pair: { first: Box<PositiveOrZeroNumber>; second: Box<number> }): PositiveOrZeroNumber { weaker(pair).value = -1; return pair.first.value; }
 
+=== weaker and same type in a generic call
+interface Weak { price: number }
+function second<T>(one: T, two: T): T { return two; }
+export function f(item: Good, weak: Weak): void { second(weak, item).price = 5; }
+
+=== weaker and same list in a generic call
+type Prices = PositiveOrZeroNumber[];
+function second<T>(one: T, two: T): T { return two; }
+export function f(list: Prices, weak: number[]): void { second(weak, list).push(5); }
+
+=== list of a generic alias in a generic call
+type Many<V> = V[];
+function first<V>(list: V[]): V { return list[0]!; }
+export function f(items: Many<PositiveOrZeroNumber>[]): void { first(items).push(5); }
+
+=== list of a generic alias in a generic call, wrong
+want: Contract violated: argument items[0] of first(items).push in f
+type Many<V> = V[];
+function first<V>(list: V[]): V { return list[0]!; }
+export function f(items: Many<PositiveOrZeroNumber>[]): void { first(items).push(-5); }
+
 === list result with a weaker condition
 want: Contract not proven for return value[] of f
 function weaker(list: PositiveOrZeroNumber[]): number[] { return list; }
