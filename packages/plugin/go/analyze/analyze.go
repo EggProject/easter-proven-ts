@@ -146,7 +146,7 @@ type Analyzer struct {
 	// mentions are those of them that name a variable, by the variable.
 	mentions map[writtenName]map[*shimast.Symbol][]*shimast.Node
 	// namedVariables is what is known about the variables that keys come from.
-	namedVariables map[*shimast.Symbol]namedVariable
+	namedVariables map[askedVariable]namedVariable
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
@@ -200,7 +200,7 @@ func New(
 		effects:          newEffectsInference(),
 		identifiers:      map[*shimast.SourceFile]map[string][]*shimast.Node{},
 		mentions:         map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
-		namedVariables:   map[*shimast.Symbol]namedVariable{},
+		namedVariables:   map[askedVariable]namedVariable{},
 		nameUses:         map[*shimast.SourceFile]*nameUses{},
 		symbols:          map[*shimast.Node]*shimast.Symbol{},
 		noVariables:      newSharedMap[*shimast.Symbol, bool](),

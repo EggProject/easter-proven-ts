@@ -19,7 +19,7 @@ type keySearch struct {
 	analyzer *Analyzer
 	// open are the variables followed since the search left the first of them: one that
 	// gets its own value gets no new one.
-	open map[*shimast.Symbol]bool
+	open map[askedVariable]bool
 }
 
 // namedVariable is what a search has found about a variable. That it has another value
@@ -33,9 +33,17 @@ const (
 	variableIsNot
 )
 
+// askedVariable is a variable with the place it is asked for: which mentions of it a
+// search reads depends on the file and on what an import calls it there (mentionsOf).
+type askedVariable struct {
+	symbol *shimast.Symbol
+	file   *shimast.SourceFile
+	name   string
+}
+
 // isNamedKey reports whether a key has one of the names that its type lists.
 func (analyzer *Analyzer) isNamedKey(key *shimast.Node) bool {
-	search := keySearch{analyzer: analyzer, open: map[*shimast.Symbol]bool{}}
+	search := keySearch{analyzer: analyzer, open: map[askedVariable]bool{}}
 
 	return search.isNamed(key)
 }
@@ -166,21 +174,23 @@ func (search *keySearch) isNamedVariable(name *shimast.Node) bool {
 		return false
 	}
 
+	asked := askedVariable{symbol: symbol, file: sourceFileOf(name), name: name.Text()}
+
 	known := search.analyzer.namedVariables
-	if known[symbol] != notFollowed || search.open[symbol] {
-		return known[symbol] != variableIsNot
+	if known[asked] != notFollowed || search.open[asked] {
+		return known[asked] != variableIsNot
 	}
 
 	isFirst := len(search.open) == settings.EmptyLength
-	search.open[symbol] = true
+	search.open[asked] = true
 	isNamed := search.getsOnlyNames(symbol, name)
 
 	if !isNamed {
-		known[symbol] = variableIsNot
+		known[asked] = variableIsNot
 	}
 
 	if isFirst {
-		search.end(symbol)
+		search.end(asked)
 	}
 
 	return isNamed
@@ -188,7 +198,7 @@ func (search *keySearch) isNamedVariable(name *shimast.Node) bool {
 
 // end ends the search from its first variable. When that is named, so are the ones that
 // were followed from it.
-func (search *keySearch) end(first *shimast.Symbol) {
+func (search *keySearch) end(first askedVariable) {
 	known := search.analyzer.namedVariables
 	isNamed := known[first] != variableIsNot
 

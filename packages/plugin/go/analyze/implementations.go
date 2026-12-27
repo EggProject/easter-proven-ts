@@ -1240,6 +1240,9 @@ func (analyzer *Analyzer) functionOfSymbol(symbol *shimast.Symbol) *shimast.Node
 		return analyzer.implementationOf(symbol)
 	case shimast.KindVariableDeclaration:
 		return analyzer.functionInConstant(symbol.ValueDeclaration())
+	case shimast.KindFunctionExpression:
+		// Its own name, which nothing can assign.
+		return symbol.ValueDeclaration()
 	default:
 		return nil
 	}

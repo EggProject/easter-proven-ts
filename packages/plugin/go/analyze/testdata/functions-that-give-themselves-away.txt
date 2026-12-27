@@ -1,0 +1,49 @@
+=== a generator given to a function of the project
+want: item is used after it was captured
+const saved: Good[] = [];
+function start(make: () => Generator<number, void, undefined>): Generator<number, void, undefined> { return make(); }
+export function run(): Generator<number, void, undefined> { const item: Good = { price: 1 }; const made: Generator<number, void, undefined> = start(function* own(): Generator<number, void, undefined> { item.price = 2; yield 1; }); saved.push(item); return made; }
+
+=== a generator given to a method of the library
+want: item is used after it was captured
+const saved: Good[] = [];
+export function run(): Generator<number, void, undefined>[] { const item: Good = { price: 1 }; const made: Generator<number, void, undefined>[] = [1].map(function* own(_one: number): Generator<number, void, undefined> { item.price = 2; yield 1; }); saved.push(item); return made; }
+
+=== a generator that stores itself
+want: item is used after it was captured
+const saved: Good[] = [];
+const later: (() => Generator<number, void, undefined>)[] = [];
+export function run(): void { const item: Good = { price: 1 }; const own = function* inner(): Generator<number, void, undefined> { later.push(inner); item.price = 2; yield 1; }; for (const _value of own()) { } saved.push(item); }
+
+=== a function that stores itself
+want: item is used after it was captured
+const saved: Good[] = [];
+const later: (() => void)[] = [];
+export function run(): void { const item: Good = { price: 1 }; const own = function inner(): void { later.push(inner); item.price = 2; }; own(); saved.push(item); }
+
+=== a callback that stores itself
+want: item is used after it was captured
+const saved: Good[] = [];
+const later: (() => void)[] = [];
+export function run(): void { const item: Good = { price: 1 }; [1].forEach(function inner(): void { later.push(inner); item.price = 2; }); saved.push(item); }
+
+=== an argument that stores itself
+want: item is used after it was captured
+const saved: Good[] = [];
+const later: (() => void)[] = [];
+function start(make: () => void): void { make(); }
+export function run(): void { const item: Good = { price: 1 }; start(function inner(): void { later.push(inner); item.price = 2; }); saved.push(item); }
+
+=== a function that stores a call of itself
+want: item is used after it was captured
+const saved: Good[] = [];
+const later: (() => void)[] = [];
+export function run(): void { const item: Good = { price: 1 }; const own = function inner(first: boolean): void { if (first) { later.push((): void => inner(false)); } item.price = 2; }; own(true); saved.push(item); }
+
+=== a function that only calls itself
+const saved: Good[] = [];
+export function run(): void { const item: Good = { price: 1 }; const own = function inner(count: number): void { if (count > 0) { inner(count - 1); } void item.price; }; own(2); saved.push(item); }
+
+=== a generator with a name that runs to its end
+const saved: Good[] = [];
+export function run(): void { const item: Good = { price: 1 }; const own = function* inner(): Generator<number, void, undefined> { yield item.price; }; for (const _value of own()) { } saved.push(item); }

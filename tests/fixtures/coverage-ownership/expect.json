@@ -87,6 +87,14 @@
         "contains": ["Contract not proven for argument item.price of read in readWrong."]
       },
       {
+        "code": "CP403",
+        "file": "src/function-that-keeps-itself.ts",
+        "line": 26,
+        "contains": [
+          "item is used after it was captured by the function at src/function-that-keeps-itself.ts:21, which can run after storedByItselfWrong returns"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/library-runs-getter.ts",
         "line": 17,

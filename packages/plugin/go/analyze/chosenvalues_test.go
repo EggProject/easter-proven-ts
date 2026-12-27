@@ -278,6 +278,14 @@ func TestNamesOfAKey(test *testing.T) {
 	expectPrograms(test, "names-of-a-key.txt")
 }
 
+// TestFunctionsThatGiveThemselvesAway verifies that a function expression which uses its
+// own name other than by calling it holds what it captured after the call returned, and
+// that the name alone does not run a generator to its end.
+func TestFunctionsThatGiveThemselvesAway(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "functions-that-give-themselves-away.txt")
+}
+
 // TestFunctionsUnderNoKnownName verifies that a function counts for every name when the
 // name it is written under is not known.
 func TestFunctionsUnderNoKnownName(test *testing.T) {

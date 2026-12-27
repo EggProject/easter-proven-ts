@@ -1310,10 +1310,19 @@ func resumesLater(function *shimast.Node) bool {
 }
 
 // goesOnLater reports whether the code of a function can run after the call of
-// the function returned: the part after an await, and the body of a generator,
-// which runs when something asks its iterator for a value.
+// the function returned: the part after an await, the body of a generator,
+// which runs when something asks its iterator for a value, and a function
+// expression that gives itself away.
 func (walker *ownershipWalker) goesOnLater(function *shimast.Node) bool {
-	return resumesLater(function) || isGenerator(function) && !walker.isIteratedHere(function)
+	return resumesLater(function) || walker.givesItselfAway(function) ||
+		isGenerator(function) && !walker.isIteratedHere(function)
+}
+
+// givesItselfAway reports whether a function expression uses its own name, which
+// only its own code can see, other than by calling it.
+func (walker *ownershipWalker) givesItselfAway(function *shimast.Node) bool {
+	return function.Kind == shimast.KindFunctionExpression && function.Name() != nil &&
+		walker.localFunctionEscapes(walker.symbolOf(function.Name()))
 }
 
 // isIteratedHere reports whether everything that uses a nested generator
@@ -1326,17 +1335,32 @@ func (walker *ownershipWalker) isIteratedHere(function *shimast.Node) bool {
 		return isIterated(placed.parent)
 	}
 
-	name := function.Name()
-	if placed.parent != nil && placed.parent.Kind == shimast.KindVariableDeclaration &&
-		isConstantDeclaration(placed.parent) {
-		name = placed.parent.Name()
+	declaration := function
+	if function.Kind == shimast.KindFunctionExpression {
+		declaration = placed.parent
 	}
 
-	return name != nil && name.Kind == shimast.KindIdentifier && function.Kind != shimast.KindMethodDeclaration &&
-		walker.isIteratedByName(name)
+	if !isNamedOnce(declaration) {
+		return false
+	}
+
+	return walker.isIteratedByName(declaration.Name()) &&
+		(function.Name() == nil || walker.isIteratedByName(function.Name()))
+}
+
+// isNamedOnce reports whether a node declares a name that always stands for one
+// function: a function declaration, or a constant.
+func isNamedOnce(declaration *shimast.Node) bool {
+	return declaration != nil && (declaration.Kind == shimast.KindFunctionDeclaration ||
+		declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration)) &&
+		declaration.Name() != nil
 }
 
 func (walker *ownershipWalker) isIteratedByName(name *shimast.Node) bool {
+	if name.Kind != shimast.KindIdentifier {
+		return false
+	}
+
 	symbol := walker.symbolOf(name)
 
 	return symbol != nil && !walker.analyzer.usesIn(walker.file).kept[symbol]
