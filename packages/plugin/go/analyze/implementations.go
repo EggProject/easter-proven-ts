@@ -825,11 +825,12 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 		return
 	}
 
+	analyzer.rebasesByAssignment(target)
+
 	name, known := analyzer.accessedName(target)
 	if known && name == prototypeName {
 		analyzer.effects.members.add(superName, calledMember, unknownMember())
 		analyzer.effects.members.moves = true
-		analyzer.rebases(target)
 
 		return
 	}

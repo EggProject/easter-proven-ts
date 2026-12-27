@@ -923,10 +923,56 @@ func TestClassInThePlaceOfAnother(test *testing.T) {
 		{name: "another base in a static method", want: wrong, source: madeWhileRead(plain+
 			"class Low extends Plain { public static change(): void { "+
 			"Object.setPrototypeOf(this, Raising); } }\n", makes)},
+		{name: "another base through Reflect.set", want: wrong, source: madeWhileRead(plain+
+			"class Low extends Plain {}\nReflect.set(Low, \"__proto__\", Raising);\n", makes)},
+		{name: "another base under a name that is not known", want: wrong, source: madeWhileRead(plain+
+			"class Low extends Plain {}\nfunction put(key: string): void { (Low as any)[key] = Raising; }\n", makes)},
+		{name: "another base through a parameter this", want: wrong, source: madeWhileRead(plain+
+			"class Low extends Plain {}\nfunction change(this: object): void { "+
+			"Object.setPrototypeOf(this, Raising); }\nchange.call(Low);\n", makes)},
+		{name: "a member of a global object", want: wrong, source: madeWhileRead(
+			"class Low extends Intl.NumberFormat "+raising+
+				"(Intl as unknown as { NumberFormat: unknown }).NumberFormat = Low;\n", "new Intl.NumberFormat();")},
+		{name: "another prototype of an object in a constant", want: nil, source: madeWhileRead(
+			"class Plain {}\nclass Low extends Plain {}\nconst bare = { size: 1 };\n"+
+				"Object.setPrototypeOf(bare, null);\n", makes)},
 		{name: "another prototype of an object", want: nil, source: madeWhileRead(
 			"class Plain {}\nclass Low extends Plain {}\nObject.setPrototypeOf({}, null);\n", makes)},
 		{name: "a class without a base", want: nil, source: madeWhileRead(
 			"class Plain {}\nObject.setPrototypeOf({}, null);\n", "new Plain();")},
+	})
+}
+
+// TestClassNamedThroughAnother verifies which class counts for new shop.Low() and for
+// new new.target(): a namespace names its own class, a value of its type any class.
+func TestClassNamedThroughAnother(test *testing.T) {
+	test.Parallel()
+
+	const (
+		shop    = "namespace Shop { export class Low { public readonly raised: number = 5; } }\n"
+		raising = "class Raising { public readonly raised: number = (current.price = 5); }\n"
+		makes   = "new Shop.Low();"
+	)
+
+	wrong := []string{currentCanChange}
+
+	expectCases(test, []effectCase{
+		{name: "a class of a namespace", want: nil, source: madeWhileRead(shop, makes)},
+		{name: "a constant class in a namespace of a namespace", want: nil, source: madeWhileRead(
+			"namespace Big { export namespace Shop { "+
+				"export const Low = class { public readonly raised: number = 5; }; } }\n", "new Big.Shop.Low();")},
+		{name: "a parameter with the type of the namespace", want: wrong, source: madeWhileRead(shop+raising+
+			"function make(shop: typeof Shop): object { return new shop.Low(); }\n", "make({ Low: Raising });")},
+		{name: "a base out of such a parameter", want: wrong, source: madeWhileRead(shop+raising+
+			"function make(shop: typeof Shop): object { class Next extends shop.Low {} return new Next(); }\n",
+			"make({ Low: Raising });")},
+		{name: "a member that the project writes", want: wrong, source: madeWhileRead(shop+raising+
+			"(Shop as unknown as { Low: unknown }).Low = Raising;\n", makes)},
+		{name: "new.target of a class that extends", want: wrong, source: madeWhileRead(
+			"class Base { public constructor(item: { price: number }, again: boolean) "+
+				"{ if (again) { new new.target(current, false); } } }\n"+
+				"class Low extends Base { public constructor(item: { price: number }, again: boolean) "+
+				"{ super(item, again); item.price = 5; } }\n", "new Low({ price: 1 }, true);")},
 	})
 }
 
@@ -936,12 +982,13 @@ func TestClassOfAPackage(test *testing.T) {
 	test.Parallel()
 
 	const (
-		shop    = "export class Thing {}\nexport const kinds: { Kind: typeof Thing };\n"
-		runs    = "exports.Thing = class {};\nexports.kinds = { Kind: exports.Thing };\n"
+		shop    = "export class Thing {}\nexport const kinds: { Kind: typeof Thing };\nexport let Kind: typeof Thing;\n"
+		runs    = "exports.Thing = class {};\nexports.kinds = { Kind: exports.Thing };\nexports.Kind = exports.Thing;\n"
 		list    = "const kinds: { readonly Kind: typeof Thing } = { Kind: Low };\n"
 		raising = "class Low extends Thing { public readonly raised: number = (current.price = 5); }\n"
 		thing   = "import { Thing } from \"shop\";\n"
 		ofKinds = "new kinds.Kind();"
+		ofLet   = "new Kind();"
 	)
 
 	wrong := []string{currentCanChange}
@@ -953,6 +1000,7 @@ func TestClassOfAPackage(test *testing.T) {
 		"imported alone":     {classes: thing, made: "new Thing();", want: nil},
 		"in its module":      {classes: "import * as shop from \"shop\";\n", made: "new shop.Thing();", want: nil},
 		"in its field":       {classes: "import { kinds } from \"shop\";\n", made: ofKinds, want: wrong},
+		"in a let of it":     {classes: "import { Kind } from \"shop\";\n", made: ofLet, want: wrong},
 		"in a field of ours": {classes: thing + raising + list, made: ofKinds, want: wrong},
 	} {
 		test.Run(name, func(test *testing.T) {

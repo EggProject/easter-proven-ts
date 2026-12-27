@@ -234,29 +234,22 @@ func (walker *ownershipWalker) hiddenClass(made *shimast.Node) {
 }
 
 // namesPackageClass reports whether an expression always stands for a class of a
-// package: a name that the package declares, also as a member of its module.
+// package: a name that the package declares, also as a member of its module. A let of
+// the package can get another class.
 func (analyzer *Analyzer) namesPackageClass(made *shimast.Node) bool {
-	symbol := analyzer.valueSymbol(made)
-	if isMemberAccess(made) {
-		if !analyzer.isDeclaredOutside(analyzer.valueSymbol(skipOuter(made.Expression()))) {
-			return false
-		}
-
-		symbol = analyzer.valueSymbol(memberNameOf(made))
+	if isMemberAccess(made) && !analyzer.namesModuleMember(made) {
+		return false
 	}
 
+	symbol := analyzer.valueSymbol(made)
+
 	declaration := declarationOf(symbol)
+	if declaration == nil || analyzer.isProjectFile(sourceFileOf(declaration)) || inStandardLibrary(symbol) {
+		return false
+	}
 
-	return analyzer.isDeclaredOutside(symbol) && !inStandardLibrary(symbol) &&
-		(isClass(declaration) || declaration.Kind == shimast.KindVariableDeclaration)
-}
-
-// isDeclaredOutside reports whether a symbol has a declaration, and none in a file of
-// the project.
-func (analyzer *Analyzer) isDeclaredOutside(symbol *shimast.Symbol) bool {
-	declaration := declarationOf(symbol)
-
-	return declaration != nil && !analyzer.isProjectFile(sourceFileOf(declaration))
+	return isClass(declaration) || declaration.Kind == shimast.KindVariableDeclaration &&
+		declaration.Parent.Flags&shimast.NodeFlagsLet == noFlags
 }
 
 // globalObjectName names the object that holds every global value.
@@ -269,14 +262,19 @@ func (analyzer *Analyzer) namesLibraryClass(made *shimast.Node) bool {
 		return false
 	}
 
-	if !isMemberAccess(made) || analyzer.isNamespace(made) {
+	if !isMemberAccess(made) {
 		return true
 	}
 
-	global, name := skipOuter(made.Expression()), memberNameOf(made).Text()
+	global := skipOuter(made.Expression())
+	if !analyzer.isNamespace(made) &&
+		(global.Kind != shimast.KindIdentifier || global.Text() != globalObjectName) {
+		return false
+	}
 
-	return global.Kind == shimast.KindIdentifier && global.Text() == globalObjectName &&
-		len(analyzer.runMembers(memberKey{name: name, kind: placedMember})) == settings.EmptyLength
+	name, known := analyzer.accessedName(made)
+
+	return known && len(analyzer.runMembers(memberKey{name: name, kind: placedMember})) == settings.EmptyLength
 }
 
 // initializers walks the values of the fields of a class in its summary, or in that

@@ -128,18 +128,17 @@ func extendedBy(class *shimast.Node) *shimast.Node {
 }
 
 // projectClass is the class of the project that an expression always stands for: one
-// that is written there, or that it names, also through constants; nil for any other.
-// The value of this can be a class that extends the one around it, and a class that is
-// only declared hides what it runs.
+// that is written there, or that it names (behindConstants); nil for any other. The
+// value of this and of new.target can be a class that extends the one around it, and a
+// class that is only declared hides what it runs.
 func (analyzer *Analyzer) projectClass(expression *shimast.Node) *shimast.Node {
 	if expression == nil {
 		return nil
 	}
 
 	class := analyzer.behindConstants(expression)
-	if symbol := analyzer.valueSymbol(class); symbol != nil && class.Kind != shimast.KindThisKeyword &&
-		class.Kind != shimast.KindClassExpression {
-		class = symbol.ValueDeclaration()
+	if class.Kind == shimast.KindIdentifier || analyzer.namesModuleMember(class) {
+		class = declarationOf(analyzer.valueSymbol(class))
 	}
 
 	if class == nil || !isClass(class) || !analyzer.isProjectFile(sourceFileOf(class)) || isAmbient(class) {
@@ -150,12 +149,12 @@ func (analyzer *Analyzer) projectClass(expression *shimast.Node) *shimast.Node {
 }
 
 // behindConstants is the expression whose value a name has that stands for a constant,
-// also through other constants.
+// also through other constants and as a member of a namespace or a module.
 func (analyzer *Analyzer) behindConstants(expression *shimast.Node) *shimast.Node {
 	expression = skipOuter(expression)
 	seen := map[*shimast.Node]bool{}
 
-	for expression.Kind == shimast.KindIdentifier {
+	for expression.Kind == shimast.KindIdentifier || analyzer.namesModuleMember(expression) {
 		initializer := constantInitializer(analyzer.valueSymbol(expression))
 		if initializer == nil || seen[initializer] {
 			break
@@ -166,6 +165,28 @@ func (analyzer *Analyzer) behindConstants(expression *shimast.Node) *shimast.Nod
 	}
 
 	return expression
+}
+
+// namesModuleMember reports whether an expression names what a namespace or an imported
+// module declares: Shop.Low. A variable that only has the type of the namespace can hold
+// another object, and the project can write a member of a namespace, but none of a module.
+func (analyzer *Analyzer) namesModuleMember(expression *shimast.Node) bool {
+	if expression.Kind != shimast.KindPropertyAccessExpression {
+		return false
+	}
+
+	owner := expression.Expression()
+	if owner.Kind != shimast.KindIdentifier && !analyzer.namesModuleMember(owner) {
+		return false
+	}
+
+	declaration := declarationOf(analyzer.valueSymbol(owner))
+	if declaration == nil {
+		return false
+	}
+
+	return declaration.Kind == shimast.KindSourceFile || declaration.Kind == shimast.KindModuleDeclaration &&
+		!analyzer.isMethodReplaced(expression.Name().Text())
 }
 
 func constructorOf(class *shimast.Node) *shimast.Node {

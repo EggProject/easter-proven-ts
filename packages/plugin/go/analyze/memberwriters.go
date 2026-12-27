@@ -119,30 +119,51 @@ func (analyzer *Analyzer) collectWrites(name string, node *shimast.Node) {
 	analyzer.collectWritten(name, node, arguments)
 }
 
-// rebases records that the first argument of setPrototypeOf, or the object of which
-// __proto__ is written, gets another prototype.
+// rebases records that an object gets another prototype.
 func (analyzer *Analyzer) rebases(target *shimast.Node) {
-	if isMemberAccess(target) {
-		if name, _ := analyzer.accessedName(target); name == prototypeName {
-			target = target.Expression()
-		}
-	}
-
 	analyzer.effects.members.rebased = analyzer.effects.members.rebased || analyzer.canBeClass(target)
 }
 
-// canBeClass reports whether an expression can stand for a class. A new object can not,
-// and neither can this in a constructor or a method of an object.
-func (analyzer *Analyzer) canBeClass(expression *shimast.Node) bool {
-	expression = skipOuter(expression)
+// rebasesByMember records the same for a write of a member of the object: __proto__, or a
+// name that is not known on a class.
+func (analyzer *Analyzer) rebasesByMember(object *shimast.Node, name string) {
+	if name == prototypeName || name == anyName && analyzer.isClassValue(object) {
+		analyzer.rebases(object)
+	}
+}
 
-	switch expression.Kind {
+// rebasesByAssignment records it for object.name = value.
+func (analyzer *Analyzer) rebasesByAssignment(target *shimast.Node) {
+	name, known := analyzer.accessedName(target)
+	if !known {
+		name = anyName
+	}
+
+	analyzer.rebasesByMember(target.Expression(), name)
+}
+
+// isClassValue reports whether TypeScript shows a class, whatever an assertion says.
+func (analyzer *Analyzer) isClassValue(expression *shimast.Node) bool {
+	return len(shimchecker.Checker_getSignaturesOfType(analyzer.checker,
+		analyzer.checker.GetTypeAtLocation(skipOuter(expression)),
+		shimchecker.SignatureKindConstruct)) > settings.EmptyLength
+}
+
+// canBeClass reports whether an expression can stand for a class. A new object can not,
+// also behind a constant, and neither can this in a constructor.
+func (analyzer *Analyzer) canBeClass(expression *shimast.Node) bool {
+	value := analyzer.behindConstants(expression)
+
+	switch value.Kind {
 	case shimast.KindObjectLiteralExpression, shimast.KindArrayLiteralExpression, shimast.KindNewExpression:
 		return false
 	case shimast.KindThisKeyword:
-		return analyzer.hidesType(expression) || len(shimchecker.Checker_getSignaturesOfType(
-			analyzer.checker, analyzer.checker.GetTypeAtLocation(expression), shimchecker.SignatureKindConstruct)) >
-			settings.EmptyLength
+		around := functionAround(value)
+		for around != nil && around.Kind == shimast.KindArrowFunction {
+			around = functionAround(around)
+		}
+
+		return around == nil || around.Kind != shimast.KindConstructor
 	default:
 		return true
 	}
@@ -186,6 +207,8 @@ func (analyzer *Analyzer) collectNamedWrite(writer string, arguments []*shimast.
 	}
 
 	object := arguments[settings.FirstElement]
+	analyzer.rebasesByMember(object, name)
+
 	if writer == setMethod && len(arguments) > descriptorPosition+singleArgument {
 		object = arguments[descriptorPosition+singleArgument]
 	}
