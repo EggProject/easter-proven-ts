@@ -45,10 +45,10 @@ func allowsNumber(asked *Expression, number float64) bool {
 
 	isFinite := !math.IsInf(number, settings.EmptyLength) && !math.IsNaN(number)
 
-	switch {
-	case asked.Operator == OperatorIsFinite:
+	switch asked.Operator {
+	case OperatorIsFinite:
 		return isFinite
-	case asked.Operator == OperatorIsInteger:
+	case OperatorIsInteger:
 		return isFinite && number == math.Trunc(number)
 	default:
 		return isBound(asked) && isWithin(asked.Operator, number, asked.Right().Number)

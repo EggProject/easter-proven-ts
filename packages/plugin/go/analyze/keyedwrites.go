@@ -35,23 +35,23 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 
 	// The key can be one of a Record or an index signature, also when a field has
 	// its name: whoever reads under the key relies on the type of the signature.
-	return analyzer.askedUnder(slices.Concat(elements, fields, valuesUnder(container, names)), known)
-}
-
-// askedUnder are the types under a key that ask something of a value, or one shape without
-// checks.
-func (analyzer *Analyzer) askedUnder(found []*shape, known bool) []*shape {
+	found := slices.Concat(elements, fields, valuesUnder(container, names))
 	if !known {
 		// The value has no type that fits every field: only the ones that have a
 		// condition ask something of it.
 		found = slices.DeleteFunc(found, func(declared *shape) bool { return !analyzer.hasConditions(declared) })
 	}
 
-	if len(found) == settings.EmptyLength {
-		found = append(found, anythingShape())
+	return askedOrAnything(found)
+}
+
+// askedOrAnything are the types that ask something of a value, or one shape without checks.
+func askedOrAnything(asked []*shape) []*shape {
+	if len(asked) == settings.EmptyLength {
+		return []*shape{anythingShape()}
 	}
 
-	return found
+	return asked
 }
 
 // elementsUnder is elementsWritten for a key in brackets, or nil when the names of the key are
@@ -194,22 +194,12 @@ func (prover *prover) fieldsNamed(access *shimast.ElementAccessExpression, fits 
 	for _, part := range prover.analyzer.unionParts(prover.analyzer.checker.GetTypeAtLocation(access.Expression)) {
 		for _, property := range shimchecker.Checker_getPropertiesOfType(prover.analyzer.checker, part) {
 			if fits(property.Name()) {
-				found = prover.analyzer.appendAlike(found, prover.checkedField(access.ArgumentExpression, property))
+				found = append(found, prover.askedOfField(access.ArgumentExpression, property, property.Name())...)
 			}
 		}
 	}
 
-	return found
-}
-
-// checkedField is the type of a field that a key can stand for. An object the
-// plugin does not follow leaves the type open.
-func (prover *prover) checkedField(key *shimast.Node, property *shimast.Symbol) *shape {
-	if declared := prover.typeOfField(key, property, property.Name(), shimast.KindSetAccessor); declared != nil {
-		return declared
-	}
-
-	return prover.openField(key)
+	return prover.analyzer.withoutAlike(found)
 }
 
 // elementsWritten are the types of the elements of an array or a tuple that a

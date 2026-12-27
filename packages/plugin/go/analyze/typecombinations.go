@@ -118,6 +118,16 @@ func (analyzer *Analyzer) appendAlike(parts []*shape, next *shape) []*shape {
 	return append(parts, next)
 }
 
+// withoutAlike are the shapes, each that is built alike once.
+func (analyzer *Analyzer) withoutAlike(parts []*shape) []*shape {
+	var kept []*shape
+	for _, part := range parts {
+		kept = analyzer.appendAlike(kept, part)
+	}
+
+	return kept
+}
+
 // isSameLiteral reports whether two shapes are the same literal type. void and
 // undefined, or a member of an enum and its value, are two types for TypeScript.
 func isSameLiteral(first, second *shape) bool {

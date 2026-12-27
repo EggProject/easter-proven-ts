@@ -16,40 +16,78 @@ import (
 // Box<PositiveNumber> is a PositiveNumber.
 
 // fieldType is the type of the field that an access names, or nil when it
-// depends on the type of an object that the plugin does not follow. The get and
-// the set of a field can have different types (TypeScript 5.1): accessor is the
-// one that the access runs, KindGetAccessor or KindSetAccessor.
-func (prover *prover) fieldType(name *shimast.Node, accessor shimast.Kind) *shape {
-	return prover.typeOfField(name, prover.symbolOf(name), name.Text(), accessor)
-}
-
-// typeOfField is the type of one field that a name or a key can stand for. The
-// symbol is that of the type to which TypeScript has narrowed the object, so its
-// declarations are asked first.
-func (prover *prover) typeOfField(
-	name *shimast.Node, symbol *shimast.Symbol, text string, accessor shimast.Kind,
-) *shape {
+// depends on the type of an object that the plugin does not follow. A read runs the
+// get of a field.
+func (prover *prover) fieldType(name *shimast.Node) *shape {
+	symbol := prover.symbolOf(name)
 	if !isMemberAccess(name.Parent) {
-		return prover.writtenType(name, symbol, accessor)
+		return prover.writtenType(name, symbol)
 	}
 
 	object := name.Parent.Expression()
 	if !prover.hasSeveralTypes(object, symbol) {
-		if declared := prover.writtenType(name, symbol, accessor); declared != nil {
+		if declared := prover.writtenType(name, symbol); declared != nil {
 			return declared
 		}
 	}
 
-	join := prover.analyzer.intersectionOf
-	if accessor == shimast.KindGetAccessor {
-		join = prover.analyzer.unionOf
-	}
-
-	if declared := prover.joinedMember(prover.objectType(object), text, join); declared != nil {
+	if declared := prover.memberOf(prover.objectType(object), name.Text()); declared != nil {
 		return declared
 	}
 
-	return prover.spreadFieldType(object, text)
+	return prover.spreadFieldType(object, name.Text())
+}
+
+// askedOfField are the types that a value stored in a field has to be of, for a name or a key
+// that can stand for the field. The symbol is that of the type to which TypeScript has
+// narrowed the object, so its declarations are asked first. The object can be any one of a
+// union, so the types of all its members are asked one by one: as one intersection,
+// PositiveNumber and null would be never, which asks for nothing. An object that the plugin
+// does not follow leaves the type open.
+func (prover *prover) askedOfField(name *shimast.Node, symbol *shimast.Symbol, text string) []*shape {
+	if !isMemberAccess(name.Parent) {
+		return prover.askedByDeclarations(name, symbol)
+	}
+
+	object := name.Parent.Expression()
+	if !prover.hasSeveralTypes(object, symbol) {
+		if asked := prover.askedByDeclarations(name, symbol); asked != nil {
+			return asked
+		}
+	}
+
+	if asked := prover.memberTypes(prover.objectType(object), text); asked != nil {
+		return asked
+	}
+
+	if copied := prover.spreadFieldType(object, text); copied != nil {
+		return []*shape{copied}
+	}
+
+	return []*shape{prover.openField(name)}
+}
+
+// askedByDeclarations are the types that the declarations of a field ask of a value stored in
+// it, or nil when they are not those of the object. A value stored runs the set of the field,
+// which can have another type than its get (TypeScript 5.1).
+func (prover *prover) askedByDeclarations(name *shimast.Node, symbol *shimast.Symbol) []*shape {
+	declarations, known := prover.declarationsOf(name, symbol, shimast.KindSetAccessor)
+	if !known {
+		return nil
+	}
+
+	var asked []*shape
+
+	for _, declaration := range declarations {
+		declared := prover.analyzer.shapeOf(writtenAnnotation(declaration))
+		if declaration.QuestionToken() != nil {
+			declared = prover.analyzer.unionOf([]*shape{declared, literalShape(undefinedText)})
+		}
+
+		asked = prover.analyzer.appendAlike(asked, declared)
+	}
+
+	return askedOrAnything(asked)
 }
 
 // hasSeveralTypes reports whether a spread can have copied a field into an object, or the
@@ -80,19 +118,9 @@ func isLiteralKey(key *shimast.Node) bool {
 
 // writtenType is the type that the declarations of a field say, or nil when that
 // is not the type it has in the object.
-func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol, accessor shimast.Kind) *shape {
-	if symbol == nil {
-		return anythingShape()
-	}
-
-	if prover.isMappedField(name, symbol) {
-		return nil
-	}
-
-	typed := typedDeclarations(symbol, accessor)
-	if slices.ContainsFunc(typed, func(declaration *shimast.Node) bool {
-		return prover.dependsOnObject(name, declaration)
-	}) {
+func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol) *shape {
+	typed, known := prover.declarationsOf(name, symbol, shimast.KindGetAccessor)
+	if !known {
 		return nil
 	}
 
@@ -107,6 +135,26 @@ func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol, ac
 	}
 
 	return prover.analyzer.intersectionOf(declared)
+}
+
+// declarationsOf are the declarations that say the type of a field in the object it is read
+// from or written to, or false when they do not.
+func (prover *prover) declarationsOf(
+	name *shimast.Node, symbol *shimast.Symbol, accessor shimast.Kind,
+) ([]*shimast.Node, bool) {
+	if symbol == nil {
+		return nil, true
+	}
+
+	if prover.isMappedField(name, symbol) {
+		return nil, false
+	}
+
+	typed := typedDeclarations(symbol, accessor)
+
+	return typed, !slices.ContainsFunc(typed, func(declaration *shimast.Node) bool {
+		return prover.dependsOnObject(name, declaration)
+	})
 }
 
 // typedDeclarations are the declarations that say the type of a field. Of a get
@@ -169,18 +217,29 @@ func (prover *prover) dependsOnObject(name, declaration *shimast.Node) bool {
 		classOfThis(skipOuter(name.Parent.Expression())) != declarationAround(declaration)
 }
 
-// classOfThis is the class whose object a this is, or nil.
+// classOfThis is the class whose object a this is, or nil: a function that states the type of
+// its this can be called on another object.
 func classOfThis(expression *shimast.Node) *shimast.Node {
 	if expression.Kind != shimast.KindThisKeyword {
 		return nil
 	}
 
 	owner := thisOwner(expression)
-	if owner == nil || !isClassLike(owner.Parent) || owner.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags {
+	if owner == nil || !isClassLike(owner.Parent) ||
+		owner.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags || statedThis(owner) != nil {
 		return nil
 	}
 
 	return owner.Parent
+}
+
+// statedThis is the parameter that states the type of this in a function, or nil.
+func statedThis(owner *shimast.Node) *shimast.Node {
+	if owner == nil || !shimast.IsFunctionLike(owner) {
+		return nil
+	}
+
+	return thisParameterOf(owner)
 }
 
 // declarationAround is the class or the interface that a member, or a parameter that
@@ -262,9 +321,20 @@ func (prover *prover) memberOf(container *shape, name string) *shape {
 }
 
 // joinedMember is the type of a field of an object type, or nil. A field that each
-// member of a union has is of one of their types when it is read, and what is written
-// into it has to be of all of them.
+// member of a union has is of one of their types when it is read, and what is given to a
+// method has to be of all of them.
 func (prover *prover) joinedMember(container *shape, name string, join func(types []*shape) *shape) *shape {
+	declared := prover.memberTypes(container, name)
+	if declared == nil {
+		return nil
+	}
+
+	return join(declared)
+}
+
+// memberTypes are the types of a field in every object type that an object can be of, or nil
+// when one of them does not tell.
+func (prover *prover) memberTypes(container *shape, name string) []*shape {
 	if container == nil {
 		return nil
 	}
@@ -284,11 +354,7 @@ func (prover *prover) joinedMember(container *shape, name string, join func(type
 		declared = prover.analyzer.appendAlike(declared, found)
 	}
 
-	if len(declared) == settings.EmptyLength {
-		return nil
-	}
-
-	return join(declared)
+	return declared
 }
 
 // fieldOf is the type of a field of one object type, or nil. No field of a type without a
@@ -407,6 +473,10 @@ func (prover *prover) typeOfObject(expression *shimast.Node) *shape {
 	case shimast.KindCallExpression:
 		return prover.returnedType(expression)
 	case shimast.KindThisKeyword:
+		if stated := statedThis(thisOwner(expression)); stated != nil {
+			return prover.analyzer.shapeOf(stated.Type())
+		}
+
 		return prover.ownType(classOfThis(expression))
 	case shimast.KindSuperKeyword:
 		return prover.extendedType(expression)
@@ -488,7 +558,7 @@ func (prover *prover) readType(expression *shimast.Node) *shape {
 // the checker infers for a field without a written one does not say its
 // conditions.
 func (prover *prover) typeOfReadField(name *shimast.Node) *shape {
-	declared := prover.fieldType(name, shimast.KindGetAccessor)
+	declared := prover.fieldType(name)
 	symbol := prover.symbolOf(name)
 
 	if declared != nil && declared.kind == shapeAnything && symbol != nil &&

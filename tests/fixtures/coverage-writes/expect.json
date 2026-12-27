@@ -596,6 +596,14 @@
       },
       {
         "code": "CP100",
+        "file": "src/union-field-write.ts",
+        "line": 20,
+        "contains": [
+          "Contract violated: value assigned to item.price in loweredWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/computed-field-assignment.ts",
         "line": 7,
         "contains": [

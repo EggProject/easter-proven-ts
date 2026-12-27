@@ -224,3 +224,39 @@ export function right(shop: Shop): void { shop.discount = undefined; }
 want: Contract violated: value assigned to shop.discount in wrong
 class Shop { discount?: PositiveOrZeroNumber; }
 export function wrong(shop: Shop): void { shop.discount = -1; }
+
+=== a field of one of two objects
+interface Free { price: null }
+interface Text { price: string }
+interface Offer { price?: PositiveOrZeroNumber }
+interface Deep { item: Good }
+interface DeepFree { item: Free }
+export function price(item: Good | Offer): void { item.price = 1; }
+export function kept(item: Good | Free): void { if (item.price !== null) { item.price = 2; } }
+export function inner(item: Deep | (Deep & { label: string })): void { item.item = { price: 1 }; }
+export function absent(item: Offer): void { item["price"] = undefined; }
+
+=== a wrong value for one of two objects
+want: Contract violated: value assigned to item.price in free
+want: Contract violated: value assigned to item["price"] in key
+want: value assigned to item.price in text
+want: value assigned to one.price in chosen
+want: value assigned to item.price in absent
+want: value assigned to one.price in absentChosen
+interface Free { price: null }
+interface Text { price: string }
+interface Offer { price?: PositiveOrZeroNumber }
+export function free(item: Good | Free): void { item.price = -1; }
+export function key(item: Good | Free): void { item["price"] = -1; }
+export function text(item: Good | Text): void { item.price = -1; }
+export function chosen(good: Good, other: Text, first: boolean): void { const one = first ? good : other; one.price = -1; }
+export function absent(item: Good | Offer): void { item.price = undefined; }
+export function absentChosen(good: Good, other: Offer, first: boolean): void { const one = first ? other : good; one.price = undefined; }
+
+=== the type that a method states for this
+export class Shelf { price: PositiveOrZeroNumber = 5; lower(this: { price: number }): void { this.price = -1; } }
+export class Box<Type> { constructor(public value: Type) {} raise(this: Box<PositiveOrZeroNumber>): void { this.value = 1; } }
+
+=== a wrong value for the type that a method states for this
+want: Contract violated: value assigned to this.value in Box.lower
+export class Box<Type> { constructor(public value: Type) {} lower(this: Box<PositiveOrZeroNumber>): void { this.value = -1; } }

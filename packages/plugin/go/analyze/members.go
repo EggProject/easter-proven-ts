@@ -37,13 +37,12 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 	object := prover.value(assigned.Expression())
 	text := nodeText(prover.file, assigned)
 	name := assigned.AsPropertyAccessExpression().Name()
-	symbol := prover.symbolOf(name)
 	where := place{
 		node:      assigned.Parent,
 		target:    target("value assigned to "+text, "", storesText+text, equalsText),
 		path:      "",
 		condition: nil,
-		optional:  symbol != nil && symbol.Flags()&shimast.SymbolFlagsOptional != noFlags,
+		optional:  false,
 		written:   object.array == nil,
 	}
 
@@ -56,7 +55,7 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 	prover.exposeWrittenHolders(assigned.Expression(), object)
 
 	// The name can be a key of an index signature, too.
-	written := append([]*shape{prover.declaredShapeOf(name, shimast.KindSetAccessor)},
+	written := append(prover.askedOfField(name, prover.symbolOf(name), name.Text()),
 		valuesUnder(prover.changedType(assigned.Expression()), []string{name.Text()})...)
 
 	for _, declared := range written {
@@ -171,7 +170,7 @@ func (prover *prover) declaredTypeOf(expression *shimast.Node) *shape {
 	case shimast.KindIdentifier:
 		return prover.declaredBinding(expression)
 	case shimast.KindPropertyAccessExpression:
-		declared := prover.declaredShapeOf(expression.Name(), shimast.KindGetAccessor)
+		declared := prover.declaredShapeOf(expression.Name())
 		if declared.kind != shapeAnything {
 			return declared
 		}
@@ -368,8 +367,8 @@ func (prover *prover) takenPart(stored value, position int, target *shimast.Node
 // declaredShapeOf is the declared type of the field a name refers to, a shape
 // without checks, or one that cannot be checked when the object that has the
 // field is not followed and can have a condition.
-func (prover *prover) declaredShapeOf(name *shimast.Node, accessor shimast.Kind) *shape {
-	if declared := prover.fieldType(name, accessor); declared != nil {
+func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
+	if declared := prover.fieldType(name); declared != nil {
 		return declared
 	}
 

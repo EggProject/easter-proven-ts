@@ -529,10 +529,8 @@ func (analyzer *Analyzer) receiverType(this *shimast.Node) *shape {
 		return nil
 	}
 
-	if shimast.IsFunctionLike(owner) {
-		if stated := thisParameterOf(owner); stated != nil {
-			return analyzer.shapeOf(stated.Type())
-		}
+	if stated := statedThis(owner); stated != nil {
+		return analyzer.shapeOf(stated.Type())
 	}
 
 	return analyzer.memberOwnerType(owner.Parent)
