@@ -354,13 +354,13 @@ func (analyzer *Analyzer) effectsOfMember(
 		ofArray: receiver != nil && analyzer.isArrayLike(receiver),
 	}
 
-	if len(foreign) > settings.EmptyLength || analyzer.memberIndex().hasUnnamed(key.kind) {
+	if analyzer.dependsOnReceiver(key, receiver, foreign) {
 		asked.foreign = receiver
 	}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
 		result := noEffects(declaration)
-		analyzer.includeResolved(result, key, declaration)
+		analyzer.includeResolved(result, key, declaration, receiver)
 
 		others := slices.DeleteFunc(slices.Clone(analyzer.named(key, receiver)),
 			func(member memberFunction) bool {
@@ -371,6 +371,7 @@ func (analyzer *Analyzer) effectsOfMember(
 		}
 
 		analyzer.includeForeign(result, foreign)
+		analyzer.includeLibraryStore(result, key.name, receiver)
 
 		named := analyzer.disturbanceByName(key)
 		result.disturbed = result.disturbed.joined(&named)
@@ -381,14 +382,16 @@ func (analyzer *Analyzer) effectsOfMember(
 
 // includeResolved adds what the member does that TypeScript resolves, and the
 // functions that stand in its place in the classes that extend its class.
-func (analyzer *Analyzer) includeResolved(result *functionEffects, key memberKey, declaration *shimast.Node) {
+func (analyzer *Analyzer) includeResolved(
+	result *functionEffects, key memberKey, declaration *shimast.Node, receiver *shimchecker.Type,
+) {
 	if declaration == nil {
 		return
 	}
 
 	result.include(analyzer.effectsOf(declaration))
 
-	if analyzer.isExported(key.name) {
+	if analyzer.isExportedAs(key.name, receiver) {
 		result.guesses()
 	}
 
@@ -409,9 +412,26 @@ func (analyzer *Analyzer) includeResolved(result *functionEffects, key memberKey
 // under a name: as an object it can stand behind a type with that member, and its
 // variable shows only the type of the function.
 func (analyzer *Analyzer) isExported(name string) bool {
-	return slices.ContainsFunc(analyzer.memberIndex().foreign()[name], func(declaration *shimast.Node) bool {
-		return (declaration.Kind == shimast.KindSourceFile || declaration.Kind == shimast.KindModuleDeclaration) &&
-			analyzer.isProjectFile(sourceFileOf(declaration))
+	return len(analyzer.exporters(name)) > settings.EmptyLength
+}
+
+func (analyzer *Analyzer) exporters(name string) []*shimast.Node {
+	declarations := slices.Clone(analyzer.memberIndex().foreign()[name])
+
+	return slices.DeleteFunc(declarations, func(declaration *shimast.Node) bool {
+		return declaration.Kind != shimast.KindSourceFile && declaration.Kind != shimast.KindModuleDeclaration ||
+			!analyzer.isProjectFile(sourceFileOf(declaration))
+	})
+}
+
+// isExportedAs reports whether such a module or namespace can be the receiver of a call.
+// Only a class shows which objects cannot stand behind it (standsBehind).
+func (analyzer *Analyzer) isExportedAs(name string, receiver *shimchecker.Type) bool {
+	return slices.ContainsFunc(analyzer.exporters(name), func(declaration *shimast.Node) bool {
+		return receiver == nil || !analyzer.isOfClass(receiver) ||
+			slices.ContainsFunc(analyzer.objectTypes(declaration), func(owner *shimchecker.Type) bool {
+				return analyzer.standsBehind(owner, receiver)
+			})
 	})
 }
 

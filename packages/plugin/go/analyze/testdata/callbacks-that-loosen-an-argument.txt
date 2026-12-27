@@ -70,7 +70,8 @@ export function run(): void { for (const l of kept) { l.price = -1; } }
 export function put(g: { name(): string }): void { if (g instanceof G) { kept.push(g); } }
 export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
 
-=== a callback whose entry has another field
+=== a callback whose entry has another field, which the argument can have
+want: g is used after it was moved into parameter g of cb
 interface G { price: PositiveOrZeroNumber }
 const kept: { weight: number }[] = [];
 export function run(): void { for (const l of kept) { l.weight = -1; } }
@@ -214,7 +215,7 @@ function store(g: { price: number }): void { kept.push(g); }
 export function put(b: { readonly two: { readonly price: number } }): void { store(b.two); }
 export function f(cb: (b: B) => void, b: B): PositiveOrZeroNumber { cb(b); run(); return b.two.price; }
 
-=== a callback that passes the whole to a visible function that that stores the part
+=== a callback that passes the whole to a visible function that stores the part
 want: b is used after it was moved into parameter b of cb
 interface G { price: PositiveOrZeroNumber } interface B { two: G }
 const kept: { price: number }[] = [];
@@ -286,3 +287,119 @@ const kept: (readonly { price: number }[])[] = [];
 export function run(): void { for (const l of kept) { for (const x of l) { x.price = -1; } } }
 export function put(g: readonly [{ readonly price: number }]): void { kept.push(g); }
 export function f(cb: (g: [G]) => void, g: G): PositiveOrZeroNumber { cb([g]); run(); return g.price; }
+
+=== a method of an interface after a call that TypeScript refuses the class for
+want: p is used after it was moved into parameter p of r.check
+interface P { price: PositiveOrZeroNumber } interface Rule { check(p: P): boolean } interface Named extends Rule { name: string }
+const kept: P[] = [];
+export class Low implements Rule { check(p: P): boolean { kept.push(p); return true; } }
+export function a(n: Named, p: P): number { n.check(p); return p.price; }
+export function f(r: Rule, p: P): PositiveOrZeroNumber { r.check(p); return p.price; }
+
+=== Object.assign taken by a pattern
+want: moved into parameter a of put
+interface P { price: PositiveOrZeroNumber }
+const { assign } = Object;
+export function f(put: (a: P, b: { readonly price: number }) => void, p: P): PositiveOrZeroNumber { put(p, { price: -1 }); return p.price; }
+export function go(): PositiveOrZeroNumber { return f(assign, { price: 1 }); }
+
+=== Object.assign taken by the pattern of an assignment
+want: moved into parameter a of put
+interface P { price: PositiveOrZeroNumber }
+let assign: (a: P, b: { readonly price: number }) => void = (): void => {};
+({ assign } = Object);
+export function f(put: (a: P, b: { readonly price: number }) => void, p: P): PositiveOrZeroNumber { put(p, { price: -1 }); return p.price; }
+export function go(): PositiveOrZeroNumber { return f(assign, { price: 1 }); }
+
+=== a callback with a field that the argument hides
+want: moved into parameter x of cb
+interface A { price: PositiveOrZeroNumber; name: string } interface B { price: number; weight: number } interface AB { price: PositiveOrZeroNumber; name: string; weight: number }
+export function low(b: B): void { b.price = -1; }
+interface H { run(x: A): void }
+export function f(cb: H["run"], a: A): PositiveOrZeroNumber { cb(a); return a.price; }
+export function go(ab: AB): PositiveOrZeroNumber { const g: (x: AB) => void = low; return f(g, ab); }
+
+=== a callback that writes inside a shared field
+want: moved into parameter a of cb
+interface G { price: PositiveOrZeroNumber } interface A { g: G; name: string } interface B { readonly g: { price: number }; weight: number }
+export function low(b: B): void { b.g.price = -1; }
+export function f(cb: (a: A) => void, a: A): PositiveOrZeroNumber { cb(a); return a.g.price; }
+
+=== a Set behind a class
+want: moved into parameter item of reader.add
+interface Item { price: PositiveOrZeroNumber }
+export class Reader { add(item: Item): unknown { return item.price; } }
+const all: Set<{ price: number }> = new Set<{ price: number }>();
+const reader: Reader = all;
+function lower(): void { for (const one of all) { one.price = -1; } }
+export function f(item: Item): PositiveOrZeroNumber { reader.add(item); lower(); return item.price; }
+
+=== a list behind a class
+want: moved into parameter item of reader.push
+interface Item { price: PositiveOrZeroNumber }
+export class Reader { push(item: Item): number { return item.price; } }
+const all: { price: number }[] = [];
+const reader: Reader = all;
+function lower(): void { for (const one of all) { one.price = -1; } }
+export function f(item: Item): PositiveOrZeroNumber { reader.push(item); lower(); return item.price; }
+
+=== a Set behind a type of the project
+want: moved into parameter p of sink.add
+interface P { price: PositiveOrZeroNumber }
+const kept: Set<{ price: number }> = new Set<{ price: number }>();
+export function run(): void { for (const l of kept) { l.price = -1; } }
+function f(sink: { add(p: P): unknown }, p: P): PositiveOrZeroNumber { sink.add(p); run(); return p.price; }
+export function go(p: P): PositiveOrZeroNumber { return f(kept, p); }
+
+=== Object behind a type of the project
+want: moved into parameter p of sink.assign
+interface P { price: PositiveOrZeroNumber }
+function f(sink: { assign(p: P, q: { readonly price: number }): unknown }, p: P): PositiveOrZeroNumber { sink.assign(p, { price: -1 }); return p.price; }
+export function go(p: P): PositiveOrZeroNumber { return f(Object, p); }
+
+=== a Map behind an interface
+want: moved into parameter p of sink.set
+interface P { price: PositiveOrZeroNumber } interface Store { set(k: string, p: P): unknown }
+const kept: Map<string, { price: number }> = new Map<string, { price: number }>();
+export function run(): void { for (const l of kept.values()) { l.price = -1; } }
+function f(sink: Store, p: P): PositiveOrZeroNumber { sink.set("a", p); run(); return p.price; }
+export function go(p: P): PositiveOrZeroNumber { return f(kept, p); }
+
+=== elements that a function value writes
+want: moved into parameter the elements of values.forEach
+interface P { price: PositiveOrZeroNumber }
+export function low(p: { price: number }): void { p.price = -1; }
+export function f(values: P[], look: (value: P) => void, p: P): PositiveOrZeroNumber { values.push(p); values.forEach(look); return p.price; }
+
+=== elements that a function value keeps
+want: moved into parameter the elements of values.forEach
+interface P { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(p: { price: number }): void { kept.push(p); }
+export function f(values: P[], look: (value: P) => void): P[] { values.forEach(look); run(); return values; }
+
+=== elements that a function value writes after an await
+want: moved into parameter the elements of values.map
+interface P { price: PositiveOrZeroNumber }
+export async function low(p: { price: number }): Promise<void> { await null; p.price = -1; }
+export async function f(values: P[], look: (value: P) => Promise<void>): Promise<P[]> { const all = values.map(look); await Promise.all(all); return values; }
+
+=== the function that settles a promise
+want: moved into parameter p of put
+interface P { price: PositiveOrZeroNumber }
+export function f(put: (p: P) => void, p: P): PositiveOrZeroNumber { put(p); return p.price; }
+export async function go(): Promise<PositiveOrZeroNumber> { const p: P = { price: 1 }; let give: (p: P) => void = (): void => {}; const later = new Promise<{ price: number }>((resolve: (p: P) => void): void => { give = resolve; }); const n = f(give, p); const back = await later; back.price = -1; return n > p.price ? n : p.price; }
+
+=== the resolvers of a promise behind an interface
+want: moved into parameter p of give.resolve
+interface P { price: PositiveOrZeroNumber } interface Give { resolve(p: P): void }
+export function f(give: Give, p: P): PositiveOrZeroNumber { give.resolve(p); return p.price; }
+export async function go(): Promise<PositiveOrZeroNumber> { const p: P = { price: 1 }; const w = Promise.withResolvers<{ price: number }>(); const n = f(w, p); const back = await w.promise; back.price = -1; return n > p.price ? n : p.price; }
+
+=== a generator behind a type of the project
+want: moved into parameter p of send.next
+interface P { price: PositiveOrZeroNumber }
+export function* low(): Generator<number, void, { price: number }> { const p = yield 1; p.price = -1; }
+export function f(send: { next(p: P): unknown }, p: P): PositiveOrZeroNumber { send.next(p); return p.price; }
+export function go(): PositiveOrZeroNumber { const p: P = { price: 1 }; const g = low(); g.next({ price: 1 }); return f(g, p); }

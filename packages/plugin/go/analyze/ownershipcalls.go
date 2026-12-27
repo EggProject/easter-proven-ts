@@ -300,8 +300,14 @@ func (walker *ownershipWalker) callback(node, argument *shimast.Node, elements [
 		walker.furtherArguments(node, argument, function, elements)
 	}
 
+	var declared *shape
+	if callee := skipOuter(calleeOf(node)); function == nil && isMemberAccess(callee) {
+		// It borrows the elements as in a call of its own (strangers).
+		declared, effect.guessed = walker.analyzer.writtenType(callee.Expression()), true
+	}
+
 	walker.applyEffect(node, &lentArgument{
-		node: argument, declared: nil, parameter: "the elements", holders: elements,
+		node: argument, declared: declared, parameter: "the elements", holders: elements,
 		effect: effect, callback: false, callbackChanges: false, readonly: false,
 		into: "",
 	})

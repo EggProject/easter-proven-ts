@@ -246,10 +246,20 @@ func (analyzer *Analyzer) trustOfDeclaration(declaration *shimast.Node) typeTrus
 	case declaration.Initializer() != nil:
 		return analyzer.trustOf(declaration.Initializer())
 	case declaration.Parent.Parent != nil && declaration.Parent.Parent.Kind == shimast.KindForOfStatement:
-		return analyzer.trustOf(declaration.Parent.Parent.AsForInOrOfStatement().Expression)
+		return analyzer.trustOfWalked(declaration.Parent.Parent.AsForInOrOfStatement().Expression)
 	default:
 		return unchecked()
 	}
+}
+
+// trustOfWalked trusts the element of a loop as far as its list. A copy that a constant
+// names is no proof: something else can be added to it.
+func (analyzer *Analyzer) trustOfWalked(list *shimast.Node) typeTrust {
+	if walked := skipOuter(list); analyzer.copyNamed(walked) != walked && analyzer.writtenType(walked) == nil {
+		return unchecked()
+	}
+
+	return analyzer.trustOf(list)
 }
 
 // trustOfPart trusts a name in the pattern of a constant as far as what the

@@ -41,3 +41,11 @@ want: c is used after it was moved into parameter i of store
 type P = { price: PositiveOrZeroNumber }; const kept: P[] = [];
 function store(i: P): void { kept.push(i); }
 export function all(l: P[]): PositiveOrZeroNumber { const c = [...l]; for (const i of c) { store(i); } for (const i of c) { i.price = 5; const k = kept[0]; if (k !== undefined) { k.price = 0; } if (i.price < 5) { return -1; } } return 0; }
+
+=== two lists that copy each other
+export function store(n: number): void {}
+// @ts-ignore
+const first = [...second];
+// @ts-ignore
+const second = [...first];
+export function f(): void { for (const item of first) { store(item); } }

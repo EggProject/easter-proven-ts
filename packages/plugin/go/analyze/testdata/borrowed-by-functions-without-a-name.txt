@@ -12,13 +12,13 @@ class Sum { private t: number = 0; add(i: Good): void { this.t += i.price; } }
 export function f(s: Sum, i: Good): PositiveOrZeroNumber { s.add(i); return i.price; }
 
 === two calls of a callback share a configuration
-interface Cfg { readonly url: string }
-export async function run(get: (c: Cfg, path: string) => Promise<number>, c: Cfg): Promise<number> { const [a, b] = await Promise.all([get(c, "a"), get(c, "b")]); return a + b; }
+interface Configuration { readonly url: string }
+export async function run(get: (c: Configuration, path: string) => Promise<number>, c: Configuration): Promise<number> { const [a, b] = await Promise.all([get(c, "a"), get(c, "b")]); return a + b; }
 
 === a method under a key gets one object twice
 type RI = { readonly price: number };
-class Cmp { add(a: RI, b: RI): number { return a.price + b.price; } sub(a: RI, b: RI): number { return a.price - b.price; } }
-export function f(c: Cmp, k: "add" | "sub", item: RI): number { return c[k](item, item); }
+class Comparing { add(a: RI, b: RI): number { return a.price + b.price; } sub(a: RI, b: RI): number { return a.price - b.price; } }
+export function f(c: Comparing, k: "add" | "sub", item: RI): number { return c[k](item, item); }
 
 === a callback gets one list twice
 export function two(xs: readonly PositiveOrZeroNumber[], f: (a: readonly PositiveOrZeroNumber[], b: readonly number[]) => void): void { f(xs, xs); }
@@ -127,15 +127,15 @@ export async function go(): Promise<PositiveOrZeroNumber> { return f(async (a: R
 === a method under a key writes
 want: item and item are passed to c[k] together, and parameter a of c[k] can change them
 type RI = { readonly price: PositiveOrZeroNumber };
-class Cmp { add(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; } sub(a: RI, b: RI): PositiveOrZeroNumber { return a.price; } }
-export function f(c: Cmp, k: "add" | "sub", item: RI): PositiveOrZeroNumber { return c[k](item, item); }
+class Comparing { add(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; } sub(a: RI, b: RI): PositiveOrZeroNumber { return a.price; } }
+export function f(c: Comparing, k: "add" | "sub", item: RI): PositiveOrZeroNumber { return c[k](item, item); }
 
 === a method of a subclass under a key writes
 want: item and item are passed to c[k] together, and parameter a of c[k] can change them
 type RI = { readonly price: PositiveOrZeroNumber };
-class Cmp { add(a: RI, b: RI): PositiveOrZeroNumber { return a.price; } sub(a: RI, b: RI): PositiveOrZeroNumber { return a.price; } }
-class Bad extends Cmp { override sub(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; } }
-function f(c: Cmp, k: "add" | "sub", item: RI): PositiveOrZeroNumber { return c[k](item, item); }
+class Comparing { add(a: RI, b: RI): PositiveOrZeroNumber { return a.price; } sub(a: RI, b: RI): PositiveOrZeroNumber { return a.price; } }
+class Bad extends Comparing { override sub(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; } }
+function f(c: Comparing, k: "add" | "sub", item: RI): PositiveOrZeroNumber { return c[k](item, item); }
 export function go(): PositiveOrZeroNumber { return f(new Bad(), "sub", { price: 1 }); }
 
 === a function writes a readonly list under an assertion
@@ -226,3 +226,33 @@ interface Reader { read(first: readonly number[], second: readonly number[]): vo
 interface Named { name: string; weight: number }
 export class Weighing { weigh(named: Named): void { named.weight = 0; } }
 export function read(reader: Reader, list: number[]): void { reader.read(list, list); }
+
+=== a function that stores its argument under its own type
+interface Pair { readonly before: { readonly price: PositiveOrZeroNumber }; after: { price: PositiveOrZeroNumber } }
+const kept: Pair[] = [];
+export function store(flag: boolean, p: Pair, q: Pair): void { kept.push(flag ? p : q); }
+export function f(cb: (p: Pair) => void, pair: Pair): PositiveOrZeroNumber { cb(pair); return pair.after.price; }
+
+=== elements that a function value reads
+export function total(values: { v: number }[], look: (value: { v: number }) => void): number { values.forEach(look); return values.length; }
+
+=== a method whose name a module exports
+export class S { n: number = 1; async load(): Promise<number> { return this.n; } }
+export function load(): void {}
+export async function f(s: S): Promise<number> { const [a, b] = await Promise.all([s.load(), s.load()]); return a + b; }
+
+=== an interface that asks for more than a list has
+interface P { price: PositiveOrZeroNumber } interface Sink { push(p: P): number; flush(): void }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function f(sink: Sink, p: P): PositiveOrZeroNumber { sink.push(p); run(); return p.price; }
+
+=== a callback that shares a field of the same type
+interface A { price: PositiveOrZeroNumber; name: string } interface B { price: PositiveOrZeroNumber; weight: number }
+export function low(b: B): void { b.weight = -1; b.price = 0; }
+export function f(cb: (a: A) => void, a: A): PositiveOrZeroNumber { cb(a); return a.price; }
+
+=== a callback that shares no field
+interface A { price: PositiveOrZeroNumber; name: string } interface B { cost: number; weight: number }
+export function low(b: B): void { b.weight = -1; b.cost = 0; }
+export function f(cb: (a: A) => void, a: A): PositiveOrZeroNumber { cb(a); return a.price; }

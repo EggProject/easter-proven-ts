@@ -772,11 +772,25 @@ func writesReadonlyPart(held, given *shape) bool {
 		return true
 	}
 
-	return held != nil && given != nil && slices.ContainsFunc(objectsIn(held), func(target *shape) bool {
+	if held == nil || given == nil {
+		return false
+	}
+
+	return slices.ContainsFunc(heldParts(held, given), func(target *shape) bool {
 		return slices.ContainsFunc(objectsIn(given), func(source *shape) bool {
 			return canBeOneObject(target, source) && writesReadonly(target, source, map[shapePair]bool{})
 		})
 	})
+}
+
+// heldParts are the types in a place that can hold a value or a part of it. In a place of
+// the same type each part of the value stands at the place of that part.
+func heldParts(held, given *shape) []*shape {
+	if held == given || held.declaration != nil && held.declaration == given.declaration && held.name == given.name {
+		return []*shape{held}
+	}
+
+	return objectsIn(held)
 }
 
 // writesReadonly reports whether a place of type held allows a write that a
@@ -866,6 +880,11 @@ func writesReadonlyParts(held, given *shape, seen map[shapePair]bool) bool {
 
 // writesReadonlyField is writesReadonlyParts for two object types.
 func writesReadonlyField(held, given *shape, seen map[shapePair]bool) bool {
+	if held.indexed != nil && given.indexed != nil &&
+		(held.writableKeys && !given.writableKeys || writesReadonly(held.indexed, given.indexed, seen)) {
+		return true
+	}
+
 	return slices.ContainsFunc(given.fields, func(givenField *field) bool {
 		heldField, found := held.field(givenField.name)
 

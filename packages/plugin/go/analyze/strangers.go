@@ -36,6 +36,12 @@ type strangeWrite struct {
 	atAll bool
 }
 
+// refusedOwner is a question about a class and the type of a receiver.
+type refusedOwner struct {
+	owner    *shimast.Node
+	receiver *shimchecker.Type
+}
+
 // strangers are the parameters of every function that can be a function value,
 // each with a body only when that body itself writes or keeps the argument: what the
 // function gives to another one that nobody can name is asked of that one.
@@ -58,10 +64,10 @@ func (analyzer *Analyzer) strangers() map[lentParameter]bool {
 // what a function of the library that is read as a value can write.
 func (analyzer *Analyzer) addStrangers(node *shimast.Node, add func(parameter lentParameter)) {
 	switch {
-	case isMemberAccess(node):
-		if callOf(node) == nil && analyzer.isLibraryWriter(node) {
-			add(lentParameter{entry: nil, declared: nil, written: true})
-		}
+	case analyzer.readsLibraryStore(node):
+		add(lentParameter{entry: nil, declared: nil, written: true})
+	case node.Kind == shimast.KindNewExpression:
+		analyzer.addSettledStranger(node, add)
 	case !shimast.IsFunctionLike(node):
 	case node.Body() == nil:
 		analyzer.addDeclaredStranger(node, add)
@@ -70,16 +76,21 @@ func (analyzer *Analyzer) addStrangers(node *shimast.Node, add func(parameter le
 	}
 }
 
-// isLibraryWriter reports whether a member of the standard library stores what
-// it gets: kept.push, which bind makes a function of its own.
-func (analyzer *Analyzer) isLibraryWriter(access *shimast.Node) bool {
-	name, known := analyzer.accessedName(access)
-	symbol := analyzer.checker.GetSymbolAtLocation(memberNameOf(access))
+// addSettledStranger adds the function that settles a new Promise: whoever waits for the
+// promise gets what it is called with, under the type of the promise.
+func (analyzer *Analyzer) addSettledStranger(creation *shimast.Node, add func(parameter lentParameter)) {
+	made := analyzer.checker.GetTypeAtLocation(creation)
+	if made == nil || made.Symbol() == nil || made.Symbol().Name() != promiseTypeName ||
+		!slices.ContainsFunc(analyzer.typeArguments(made), analyzer.isReferenceType) {
+		return
+	}
 
-	return (!known || slices.Contains(slices.Concat(arrayWriters(), collectionStores(), memberWriters(),
-		[]string{assignMethod, setPrototypeMethod}), name)) &&
-		symbol != nil && symbol.ValueDeclaration() != nil &&
-		isStandardLibraryFile(sourceFileOf(symbol.ValueDeclaration()))
+	var settled *shape
+	if written := creation.TypeArguments(); len(written) > settings.EmptyLength {
+		settled = analyzer.shapeOf(written[settings.FirstElement])
+	}
+
+	add(lentParameter{entry: settled, declared: settled, written: true})
 }
 
 // addDeclaredStranger adds the parameters of a function without a visible body: it can do
@@ -166,7 +177,9 @@ func (analyzer *Analyzer) addBrought(add func(parameter lentParameter)) {
 }
 
 func (analyzer *Analyzer) addSignatures(current *shimchecker.Type, add func(parameter lentParameter)) {
-	for _, signature := range analyzer.callSignatures(current) {
+	signatures := slices.Concat(analyzer.callSignatures(current),
+		shimchecker.Checker_getSignaturesOfType(analyzer.checker, current, shimchecker.SignatureKindConstruct))
+	for _, signature := range signatures {
 		declaration := signature.Declaration()
 		if declaration != nil && !isStandardLibraryFile(sourceFileOf(declaration)) {
 			analyzer.addDeclaredStranger(declaration, add)
@@ -210,7 +223,31 @@ func (analyzer *Analyzer) canDo(parameter lentParameter, asked strangeWrite) boo
 		return parameter.written && canReach(parameter.declared, asked.value)
 	}
 
-	return !analyzer.canShare(parameter.declared, asked.value, asked.value)
+	return !analyzer.canShare(parameter.declared, asked.value, asked.value) ||
+		parameter.declared != nil && analyzer.breaksHidden(parameter.declared, asked.value)
+}
+
+// breaksHidden reports whether a write through one type breaks a condition of another when
+// each of the two asks for a field that the other one does not show. An object can have all
+// of them, and the type of a callback can hide the ones that its function asks for.
+func (analyzer *Analyzer) breaksHidden(through, value *shape) bool {
+	return slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
+		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool {
+			return isPlainObject(target) && isPlainObject(source) && !fits(source, target) && !fits(target, source) &&
+				!haveDistinctField(target, source) && analyzer.breaksShared(target, source)
+		})
+	})
+}
+
+// breaksShared reports whether a write through one object type breaks a condition of a
+// field that both types have.
+func (analyzer *Analyzer) breaksShared(target, source *shape) bool {
+	return slices.ContainsFunc(source.fields, func(relied *field) bool {
+		written, found := target.field(relied.name)
+
+		return found && (!written.readonly || !holdsNoObject(written.shape)) &&
+			!analyzer.preservesShown(written.shape, relied.shape)
+	})
 }
 
 // canReach reports whether an object that a value of a type is, or holds, can be one
@@ -228,8 +265,17 @@ func canBeOneObject(target, source *shape) bool {
 		return false
 	}
 
-	return !isPlainObject(target) || !isPlainObject(source) ||
-		(fits(source, target) || fits(target, source)) && !areUnrelated(source, target)
+	return !isPlainObject(target) || !isPlainObject(source) || !haveDistinctField(target, source)
+}
+
+// haveDistinctField reports whether two types ask for values under one name that no object
+// has both. A field that only one of them has shows nothing: the object can have it, too.
+func haveDistinctField(first, second *shape) bool {
+	return slices.ContainsFunc(first.fields, func(current *field) bool {
+		other, found := second.field(current.name)
+
+		return found && !current.optional && !other.optional && areDistinct(current.shape, other.shape)
+	})
 }
 
 // areDistinct reports whether the kinds of two types show that no object has both. An
@@ -337,9 +383,19 @@ func (analyzer *Analyzer) effectsOfOther(member memberFunction, receiver *shimch
 // in where the receiver stands.
 func (analyzer *Analyzer) isRefusedAs(member memberFunction, receiver *shimchecker.Type) bool {
 	owner := ownerOf(member)
+	if owner == nil || !isClass(owner) || receiver == nil || member.into != nil {
+		return false
+	}
 
-	return owner != nil && isClass(owner) && receiver != nil && member.into == nil &&
-		!analyzer.checker.IsTypeAssignableTo(analyzer.typeOfOwner(owner), receiver)
+	asked := refusedOwner{owner: owner, receiver: receiver}
+
+	known, found := analyzer.refused[asked]
+	if !found {
+		known = !analyzer.checker.IsTypeAssignableTo(analyzer.typeOfOwner(owner), receiver)
+		analyzer.refused[asked] = known
+	}
+
+	return known
 }
 
 // storedElsewhere is an effect whose place is one of a function that the type of the
