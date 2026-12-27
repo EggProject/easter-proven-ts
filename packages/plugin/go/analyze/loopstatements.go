@@ -106,7 +106,7 @@ func (prover *prover) statementLoop(
 ) *loopSpecification {
 	return &loopSpecification{
 		iteration:       func() bool { return prover.executeStatement(body) },
-		iterationLength: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
+		iterationLength: nil, literal: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
 		carried: prover.carriedBy(statement), guardAfterBody: false, changes: false,
 	}
 }
@@ -211,8 +211,12 @@ func (prover *prover) iterate(specification *loopSpecification, iterable value) 
 	case iterable.array.mutable:
 		specification.unrollReason = iteratesMutable
 	default:
-		length := prover.snapshotOf(iterable.array).length
-		specification.iterationLength = &length
+		snapshot := prover.snapshotOf(iterable.array)
+		specification.iterationLength = &snapshot.length
+
+		if snapshot.literal {
+			specification.literal = snapshot
+		}
 	}
 }
 
@@ -225,7 +229,10 @@ const notUnrolling = -1
 // over the array in order.
 func (prover *prover) iterationElement(iterable value, node *shimast.Node, label string) (value, []smt.Term) {
 	if prover.unrolledPosition == notUnrolling || iterable.array == nil || iterable.mayBeAbsent() {
-		return prover.iteratedElement(iterable, node, label)
+		element, facts := prover.iteratedElement(iterable, node, label)
+		prover.iterated = element
+
+		return element, facts
 	}
 
 	position := float64(prover.unrolledPosition)
@@ -332,7 +339,7 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 
 	specification := &loopSpecification{
 		iteration:       func() bool { return prover.forEachIteration(callback, receiver, label) },
-		iterationLength: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
+		iterationLength: nil, literal: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
 		carried: prover.carriedBy(callback), guardAfterBody: false, changes: false,
 	}
 	prover.iterate(specification, receiver)

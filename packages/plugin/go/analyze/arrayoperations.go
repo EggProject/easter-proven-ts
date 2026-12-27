@@ -304,8 +304,8 @@ func (prover *prover) derivedArray(
 		element: nil, given: given, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true,
 		identity: newIdentity(), split: groupsOf(operation.source),
 		snapshot: &arraySnapshot{
-			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil,
-			literal: false,
+			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil,
+			instantiating: false, read: nil, at: nil, literal: false,
 		},
 	})
 }
@@ -602,14 +602,14 @@ func (prover *prover) quantified(
 	// The witness exists when the guard does not hold, so the new fact says
 	// nothing about it. Reading it after the fact would run the callback for the
 	// witness a second time, and a quantifier in it twice at every level.
-	read := slices.Clone(prover.snapshotOf(operation.source).read)
+	before := prover.readBefore(operation.source)
 	witness, facts := prover.elementWhen(operation.source, nil, text, smt.Not(guard))
 
-	prover.addQuantified(operation.source, quantifiedFact{guard: guard, holds: func(element value) (smt.Term, bool) {
+	prover.addQuantified(quantifiedFact{guard: guard, holds: func(element value) (smt.Term, bool) {
 		condition, known := holds(element)
 
 		return kind.expected(condition), known
-	}}, read, "every element when "+text+" is "+kind.guardText)
+	}}, before, "every element when "+text+" is "+kind.guardText)
 
 	if condition, known := holds(witness); known {
 		prover.assume(

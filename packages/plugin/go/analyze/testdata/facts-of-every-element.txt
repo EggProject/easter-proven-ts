@@ -1,0 +1,46 @@
+=== the condition of a callback reads an element of the same list
+export function f(a: readonly number[]): PositiveOrZeroNumber { if (a.every((x: number): boolean => x === a[0]) && a.every((x: number): boolean => x >= 0 && Number.isFinite(x))) { const z = a[0]; if (z !== undefined) { return z; } } return 0; }
+
+=== a callback that asks about every element of the same list
+export function f(a: readonly number[]): PositiveOrZeroNumber { if (a.every((x: number): boolean => a.every((y: number): boolean => y >= 0 && Number.isFinite(y)))) { for (const z of a) { return z; } } return 0; }
+
+=== a callback that looks for the opposite in the same list
+export function f(a: readonly number[]): PositiveOrZeroNumber { if (a.some((x: number): boolean => a.includes(-x))) { return 1; } return 0; }
+
+=== two lists whose callbacks ask about each other
+export function f(a: readonly number[], b: readonly number[]): PositiveOrZeroNumber { if (a.some((x: number): boolean => b.some((y: number): boolean => a.includes(y)))) { return 1; } return 0; }
+
+=== a callback that asks for one element of the same list
+want: return value of f can break
+export function f(a: readonly number[]): PositiveOrZeroNumber { if (a.every((x: number): boolean => a.some((y: number): boolean => y >= 0 && Number.isFinite(y)))) { for (const z of a) { return z; } } return 0; }
+
+=== every element is at least the first one
+export function f(a: readonly number[]): PositiveOrZeroNumber { if (a.every((x: number): boolean => x >= a[0]!) && a.every((x: number): boolean => Number.isFinite(x)) && a[0] !== undefined && a[0] >= 0) { for (const z of a) { return z; } } return 0; }
+
+=== a condition of every element of a list with two spread lists
+export function f(a: readonly number[], b: readonly number[]): PositiveOrZeroNumber { const q: readonly number[] = [...a, ...b]; if (q.every((x: number): boolean => x >= 0 && Number.isFinite(x))) { for (const x of a) { return x; } } return 0; }
+
+=== a condition of every element of a spread list that spreads another one
+export function f(a: readonly number[], c: number): PositiveOrZeroNumber { const p: readonly number[] = [...a, c]; const q: readonly number[] = [...p, 3]; if (q.every((x: number): boolean => x >= 0 && Number.isFinite(x))) { return c; } return 0; }
+
+=== a condition of every element of a spread literal
+export function f(c: number): PositiveOrZeroNumber { const p: readonly number[] = [c]; const q: readonly number[] = [...p]; if (q.every((x: number): boolean => x >= 0 && Number.isFinite(x))) { return c; } return 0; }
+
+=== a condition of one element of a list with two spread lists
+want: return value of f can break
+export function f(a: readonly number[], b: readonly number[]): PositiveOrZeroNumber { const q: readonly number[] = [...a, ...b]; if (q.some((x: number): boolean => x >= 0 && Number.isFinite(x))) { for (const x of a) { return x; } } return 0; }
+
+=== a condition of every object of a list with two spread lists
+interface P { p: number } export function f(a: readonly P[], b: readonly P[]): PositiveOrZeroNumber { const q: readonly P[] = [...a, ...b]; if (q.every((x: P): boolean => x.p >= 0 && Number.isFinite(x.p))) { for (const x of a) { return x.p; } } return 0; }
+
+=== the objects of a spread list are written after the condition
+want: return value of f can break
+interface P { p: number } export function f(a: readonly P[], b: readonly P[]): PositiveOrZeroNumber { const q: readonly P[] = [...a, ...b]; if (q.every((x: P): boolean => x.p >= 0 && Number.isFinite(x.p))) { for (const x of a) { x.p = -1; } for (const x of a) { return x.p; } } return 0; }
+
+=== a spread list grows before the condition
+want: return value of f can break
+export function f(a: number[], b: readonly number[], c: { m: number }): PositiveOrZeroNumber { const q: readonly number[] = [...a, ...b]; a.push(-1); if (q.every((x: number): boolean => x >= 0 && Number.isFinite(x))) { for (const x of a) { return x; } } return 0; }
+
+=== the condition of every element reads a field that is written later
+want: return value of f can break
+export function f(a: readonly number[], c: { m: number }): PositiveOrZeroNumber { c.m = 0; const q: readonly number[] = [...a]; c.m = -5; if (q.every((x: number): boolean => x >= c.m && Number.isFinite(x))) { c.m = 0; for (const x of a) { return x; } } return 0; }

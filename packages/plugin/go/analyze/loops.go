@@ -64,16 +64,20 @@ type loop struct {
 	// iterationLength is the length of the array a for...of, forEach or
 	// reduce iterates, when it is known.
 	iterationLength *smt.Term
-	location        string
-	kind            string
-	guardText       string
+	// literal is the array literal that the loop iterates, or nil.
+	literal   *arraySnapshot
+	location  string
+	kind      string
+	guardText string
 	// unrollReason says why bounded unrolling is not used, or is "".
 	unrollReason string
 	slots        []loopSlot
 	bindings     []loopBinding
 	// unknown are the carried bindings that are not numbers, strings or
 	// booleans: they are unknown in the loop and after it.
-	unknown    []*shimast.Symbol
+	unknown []*shimast.Symbol
+	// element is the element of literal that the body got.
+	element    value
 	candidates []candidate
 	kept       []candidate
 	dropped    []candidate
@@ -95,6 +99,8 @@ type loop struct {
 	// unrolledHypotheses are the positions of the hypotheses that the unrolled
 	// iterations made.
 	unrolledHypotheses span
+	// guardAfterBody marks do...while, whose condition follows the body.
+	guardAfterBody bool
 }
 
 // loopSpecification describes a loop to runLoop.
@@ -103,11 +109,13 @@ type loopSpecification struct {
 	// incrementor) and reports whether every path through it stopped.
 	iteration       func() bool
 	iterationLength *smt.Term
-	node            *shimast.Node
-	guard           *shimast.Node
-	kind            string
-	unrollReason    string
-	carried         []*shimast.Symbol
+	// literal is the array literal that the loop iterates, or nil.
+	literal      *arraySnapshot
+	node         *shimast.Node
+	guard        *shimast.Node
+	kind         string
+	unrollReason string
+	carried      []*shimast.Symbol
 	// guardAfterBody marks do...while, whose condition follows the body.
 	guardAfterBody bool
 	// changes is set when an iteration can change an object.
@@ -244,10 +252,13 @@ func exposesOneOf(before *sharedMap[*shimast.Symbol, value], exposures []exposur
 		return false
 	}
 
+	wanted := &identitySearch{
+		holds: func(reached *identity) bool { return exposed[reached] }, seen: nil, elements: true,
+	}
 	seen := map[visitedValue]bool{}
 
 	for _, held := range before.entries() {
-		if holdsIdentity(held, exposed, seen) {
+		if holdsIdentity(held, wanted, seen) {
 			return true
 		}
 	}
@@ -268,10 +279,12 @@ func exposedSince(exposures []exposure) map[*identity]bool {
 	return exposed
 }
 
-// holdsIdentity reports whether a value is, can be or holds a wanted object.
+// holdsIdentity reports whether a value is, can be or holds a wanted object. An array
+// also holds the elements of the arrays that it got them from, as in
+// [...load().filter(isOpen)].
 // Several values can hold one object, so each is searched once: the ways to it
 // double with every condition and every literal that names it twice.
-func holdsIdentity(current value, wanted map[*identity]bool, seen map[visitedValue]bool) bool {
+func holdsIdentity(current value, wanted *identitySearch, seen map[visitedValue]bool) bool {
 	if current.object != nil && current.object.merged != nil {
 		return slices.ContainsFunc(current.object.choices(), func(choice *objectValue) bool {
 			return holdsIdentity(objectOf(choice), wanted, seen)
@@ -282,9 +295,10 @@ func holdsIdentity(current value, wanted map[*identity]bool, seen map[visitedVal
 		return false
 	}
 
-	return wanted[identityOf(current)] || slices.ContainsFunc(partsOfValue(current), func(part value) bool {
-		return holdsIdentity(part, wanted, seen)
-	})
+	held := identityOf(current)
+
+	return held != nil && wanted.findsAt(reachedIdentity{identity: held, elements: true}) ||
+		slices.ContainsFunc(partsOfValue(current), func(part value) bool { return holdsIdentity(part, wanted, seen) })
 }
 
 // visitedValue is an object or an array that a walk has met, as the prover knows
@@ -327,6 +341,9 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		stateNames:       map[string]bool{},
 		before:           nil,
 		iterationLength:  specification.iterationLength,
+		literal:          specification.literal,
+		element:          unknownValue(),
+		guardAfterBody:   specification.guardAfterBody,
 		guard:            nil,
 		guardText:        "",
 		location:         prover.analyzer.location(prover.file, specification.node),
@@ -402,6 +419,7 @@ func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value
 func (prover *prover) runMainIteration(current *loop, specification *loopSpecification) loopExit {
 	headState := prover.state.copied()
 	guard, stopped := prover.runIteration(specification)
+	current.element = prover.iterated
 
 	current.endPath = prover.path
 	current.obligations.end = len(prover.obligations)

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -45,7 +46,7 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 
 			return element, facts
 		},
-		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil, literal: false,
+		indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil, at: nil, literal: false,
 	}
 }
 
@@ -222,15 +223,28 @@ func (prover *prover) elementOf(
 		facts = append(facts, smt.Compare(settings.GreaterOrEqual, snapshot.length, smt.Number(firstLength)))
 	}
 
-	facts = append(facts, quantifiedFacts(snapshot, element, exists)...)
 	snapshot.read = append(snapshot.read, readElement{value: element, inBounds: exists})
+	facts = append(facts, quantifiedFacts(snapshot, element, exists)...)
 
 	return element, facts
 }
 
 // quantifiedFacts instantiates the quantified facts of an array for one
-// element that is in bounds when inBounds holds.
+// element that is in bounds when inBounds holds. The element has to be among the
+// read ones already: a callback can add a fact.
 func quantifiedFacts(snapshot *arraySnapshot, element value, inBounds smt.Term) []smt.Term {
+	if snapshot.instantiating {
+		return nil
+	}
+
+	return factsAbout(snapshot, element, inBounds)
+}
+
+// factsAbout is quantifiedFacts also for what a callback reads. An array has a
+// cached element for each literal index, so the callback runs once for each.
+func factsAbout(snapshot *arraySnapshot, element value, inBounds smt.Term) []smt.Term {
+	outer := snapshot.instantiating
+	snapshot.instantiating = true
 	facts := make([]smt.Term, settings.EmptyLength, len(snapshot.quantified))
 
 	for _, quantified := range snapshot.quantified {
@@ -239,13 +253,57 @@ func quantifiedFacts(snapshot *arraySnapshot, element value, inBounds smt.Term) 
 		}
 	}
 
+	snapshot.instantiating = outer
+
 	return facts
 }
 
+// readElements are the elements read of an array until a fact is added.
+type readElements struct {
+	snapshot *arraySnapshot
+	read     []readElement
+}
+
+// readBefore are the elements read so far of an array and of every array that it
+// spreads, also inside another one.
+func (prover *prover) readBefore(handle *arrayHandle) []readElements {
+	var (
+		before []readElements
+		add    func(snapshot *arraySnapshot)
+	)
+
+	found := map[*arraySnapshot]bool{}
+	add = func(snapshot *arraySnapshot) {
+		if found[snapshot] {
+			return
+		}
+
+		found[snapshot] = true
+		before = append(before, readElements{snapshot: snapshot, read: slices.Clone(snapshot.read)})
+
+		for _, part := range snapshot.parts {
+			if part.spread != nil {
+				prover.copied(part.epoch, part.spread, add)
+			}
+		}
+	}
+	add(prover.snapshotOf(handle))
+
+	return before
+}
+
 // addQuantified adds a fact that every element of an array satisfies when
-// its guard holds, and instantiates it for the elements read before it.
-func (prover *prover) addQuantified(handle *arrayHandle, fact quantifiedFact, before []readElement, text string) {
-	snapshot := prover.snapshotOf(handle)
+// its guard holds, and instantiates it for the elements read before it. An element
+// of an array that a literal spreads is an element of the literal, too.
+func (prover *prover) addQuantified(fact quantifiedFact, before []readElements, text string) {
+	for index := range before {
+		prover.addFact(before[index].snapshot, fact, before[index].read, text)
+	}
+}
+
+func (prover *prover) addFact(snapshot *arraySnapshot, fact quantifiedFact, before []readElement, text string) {
+	outer := snapshot.instantiating
+	snapshot.instantiating = true
 	snapshot.quantified = append(snapshot.quantified, fact)
 
 	for index := range before {
@@ -261,6 +319,8 @@ func (prover *prover) addQuantified(handle *arrayHandle, fact quantifiedFact, be
 			prover.assume([]smt.Term{implies(fact.guard, holds)}, text)
 		}
 	}
+
+	snapshot.instantiating = outer
 }
 
 func anyMayBeAbsent(values []value) bool {
@@ -291,13 +351,14 @@ func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.No
 	inBounds := smt.Compare(settings.LessThan, smt.Number(float64(index)), snapshot.length)
 	element, facts := snapshot.elementAt(index, node, label, inBounds)
 	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
-	prover.assume(quantifiedFacts(snapshot, element, inBounds), label+": the facts of every element")
 
-	element = element.withAbsent(smt.Not(inBounds))
-	snapshot.read = append(snapshot.read, readElement{value: element, inBounds: inBounds})
-	snapshot.indexed[index] = element
+	read := element.withAbsent(smt.Not(inBounds))
+	snapshot.read = append(snapshot.read, readElement{value: read, inBounds: inBounds})
+	snapshot.indexed[index] = read
 
-	return element
+	prover.assume(factsAbout(snapshot, element, inBounds), label+": the facts of every element")
+
+	return read
 }
 
 // elementAt is the element at a literal index: the one the array knows for the
@@ -340,12 +401,13 @@ func (prover *prover) symbolicIndexRead(handle *arrayHandle, index value, node *
 
 	element, facts := elementOf(node, label, inBounds)
 	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
+
+	read := element.withAbsent(smt.Not(inBounds))
+	snapshot.read = append(snapshot.read, readElement{value: read, inBounds: inBounds})
+
 	prover.assume(quantifiedFacts(snapshot, element, inBounds), label+": the facts of every element")
 
-	element = element.withAbsent(smt.Not(inBounds))
-	snapshot.read = append(snapshot.read, readElement{value: element, inBounds: inBounds})
-
-	return element
+	return read
 }
 
 // literalIndexRead reads a literal index of an array literal. An index behind a
@@ -394,7 +456,7 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		identity: newIdentity(), split: spreadSplit(parts),
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: literalLength(parts), element: nil, indexed: map[int]value{},
-			quantified: nil, read: nil, at: nil,
+			quantified: nil, instantiating: false, read: nil, at: nil,
 		},
 	})
 }

@@ -215,6 +215,21 @@ func TestAWriteUnderAKeyFitsEveryNameOfIt(test *testing.T) {
 	expectPrograms(test, "keys-of-several-names.txt")
 }
 
+// TestFactsOfEveryElement verifies that a condition of every element of a list holds
+// for the elements of the lists it spreads, and that a condition that reads another
+// element of the same list ends.
+func TestFactsOfEveryElement(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "facts-of-every-element.txt")
+}
+
+// TestCounterexamplesOfLoops verifies that a disproof of a loop names a run that
+// exists: with the elements of a literal, and with every iteration it takes.
+func TestCounterexamplesOfLoops(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "counterexamples-of-loops.txt")
+}
+
 // TestAPassOfALoopSeesWhatTheOneBeforeChanged verifies that an object that the
 // end of a loop changes through a weaker type is not proven at the start of it.
 func TestAPassOfALoopSeesWhatTheOneBeforeChanged(test *testing.T) {

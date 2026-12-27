@@ -305,6 +305,10 @@ type arraySnapshot struct {
 	// read are the elements read so far, which every new quantified fact
 	// applies to.
 	read []readElement
+	// instantiating is set while a quantified fact is asked about an element: what
+	// its callback reads of the array gets no quantified fact, which would run the
+	// callback again without an end.
+	instantiating bool
 	// literal marks an array literal; parts lists all its elements.
 	literal bool
 }
@@ -363,7 +367,7 @@ func (prover *prover) unknownSnapshotBecause(label, lengthReason, elementReason 
 		element: func(node *shimast.Node, elementLabel string, _ smt.Term) (value, []smt.Term) {
 			return prover.opaqueOf(node, elementLabel+elementReason), nil
 		},
-		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil, literal: false,
+		indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil, at: nil, literal: false,
 	}
 }
 
@@ -414,7 +418,9 @@ func mergeKnown(condition smt.Term, left, right value) value {
 	}
 }
 
-// partsOfValue are the values that an object or array literal was written with.
+// partsOfValue are the values that an object or array literal was written with. An
+// array that it spreads shares its elements with the literal, unless they are no
+// objects.
 func partsOfValue(current value) []value {
 	var parts []value
 
@@ -425,8 +431,20 @@ func partsOfValue(current value) []value {
 	}
 
 	if current.array != nil {
-		for index := range current.array.snapshot.parts {
-			parts = append(parts, current.array.snapshot.parts[index].value)
+		parts = append(parts, current.array.snapshot.objectParts()...)
+	}
+
+	return parts
+}
+
+// objectParts are the parts of an array literal that can hold an object.
+func (snapshot *arraySnapshot) objectParts() []value {
+	var parts []value
+
+	for index := range snapshot.parts {
+		part := &snapshot.parts[index]
+		if part.spread == nil || part.spread.given == nil || !holdsNoObject(part.spread.given) {
+			parts = append(parts, part.held())
 		}
 	}
 

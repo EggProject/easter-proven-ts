@@ -1,0 +1,34 @@
+=== the elements of a literal never break it
+want: [CP200] Contract not proven for initial value of variable now in f
+export function f(): PositiveOrZeroNumber { let t = 0; for (const v of [2, -1]) { t = t + v; const now: PositiveOrZeroNumber = t; void now; } return 1; }
+
+=== an element of a literal breaks it
+want: initial value of variable now in f can break
+want: element of [2, -3] in iteration 1 = 2, t after iteration 1 = 2
+export function f(): PositiveOrZeroNumber { let t = 0; for (const v of [2, -3]) { t = t + v; const now: PositiveOrZeroNumber = t; void now; } return 1; }
+
+=== the first element of a literal breaks it
+want: initial value of variable now in f can break
+want: stores now = -3
+export function f(): PositiveOrZeroNumber { for (const v of [{ p: 2 }, { p: -3 }]) { let t = 0; t = t + v.p; const now: PositiveOrZeroNumber = t; void now; } return 1; }
+
+=== the objects of a literal are unknown to the unrolling
+want: [CP200] Contract not proven for initial value of variable now in f
+export function f(): PositiveOrZeroNumber { let t = 0; for (const v of [{ p: 2 }, { p: -3 }]) { t = t + v.p; const now: PositiveOrZeroNumber = t; void now; } return 1; }
+
+=== a literal with a spread list is unknown to the unrolling
+want: [CP200] Contract not proven for initial value of variable now in f
+export function f(a: readonly number[]): PositiveOrZeroNumber { let t = 0; for (const v of [...a, 2]) { t = t + v; const now: PositiveOrZeroNumber = t; void now; } return 1; }
+
+=== a do loop has run once when its condition is false for the first time
+want: after 1 iteration of the do...while loop
+export function f(): PositiveOrZeroNumber { let i = 0; do { i = i - 1; } while (i > 5); return i; }
+
+=== the first run of a do loop breaks it
+want: after 0 iterations of the do...while loop
+export function f(): PositiveOrZeroNumber { let i = 0; do { i = i - 1; const n: PositiveOrZeroNumber = i; void n; } while (i > -3); return 1; }
+
+=== the value at the start comes from another loop, and the result is computed from it
+want: [CP200] Contract not proven for return value of f
+want: a value at the start of the loop comes from another loop
+export function f(values: readonly number[]): PositiveOrZeroNumber { let count = 0; for (const value of values) { count = 1 - count; } let total = count; for (const value of values) { total = total * 1; } return total % 2; }

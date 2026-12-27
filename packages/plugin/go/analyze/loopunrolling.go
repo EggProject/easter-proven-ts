@@ -22,16 +22,13 @@ func (prover *prover) unrolledCounterexample(current *loop, obligation *obligati
 	left := settings.EmptyLength
 
 	for iterations := range len(current.unrolled) + singleArgument {
-		asked := prover.questionAfter(current, obligation, iterations)
-		if prover.dependsOnOther(current, asked) {
-			left++
-
-			continue
+		found, isLeft := prover.counterexampleAfter(current, obligation, iterations)
+		if found != "" {
+			return found
 		}
 
-		if found := prover.counterexampleOf(asked, obligation); found != "" {
-			return "after " + strconv.Itoa(iterations) + iterationsText(iterations) + " of the " + current.kind +
-				" at " + current.location + ": " + found
+		if isLeft {
+			left++
 		}
 	}
 
@@ -40,11 +37,42 @@ func (prover *prover) unrolledCounterexample(current *loop, obligation *obligati
 	return ""
 }
 
+// counterexampleAfter is the counterexample after a number of iterations, or "", and
+// whether this number is left out (triedIterations).
+func (prover *prover) counterexampleAfter(current *loop, obligation *obligation, iterations int) (string, bool) {
+	inBody := prover.isInBody(current, obligation)
+	if inBody && !current.knowsElement(iterations) {
+		return "", true
+	}
+
+	asked := prover.questionAfter(current, obligation, iterations)
+	if prover.dependsOnOther(current, asked) {
+		return "", true
+	}
+
+	found := prover.counterexampleOf(asked, obligation)
+	if found == "" {
+		return "", false
+	}
+
+	if current.guardAfterBody && !inBody {
+		// The iteration that ends at the condition has run, too.
+		iterations++
+	}
+
+	return "after " + strconv.Itoa(iterations) + iterationsText(iterations) + " of the " + current.kind +
+		" at " + current.location + ": " + found, false
+}
+
 // triedIterations says what the unrolling of a loop tried without a counterexample.
 // Some numbers of iterations are left out, because their state depends on another
-// loop.
+// loop, or because the element of the iteration is not known by its position.
 func (current *loop) triedIterations(left int) string {
-	const reason = "a value at the start of the loop comes from another loop"
+	reason := "a value at the start of the loop comes from another loop"
+	if current.literal != nil && !current.knowsElement(settings.FirstElement) {
+		reason = "the prover does not know which element an iteration gets"
+	}
+
 	if left > len(current.unrolled) {
 		return "bounded unrolling is not used: " + reason
 	}
@@ -61,9 +89,12 @@ func (current *loop) triedIterations(left int) string {
 // dependsOnOther reports whether a question about a loop from its start depends on
 // the state of another loop, which the values at the start can bring in. Only the
 // invariants limit that state, so a counterexample can have a value that no run
-// reaches.
+// reaches. The hypotheses are read as the question has them: one about the state
+// of the loop is there about its state after the iterations.
 func (prover *prover) dependsOnOther(current *loop, asked *question) bool {
-	return slices.ContainsFunc(prover.loopsBehind(append([]smt.Term{asked.goal, asked.shown}, asked.path...)),
+	terms := append([]smt.Term{asked.goal, asked.shown}, asked.path...)
+
+	return slices.ContainsFunc(prover.loopsBehind(terms, prover.hypothesesAt(asked.known, asked.replacements)),
 		func(behind *loop) bool { return behind != current })
 }
 
@@ -146,13 +177,39 @@ func (prover *prover) iterationFacts(current *loop, obligation *obligation, iter
 	}
 
 	count := smt.Number(float64(iterations))
-	position := prover.obligationIndex(obligation)
-
-	if position >= current.obligations.start && position < current.obligations.end {
-		return []smt.Term{smt.Compare(settings.GreaterThan, *current.iterationLength, count)}
+	if !prover.isInBody(current, obligation) {
+		return []smt.Term{smt.Compare("===", *current.iterationLength, count)}
 	}
 
-	return []smt.Term{smt.Compare("===", *current.iterationLength, count)}
+	facts := []smt.Term{smt.Compare(settings.GreaterThan, *current.iterationLength, count)}
+	if current.literal != nil && iterations < len(current.literal.parts) {
+		facts = append(facts, smt.Equal(current.element.term, current.literal.parts[iterations].value.term))
+	}
+
+	return facts
+}
+
+// isInBody reports whether an obligation stands in the body of a loop.
+func (prover *prover) isInBody(current *loop, obligation *obligation) bool {
+	position := prover.obligationIndex(obligation)
+
+	return position >= current.obligations.start && position < current.obligations.end
+}
+
+// knowsElement reports whether the element that the body gets after a number of
+// iterations is known, so that a counterexample in the body is a real run: an array
+// literal lists it at this position. The elements of an array that is no literal are
+// arbitrary, whatever their position is.
+func (current *loop) knowsElement(iterations int) bool {
+	if current.literal == nil || iterations >= len(current.literal.parts) {
+		return true
+	}
+
+	listed := current.literal.parts[:iterations+singleArgument]
+	last := listed[iterations].value
+
+	return !hasSpread(listed) && last.isScalar() && !last.mayBeAbsent() && current.element.isScalar() &&
+		current.element.term.Sort == last.term.Sort
 }
 
 // obligationIndex is the position of an obligation in the list.
