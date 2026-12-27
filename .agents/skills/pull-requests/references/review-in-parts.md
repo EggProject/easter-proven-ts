@@ -9,12 +9,15 @@ flowchart TD
     C --> D{"Have all of them ended?"}
     D -->|"no, or one did not read all its files"| W["Wait for it, or start it again for the rest of its files"]
     W --> D
-    D -->|yes| E["4. Run every finding as a program on the change and on the base branch"]
+    D -->|yes| T["/security-review, when the change touches a sensitive part and it has not run yet"]
+    T --> E["4. Run every finding as a program on the change and on the base branch"]
     E --> F["5. One list of the true findings, by cause"]
     F --> L{"Is there a finding to repair?"}
     L -->|no| Z
     L -->|yes| G["6. One repair for each cause, in every place, with tests that fail without it"]
-    G --> H["7. The closing run: one fresh code-review on the whole change"]
+    G --> N{"Did code change?"}
+    N -->|no| Z
+    N -->|yes| H["7. What Checks asks for before a review, once more, then the closing run: one fresh code-review on the whole change"]
     H --> I{"What did it find?"}
     I -->|"nothing that has to be repaired"| Z(["Review rounds in SKILL.md"])
     I -->|"a finding that has to be repaired"| J["No single repair: read the findings of both rounds together, search the web, and name the cause that they share"]
@@ -36,11 +39,11 @@ flowchart TD
    Report every defect found with the rule that is broken, and do not stop at the first ones.
    ```
 
-   For the run on the whole change, the second line is `Look above all for defects between these parts: <the files of each part>.` The closing run of step 7 has no second line. In both, the third line begins with `Read each changed file`. A run that did not read all its files is started again for the rest.
+   For the run on the whole change, the second line is `Look above all for defects between these parts: <the files of each part>.` The closing run of step 7 has no second line. In both, the third line begins with `Read each changed file`. A run that did not read all its files is started again for the rest. When the change touches a sensitive part, `security-review` runs after the last of these runs and before step 4, as "The author's own review" in SKILL.md says, and its findings go into the same list.
 4. **Every finding is run before it is repaired.** Write it as a program, compile it with `tsc`, and check it with the plugin of the change and with that of the base branch, as the steps for wrong programs in the skill `prover` say. More runs find more defects, and they also give more false ones. What is no matter of a program, such as a slow function or a false sentence, is measured or read. A finding that is not true is declined with its reason.
 5. **One list, by cause.** The findings of all runs go together: the same cause in several files is one entry, with all its places and programs.
-6. **One repair for each cause, in all its places at once.** Before the repair, search the code for more places, and write the programs for the whole kind of defect, not only for the example. The repair comes at the place where the wrong decision is made. Each commit has the line `Common cause:` with the cause that it repairs. When nothing has to be repaired and no code changed, no closing run follows.
-7. **One closing run,** on the whole change, also when it is the third run or a later one, by a run that repaired nothing. A finding that has to be repaired shows here that a cause was missed or not removed, so another round of the same kind does not help: the flowchart says what follows, and the commit has the line `Common cause:` again.
+6. **One repair for each cause, in all its places at once.** Before the repair, search the code for more places, and write the programs for the whole kind of defect, not only for the example. The repair comes at the place where the wrong decision is made. Each commit has the line `Common cause:` with the cause that it repairs. When no code changed, no closing run follows.
+7. **One closing run,** after what "Checks" in SKILL.md asks for before every review, on the whole change, also when it is the third run or a later one, by a run that repaired nothing. A finding that has to be repaired shows here that a cause was missed or not removed, so another round of the same kind does not help: the flowchart says what follows, and the commit has the line `Common cause:` again.
 
 The runs of step 3 count together as one run and lead to one round of repairs; the closing run is the next one. A change that already had runs, but none in parts, for example because it grew above 100 lines, gets the review in parts in place of its next run on the whole change.
 

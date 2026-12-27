@@ -30,6 +30,6 @@ How:
 
 BREAKING CHANGE: {{description}}
 Research: {{link_or_search_without_a_result}}
-Common cause: {{cause_that_the_findings_of_all_runs_share}}
+Common cause: {{common_cause}}
 Refs: {{issue_key}}
 ```

@@ -14,7 +14,7 @@ flowchart TD
     E -->|yes| G{"Does the change let a wrong program pass that the base branch reports, or refuse a correct twin that it accepts?"}
     G -->|yes| H["Repair the change, and keep the program as step 5 says"]
     H --> D
-    G -->|no| I{"Does a wrong program pass on both, or do both refuse a correct twin?"}
+    G -->|no| I{"Does a wrong program pass on both, or do both refuse a correct twin that no row of docs/coverage has as CP200?"}
     I -->|yes| J{"A known defect: can it be repaired in the same work?"}
     J -->|yes| L["Repair it, and keep the program as step 5 says"]
     L --> D
@@ -29,10 +29,10 @@ flowchart TD
 4. **The control program** stands in the same project, for example a function that returns -1 as `PositiveOrZeroNumber`. When it is not `CP100`, the plugin did not read the project, and no other result counts.
 5. **Both plugins.** Make a worktree of the freshly fetched base branch, in the worktree folder, and run `npm ci` and `npm run solvers:build` in it. Put the same project, with the `tsconfig.json` of a fixture, into a folder below `tests/fixtures/` of each checkout, and run `npx ttsc check --cwd <folder>` in each; the first run in a checkout builds its plugin, which takes minutes. Compare for each program whether it is reported, not the wording. The folder is not committed, and it is deleted before `npm test`, which takes every folder there for a fixture; keep the programs in the temp folder for the next round. A program that found a defect stays as a test: when the defect depends on a combination of forms, as the value or the axis that makes it, in a family of [tests/wrong-programs/programs.json](../../../../tests/wrong-programs/programs.json), because the tests then try it in every combination and with its correct twin; otherwise as a fixture. The form of a family stands in the wiki, in ["Programs made to be wrong"](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules#programs-made-to-be-wrong).
 6. **What the result means:**
-   - The base branch reports a program and the change lets it pass: a regression. It is repaired before the review starts, also when the form is rare. A correct twin that the base branch accepts and the change refuses is one too.
-   - Both let it pass, or both refuse a correct twin: a known defect, which is repaired in the same work or gets an issue, as step 6 of the skill says.
-   - The base branch lets it pass and the change reports it: a hole that the change closes. Its row in `docs/coverage` changes.
-7. **The pull request** says in its section `## Testing` how many kinds the list has, how many programs ran, how many kinds have none, the commit of both plugins, and how many programs each of them let pass.
+   - The base branch reports a wrong program and the change lets it pass: a regression. It is repaired before the review starts, also when the form is rare. A correct twin that the base branch accepts and the change refuses is one too.
+   - Both let a wrong program pass, or both refuse a correct twin: a known defect, which is repaired in the same work or gets an issue, as step 6 of the skill says. A twin that both refuse with `CP200` is none when a row in `docs/coverage` has its construct with the status CP200 or CP200-BY-DESIGN.
+   - The base branch lets a wrong program pass and the change reports it: a hole that the change closes. Its row in `docs/coverage` changes.
+7. **The pull request** says in its section `## Testing` how many kinds the list has, how many programs ran, how many kinds have none, the commit of both plugins, how many wrong programs each of them let pass, and how many correct twins each of them refused.
 
 After a repair, the programs run again on the changed plugin before the next review; the result of the base branch stays valid as long as the base branch and the programs do not change.
 
