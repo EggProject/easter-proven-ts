@@ -145,6 +145,12 @@
         "file": "src/ambient-module.ts",
         "line": 8,
         "contains": ["Contract violated: return value of readWrong can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-global-object.ts",
+        "line": 3,
+        "contains": ["Contract not proven for name globalThis in module top level"]
       }
     ]
   }

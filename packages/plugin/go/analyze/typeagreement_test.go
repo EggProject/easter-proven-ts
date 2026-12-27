@@ -72,3 +72,17 @@ func TestIntersectionsOfObjects(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "intersections-of-objects.txt")
 }
+
+// TestAccessorsWithTwoTypes verifies that a read has the type of the get of a field, and
+// a write that of its set.
+func TestAccessorsWithTwoTypes(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "accessors-with-two-types.txt")
+}
+
+// TestPartsOfAParameter verifies that the names of a destructured parameter are proven
+// like parameters with the types of their parts.
+func TestPartsOfAParameter(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "parts-of-a-parameter.txt")
+}

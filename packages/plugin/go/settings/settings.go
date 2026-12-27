@@ -44,11 +44,13 @@ const (
 	// (docs/performance.md).
 	ResourceLimit = 70_000_000
 	// TypeRecursionLimit is how often a generic type can stand inside of itself
-	// with other type arguments each time, before the plugin gives up.
+	// with other type arguments each time, before the plugin gives up. A type
+	// with two such parts doubles the work with each step: 8 steps take
+	// less than 0.1 s of processor time and 12 take 2 s (docs/performance.md).
 	TypeRecursionLimit = 8
 	// TypeMemberLimit is how many texts a template literal type, or how many
 	// members a union inside of an intersection, can stand for. More of them are
-	// not listed.
+	// not listed. A check with 1000 members of a union takes 4.2 s (docs/performance.md).
 	TypeMemberLimit = 1000
 	// MemoryLimit is the most memory of z3 per query, in megabytes. z3 counts
 	// the resources of ResourceLimit only in some places, so a query can take

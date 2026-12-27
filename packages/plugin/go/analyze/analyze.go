@@ -305,6 +305,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 		analyzer.checkJavaScript(file)
 		analyzer.checkImports(file)
+		analyzer.checkGlobalObject(file)
 
 		edits := newFileEdits(file)
 		analyzer.checkForeignContracts(file)

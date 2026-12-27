@@ -1,0 +1,86 @@
+=== correct uses of the parts
+interface Item { price: PositiveOrZeroNumber }
+export function price({ item }: { item: Item }): PositiveOrZeroNumber { return item.price; }
+export function nested({ box: { item } }: { box: { item: Item } }): PositiveOrZeroNumber { return item.price; }
+export function missing([item]: Item[]): PositiveOrZeroNumber { return item === undefined ? 1 : item.price; }
+export function changed({ item }: { item: Item }): PositiveOrZeroNumber { item.price = 3; return item.price; }
+export function named({ price }: Item): PositiveOrZeroNumber { price = 2; return price; }
+export async function awaited({ item }: { item: Item }): Promise<PositiveOrZeroNumber> { await Promise.resolve(); return item.price; }
+
+=== another value for a name
+want: Contract violated: value assigned to price in wrong
+export function wrong({ price }: { price: PositiveOrZeroNumber }): number { price = -1; return 1; }
+
+=== another object for a name
+want: Contract violated: value assigned to item.price in wrong
+want: Contract violated: return value of wrong
+interface Item { price: PositiveOrZeroNumber }
+export function wrong({ item }: { item: Item }): PositiveOrZeroNumber { item = { price: -1 }; return item.price; }
+
+=== an object with a stricter type for a name
+want: Contract not proven for parameter other.value of wrong when it returns
+interface Box<T> { value: T }
+export function wrong({ box }: { box: Box<number> }, other: Box<PositiveOrZeroNumber>): void { box = other; box.value = -1; }
+
+=== a write into a part
+want: Contract violated: value assigned to item.price in wrong
+interface Item { price: PositiveOrZeroNumber }
+export function wrong({ item }: { item: Item }): void { item.price = -1; }
+
+=== a write into an element
+want: Contract violated: value assigned to item.price in wrong
+interface Item { price: PositiveOrZeroNumber }
+export function wrong([item]: Item[]): void { if (item !== undefined) { item.price = -1; } }
+
+=== a default value for a part
+want: Contract violated: default value of parameter item.price in wrong
+interface Item { price: PositiveOrZeroNumber }
+export function wrong({ item = { price: -1 } }: { item?: Item }): PositiveOrZeroNumber { return item.price; }
+
+=== one object under two names of a pattern
+want: item can be the object that weak changes
+interface Item { price: PositiveOrZeroNumber } interface Weak { price: number }
+export function wrong({ item, weak }: { item: Item; weak: Weak }): PositiveOrZeroNumber { weak.price = -1; return item.price; }
+
+=== a part under a weaker name
+want: Contract not proven for parameter item.price of wrong when it returns
+want: Contract not proven for return value of wrong
+interface Item { price: PositiveOrZeroNumber } interface Weak { price: number }
+export function wrong({ item }: { item: Item }): PositiveOrZeroNumber { const weak: Weak = item; weak.price = -1; return item.price; }
+
+=== a part that a function changes
+want: Contract violated: parameter item.price of wrong when it returns
+interface Item { price: PositiveOrZeroNumber } interface Weak { price: number }
+function spoil(weak: Weak): void { weak.price = -1; }
+export function wrong({ item }: { item: Item }): void { spoil(item); }
+
+=== a part that is returned under a weaker type
+want: Contract not proven for parameter item.price of wrong when it returns
+want: Contract not proven for return value of wrong
+interface Item { price: PositiveOrZeroNumber } interface Weak { price: number }
+function weaker({ item }: { item: Item }): Weak { return item; }
+export function wrong(item: Item): PositiveOrZeroNumber { const weak = weaker({ item }); weak.price = -1; return item.price; }
+
+=== a part that a captured function changes
+want: Contract violated: value assigned to item.price in (anonymous function)
+want: item is used after it was captured by the function
+want: Contract not proven for return value of wrong
+interface Item { price: PositiveOrZeroNumber }
+export function wrong({ item }: { item: Item }, run: (step: () => void) => void): PositiveOrZeroNumber { run((): void => { item.price = -1; }); return item.price; }
+
+=== members that are no fields of a type with a condition
+class Goods<T> {
+  public constructor(public readonly price: PositiveOrZeroNumber, public readonly held: T) {}
+  public get title(): string { return "tea"; }
+}
+export function count({ size }: ReadonlyMap<string, PositiveOrZeroNumber>): number { return size; }
+export function sizes({ size }: ReadonlySet<PositiveOrZeroNumber>, { length }: readonly PositiveOrZeroNumber[]): number { return size + length; }
+export function title({ title }: Goods<PositiveOrZeroNumber>): string { return title; }
+
+=== a getter whose type is a type parameter
+want: Contract not proven for parameter { kept } in kept
+class Goods<T> {
+  public constructor(public readonly held: T) {}
+  public get kept(): T { return this.held; }
+}
+export function kept({ kept }: Goods<PositiveOrZeroNumber>): number { return kept; }

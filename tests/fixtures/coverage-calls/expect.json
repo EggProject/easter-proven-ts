@@ -463,6 +463,14 @@
         "contains": [
           "Contract violated: argument action of send in sentWrong can break PositiveInteger"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/destructured-parameter.ts",
+        "line": 28,
+        "contains": [
+          "Contract violated: value assigned to item.price in loweredWrong can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

@@ -446,8 +446,7 @@ func setField(fields []objectField, next *objectField) []objectField {
 // else are not known.
 func (prover *prover) spreadFields(spread value) writtenFields {
 	object := spread.object
-	if object == nil || object.merged != nil || spread.mayBeAbsent() ||
-		!object.isLiteral && (object.shape == nil || object.shape.open) {
+	if object == nil || object.merged != nil || spread.mayBeAbsent() || !object.isLiteral && object.shape == nil {
 		return writtenFields{fields: nil, known: false, hides: false}
 	}
 

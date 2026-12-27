@@ -19,20 +19,24 @@ import (
 // Box<PositiveNumber> is a PositiveNumber.
 
 // fieldType is the type of the field that an access names, or nil when it
-// depends on the type of an object that the plugin does not follow.
-func (prover *prover) fieldType(name *shimast.Node) *shape {
+// depends on the type of an object that the plugin does not follow. The get and
+// the set of a field can have different types (TypeScript 5.1): accessor is the
+// one that the access runs, KindGetAccessor or KindSetAccessor.
+func (prover *prover) fieldType(name *shimast.Node, accessor shimast.Kind) *shape {
 	if name.Parent.Kind == shimast.KindElementAccessExpression && !isLiteralKey(name) {
-		return prover.typeUnderKey(name)
+		return prover.typeUnderKey(name, accessor)
 	}
 
-	return prover.typeOfField(name, prover.symbolOf(name), name.Text())
+	return prover.typeOfField(name, prover.symbolOf(name), name.Text(), accessor)
 }
 
 // typeOfField is the type of one field that a name or a key can stand for. The
 // symbol is that of the type to which TypeScript has narrowed the object, so its
 // declarations are asked first.
-func (prover *prover) typeOfField(name *shimast.Node, symbol *shimast.Symbol, text string) *shape {
-	if declared := prover.writtenType(name, symbol); declared != nil || !isMemberAccess(name.Parent) {
+func (prover *prover) typeOfField(
+	name *shimast.Node, symbol *shimast.Symbol, text string, accessor shimast.Kind,
+) *shape {
+	if declared := prover.writtenType(name, symbol, accessor); declared != nil || !isMemberAccess(name.Parent) {
 		return declared
 	}
 
@@ -42,7 +46,7 @@ func (prover *prover) typeOfField(name *shimast.Node, symbol *shimast.Symbol, te
 // typeUnderKey is the type of what is written under a key that is computed: that
 // of every field, or of every position of a tuple, that the key can name. It is
 // nil when one of them is not known.
-func (prover *prover) typeUnderKey(key *shimast.Node) *shape {
+func (prover *prover) typeUnderKey(key *shimast.Node, accessor shimast.Kind) *shape {
 	properties := prover.analyzer.propertiesOf(prover.analyzer.checker.GetTypeAtLocation(key.Parent.Expression()))
 
 	var declared []*shape
@@ -50,7 +54,7 @@ func (prover *prover) typeUnderKey(key *shimast.Node) *shape {
 	for _, name := range namesUnder(
 		prover.analyzer.checker.GetTypeAtLocation(key), slices.Sorted(maps.Keys(properties)),
 	) {
-		field := prover.typeOfField(key, properties[name], name)
+		field := prover.typeOfField(key, properties[name], name, accessor)
 		if field == nil {
 			return nil
 		}
@@ -122,7 +126,7 @@ func isLiteralKey(key *shimast.Node) bool {
 
 // writtenType is the type that the declarations of a field say, or nil when that
 // is not the type it has in the object.
-func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol) *shape {
+func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol, accessor shimast.Kind) *shape {
 	if symbol == nil {
 		return anythingShape()
 	}
@@ -131,7 +135,7 @@ func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol) *s
 		return nil
 	}
 
-	typed := typedDeclarations(symbol)
+	typed := typedDeclarations(symbol, accessor)
 	if slices.ContainsFunc(typed, func(declaration *shimast.Node) bool {
 		return prover.dependsOnObject(name, declaration)
 	}) {
@@ -151,16 +155,16 @@ func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol) *s
 	return prover.analyzer.intersectionOf(declared)
 }
 
-// typedDeclarations are the declarations that say the type of a field. When it
-// has a set, that says what can be written, and otherwise its get says the type.
-func typedDeclarations(symbol *shimast.Symbol) []*shimast.Node {
-	hasSet := slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-		return declaration.Kind == shimast.KindSetAccessor
+// typedDeclarations are the declarations that say the type of a field. Of a get
+// and a set, only the asked accessor counts when the field has it.
+func typedDeclarations(symbol *shimast.Symbol, accessor shimast.Kind) []*shimast.Node {
+	hasAccessor := slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return declaration.Kind == accessor
 	})
 
 	return slices.DeleteFunc(slices.Clone(symbol.Declarations()), func(declaration *shimast.Node) bool {
 		return !declaresField(declaration) || writtenAnnotation(declaration) == nil ||
-			hasSet && declaration.Kind == shimast.KindGetAccessor
+			hasAccessor && declaration.Kind != accessor && isAccessorKind(declaration.Kind)
 	})
 }
 
@@ -442,11 +446,11 @@ func (prover *prover) readType(expression *shimast.Node) *shape {
 // the checker infers for a field without a written one does not say its
 // conditions.
 func (prover *prover) typeOfReadField(name *shimast.Node) *shape {
-	declared := prover.fieldType(name)
+	declared := prover.fieldType(name, shimast.KindGetAccessor)
 	symbol := prover.symbolOf(name)
 
 	if declared != nil && declared.kind == shapeAnything && symbol != nil &&
-		len(typedDeclarations(symbol)) == settings.EmptyLength {
+		len(typedDeclarations(symbol, shimast.KindGetAccessor)) == settings.EmptyLength {
 		return unresolvedShape()
 	}
 

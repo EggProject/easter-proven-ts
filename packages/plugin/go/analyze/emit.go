@@ -407,7 +407,8 @@ func (edits *fileEdits) render() string {
 	}
 
 	if edits.checksArrays {
-		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
+		edits.insert(edits.firstStatementPosition(),
+			"const "+edits.prefix+isArrayHelper+" = "+globalObject+"Array.isArray; ")
 	}
 
 	if captures := edits.classCaptures() + edits.visitCaptures(); captures != "" {

@@ -50,3 +50,20 @@ interface Room { door?: Door; size: PositiveOrZeroNumber }
 interface Door { room: Room }
 export function room(): Room { return { size: 1 }; }
 export function door(): Door { return { room: { size: -1 } }; }
+
+=== a type with the name of a value that stands before it
+want: Contract violated: return value.price of wrong
+const Goods = { empty: 0 };
+interface Goods { readonly price: PositiveOrZeroNumber }
+function Made(): number { return Goods.empty; }
+interface Made { readonly price: PositiveOrZeroNumber }
+export function right(item: Goods, made: Made): PositiveOrZeroNumber { return Made() === 0 ? item.price : made.price; }
+export function wrong(): Made { return { price: -1 }; }
+
+=== a module with a value of its own under the name globalThis
+want: Contract not proven for name globalThis in module top level
+export const globalThis = { Array: { isArray: (): boolean => true } };
+export function count(prices: readonly PositiveOrZeroNumber[]): number { return prices.length; }
+
+=== a function with a parameter called globalThis
+export function count(globalThis: readonly PositiveOrZeroNumber[]): number { return globalThis.length; }

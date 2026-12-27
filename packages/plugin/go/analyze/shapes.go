@@ -592,7 +592,7 @@ func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
 		return analyzer.notStructural(typeNode)
 	}
 
-	declaration := symbol.Declarations()[settings.FirstElement]
+	declaration := declarationOfType(symbol)
 
 	switch {
 	case symbol.Flags()&shimast.SymbolFlagsTypeParameter != noFlags:
@@ -604,6 +604,20 @@ func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
 	}
 }
 
+// declarationOfType is the first declaration of a symbol that makes a type: a
+// constant can have the same name and stand before it.
+func declarationOfType(symbol *shimast.Symbol) *shimast.Node {
+	declarations := symbol.Declarations()
+
+	return declarations[max(settings.FirstElement, slices.IndexFunc(declarations, isNamedType))]
+}
+
+// isNamedType reports whether a declaration makes a type with a structure.
+func isNamedType(declaration *shimast.Node) bool {
+	return isTypeAlias(declaration) || declaration.Kind == shimast.KindInterfaceDeclaration ||
+		declaration.Kind == shimast.KindEnumDeclaration || isClassLike(declaration)
+}
+
 // writtenShape resolves a reference to a type that is not one of the standard
 // library.
 func (analyzer *Analyzer) writtenShape(
@@ -611,9 +625,6 @@ func (analyzer *Analyzer) writtenShape(
 	symbol *shimast.Symbol,
 	declaration *shimast.Node,
 ) *shape {
-	isNamed := isTypeAlias(declaration) || declaration.Kind == shimast.KindInterfaceDeclaration ||
-		isClassLike(declaration)
-
 	switch {
 	case declaration.Kind == shimast.KindEnumDeclaration:
 		return analyzer.enumShape(symbol, declaration)
@@ -621,7 +632,7 @@ func (analyzer *Analyzer) writtenShape(
 		return analyzer.enumMemberShape(declaration)
 	case !analyzer.projectFiles.has(sourceFileOf(declaration)):
 		return analyzer.outsideShape(typeNode)
-	case !isNamed:
+	case !isNamedType(declaration):
 		return analyzer.notStructural(typeNode)
 	case len(declaration.TypeParameters()) > settings.EmptyLength:
 		return analyzer.usedShape(typeNode, symbol, declaration)

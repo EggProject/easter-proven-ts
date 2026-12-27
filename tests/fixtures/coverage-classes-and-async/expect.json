@@ -699,6 +699,14 @@
         "contains": [
           "Contract violated: value assigned to new Item().price in changed can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/accessors-with-two-types.ts",
+        "line": 15,
+        "contains": [
+          "Contract violated: value assigned to item.price in loweredWrong can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

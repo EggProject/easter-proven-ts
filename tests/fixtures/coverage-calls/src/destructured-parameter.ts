@@ -19,3 +19,15 @@ export function priceWithDefault({ price = 1 }: { readonly price?: PositiveOrZer
 export function priceWithDefaultWrong({ price = -1 }: { readonly price?: PositiveOrZeroNumber }): number {
   return price;
 }
+
+interface Priced {
+  price: PositiveOrZeroNumber;
+}
+
+export function loweredWrong({ item }: { readonly item: Priced }): void {
+  item.price = -1;
+}
+
+export function lowered({ item }: { readonly item: Priced }): void {
+  item.price = 1;
+}

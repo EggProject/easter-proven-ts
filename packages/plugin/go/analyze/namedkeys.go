@@ -119,7 +119,8 @@ func comparesNames(declared *shape) bool {
 	case shapeLiteral, shapeScalar, shapeTypeof:
 		return true
 	case shapeUnion, shapeIntersection:
-		return all(declared.members, comparesNames)
+		// The check of an enum lets First | Second through, which is no name of a member.
+		return all(declared.members, comparesNames) && combinedValues(declared.members) == ""
 	default:
 		return false
 	}

@@ -294,8 +294,10 @@ func (edits *fileEdits) visitCaptures() string {
 		return ""
 	}
 
-	const call = " = Function.prototype.call.bind("
+	const (
+		call = " = " + globalObject + "Function.prototype.call.bind(" + globalObject
+		get  = "const $Map = " + globalObject + "Map; const $mapGet: any" + call + "Map.prototype.get); "
+	)
 
-	return strings.ReplaceAll("const $Map = Map; const $mapGet: any"+call+"Map.prototype.get); "+
-		"const $mapSet: any"+call+"Map.prototype.set); ", "$", edits.prefix+sharedHelper)
+	return strings.ReplaceAll(get+"const $mapSet: any"+call+"Map.prototype.set); ", "$", edits.prefix+sharedHelper)
 }

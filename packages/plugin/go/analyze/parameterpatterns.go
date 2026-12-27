@@ -106,7 +106,28 @@ func (analyzer *Analyzer) patternPart(pattern *shimast.Node, index int, declared
 		return nil, false
 	}
 
-	return analyzer.valueAt(declared, literalShape(javaScriptString(name)))
+	if part, found := analyzer.valueAt(declared, literalShape(javaScriptString(name))); found {
+		return part, true
+	}
+
+	return analyzer.readMember(pattern, name)
+}
+
+// readMember is the type of a member that is no field of a shape: a getter of a
+// class, or the size of a Map. A type parameter in it can stand for a condition.
+func (analyzer *Analyzer) readMember(pattern *shimast.Node, name string) (*shape, bool) {
+	member := analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(pattern), name)
+	if member == nil {
+		return nil, false
+	}
+
+	typed := typedDeclarations(member, shimast.KindGetAccessor)
+	if len(typed) != singleDeclaration || analyzer.isOpen(writtenAnnotation(typed[settings.FirstElement])) ||
+		analyzer.thisIn(writtenAnnotation(typed[settings.FirstElement])) != nil {
+		return nil, false
+	}
+
+	return analyzer.shapeOf(writtenAnnotation(typed[settings.FirstElement])), true
 }
 
 // patternKey is the name of the field that an element of an object pattern
@@ -264,11 +285,14 @@ func (prover *prover) assumeBound(bound patternName, text string) {
 	}
 
 	symbol := prover.symbolOf(bound.name)
-	if inner, _ := optionalInner(part); symbol == nil || inner.kind != shapeScalar ||
-		inner.contract.DefinitionError != nil {
+	if inner, _ := optionalInner(part); symbol == nil || prover.analyzer.showsNothing(inner) ||
+		inner.kind == shapeScalar && inner.contract.DefinitionError != nil {
 		return
 	}
 
+	prover.declared[symbol] = part
 	prover.state[symbol] = prover.assumeFresh(part, text, bound.name)
+	prover.escape(text, prover.state[symbol])
 	prover.observeValue(text, prover.state[symbol])
+	prover.recordBorrowed("parameter "+text, part, prover.state[symbol])
 }

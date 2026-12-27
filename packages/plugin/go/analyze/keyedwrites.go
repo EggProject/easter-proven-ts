@@ -178,7 +178,7 @@ func (prover *prover) fieldsNamed(access *shimast.ElementAccessExpression, fits 
 // checkedField is the type of a field that a key can stand for. An object the
 // plugin does not follow leaves the type open.
 func (prover *prover) checkedField(key *shimast.Node, property *shimast.Symbol) *shape {
-	if declared := prover.typeOfField(key, property, property.Name()); declared != nil {
+	if declared := prover.typeOfField(key, property, property.Name(), shimast.KindSetAccessor); declared != nil {
 		return declared
 	}
 

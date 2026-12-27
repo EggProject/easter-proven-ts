@@ -1,0 +1,33 @@
+=== a write through what the get of a class gives
+want: Contract violated: value assigned to holder.box.value in wrong
+interface Box<T> { value: T }
+interface Maker { make(): Box<PositiveOrZeroNumber>; take(box: Box<number>): void }
+class Holder {
+  public constructor(private readonly maker: Maker) {}
+  public get box(): Box<PositiveOrZeroNumber> { return this.maker.make(); }
+  public set box(next: Box<number>) { this.maker.take(next); }
+}
+export function wrong(holder: Holder): void { holder.box.value = -1; }
+export function right(holder: Holder): void { holder.box.value = 1; }
+
+=== a write through a variable that holds what the get gives
+want: Contract violated: value assigned to box.value in wrong
+interface Box<T> { value: T }
+interface Maker { make(): Box<PositiveOrZeroNumber>; take(box: Box<number>): void }
+class Holder {
+  public constructor(private readonly maker: Maker) {}
+  public get box(): Box<PositiveOrZeroNumber> { return this.maker.make(); }
+  public set box(next: Box<number>) { this.maker.take(next); }
+}
+export function wrong(holder: Holder): void { const box = holder.box; box.value = -1; }
+
+=== a set of an interface that asks for more than its get gives
+want: Contract violated: value assigned to asks.price in wrong
+interface Asks { get price(): number; set price(next: PositiveOrZeroNumber) }
+export function wrong(asks: Asks): void { asks.price = -1; }
+export function right(asks: Asks): void { asks.price = 1; }
+
+=== a set of a class that asks for more than its get gives
+want: Contract violated: value assigned to asks.price in wrong
+class Asks { private held = 1; public get price(): number { return this.held; } public set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function wrong(asks: Asks): void { asks.price = -1; }

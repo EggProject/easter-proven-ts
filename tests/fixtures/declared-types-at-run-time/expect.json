@@ -8,6 +8,17 @@
   },
   "runtime": [
     {
+      "module": "own-names-of-built-ins.js",
+      "expression": "module.countOf({ size: 1, folders: [{ size: 1, folders: [] }] }, new Date(2))",
+      "returns": 3
+    },
+    {
+      "module": "own-names-of-built-ins.js",
+      "expression": "module.countOf({ size: 1, folders: [{ size: -1, folders: [] }] }, new Date(2))",
+      "throws": "ContractViolation",
+      "message": "violated at countOf parameter folder.folders[0].size (src/own-names-of-built-ins.ts:14): got -1"
+    },
+    {
       "module": "main.js",
       "expression": "module.both()",
       "returns": 2

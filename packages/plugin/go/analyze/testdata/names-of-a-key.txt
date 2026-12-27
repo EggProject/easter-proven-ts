@@ -217,3 +217,25 @@ export function use(prices: PositiveOrZeroNumber[]): void { prices[0] = 5; }
 
 === index var ok
 export function use(prices: PositiveOrZeroNumber[], i: number): void { prices[i] = 5; }
+
+=== the names of an enum with numbers
+want: Contract violated: value assigned to all[key] in wrong
+enum Slot { First = 1, Second = 2 }
+interface All { 1: number; 2: number; 3: PositiveOrZeroNumber }
+export function wrong(all: All, key: Slot): void { all[key] = -1; }
+export function use(all: All): void { wrong(all, Slot.First | Slot.Second); }
+
+=== the result of a function that gives an enum with numbers
+want: Contract violated: value assigned to all[result()] in wrong
+enum Slot { First = 1, Second = 2 }
+interface All { 1: number; 2: number; 3: PositiveOrZeroNumber }
+function result(): Slot { return Slot.First | Slot.Second; }
+export function wrong(all: All): void { all[result()] = -1; }
+
+=== one member of an enum with numbers, and an enum with texts
+enum Slot { First = 1, Second = 2 }
+enum Name { First = "first", Second = "second" }
+interface All { 1: number; 2: number; 3: PositiveOrZeroNumber }
+interface Texts { first: number; second: number; third: PositiveOrZeroNumber }
+export function one(all: All, key: Slot.First): void { all[key] = -1; }
+export function text(all: Texts, key: Name): void { all[key] = -1; }

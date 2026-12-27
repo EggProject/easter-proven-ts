@@ -177,7 +177,8 @@ func (edits *fileEdits) sharedHelpersSource() string {
 	describe := functionKeyword + edits.prefix + describeHelper + "(value: unknown): string { " +
 		"const checked: any = value; " +
 		"return typeof checked === \"number\" ? (checked === 0 && 1 / checked < 0 ? \"-0\" : \"\" + checked) : " +
-		"typeof checked === \"string\" ? JSON.stringify(checked) : checked === null ? \"null\" : typeof checked; } "
+		"typeof checked === \"string\" ? " + globalObject +
+		"JSON.stringify(checked) : checked === null ? \"null\" : typeof checked; } "
 	failure := functionKeyword + edits.prefix + failureHelper +
 		"(label: string, value: unknown, path: string, location: string): string { " + edits.probedFailure() +
 		"return \"contract \" + label + \" violated at \" + path + \" (\" + location + \"): got \" + " +
@@ -185,7 +186,8 @@ func (edits *fileEdits) sharedHelpersSource() string {
 	check := functionKeyword + edits.prefix + checkHelper +
 		"(value: unknown, check: (value: unknown, path: string, location: string) => string, " +
 		"path: string, location: string): any { const failure = check(value, path, location); " +
-		"if (failure !== \"\") { const violation = new RangeError(\"" + settings.ViolationPrefix + "\" + failure); " +
+		"if (failure !== \"\") { const violation = new " + globalObject + "RangeError(\"" +
+		settings.ViolationPrefix + "\" + failure); " +
 		"violation.name = \"ContractViolation\"; throw violation; } return value; } "
 
 	if len(edits.classes) > settings.EmptyLength {

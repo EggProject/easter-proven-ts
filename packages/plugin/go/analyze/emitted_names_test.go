@@ -34,7 +34,7 @@ var helperDefinition = regexp.MustCompile(
 
 // isArrayCapture matches the statement that captures Array.isArray when the
 // module loads.
-var isArrayCapture = regexp.MustCompile(`const __easterProvenTs_[0-9a-f]{8}__isArray = Array\.isArray; `)
+var isArrayCapture = regexp.MustCompile(`const __easterProvenTs_[0-9a-f]{8}__isArray = globalThis\.Array\.isArray; `)
 
 var (
 	stringLiteral   = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
@@ -57,7 +57,7 @@ func isAllowedWord(token string) bool {
 		"element", "Array", "isArray", "async", "await",
 		"visited", entriesName, "last", "first", "end", "size", "lowest", "next", "added", "helper", "holds",
 		"position", "before", "while", "else", "void", "boolean", "break", "members", "fitting", "only",
-		"known", "settled", "Function", "prototype", "call", "bind", "Map", "set",
+		"known", "settled", "Function", "prototype", "call", "bind", "Map", "set", "globalThis",
 	}
 
 	return slices.Contains(allowed, token) || helperDefinition.MatchString(token)

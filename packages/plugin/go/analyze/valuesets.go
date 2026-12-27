@@ -150,8 +150,9 @@ func bitsOf(literal string) (int64, bool) {
 // expression, where source gives a text.
 func readersOfClasses() map[string]string {
 	return map[string]string{
-		dateObject: "Date.prototype.getTime",
-		"RegExp":   "Object.getOwnPropertyDescriptor(RegExp.prototype, \"global\")!.get!",
+		dateObject: globalObject + "Date.prototype.getTime",
+		"RegExp": globalObject + "Object.getOwnPropertyDescriptor(" + globalObject +
+			"RegExp.prototype, \"global\")!.get!",
 	}
 }
 
@@ -173,7 +174,7 @@ func (edits *fileEdits) classCaptures() string {
 
 	var captures strings.Builder
 
-	captures.WriteString("const " + edits.prefix + applyHelper + " = Reflect.apply; ")
+	captures.WriteString("const " + edits.prefix + applyHelper + " = " + globalObject + "Reflect.apply; ")
 
 	for _, class := range slices.Sorted(maps.Keys(edits.classes)) {
 		captures.WriteString("const " + edits.prefix + readerPrefix + class + " = " + readersOfClasses()[class] + "; ")

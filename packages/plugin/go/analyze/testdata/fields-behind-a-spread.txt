@@ -29,3 +29,16 @@ export function f(named: { name: string }): Named { return { ...named, price: 1 
 === a spread of a literal
 interface Named { price: PositiveOrZeroNumber; name: string }
 export function f(): Named { const named = { name: "a" }; return { price: 1, ...named }; }
+
+=== an object of a class whose other members are not copied
+class Goods { public constructor(public readonly price: PositiveOrZeroNumber) {} public get label(): string { return "tea"; } }
+class Secret { #hidden = 1; public constructor(public readonly price: PositiveOrZeroNumber) {} public read(): number { return this.#hidden; } }
+class Tagged { public [Symbol.toStringTag] = "tea"; public constructor(public readonly price: PositiveOrZeroNumber) {} }
+export function copied(item: Goods): PositiveOrZeroNumber { const value = { ...item }; return value.price; }
+export function hidden(item: Secret): PositiveOrZeroNumber { const value = { ...item }; return value.price; }
+export function tagged(item: Tagged): PositiveOrZeroNumber { const value = { ...item }; return value.price; }
+
+=== a member that the type of the spread object does not show the plugin
+want: Contract not proven for initial value of variable value.timeStamp in wrong
+interface Changed extends Event { readonly price: PositiveOrZeroNumber }
+export function wrong(item: Changed): number { const value: { timeStamp?: PositiveOrZeroNumber } = { ...item }; return value.timeStamp ?? 1; }

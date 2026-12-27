@@ -171,3 +171,11 @@ export function f(g: Good): number { const all = { list: [g] }; const i = (): nu
 === control 2 of b34
 function read(g: { price: number }): number { return g.price; }
 export function f(g: Good): number { const all = { list: [g] }; const i = (): number => read(all.list[0]!); return i(); }
+
+=== a variable of a namespace that is assigned from outside of it
+want: strict is stored in Shop.box
+interface Box<T> { value: T }
+const plain: Box<number> = { value: 1 };
+const strict: Box<PositiveOrZeroNumber> = { value: 1 };
+namespace Shop { export let box = plain; export function spoil(): void { box.value = -1; } }
+export function run(): void { Shop.box = strict; Shop.spoil(); }

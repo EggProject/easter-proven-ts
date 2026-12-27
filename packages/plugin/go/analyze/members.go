@@ -55,7 +55,7 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 	prover.exposeWrittenHolders(assigned.Expression(), object)
 
 	// The name can be a key of an index signature, too.
-	written := append([]*shape{prover.declaredShapeOf(name)},
+	written := append([]*shape{prover.declaredShapeOf(name, shimast.KindSetAccessor)},
 		valuesUnder(prover.analyzer.writtenType(assigned.Expression()), []string{name.Text()})...)
 
 	for _, declared := range written {
@@ -191,7 +191,8 @@ func (prover *prover) declaredTypeOf(expression *shimast.Node) *shape {
 	case shimast.KindIdentifier:
 		return prover.declaredBinding(expression)
 	case shimast.KindPropertyAccessExpression:
-		if declared := prover.declaredShapeOf(expression.Name()); declared.kind != shapeAnything {
+		declared := prover.declaredShapeOf(expression.Name(), shimast.KindGetAccessor)
+		if declared.kind != shapeAnything {
 			return declared
 		}
 	default:
@@ -387,8 +388,8 @@ func (prover *prover) takenPart(stored value, position int, target *shimast.Node
 // declaredShapeOf is the declared type of the field a name refers to, a shape
 // without checks, or one that cannot be checked when the object that has the
 // field is not followed and can have a condition.
-func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
-	if declared := prover.fieldType(name); declared != nil {
+func (prover *prover) declaredShapeOf(name *shimast.Node, accessor shimast.Kind) *shape {
+	if declared := prover.fieldType(name, accessor); declared != nil {
 		return declared
 	}
 
