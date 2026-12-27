@@ -1,0 +1,40 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "check-before-the-module-ran.mjs",
+      "expression": "module.shown",
+      "returns": "1 1 5 TEA"
+    },
+    {
+      "module": "check-before-the-module-ran.mjs",
+      "expression": "module.sizeOf({ size: 1, next: { size: \"two\" } })",
+      "throws": "ContractViolation",
+      "message": "violated at sizeOf parameter part.next.size (src/check-before-the-module-ran.mts:9): got \"two\""
+    },
+    {
+      "module": "check-before-the-module-ran.mjs",
+      "expression": "module.counted([1, -1])",
+      "throws": "ContractViolation",
+      "message": "violated at counted parameter prices[1] (src/check-before-the-module-ran.mts:13): got -1"
+    },
+    {
+      "module": "check-before-the-module-ran.mjs",
+      "expression": "module.timeOf({})",
+      "throws": "ContractViolation",
+      "message": "violated at timeOf parameter day (src/check-before-the-module-ran.mts:17): got object"
+    },
+    {
+      "module": "check-before-the-module-ran.mjs",
+      "expression": "module.shouted(\"Tea\")",
+      "throws": "ContractViolation",
+      "message": "violated at shouted parameter name (src/check-before-the-module-ran.mts:21): got \"Tea\""
+    }
+  ]
+}

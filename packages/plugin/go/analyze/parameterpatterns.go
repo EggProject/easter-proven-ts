@@ -67,15 +67,15 @@ func (analyzer *Analyzer) boundPart(pattern *shimast.Node, index int, declared *
 	part, found := analyzer.patternPart(pattern, index, declared)
 	if !found {
 		part = unresolvedShape()
-		found = !analyzer.mayHaveConditions(declared, map[*shape]bool{})
+		found = analyzer.isContractFree(declared, map[*shape]bool{})
 	}
 
 	bound := patternName{name: element.Name(), declared: part, fallback: element.Initializer(), isMissable: false}
 	if bound.fallback != nil {
 		bound.declared = analyzer.defaultedShape(part, bound.fallback)
 	} else {
-		bound.isMissable = pattern.Kind == shimast.KindArrayBindingPattern && declared.kind == shapeArray &&
-			!isRestElement(element)
+		bound.isMissable = pattern.Kind == shimast.KindArrayBindingPattern && !isRestElement(element) &&
+			slices.ContainsFunc(flattened(declared), func(member *shape) bool { return member.kind == shapeArray })
 	}
 
 	return bound, found
@@ -92,11 +92,9 @@ func (analyzer *Analyzer) patternPart(pattern *shimast.Node, index int, declared
 
 	switch {
 	case pattern.Kind == shimast.KindArrayBindingPattern && isRestElement(element):
-		return remainingElements(index, declared)
-	case pattern.Kind == shimast.KindArrayBindingPattern && declared.kind == shapeArray:
-		return declared.element(), true
+		return analyzer.remainingElements(index, declared)
 	case pattern.Kind == shimast.KindArrayBindingPattern:
-		return analyzer.valueUnder(declared, strconv.Itoa(index))
+		return analyzer.valueAt(declared, literalShape(strconv.Itoa(index)))
 	case isRestElement(element):
 		return analyzer.remainingFields(pattern, declared)
 	}
@@ -141,8 +139,12 @@ func patternKey(element *shimast.Node) *shimast.Node {
 }
 
 // remainingElements is the type of ...rest in an array pattern.
-func remainingElements(index int, declared *shape) (*shape, bool) {
+func (analyzer *Analyzer) remainingElements(index int, declared *shape) (*shape, bool) {
 	switch {
+	case declared.kind == shapeUnion:
+		return analyzer.eachMember(declared.members, func(member *shape) (*shape, bool) {
+			return analyzer.remainingElements(index, member)
+		})
 	case declared.kind == shapeArray:
 		return arrayShape(declared.element()), true
 	case declared.kind == shapeTuple && index <= len(declared.members):

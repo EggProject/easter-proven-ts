@@ -120,7 +120,7 @@ func (prover *prover) joinedList(call *shimast.Node, container *shape, method st
 	skipped, found := map[string]int{
 		concatMethod: settings.EmptyLength, withMethod: skippedByWith, toSplicedMethod: skippedByToSpliced,
 	}[method]
-	if !found {
+	if !found || slices.ContainsFunc(call.Arguments(), isSpread) {
 		return nil
 	}
 
@@ -132,7 +132,7 @@ func (prover *prover) joinedList(call *shimast.Node, container *shape, method st
 			added = prover.flatElement(added)
 		}
 
-		if added == nil || slices.ContainsFunc(call.Arguments(), isSpread) {
+		if added == nil {
 			return nil
 		}
 

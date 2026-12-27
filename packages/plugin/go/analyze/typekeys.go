@@ -502,6 +502,10 @@ func (analyzer *Analyzer) intrinsicShape(typeNode, declaration *shimast.Node) *s
 		return changed
 	}
 
+	if analyzer.mayHaveConditions(stands, map[*shape]bool{}) {
+		return newShape(shapeUnsupported, declaration.Name().Text()+"<"+stands.name+">")
+	}
+
 	return analyzer.notStructural(typeNode)
 }
 

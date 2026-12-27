@@ -273,7 +273,7 @@ func (analyzer *Analyzer) isContractFree(current *shape, seen map[*shape]bool) b
 	case current.unresolved:
 		return current.contractFree
 	case analyzer.incomplete[current] || analyzer.hasOwnCondition(current) ||
-		current.open && !analyzer.isDeclaredWithoutContract(current.declaration):
+		current.open && !analyzer.hidesNoContract(current, seen):
 		return false
 	default:
 		return !slices.ContainsFunc(partsOf(current), func(part *shape) bool {
@@ -282,11 +282,21 @@ func (analyzer *Analyzer) isContractFree(current *shape, seen map[*shape]bool) b
 	}
 }
 
-// isDeclaredWithoutContract reports whether a declaration, which can be nil, says
-// that nothing in a type has a condition. That of a generic type does not.
-func (analyzer *Analyzer) isDeclaredWithoutContract(declaration *shimast.Node) bool {
-	return declaration != nil && len(declaration.TypeParameters()) == settings.EmptyLength &&
-		!analyzer.declaresContract(declaration, map[*shimast.Node]bool{})
+// hidesNoContract reports whether the members that a shape leaves out have no condition:
+// neither the declaration nor a type argument has one.
+func (analyzer *Analyzer) hidesNoContract(current *shape, seen map[*shape]bool) bool {
+	if current.declaration == nil || analyzer.declaresContract(current.declaration, map[*shimast.Node]bool{}) {
+		return false
+	}
+
+	parameters := current.declaration.TypeParameters()
+
+	return len(parameters) == settings.EmptyLength || current.use != nil &&
+		all(parameters, func(parameter *shimast.Node) bool {
+			argument, found := current.use.parameters[parameter.Symbol()]
+
+			return found && analyzer.isContractFree(argument, seen)
+		})
 }
 
 // partsOf are the members and the types of the fields of a shape.

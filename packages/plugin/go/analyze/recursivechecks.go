@@ -238,7 +238,7 @@ func (edits *fileEdits) visitHelpersSource() string {
 }
 
 const visitHelpers = `function _start(check: any, value: unknown, path: string, location: string): string { ` +
-	`const visited: any = { entries: new $Map(), first: undefined, end: undefined, isTried: false, ` +
+	`const visited: any = { entries: new ($Map())(), first: undefined, end: undefined, isTried: false, ` +
 	`solving: undefined }; ` +
 	`let failure = check(value, path, location, visited); ` +
 	`while (failure === "" && visited.first !== undefined) { ` +
@@ -254,10 +254,10 @@ const visitHelpers = `function _start(check: any, value: unknown, path: string, 
 	`while (entry !== undefined && entry.check !== check) { entry = entry.next; } return entry; } ` +
 
 	`function _mark(visited: any, helper: string, checked: any): boolean { ` +
-	`const first = $mapGet(visited.entries, checked); ` +
+	`const first = $mapGet()(visited.entries, checked); ` +
 	`if ($find(first, helper) !== undefined) { return true; } ` +
 	`if (!visited.isTried && visited.solving === undefined) { ` +
-	`$mapSet(visited.entries, checked, { check: helper, next: first }); } return false; } ` +
+	`$mapSet()(visited.entries, checked, { check: helper, next: first }); } return false; } ` +
 
 	`function _fits(visited: any, checked: any, path: any, location: string, members: any): boolean { ` +
 	`const first = visited.first; const end = visited.end; const isTried = visited.isTried; ` +
@@ -277,10 +277,10 @@ const visitHelpers = `function _start(check: any, value: unknown, path: string, 
 	`let waiting: any = { entry: whole, check: fitting.check, value: checked, next: undefined }; ` +
 	`while (waiting !== undefined && !whole.failed) { ` +
 	`const { entry, check, value } = waiting; waiting = waiting.next; if (entry.failed) { continue; } ` +
-	`const first = $mapGet(visited.entries, value); let asked = $find(first, check); ` +
+	`const first = $mapGet()(visited.entries, value); let asked = $find(first, check); ` +
 	`if (asked === undefined) { ` +
 	`asked = { check: check, value: value, failed: false, askedBy: undefined, members: undefined, next: first }; ` +
-	`$mapSet(visited.entries, value, asked); visited.first = undefined; visited.solving = asked; ` +
+	`$mapSet()(visited.entries, value, asked); visited.first = undefined; visited.solving = asked; ` +
 	`asked.failed = check(value, undefined, location, visited) !== ""; ` +
 	`if (asked.members !== undefined) { ` +
 	`waiting = { entry: asked, check: asked.members.check, value: value, next: waiting }; ` +
@@ -306,10 +306,7 @@ func (edits *fileEdits) visitCaptures() string {
 		return ""
 	}
 
-	const (
-		call = " = " + globalObject + "Function.prototype.call.bind(" + globalObject
-		get  = "const $Map = " + globalObject + "Map; const $mapGet: any" + call + "Map.prototype.get); "
-	)
-
-	return strings.ReplaceAll(get+"const $mapSet: any"+call+"Map.prototype.set); ", "$", edits.prefix+sharedHelper)
+	return edits.capture(newMapHelper, anyType, globalObject+"Map") +
+		edits.capture(mapGetHelper, anyType, boundMethod("Map.prototype.get")) +
+		edits.capture(mapSetHelper, anyType, boundMethod("Map.prototype.set"))
 }

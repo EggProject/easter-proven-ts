@@ -32,18 +32,23 @@ const (
 	applyHelper      = "_apply"
 	standsAtHelper   = "_standsAt"
 	readerPrefix     = "_read"
+	// keptSuffix ends the name of the variable in which a module keeps a function.
+	keptSuffix = "Kept"
 )
 
 // The pieces of generated JavaScript used more than twice.
 const (
-	functionKeyword   = "function "
-	constKeyword      = "const "
-	checkedValue      = "checked"
-	noViolation       = "return \"\";"
-	failIf            = "if (!"
-	failThen          = ") { return "
-	endBlock          = "; } "
-	orElse            = " || "
+	functionKeyword = "function "
+	constKeyword    = "const "
+	checkedValue    = "checked"
+	noViolation     = "return \"\";"
+	failIf          = "if (!"
+	failThen        = ") { return "
+	endBlock        = "; } "
+	endStatement    = "; "
+	orElse          = " || "
+	// anyType is the type of a part of a check that the compiler does not have to know.
+	anyType           = "any"
 	argumentSeparator = ", "
 	// argumentPrefix begins the name of an argument in a message.
 	argumentPrefix = "argument "
@@ -104,11 +109,13 @@ func (edits *fileEdits) uniqueName(base string, current *shape) string {
 }
 
 func isSharedHelper(name string) bool {
+	name = strings.TrimSuffix(name, keptSuffix)
 	class, isReader := strings.CutPrefix(name, readerPrefix)
 
 	return isReader && readersOfClasses()[class] != "" || slices.Contains([]string{
 		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, patternHelper, standsAtHelper,
-		readableHelper, applyHelper, newMapHelper, mapGetHelper, mapSetHelper, startHelper,
+		bigIntegerHelper, changeHelper, upperHelper, lowerHelper, readableHelper, applyHelper, newMapHelper,
+		mapGetHelper, mapSetHelper, startHelper,
 		laterHelper, findHelper, markHelper, fitsHelper, solveHelper,
 	}, name)
 }
@@ -289,7 +296,7 @@ const isObjectCondition = "((typeof checked === \"object\" && checked !== null) 
 func (edits *fileEdits) isArrayCondition() string {
 	edits.checksArrays = true
 
-	return edits.prefix + isArrayHelper + "(checked)"
+	return edits.prefix + isArrayHelper + "()(checked)"
 }
 
 func (edits *fileEdits) shapeCheckBody(name string, current *shape) string {

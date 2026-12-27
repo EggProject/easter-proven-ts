@@ -1083,7 +1083,7 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 		switch {
 		case member.Kind == shimast.KindConstructor:
 			fields = append(fields, analyzer.parameterPropertyFields(member)...)
-		case isUnread(member) && analyzer.containsContract(member):
+		case analyzer.hidesContract(member):
 			fields = append(fields, unsupportedField(nodeText(sourceFileOf(member), member)))
 		default:
 			if memberField, isField := analyzer.memberField(member); isField {
@@ -1093,6 +1093,24 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 	}
 
 	return fields
+}
+
+// hidesContract reports whether a member that makes no field has a condition.
+func (analyzer *Analyzer) hidesContract(member *shimast.Node) bool {
+	return (isUnread(member) || analyzer.isConcealed(member)) && analyzer.containsContract(member)
+}
+
+// isConcealed reports whether a field of a generic class holds what a type argument stands for
+// without showing it: a private field, which no other file sees, or one without an annotation.
+// Nothing would compare it when new Box(-1) becomes a Box<PositiveNumber>. A function
+// holds nothing of its own.
+func (analyzer *Analyzer) isConcealed(member *shimast.Node) bool {
+	if member.Kind != shimast.KindPropertyDeclaration || !analyzer.isScoped(member) {
+		return false
+	}
+
+	return member.Type() != nil && member.Name().Kind == shimast.KindPrivateIdentifier ||
+		member.Type() == nil && member.Initializer() != nil && !isFunctionExpression(member.Initializer())
 }
 
 // isUnread reports whether a member is no field that the plugin reads: it has no

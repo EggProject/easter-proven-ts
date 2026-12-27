@@ -286,3 +286,33 @@ export function filled(pair: [PositiveOrZeroNumber, string]): void { pair.fill(-
 export function reversed(pair: [PositiveOrZeroNumber, number]): void { pair.reverse(); }
 export function sorted(pair: [PositiveOrZeroNumber, number]): void { pair.sort(); }
 export function copied(pair: [PositiveOrZeroNumber, number]): void { pair.copyWithin(0, 1); }
+
+=== a condition in a template literal type
+want: Contract not proven for return value of empty
+want: Contract not proven for parameter width in shown
+export function empty(): `${string}${NonEmptyString}` { return ""; }
+export function shown(width: `${PositiveOrZeroNumber}px`): number { return width.length; }
+
+=== a list with elements that a spread adds
+want: copy[0]!.value in spliced
+class Box<T> { constructor(public value: T) {} }
+export function spliced(loose: Box<number>[], changes: [number, number, Box<PositiveOrZeroNumber>]): void { const copy = loose.toSpliced(...changes); copy[0]!.value = -1; }
+
+=== what a generic class holds without showing it
+want: Contract not proven for return value of made
+want: Contract not proven for parameter box in lent
+want: Contract not proven for return value of listed
+class Box<T> { #held: T; constructor(held: T) { this.#held = held; } get held(): T { return this.#held; } take(next: T): void { this.#held = next; } }
+class Bag<T> { list = new Set<T>(); add(one: T): void { this.list.add(one); } }
+export function made(): Box<PositiveOrZeroNumber> { return new Box(-1); }
+export function lent(box: Box<PositiveOrZeroNumber>): void { const loose: Box<number> = box; loose.take(-1); }
+export function listed(): Bag<PositiveOrZeroNumber> { const bag = new Bag<number>(); bag.add(-1); return bag; }
+
+=== a generic class that holds no condition
+class Box<T> { #held: T; constructor(held: T) { this.#held = held; } get held(): T { return this.#held; } set held(next: T) { this.#held = next; } take(next: T): void { this.#held = next; } }
+export function kept({ held }: Box<number>): number { return held; }
+export function lent(box: Box<number>): void { const loose: Box<number> = box; loose.take(-1); loose.held = -1; }
+
+=== a condition in a type that changes the case of a text
+want: Contract not proven for parameter name in shouted
+export function shouted(name: Uppercase<NonEmptyString>): string { return name; }

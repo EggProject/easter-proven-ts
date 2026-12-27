@@ -187,7 +187,7 @@ func (edits *fileEdits) classCondition(current *shape) string {
 	edits.classes[current.literal] = true
 
 	return edits.prefix + readableHelper + settings.OpenParenthesis + edits.prefix + readerPrefix + current.literal +
-		", checked)"
+		"(), checked)"
 }
 
 // classCaptures are the statements that keep what the checks of classes call
@@ -200,11 +200,10 @@ func (edits *fileEdits) classCaptures() string {
 
 	var captures strings.Builder
 
-	captures.WriteString(constKeyword + edits.prefix + applyHelper + " = " + globalObject + "Reflect.apply; ")
+	captures.WriteString(edits.capture(applyHelper, anyType, globalObject+"Reflect.apply"))
 
 	for _, class := range slices.Sorted(maps.Keys(edits.classes)) {
-		reader := edits.prefix + readerPrefix + class
-		captures.WriteString(constKeyword + reader + " = " + readersOfClasses()[class] + "; ")
+		captures.WriteString(edits.capture(readerPrefix+class, anyType, readersOfClasses()[class]))
 	}
 
 	return captures.String()
@@ -215,7 +214,7 @@ func (edits *fileEdits) classCaptures() string {
 func (edits *fileEdits) readableHelperSource() string {
 	return functionKeyword + edits.prefix + readableHelper +
 		"(read: (...values: any) => unknown, value: unknown): boolean { " +
-		"try { return " + edits.prefix + applyHelper + "(read, value, []) !== undefined; } catch { return false; } } "
+		"try { return " + edits.prefix + applyHelper + "()(read, value, []) !== undefined; } catch { return false; } } "
 }
 
 // classOfLibraryShape resolves a type of the standard library that is checked
@@ -316,7 +315,7 @@ func (edits *fileEdits) caseHelperSource() string {
 		"let changed = \"\"; let kept = \"\"; for (let index = 0; index < text.length; index++) { " +
 		"if (isWhole || index === 0) { changed += text[index]; } else { kept += text[index]; } } " +
 		"return (change === \"" + upperChange + "\" || change === \"" + capitalChange + "\" ? " +
-		edits.prefix + upperHelper + "(changed) : " + edits.prefix + lowerHelper + "(changed)) + kept; } "
+		edits.prefix + upperHelper + "()(changed) : " + edits.prefix + lowerHelper + "()(changed)) + kept; } "
 }
 
 // caseConditionSource generates the check of a place whose text a change of the case, or one
@@ -338,10 +337,8 @@ func (edits *fileEdits) caseCaptures() string {
 		return ""
 	}
 
-	capture := func(helper, method string) string {
-		return edits.prefix + helper + ": (text: string) => string = " +
-			globalObject + "Function.prototype.call.bind(" + globalObject + "String.prototype." + method + ")"
-	}
+	const textChange = "((text: string) => string)"
 
-	return constKeyword + capture(upperHelper, "toUpperCase") + ", " + capture(lowerHelper, "toLowerCase") + "; "
+	return edits.capture(upperHelper, textChange, boundMethod("String.prototype.toUpperCase")) +
+		edits.capture(lowerHelper, textChange, boundMethod("String.prototype.toLowerCase"))
 }

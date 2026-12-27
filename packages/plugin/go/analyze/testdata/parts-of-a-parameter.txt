@@ -84,3 +84,31 @@ class Goods<T> {
   public get kept(): T { return this.held; }
 }
 export function kept({ kept }: Goods<PositiveOrZeroNumber>): number { return kept; }
+
+=== a private field behind a getter whose type is a type parameter
+want: Contract not proven for parameter { kept } in kept
+class Goods<T> {
+  readonly #held: T;
+  public constructor(held: T) { this.#held = held; }
+  public get kept(): T { return this.#held; }
+}
+export function kept({ kept }: Goods<PositiveOrZeroNumber>): number { return kept; }
+
+=== a private field without a condition behind a getter
+class Goods<T> {
+  readonly #held: T;
+  public constructor(held: T) { this.#held = held; }
+  public get kept(): T { return this.#held; }
+}
+export function kept({ kept }: Goods<number>): number { return kept; }
+
+=== a union of lists and tuples
+export function first([price]: [PositiveOrZeroNumber, string] | [PositiveOrZeroNumber]): PositiveOrZeroNumber { return price; }
+export function rest([...prices]: [PositiveOrZeroNumber, PositiveOrZeroNumber] | [PositiveOrZeroNumber]): number { return prices.length; }
+export function listed([price]: PositiveOrZeroNumber[] | [PositiveOrZeroNumber]): number { return price ?? 0; }
+
+=== a wrong part of a union of lists and tuples
+want: Contract violated: return value of lowered
+want: Contract violated: return value of either
+export function lowered([price]: [PositiveOrZeroNumber, string] | [PositiveOrZeroNumber]): PositiveOrZeroNumber { return price - 1; }
+export function either([price]: [PositiveOrZeroNumber] | [number, string]): PositiveOrZeroNumber { return price; }

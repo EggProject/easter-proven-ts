@@ -253,11 +253,11 @@ func (analyzer *Analyzer) instrumentBlock(
 	body := functionNode.Body()
 
 	if len(entry) > settings.EmptyLength {
-		checks := strings.Join(entry, "; ") + ";"
+		checks := strings.Join(entry, endStatement) + ";"
 
 		if first := statementBeforeChecks(functionNode); first != nil {
 			// The semicolon ends a statement that is written without one.
-			edits.insert(first.End(), "; "+checks)
+			edits.insert(first.End(), endStatement+checks)
 		} else {
 			edits.insert(skipTrivia(edits.file.Text(), body.Pos())+len("{"), " "+checks)
 		}
@@ -411,7 +411,7 @@ func (edits *fileEdits) render() string {
 
 	if edits.checksArrays {
 		edits.insert(edits.firstStatementPosition(),
-			"const "+edits.prefix+isArrayHelper+" = "+globalObject+"Array.isArray; ")
+			edits.capture(isArrayHelper, "((value: unknown) => value is any[])", globalObject+"Array.isArray"))
 	}
 
 	if captures := edits.classCaptures() + edits.caseCaptures() + edits.visitCaptures(); captures != "" {
@@ -440,6 +440,22 @@ func (edits *fileEdits) render() string {
 	rendered.WriteString(helpers.String())
 
 	return rendered.String()
+}
+
+// capture generates what keeps a function of the platform as it was when the module loaded, so
+// that one replaced later cannot weaken the checks. In a cycle of modules another one can call
+// a function of this module before its first statement runs: a constant could not be read yet,
+// while the variable is undefined and the function reads the platform itself.
+func (edits *fileEdits) capture(helper, typeText, source string) string {
+	kept := edits.prefix + helper + keptSuffix
+
+	return "var " + kept + ": " + typeText + " | undefined = " + source + endStatement +
+		functionKeyword + edits.prefix + helper + "(): " + typeText + " { return " + kept + " ?? " + source + endBlock
+}
+
+// boundMethod is a method of the platform as a function that takes its object first.
+func boundMethod(method string) string {
+	return globalObject + "Function.prototype.call.bind(" + globalObject + method + settings.CloseParenthesis
 }
 
 // firstStatementPosition is where the first statement after the directive

@@ -109,7 +109,13 @@ func formsOfAll(members []*shape) ([]textForm, bool) {
 	return forms, true
 }
 
+// formsOfPrimitive does not know the texts of a type with a condition: the check of a place
+// asks for the primitive type alone.
 func formsOfPrimitive(inserted *shape) ([]textForm, bool) {
+	if inserted.kind == shapeScalar && inserted.contract.Predicate != nil {
+		return nil, false
+	}
+
 	switch primitiveOf(inserted) {
 	case primitiveBoolean:
 		return []textForm{fixedForm(settings.TrueText), fixedForm(settings.FalseText)}, true

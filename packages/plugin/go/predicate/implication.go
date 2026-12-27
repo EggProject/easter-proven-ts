@@ -43,7 +43,7 @@ func allowsNumber(asked *Expression, number float64) bool {
 		return false
 	}
 
-	isFinite := !math.IsInf(number, settings.EmptyLength) && !math.IsNaN(number)
+	isFinite := !math.IsInf(number, settings.EitherSign) && !math.IsNaN(number)
 
 	switch asked.Operator {
 	case OperatorIsFinite:
