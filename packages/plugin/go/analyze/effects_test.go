@@ -668,6 +668,47 @@ export function use(item: Item): PositiveOrZeroNumber {
 `)
 }
 
+// TestClassWhoseFieldMakesAnotherObjectOfIt verifies that the values of the fields of
+// a class are read once when a function in them makes another object of the same class,
+// also through a second class, and that a change in them is still seen.
+func TestClassWhoseFieldMakesAnotherObjectOfIt(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "correct", want: nil, source: `
+class Row { public readonly another = (): Row => new Row(); }
+class One { public readonly other = (): Two => new Two(); }
+class Two { public readonly other = (): One => new One(); }
+export function use(): boolean { return new Row().another() !== new Row() && new One().other() instanceof Two; }
+`},
+		{name: "the function lowers what it gets", source: `
+class Low { public readonly drop = (item: { price: number }): Low => { item.price = -1; return new Low(); }; }
+export function use(item: Item): PositiveOrZeroNumber { new Low().drop(item); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of new Low().drop",
+			"[CP100] Contract violated: return value of use",
+			"[CP100] Contract violated: parameter item.price of use when it returns",
+		}},
+		{name: "the second object lowers what the variable got after the first", source: `
+let current: { price: number } = { price: 1 };
+function rely(priced: Priced): PositiveOrZeroNumber {
+  let held: { price: number } = { price: 1 };
+  class Low { public readonly first: number = (held.price = -1); public readonly next = (): Low => new Low(); }
+  new Low();
+  held = current;
+  new Low();
+  return priced.price;
+}
+export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rely(current); }
+`, want: []string{
+			"[CP402] held cannot be moved into the function at src/main.ts:11, which can run after rely returns",
+			"[CP402] held cannot be moved into the function at src/main.ts:11, which can run after rely returns",
+			"[CP403] current is passed to rely, which runs code that can change current",
+			"[CP200] Contract not proven for argument priced of rely in use",
+		}},
+	})
+}
+
 // TestCalleeThatIsChosenAtRunTime verifies the same for the result of a call,
 // and for a function that is chosen at run time: it counts with every body it
 // can have.
