@@ -67,3 +67,11 @@ export function wrong(strict: Changed, loose: Loose): void { let copy = { ...loo
 want: Contract violated: value assigned to copy.inner.count in wrong
 interface Box<Type> { readonly inner: { count: Type } }
 export function wrong(item: Box<PositiveOrZeroNumber>): void { const copy = { ...item }; copy.inner.count = -5; }
+
+=== a copy of a generic type whose field can be written
+want: Contract violated: value assigned to copy.value in wrong
+interface Box<Type> { value: Type; next?: Type }
+export function right(box: Box<PositiveOrZeroNumber>): void { const copy = { ...box }; copy.value = 1; }
+export function free(box: Box<number>): void { const { value, ...rest } = box; const copy = { ...box }; copy.value = -1; copy.next = value; }
+export function same<Type>(box: Box<Type>, value: Type): Box<Type> { const copy = { ...box }; copy.value = value; return copy; }
+export function wrong(box: Box<PositiveOrZeroNumber>): void { const copy = { ...box }; copy.value = -1; }

@@ -1097,6 +1097,24 @@
         "contains": [
           "Contract violated: value assigned to copy.price in raiseWrong can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/write-into-a-generic-object.ts",
+        "line": 8,
+        "contains": ["Contract not proven for value assigned to one.value in inAnArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/write-into-a-generic-object.ts",
+        "line": 14,
+        "contains": ["Contract not proven for value assigned to made.box.value in inAnObject"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/write-into-a-generic-object.ts",
+        "line": 19,
+        "contains": ["Contract not proven for value assigned to copy.value in fromTheLibrary"]
       }
     ]
   }

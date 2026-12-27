@@ -41,7 +41,7 @@ func (prover *prover) typeOfField(
 	}
 
 	object := name.Parent.Expression()
-	if declared := prover.memberOf(prover.objectType(object), text); declared != nil || !isMappedField(name, symbol) {
+	if declared := prover.memberOf(prover.objectType(object), text); declared != nil {
 		return declared
 	}
 

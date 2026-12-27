@@ -9,10 +9,11 @@ import (
 )
 
 // spreadCopies are the object literals that an expression can give, while the
-// type of one of their fields is worked out. TypeScript makes a new symbol for a
-// field that a spread has copied from a readonly one, or that two spreads both
-// have. It belongs to no declaration, like one of a mapped type, and the
-// declarations it names are not always those of the type that was spread.
+// type of one of their fields is worked out. The declaration of a field does not
+// always say its type in a copy: in one of Box<Item> it says only Type. For a field
+// that a spread copies from a readonly one, or that two spreads both have,
+// TypeScript makes a symbol that belongs to no declaration, like one of a mapped
+// type, and those it names can be of another type than the one that was spread.
 type spreadCopies struct {
 	prover *prover
 	name   string

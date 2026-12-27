@@ -1285,6 +1285,12 @@
         "file": "src/typeof-type.ts",
         "line": 21,
         "contains": ["Contract violated: return value of sameWrong can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-copied-field.ts",
+        "line": 25,
+        "contains": ["Contract not proven for initial value of variable value in Holder.read"]
       }
     ]
   }
