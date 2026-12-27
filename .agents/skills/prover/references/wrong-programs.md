@@ -12,11 +12,11 @@ flowchart TD
     E -->|no| F["Repair the project of the programs: the run shows nothing"]
     F --> D
     E -->|yes| G{"Does the change let a program pass that the base branch reports?"}
-    G -->|yes| H["Repair the change, with the program as a fixture"]
+    G -->|yes| H["Repair the change, and keep the program as step 5 says"]
     H --> D
     G -->|no| I{"Does a program pass on both?"}
     I -->|yes| J{"A known defect: can it be repaired in the same work?"}
-    J -->|yes| L["Repair it, with the program as a fixture"]
+    J -->|yes| L["Repair it, and keep the program as step 5 says"]
     L --> D
     J -->|no| M["Give it an issue"]
     M --> K
@@ -27,7 +27,7 @@ flowchart TD
 2. **One wrong program for each kind,** with the construct in the place that the changed rule reads: for a rule about calls, for example, as the callee, as an argument and around the call. A probe of the list shows how the construct is written. Where a kind cannot stand there, write down the reason, for example that it is a token of a construct that another program has. Forms that only a combination gives, such as a conditional expression inside a spread, belong to the kind that stands outside.
 3. **A program is wrong only when a call returns a wrong value.** Compile the programs without the plugin and run them; one that returns a correct value shows nothing. When the changed rule is not about a value but, for example, about a missing type (`CP001`) or a second holder of an object (`CP403`), the program is wrong when it breaks this rule, and this run is left out.
 4. **The control program** stands in the same project, for example a function that returns -1 as `PositiveOrZeroNumber`. When it is not `CP100`, the plugin did not read the project, and no other result counts.
-5. **Both plugins.** Make a worktree of the freshly fetched base branch, in the worktree folder, and run `npm ci` and `npm run solvers:build` in it. Put the same project, with the `tsconfig.json` of a fixture, into a folder below `tests/fixtures/` of each checkout, and run `npx ttsc check --cwd <folder>` in each; the first run in a checkout builds its plugin, which takes minutes. Compare for each program whether it is reported, not the wording. The folder is not committed, and it is deleted before `npm test`, which takes every folder there for a fixture; keep the programs in the temp folder for the next round. A program that found a defect becomes a fixture.
+5. **Both plugins.** Make a worktree of the freshly fetched base branch, in the worktree folder, and run `npm ci` and `npm run solvers:build` in it. Put the same project, with the `tsconfig.json` of a fixture, into a folder below `tests/fixtures/` of each checkout, and run `npx ttsc check --cwd <folder>` in each; the first run in a checkout builds its plugin, which takes minutes. Compare for each program whether it is reported, not the wording. The folder is not committed, and it is deleted before `npm test`, which takes every folder there for a fixture; keep the programs in the temp folder for the next round. A program that found a defect stays as a test: when the defect depends on a combination of forms, as the value or the axis that makes it, in a family of [tests/wrong-programs/programs.json](../../../../tests/wrong-programs/programs.json), because the tests then try it in every combination and with its correct twin; otherwise as a fixture. The form of a family stands in the wiki, in ["Programs made to be wrong"](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules#programs-made-to-be-wrong).
 6. **What the result means:**
    - The base branch reports a program and the change lets it pass: a regression. It is repaired before the review starts, also when the form is rare.
    - Both let it pass: a known defect, which is repaired in the same work or gets an issue, as step 6 of the skill says.
