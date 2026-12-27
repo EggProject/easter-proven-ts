@@ -134,7 +134,7 @@ func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string)
 	if slices.ContainsFunc(foldersOf(files, folder), func(place string) bool {
 		return analyzer.projectFiles.manifests.replacesFile(program, place)
 	}) {
-		others.replaced = `the field "browser" of a package.json puts other files in the place of these`
+		others.replaced = "a field of a package.json puts other files in the place of these"
 	}
 
 	for _, file := range files {
@@ -187,21 +187,39 @@ func foldersOf(files []*shimast.SourceFile, folder string) []string {
 	return slices.Sorted(maps.Keys(folders))
 }
 
-// replacesFile reports whether the field "browser" of a package.json names another file,
-// or none, for a loaded one.
+// replacesFile reports whether a field of a package.json names another file, or none, for
+// a loaded one, as "browser" does. A project can give its bundler any field for this.
 func (manifests *packageManifests) replacesFile(program *driver.Program, folder string) bool {
-	replaced, isMap := manifests.fields(folder)["browser"].(map[string]any)
-	if !isMap {
-		return false
+	isLoaded := func(name string) bool {
+		loaded := manifests.loadedFile(path.Join(folder, name))
+
+		return loaded != "" && program.SourceFile(loaded) != nil
 	}
 
-	for name := range replaced {
-		if loaded := manifests.loadedFile(path.Join(folder, name)); loaded != "" && program.SourceFile(loaded) != nil {
+	for field, content := range manifests.fields(folder) {
+		if slices.ContainsFunc(replacedNames(field, content), isLoaded) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// replacedNames are the names in the place of which a field of a package.json can put
+// something else. Only a path is one of them in a field that no bundler reads by itself,
+// because a name such as that of a command in "bin" replaces nothing.
+func replacedNames(field string, content any) []string {
+	replaced, isMap := content.(map[string]any)
+	if !isMap || field == "exports" {
+		return nil
+	}
+
+	names := slices.Collect(maps.Keys(replaced))
+	if slices.Contains(fieldsOfBundlers(), field) {
+		return names
+	}
+
+	return slices.DeleteFunc(names, func(name string) bool { return !isRelative(name) })
 }
 
 // importOfSeveral is the first import of a file for which tools take different files of

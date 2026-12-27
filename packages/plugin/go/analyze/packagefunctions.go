@@ -482,12 +482,15 @@ func (analyzer *Analyzer) unstatedConditions(
 		return contract.Primitive != function.returns.contract.Primitive || contract.Predicate == nil
 	})
 
-	breaksAll := func(evaluator *packageEvaluator) bool { return evaluator.breaksEach(candidates) }
-	if len(candidates) == settings.EmptyLength || slices.ContainsFunc(evaluators, breaksAll) {
+	proven := provenByAll(candidates, evaluators)
+
+	// Every condition holds for the values of a function that never returns, also two that
+	// exclude each other.
+	if len(proven) > settings.EmptyLength && !slices.ContainsFunc(evaluators, (*packageEvaluator).canReturn) {
 		return nil
 	}
 
-	return provenByAll(candidates, evaluators)
+	return proven
 }
 
 // runsCommonModule reports whether a file that can run for a function is no ES module.
@@ -497,21 +500,32 @@ func (analyzer *Analyzer) runsCommonModule(function *packageFunction) bool {
 	})
 }
 
-// provenByAll are the conditions that every value of a function keeps in every file.
+// provenByAll are the conditions that every value of a function keeps in every file. One
+// value that breaks several conditions at once answers for all of them, so each half is
+// asked together before its parts: the names bring the conditions of one sign together, and
+// a value of the other sign breaks them.
 func provenByAll(candidates []*Contract, evaluators []*packageEvaluator) []*Contract {
-	proven := slices.DeleteFunc(candidates, func(contract *Contract) bool {
+	half := len(candidates) / settings.Halves
+	breaksEach := func(evaluator *packageEvaluator) bool { return evaluator.breaksEach(candidates) }
+
+	switch {
+	case half == settings.EmptyLength:
+		return provenAlone(candidates, evaluators)
+	case slices.ContainsFunc(evaluators, breaksEach):
+		return nil
+	default:
+		return slices.Concat(provenByAll(candidates[:half], evaluators), provenByAll(candidates[half:], evaluators))
+	}
+}
+
+// provenAlone are the conditions that every value of a function keeps in every file, with
+// a question for each of them.
+func provenAlone(candidates []*Contract, evaluators []*packageEvaluator) []*Contract {
+	return slices.DeleteFunc(slices.Clone(candidates), func(contract *Contract) bool {
 		return slices.ContainsFunc(evaluators, func(evaluator *packageEvaluator) bool {
 			return !evaluator.provesAll(contract)
 		})
 	})
-
-	// Every condition holds for the values of a function that never returns, also two that
-	// exclude each other.
-	if len(proven) > settings.EmptyLength && !slices.ContainsFunc(evaluators, (*packageEvaluator).canReturn) {
-		return nil
-	}
-
-	return proven
 }
 
 // canReturn reports whether the solver finds an example in which the function gives a
@@ -524,8 +538,7 @@ func (evaluator *packageEvaluator) canReturn() bool {
 }
 
 // breaksEach reports whether one value of the function can break all of the conditions at
-// once, so that none of them is provable. Most functions end here, with one question in
-// place of one for each condition.
+// once, so that none of them is provable. Most functions end with one such question.
 func (evaluator *packageEvaluator) breaksEach(contracts []*Contract) bool {
 	for index := range evaluator.returns {
 		returned := &evaluator.returns[index]
@@ -564,15 +577,43 @@ func (evaluator *packageEvaluator) provesAll(contract *Contract) bool {
 }
 
 // assumeProvenByPackage adds what the code of a package proves about the result of a
-// call, which the types of the package do not state.
-func (prover *prover) assumeProvenByPackage(call *shimast.Node, result value) {
+// call, which the types of the package do not state. The proof is about arguments of the
+// declared types, and nothing else at the call asks for a type without a condition.
+func (prover *prover) assumeProvenByPackage(call *shimast.Node, arguments []value, result value) {
 	function := prover.analyzer.packages.called[call]
-	if function == nil || !result.isScalar() {
+	if function == nil || !result.isScalar() || slices.ContainsFunc(call.Arguments(), isSpread) {
 		return
+	}
+
+	for index, parameter := range argumentParameters(function.declaration) {
+		if index < len(arguments) && !prover.analyzer.hasDeclaredType(parameter, arguments[index]) {
+			return
+		}
 	}
 
 	for _, contract := range function.conditions {
 		prover.assume([]smt.Term{smt.ApplyPredicate(contract.Predicate, result.term)},
 			nodeText(prover.file, call)+": "+contract.Label()+", proven by the code of "+function.packageName)
+	}
+}
+
+// hasDeclaredType reports whether an argument is one of the values that parameterValue of
+// a packageEvaluator stands for. The prover has no term for a value of the type any. One
+// that can be undefined although the parameter does not accept it is an error at the
+// argument (obligateParts).
+func (analyzer *Analyzer) hasDeclaredType(parameter *shimast.Node, given value) bool {
+	if parameter.Type() == nil || isRestParameter(parameter) {
+		return true
+	}
+
+	inner, isOptional := optionalInner(analyzer.shapeOf(parameter.Type()))
+
+	switch {
+	case inner.kind != shapeScalar:
+		return true
+	case given.isScalar():
+		return given.term.Sort == sortOfPrimitive(inner.contract.Primitive)
+	default:
+		return (isOptional || parameter.QuestionToken() != nil) && absentTerm(given).Text == settings.TrueText
 	}
 }

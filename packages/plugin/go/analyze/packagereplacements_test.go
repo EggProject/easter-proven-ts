@@ -206,6 +206,29 @@ func packagesForBrowsers() map[string]packageForTools {
 			},
 			want: notProvenResult,
 		},
+		"files for React Native": {
+			files: map[string]string{
+				modulesOfUses: mainOfTools + `"react-native": { "./price.js": "./price.native.js" } }`,
+				runningModule: reExport, fileOfPrices: rightClamp, inPackage + "price.native.js": wrongClamp,
+			},
+			want: notProvenResult,
+		},
+		"files for a tool with a field of its own": {
+			files: map[string]string{
+				modulesOfUses: mainOfTools + `"mini-program": { "./price": "./other.js" } }`,
+				runningModule: reExport, fileOfPrices: rightClamp, otherFile: wrongClamp,
+			},
+			want: notProvenResult,
+		},
+		"fields that name no other files": {
+			files: map[string]string{
+				modulesOfUses: `{ "name": "pricing", "type": "module", "types": "./index.d.ts", ` +
+					`"exports": { ".": "./index.js", "./price.js": "./price.js" }, ` +
+					`"bin": { "price": "./price.js" }, "directories": { "price.js": "." } }`,
+				runningModule: reExport, fileOfPrices: rightClamp,
+			},
+			want: "",
+		},
 		"modules of Node.js that browsers do not have": {
 			files: map[string]string{modulesOfUses: mainOfTools + `"browser": { "fs": false } }`}, want: "",
 		},

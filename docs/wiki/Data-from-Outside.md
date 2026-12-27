@@ -60,7 +60,7 @@ export function size(text: string): PositiveOrZeroNumber {
 }
 ```
 
-`lengthOf` returns `text.length` and is declared as `number`. Its JavaScript is an ES module and proves the condition, so `size` needs no guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/package-code-correct/expect.json)).
+`lengthOf` returns `text.trim().length` and is declared as `number`. Its JavaScript is an ES module and proves the condition, so `size` needs no guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/package-code-correct/expect.json)). The proof is about an argument of the declared type: `lengthOf(JSON.parse(raw))` hands over a value of the type `any`, and its result needs a guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagearguments_test.go)). A value that has its plain type from an index, a pattern or a field of `any` is believed, in calls of your own functions too ([#35](https://github.com/EggProject/easter-proven-ts/issues/35)).
 
 Of a CommonJS file the plugin checks the result against the declared type, but the caller learns no condition beyond that type, because other code can replace a function in `module.exports` while the program runs. There the result of a function that is declared as `number` always needs a guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagechanges_test.go)).
 
@@ -102,7 +102,7 @@ These forms were run:
 | exports of a CommonJS file as TypeScript, Babel and esbuild write them, `module.exports` with an object, and one file for `production` and one for the rest           | [proven](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageexports_test.go)         |
 | a result that a loop, a `switch` or a `try` statement assigned, one out of an object, an array or a class, a variable of the module, `arguments`, an `async` function | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)         |
 | an export that gets a right function and a wrong one, `eval`, `exports` given to another function                                                                     | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageexports_test.go)      |
-| a field `browser` of the `package.json` that replaces a file of the package, or a file that another one of the package changes                                        | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagereplacements_test.go) |
+| a field `browser` or `react-native` of the `package.json` that replaces a file of the package, or a file that another one of the package changes                      | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagereplacements_test.go) |
 
 The proof is about the files that are installed at the build. Code that changes a built-in function or the object of another package while the program runs can make it false ([#113](https://github.com/EggProject/easter-proven-ts/issues/113)).
 

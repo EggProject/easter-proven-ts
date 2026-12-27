@@ -256,6 +256,8 @@ const (
 	NoNumber = 0
 	// DoubleBits is the size of a JavaScript number in bits.
 	DoubleBits = 64
+	// Halves is the number of parts of something that is cut in the middle.
+	Halves = 2
 	// BinaryBase, DecimalBase and HexadecimalBase are the bases numbers are
 	// read and printed in.
 	BinaryBase      = 2

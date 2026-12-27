@@ -91,7 +91,14 @@ func (evaluator *packageEvaluator) identifier(node *shimast.Node) packageValue {
 	}
 
 	if written := evaluator.writtenConstant(symbol); written != nil {
-		return evaluator.evaluate(written)
+		// The constant can stand in another file, and a node counts its place from the start
+		// of its own.
+		using := evaluator.prover.file
+		evaluator.prover.file = sourceFileOf(written)
+		constant := evaluator.evaluate(written)
+		evaluator.prover.file = using
+
+		return constant
 	}
 
 	// A variable that is read before its declaration throws.
