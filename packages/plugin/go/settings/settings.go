@@ -76,6 +76,9 @@ const (
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8
+	// MaximumWrittenPlaces is how many objects inside an argument the ownership rules tell
+	// apart when a function writes them. A function that writes more can write every one.
+	MaximumWrittenPlaces = 16
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.

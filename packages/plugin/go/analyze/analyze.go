@@ -101,6 +101,37 @@ type Analyzer struct {
 	madeShapes map[*shimast.Node]*shape
 	// resolvingTypes are the expressions whose writtenType is being found.
 	resolvingTypes map[*shimast.Node]bool
+	// strangeParameters are the parameters of the functions that a function value
+	// can be, nil until they are asked for, and strangeWrites remembers what they
+	// can do to a value (strangers).
+	strangeParameters map[lentParameter]bool
+	strangeWrites     map[strangeWrite]bool
+	// libraryStores remembers which types an object of the library can stand behind
+	// (isLibraryStore), and refused which objects TypeScript refuses as a receiver.
+	libraryStores map[foreignKey]bool
+	refused       map[refusedOwner]bool
+	// madeFields are the names of the fields of every object that the project shows, nil
+	// until they are asked for, and commonObjects remembers which types one of them has.
+	madeFields    []map[string]bool
+	commonObjects map[shapePair]bool
+	// unseenBreaks remembers the answers of breaksUnseen, openBreaks the questions of the
+	// one that is being answered, and conditionFree the
+	// declarations from which no condition is reached.
+	unseenBreaks  map[shapePair]bool
+	openBreaks    map[shapePair]bool
+	conditionFree map[*shimast.Symbol]bool
+	// detachedReceivers is the answer of detachedOwners.
+	detachedReceivers *receiverTypes
+	// everyValue is the type of a value whose declared type shows nothing (holder.retyped),
+	// and plainValue the one of such a value that no condition can stand on.
+	everyValue *shape
+	plainValue *shape
+	// unseen are the members that the shape of a type leaves out, and completedShapes the
+	// types with them, as far as they were asked for.
+	unseen          map[*shape]*unseenMembers
+	completedShapes map[*shape]*shape
+	// assignedIn are the names that a function assigns, as far as they were asked for.
+	assignedIn map[*shimast.Node]map[string]bool
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -169,6 +200,21 @@ func New(
 		bindingTypes:      map[*shimast.Symbol]*shape{},
 		madeShapes:        map[*shimast.Node]*shape{},
 		resolvingTypes:    map[*shimast.Node]bool{},
+		strangeParameters: nil,
+		strangeWrites:     map[strangeWrite]bool{},
+		libraryStores:     map[foreignKey]bool{},
+		refused:           map[refusedOwner]bool{},
+		madeFields:        nil,
+		commonObjects:     map[shapePair]bool{},
+		unseenBreaks:      map[shapePair]bool{},
+		openBreaks:        map[shapePair]bool{},
+		conditionFree:     map[*shimast.Symbol]bool{},
+		detachedReceivers: nil,
+		everyValue:        anythingShape(),
+		plainValue:        anythingShape(),
+		unseen:            map[*shape]*unseenMembers{},
+		completedShapes:   map[*shape]*shape{},
+		assignedIn:        map[*shimast.Node]map[string]bool{},
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},

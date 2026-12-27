@@ -1,0 +1,119 @@
+=== a class that is a list too
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+class Bag extends Array<Good> { label: string = "a"; }
+export function put(l: Weak[]): void { l.push({ price: -1 }); }
+export function f(cb: (b: Bag) => void, b: Bag, r: (b: Bag) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(b); return r(b); }
+
+=== an interface that is a list too
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+interface Bag extends Array<Good> { label: string }
+const kept: Weak[][] = [];
+export function put(l: Weak[]): void { kept.push(l); }
+export function f(cb: (b: Bag) => void, b: Bag, r: (b: Bag) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(b); return r(b); }
+
+=== a map
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+class Bag extends Map<string, Good> { label: string = "a"; }
+export function put(l: Map<string, Weak>): void { l.set("a", { price: -1 }); }
+export function f(cb: (b: Bag) => void, b: Bag, r: (b: Bag) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(b); return r(b); }
+
+=== a class of a class
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+class Bag extends Set<Good> { label: string = "a"; } class Big extends Bag { more: number = 1; }
+export function put(l: Set<Weak>): void { l.add({ price: -1 }); }
+export function f(cb: (b: Big) => void, b: Big, r: (b: Big) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(b); return r(b); }
+
+=== a setter
+want: is used after it was moved into parameter
+interface Weak { price: number }
+class Acc { last: PositiveOrZeroNumber = 1; get price(): PositiveOrZeroNumber { return 1; } set price(v: PositiveOrZeroNumber) { this.last = v; } }
+export function put(g: Weak): void { g.price = -1; }
+export function f(cb: (g: Acc) => void, g: Acc): PositiveOrZeroNumber { cb(g); return g.last; }
+
+=== a setter of a base
+want: is used after it was moved into parameter
+interface Weak { price: number }
+class Base { last: PositiveOrZeroNumber = 1; get price(): PositiveOrZeroNumber { return 1; } set price(v: PositiveOrZeroNumber) { this.last = v; } } class Acc extends Base { other: number = 1; }
+export function put(g: Weak): void { g.price = -1; }
+export function f(cb: (g: Acc) => void, g: Acc): PositiveOrZeroNumber { cb(g); return g.last; }
+
+=== this with a setter
+want: is used after it was moved into parameter
+interface Weak { price: number }
+export function put(g: Weak): void { g.price = -1; }
+export class Acc { last: PositiveOrZeroNumber = 1; get price(): PositiveOrZeroNumber { return 1; } set price(v: PositiveOrZeroNumber) { this.last = v; }
+  run(cb: (g: Acc) => void): PositiveOrZeroNumber { cb(this); return this.last; } }
+
+=== a setter in the function type
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Reach { get price(): number; set price(v: number) }
+export function put(g: Reach): void { g.price = -1; }
+export function f(cb: (g: Good) => void, g: Good): PositiveOrZeroNumber { cb(g); return g.price; }
+
+=== a promise
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+export function put(g: Promise<Weak>): void { void g.then((x: Weak): void => { x.price = -1; }); }
+export function f(cb: (g: Promise<Good>) => void, g: Promise<Good>, r: (g: Promise<Good>) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== an async function
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+export async function put(g: Promise<Weak>): Promise<void> { const x = await g; x.price = -1; }
+export function f(cb: (g: Promise<Good>) => void, g: Promise<Good>, r: (g: Promise<Good>) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== a promise in a field
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+export async function put(g: { p: Promise<Weak> }): Promise<void> { const x = await g.p; x.price = -1; }
+export function f(cb: (g: { p: Promise<Good> }) => void, g: { p: Promise<Good> }, r: (g: { p: Promise<Good> }) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== a generic type of the project
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Box<T> { value: T }
+export function put(g: Box<Weak>): void { g.value.price = -1; }
+export function f(cb: (g: Box<Good>) => void, g: Box<Good>, r: (g: Box<Good>) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== a generic type and a plain one
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Box<T> { value: T }
+export function put(g: { value: Weak }): void { g.value.price = -1; }
+export function f(cb: (g: Box<Good>) => void, g: Box<Good>, r: (g: Box<Good>) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== a generic base
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Box<T> { value: T } interface Named extends Box<Good> { label: string }
+export function put(g: { value: Weak }): void { g.value.price = -1; }
+export function f(cb: (g: Named) => void, g: Named, r: (g: Named) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== a generator
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+export function put(g: Iterable<Weak>): void { for (const x of g) { x.price = -1; } }
+export function f(cb: (g: Iterable<Good>) => void, g: Iterable<Good>, r: (g: Iterable<Good>) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== a list as an iterable
+want: is used after it was moved into parameter
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+export function put(g: Iterable<Weak>): void { for (const x of g) { x.price = -1; } }
+export function f(cb: (g: Good[]) => void, g: Good[], r: (g: Good[]) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== a promise with the same type
+interface Good { price: PositiveOrZeroNumber }
+export async function put(g: Promise<Good>): Promise<void> { const x = await g; x.price = 2; }
+export function f(cb: (g: Promise<Good>) => void, g: Promise<Good>, r: (g: Promise<Good>) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== a generic type beside other functions
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Box<T> { value: T }
+export function put(g: Weak): void { g.price = -1; }
+export function f(cb: (g: Box<Good>) => void, g: Box<Good>, r: (g: Box<Good>) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
+
+=== a getter only
+interface Size { width: number }
+export class Acc { last: PositiveOrZeroNumber = 1; get double(): number { return this.last * 2; } set limit(v: PositiveOrZeroNumber) { this.last = v; } }
+export function put(g: Size): void { g.width = -1; }
+export function f(cb: (g: Acc) => void, g: Acc, r: (g: Acc) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }

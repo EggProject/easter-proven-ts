@@ -126,6 +126,17 @@ func (analyzer *Analyzer) isTextMethod(callee *shimast.Node) bool {
 	return found && sort == smt.String
 }
 
+// assignedAnywhere are the names that a function assigns, also in a nested one.
+func (analyzer *Analyzer) assignedAnywhere(function *shimast.Node) map[string]bool {
+	known, found := analyzer.assignedIn[function]
+	if !found {
+		known = namesAssignedAnywhere([]*shimast.Node{function})
+		analyzer.assignedIn[function] = known
+	}
+
+	return known
+}
+
 // namesAssignedAnywhere are the names of every variable a scope assigns, also in
 // a nested function and through a pattern such as [first] = values.
 func namesAssignedAnywhere(scope []*shimast.Node) map[string]bool {

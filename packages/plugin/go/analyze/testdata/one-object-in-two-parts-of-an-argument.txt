@@ -1,0 +1,167 @@
+=== a literal
+want: { a: i, b: i } goes into parameter o of t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number } };
+function t(o: O): PositiveOrZeroNumber { o.b.price = -1; return o.a.price; }
+export function go(): PositiveOrZeroNumber { const i: P = { price: 1 }; return t({ a: i, b: i }); }
+
+=== a named object
+want: o goes into parameter o of t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number } };
+function t(o: O): PositiveOrZeroNumber { o.b.price = -1; return o.a.price; }
+export function go(): PositiveOrZeroNumber { const i: P = { price: 1 }; const o = { a: i, b: i }; return t(o); }
+
+=== a list
+want: [i, i] goes into parameter o of t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber };
+function t(o: [P, { price: number }]): PositiveOrZeroNumber { o[1].price = -1; return o[0].price; }
+export function go(): PositiveOrZeroNumber { const i: P = { price: 1 }; return t([i, i]); }
+
+=== an argument of a callback
+want: { a: i, b: i } goes into parameter o of t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber };
+function run(t: (o: { a: P; b: P }) => PositiveOrZeroNumber): PositiveOrZeroNumber { const i: P = { price: 1 }; return t({ a: i, b: i }); }
+export function go(): PositiveOrZeroNumber { return run((o: { a: P; b: { price: number } }): PositiveOrZeroNumber => { o.b.price = -1; return o.a.price; }); }
+
+=== an argument of a method
+want: { a: i, b: i } goes into parameter o of t.t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number } };
+class T { t(o: O): PositiveOrZeroNumber { o.b.price = -1; return o.a.price; } }
+export function go(t: T, i: P): PositiveOrZeroNumber { return t.t({ a: i, b: i }); }
+
+=== one part is readonly
+want: Contract violated: return value of t
+type R = { readonly price: PositiveOrZeroNumber }; type O = { a: R; b: { price: PositiveOrZeroNumber } };
+function t(o: O): PositiveOrZeroNumber { const x = o.a.price; o.b.price = 0; return o.a.price - x; }
+export function go(): PositiveOrZeroNumber { const i = { price: 1 }; return t({ a: i, b: i }); }
+
+=== the function only reads
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number } };
+function t(o: O): number { return o.b.price + o.a.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i }); }
+
+=== both parts have the same type
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: P };
+function t(o: O): PositiveOrZeroNumber { o.b.price = 4; return o.a.price; }
+export function go(): PositiveOrZeroNumber { const i: P = { price: 1 }; return t({ a: i, b: i }); }
+
+=== a function that writes only another field
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }; count: number };
+function t(o: O): number { o.count = 1; return o.b.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i, count: 0 }); }
+
+=== a function that gives it to one that writes only another field
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }; count: number };
+function count(o: O): void { o.count = 1; }
+function t(o: O): number { count(o); return o.b.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i, count: 0 }); }
+
+=== a function that writes a part under another name
+want: holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }; count: number };
+function t(o: O): number { const part = o.b; part.price = -1; return o.a.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i, count: 0 }); }
+
+=== a function that gives a part to one that writes it
+want: holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }; count: number };
+function lower(b: { price: number }): void { b.price = -1; }
+function t(o: O): number { lower(o.b); return o.a.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i, count: 0 }); }
+
+=== a function that writes a part through the name of its parameter
+want: holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type L = { price: number; next: L | null; exact: P };
+type E = { price: PositiveOrZeroNumber; next: L | null; exact: P };
+function t(o: L): PositiveOrZeroNumber { const exact = o.exact; if (o.next !== null) { o = o.next; o.price = -1; } return exact.price; }
+export function go(p: P): PositiveOrZeroNumber { const i: E = { price: 1, next: null, exact: p }; return t({ price: 1, next: i, exact: i }); }
+
+=== a function whose callback writes the elements of a part
+want: holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }[] };
+function t(o: O): number { o.b.forEach((b: { price: number }): void => { b.price = -1; }); return o.a.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: [i] }); }
+
+=== another part
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Three { a: Good; b: Weak; log: number[]; box: { n: number } }
+function w(t: Three): number { t.log.push(1); t.box.n = 2; t.a.price = 2; return t.a.price + t.b.price; }
+export function f(): number { const h: Good = { price: 1 }; return w({ a: h, b: h, log: [], box: { n: 1 } }); }
+
+=== another part one call further
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Three { a: Good; b: Weak; log: number[] }
+function note(log: number[]): void { log.push(1); } function v(t: Three): void { note(t.log); }
+function w(t: Three): number { v(t); return t.a.price + t.b.price; }
+export function f(): number { const h: Good = { price: 1 }; return w({ a: h, b: h, log: [] }); }
+
+=== deep inside
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Deep { a: { in: Good }; b: { in: { price: number } } }
+function w(t: Deep): number { t.b.in.price = -1; return t.a.in.price; }
+export function f(): number { const h: { in: Good } = { in: { price: 1 } }; return w({ a: h, b: h }); }
+
+=== one call further
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Three { a: Good; b: Weak }
+function low(t: Three): void { t.b.price = -1; } function w(t: Three): number { low(t); return t.a.price; }
+export function f(): number { const h: Good = { price: 1 }; return w({ a: h, b: h }); }
+
+=== a default value
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Two { a: Good; b: Weak }
+function w(t: Two, u: Weak = t.b): PositiveOrZeroNumber { u.price = -1; return t.a.price; }
+export function f(): PositiveOrZeroNumber { const h: Good = { price: 1 }; return w({ a: h, b: h }); }
+
+=== the parameter itself given on in a new object
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Two { a: Good; b: Weak }
+function low(o: { t: Two }): void { o.t.b.price = -1; }
+function w(t: Two): number { low({ t }); return t.a.price; }
+export function f(): number { const h: Good = { price: 1 }; return w({ a: h, b: h }); }
+
+=== recursion
+want: holds one object twice, as h and as h
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number; next: Weak | null } interface Two { a: Good; b: Weak }
+function low(o: Weak): void { if (o.next !== null) { low(o.next); } o.price = -1; }
+function w(t: Two): number { low(t.b); return t.a.price; }
+export function f(): number { const h: { price: PositiveOrZeroNumber; next: Weak | null } = { price: 1, next: null }; return w({ a: h, b: h }); }
+
+=== elements that the parameter names by number
+want: holds one object twice, as i and as i
+interface G { price: PositiveOrZeroNumber } interface W { price: number }
+function t(o: { 0: G; 1: W }): PositiveOrZeroNumber { o[1].price = -1; return o[0].price; }
+export function f(): PositiveOrZeroNumber { const i: G = { price: 5 }; return t([i, i]); }
+
+=== objects inside numbered elements
+want: holds one object twice, as i and as i
+interface G { price: PositiveOrZeroNumber } interface W { price: number } interface S { go(o: { 0: { g: G }; 1: { g: W } }): void }
+function t(o: { 0: { g: G }; 1: { g: W } }): PositiveOrZeroNumber { o[1].g.price = -1; return o[0].g.price; }
+export function f(): PositiveOrZeroNumber { const i: G = { price: 5 }; return t([{ g: i }, { g: i }]); }
+
+=== parts of a rest parameter
+want: and holds one object twice
+interface Good { price: PositiveOrZeroNumber }
+export function t(...all: { a: Good; b: { price: number } }[]): number { for (const o of all) { o.b.price = -1; } return 0; }
+export function f(): number { const i: Good = { price: 5 }; return t({ a: i, b: i }); }
+
+=== an override with a weaker part
+want: and holds one object twice
+interface Good { price: PositiveOrZeroNumber }
+class T { t(o: { a: Good; b: Good }): PositiveOrZeroNumber { o.b.price = 1; return o.a.price; } }
+export class L extends T { override t(o: { a: Good; b: { price: number } }): PositiveOrZeroNumber { const x = o.a.price; o.b.price = -1; return x; } }
+export function go(t: T): PositiveOrZeroNumber { const i: Good = { price: 5 }; return t.t({ a: i, b: i }); }
+
+=== an override with the same part
+interface Good { price: PositiveOrZeroNumber }
+class T { t(o: { a: Good; b: Good }): number { o.b.price = 1; return 1; } }
+export class L extends T { override t(o: { a: Good; b: Good }): number { o.b.price = 2; return 2; } }
+export function go(t: T): number { const i: Good = { price: 5 }; return t.t({ a: i, b: i }); }
+
+=== a recursive function that writes many parts
+interface Part { x: PositiveOrZeroNumber } interface Tree { a: Part; b: Part; c: Part; d: Part; e: Part; f: Part; g: Part; h: Part; left?: Tree; right?: Tree }
+export function reset(p: Tree): void { p.a.x = 0; p.b.x = 0; p.c.x = 0; p.d.x = 0; p.e.x = 0; p.f.x = 0; p.g.x = 0; p.h.x = 0; if (p.left !== undefined) { reset(p.left); } if (p.right !== undefined) { reset(p.right); } }
+
+=== a getter that gives another part
+want: and holds one object twice
+want: Contract not proven for return value of f
+interface Item { price: PositiveOrZeroNumber } interface Pair { weak: { price: number }; good: Item; readonly view: { price: number } }
+function lower(p: Pair): void { p.view.price = -1; }
+export function f(): PositiveOrZeroNumber { const item: Item = { price: 1 }; lower({ weak: item, good: item, get view(): { price: number } { return this.weak; } }); return item.price; }
