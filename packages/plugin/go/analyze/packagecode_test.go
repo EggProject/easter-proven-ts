@@ -256,8 +256,9 @@ func TestAssignmentsInAClassAreNotProven(test *testing.T) {
 
 // The names of cases of several tables.
 const (
-	aClass    = "a class"
-	evaluated = "eval"
+	aClass        = "a class"
+	aComputedName = "a computed name"
+	evaluated     = "eval"
 )
 
 // singleMessage is the number of messages about one function.

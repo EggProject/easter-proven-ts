@@ -291,7 +291,12 @@ func (analyzer *Analyzer) standardSendsOut(node *shimast.Node) bool {
 
 // functionOwners are the interfaces of the standard library that declare call,
 // apply and bind.
-func functionOwners() []string { return []string{"CallableFunction", "NewableFunction", "Function"} }
+// functionObject is the global object that makes a function of a text.
+const functionObject = "Function"
+
+func functionOwners() []string {
+	return []string{"CallableFunction", "NewableFunction", functionObject}
+}
 
 // sendsOut marks the methods of values that code that is not visible gets, or
 // can get when it is uncertain.

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"path"
 	"slices"
 	"strings"
@@ -280,23 +281,97 @@ func isInStarOfBabel(node *shimast.Node) bool {
 // any other file, or nil: the list of the loaded files, a file with a computed name, and
 // the methods that define a getter on the object before the point.
 func (analyzer *Analyzer) wayToEveryFile(file *shimast.SourceFile) *shimast.Node {
-	for _, name := range []string{"__defineGetter__", "__defineSetter__", "mainModule"} {
-		if named := analyzer.identifiersOf(file)[name]; len(named) > settings.EmptyLength {
-			return named[settings.FirstElement]
-		}
+	way := cmp.Or(
+		analyzer.firstUse(file, "__defineGetter__", isQuestionAboutType),
+		analyzer.firstUse(file, "__defineSetter__", isQuestionAboutType),
+		analyzer.firstUse(file, functionObject, isQuestionAboutType),
+		analyzer.firstUse(file, "process", readsHarmlessMember),
+	)
+	if way != nil || isEcmaScriptModule(file) {
+		return cmp.Or(way, importOfModules(file))
 	}
 
+	return cmp.Or(importOfModules(file), analyzer.wayOutOfModule(file))
+}
+
+// importOfModules is the first import of the module of Node.js that loads files, or nil.
+func importOfModules(file *shimast.SourceFile) *shimast.Node {
 	for _, specifier := range file.Imports() {
 		if strings.TrimPrefix(specifier.Text(), "node:") == moduleName {
 			return specifier
 		}
 	}
 
-	if isEcmaScriptModule(file) {
+	return nil
+}
+
+// firstUse is the first place of a file that names a value, or a member with its name, in
+// another way than a harmless one, or nil.
+func (analyzer *Analyzer) firstUse(
+	file *shimast.SourceFile, name string, isHarmless func(use *shimast.Node) bool,
+) *shimast.Node {
+	uses := analyzer.identifiersOf(file)[name]
+
+	found := slices.IndexFunc(uses, func(use *shimast.Node) bool {
+		if !isNameOfMember(use) {
+			return !isHarmless(use)
+		}
+
+		return use.Parent.Kind == shimast.KindPropertyAccessExpression && !isHarmless(use.Parent)
+	})
+	if found == notFound {
 		return nil
 	}
 
-	return analyzer.wayOutOfModule(file)
+	return uses[found]
+}
+
+// isQuestionAboutType reports whether an operation only asks what a value is.
+func isQuestionAboutType(use *shimast.Node) bool {
+	parent := outerParent(use).parent
+
+	switch parent.Kind {
+	case shimast.KindTypeOfExpression, shimast.KindExpressionStatement, shimast.KindIfStatement:
+		return true
+	case shimast.KindBinaryExpression:
+		operator := parent.AsBinaryExpression().OperatorToken.Kind
+
+		return isComparison(operator) || operator == shimast.KindInstanceOfKeyword
+	case shimast.KindPropertyAccessExpression:
+		return slices.Contains([]string{nameMember, prototypeMember, lengthProperty}, parent.Name().Text())
+	default:
+		return false
+	}
+}
+
+// readsHarmlessMember reports whether a use of the global object process reads a member
+// that leads to no loaded file. The other members of Node.js, such as mainModule and
+// getBuiltinModule, do.
+func readsHarmlessMember(use *shimast.Node) bool {
+	placed := outerParent(use)
+
+	switch parent := placed.parent; parent.Kind {
+	case shimast.KindPropertyAccessExpression:
+		return slices.Contains(harmlessMembersOfProcess(), parent.Name().Text())
+	case shimast.KindBinaryExpression:
+		return parent.AsBinaryExpression().Left == placed.child &&
+			parent.AsBinaryExpression().OperatorToken.Kind == shimast.KindAmpersandAmpersandToken ||
+			isQuestionAboutType(use)
+	case shimast.KindPrefixUnaryExpression:
+		return true
+	default:
+		return isQuestionAboutType(use)
+	}
+}
+
+// harmlessMembersOfProcess are members of the global object process of Node.js that give
+// texts, numbers, streams and events (https://nodejs.org/api/process.html).
+func harmlessMembersOfProcess() []string {
+	return []string{
+		"abort", "arch", "argv", "browser", "cpuUsage", "cwd", "emit", "emitWarning", "env", "execArgv", "execPath",
+		"exit", "exitCode", "hrtime", "listeners", "memoryUsage", "nextTick", "off", "on", "once", "pid", "platform",
+		"release", "removeListener", "stderr", "stdin", "stdout", "title", "type", "uptime", "version", "versions",
+	}
 }
 
 // wayOutOfModule is the first place of a CommonJS file that uses what its runner gives

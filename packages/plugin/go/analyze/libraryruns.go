@@ -61,7 +61,7 @@ func conversionNames() []string {
 
 func conversionGetters() []string {
 	return append(flagGetters(),
-		symbolNameSign+"toStringTag", "name", "message", lengthName, constructorMember, "source", flagsName)
+		symbolNameSign+"toStringTag", nameMember, "message", lengthName, constructorMember, "source", flagsName)
 }
 
 // flagsName is the getter of a regular expression that reads flagGetters.
@@ -163,7 +163,7 @@ func (index *memberIndex) namedRuns(name string) map[memberKind]func() []memberF
 		listMember:     index.ofList,
 		globalMember:   either(nil, []string{name}),
 		flagsMember:    either(nil, flagGetters()),
-		stackMember:    either([]string{"prepareStackTrace"}, []string{"name", "message"}),
+		stackMember:    either([]string{"prepareStackTrace"}, []string{nameMember, "message"}),
 		streamMember:   either([]string{"write"}, nil),
 		setMember:      either(setNames(), nil),
 		matchMember:    either(matchNames(), matchGetters()),

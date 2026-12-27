@@ -56,7 +56,7 @@ func writerOwners() []string {
 
 // codeMakers run a text as code, which can do everything.
 func codeMakers() []string {
-	return []string{evalFunction, "Function"}
+	return []string{evalFunction, functionObject}
 }
 
 // collectLibraryWrite adds the functions that a function of the standard

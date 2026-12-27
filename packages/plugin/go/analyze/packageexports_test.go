@@ -193,7 +193,7 @@ func TestExportsThatCanChangeAreNotProven(test *testing.T) {
 
 	for name, script := range map[string]string{
 		"a second assignment":        right + "setTimeout(() => { exports.priceOf = JSON.parse; });\n",
-		"a computed name":            right + "exports[\"price\" + \"Of\"] = () => -1;\n",
+		aComputedName:                right + "exports[\"price\" + \"Of\"] = () => -1;\n",
 		"another name of the object": right + "const all = exports;\nall.priceOf = () => -1;\n",
 		"a call that gets it":        right + "Object.assign(exports, { priceOf: () => -1 });\n",
 		"this":                       right + "this.priceOf = () => -1;\n",

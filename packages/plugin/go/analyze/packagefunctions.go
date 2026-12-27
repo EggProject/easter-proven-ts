@@ -3,6 +3,7 @@ package analyze
 import (
 	"cmp"
 	"context"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -59,7 +60,7 @@ func (analyzer *Analyzer) provePackageFunction(program *driver.Program, packaged
 	case undecided.reason != "":
 		analyzer.noteUnproven(function, undecided.location, undecided.reason)
 	case len(packaged.diagnostics) == settings.EmptyLength:
-		function.conditions = analyzer.unstatedConditions(function, evaluators)
+		function.conditions = analyzer.unstatedConditions(packaged, function, evaluators)
 	default:
 	}
 }
@@ -102,21 +103,27 @@ func (analyzer *Analyzer) proveFunctions(
 	packaged *Analyzer, function *packageFunction, bodies []*shimast.Node,
 ) ([]*packageEvaluator, packageDoubt) {
 	evaluators := make([]*packageEvaluator, settings.EmptyLength, len(bodies))
-	undecided, before := packageDoubt{location: "", reason: ""}, len(packaged.diagnostics)
+	undecided, broken := packageDoubt{location: "", reason: ""}, settings.EmptyLength
+	before, reported := len(packaged.diagnostics), maps.Clone(packaged.reported)
 
 	for _, body := range bodies {
 		evaluator := newPackageEvaluator(packaged, body, function)
 		evaluator.run(function.declaration, analyzer)
 
-		if doubt := evaluator.prove(function.returns); undecided.reason == "" {
+		doubt, isBroken := evaluator.prove(function.returns)
+		if isBroken {
+			broken++
+		}
+
+		if undecided.reason == "" {
 			undecided = doubt
 		}
 
 		evaluators = append(evaluators, evaluator)
 	}
 
-	if found := len(packaged.diagnostics) - before; found > settings.EmptyLength && found < len(bodies) {
-		packaged.diagnostics = packaged.diagnostics[:before]
+	if broken > settings.EmptyLength && broken < len(bodies) {
+		packaged.diagnostics, packaged.reported = packaged.diagnostics[:before], reported
 		undecided = packageDoubt{
 			location: packaged.relativeName(sourceFileOf(bodies[settings.FirstElement])),
 			reason:   "the export has several values, and not all of them break the declared type",
@@ -265,10 +272,21 @@ func (analyzer *Analyzer) whyFunctionIsNotRead(function, declaration *shimast.No
 		return "the export is no function that is written there"
 	case !isPlainFunction(function):
 		return "the function is async or a generator"
-	case usesWith(function):
-		return "the function uses with"
 	case name != nil && analyzer.common.assignedIn(sourceFileOf(declaration))[name.Text()]:
 		return "the file assigns " + name.Text() + " again"
+	default:
+		return analyzer.whyNamesAreNotKnown(function)
+	}
+}
+
+// whyNamesAreNotKnown is the reason for which a name in a function can stand for another
+// value than the one that its declaration shows, or "".
+func (analyzer *Analyzer) whyNamesAreNotKnown(function *shimast.Node) string {
+	switch {
+	case usesWith(function):
+		return "the function uses with"
+	case analyzer.declaresFunctionOfVariable(function):
+		return "a function in the body has the name of a variable"
 	case namesItself(function, argumentsName):
 		return "the function uses arguments"
 	default:
@@ -289,6 +307,32 @@ func usesWith(node *shimast.Node) bool {
 	return node.Kind == shimast.KindWithStatement || node.ForEachChild(usesWith)
 }
 
+// declaresFunctionOfVariable reports whether the body of a function declares another one
+// with the name of a parameter or of a variable, which then holds that function.
+func (analyzer *Analyzer) declaresFunctionOfVariable(function *shimast.Node) bool {
+	body := function.Body()
+	if body.Kind != shimast.KindBlock {
+		return false
+	}
+
+	return slices.ContainsFunc(body.AsBlock().Statements.Nodes, func(statement *shimast.Node) bool {
+		return statement.Kind == shimast.KindFunctionDeclaration && slices.ContainsFunc(
+			analyzer.identifiersOf(sourceFileOf(function))[statement.Name().Text()],
+			func(name *shimast.Node) bool { return isVariableOf(function, name) })
+	})
+}
+
+// isVariableOf reports whether an identifier declares a parameter or a variable of a
+// function.
+func isVariableOf(function, name *shimast.Node) bool {
+	switch name.Parent.Kind {
+	case shimast.KindParameter, shimast.KindVariableDeclaration, shimast.KindBindingElement:
+		return name.Parent.Name() == name && enclosingFunction(name) == function
+	default:
+		return false
+	}
+}
+
 // namesItself reports whether a node contains an identifier with a text.
 func namesItself(node *shimast.Node, name string) bool {
 	return node.Kind == shimast.KindIdentifier && node.Text() == name ||
@@ -297,8 +341,8 @@ func namesItself(node *shimast.Node, name string) bool {
 
 // prove asks the solver whether every value that the function gives is one of the
 // declared shape. It reports the first one that is not, and returns the first place that
-// stays undecided.
-func (evaluator *packageEvaluator) prove(declared *shape) packageDoubt {
+// stays undecided, and whether a value breaks the shape.
+func (evaluator *packageEvaluator) prove(declared *shape) (packageDoubt, bool) {
 	undecided := packageDoubt{location: "", reason: ""}
 
 	for index := range evaluator.returns {
@@ -308,7 +352,7 @@ func (evaluator *packageEvaluator) prove(declared *shape) packageDoubt {
 		if decided.status == smt.Disproved {
 			evaluator.analyzer.reportDisproved(evaluator.prover, decided.obligation, decided.model)
 
-			return packageDoubt{location: "", reason: ""}
+			return packageDoubt{location: "", reason: ""}, true
 		}
 
 		if decided.status == smt.Unknown && undecided.reason == "" {
@@ -318,7 +362,7 @@ func (evaluator *packageEvaluator) prove(declared *shape) packageDoubt {
 		}
 	}
 
-	return undecided
+	return undecided, false
 }
 
 // decidedReturn is what the solver says about one value: proved, disproved with a
@@ -423,9 +467,14 @@ func (current *shape) accepts(given packageValue) smt.Term {
 }
 
 // unstatedConditions are the conditions of the library that every value of a function
-// has in every file, for a function whose declared type states none.
-func (analyzer *Analyzer) unstatedConditions(function *packageFunction, evaluators []*packageEvaluator) []*Contract {
-	if function.returns.kind != shapeScalar || function.returns.contract.Predicate != nil {
+// has in every file, for a function whose declared type states none. A CommonJS file
+// gives none: every file of the program, also of another package that nobody reads here,
+// can put another function in the place of its export.
+func (analyzer *Analyzer) unstatedConditions(
+	packaged *Analyzer, function *packageFunction, evaluators []*packageEvaluator,
+) []*Contract {
+	if function.returns.kind != shapeScalar || function.returns.contract.Predicate != nil ||
+		packaged.runsCommonModule(function) {
 		return nil
 	}
 
@@ -438,10 +487,39 @@ func (analyzer *Analyzer) unstatedConditions(function *packageFunction, evaluato
 		return nil
 	}
 
-	return slices.DeleteFunc(candidates, func(contract *Contract) bool {
+	return provenByAll(candidates, evaluators)
+}
+
+// runsCommonModule reports whether a file that can run for a function is no ES module.
+func (analyzer *Analyzer) runsCommonModule(function *packageFunction) bool {
+	return slices.ContainsFunc(function.running, func(name string) bool {
+		return !isEcmaScriptModule(analyzer.program.SourceFile(name))
+	})
+}
+
+// provenByAll are the conditions that every value of a function keeps in every file.
+func provenByAll(candidates []*Contract, evaluators []*packageEvaluator) []*Contract {
+	proven := slices.DeleteFunc(candidates, func(contract *Contract) bool {
 		return slices.ContainsFunc(evaluators, func(evaluator *packageEvaluator) bool {
 			return !evaluator.provesAll(contract)
 		})
+	})
+
+	// Every condition holds for the values of a function that never returns, also two that
+	// exclude each other.
+	if len(proven) > settings.EmptyLength && !slices.ContainsFunc(evaluators, (*packageEvaluator).canReturn) {
+		return nil
+	}
+
+	return proven
+}
+
+// canReturn reports whether the solver finds an example in which the function gives a
+// value. The value of the example keeps every condition that the function is proven to
+// keep, so these conditions do not contradict each other.
+func (evaluator *packageEvaluator) canReturn() bool {
+	return slices.ContainsFunc(evaluator.returns, func(returned packageReturn) bool {
+		return evaluator.decideGoal(smt.BooleanLiteral(false), "no value at all", &returned).isRefuted
 	})
 }
 

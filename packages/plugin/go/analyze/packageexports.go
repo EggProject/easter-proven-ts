@@ -207,16 +207,20 @@ func (resolver *commonResolver) memberOfWhole(value *shimast.Node, name string) 
 		value = copied
 	}
 
-	if resolver.analyzer.isFunctionValue(value) {
-		return
-	}
-
-	if value.Kind != shimast.KindObjectLiteralExpression {
+	switch {
+	case resolver.analyzer.isFunctionValue(value):
+		if change := resolver.analyzer.changeOfFunction(value); change != nil {
+			resolver.doubt(change, "this can give the export "+name+" another value")
+		}
+	case value.Kind != shimast.KindObjectLiteralExpression:
 		resolver.memberOfModule(value, name)
-
-		return
+	default:
+		resolver.memberOfObject(value, name)
 	}
+}
 
+// memberOfObject adds what a name is in an object that is written there.
+func (resolver *commonResolver) memberOfObject(value *shimast.Node, name string) {
 	for _, property := range value.Properties() {
 		switch {
 		case nameOfMember(property) == "":

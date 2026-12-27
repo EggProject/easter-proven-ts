@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -62,6 +63,8 @@ type packageCode struct {
 	digests map[string]string
 	// otherFiles are the results of whyOtherFilesRun by the folder of the package.
 	otherFiles map[string]string
+	// misread are the files with another text than the one that TypeScript read.
+	misread map[string]bool
 	// unproven are the notes of noteUnproven.
 	unproven []string
 	// functions are the functions in the order of their first call.
@@ -73,7 +76,7 @@ type packageCode struct {
 func (analyzer *Analyzer) provePackageCode() {
 	analyzer.packages = analyzer.calledPackageCode()
 
-	running := analyzer.packages.runningFiles()
+	running := analyzer.runningPackageFiles()
 
 	program := analyzer.loadPackageCode(running)
 	if program != nil {
@@ -90,28 +93,83 @@ func (analyzer *Analyzer) provePackageCode() {
 	}
 }
 
-// runningFiles are the files that can run for the functions, each one once.
-func (code *packageCode) runningFiles() []string {
-	var files []string
+// runningPackageFiles are the files that can run for the functions, and for every other
+// import of their packages, because each of them can change the exports of the others.
+func (analyzer *Analyzer) runningPackageFiles() []string {
+	names, files := map[string]bool{}, map[string]bool{}
 
-	for _, function := range code.functions {
+	for _, function := range analyzer.packages.functions {
 		if function.unread == "" {
-			files = append(files, function.running...)
+			names[function.packageName] = true
+
+			addAll(files, function.running)
 		}
 	}
 
-	slices.Sort(files)
+	if len(names) == settings.EmptyLength {
+		return nil
+	}
 
-	return slices.Compact(files)
+	for _, module := range analyzer.importedPackages(names) {
+		addAll(files, analyzer.filesOfImport(module))
+	}
+
+	return slices.Sorted(maps.Keys(files))
+}
+
+// importedPackages are the imports of the project that name one of some packages, each one
+// once.
+func (analyzer *Analyzer) importedPackages(names map[string]bool) []*importedModule {
+	modules := map[string]*importedModule{}
+
+	for _, file := range analyzer.program.SourceFiles() {
+		if analyzer.isProjectFile(file) {
+			folder := path.Dir(string(file.FileName()))
+
+			for _, specifier := range file.Imports() {
+				modules[folder+"\n"+specifier.Text()] = newImportedModule(folder, specifier.Text())
+			}
+		}
+	}
+
+	maps.DeleteFunc(modules, func(_ string, module *importedModule) bool { return !names[module.packageName] })
+
+	return slices.Collect(maps.Values(modules))
+}
+
+func addAll(set map[string]bool, names []string) {
+	for _, name := range names {
+		set[name] = true
+	}
+}
+
+// filesOfImport are the JavaScript files that an import of an installed package can run.
+func (analyzer *Analyzer) filesOfImport(module *importedModule) []string {
+	manifests := analyzer.projectFiles.manifests
+
+	folders := manifests.packageFolders(module)
+	if len(folders) == settings.EmptyLength {
+		return nil
+	}
+
+	files := manifests.runningFiles(folders[settings.FirstElement], module)
+
+	return slices.DeleteFunc(files, func(name string) bool {
+		return !isJavaScript(name) || !fileExists(manifests.program, name)
+	})
+}
+
+func newPackageCode() *packageCode {
+	return &packageCode{
+		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, unproven: nil,
+		otherFiles: map[string]string{}, misread: map[string]bool{},
+	}
 }
 
 // calledPackageCode finds the functions of installed packages that the project
 // calls by the name of an import.
 func (analyzer *Analyzer) calledPackageCode() *packageCode {
-	code := &packageCode{
-		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, unproven: nil,
-		otherFiles: map[string]string{},
-	}
+	code := newPackageCode()
 	known := map[packageImport]*packageFunction{}
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -376,13 +434,13 @@ func (analyzer *Analyzer) newPackageFunction(
 // there and still ends with the text that TypeScript read, which has no byte order mark.
 func (code *packageCode) rests(name, text string) bool {
 	content, readError := os.ReadFile(filepath.FromSlash(name))
-	if readError != nil || !strings.HasSuffix(string(content), text) {
+	if readError != nil {
 		return false
 	}
 
 	code.digests[name] = fmt.Sprintf("%x", sha256.Sum256(content))
 
-	return true
+	return strings.HasSuffix(string(content), text)
 }
 
 // runningFiles returns the paths of the files that an import of an installed package
@@ -498,49 +556,45 @@ func (analyzer *Analyzer) loadPackageCode(running []string) *driver.Program {
 	switch {
 	case loadError != nil:
 		return nil
-	case len(problems) > settings.EmptyLength || !analyzer.packages.restsOn(program):
+	case len(problems) > settings.EmptyLength:
 		analyzer.closePackageCode(program)
 
 		return nil
 	default:
+		analyzer.packages.restsOn(program)
+
 		return program
 	}
 }
-
-// snapshotOfCompilation is the environment variable with the document in which ttsc keeps
-// what one build read of the files, for its later steps.
-const snapshotOfCompilation = "TTSC_COMPILATION_SNAPSHOT"
 
 // withoutSnapshot loads a program that neither reads that document nor writes into it:
 // there the TypeScript files exist that packageCodeFiles hides.
 func withoutSnapshot(
 	load func() (*driver.Program, []driver.Diagnostic, error),
 ) (*driver.Program, []driver.Diagnostic, error) {
-	document := os.Getenv(snapshotOfCompilation)
+	document := os.Getenv(settings.CompilationSnapshot)
 	if document == "" {
 		return load()
 	}
 
-	unsetError := os.Unsetenv(snapshotOfCompilation)
+	unsetError := os.Unsetenv(settings.CompilationSnapshot)
 	if unsetError != nil {
 		return nil, nil, fmt.Errorf("the environment variable cannot be removed: %w", unsetError)
 	}
 
 	program, problems, loadError := load()
 
-	return program, problems, errors.Join(loadError, os.Setenv(snapshotOfCompilation, document))
+	return program, problems, errors.Join(loadError, os.Setenv(settings.CompilationSnapshot, document))
 }
 
-// restsOn notes the digests of all files of a program of packages, and reports whether
-// each of them is still the one that TypeScript read.
-func (code *packageCode) restsOn(program *driver.Program) bool {
+// restsOn notes the digests of all files of a program of packages, and those that are no
+// longer the ones that TypeScript read.
+func (code *packageCode) restsOn(program *driver.Program) {
 	for _, file := range program.TSProgram.SourceFiles() {
-		if !isStandardLibraryFile(file) && !code.rests(string(file.FileName()), file.Text()) {
-			return false
+		if name := string(file.FileName()); !isStandardLibraryFile(file) && !code.rests(name, file.Text()) {
+			code.misread[name] = true
 		}
 	}
-
-	return true
 }
 
 // closePackageCode releases the program of the packages. A failure leaves nothing

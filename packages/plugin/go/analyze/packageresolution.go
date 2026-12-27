@@ -34,7 +34,7 @@ func fieldsOfBundlers() []string {
 // page that takes the package from a server for packages reads the last two.
 func otherFields() []string {
 	return []string{
-		"name", "version", "description", "type", "types", "typings", "bin", "license", "author", "homepage",
+		nameMember, "version", "description", "type", "types", "typings", "bin", "license", "author", "homepage",
 		"repository", "bugs", "funding", "packageManager", "unpkg", "jsdelivr",
 	}
 }
@@ -136,9 +136,23 @@ func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string)
 	}
 
 	for _, file := range files {
-		if several := analyzer.importOfSeveral(file); several != "" {
-			return "tools take different files for " + several
+		if reason := analyzer.whyOneFileIsNotKnown(file); reason != "" {
+			return reason
 		}
+	}
+
+	return ""
+}
+
+// whyOneFileIsNotKnown is the reason for which the text of a file, or a file that it
+// imports, is not the one that runs, or "".
+func (analyzer *Analyzer) whyOneFileIsNotKnown(file *shimast.SourceFile) string {
+	if analyzer.packages.misread[string(file.FileName())] {
+		return "the text of " + path.Base(string(file.FileName())) + " cannot be read"
+	}
+
+	if several := analyzer.importOfSeveral(file); several != "" {
+		return "tools take different files for " + several
 	}
 
 	return ""

@@ -105,6 +105,11 @@ func (evaluator *packageEvaluator) writtenConstant(symbol *shimast.Symbol) *shim
 		return nil
 	}
 
+	// TypeScript follows a name from a CommonJS file to one of the values that it can get.
+	if constant != symbol && !isEcmaScriptModule(sourceFileOf(constant.ValueDeclaration())) {
+		return nil
+	}
+
 	written := constant.ValueDeclaration().Initializer()
 	if written == nil || !isWrittenOut(written) {
 		return nil

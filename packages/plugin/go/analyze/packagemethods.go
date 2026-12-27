@@ -18,6 +18,8 @@ type exportedMethods struct {
 	ofFile map[*shimast.SourceFile]exportedMethod
 	// handing is, for each function of a file, a place where it hands its this on.
 	handing map[*shimast.SourceFile]map[*shimast.Node]*shimast.Node
+	// added are, for each function, the values that it gives to members of its this.
+	added map[*shimast.Node][]*shimast.Node
 	// anywhere is one of those places in any function, for a value that is not known.
 	anywhere    *shimast.Node
 	hasAnywhere bool
@@ -33,7 +35,8 @@ type exportedMethod struct {
 func newExportedMethods() *exportedMethods {
 	return &exportedMethods{
 		ofFile:  map[*shimast.SourceFile]exportedMethod{},
-		handing: map[*shimast.SourceFile]map[*shimast.Node]*shimast.Node{}, anywhere: nil, hasAnywhere: false,
+		handing: map[*shimast.SourceFile]map[*shimast.Node]*shimast.Node{},
+		added:   map[*shimast.Node][]*shimast.Node{}, anywhere: nil, hasAnywhere: false,
 	}
 }
 
@@ -60,8 +63,10 @@ func (analyzer *Analyzer) methodThatChanges(file *shimast.SourceFile) *shimast.N
 type methodReader struct {
 	analyzer *Analyzer
 	// seen are the names whose value was read.
-	seen   map[*shimast.Node]bool
-	method exportedMethod
+	seen map[*shimast.Node]bool
+	// followed are the functions that were read.
+	followed map[*shimast.Node]bool
+	method   exportedMethod
 }
 
 func (analyzer *Analyzer) exportedMethodsOf(file *shimast.SourceFile) exportedMethod {
@@ -71,7 +76,8 @@ func (analyzer *Analyzer) exportedMethodsOf(file *shimast.SourceFile) exportedMe
 	}
 
 	reader := &methodReader{
-		analyzer: analyzer, seen: map[*shimast.Node]bool{}, method: exportedMethod{hands: nil, files: nil},
+		analyzer: analyzer, seen: map[*shimast.Node]bool{}, followed: map[*shimast.Node]bool{},
+		method: exportedMethod{hands: nil, files: nil},
 	}
 
 	if exported := analyzer.commonExportsOf(file); !isCommonModule(file) || exported.unread.reason != "" {
@@ -131,12 +137,23 @@ func (reader *methodReader) whole(value *shimast.Node) {
 		value = copied
 	}
 
-	if value.Kind != shimast.KindObjectLiteralExpression {
-		reader.value(value)
+	if value.Kind == shimast.KindObjectLiteralExpression {
+		reader.object(value)
 
 		return
 	}
 
+	reader.value(value)
+
+	for _, use := range reader.analyzer.usesOfFunction(value) {
+		if added := givenToMember(outerParent(use).parent); added != nil {
+			reader.value(added)
+		}
+	}
+}
+
+// object takes in the members of an object that is written there.
+func (reader *methodReader) object(value *shimast.Node) {
 	for _, property := range value.Properties() {
 		switch property.Kind {
 		case shimast.KindPropertyAssignment:
@@ -151,8 +168,18 @@ func (reader *methodReader) whole(value *shimast.Node) {
 	}
 }
 
+// function takes in a function of the exports, and those that it adds to them.
 func (reader *methodReader) function(function *shimast.Node) {
+	if reader.followed[function] {
+		return
+	}
+
+	reader.followed[function] = true
 	reader.hand(reader.analyzer.handingOnIn(sourceFileOf(function))[function])
+
+	for _, added := range reader.analyzer.common.changes.methods.added[function] {
+		reader.value(added)
+	}
 }
 
 // value takes in a value of the exports. A class cannot be called without new, and an
@@ -282,25 +309,58 @@ func (analyzer *Analyzer) handingOnIn(file *shimast.SourceFile) map[*shimast.Nod
 	if !isKnown {
 		places = map[*shimast.Node]*shimast.Node{}
 		methods.handing[file] = places
-		addHandingOn(places, file.AsNode())
+		methods.addHandingOn(places, file.AsNode())
 	}
 
 	return places
 }
 
 // addHandingOn adds the places in a node.
-func addHandingOn(places map[*shimast.Node]*shimast.Node, node *shimast.Node) {
-	if (node.Kind == shimast.KindThisKeyword || node.Kind == shimast.KindSuperKeyword) && handsOn(node) {
-		if owner := ownerOfThis(node); owner != nil && places[owner] == nil {
-			places[owner] = node
-		}
+func (methods *exportedMethods) addHandingOn(places map[*shimast.Node]*shimast.Node, node *shimast.Node) {
+	if node.Kind == shimast.KindThisKeyword || node.Kind == shimast.KindSuperKeyword {
+		methods.addThis(places, node)
 	}
 
 	node.ForEachChild(func(child *shimast.Node) bool {
-		addHandingOn(places, child)
+		methods.addHandingOn(places, child)
 
 		return false
 	})
+}
+
+// addThis adds a use of this to what is known about its function.
+func (methods *exportedMethods) addThis(places map[*shimast.Node]*shimast.Node, node *shimast.Node) {
+	owner := ownerOfThis(node)
+	if owner == nil {
+		return
+	}
+
+	if added := givenToMember(outerParent(node).parent); added != nil {
+		methods.added[owner] = append(methods.added[owner], added)
+	}
+
+	if places[owner] == nil && handsOn(node) {
+		places[owner] = node
+	}
+}
+
+// givenToMember is the value that an assignment gives to a member, or nil.
+func givenToMember(member *shimast.Node) *shimast.Node {
+	if member.Kind != shimast.KindPropertyAccessExpression {
+		return nil
+	}
+
+	placed := outerParent(member)
+	if placed.parent.Kind != shimast.KindBinaryExpression {
+		return nil
+	}
+
+	assignment := placed.parent.AsBinaryExpression()
+	if assignment.Left != placed.child || !isAssignmentOperator(assignment.OperatorToken.Kind) {
+		return nil
+	}
+
+	return assignment.Right
 }
 
 // handsOn reports whether a use of this does more than name a member of it, or ask what
@@ -309,7 +369,9 @@ func handsOn(node *shimast.Node) bool {
 	placed := outerParent(node)
 
 	switch parent := placed.parent; parent.Kind {
-	case shimast.KindPropertyAccessExpression, shimast.KindTypeOfExpression, shimast.KindExpressionStatement:
+	case shimast.KindPropertyAccessExpression:
+		return inAssignmentPattern(parent)
+	case shimast.KindTypeOfExpression, shimast.KindExpressionStatement:
 		return false
 	case shimast.KindElementAccessExpression:
 		return parent.Expression() != placed.child || isWritten(parent)

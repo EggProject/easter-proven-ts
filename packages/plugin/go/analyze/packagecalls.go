@@ -51,13 +51,27 @@ func (evaluator *packageEvaluator) memberCall(node, callee *shimast.Node) packag
 	switch {
 	case !evaluator.isGlobal(object):
 		return evaluator.methodCall(node, object, method)
-	case object.Text() == mathObject && evaluator.analyzer.isGlobalLibrary(callee.Name()):
+	case object.Text() == mathObject && evaluator.isFunctionOfMath(callee.Name()):
 		return evaluator.mathCall(node, method, evaluator.arguments(node))
 	case object.Text() == numberObject:
 		return evaluator.numberCall(node, method, evaluator.arguments(node))
 	default:
 		return evaluator.skip(node)
 	}
+}
+
+// isFunctionOfMath reports whether a member of Math is one that Math itself declares. The
+// methods of every object, such as toString, give no number.
+func (evaluator *packageEvaluator) isFunctionOfMath(name *shimast.Node) bool {
+	if !evaluator.analyzer.isGlobalLibrary(name) {
+		return false
+	}
+
+	declarations := evaluator.analyzer.checker.GetSymbolAtLocation(name).Declarations()
+
+	return !slices.ContainsFunc(declarations, func(declaration *shimast.Node) bool {
+		return declaration.Kind != shimast.KindMethodSignature || !isNamed(declaration.Parent.Name(), mathObject)
+	})
 }
 
 // isGlobal reports whether an expression is the name of a value of JavaScript itself.

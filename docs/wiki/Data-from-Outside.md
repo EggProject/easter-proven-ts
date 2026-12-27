@@ -60,7 +60,9 @@ export function size(text: string): PositiveOrZeroNumber {
 }
 ```
 
-`lengthOf` returns `text.length` and is declared as `number`. Its JavaScript proves the condition, so `size` needs no guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/package-code-correct/expect.json)).
+`lengthOf` returns `text.length` and is declared as `number`. Its JavaScript is an ES module and proves the condition, so `size` needs no guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/package-code-correct/expect.json)).
+
+Of a CommonJS file the plugin checks the result against the declared type, but the caller learns no condition beyond that type, because other code can replace a function in `module.exports` while the program runs. There the result of a function that is declared as `number` always needs a guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagechanges_test.go)).
 
 A function whose JavaScript breaks its declared type is `CP100`, with the file and the line in the package and an input that shows it. Here the package declares the result of `parsePrice` as `PositiveOrZeroNumber` and returns `Number(text)` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/package-code-wrong/expect.json)):
 
@@ -76,7 +78,7 @@ flowchart TD
   B -->|yes| T["Its JavaScript is not read"]
   B -->|no| C["Find every file that the import can run, one for each condition in exports"]
   C --> D{"What does the JavaScript of these files show?"}
-  D -->|"every result has the declared type"| E["Passes, and the call has the proven conditions"]
+  D -->|"every result has the declared type"| E["Passes, and with an ES module the call has the proven conditions too"]
   D -->|"a result breaks the type"| F["CP100 in the file of the package"]
   D -->|"neither"| G["The declared type is believed, without a message"]
 ```

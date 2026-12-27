@@ -334,7 +334,7 @@ func TestPackagesAreLoadedWithoutTheSnapshot(test *testing.T) {
 
 	document := filepath.Join(test.TempDir(), "snapshot.json")
 	writeFile(test, document, empty)
-	test.Setenv("TTSC_COMPILATION_SNAPSHOT", document)
+	test.Setenv(settings.CompilationSnapshot, document)
 
 	for _, build := range []string{"first", "second"} {
 		messages, _ := runFolder(test, directory, nil)

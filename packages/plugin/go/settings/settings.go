@@ -96,6 +96,10 @@ const (
 // JavaScript of installed packages. The file is only in memory.
 const PackageCodeConfiguration = ProjectName + "-packages.tsconfig.json"
 
+// CompilationSnapshot is the environment variable with the document in which ttsc keeps
+// what one build read of the files, for its later steps.
+const CompilationSnapshot = "TTSC_COMPILATION_SNAPSHOT"
+
 // The options of z3.
 const (
 	// StringEncodingOption makes a character of z3 exactly 16 bits wide, a UTF-16
