@@ -214,7 +214,7 @@ export function joined(flag: boolean, price: number, amount: number): PositiveOr
 func TestQueriesAreTheSameOnEveryRun(test *testing.T) {
 	test.Parallel()
 
-	source := loopSource + foldSource + conditionsInARow(namedParts) + manyVariables
+	source := loopSource + foldSource + conditionsInARow(settings.ConditionsWithNamedParts) + manyVariables
 	baseline := queriesOf(test, source)
 
 	for run := range settings.DeterminismRuns {

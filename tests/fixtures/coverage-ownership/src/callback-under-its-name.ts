@@ -11,11 +11,10 @@ const saved: Item[] = [];
 
 export function valuesOf(roots: Tree[]): number[] {
   const found: number[] = [];
-  const visit = (node: Tree): void => {
+  roots.forEach(function visit(node: Tree): void {
     found.push(node.value);
     node.children.forEach(visit);
-  };
-  roots.forEach(visit);
+  });
   return found;
 }
 

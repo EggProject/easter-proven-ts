@@ -287,8 +287,9 @@ func TestFunctionsThatGiveThemselvesAway(test *testing.T) {
 }
 
 // TestCallbacksThatRunAtOnce verifies that a function is over with the call that gets it
-// only as a callback which the standard library runs, also under its name, and not as
-// another argument, or as a callback of a method that the project puts in its place.
+// only as a callback which the standard library runs, also under its own name, not as
+// another argument, as a callback of a method that the project puts in its place, or under
+// the name of a declaration or of a constant.
 func TestCallbacksThatRunAtOnce(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "callbacks-that-run-at-once.txt")

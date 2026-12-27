@@ -1320,8 +1320,15 @@ func (walker *ownershipWalker) goesOnLater(function *shimast.Node) bool {
 // givesItselfAway reports whether a function expression uses its own name, which
 // only its own code can see, other than by letting it run right there.
 func (walker *ownershipWalker) givesItselfAway(function *shimast.Node) bool {
-	return function.Kind == shimast.KindFunctionExpression && function.Name() != nil &&
-		walker.localFunctionEscapes(walker.symbolOf(function.Name()))
+	if function.Kind != shimast.KindFunctionExpression || function.Name() == nil {
+		return false
+	}
+
+	places := walker.analyzer.usesIn(walker.file).places[walker.symbolOf(function.Name())]
+
+	return slices.ContainsFunc(places, func(name *shimast.Node) bool {
+		return !isCallee(name) && !walker.runsAsCallback(name)
+	})
 }
 
 // isIteratedHere reports whether everything that uses a nested generator
@@ -1430,20 +1437,14 @@ func (walker *ownershipWalker) escapes(node *shimast.Node) bool {
 }
 
 // localFunctionEscapes reports whether a local function binding is used
-// other than by calling it, or by giving it to a function of the standard
-// library that runs it before it returns.
+// other than by calling it. A callback of an array counts as such a use: the
+// type of the array does not show whether it has a forEach of its own.
 func (walker *ownershipWalker) localFunctionEscapes(symbol *shimast.Symbol) bool {
-	if symbol == nil {
-		return true
-	}
-
-	uses := walker.analyzer.usesIn(walker.file)
-
-	return uses.escaping[symbol] || slices.ContainsFunc(uses.callbacks[symbol], walker.analyzer.keepsCallback)
+	return symbol == nil || walker.analyzer.usesIn(walker.file).escaping[symbol]
 }
 
-// runsAsCallback reports whether a function is written as a callback that runs
-// before the call it is given to returns.
+// runsAsCallback reports whether a function, or its own name, is written as a
+// callback that runs before the call it is given to returns.
 func (walker *ownershipWalker) runsAsCallback(function *shimast.Node) bool {
 	return walker.analyzer.isCallback(function) && !walker.analyzer.keepsCallback(function)
 }

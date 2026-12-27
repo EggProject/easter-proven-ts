@@ -87,9 +87,7 @@ func numbered(index int) smt.Term { return smt.Variable("variable"+strconv.Itoa(
 func TestConnectedConstants(test *testing.T) {
 	test.Parallel()
 
-	const length = 40
-
-	reversed := chainOfConstants(length)
+	reversed := chainOfConstants(settings.LengthOfAChain)
 	ordered := slices.Clone(reversed)
 	slices.Reverse(ordered)
 
@@ -97,9 +95,9 @@ func TestConnectedConstants(test *testing.T) {
 
 	for name, hypotheses := range map[string][]smt.Term{"reversed": reversed, "ordered": ordered} {
 		connected := connectedConstants([]smt.Term{numbered(settings.Zero)}, append(hypotheses, apart))
-		if len(connected) != length+singleArgument || connected["apart0"] {
+		if len(connected) != settings.LengthOfAChain+singleArgument || connected["apart0"] {
 			test.Errorf("%s: %d constants are connected, want %d: %v", name,
-				len(connected), length+singleArgument, connected,
+				len(connected), settings.LengthOfAChain+singleArgument, connected,
 			)
 		}
 	}

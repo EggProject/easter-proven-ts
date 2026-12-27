@@ -17,26 +17,13 @@ import (
 // which does not depend on the load of the machine.
 
 // growingProgram is a kind of program of which one is analysed with a number of
-// steps, and one with furtherSteps more.
+// steps, and one with a few more.
 type growingProgram struct {
 	name, start, step, end string
 	steps                  int
 }
 
-const (
-	firstStep = 1
-	// furtherSteps make a walk that doubles at every step four times as long.
-	furtherSteps = 2
-	// The number of steps after which a doubling walk needs more memory than the
-	// rest of the analysis.
-	fewSteps  = 14
-	manySteps = 18
-	// endlessSteps is for a walk that takes time and no memory: when each step
-	// doubles it, the test does not end before the time limit of the tests.
-	endlessSteps = 40
-	// distance makes the second bound of a step larger than the first one.
-	distance = 100
-)
+const firstStep = 1
 
 // text is the program with a number of steps. In the texts, # stands for the
 // number of a step, #- for that of the step before, and #+ for a larger
@@ -45,7 +32,7 @@ func (program *growingProgram) text(steps int) string {
 	numbered := func(text string, step int) string {
 		return strings.NewReplacer(
 			"#-", strconv.Itoa(step-firstStep),
-			"#+", strconv.Itoa(step+distance), "#", strconv.Itoa(step),
+			"#+", strconv.Itoa(step+settings.DistanceOfBounds), "#", strconv.Itoa(step),
 		).Replace(text)
 	}
 
@@ -72,7 +59,7 @@ export function show(title: Title): string { return ` + "`${title}`" + `; }
 func growingPrograms() []growingProgram {
 	return []growingProgram{
 		{
-			name: "an object that a call gives back from two arguments", steps: fewSteps,
+			name: "an object that a call gives back from two arguments", steps: settings.FewDoublingSteps,
 			start: "interface Box { readonly value: number }\n" +
 				"function pick(a: Box, b: Box): Box { return a.value > b.value ? a : b; }\n" +
 				"export function run(left0: Box, right0: Box): Box {\n",
@@ -80,32 +67,32 @@ func growingPrograms() []growingProgram {
 			end:  "  return right#;\n}\n",
 		},
 		{
-			name: "an object chosen by conditions", steps: manySteps,
+			name: "an object chosen by conditions", steps: settings.ManyDoublingSteps,
 			start: "interface Item { price: PositiveOrZeroNumber }\n" +
 				"export function run(first: Item, other: Item, d: number): Item {\n  let best: Item = first;\n",
 			step: "  if (d > #) { if (d < #+) { best = other; } }\n",
 			end:  "  return best;\n}\n",
 		},
 		{
-			name: "a function type with the one before in it", steps: manySteps,
+			name: "a function type with the one before in it", steps: settings.ManyDoublingSteps,
 			start: "type Step0 = (name: string) => void;\n",
 			step:  "type Step# = (next: Step#-) => Step#-;\n",
 			end:   "export function same(step: Step#): Step# { return step; }\n" + hiddenFunction,
 		},
 		{
-			name: "a field made from that of the class before", steps: manySteps,
+			name: "a field made from that of the class before", steps: settings.ManyDoublingSteps,
 			start: "interface Point { x: number }\nclass Shape0 { point = { x: 1 } as Point; }\n",
 			step:  "class Shape# { point = Math.random() > 0.5 ? new Shape#-().point : new Shape#-().point; }\n",
 			end:   "export function move(shape: Shape#): void { const point = shape.point; point.x = 5; }\n",
 		},
 		{
-			name: "a value on both sides of a condition", steps: fewSteps,
+			name: "a value on both sides of a condition", steps: settings.FewDoublingSteps,
 			start: "interface Holder { next: unknown }\nexport function run(flag: boolean, held0: Holder): unknown {\n",
 			step:  "  const held# = { next: flag ? held#-.next : held#-.next };\n",
 			end:   "  return held#;\n}\n",
 		},
 		{
-			name: "an array literal that spreads the ones before", steps: fewSteps,
+			name: "an array literal that spreads the ones before", steps: settings.FewDoublingSteps,
 			start: "export function run(left0: readonly number[], right0: readonly number[]): " +
 				"number {\n  let last: number = 0;\n",
 			step: "  const left# = [...left#-, ...right#-];\n  const right# = [...left#, ...left#-];\n",
@@ -126,31 +113,33 @@ func sharingPrograms() []growingProgram {
 
 	return []growingProgram{
 		{
-			name: "two variables that conditions exchange, before a loop", steps: manySteps,
+			name: "two variables that conditions exchange, before a loop", steps: settings.ManyDoublingSteps,
 			start: begin + "export function run(d: number): number {\n" +
 				"  let left: Item = { price: 1 };\n  let right: Item = { price: 2 };\n",
 			step: "  if (d > #) { left = right; }\n  if (d < #+) { right = left; }\n",
 			end:  loop + "  return left.price + right.price;\n}\n",
 		},
 		{
-			name: "two variables that conditions exchange, written through one of them", steps: endlessSteps,
+			name:  "two variables that conditions exchange, written through one of them",
+			steps: settings.EndlessDoublingSteps,
 			start: begin + "export function run(d: number): number {\n" +
 				"  let left: Item = { price: 1 };\n  let right: Item = { price: 2 };\n",
 			step: "  if (d > #) { left = right; }\n  if (d < #+) { right = left; }\n",
 			end:  "  left.price = 3;\n  return right.price;\n}\n",
 		},
 		{
-			name: "a literal that names one object twice, before a loop", steps: manySteps,
+			name: "a literal that names one object twice, before a loop", steps: settings.ManyDoublingSteps,
 			start: begin + "export function run(): boolean {\n  const held0 = { price: 1 };\n", step: twice,
 			end: loop + "  return held#.left === held#.right;\n}\n",
 		},
 		{
-			name: "a literal that names one object twice, taken by a pattern", steps: manySteps,
+			name: "a literal that names one object twice, taken by a pattern", steps: settings.ManyDoublingSteps,
 			start: "export function run(box: { kept: unknown }): void {\n  const held0 = { price: 1 };\n", step: twice,
 			end: "  [box.kept] = [held#];\n}\n",
 		},
 		{
-			name: "a literal that names one object twice, stored under a weaker type", steps: manySteps,
+			name:  "a literal that names one object twice, stored under a weaker type",
+			steps: settings.ManyDoublingSteps,
 			start: "export function run(): void {\n  const held0 = { price: 1 };\n",
 			step:  twice,
 			end:   "  const last: Record<string, unknown> = held#;\n}\n",
@@ -172,7 +161,7 @@ func TestTheWaysToOneThingAreWalkedOnce(test *testing.T) {
 		program := &programs[index]
 
 		test.Run(program.name, func(test *testing.T) {
-			expectGrowth(test, program.text(program.steps), program.text(program.steps+furtherSteps))
+			expectGrowth(test, program.text(program.steps), program.text(program.steps+settings.FurtherDoublingSteps))
 		})
 	}
 }
@@ -184,12 +173,13 @@ func TestTheWaysToOneThingAreWalkedOnce(test *testing.T) {
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAValueUnderTwoKeysIsAskedOnce(test *testing.T) {
 	types := growingProgram{
-		name: "", steps: manySteps, start: "type Keyed0 = Record<string, PositiveOrZeroNumber>;\n",
+		name: "", steps: settings.ManyDoublingSteps, start: "type Keyed0 = Record<string, PositiveOrZeroNumber>;\n",
 		step: "type Keyed# = Record<string, Keyed#->;\n", end: "",
 	}
 	values := growingProgram{
-		name: "", steps: manySteps, start: "export function run(): void {\n  const held0: Keyed0 = { price: 1 };\n",
-		step: "  const held#: Keyed# = { left: held#-, right: held#- };\n", end: endOfFunction,
+		name: "", steps: settings.ManyDoublingSteps,
+		start: "export function run(): void {\n  const held0: Keyed0 = { price: 1 };\n",
+		step:  "  const held#: Keyed# = { left: held#-, right: held#- };\n", end: endOfFunction,
 	}
 	allocatedBy := func(steps int) uint64 {
 		return allocated(test, types.text(steps)+values.text(steps),
@@ -197,14 +187,9 @@ func TestAValueUnderTwoKeysIsAskedOnce(test *testing.T) {
 	}
 
 	allocatedBy(firstStep)
-	expectSmallGrowth(test, allocatedBy(manySteps), allocatedBy(manySteps+furtherSteps))
+	expectSmallGrowth(test, allocatedBy(settings.ManyDoublingSteps),
+		allocatedBy(settings.ManyDoublingSteps+settings.FurtherDoublingSteps))
 }
-
-// The number of levels of nestedQuantifiers.
-const (
-	fewLevels = 3
-	oneMore   = 4
-)
 
 // nestedQuantifiers asks for an element of a list inside of a list.
 func nestedQuantifiers(levels int) string {
@@ -229,7 +214,8 @@ func nestedQuantifiers(levels int) string {
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAQuantifierRunsItsCallbackOnceForItsWitness(test *testing.T) {
 	allocated(test, nestedQuantifiers(firstStep))
-	expectGrowth(test, nestedQuantifiers(fewLevels), nestedQuantifiers(oneMore))
+	expectGrowth(test, nestedQuantifiers(settings.LevelsOfQuantifiers),
+		nestedQuantifiers(settings.MoreLevelsOfQuantifiers))
 }
 
 // expectGrowth fails the test when the analysis of a larger program allocates

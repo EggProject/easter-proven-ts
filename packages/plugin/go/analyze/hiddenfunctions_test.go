@@ -39,13 +39,10 @@ export function same(code: Code): Code { return code; }
 func TestLargeTypesHideNoFunction(test *testing.T) {
 	test.Parallel()
 
-	// There are more than 4,000 ways into the last of this many function types.
-	const functionTypes = 12
-
 	const singleReplacement = 1
 
 	members := growingProgram{
-		name: "", steps: functionTypes,
+		name: "", steps: settings.FunctionTypesInsideOfOneAnother,
 		start: "type Step0 = (name: string) => void;\n",
 		step:  "type Step# = (next: Step#-) => Step#-;\n",
 		end: "interface Wide { (step: Step#): void; readonly step: Step#; readonly label: string }\n" +
@@ -66,7 +63,7 @@ export function box(value: First): First { return value; }
 	for name, types := range map[string]string{
 		"five types of one interface": namedLevels,
 		"a union of many texts":       manyLiterals,
-		"a type with two members":     members.text(functionTypes),
+		"a type with two members":     members.text(settings.FunctionTypesInsideOfOneAnother),
 		"texts with an open part":     strings.Replace(manyLiterals, `| "b"`, `| string | "b"`, singleReplacement),
 		"a union of many texts beside others": manyLiterals + `
 type Beside<Other> = Code | Other;
@@ -78,7 +75,7 @@ export function beside(value: Many<3, 4>): Many<3, 4> { const kept: Many<3, 4> =
 type Chain = () => Chain;
 export function chain(value: Chain): Chain { return value; }
 `,
-		"a function with two large parameters": parameters.text(functionTypes),
+		"a function with two large parameters": parameters.text(settings.FunctionTypesInsideOfOneAnother),
 	} {
 		messages := analyzeSource(test, convertedPlain+types)
 		if len(messages) != settings.EmptyLength {

@@ -18,9 +18,7 @@ const allocatesTooMuch = "the analysis allocates %d bytes"
 func TestALargeTypeCrossesTheBorderByItsParts(test *testing.T) {
 	test.Parallel()
 
-	const parts = 150
-
-	messages := analyzeSource(test, typeOfParts("Part%d", parts)+`
+	messages := analyzeSource(test, typeOfParts("Part%d", settings.PartsOfALargeType)+`
 declare function send(wide: Wide): void;
 class Counter { count: number = 0; next(): number { return 1; } }
 type Wide = ReturnType<typeof computed>;
@@ -83,11 +81,10 @@ export function use%[1]d(pipe: Pipe<Part%[1]d>): number {
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAnEndlessTypeIsLeftEarlyAtEveryCall(test *testing.T) {
-	const calls = 100
-
 	for _, nested := range []string{"Pipe<Value>", "{ readonly inner: Value }", "() => Value"} {
 		test.Run(nested, func(test *testing.T) {
-			if used := allocated(test, callsOfPipe(nested, calls)); used > settings.MostMemoryOfEndlessTypeCalls {
+			used := allocated(test, callsOfPipe(nested, settings.CallsWithAnEndlessType))
+			if used > settings.MostMemoryOfEndlessTypeCalls {
 				test.Errorf(allocatesTooMuch, used)
 			}
 		})
@@ -132,10 +129,8 @@ func chained(types int) string {
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestSmallTypesNeedLittleMemory(test *testing.T) {
-	const interfaces = 22
-
 	sets := growingProgram{
-		name: "", steps: interfaces, start: "interface Step0 { (value: number): number }\n",
+		name: "", steps: settings.InterfacesOfSmallTypes, start: "interface Step0 { (value: number): number }\n",
 		step: "interface Step# { (value: Step#-): Step#- }\n",
 		end:  "interface Last { (value: Last | Step#): Last }\n" + fmt.Sprintf(giveAway, "Last") + hiddenFunction,
 	}
@@ -150,7 +145,7 @@ interface Grow<Value extends { text: string }> {
   readonly value: Value; readonly next: Grow<{ text: ` + "`${Value[\"text\"]}${Value[\"text\"]}`" + ` }>;
 }
 ` + fmt.Sprintf(giveAway, `Grow<{ text: "ab" }>`),
-		"sets of types": sets.text(interfaces),
+		"sets of types": sets.text(settings.InterfacesOfSmallTypes),
 	} {
 		test.Run(name, func(test *testing.T) {
 			if used := allocated(test, source); used > settings.MostMemoryOfSmallTypes {
@@ -166,14 +161,12 @@ interface Grow<Value extends { text: string }> {
 func TestATypeInsideOfItselfIsRead(test *testing.T) {
 	test.Parallel()
 
-	const aliases = 60
-
 	for name, source := range map[string]string{
 		"an assertion": `
 type Json = string | number | Json[];
 export function read(items: string[]): Json { return items as Json; }
 `,
-		"many aliases": chained(aliases) + strings.ReplaceAll(`
+		"many aliases": chained(settings.AliasesInsideOfOneAnother) + strings.ReplaceAll(`
 declare function send(tree: Text#): void;
 class Counter { count: number = 0; next(): number { return 1; } }
 export function run(tree: Text#, item: { price: number }, counter: Counter): PositiveOrZeroNumber {
@@ -182,7 +175,7 @@ export function run(tree: Text#, item: { price: number }, counter: Counter): Pos
   counter.next();
   return item.price - 5;
 }
-`, "#", strconv.Itoa(aliases)),
+`, "#", strconv.Itoa(settings.AliasesInsideOfOneAnother)),
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()

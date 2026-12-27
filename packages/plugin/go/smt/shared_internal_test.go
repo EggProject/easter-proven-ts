@@ -167,28 +167,20 @@ func (current *formulas) next() pair {
 	return made
 }
 
-// The size of the test of random terms.
-const (
-	randomRounds      = 100
-	operationsOfRound = 60
-)
-
 // TestNamesKeepTheOrderOfTheParts builds random terms and compares the text of a
 // query with the text without names. It has to be the same term, whose parts z3
 // meets in the same order: the steps z3 needs depend on it.
 func TestNamesKeepTheOrderOfTheParts(test *testing.T) {
 	test.Parallel()
 
-	const withNames = 500
-
 	named := settings.Zero
 
-	for round := range uint64(randomRounds) {
+	for round := range uint64(settings.RoundsOfRandomTerms) {
 		//nolint:gosec // the terms have to be the same on every run
 		named += namedInRound(test, newFormulas(rand.New(rand.NewPCG(round, round))))
 	}
 
-	if named < withNames {
+	if named < settings.LeastTermsWithNames {
 		test.Fatalf("only %d terms had a name in them", named)
 	}
 }
@@ -200,7 +192,7 @@ func namedInRound(test *testing.T, formulas *formulas) int {
 
 	named := settings.Zero
 
-	for range operationsOfRound {
+	for range settings.OperationsOfARound {
 		made := formulas.next()
 		if len(made.plain) > settings.LongestTestText {
 			break

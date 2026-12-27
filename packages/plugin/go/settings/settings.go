@@ -239,6 +239,58 @@ const (
 	MostMemoryOfAGrowingType  = 1_000_000_000
 	MostMemoryOfOneComparison = 600_000_000
 	MostMemoryOfSmallTypes    = 400_000_000
+	// FewDoublingSteps and ManyDoublingSteps are the numbers of steps after which
+	// a walk that doubles at every step needs more memory than the rest of the
+	// analysis. FurtherDoublingSteps make such a walk four times as long.
+	FewDoublingSteps     = 14
+	ManyDoublingSteps    = 18
+	FurtherDoublingSteps = 2
+	// EndlessDoublingSteps is for a walk that takes time and no memory: when each
+	// step doubles it, the test does not end before the time limit of the tests.
+	EndlessDoublingSteps = 40
+	// DistanceOfBounds makes the second bound of a step larger than the first one.
+	DistanceOfBounds = 100
+	// GrowthStepsOfCostlyPrograms and the three after it are the numbers of steps
+	// after which work that grows with the square needs more memory than the rest
+	// of the analysis. The cheaper one step is, the more of them it takes.
+	GrowthStepsOfCostlyPrograms   = 100
+	GrowthStepsOfUsualPrograms    = 400
+	GrowthStepsOfCheapPrograms    = 1000
+	GrowthStepsOfCheapestPrograms = 3000
+	// LevelsOfQuantifiers is how many quantifiers stand inside one another in the
+	// smaller program of a test, and MoreLevelsOfQuantifiers in the larger one.
+	LevelsOfQuantifiers     = 3
+	MoreLevelsOfQuantifiers = 4
+	// ConditionsInARow and ConditionsInALoop are the sizes of the smaller programs
+	// whose formulas are measured. ConditionsWithAnUnknownValue and
+	// ConditionsWithNamedParts make a term so long that parts of it get a name.
+	ConditionsInARow             = 20
+	ConditionsInALoop            = 6
+	ConditionsWithAnUnknownValue = 14
+	ConditionsWithNamedParts     = 12
+	// PartsOfALargeType is more than the 100 types after which the search for the
+	// parts of a type once ended.
+	PartsOfALargeType = 150
+	// CallsWithAnEndlessType, InterfacesOfSmallTypes and AliasesInsideOfOneAnother
+	// are the sizes of the programs whose types are searched.
+	CallsWithAnEndlessType    = 100
+	InterfacesOfSmallTypes    = 22
+	AliasesInsideOfOneAnother = 60
+	// FunctionTypesInsideOfOneAnother give more than 4,000 ways into the last one.
+	FunctionTypesInsideOfOneAnother = 12
+	// ReadsOfOneObject is how often a function of a test reads one object, and
+	// LengthOfAChain how many constants a chain of hypotheses connects.
+	ReadsOfOneObject = 50
+	LengthOfAChain   = 40
+	// KeysOfASharedMap are more than 256: from there on three levels of a map with
+	// sixteen branches are used. ChangesOfASharedMap is how often a test changes it.
+	KeysOfASharedMap    = 600
+	ChangesOfASharedMap = 4_000
+	// RoundsOfRandomTerms with OperationsOfARound each make terms of which at least
+	// LeastTermsWithNames are so long that a part gets a name.
+	RoundsOfRandomTerms = 100
+	OperationsOfARound  = 60
+	LeastTermsWithNames = 500
 )
 
 // Shared constants: no settings, but constants that more than one package of the

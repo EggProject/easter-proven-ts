@@ -8,6 +8,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -18,9 +19,6 @@ const (
 	generatorFactor  = 48_271
 	generatorModulus = 1<<31 - 1
 
-	// Three levels of a map with sixteen branches are used from the key 256 on.
-	manyKeys      = 600
-	changesOfAMap = 4_000
 	// One change in kindsOfChange removes a key, and one makes a copy.
 	kindsOfChange = 8
 	removes       = 0
@@ -46,8 +44,8 @@ func comparedMaps() []comparedMap {
 	chosen := generator{last: singleArgument}
 	copiesOfIt := []comparedMap{{shared: newSharedMap[int, int](), plain: map[int]int{}}}
 
-	for range changesOfAMap {
-		current, key := copiesOfIt[chosen.below(len(copiesOfIt))], chosen.below(manyKeys)
+	for range settings.ChangesOfASharedMap {
+		current, key := copiesOfIt[chosen.below(len(copiesOfIt))], chosen.below(settings.KeysOfASharedMap)
 
 		switch chosen.below(kindsOfChange) {
 		case removes:
@@ -58,7 +56,7 @@ func comparedMaps() []comparedMap {
 				copiesOfIt, comparedMap{shared: current.shared.copied(), plain: maps.Clone(current.plain)},
 			)
 		default:
-			value := chosen.below(manyKeys)
+			value := chosen.below(settings.KeysOfASharedMap)
 			current.shared.set(key, value)
 			current.plain[key] = value
 		}
@@ -84,7 +82,7 @@ func TestASharedMapIsAMap(test *testing.T) {
 func asked(shared *sharedMap[int, int]) map[int]int {
 	answers := map[int]int{}
 
-	for key := range manyKeys {
+	for key := range settings.KeysOfASharedMap {
 		if found, has := shared.get(key); has {
 			answers[key] = found
 		}
@@ -168,8 +166,8 @@ func TestKeysAreVisitedInTheOrderInWhichTheyWereSet(test *testing.T) {
 
 	var want []int
 
-	for range manyKeys {
-		key := chosen.below(manyKeys)
+	for range settings.KeysOfASharedMap {
+		key := chosen.below(settings.KeysOfASharedMap)
 		if !current.has(key) {
 			want = append(want, key)
 		}

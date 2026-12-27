@@ -40,7 +40,7 @@ func TestALocalFunctionEscapesWhenItIsNotOnlyCalled(test *testing.T) {
 
 	want := map[string]bool{
 		"called": false, "passed": true, "returned": true, "shorthand": true, "assigned": true, "calledAgain": false,
-		"typed": false, "calledInParentheses": false, "given": false, "firstValue": true,
+		"typed": false, "calledInParentheses": false, "given": true, "firstValue": true,
 	}
 	seen := settings.EmptyLength
 
@@ -88,14 +88,12 @@ func innerName(function *shimast.Node) *shimast.Node {
 func TestTheNamesOfAFileAreReadOnce(test *testing.T) {
 	test.Parallel()
 
-	const reads = 50
-
 	analyzer := loaded(test, `
 interface Box { value: number }
 export function run(later: (task: () => void) => void, show: (value: number) => void): void {
   const box: Box = { value: 1 };
   later((): void => {
-`+strings.Repeat("    show(box.value);\n", reads)+`  });
+`+strings.Repeat("    show(box.value);\n", settings.ReadsOfOneObject)+`  });
 }
 `)
 	analyzer.Run()

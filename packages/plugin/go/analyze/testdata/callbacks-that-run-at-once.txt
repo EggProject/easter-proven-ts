@@ -2,20 +2,18 @@
 interface Tree { value: number; children: Tree[] }
 export function values(roots: Tree[]): number[] { const found: number[] = []; roots.forEach(function visit(node: Tree): void { found.push(node.value); node.children.forEach(visit); }); return found; }
 
-=== a recursive callback that is a declaration
-interface Tree { value: number; children: Tree[] }
-export function values(roots: Tree[]): number[] { const found: number[] = []; function visit(node: Tree): void { found.push(node.value); node.children.forEach(visit); } roots.forEach(visit); return found; }
-
-=== a recursive callback that is a constant
-interface Tree { value: number; children: Tree[] }
-export function values(roots: Tree[]): number[] { const found: number[] = []; const visit = (node: Tree): void => { found.push(node.value); node.children.forEach(visit); }; roots.forEach(visit); return found; }
-
-=== a callback of a Map with a name
+=== a callback with a name of a list that nobody knows
+want: item is used after it was captured
 const saved: Good[] = [];
-export function run(all: Map<string, number>): void { const item: Good = { price: 1 }; const own = (value: number): void => { void (item.price + value); }; all.forEach(own); saved.push(item); }
+export function run(list: number[]): void { const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; list.forEach(own); saved.push(item); }
+
+=== a callback under its own name in a project that sets a member under an unknown name
+interface Tree { value: number; children: Tree[] }
+export function fill(target: object, name: string, value: unknown): void { Reflect.set(target, name, value); }
+export function values(roots: Tree[]): number[] { const found: number[] = []; roots.forEach(function visit(node: Tree): void { found.push(node.value); node.children.forEach(visit); }); return found; }
 
 === a named callback that stores what it captured
-want: item is stored in saved: item is declared outside this function
+want: item is stored in saved
 const saved: Good[] = [];
 export function run(): void { const item: Good = { price: 1 }; const own = (_one: number): void => { saved.push(item); }; [1].forEach(own); item.price = 2; }
 
@@ -68,12 +66,6 @@ export function run(): void { start(new Late()); }
 const saved: Good[] = [];
 class Late extends Array<number> { override forEach(callback: (value: number, index: number, all: number[]) => void, _self?: unknown): void { super.forEach(callback); } }
 function start(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
-export function run(): void { start(new Late()); }
-
-=== a named callback of a class that extends Array and runs it at once
-const saved: Good[] = [];
-class Late extends Array<number> { override forEach(callback: (value: number, index: number, all: number[]) => void, _self?: unknown): void { super.forEach(callback); } }
-function start(list: number[]): void { const item: Good = { price: 1 }; const own = (_one: number): void => { void item.price; }; list.forEach(own); saved.push(item); }
 export function run(): void { start(new Late()); }
 
 === a callback of a class that extends Map and runs it later

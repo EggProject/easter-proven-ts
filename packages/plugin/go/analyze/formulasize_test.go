@@ -14,9 +14,6 @@ import (
 // gets a name.
 
 const (
-	fewConditions  = 20
-	namedParts     = 12
-	fewLoopSteps   = 6
 	twice          = 2
 	endOfOneScript = "(check-sat)"
 )
@@ -64,8 +61,8 @@ func TestAFormulaGrowsWithTheProgram(test *testing.T) {
 		text func(conditions int) string
 		few  int
 	}{
-		"in a row":  {text: conditionsInARow, few: fewConditions},
-		"in a loop": {text: conditionsInALoop, few: fewLoopSteps},
+		"in a row":  {text: conditionsInARow, few: settings.ConditionsInARow},
+		"in a loop": {text: conditionsInALoop, few: settings.ConditionsInALoop},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
@@ -86,20 +83,18 @@ func TestAFormulaGrowsWithTheProgram(test *testing.T) {
 func TestALongTermKeepsWhatItDependsOn(test *testing.T) {
 	test.Parallel()
 
-	const conditions = 14
-
 	for seed, code := range map[string]string{
 		"JSON.parse(text)": "[CP200] Contract not proven for return value of",
 		"0":                "[CP100] Contract violated: return value of",
 	} {
 		program := growingProgram{
-			name: "", steps: conditions,
+			name: "", steps: settings.ConditionsWithAnUnknownValue,
 			start: "export function wrong(text: string, first: number): PositiveOrZeroNumber {\n" +
 				"  let total: number = " + seed + ";\n",
 			step: "  if (first > #) { total = total - 1; }\n",
 			end:  "  return total;\n}\n",
 		}
 
-		expectMessages(test, analyzeSource(test, program.text(conditions)), code)
+		expectMessages(test, analyzeSource(test, program.text(settings.ConditionsWithAnUnknownValue)), code)
 	}
 }
