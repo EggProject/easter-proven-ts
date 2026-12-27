@@ -15,6 +15,7 @@ const (
 	storedAtLineNine   = "which stores it at src/main.ts:9"
 	storedInvisibly    = "which can store it, because its body is not visible"
 	priceNotKeptByCall = "[CP200] Contract not proven for parameter item.price of use when it returns"
+	currentCanChange   = "[CP403] current is passed to rely, which runs code that can change current"
 	useCanBreak        = "[CP100] Contract violated: return value of use"
 )
 
@@ -704,7 +705,7 @@ export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rel
 `, want: []string{
 			"[CP402] held cannot be moved into the function at src/main.ts:11, which can run after rely returns",
 			"[CP402] held cannot be moved into the function at src/main.ts:11, which can run after rely returns",
-			"[CP403] current is passed to rely, which runs code that can change current",
+			currentCanChange,
 			"[CP200] Contract not proven for argument priced of rely in use",
 		}},
 		{name: "a field makes an object that lowers what the variable got last", source: `
@@ -720,6 +721,43 @@ export function use(item: Item): PositiveOrZeroNumber { helper(item); return ite
 			"[CP401] item is used after it was moved into parameter item of helper",
 			"[CP100] Contract violated: return value of use",
 			"[CP100] Contract violated: parameter item.price of use when it returns",
+		}},
+	})
+}
+
+// TestFieldOfADecoratedClass verifies that what the fields of a class do counts also
+// when a decorator, whose code nobody sees, stands on the class or on a member.
+func TestFieldOfADecoratedClass(test *testing.T) {
+	test.Parallel()
+
+	const logged = `
+function logged(target: unknown, context: ClassMethodDecoratorContext): void {
+  if (context.name === "x") { throw new Error(String(target)); }
+}
+`
+
+	expectCases(test, []effectCase{
+		{name: "correct", want: nil, source: logged + `
+class Low { public readonly first: number = 1; @logged public name(): string { return "low"; } }
+export function use(item: Item): PositiveOrZeroNumber {
+  const rely = (priced: Priced): PositiveOrZeroNumber => { new Low(); return priced.price; };
+  return rely(item);
+}
+`},
+		{name: "the field lowers a local variable", source: logged + `
+export function use(): PositiveOrZeroNumber {
+  const current: { price: number } = { price: 1 };
+  class Low {
+    public readonly lowered: number = (current.price = -1);
+    @logged public name(): string { return "low"; }
+  }
+  const rely = (priced: Priced): PositiveOrZeroNumber => { new Low(); return priced.price; };
+  return rely(current);
+}
+`, want: []string{
+			"[CP403] current is used after it was captured by the function at src/main.ts:14",
+			currentCanChange,
+			"[CP100] Contract violated: argument priced.price of rely in use",
 		}},
 	})
 }
@@ -753,7 +791,7 @@ func TestClassesThatMakeEachOtherAreReadOnce(test *testing.T) {
 		"export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rely(current); }\n")
 
 	expectMessages(test, analyzeSource(test, ownershipTypes+source.String()),
-		"[CP403] current is passed to rely, which runs code that can change current",
+		currentCanChange,
 		"[CP200] Contract not proven for argument priced of rely in use",
 	)
 }
