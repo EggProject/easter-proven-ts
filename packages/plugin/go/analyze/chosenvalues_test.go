@@ -295,6 +295,14 @@ func TestCallbacksThatRunAtOnce(test *testing.T) {
 	expectPrograms(test, "callbacks-that-run-at-once.txt")
 }
 
+// TestObjectsKnownInTwoWays verifies that a write through a weaker name reaches an object
+// that the prover knows without a type in one place and with one in another: a literal,
+// and the variable that an assignment gives it to.
+func TestObjectsKnownInTwoWays(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-known-in-two-ways.txt")
+}
+
 // TestFunctionsUnderNoKnownName verifies that a function counts for every name when the
 // name it is written under is not known.
 func TestFunctionsUnderNoKnownName(test *testing.T) {

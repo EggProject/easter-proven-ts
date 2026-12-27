@@ -343,8 +343,23 @@ type exposedSource struct {
 	source   *shimast.Node
 }
 
-// exposeBehind is exposeSourceTo for the value of one name.
+// exposeBehind is exposeSourceTo for the value of one name. Where a condition
+// chose the value, each object that it can be has a type of its own.
 func (prover *prover) exposeBehind(declared *shape, source *shimast.Node, name *followedName) {
+	if name.value.object == nil || name.value.object.merged == nil {
+		prover.exposeChosenBehind(declared, source, name)
+
+		return
+	}
+
+	for _, choice := range name.value.object.choices() {
+		chosen := followedName{symbol: name.symbol, field: name.field, value: objectOf(choice)}
+		prover.exposeChosenBehind(declared, source, &chosen)
+	}
+}
+
+// exposeChosenBehind is exposeBehind for a value that no condition chose.
+func (prover *prover) exposeChosenBehind(declared *shape, source *shimast.Node, name *followedName) {
 	if prover.writesReadonly(declared, name.value) && prover.canBe(source, name) {
 		prover.loosenValue(name.value)
 	}
@@ -473,21 +488,21 @@ func patternAround(symbol *shimast.Symbol) *shimast.Node {
 
 func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
 	for _, choice := range object.choices() {
-		prover.exposeOnce(declared, choice.identity, func() { prover.exposeChoiceTo(declared, choice) })
+		prover.exposeOnce(declared, objectOf(choice), func() { prover.exposeChoiceTo(declared, choice) })
 	}
 }
 
 // exposedObject is an object or an array in a place of a declared type.
 type exposedObject struct {
 	declared *shape
-	object   *identity
+	visited  visitedValue
 }
 
 // exposeOnce exposes an object to a declared type, unless the same walk did so
 // before: a literal can name an object twice, and the ways to it double with
 // every literal around it.
-func (prover *prover) exposeOnce(declared *shape, object *identity, expose func()) {
-	exposed := exposedObject{declared: declared, object: object}
+func (prover *prover) exposeOnce(declared *shape, object value, expose func()) {
+	exposed := exposedObject{declared: declared, visited: visitOf(object)}
 	if declared.kind == shapeAnything && declared.indexed == nil {
 		exposed.declared = nil
 	}
@@ -532,7 +547,7 @@ func (prover *prover) exposeChoiceTo(declared *shape, object *objectValue) {
 }
 
 func (prover *prover) exposeArrayTo(declared *shape, handle *arrayHandle) {
-	prover.exposeOnce(declared, handle.identity, func() { prover.exposeArrayOnceTo(declared, handle) })
+	prover.exposeOnce(declared, arrayOf(handle), func() { prover.exposeArrayOnceTo(declared, handle) })
 }
 
 // exposeArrayOnceTo is exposeArrayTo for an array that the walk did not visit yet.
@@ -592,10 +607,30 @@ func (prover *prover) exposeWrittenHolders(written *shimast.Node, object value) 
 		}
 	case identityOf(object) != nil:
 		prover.exposeHolders(ownShapeOf(object), identityOf(object))
+
+		if prover.writesUntyped(written, ownShapeOf(object)) {
+			prover.expose(identityOf(object))
+		}
 	case !object.isKnown():
 		prover.exposeWrittenUnknown(written)
 	default:
 	}
+}
+
+// writesUntyped reports whether a write through an expression can break a condition
+// of the type own that its object has, because an operator gives the expression a
+// weaker type, or it has the type of a literal: const b = (a = { price: 1 }).
+func (prover *prover) writesUntyped(written *shimast.Node, own *shape) bool {
+	if own == nil {
+		return false
+	}
+
+	declared := prover.analyzer.writtenType(written)
+	if declared != nil {
+		return skipOuter(written).Kind == shimast.KindBinaryExpression && prover.analyzer.breaksInside(declared, own)
+	}
+
+	return prover.analyzer.breaksInside(anythingShape(), own) && !prover.analyzer.showsConditions(written)
 }
 
 // exposeWrittenUnknown is exposeWrittenHolders for a value the prover does not know.

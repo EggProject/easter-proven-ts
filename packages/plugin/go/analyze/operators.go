@@ -190,7 +190,7 @@ func (prover *prover) binary(node *shimast.Node) value {
 		stored := prover.value(expression.Right)
 		prover.assign(expression.Left, stored)
 
-		return stored
+		return prover.assignedValue(expression.Left, stored)
 	case shimast.KindCommaToken:
 		prover.value(expression.Left)
 
@@ -206,6 +206,21 @@ func (prover *prover) binary(node *shimast.Node) value {
 
 		return prover.operation(node)
 	}
+}
+
+// assignedValue is the value of an assignment. A literal in it is the object that
+// the variable holds from then on, under the type of the variable.
+func (prover *prover) assignedValue(assigned *shimast.Node, stored value) value {
+	assigned = skipOuter(assigned)
+	if identityOf(stored) == nil || assigned.Kind != shimast.KindIdentifier {
+		return stored
+	}
+
+	if held, found := prover.state.get(prover.assignedSymbol(assigned)); found {
+		return held
+	}
+
+	return stored
 }
 
 // compoundAssignment evaluates the compound assignments. The logical ones store

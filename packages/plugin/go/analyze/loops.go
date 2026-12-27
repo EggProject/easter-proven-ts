@@ -244,7 +244,7 @@ func exposesOneOf(before *sharedMap[*shimast.Symbol, value], exposures []exposur
 		return false
 	}
 
-	seen := map[*identity]bool{}
+	seen := map[visitedValue]bool{}
 
 	for _, held := range before.entries() {
 		if holdsIdentity(held, exposed, seen) {
@@ -271,32 +271,44 @@ func exposedSince(exposures []exposure) map[*identity]bool {
 // holdsIdentity reports whether a value is, can be or holds a wanted object.
 // Several values can hold one object, so each is searched once: the ways to it
 // double with every condition and every literal that names it twice.
-func holdsIdentity(current value, wanted, seen map[*identity]bool) bool {
+func holdsIdentity(current value, wanted map[*identity]bool, seen map[visitedValue]bool) bool {
 	if current.object != nil && current.object.merged != nil {
 		return slices.ContainsFunc(current.object.choices(), func(choice *objectValue) bool {
 			return holdsIdentity(objectOf(choice), wanted, seen)
 		})
 	}
 
-	own := identityOf(current)
-	if !firstVisit(seen, own) {
+	if !firstVisit(seen, current) {
 		return false
 	}
 
-	return wanted[own] || slices.ContainsFunc(partsOfValue(current), func(part value) bool {
+	return wanted[identityOf(current)] || slices.ContainsFunc(partsOfValue(current), func(part value) bool {
 		return holdsIdentity(part, wanted, seen)
 	})
 }
 
-// firstVisit reports whether a walk meets an object for the first time, and
-// records that it did. What has no identity is new every time.
-func firstVisit(seen map[*identity]bool, object *identity) bool {
-	if seen[object] {
+// visitedValue is an object or an array that a walk has met, as the prover knows
+// it there. One object can be known in several ways, which share its identity: a
+// literal has no type, and the variable it was assigned to gives it one.
+type visitedValue struct {
+	object *objectValue
+	array  *arrayHandle
+}
+
+func visitOf(current value) visitedValue {
+	return visitedValue{object: current.object, array: current.array}
+}
+
+// firstVisit reports whether a walk meets a value for the first time, and
+// records that it did. What is no known object is new every time.
+func firstVisit(seen map[visitedValue]bool, current value) bool {
+	visit := visitOf(current)
+	if seen[visit] {
 		return false
 	}
 
-	if object != nil {
-		seen[object] = true
+	if identityOf(current) != nil {
+		seen[visit] = true
 	}
 
 	return true

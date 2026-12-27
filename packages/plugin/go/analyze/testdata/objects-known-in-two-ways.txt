@@ -1,0 +1,93 @@
+=== a literal and the variable that got it in one object
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; const held: { left: Loose; right: Loose } = { left: (kept = { price: 1 }), right: kept }; held.left.price = -5; return kept.price; }
+
+=== a literal and the variable that got it in one tuple
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; const held: [Loose, Loose] = [(kept = { price: 1 }), kept]; held[0].price = -5; return kept.price; }
+
+=== a literal and the variable that got it in one argument
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+function lower(held: { left: Loose; right: Loose }): void { held.left.price = -5; }
+export function run(): PositiveOrZeroNumber { let kept: Checked; lower({ left: (kept = { price: 1 }), right: kept }); return kept.price; }
+
+=== two assignments of one literal
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; let other: Loose; other = kept = { price: 1 }; other.price = -5; return kept.price; }
+
+=== two assignments of one literal, the weaker one first
+want: [CP100] Contract violated
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let other: Loose; let kept: Checked; kept = other = { price: 1 }; other.price = -5; return kept.price; }
+
+=== an assignment as the first value of a constant
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; const other: Loose = (kept = { price: 1 }); other.price = -5; return kept.price; }
+
+=== an assignment on both sides of a condition
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; const other: Loose = flag ? (kept = { price: 1 }) : (kept = { price: 2 }); other.price = -5; return kept.price; }
+
+=== a variable whose object a condition chose
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(flag: boolean, again: boolean): PositiveOrZeroNumber { let kept: Checked = { price: 1 }; if (flag) { kept = { price: 2 }; } const other: Loose = again ? kept : { price: 0 }; other.price = -5; return kept.price; }
+
+=== an assignment as a constant without a type
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; const other = (kept = { price: 1 }); other.price = -5; return kept.price; }
+
+=== a write through the assignment itself
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; (kept = { price: 1 }).price = -5; return kept.price; }
+
+=== a write under a key through an assignment
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; const other = (kept = { price: 1 }); other["price"] = -5; return kept.price; }
+
+=== an assignment under two names with the same type
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; let other: Checked; other = kept = { price: 1 }; void other; return kept.price; }
+
+=== an assignment whose value is only read
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; const read: PositiveOrZeroNumber = (kept = { price: 1 }).price; void read; return kept.price; }
+
+=== a chosen object under two names with the same type
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked = { price: 1 }; if (flag) { kept = { price: 2 }; } const other: Checked = kept; void other; return kept.price; }
+
+=== a constant without a type that names an object
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+function same<Type>(value: Type): Type { return value; }
+export function run(): PositiveOrZeroNumber { const kept: Checked = { price: 1 }; const other = same(kept); other.price = 5; return kept.price; }
+
+=== a write through a weaker type of the assigned value
+want: may have been changed through a reference whose type has no contract
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+export function run(): PositiveOrZeroNumber { let kept: Checked; (kept = { price: 1 } as Loose).price = -5; return kept.price; }
