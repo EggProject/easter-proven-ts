@@ -147,7 +147,6 @@ func (analyzer *Analyzer) newProver(
 		analyzer:       analyzer,
 		file:           file,
 		scope:          scope,
-		groups:         nil,
 		spreads:        map[*shimast.Node]value{},
 		exposedSources: nil,
 		exposing:       nil,
@@ -189,11 +188,11 @@ func (analyzer *Analyzer) newProver(
 		lending:        nil,
 		lendingSources: nil,
 		exposures:      nil,
-		readByIndex:    false,
 		chainStops:     nil,
 
 		passingToLibrary: false, exposedAround: nil,
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
+		readByIndex: false, groups: nil,
 
 		unrolledPosition: notUnrolling,
 	}

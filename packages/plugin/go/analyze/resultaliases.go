@@ -481,10 +481,7 @@ func (prover *prover) heldByWeaker(declared *shape, stored value, container *ide
 	}
 
 	prover.heldIn(declared, identityOf(stored), container)
-
-	if stored.source != nil && prover.analyzer.canBeObject(stored.source) {
-		container.hold(stored.source)
-	}
+	prover.holdSource(stored, container)
 
 	if own := ownShapeOf(stored); own != nil {
 		prover.heldAs(declared, own, container)
@@ -499,6 +496,13 @@ func (prover *prover) heldAs(declared, own *shape, container *identity) {
 
 	if loosens(own, declared, map[shapePair]bool{}) {
 		container.loose = true
+	}
+}
+
+// holdSource records what gave the object that a container holds.
+func (prover *prover) holdSource(stored value, container *identity) {
+	if stored.source != nil && prover.analyzer.canBeObject(stored.source) {
+		container.hold(stored.source)
 	}
 }
 

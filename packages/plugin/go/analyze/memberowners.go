@@ -64,21 +64,8 @@ func (analyzer *Analyzer) candidatesFor(key memberKey, receiver *shimchecker.Typ
 	behind := &namedFunctions{always: nil, byType: nil}
 
 	for _, member := range index.under(key) {
-		if member.given || !member.fitsName(key.name) {
-			continue
-		}
-
-		always, byType := !member.unnamed || member.into == nil, true
-		if asked.ofArray {
-			always, byType = analyzer.placeInArray(member)
-		}
-
-		switch {
-		case always:
-			behind.always = append(behind.always, member)
-		case byType:
-			behind.byType = append(behind.byType, member)
-		default:
+		if !member.given && member.fitsName(key.name) {
+			behind.add(member, analyzer.placeOf(member, asked.ofArray))
 		}
 	}
 
@@ -86,6 +73,16 @@ func (analyzer *Analyzer) candidatesFor(key memberKey, receiver *shimchecker.Typ
 	index.behind[asked] = behind
 
 	return behind
+}
+
+func (behind *namedFunctions) add(member memberFunction, place memberPlace) {
+	switch place {
+	case inEveryObject:
+		behind.always = append(behind.always, member)
+	case inFittingObjects:
+		behind.byType = append(behind.byType, member)
+	default:
+	}
 }
 
 // fittingMembers are the functions that an object of the type of the receiver can have.
@@ -100,26 +97,52 @@ func (analyzer *Analyzer) fittingMembers(functions []memberFunction, receiver *s
 	})
 }
 
-// placeInArray reports whether a function can belong to every value that has the
-// type of an array, or else to one of a type that fits: the project puts it into an
-// object of the library, or an assertion or a copy hides the object it is written
-// in.
-func (analyzer *Analyzer) placeInArray(member memberFunction) (bool, bool) {
+// memberPlace says which of the objects that are asked for can have a function.
+type memberPlace int
+
+const (
+	inNoObject memberPlace = iota
+	// inFittingObjects is for objects of a type that fits (fittingMembers).
+	inFittingObjects
+	inEveryObject
+)
+
+// placeOf is the place of a function among the values that have the type of an array,
+// or among all others.
+func (analyzer *Analyzer) placeOf(member memberFunction, inArrays bool) memberPlace {
+	switch {
+	case inArrays:
+		return analyzer.placeInArray(member)
+	case member.unnamed && member.into != nil:
+		return inFittingObjects
+	default:
+		return inEveryObject
+	}
+}
+
+// placeInArray is the place of a function among the values that have the type of an
+// array: the project puts it into an object of the library, or an assertion or a copy
+// hides the object it is written in.
+func (analyzer *Analyzer) placeInArray(member memberFunction) memberPlace {
 	index := analyzer.memberIndex()
 
 	switch {
 	case member.into != nil:
-		return false, true
+		return inFittingObjects
 	case member.trap || member.inherits || index.reachesLibrary(member):
-		return true, false
+		return inEveryObject
 	}
 
 	owner := ownerOf(member)
-	if owner == nil {
-		return true, false
-	}
 
-	return analyzer.isGivenToAny(owner), index.loose[owner.Symbol()]
+	switch {
+	case owner == nil || analyzer.isGivenToAny(owner):
+		return inEveryObject
+	case index.loose[owner.Symbol()]:
+		return inFittingObjects
+	default:
+		return inNoObject
+	}
 }
 
 // typeOfOwner is the type of the objects that a class or an object literal makes.
@@ -410,9 +433,7 @@ func (analyzer *Analyzer) iterationFunctions(value *shimast.Node) []memberFuncti
 	}
 
 	return slices.DeleteFunc(functions, func(member memberFunction) bool {
-		always, byType := analyzer.placeInArray(member)
-
-		return !always && !byType
+		return analyzer.placeInArray(member) == inNoObject
 	})
 }
 

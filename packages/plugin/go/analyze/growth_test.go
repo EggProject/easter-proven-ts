@@ -103,6 +103,13 @@ func growingPrograms() []growingProgram {
 			step:  "  const held# = { next: flag ? held#-.next : held#-.next };\n",
 			end:   "  return held#;\n}\n",
 		},
+		{
+			name: "an array literal that spreads the ones before", steps: fewSteps,
+			start: "export function run(left0: readonly number[], right0: readonly number[]): " +
+				"number {\n  let last: number = 0;\n",
+			step: "  const left# = [...left#-, ...right#-];\n  const right# = [...left#, ...left#-];\n",
+			end:  "  for (const one of right#) { last = one; }\n  return last;\n}\n",
+		},
 	}
 }
 
@@ -174,7 +181,7 @@ func TestAValueUnderTwoKeysIsAskedOnce(test *testing.T) {
 	}
 	values := growingProgram{
 		name: "", steps: manySteps, start: "export function run(): void {\n  const held0: Keyed0 = { price: 1 };\n",
-		step: "  const held#: Keyed# = { left: held#-, right: held#- };\n", end: "}\n",
+		step: "  const held#: Keyed# = { left: held#-, right: held#- };\n", end: endOfFunction,
 	}
 	allocatedBy := func(steps int) uint64 {
 		return allocated(test, types.text(steps)+values.text(steps),

@@ -236,6 +236,13 @@ func TestADisposalEndsWhatIsKnown(test *testing.T) {
 	expectPrograms(test, "disposed-at-the-end.txt")
 }
 
+// TestElementsOfSpreadLists verifies that an element of an array literal is one of its
+// values or one of a spread list, and that the other lists can be empty.
+func TestElementsOfSpreadLists(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "elements-of-spread-lists.txt")
+}
+
 // TestTypesThatReferToThemselves verifies that an intersection of a type with a Record
 // inside that type asks for all of its fields.
 func TestTypesThatReferToThemselves(test *testing.T) {

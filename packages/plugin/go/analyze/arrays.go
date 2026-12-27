@@ -163,20 +163,31 @@ func (prover *prover) elementWhen(
 	return prover.elementOf(prover.snapshotOf(handle), node, label, exists)
 }
 
-// copiedElement is elementWhen for an array made from another one in an epoch. A
-// number, a string or a boolean was copied and has the facts of that time. An
-// object is shared, and has the facts of now.
+// copiedElement is elementWhen for an array made from another one in an epoch.
 func (prover *prover) copiedElement(
 	epoch int, source *arrayHandle, node *shimast.Node, label string, exists smt.Term,
 ) (value, []smt.Term) {
-	if element := givenElement(source); element == nil || holdsNoObject(element) {
-		return prover.elementAsOf(epoch, source, node, label, exists)
-	}
-
 	var (
 		element value
 		facts   []smt.Term
 	)
+
+	prover.copied(epoch, source, func(snapshot *arraySnapshot) {
+		element, facts = prover.elementOf(snapshot, node, label, exists)
+	})
+
+	return element, facts
+}
+
+// copied reads the elements of an array that were copied from it in an epoch. A
+// number, a string or a boolean was copied and has the facts of that time. An
+// object is shared, and has the facts of now.
+func (prover *prover) copied(epoch int, source *arrayHandle, read func(snapshot *arraySnapshot)) {
+	if element := givenElement(source); element == nil || holdsNoObject(element) {
+		prover.at(epoch, func() { read(prover.snapshotOf(source)) })
+
+		return
+	}
 
 	then := prover.snapshotAt(epoch, source)
 
@@ -190,10 +201,8 @@ func (prover *prover) copiedElement(
 			now = &held
 		}
 
-		element, facts = prover.elementOf(now, node, label, exists)
+		read(now)
 	})
-
-	return element, facts
 }
 
 // elementOf is an arbitrary element of an array with a snapshot.
@@ -208,7 +217,10 @@ func (prover *prover) elementOf(
 	}
 
 	element, facts := elementOf(node, label, exists)
-	facts = append(facts, smt.Compare(settings.GreaterOrEqual, snapshot.length, smt.Number(firstLength)))
+	if !snapshot.literal {
+		facts = append(facts, smt.Compare(settings.GreaterOrEqual, snapshot.length, smt.Number(firstLength)))
+	}
+
 	facts = append(facts, quantifiedFacts(snapshot, element, exists)...)
 	snapshot.read = append(snapshot.read, readElement{value: element, inBounds: exists})
 
@@ -248,63 +260,6 @@ func (prover *prover) addQuantified(handle *arrayHandle, fact quantifiedFact, be
 			prover.assume([]smt.Term{implies(fact.guard, holds)}, text)
 		}
 	}
-}
-
-// literalElement is an arbitrary element of an array literal: one of its
-// listed values or an element of one of its spread arrays.
-func (prover *prover) literalElement(
-	snapshot *arraySnapshot,
-	node *shimast.Node,
-	label string,
-	exists smt.Term,
-) (value, []smt.Term) {
-	candidates := make([]value, settings.EmptyLength, len(snapshot.parts))
-
-	var facts []smt.Term
-
-	for _, part := range snapshot.parts {
-		if part.spread == nil {
-			candidates = append(candidates, part.value)
-
-			continue
-		}
-
-		element, elementFacts := prover.copiedElement(part.epoch, part.spread, node, label, exists)
-		candidates = append(candidates, element)
-		facts = append(facts, elementFacts...)
-	}
-
-	element, chosen := prover.oneOf(candidates, node, label)
-
-	return element, append(facts, chosen...)
-}
-
-// oneOf is a value that is one of candidates: for numbers, strings and
-// booleans a new constant equal to one of them, for objects the candidates
-// chosen by new conditions.
-func (prover *prover) oneOf(candidates []value, node *shimast.Node, label string) (value, []smt.Term) {
-	if len(candidates) == settings.EmptyLength {
-		return prover.opaqueOf(node, label+" (an element of an empty array)"), nil
-	}
-
-	if terms, scalar := scalarTerms(candidates, candidates[settings.FirstElement].term.Sort); scalar &&
-		!anyMayBeAbsent(candidates) {
-		element := prover.freshVariable(terms[settings.FirstElement].Sort)
-
-		options := make([]smt.Term, settings.EmptyLength, len(terms))
-		for _, term := range terms {
-			options = append(options, smt.Equal(element, term))
-		}
-
-		return scalarValue(element), []smt.Term{smt.Or(options...)}
-	}
-
-	chosen := candidates[settings.FirstElement]
-	for _, candidate := range candidates[singleArgument:] {
-		chosen = mergeValue(prover.freshVariable(smt.Boolean), candidate, chosen)
-	}
-
-	return chosen, nil
 }
 
 func anyMayBeAbsent(values []value) bool {
@@ -414,20 +369,13 @@ func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node 
 func (prover *prover) arrayLiteral(node *shimast.Node) value {
 	elements := node.AsArrayLiteralExpression().Elements.Nodes
 	parts := make([]arrayPart, settings.EmptyLength, len(elements))
-	listed, spread := settings.EmptyLength, []smt.Term(nil)
 	known := true
 
 	for _, element := range elements {
-		part, partLength, partKnown := prover.arrayLiteralPart(element)
+		part, partKnown := prover.arrayLiteralPart(element)
 		known = known && partKnown
 
 		parts = append(parts, part)
-
-		if part.spread == nil {
-			listed++
-		} else {
-			spread = append(spread, partLength)
-		}
 	}
 
 	label := nodeText(prover.file, node)
@@ -440,31 +388,50 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		return unknown
 	}
 
-	// The elements written one by one are one number: a sum of ones has a term
-	// for every element, and each of them holds all the ones before it.
-	length := smt.Number(float64(listed))
-	for _, more := range spread {
-		length = smt.Arithmetic(addition, length, more)
-	}
-
 	return arrayOf(&arrayHandle{
 		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
 		identity: newIdentity(), split: spreadSplit(parts),
 		snapshot: &arraySnapshot{
-			literal: true, parts: parts, length: length, element: nil, indexed: map[int]value{},
+			literal: true, parts: parts, length: literalLength(parts), element: nil, indexed: map[int]value{},
 			quantified: nil, read: nil, at: nil,
 		},
 	})
 }
 
+// literalLength is the length of an array literal. The elements written one by one are
+// one number: a sum of ones has a term for every element, and each of them holds all
+// the ones before it.
+func literalLength(parts []arrayPart) smt.Term {
+	listed, lengths := settings.EmptyLength, []smt.Term(nil)
+
+	for _, part := range parts {
+		if part.spread == nil {
+			listed++
+		} else {
+			lengths = append(lengths, part.copied.length)
+		}
+	}
+
+	if listed > settings.EmptyLength || len(lengths) == settings.EmptyLength {
+		lengths = append([]smt.Term{smt.Number(float64(listed))}, lengths...)
+	}
+
+	length := lengths[settings.FirstElement]
+	for _, more := range lengths[singleArgument:] {
+		length = smt.Arithmetic(addition, length, more)
+	}
+
+	return length
+}
+
 // arrayLiteralPart evaluates one element of an array literal and returns its
-// part, the number of elements it adds, and false when it is not known.
-func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, smt.Term, bool) {
+// part, and false when it is not known.
+func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, bool) {
 	switch element.Kind {
 	case shimast.KindOmittedExpression:
 		return arrayPart{
 			spread: nil, copied: nil, value: absentValue(), epoch: prover.epoch,
-		}, smt.Number(firstLength), false
+		}, false
 	case shimast.KindSpreadElement:
 		spread := prover.value(element.Expression())
 		prover.implicitRun(element)
@@ -472,19 +439,19 @@ func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, smt.Te
 		if spread.array == nil || spread.mayBeAbsent() {
 			return arrayPart{
 				spread: nil, copied: nil, value: unknownValue(), epoch: prover.epoch,
-			}, smt.Number(firstLength), false
+			}, false
 		}
 
 		copied := prover.snapshotOf(spread.array)
 		part := arrayPart{spread: spread.array, copied: copied, value: unknownValue(), epoch: prover.epoch}
 
-		return part, copied.length, true
+		return part, true
 	default:
 		part := arrayPart{
 			spread: nil, copied: nil, value: prover.stored(prover.value(element)), epoch: prover.epoch,
 		}
 
-		return part, smt.Number(firstLength), true
+		return part, true
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 // machine. What a program without a step allocates is left out.
 
 const (
+	endOfFunction = "}\n"
 	// largestGrowthPerDoubling is how many times more memory a program needs that
 	// is twice as large. Four times is the square.
 	largestGrowthPerDoubling = 3
@@ -110,7 +111,7 @@ func repeatingPrograms() []growingProgram {
 			step: "  const item#: Item = { price: 1 };\n" +
 				"  try { await Promise.all([change(item#), change({ price: 1 })]); }\n" +
 				"  catch { throw new Error(\"#\"); }\n",
-			end: "}\n",
+			end: endOfFunction,
 		},
 		{
 			name: "copies of objects with a getter", steps: thousandSteps,
@@ -122,11 +123,17 @@ func repeatingPrograms() []growingProgram {
 		{
 			name: "variables and conditions", steps: hundredsSteps,
 			start: "export function run(first: number, act: (value: number) => void): void {\n",
-			step:  "  const name#: number = first;\n  if (name# > 0) { act(first); }\n", end: "}\n",
+			step:  "  const name#: number = first;\n  if (name# > 0) { act(first); }\n", end: endOfFunction,
 		},
 		{
 			name: "functions with a return type of their own", steps: thousandsSteps,
 			start: "", step: "export function name#(value: string): string[] { return [value]; }\n", end: "",
+		},
+		{
+			name: "keys from the variable before", steps: thousandSteps,
+			start: "interface Two { a: number; b: number }\nexport function run(two: Two, flag: boolean): void {\n" +
+				"  const key0: \"a\" | \"b\" = flag ? \"a\" : \"b\";\n",
+			step: "  const key#: \"a\" | \"b\" = key#-;\n  two[key#] = #;\n", end: endOfFunction,
 		},
 	}
 }

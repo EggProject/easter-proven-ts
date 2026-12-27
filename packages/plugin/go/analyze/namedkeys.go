@@ -5,6 +5,8 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // The type of a key, object[key] with key: "price", is no proof of its value: an
@@ -15,10 +17,21 @@ import (
 // keySearch follows the values that a key can have.
 type keySearch struct {
 	analyzer *Analyzer
-	// open are the variables that are being followed: one that gets its own
-	// value gets no new one.
+	// open are the variables followed since the search left the first of them: one that
+	// gets its own value gets no new one.
 	open map[*shimast.Symbol]bool
 }
+
+// namedVariable is what a search has found about a variable. That it has another value
+// is so for every search. That it is named holds while the ones it was followed from
+// are, so it is kept only when the first of them is.
+type namedVariable int
+
+const (
+	notFollowed namedVariable = iota
+	variableIsNamed
+	variableIsNot
+)
 
 // isNamedKey reports whether a key has one of the names that its type lists.
 func (analyzer *Analyzer) isNamedKey(key *shimast.Node) bool {
@@ -153,18 +166,47 @@ func (search *keySearch) isNamedVariable(name *shimast.Node) bool {
 		return false
 	}
 
-	if search.open[symbol] {
-		return true
+	known := search.analyzer.namedVariables
+	if known[symbol] != notFollowed || search.open[symbol] {
+		return known[symbol] != variableIsNot
 	}
 
+	isFirst := len(search.open) == settings.EmptyLength
 	search.open[symbol] = true
+	isNamed := search.getsOnlyNames(symbol, name)
+
+	if !isNamed {
+		known[symbol] = variableIsNot
+	}
+
+	if isFirst {
+		search.end(symbol)
+	}
+
+	return isNamed
+}
+
+// end ends the search from its first variable. When that is named, so are the ones that
+// were followed from it.
+func (search *keySearch) end(first *shimast.Symbol) {
+	known := search.analyzer.namedVariables
+	isNamed := known[first] != variableIsNot
+
+	for followed := range search.open {
+		if isNamed && known[followed] == notFollowed {
+			known[followed] = variableIsNamed
+		}
+	}
+
+	clear(search.open)
+}
+
+// getsOnlyNames is isNamedVariable for a variable that no search has followed yet.
+func (search *keySearch) getsOnlyNames(symbol *shimast.Symbol, name *shimast.Node) bool {
 	declaration := symbol.ValueDeclaration()
 
-	if !search.startsNamed(declaration) || !isConstant(symbol) && isAssignedElsewhere(declaration) {
-		return false
-	}
-
-	return all(search.analyzer.mentionsOf(symbol, name), search.keepsName)
+	return search.startsNamed(declaration) && (isConstant(symbol) || !isAssignedElsewhere(declaration)) &&
+		all(search.analyzer.mentionsOf(symbol, name), search.keepsName)
 }
 
 // startsNamed reports whether the first value of a variable is named. The
@@ -278,14 +320,38 @@ func readsItsParts(name *shimast.Node) bool {
 func (analyzer *Analyzer) mentionsOf(symbol *shimast.Symbol, name *shimast.Node) []*shimast.Node {
 	declared, naming := sourceFileOf(symbol.ValueDeclaration()), sourceFileOf(name)
 
-	found := slices.Clone(analyzer.identifiersOf(declared)[symbol.Name()])
-	if declared != naming {
-		found = append(found, analyzer.identifiersOf(naming)[name.Text()]...)
+	found := analyzer.namedIn(declared, symbol.Name())[symbol]
+	if declared == naming {
+		return found
 	}
 
-	return slices.DeleteFunc(found, func(identifier *shimast.Node) bool {
-		return analyzer.valueSymbol(identifier) != symbol
-	})
+	return slices.Concat(found, analyzer.namedIn(naming, name.Text())[symbol])
+}
+
+// writtenName is a text that is the name of variables in a file.
+type writtenName struct {
+	file *shimast.SourceFile
+	text string
+}
+
+// namedIn are the identifiers of a file with a text by what they name, looked up once:
+// many functions of a file can have a variable of the same name.
+func (analyzer *Analyzer) namedIn(file *shimast.SourceFile, text string) map[*shimast.Symbol][]*shimast.Node {
+	asked := writtenName{file: file, text: text}
+	if known, found := analyzer.mentions[asked]; found {
+		return known
+	}
+
+	named := map[*shimast.Symbol][]*shimast.Node{}
+
+	for _, identifier := range analyzer.identifiersOf(file)[text] {
+		symbol := analyzer.valueSymbol(identifier)
+		named[symbol] = append(named[symbol], identifier)
+	}
+
+	analyzer.mentions[asked] = named
+
+	return named
 }
 
 // identifiersOf are the identifiers of a file by their text, read once.

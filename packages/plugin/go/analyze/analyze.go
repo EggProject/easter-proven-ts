@@ -143,6 +143,10 @@ type Analyzer struct {
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
 	// identifiers are the identifiers of each file by their text.
 	identifiers map[*shimast.SourceFile]map[string][]*shimast.Node
+	// mentions are those of them that name a variable, by the variable.
+	mentions map[writtenName]map[*shimast.Symbol][]*shimast.Node
+	// namedVariables is what is known about the variables that keys come from.
+	namedVariables map[*shimast.Symbol]namedVariable
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
@@ -195,6 +199,8 @@ func New(
 		implicit:         nil,
 		effects:          newEffectsInference(),
 		identifiers:      map[*shimast.SourceFile]map[string][]*shimast.Node{},
+		mentions:         map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
+		namedVariables:   map[*shimast.Symbol]namedVariable{},
 		nameUses:         map[*shimast.SourceFile]*nameUses{},
 		symbols:          map[*shimast.Node]*shimast.Symbol{},
 		noVariables:      newSharedMap[*shimast.Symbol, bool](),

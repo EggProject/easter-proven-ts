@@ -1,0 +1,28 @@
+=== one of two spread lists is empty
+want: return value of wrong can break
+export function wrong(first: readonly number[], second: readonly number[]): PositiveOrZeroNumber { for (const one of [...first, ...second]) { void one; if (second.length === 0) { return -1; } } return 1; }
+
+=== a list spread behind a value is empty
+want: return value of wrong can break
+export function wrong(second: readonly Item[]): PositiveOrZeroNumber { for (const one of [{ price: 1 }, ...second]) { void one; if (second.length === 0) { return -1; } } return 1; }
+
+=== a list spread before a value is empty, in a callback
+want: return value of wrong can break
+export function wrong(first: readonly number[]): PositiveOrZeroNumber { return [...first, 7].some((one: number): boolean => first.length === 0) ? -1 : 1; }
+
+=== one of two spread lists is empty, in a copy of the literal
+want: return value of wrong can break
+export function wrong(first: readonly number[], second: readonly number[]): PositiveOrZeroNumber { const one = [...[...first, ...second]].map((from: number): number => from).find((from: number): boolean => from > 0); return one !== undefined && first.length === 0 ? -1 : 1; }
+
+=== the only spread list has the element
+export function right(first: readonly number[]): PositiveOrZeroNumber { for (const one of [...first]) { void one; if (first.length === 0) { return -1; } } return 1; }
+
+=== one of the spread lists has the element
+export function right(first: readonly number[], second: readonly number[]): PositiveOrZeroNumber { for (const one of [...first, ...second]) { void one; if (first.length + second.length === 0) { return -1; } } return 1; }
+
+=== elements of a list that is reached in several ways
+export function right(first: readonly Good[]): PositiveOrZeroNumber { const all = [...first, ...first]; let last: PositiveOrZeroNumber = 0; for (const one of [...all, { price: 2 }, ...first, ...all]) { last = one.price; } return last; }
+
+=== a value between the elements of the lists
+want: last in wrong can break
+export function wrong(first: readonly PositiveOrZeroNumber[], second: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber { let last: PositiveOrZeroNumber = 0; for (const one of [...first, -1, ...second]) { last = one; } return last; }
