@@ -74,6 +74,17 @@
     },
     {
       "module": "recursive-data.js",
+      "expression": "(() => { let chain = null; for (let depth = 0; depth < 100000; depth++) { chain = { size: 1, next: chain }; } return module.lastOf(chain); })()",
+      "returns": 1
+    },
+    {
+      "module": "recursive-data.js",
+      "expression": "(() => { let chain = { size: \"x\", next: null }; for (let depth = 0; depth < 100000; depth++) { chain = { size: 1, next: chain }; } return module.lastOf(chain); })()",
+      "throws": "ContractViolation",
+      "message": "violated at lastOf parameter chain"
+    },
+    {
+      "module": "recursive-data.js",
       "expression": "(() => { const folder = { size: 1, folders: [] }; folder.folders.push({ size: 2, folders: [], parent: folder }); return module.sizeOf(folder); })()",
       "returns": 1
     },
@@ -141,7 +152,7 @@
       "module": "values.js",
       "expression": "module.isNamed('y')",
       "throws": "ContractViolation",
-      "message": "violated at isNamed parameter value (src/values.ts:28): got \"y\""
+      "message": "violated at isNamed parameter value (src/values.ts:40): got \"y\""
     },
     {
       "module": "values.js",

@@ -14,14 +14,13 @@ import (
 // object is checked once. An object whose check has begun counts as correct: it
 // is, unless one of the waiting checks fails, and then the whole value fails.
 //
-// Only a union asks for an answer before it goes on. Mostly one member fits after
-// the parts that are not recursive are checked (kind: "sum"), and the value is
-// checked as that one. Otherwise each member is tried to its end, and what was
-// found correct on the way is taken back when the member does not fit. What rests
-// on nothing outside of the union stays, so that it is not checked again.
-// When two members fit alike and contain the union themselves, each part is tried
-// inside the trial of the one before, so there a list of about twenty thousand
-// parts overflows the stack.
+// Only a union needs an answer before the whole value has one. Mostly one member
+// fits after the parts that are not recursive are checked (kind: "sum"), and the
+// value is checked as that one. Otherwise solve finds the greatest fixed point: a
+// member is taken for right until one of its parts fails, and then what asked for
+// it goes on with its next member. That is the local algorithm of Liu and Smolka
+// (Simple linear-time algorithms for minimal fixed points, 1998) for the opposite
+// answer. It is a loop with a list too, and looks at each pair once.
 //
 // Checks of types that are not recursive end by themselves and remember nothing.
 
@@ -30,16 +29,16 @@ import (
 // finds the member of a union. The others are what they call, as it was when the
 // module loaded.
 const (
-	sharedHelper   = "_"
-	startHelper    = "_start"
-	completeHelper = "_complete"
-	laterHelper    = "_later"
-	markHelper     = "_mark"
-	undoHelper     = "_undo"
-	fitsHelper     = "_fits"
-	newMapHelper   = "_Map"
-	mapGetHelper   = "_mapGet"
-	mapSetHelper   = "_mapSet"
+	sharedHelper = "_"
+	startHelper  = "_start"
+	laterHelper  = "_later"
+	findHelper   = "_find"
+	markHelper   = "_mark"
+	solveHelper  = "_solve"
+	fitsHelper   = "_fits"
+	newMapHelper = "_Map"
+	mapGetHelper = "_mapGet"
+	mapSetHelper = "_mapSet"
 	// partsPrefix begins the name of the check that lets recursive parts wait.
 	partsPrefix = "_partsOf"
 	// withVisited begins the arguments of a helper that remembers.
@@ -179,7 +178,7 @@ func (edits *fileEdits) markOnCycle(name string, current *shape) string {
 	}
 
 	return "if (" + edits.prefix + markHelper + withVisited + javaScriptString(name) +
-		", checked) !== undefined) { " + noViolation + endOfIf
+		", checked)) { " + noViolation + endOfIf
 }
 
 // waitingLast puts the checks that wait behind the others.
@@ -194,7 +193,7 @@ func (edits *fileEdits) waitingLast(checks []string) []string {
 
 // recursiveUnionBody generates the check of a union with a recursive member. The
 // members that are not recursive are asked first.
-func (edits *fileEdits) recursiveUnionBody(name string, current *shape) string {
+func (edits *fileEdits) recursiveUnionBody(current *shape) string {
 	var plain, recursive []*shape
 
 	for _, member := range current.members {
@@ -217,19 +216,21 @@ func (edits *fileEdits) recursiveUnionBody(name string, current *shape) string {
 		start = "if (" + strings.Join(accepted, orElse) + ") { " + noViolation + endOfIf
 	}
 
-	return start + "return " + edits.prefix + fitsHelper + withVisited + javaScriptString(name) +
-		", checked, path, location, [" + strings.Join(members, argumentSeparator) + "]) ? \"\" : " +
+	return start + "return " + edits.prefix + fitsHelper + withVisited +
+		"checked, path, location, [" + strings.Join(members, argumentSeparator) + "]) ? \"\" : " +
 		edits.fail(current) + ";"
 }
 
 // visitHelpersSource generates the shared helpers.
 //
-// visited holds the entries of each object, one for each helper, linked by next.
-// holds is true for one that counts as correct, false for a union that does not
-// fit, and undefined for one that was taken back. Those that rest on a check that
-// has not ended are linked from the last to the first by before, each with its
-// position there; the position of any other is -1. lowest is the lowest position
-// that the running trial rests on. first and end are the waiting checks.
+// visited holds the entries of each object, linked by next: one for each helper
+// that has begun to check it, and one for each check that solve has made. first and
+// end are the waiting checks. isTried is true while fits looks which members can
+// fit, and solving is the entry that solve is checking. Nothing is marked then, as
+// the value can still turn out to be another member.
+//
+// An entry of solve has failed, or holds as far as it is known. askedBy are the
+// entries that rest on it, and members are those that it has not tried yet.
 func (edits *fileEdits) visitHelpersSource() string {
 	prefix := edits.prefix + sharedHelper
 
@@ -237,11 +238,8 @@ func (edits *fileEdits) visitHelpersSource() string {
 }
 
 const visitHelpers = `function _start(check: any, value: unknown, path: string, location: string): string { ` +
-	`return $complete({ entries: new $Map(), last: undefined, size: 0, lowest: 0, ` +
-	`first: undefined, end: undefined }, ` +
-	`check, value, path, location); } ` +
-
-	`function _complete(visited: any, check: any, value: unknown, path: any, location: string): string { ` +
+	`const visited: any = { entries: new $Map(), first: undefined, end: undefined, isTried: false, ` +
+	`solving: undefined }; ` +
 	`let failure = check(value, path, location, visited); ` +
 	`while (failure === "" && visited.first !== undefined) { ` +
 	`const next = visited.first; visited.first = next.next; ` +
@@ -252,43 +250,54 @@ const visitHelpers = `function _start(check: any, value: unknown, path: string, 
 	`if (visited.first === undefined) { visited.first = added; } else { visited.end.next = added; } ` +
 	`visited.end = added; return ""; } ` +
 
-	`function _mark(visited: any, helper: string, checked: any): any { ` +
-	`const first = $mapGet(visited.entries, checked); let entry = first; ` +
-	`while (entry !== undefined && entry.helper !== helper) { entry = entry.next; } ` +
-	`if (entry === undefined) { ` +
-	`entry = { helper: helper, holds: undefined, position: -1, before: undefined, next: first }; ` +
-	`$mapSet(visited.entries, checked, entry); } ` +
-	`if (entry.holds !== undefined) { ` +
-	`if (entry.position >= 0 && entry.position < visited.lowest) { visited.lowest = entry.position; } ` +
-	`return entry.holds; } ` +
-	`entry.holds = true; entry.position = visited.size; entry.before = visited.last; ` +
-	`visited.last = entry; visited.size++; return undefined; } ` +
+	`function _find(first: any, check: any): any { let entry = first; ` +
+	`while (entry !== undefined && entry.check !== check) { entry = entry.next; } return entry; } ` +
 
-	`function _undo(visited: any, last: any, size: number): void { ` +
-	`for (let entry = visited.last; entry !== last; entry = entry.before) { ` +
-	`entry.holds = undefined; entry.position = -1; } ` +
-	`visited.last = last; visited.size = size; } ` +
+	`function _mark(visited: any, helper: string, checked: any): boolean { ` +
+	`const first = $mapGet(visited.entries, checked); ` +
+	`if ($find(first, helper) !== undefined) { return true; } ` +
+	`if (!visited.isTried && visited.solving === undefined) { ` +
+	`$mapSet(visited.entries, checked, { check: helper, next: first }); } return false; } ` +
 
-	`function _fits(visited: any, helper: string, checked: any, path: any, location: string, ` +
-	`members: any): boolean { ` +
-	`const first = visited.first; const end = visited.end; const lowest = visited.lowest; ` +
-	`const last = visited.last; const size = visited.size; let fitting = 0; let only = 0; ` +
-	`for (let index = 0; index < members.length; index++) { visited.first = undefined; ` +
-	`if (members[index](checked, undefined, location, visited) === "") { fitting++; only = index; } ` +
-	`$undo(visited, last, size); } ` +
-	`visited.first = first; visited.end = end; visited.lowest = lowest; ` +
-	`if (fitting < 2) { return fitting === 1 && members[only](checked, path, location, visited) === ""; } ` +
-	`const known = $mark(visited, helper, checked); if (known !== undefined) { return known; } ` +
-	`const entry = visited.last; let holds = false; ` +
-	`for (let index = 0; !holds && index < members.length; index++) { ` +
-	`visited.first = undefined; visited.lowest = visited.size; ` +
-	`holds = $complete(visited, members[index], checked, undefined, location) === ""; ` +
-	`if (!holds) { $undo(visited, entry, size + 1); } } ` +
-	`visited.first = first; visited.end = end; ` +
-	`if (holds && visited.lowest < size) { ` +
-	`if (lowest < visited.lowest) { visited.lowest = lowest; } return true; } ` +
-	`for (let settled = visited.last; settled !== last; settled = settled.before) { settled.position = -1; } ` +
-	`entry.holds = holds; visited.last = last; visited.size = size; visited.lowest = lowest; return holds; } `
+	`function _fits(visited: any, checked: any, path: any, location: string, members: any): boolean { ` +
+	`const first = visited.first; const end = visited.end; const isTried = visited.isTried; ` +
+	`let fitting: any = undefined; visited.isTried = true; ` +
+	`for (let index = members.length - 1; index >= 0; index--) { visited.first = undefined; ` +
+	`if (members[index](checked, undefined, location, visited) === "") { ` +
+	`fitting = { check: members[index], next: fitting }; } } ` +
+	`visited.first = first; visited.end = end; visited.isTried = isTried; ` +
+	`if (isTried || fitting === undefined) { return fitting !== undefined; } ` +
+	`if (fitting.next === undefined) { return fitting.check(checked, path, location, visited) === ""; } ` +
+	`if (visited.solving !== undefined) { visited.solving.members = fitting; return true; } ` +
+	`const holds = $solve(visited, checked, location, fitting); ` +
+	`visited.first = first; visited.end = end; visited.solving = undefined; return holds; } ` +
+
+	`function _solve(visited: any, checked: any, location: string, fitting: any): boolean { ` +
+	`const whole: any = { value: checked, failed: false, askedBy: undefined, members: fitting.next }; ` +
+	`let waiting: any = { entry: whole, check: fitting.check, value: checked, next: undefined }; ` +
+	`while (waiting !== undefined && !whole.failed) { ` +
+	`const { entry, check, value } = waiting; waiting = waiting.next; if (entry.failed) { continue; } ` +
+	`const first = $mapGet(visited.entries, value); let asked = $find(first, check); ` +
+	`if (asked === undefined) { ` +
+	`asked = { check: check, value: value, failed: false, askedBy: undefined, members: undefined, next: first }; ` +
+	`$mapSet(visited.entries, value, asked); visited.first = undefined; visited.solving = asked; ` +
+	`asked.failed = check(value, undefined, location, visited) !== ""; ` +
+	`if (asked.members !== undefined) { ` +
+	`waiting = { entry: asked, check: asked.members.check, value: value, next: waiting }; ` +
+	`asked.members = asked.members.next; } else if (!asked.failed) { ` +
+	`for (let part = visited.first; part !== undefined; part = part.next) { ` +
+	`waiting = { entry: asked, check: part.check, value: part.value, next: waiting }; } } } ` +
+	`if (!asked.failed) { asked.askedBy = { entry: entry, next: asked.askedBy }; continue; } ` +
+	`let failed: any = { entry: entry, next: undefined }; ` +
+	`while (failed !== undefined) { const current = failed.entry; failed = failed.next; ` +
+	`if (current.failed) { continue; } ` +
+	`if (current.members !== undefined) { ` +
+	`waiting = { entry: current, check: current.members.check, value: current.value, next: waiting }; ` +
+	`current.members = current.members.next; continue; } ` +
+	`current.failed = true; ` +
+	`for (let asking = current.askedBy; asking !== undefined; asking = asking.next) { ` +
+	`failed = { entry: asking.entry, next: failed }; } } } ` +
+	`return !whole.failed; } `
 
 // visitCaptures are the statements that keep the methods of Map as they were when
 // the module loaded, so that one replaced later cannot weaken the checks.

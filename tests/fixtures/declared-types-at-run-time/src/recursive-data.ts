@@ -36,3 +36,11 @@ export type Any = First | Second | Third;
 export function fits(value: Any): number {
   return value === null ? 0 : 1;
 }
+
+export type Chain =
+  | { readonly next: Chain | null; readonly size: number }
+  | { readonly next: Chain | null; readonly size: number; readonly note?: string };
+
+export function lastOf(chain: Chain): number {
+  return chain.size;
+}

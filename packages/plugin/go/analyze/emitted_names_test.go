@@ -28,8 +28,8 @@ var helperDefinition = regexp.MustCompile(
 	`^__easterProvenTs_[0-9a-f]{8}_(PositiveOrZeroNumber|PositiveInteger|NonEmptyString|Percent|number|` +
 		`_check|_failure|_describe|Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToPositiveOrZeroNumber|` +
 		`SetOfNonEmptyString|LiteralOrUndefined|Literal|Undefined|_isArray|_checkResolved|Tree|Leaf|TreeOrLeaf|` +
-		`ArrayOfTreeOrLeaf|_partsOf(Tree|Leaf|TreeOrLeaf|ArrayOfTreeOrLeaf)|_start|_complete|` +
-		`_later|_mark|_undo|_fits|_Map|_mapGet|_mapSet)$`,
+		`ArrayOfTreeOrLeaf|_partsOf(Tree|Leaf|TreeOrLeaf|ArrayOfTreeOrLeaf)|_start|` +
+		`_later|_find|_mark|_fits|_solve|_Map|_mapGet|_mapSet)$`,
 )
 
 // isArrayCapture matches the statement that captures Array.isArray when the
@@ -55,9 +55,10 @@ func isAllowedWord(token string) bool {
 		"RangeError", "JSON", "stringify", "name", "length", "get", "has", "values",
 		"value", "checked", "violation", "check", "failure", "label", "path", "location", "index", "entry",
 		"element", "Array", "isArray", "async", "await",
-		"visited", entriesName, "last", "first", "end", "size", "lowest", "next", "added", "helper", "holds",
-		"position", "before", "while", "else", "void", "boolean", "break", "members", "fitting", "only",
-		"known", "settled", "Function", "prototype", "call", "bind", "Map", "set", "globalThis",
+		"visited", entriesName, "first", "end", "next", "added", "helper", "holds", "isTried", "solving",
+		"while", "else", "void", "boolean", "break", "continue", "members", "fitting", "part", "whole", "waiting",
+		"asked", "askedBy", "asking", "failed", "current", "Function", "prototype", "call", "bind", "Map", "set",
+		"globalThis",
 	}
 
 	return slices.Contains(allowed, token) || helperDefinition.MatchString(token)

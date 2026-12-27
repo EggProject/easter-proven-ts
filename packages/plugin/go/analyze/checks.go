@@ -103,7 +103,7 @@ func isSharedHelper(name string) bool {
 	return isReader && readersOfClasses()[class] != "" || slices.Contains([]string{
 		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, patternHelper, standsAtHelper,
 		readableHelper, applyHelper, newMapHelper, mapGetHelper, mapSetHelper, startHelper,
-		completeHelper, laterHelper, markHelper, undoHelper, fitsHelper,
+		laterHelper, findHelper, markHelper, fitsHelper, solveHelper,
 	}, name)
 }
 
@@ -286,7 +286,7 @@ func (edits *fileEdits) isArrayCondition() string {
 
 func (edits *fileEdits) shapeCheckBody(name string, current *shape) string {
 	if current.kind == shapeUnion && edits.recursionOf(current).reachesCycle {
-		return edits.recursiveUnionBody(name, current)
+		return edits.recursiveUnionBody(current)
 	}
 
 	if structure, found := edits.structures()[current.kind]; found {

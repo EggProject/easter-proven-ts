@@ -13,16 +13,6 @@ export function withoutWrite(access: Access): Access {
   return access & ~Access.Write;
 }
 
-export enum Mixed {
-  Name = "x",
-  Low = -3,
-  Size = "abc".length,
-}
-
-export function isNamed(value: Mixed): boolean {
-  return value === Mixed.Name;
-}
-
 export type Name = string & { readonly brand: "Name" };
 
 export function textOf(name: Name): string {
@@ -40,3 +30,13 @@ export const Shape = class {
     return this.size > other.size;
   }
 };
+
+export enum Mixed {
+  Name = "x",
+  Low = -3,
+  Size = "abc".length,
+}
+
+export function isNamed(value: Mixed): boolean {
+  return value === Mixed.Name;
+}
