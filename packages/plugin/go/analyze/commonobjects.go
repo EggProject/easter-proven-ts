@@ -33,12 +33,12 @@ func (analyzer *Analyzer) haveCommonObject(first, second *shape) bool {
 
 // namedObjects are the names of the fields of objects, one entry for each object.
 type namedObjects struct {
-	entries []map[string]bool
 	// named are the places of the entries with a field, in ascending order.
 	named map[string][]int
 	// asked are the places of the entries that have every field a type asks for, among the
 	// first ones: read is how many.
-	asked map[*shape]*askedObjects
+	asked   map[*shape]*askedObjects
+	entries []map[string]bool
 }
 
 type askedObjects struct {
@@ -47,7 +47,7 @@ type askedObjects struct {
 }
 
 func newNamedObjects() *namedObjects {
-	return &namedObjects{entries: nil, named: map[string][]int{}, asked: map[*shape]*askedObjects{}}
+	return &namedObjects{named: map[string][]int{}, asked: map[*shape]*askedObjects{}, entries: nil}
 }
 
 func (objects *namedObjects) add(names map[string]bool) {

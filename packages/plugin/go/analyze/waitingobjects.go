@@ -65,24 +65,27 @@ func (analyzer *Analyzer) letWait(annotation *shimast.Node, made *shimchecker.Ty
 func (analyzer *Analyzer) readsCommonObject(first, second *shape) bool {
 	ofFirst, ofSecond := analyzer.waitingObjects.with(first), analyzer.waitingObjects.with(second)
 
-	for {
-		common := firstCommon(ofFirst, ofSecond)
-		if common == nil {
-			return false
+	for common := firstCommon(ofFirst, ofSecond); common != nil; common = firstCommon(common[singleMember:], ofSecond) {
+		if analyzer.readsWaiting(common[settings.FirstElement]) &&
+			firstCommon(analyzer.madeObjects.with(first), analyzer.madeObjects.with(second)) != nil {
+			return true
 		}
-
-		place := common[settings.FirstElement]
-		if waiting := analyzer.waitingTypes[place]; waiting != nil {
-			analyzer.waitingTypes[place] = nil
-			analyzer.addFieldsMade(waiting)
-
-			if firstCommon(analyzer.madeObjects.with(first), analyzer.madeObjects.with(second)) != nil {
-				return true
-			}
-		}
-
-		ofFirst = common[singleMember:]
 	}
+
+	return false
+}
+
+// readsWaiting reads the fields of the type at a place, and reports whether it still waited.
+func (analyzer *Analyzer) readsWaiting(place int) bool {
+	waiting := analyzer.waitingTypes[place]
+	if waiting == nil {
+		return false
+	}
+
+	analyzer.waitingTypes[place] = nil
+	analyzer.addFieldsMade(waiting)
+
+	return true
 }
 
 // collect reads one node of an annotation.
