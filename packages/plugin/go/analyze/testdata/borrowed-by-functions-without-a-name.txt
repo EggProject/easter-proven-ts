@@ -340,3 +340,17 @@ export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p)
 type Brand<Value, Name extends string> = Value & { readonly __brand: Name };
 interface Good { id: Brand<string, "Item">; price: PositiveOrZeroNumber } interface S { take(g: Good): void; name(id: Brand<string, "Shelf">): void }
 export function f(s: S, h: Good): string { s.take(h); return h.id; }
+
+=== a rest parameter of a callback
+interface Item { price: PositiveOrZeroNumber }
+export function f(note: (text: string, ...items: Item[]) => void, item: Item): PositiveOrZeroNumber { note("a", item); return item.price; }
+
+=== a rest parameter behind an interface twice
+interface Item { price: PositiveOrZeroNumber } interface S { take(...g: Item[]): void; go(): PositiveOrZeroNumber }
+export function f(s: S, h: Item): PositiveOrZeroNumber { s.take(h); s.take(h); return s.go(); }
+
+=== a rest parameter of a weaker type
+want: is used after it was moved into parameter items of note
+interface Item { price: PositiveOrZeroNumber }
+export function lower(text: string, ...items: { price: number }[]): void { for (const i of items) { i.price = -1; } }
+export function f(note: (text: string, ...items: Item[]) => void, item: Item): PositiveOrZeroNumber { note("a", item); return item.price; }

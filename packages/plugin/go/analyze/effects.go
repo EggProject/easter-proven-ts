@@ -296,6 +296,15 @@ func comesBefore(node, other *shimast.Node) bool {
 	return node.Pos() < other.Pos()
 }
 
+// inSourceOrder compares two different nodes for a sort.
+func inSourceOrder(first, second *shimast.Node) int {
+	if comesBefore(first, second) {
+		return -singleArgument
+	}
+
+	return singleArgument
+}
+
 // include adds what a call can do when it can run another function, too.
 func (effects *functionEffects) include(other *functionEffects) {
 	maps.Copy(effects.written, other.written)
@@ -680,13 +689,7 @@ func (analyzer *Analyzer) effectsRound(open []*shimast.Node) []*shimast.Node {
 
 	inference.reached = nil
 
-	return slices.SortedFunc(maps.Keys(next), func(first, second *shimast.Node) int {
-		if comesBefore(first, second) {
-			return -singleArgument
-		}
-
-		return singleArgument
-	})
+	return slices.SortedFunc(maps.Keys(next), inSourceOrder)
 }
 
 // visibleBody reports whether the body of a function of the project is

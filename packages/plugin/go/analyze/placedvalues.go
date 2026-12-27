@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -105,11 +106,7 @@ func (walker *ownershipWalker) reportSecondPlace(current *holder, place placedVa
 // shownType is the type that shows where the value of a holder fits: the
 // declared one, or the type that shows nothing.
 func (current *holder) shownType() *shape {
-	if current.ofBinding().retyped {
-		return newShape(shapeAnything, "unknown")
-	}
-
-	return current.declared
+	return cmp.Or(current.ofBinding().retyped, current.declared)
 }
 
 // canStandAt reports whether the value of a holder can be in two places, which
@@ -321,7 +318,7 @@ func (walker *ownershipWalker) sharedPart(pattern *shimast.Node) *holder {
 		shared = &holder{
 			symbol: walker.unnamedValue(), declared: nil, name: nodeText(walker.file, pattern), kind: holderLocal,
 			position: receiverPosition, iterated: nil, mutable: true, origin: nil, apart: nil,
-			shared: true, declaration: false, retyped: false,
+			shared: true, declaration: false, retyped: nil,
 		}
 		walker.sharedParts[pattern] = shared
 

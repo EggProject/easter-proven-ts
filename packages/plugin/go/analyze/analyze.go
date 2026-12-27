@@ -114,6 +114,8 @@ type Analyzer struct {
 	// until they are asked for, and commonObjects remembers which types one of them has.
 	madeFields    []map[string]bool
 	commonObjects map[shapePair]bool
+	// everyValue is the type of a value whose declared type shows nothing (holder.retyped).
+	everyValue *shape
 	// unseen are the members that the shape of a type leaves out, and completedShapes the
 	// types with them, as far as they were asked for.
 	unseen          map[*shape]*unseenMembers
@@ -194,6 +196,7 @@ func New(
 		refused:           map[refusedOwner]bool{},
 		madeFields:        nil,
 		commonObjects:     map[shapePair]bool{},
+		everyValue:        anythingShape(),
 		unseen:            map[*shape]*unseenMembers{},
 		completedShapes:   map[*shape]*shape{},
 		assignedIn:        map[*shimast.Node]map[string]bool{},

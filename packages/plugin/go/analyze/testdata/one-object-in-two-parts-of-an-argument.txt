@@ -123,3 +123,15 @@ interface Good { price: PositiveOrZeroNumber } interface Weak { price: number; n
 function low(o: Weak): void { if (o.next !== null) { low(o.next); } o.price = -1; }
 function w(t: Two): number { low(t.b); return t.a.price; }
 export function f(): number { const h: { price: PositiveOrZeroNumber; next: Weak | null } = { price: 1, next: null }; return w({ a: h, b: h }); }
+
+=== elements that the parameter names by number
+want: holds one object twice, as i and as i
+interface G { price: PositiveOrZeroNumber } interface W { price: number }
+function t(o: { 0: G; 1: W }): PositiveOrZeroNumber { o[1].price = -1; return o[0].price; }
+export function f(): PositiveOrZeroNumber { const i: G = { price: 5 }; return t([i, i]); }
+
+=== objects inside numbered elements
+want: holds one object twice, as i and as i
+interface G { price: PositiveOrZeroNumber } interface W { price: number } interface S { go(o: { 0: { g: G }; 1: { g: W } }): void }
+function t(o: { 0: { g: G }; 1: { g: W } }): PositiveOrZeroNumber { o[1].g.price = -1; return o[0].g.price; }
+export function f(): PositiveOrZeroNumber { const i: G = { price: 5 }; return t([{ g: i }, { g: i }]); }

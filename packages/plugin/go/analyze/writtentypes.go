@@ -65,8 +65,15 @@ func (analyzer *Analyzer) computedType(expression *shimast.Node) *shape {
 
 // typeOfMember is the type of a field, or of a value under the name of a key.
 func (analyzer *Analyzer) typeOfMember(access *shimast.Node) *shape {
-	if declared := analyzer.memberType(analyzer.valueSymbol(access.Name())); declared != nil {
+	symbol := analyzer.valueSymbol(access.Name())
+	if declared := analyzer.memberType(symbol); declared != nil {
 		return declared
+	}
+
+	if symbol != nil && len(symbol.Declarations()) == singleArgument {
+		if only := symbol.Declarations()[settings.FirstElement]; only.Kind == shimast.KindSetAccessor {
+			return analyzer.argumentShape(only.Parameters()[settings.FirstElement])
+		}
 	}
 
 	return indexedType(analyzer.writtenType(access.Expression()))
@@ -518,8 +525,14 @@ func (analyzer *Analyzer) unionOf(parts []*shape) *shape {
 // receiverType is the type of this in a member of a class or of an object literal, or nil.
 func (analyzer *Analyzer) receiverType(this *shimast.Node) *shape {
 	owner := thisOwner(this)
-	if owner == nil || shimast.IsFunctionLike(owner) && thisParameterOf(owner) != nil {
+	if owner == nil {
 		return nil
+	}
+
+	if shimast.IsFunctionLike(owner) {
+		if stated := thisParameterOf(owner); stated != nil {
+			return analyzer.shapeOf(stated.Type())
+		}
 	}
 
 	return analyzer.memberOwnerType(owner.Parent)

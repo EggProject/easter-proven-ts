@@ -400,7 +400,7 @@ func (walker *ownershipWalker) lentToStranger(record *moveRecord, given []*holde
 
 	if len(stays) > settings.EmptyLength {
 		walker.places(stays, placedValue{
-			declared: record.declared, at: record.at, from: record.at, into: record.into, lent: true, written: "",
+			declared: walker.heldAs(lent), at: record.at, from: record.at, into: record.into, lent: true, written: "",
 		})
 	}
 }

@@ -51,12 +51,14 @@ func (path partPath) under(step string) partPath {
 // is no part of what the other path leads to.
 func (path partPath) after(read partPath) (partPath, bool) {
 	if strings.Contains(string(path), pathSign+unknownStep) || strings.Contains(string(read), pathSign+unknownStep) ||
-		strings.HasPrefix(string(read)+pathSign, string(path)+pathSign) {
+		read.goesThrough(path) {
 		return wholeValue, true
 	}
 
-	if strings.HasPrefix(string(path), string(read)+pathSign) {
-		return path[len(read):], true
+	if path.goesThrough(read) {
+		steps := strings.Split(string(path), pathSign)[strings.Count(string(read), pathSign):]
+
+		return partPath(strings.TrimPrefix(strings.Join(steps, pathSign), steps[settings.FirstElement])), true
 	}
 
 	return wholeValue, false
@@ -132,8 +134,36 @@ func (places writtenPlaces) under(outer partPath) writtenPlaces {
 
 // reaches reports whether an object written at a path can be a part, or be inside it.
 func (path partPath) reaches(part partPath) bool {
-	return strings.Contains(string(path+part), pathSign+unknownStep) ||
-		strings.HasPrefix(string(path)+pathSign, string(part)+pathSign)
+	return strings.Contains(string(path+part), pathSign+unknownStep) || path.goesThrough(part)
+}
+
+// goesThrough reports whether a path can begin with another one. An element by its number
+// can be any element.
+func (path partPath) goesThrough(outer partPath) bool {
+	steps, begin := strings.Split(string(path), pathSign), strings.Split(string(outer), pathSign)
+
+	return len(steps) >= len(begin) && !slices.ContainsFunc(begin, func(step string) bool {
+		own := steps[settings.FirstElement]
+		steps = steps[singleArgument:]
+
+		return own != step && (own != anyElement || !isNumbered(step)) && (step != anyElement || !isNumbered(own))
+	})
+}
+
+// inElements are the places in one element of a list that holds this one.
+func (places writtenPlaces) inElements() writtenPlaces {
+	result := writtenPlaces("")
+	if places == "" {
+		return result
+	}
+
+	for _, path := range places.paths() {
+		if inner, found := path.after(wholeValue.under(anyElement)); found {
+			result = result.joined(writtenPlaces(inner) + atItself)
+		}
+	}
+
+	return result
 }
 
 // partsOf are the values an expression gives, with the way to each of them in

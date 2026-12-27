@@ -20,6 +20,8 @@ type lentArgument struct {
 	// declared is the declared type of the parameter, or nil when it is not
 	// known.
 	declared *shape
+	// place is where the argument stands in a call of a function of the project, or nil.
+	place *lentPlace
 	// parameter names the parameter in messages.
 	parameter string
 	// into names the place the argument goes to when no parameter does.
@@ -93,14 +95,15 @@ func (walker *ownershipWalker) changeLent(node *shimast.Node, lent *lentArgument
 	walker.guessesWrite(lent)
 
 	walker.changedAt(lent.node, lent.holders, lent.effect.places)
-	walker.changeOf(lent)
+	declared := walker.changeType(lent)
+	walker.changeOf(lent, declared)
 
 	if walker.changes(lent) && !walker.isStartedElement(node) {
 		walker.disturbsStarted(node, lent.holders)
 	}
 
-	walker.changesPending(node, lent.holders, lent.placed())
-	walker.breaksLentThrough(node, lent)
+	walker.changesPending(node, lent.holders, declared)
+	walker.breaksLentThrough(node, lent, declared)
 }
 
 // applyEffect applies what a callee does to one argument.
@@ -203,7 +206,7 @@ func (lent *lentArgument) placed() *shape {
 // declared one: by an assertion, instanceof, in, or a type predicate.
 func (walker *ownershipWalker) retypes(holders []*holder) {
 	for _, current := range holders {
-		current.ofBinding().retyped = true
+		current.ofBinding().retyped = walker.analyzer.everyValue
 
 		if effect := walker.effectOn(current); effect != nil {
 			effect.asserted = true
@@ -583,6 +586,9 @@ func (walker *ownershipWalker) lentTo(
 			walker.reachesBody(node, position.index, parameter, &through)
 			through.reaches(walker.analyzer, walker.analyzer.parametersReached(parameters, arguments, index))
 
+			through.place = &lentPlace{
+				parameter: parameter, node: argument, call: node, disturbed: undisturbed(), index: position.index,
+			}
 			lent = append(lent, through)
 		}
 	}
@@ -627,11 +633,19 @@ func (lent *lentArgument) reaches(analyzer *Analyzer, parameters []*shimast.Node
 func (walker *ownershipWalker) lentThrough(argument, parameter *shimast.Node, effect parameterEffect) lentArgument {
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: declarationName(parameter), holders: nil, effect: effect,
-		callback: false, callbackChanges: false, readonly: walker.analyzer.readonlyParameter(parameter), into: "",
+		callback: false, callbackChanges: false, readonly: walker.analyzer.readonlyParameter(parameter),
+		place: nil, into: "",
 	}
 
-	if parameter.Type() != nil && parameter.AsParameterDeclaration().DotDotDotToken == nil {
+	isRest := parameter.AsParameterDeclaration().DotDotDotToken != nil
+
+	switch {
+	case parameter.Type() == nil:
+	case !isRest || isSpread(argument):
 		lent.declared = walker.analyzer.shapeOf(parameter.Type())
+	default:
+		lent.declared = walker.analyzer.elementType(walker.analyzer.shapeOf(parameter.Type()))
+		lent.effect.places = effect.places.inElements()
 	}
 
 	walker.lentHolders(&lent)
@@ -668,7 +682,7 @@ func (walker *ownershipWalker) lentReceiver(
 	parameter := thisParameterOf(declaration)
 	lent := lentArgument{
 		node: nil, declared: nil, parameter: thisKeyword, holders: nil, effect: effects.receiver, callback: false,
-		callbackChanges: false, readonly: false, into: "",
+		callbackChanges: false, readonly: false, place: nil, into: "",
 	}
 
 	if node.Kind == shimast.KindNewExpression ||

@@ -227,10 +227,15 @@ func (prover *prover) changedLent(place *lentPlace, argument value) lentValue {
 // the type of the resolved parameter is no promise of the other one.
 func (analyzer *Analyzer) changesUnderWeakerType(place *lentPlace) bool {
 	return analyzer.canCall(place.call, func(function *shimast.Node) bool {
-		return analyzer.effectsOf(function).disturbed.at(place.index).changed &&
-			!analyzer.keepsParameter(parameterAt(argumentParameters(function), place.index), place.parameter) &&
-			!analyzer.keepsBehindOverload(place, function)
+		return analyzer.isWeakerChange(place, function)
 	})
+}
+
+// isWeakerChange is changesUnderWeakerType for one function.
+func (analyzer *Analyzer) isWeakerChange(place *lentPlace, function *shimast.Node) bool {
+	return analyzer.effectsOf(function).disturbed.at(place.index).changed &&
+		!analyzer.keepsParameter(parameterAt(argumentParameters(function), place.index), place.parameter) &&
+		!analyzer.keepsBehindOverload(place, function)
 }
 
 // keepsBehindOverload reports whether the body behind an overload keeps the conditions of

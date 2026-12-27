@@ -227,7 +227,7 @@ func (walker *ownershipWalker) lentOutside(argument *shimast.Node, name string) 
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: name, holders: nil,
 		effect:   anyEffect(),
-		callback: false, callbackChanges: false, readonly: false, into: "",
+		callback: false, callbackChanges: false, readonly: false, place: nil, into: "",
 	}
 
 	if argument.Kind != shimast.KindSpreadElement &&
@@ -308,7 +308,7 @@ func (walker *ownershipWalker) callback(node, argument *shimast.Node, elements [
 
 	walker.applyEffect(node, &lentArgument{
 		node: argument, declared: declared, parameter: "the elements", holders: elements,
-		effect: effect, callback: false, callbackChanges: false, readonly: false,
+		effect: effect, callback: false, callbackChanges: false, readonly: false, place: nil,
 		into: "",
 	})
 }
@@ -335,7 +335,7 @@ func (walker *ownershipWalker) furtherArguments(node, callback, function *shimas
 		})
 		walker.applyEffect(node, &lentArgument{
 			node: argument, declared: nil, parameter: "", holders: holders, effect: effect,
-			callback: false, callbackChanges: false, readonly: false,
+			callback: false, callbackChanges: false, readonly: false, place: nil,
 			into: "the function " + nodeText(walker.file, calleeOf(node)) + " runs",
 		})
 	}

@@ -39,7 +39,11 @@ const receiverPosition = -1
 // holder is a binding a value can belong to. A local binding's value can
 // belong to several holders: const alias = item belongs to alias and to item.
 type holder struct {
-	symbol *shimast.Symbol
+	// retyped is the type of every value when an assertion or a check gives this one
+	// another type than the declared one, so that the declared type does not show where it
+	// fits; nil otherwise.
+	retyped *shape
+	symbol  *shimast.Symbol
 	// declared is the type through which the binding is written (bindingType), or
 	// nil when it is not known.
 	declared *shape
@@ -67,9 +71,6 @@ type holder struct {
 	// The prover knows only the types of these values, so a second holder with
 	// the same conditions breaks nothing.
 	declaration bool
-	// retyped marks a value that an assertion or a check gives another type than
-	// the declared one, so that the declared type does not show where it fits.
-	retyped bool
 }
 
 // ofBinding is the holder of the binding that the value came through.
@@ -782,7 +783,7 @@ func (walker *ownershipWalker) newHolder(symbol *shimast.Symbol, declaration *sh
 	created := &holder{
 		symbol: symbol, declared: nil, name: symbol.Name(), kind: holderOuter, position: receiverPosition,
 		iterated: nil, mutable: mutable, origin: nil, apart: nil,
-		shared: false, declaration: false, retyped: false,
+		shared: false, declaration: false, retyped: nil,
 	}
 
 	created.declared = walker.analyzer.bindingType(symbol)
@@ -867,7 +868,7 @@ func (walker *ownershipWalker) capturedByMove(owner *shimast.Node) bool {
 func (walker *ownershipWalker) receiverHolder() *holder {
 	receiver := &holder{
 		symbol: nil, declared: nil, name: thisKeyword, kind: holderUnknown, position: receiverPosition, mutable: false,
-		iterated: nil, origin: nil, apart: nil, shared: false, declaration: false, retyped: false,
+		iterated: nil, origin: nil, apart: nil, shared: false, declaration: false, retyped: nil,
 	}
 	if walker.function == nil {
 		return receiver
