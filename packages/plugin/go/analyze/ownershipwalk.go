@@ -1216,7 +1216,7 @@ func (walker *ownershipWalker) elementsGivenTo(function *shimast.Node) []*holder
 	switch {
 	case placed.parent == nil || placed.parent.Kind != shimast.KindCallExpression:
 		return nil
-	case walker.runsArguments(placed.parent):
+	case walker.analyzer.isArrayMethodCall(placed.parent) && walker.analyzer.isCallback(function):
 	case walker.analyzer.runsCallbacks(placed.parent):
 		return walker.argumentHolders(placed.parent, skipOuter(placed.parent.Expression()))
 	default:
@@ -1292,8 +1292,7 @@ func (walker *ownershipWalker) runsOnlyHere(node *shimast.Node) bool {
 	placed := outerParent(node)
 
 	return !walker.goesOnLater(node) && placed.parent != nil && placed.parent.Kind == shimast.KindCallExpression &&
-		(placed.parent.Expression() == placed.child || walker.runsArguments(placed.parent) ||
-			walker.analyzer.runsBeforeReturn(placed.parent))
+		(placed.parent.Expression() == placed.child || walker.runsAsCallback(node))
 }
 
 // resumesLater reports whether a function is async and awaits: the part
@@ -1319,7 +1318,7 @@ func (walker *ownershipWalker) goesOnLater(function *shimast.Node) bool {
 }
 
 // givesItselfAway reports whether a function expression uses its own name, which
-// only its own code can see, other than by calling it.
+// only its own code can see, other than by letting it run right there.
 func (walker *ownershipWalker) givesItselfAway(function *shimast.Node) bool {
 	return function.Kind == shimast.KindFunctionExpression && function.Name() != nil &&
 		walker.localFunctionEscapes(walker.symbolOf(function.Name()))
@@ -1431,11 +1430,20 @@ func (walker *ownershipWalker) escapes(node *shimast.Node) bool {
 }
 
 // localFunctionEscapes reports whether a local function binding is used
-// other than by calling it.
+// other than by calling it, or by giving it to a function of the standard
+// library that runs it before it returns.
 func (walker *ownershipWalker) localFunctionEscapes(symbol *shimast.Symbol) bool {
 	if symbol == nil {
 		return true
 	}
 
-	return walker.analyzer.usesIn(walker.file).escaping[symbol]
+	uses := walker.analyzer.usesIn(walker.file)
+
+	return uses.escaping[symbol] || slices.ContainsFunc(uses.callbacks[symbol], walker.analyzer.keepsCallback)
+}
+
+// runsAsCallback reports whether a function is written as a callback that runs
+// before the call it is given to returns.
+func (walker *ownershipWalker) runsAsCallback(function *shimast.Node) bool {
+	return walker.analyzer.isCallback(function) && !walker.analyzer.keepsCallback(function)
 }

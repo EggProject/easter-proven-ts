@@ -16,8 +16,11 @@ type nameUses struct {
 	// declare a binding or name a member.
 	written map[string][]*shimast.Node
 	// escaping are the bindings named somewhere other than as the function that a
-	// call calls.
+	// call calls, or as a callback of the standard library.
 	escaping map[*shimast.Symbol]bool
+	// callbacks are where a binding is named as a callback that a function of the
+	// standard library runs before it returns.
+	callbacks map[*shimast.Symbol][]*shimast.Node
 	// kept are the bindings named somewhere other than as a function whose
 	// iterator is run to its end right there.
 	kept map[*shimast.Symbol]bool
@@ -32,6 +35,7 @@ func (analyzer *Analyzer) usesIn(file *shimast.SourceFile) *nameUses {
 	uses := &nameUses{
 		places: map[*shimast.Symbol][]*shimast.Node{}, escaping: map[*shimast.Symbol]bool{},
 		kept: map[*shimast.Symbol]bool{}, written: map[string][]*shimast.Node{},
+		callbacks: map[*shimast.Symbol][]*shimast.Node{},
 	}
 	analyzer.nameUses[file] = uses
 
@@ -59,21 +63,26 @@ func (analyzer *Analyzer) usesIn(file *shimast.SourceFile) *nameUses {
 func (analyzer *Analyzer) addUse(uses *nameUses, name *shimast.Node) {
 	uses.written[name.Text()] = append(uses.written[name.Text()], name)
 
-	if !isDeclarationName(name) {
-		uses.add(analyzer.valueSymbol(name), name)
+	if isDeclarationName(name) {
+		return
 	}
-}
 
-func (uses *nameUses) add(symbol *shimast.Symbol, name *shimast.Node) {
+	symbol := analyzer.valueSymbol(name)
 	if symbol == nil {
 		return
 	}
 
-	uses.places[symbol] = append(uses.places[symbol], name)
+	uses.add(symbol, name)
 
-	if !isCallee(name) {
+	if analyzer.isCallback(name) {
+		uses.callbacks[symbol] = append(uses.callbacks[symbol], name)
+	} else if !isCallee(name) {
 		uses.escaping[symbol] = true
 	}
+}
+
+func (uses *nameUses) add(symbol *shimast.Symbol, name *shimast.Node) {
+	uses.places[symbol] = append(uses.places[symbol], name)
 
 	if !isCallee(name) || !isIterated(outerParent(name).parent) {
 		uses.kept[symbol] = true

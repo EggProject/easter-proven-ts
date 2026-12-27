@@ -93,7 +93,7 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 		walker.throwsCaptured(declaration)
 		walker.applyCall(node, effects, walker.lentTo(node, declaration, effects))
 		walker.rejects(node, declaration, effects)
-	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
+	case node.Kind == shimast.KindCallExpression && walker.analyzer.isArrayMethodCall(node):
 		walker.arrayMethod(node, callee)
 	case walker.analyzer.declaredInStandardLibrary(node) && walker.analyzer.hidesName(callee):
 		walker.writtenThrough(callee.Expression())
@@ -259,18 +259,69 @@ func (walker *ownershipWalker) arrayMethod(node, callee *shimast.Node) {
 	}
 }
 
-// runsArguments reports whether a call calls an array method that runs the
-// functions among its arguments: a method that stores its arguments holds a
-// function and does not run it.
-func (walker *ownershipWalker) runsArguments(call *shimast.Node) bool {
-	if !walker.isArrayMethodCall(call) {
+// isCallback reports whether a node is the argument of a call that a function
+// of the standard library runs before it returns and does not keep. Its
+// parameter is declared as a function there: concat and the first value of
+// reduce take a value of any type, and give a function back instead of running
+// it.
+func (analyzer *Analyzer) isCallback(node *shimast.Node) bool {
+	placed := outerParent(node)
+	if placed.parent == nil || placed.parent.Kind != shimast.KindCallExpression {
 		return false
 	}
 
-	method, _ := walker.analyzer.accessedName(skipOuter(call.Expression()))
-	_, stores := arrayChangeArguments()[method]
+	index := slices.Index(placed.parent.Arguments(), placed.child)
+	if index < settings.FirstElement ||
+		!analyzer.isArrayMethodCall(placed.parent) && !analyzer.runsBeforeReturn(placed.parent) {
+		return false
+	}
 
-	return !stores
+	parameters := analyzer.checker.GetResolvedSignature(placed.parent).Declaration().Parameters()
+
+	return index < len(parameters) && parameters[index].Type() != nil &&
+		parameters[index].Type().Kind == shimast.KindFunctionType
+}
+
+// keepsCallback reports whether a method of the project that can stand in the
+// place of the one a callback is given to can run it later: a class that
+// extends Array has a forEach of its own.
+func (analyzer *Analyzer) keepsCallback(node *shimast.Node) bool {
+	placed := outerParent(node)
+	call := placed.parent
+	index := slices.Index(call.Arguments(), placed.child)
+
+	return slices.ContainsFunc(analyzer.standIns(calleeOf(call)), func(member memberFunction) bool {
+		effect := analyzer.atArgument(analyzer.effectsBehind(member), call.Arguments(), index)
+
+		return effect.kept != nil || effect.returned || effect.awaited != nil
+	})
+}
+
+// standIns are the functions of the project that can stand in the place of the
+// function of the standard library that a callee names. Only a function put
+// there replaces one of a global object, of a text, or of what the library made
+// in place.
+func (analyzer *Analyzer) standIns(callee *shimast.Node) []memberFunction {
+	if !isMemberAccess(callee) {
+		return nil
+	}
+
+	name, _ := analyzer.accessedName(callee)
+	object := callee.Expression()
+	receiver := analyzer.checker.GetTypeAtLocation(object)
+	members := analyzer.named(memberKey{name: name, kind: calledMember}, receiver)
+
+	if len(members) == settings.EmptyLength {
+		return nil
+	}
+
+	needsPlaced := analyzer.isNamespace(callee) || !analyzer.canBeObject(object) || analyzer.isMadeInPlace(object)
+	disguised := analyzer.memberIndex().disguised
+
+	return slices.DeleteFunc(slices.Clone(members), func(member memberFunction) bool {
+		return !member.placed && (needsPlaced || !member.inherits && !disguised) ||
+			!analyzer.canHaveUnnamed(member, name, receiver)
+	})
 }
 
 // callbacks applies what the functions a method of the standard library runs
@@ -480,15 +531,15 @@ func (analyzer *Analyzer) declaredInStandardLibrary(node *shimast.Node) bool {
 
 // isArrayMethodCall reports whether a call calls a method of an array that
 // the standard library declares, under a name that is known.
-func (walker *ownershipWalker) isArrayMethodCall(call *shimast.Node) bool {
+func (analyzer *Analyzer) isArrayMethodCall(call *shimast.Node) bool {
 	callee := skipOuter(call.Expression())
-	if !isMemberAccess(callee) || walker.analyzer.hidesName(callee) {
+	if !isMemberAccess(callee) || analyzer.hidesName(callee) {
 		return false
 	}
 
-	receiver := walker.analyzer.checker.GetTypeAtLocation(callee.Expression())
+	receiver := analyzer.checker.GetTypeAtLocation(callee.Expression())
 
-	return receiver != nil && walker.analyzer.isArrayLike(receiver) && walker.analyzer.declaredInStandardLibrary(call)
+	return receiver != nil && analyzer.isArrayLike(receiver) && analyzer.declaredInStandardLibrary(call)
 }
 
 // projectCallee is the declaration of a function of the project a call
@@ -761,7 +812,7 @@ func (walker *ownershipWalker) resultHolders(node *shimast.Node) []*holder {
 	switch declaration := walker.analyzer.projectCallee(node); {
 	case declaration != nil:
 		return unionOfHolders(walker.returnedHolders(node, declaration), walker.capturedResults(declaration))
-	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
+	case node.Kind == shimast.KindCallExpression && walker.analyzer.isArrayMethodCall(node):
 		return walker.arrayResultHolders(node, callee)
 	case !walker.analyzer.holdsReferences(node) && !walker.analyzer.isObjectLike(node), walker.copiesValues(node),
 		walker.analyzer.copiesArgument(node):

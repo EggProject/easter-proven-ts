@@ -21,6 +21,11 @@ export function shorthand(): Holder { function inner(): void {} return { inner }
 export function assigned(): void { const inner = (): void => {}; const other = inner; other(); }
 export function typed(): void { function inner(): void {} type Inner = typeof inner; const own: Inner[] = []; inner(); }
 export function calledInParentheses(): void { function inner(): void {} (inner)(); }
+export function given(list: number[]): void { function inner(): void {} list.forEach(inner); }
+export function firstValue(list: number[]): void {
+  function inner(): void {}
+  list.reduce((all: () => void, _one: number): (() => void) => all, inner);
+}
 export function calledAgain(): void { const inner = (): void => {}; inner(); }
 `
 
@@ -35,7 +40,7 @@ func TestALocalFunctionEscapesWhenItIsNotOnlyCalled(test *testing.T) {
 
 	want := map[string]bool{
 		"called": false, "passed": true, "returned": true, "shorthand": true, "assigned": true, "calledAgain": false,
-		"typed": false, "calledInParentheses": false,
+		"typed": false, "calledInParentheses": false, "given": false, "firstValue": true,
 	}
 	seen := settings.EmptyLength
 

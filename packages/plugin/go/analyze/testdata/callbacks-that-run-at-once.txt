@@ -1,0 +1,95 @@
+=== a recursive callback under its own name
+interface Tree { value: number; children: Tree[] }
+export function values(roots: Tree[]): number[] { const found: number[] = []; roots.forEach(function visit(node: Tree): void { found.push(node.value); node.children.forEach(visit); }); return found; }
+
+=== a recursive callback that is a declaration
+interface Tree { value: number; children: Tree[] }
+export function values(roots: Tree[]): number[] { const found: number[] = []; function visit(node: Tree): void { found.push(node.value); node.children.forEach(visit); } roots.forEach(visit); return found; }
+
+=== a recursive callback that is a constant
+interface Tree { value: number; children: Tree[] }
+export function values(roots: Tree[]): number[] { const found: number[] = []; const visit = (node: Tree): void => { found.push(node.value); node.children.forEach(visit); }; roots.forEach(visit); return found; }
+
+=== a callback of a Map with a name
+const saved: Good[] = [];
+export function run(all: Map<string, number>): void { const item: Good = { price: 1 }; const own = (value: number): void => { void (item.price + value); }; all.forEach(own); saved.push(item); }
+
+=== a named callback that stores what it captured
+want: item is stored in saved: item is declared outside this function
+const saved: Good[] = [];
+export function run(): void { const item: Good = { price: 1 }; const own = (_one: number): void => { saved.push(item); }; [1].forEach(own); item.price = 2; }
+
+=== a named callback that waits
+want: item is used after it was captured
+const saved: Good[] = [];
+export function run(): void { const item: Good = { price: 1 }; const own = async (_one: number): Promise<void> => { await Promise.resolve(); item.price = 2; }; [1].forEach(own); saved.push(item); }
+
+=== a named callback of a timer too
+want: item is used after it was captured
+const saved: Good[] = [];
+export function run(): void { const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; [1].forEach(own); setTimeout(own, 0, 1); saved.push(item); }
+
+=== the first value of reduce
+want: item is used after it was captured
+const saved: Good[] = [];
+export function run(): () => void { const item: Good = { price: 1 }; const later: () => void = [1].reduce((all: () => void, _one: number): (() => void) => all, (): void => { item.price = 2; }); saved.push(item); return later; }
+
+=== an element that concat adds
+want: item is used after it was captured
+const saved: Good[] = [];
+export function run(list: (() => void)[]): (() => void)[] { const item: Good = { price: 1 }; const longer: (() => void)[] = list.concat((): void => { item.price = 2; }); saved.push(item); return longer; }
+
+=== an element that toSpliced adds
+want: item is used after it was captured
+const saved: Good[] = [];
+export function run(list: (() => void)[]): (() => void)[] { const item: Good = { price: 1 }; const longer: (() => void)[] = list.toSpliced(0, 0, (): void => { item.price = 2; }); saved.push(item); return longer; }
+
+=== the this of a callback
+want: item is used after it was captured
+const saved: Good[] = [];
+const kept: unknown[] = [];
+export function run(): void { const item: Good = { price: 1 }; [1].forEach(function each(this: unknown, _one: number): void { kept.push(this); }, (): void => { item.price = 2; }); saved.push(item); }
+
+=== a callback of a class that extends Array and runs it later
+want: item is used after it was captured
+const saved: Good[] = [];
+class Late extends Array<number> { override forEach(callback: (value: number, index: number, all: number[]) => void, _self?: unknown): void { setTimeout((): void => { callback(1, 0, []); }, 0); } }
+function start(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+export function run(): void { start(new Late()); }
+
+=== a named callback of a class that extends Array and runs it later
+want: item is used after it was captured
+const saved: Good[] = [];
+class Late extends Array<number> { override forEach(callback: (value: number, index: number, all: number[]) => void, _self?: unknown): void { setTimeout((): void => { callback(1, 0, []); }, 0); } }
+function start(list: number[]): void { const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; list.forEach(own); saved.push(item); }
+export function run(): void { start(new Late()); }
+
+=== a callback of a class that extends Array and runs it at once
+const saved: Good[] = [];
+class Late extends Array<number> { override forEach(callback: (value: number, index: number, all: number[]) => void, _self?: unknown): void { super.forEach(callback); } }
+function start(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+export function run(): void { start(new Late()); }
+
+=== a named callback of a class that extends Array and runs it at once
+const saved: Good[] = [];
+class Late extends Array<number> { override forEach(callback: (value: number, index: number, all: number[]) => void, _self?: unknown): void { super.forEach(callback); } }
+function start(list: number[]): void { const item: Good = { price: 1 }; const own = (_one: number): void => { void item.price; }; list.forEach(own); saved.push(item); }
+export function run(): void { start(new Late()); }
+
+=== a callback of a class that extends Map and runs it later
+want: item is used after it was captured
+const saved: Good[] = [];
+class Late extends Map<string, number> { override forEach(callback: (value: number, key: string, all: Map<string, number>) => void, _self?: unknown): void { setTimeout((): void => { callback(1, "", new Map<string, number>()); }, 0); } }
+function start(all: Map<string, number>): void { const item: Good = { price: 1 }; all.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+export function run(): void { start(new Late()); }
+
+=== a callback of a method that was put into the array
+want: item is used after it was captured
+const saved: Good[] = [];
+export function run(list: number[]): void { list.forEach = (callback: (value: number, index: number, all: number[]) => void): void => { setTimeout((): void => { callback(1, 0, []); }, 0); }; const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+
+=== a callback beside a class of the project with the same method
+const saved: Good[] = [];
+const later: ((value: number) => void)[] = [];
+export class Channel { forEach(callback: (value: number) => void): void { later.push(callback); } }
+export function run(all: Map<string, number>, list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); all.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
