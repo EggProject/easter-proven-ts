@@ -11,3 +11,8 @@ export function f(): object {
   new Basket().addAll(new Set());
   return Basket;
 }
+
+// The program itself gives the list.
+export function give(basket: Basket): void {
+  basket.addAll(basket["items"]);
+}

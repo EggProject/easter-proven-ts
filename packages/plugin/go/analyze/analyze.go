@@ -138,6 +138,8 @@ type Analyzer struct {
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
+	// sharing follows where the values from outside of the program come from (givenFlow).
+	sharing *programFlow
 	// growths remembers what the code of each loop can make larger (growthIn).
 	growths map[*shimast.Node]*growth
 	// uses remembers for each file where its variables are named (usesOf).
@@ -216,6 +218,7 @@ func New(
 		identifiers:       map[*shimast.SourceFile]map[string][]*shimast.Node{},
 		unchanged:         map[*shimast.Symbol]bool{},
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
+		sharing:           nil,
 		growths:           map[*shimast.Node]*growth{},
 		uses:              map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
 		accessors:         nil,

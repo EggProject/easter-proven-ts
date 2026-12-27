@@ -102,11 +102,11 @@ func (flow *programFlow) read(held *entity, use *memberUse) {
 	accessors := held.getters
 	if use.named {
 		accessors = flow.member(held, getterPrefix+use.name)
-		flow.move(flow.member(held, use.name), use.into)
-		flow.move(flow.member(held, anyMember), use.into)
-		flow.move(flow.member(flow.outside, use.name), use.into)
+		flow.move(flow.readable(held, use.name), use.into)
+		flow.move(flow.readable(held, anyMember), use.into)
+		flow.move(flow.writtenOutside(use.name), use.into)
 	} else {
-		flow.move(held.every, use.into)
+		flow.move(flow.everyReadable(held), use.into)
 	}
 
 	if use.found != nil {
@@ -171,13 +171,14 @@ func (flow *programFlow) readWhole(held *entity, use *memberUse) {
 		if use.found != nil {
 			flow.put(use.found.whole, held)
 		} else if !use.platform && (held.kind == outsideEntity || !flow.graph.analyzer.isPrimitive(use.site)) {
-			flow.put(use.into, held)
+			flow.put(use.into, flow.partOf(held, use.memberName()))
 		}
 	case unknownEntity:
 		flow.put(use.into, held)
 	case libraryEntity:
 		flow.readLibrary(held, use)
 	default:
+		flow.partGiven(held, use)
 	}
 
 	flow.readMixed(held, use)
@@ -185,7 +186,7 @@ func (flow *programFlow) readWhole(held *entity, use *memberUse) {
 
 // readMixed gives the elements of an object that the library made, for any name.
 func (flow *programFlow) readMixed(held *entity, use *memberUse) {
-	if held.mixed && (held.named || !use.hidden) {
+	if held.mixed && (held.named || !use.hidden) && !flow.readsMethod(held, use) {
 		flow.move(flow.member(held, elementsName), use.into)
 	}
 }

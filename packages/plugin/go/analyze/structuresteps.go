@@ -397,7 +397,8 @@ func (found *structures) memberSymbol(access *shimast.Node, name string) *shimas
 // check cannot read a field with a #.
 func (found *structures) isPart(field *shimast.Symbol, name string) bool {
 	if field == nil || len(field.Declarations()) == settings.EmptyLength || name == ancestorMember ||
-		strings.HasPrefix(name, "#") || len(found.analyzer.accessorsNamed(name, readAccess)) > settings.EmptyLength {
+		strings.HasPrefix(name, "#") ||
+		len(found.analyzer.accessorsNamed(name, readAccess, nil)) > settings.EmptyLength {
 		return false
 	}
 

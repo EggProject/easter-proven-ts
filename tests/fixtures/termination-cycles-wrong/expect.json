@@ -85,6 +85,33 @@
       },
       {
         "code": "CP200",
+        "file": "src/lists-of-a-caller.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the recursion notesOnTheWay -> notesOnTheWay",
+          "basket.trees.push at src/lists-of-a-caller.ts:6 can put something into a list that a caller can also give as a part of the walked value"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists-of-a-caller.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for the recursion notesInAnExportedList -> notesInAnExportedList",
+          "noted.push at src/lists-of-a-caller.ts:16 can put something into a list that a caller can also give as a part of the walked value"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists-of-a-caller.ts",
+        "line": 23,
+        "contains": [
+          "End not proven for the recursion countParts -> countParts",
+          "found.push at src/lists-of-a-caller.ts:27 can put something into a list that a caller can also give as a part of the walked value"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/walks.ts",
         "line": 4,
         "contains": [

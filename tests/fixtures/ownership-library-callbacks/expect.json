@@ -23,15 +23,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/array-from.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the call Array.from(...) in keep",
-          "saved.push(item) at src/array-from.ts:6 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/array-from.ts",
         "line": 7,
@@ -486,15 +477,6 @@
         "file": "src/group.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/group.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the call Object.groupBy(...) in keep",
-          "saved.push(item) at src/group.ts:6 can add an element to items during the traversal, and every added element is read too"
-        ]
       },
       {
         "code": "CP401",

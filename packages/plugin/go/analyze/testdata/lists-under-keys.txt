@@ -1,10 +1,8 @@
 === a record
-end not proven: for the for...of over xs in f
 export const f = (xs: readonly Good[]): Record<string, Good[]> => { const r: Record<string, Good[]> = {};
   for (const x of xs) { const k = String(x.price); (r[k] ??= []).push(x); } return r; };
 
 === an index signature
-end not proven: for the for...of over xs in f
 export const f = (xs: readonly Good[]): { [key: string]: Good[] } => { const r: {
   [key: string]: Good[] } = {}; for (const x of xs) { const k = String(x.price); (r[k] ??= []).push(x);
   } return r; };

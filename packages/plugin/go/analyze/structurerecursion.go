@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -36,7 +35,7 @@ func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
 		names = withNames(names, arc.names...)
 	}
 
-	if changed := found.unchangedNames(names); changed != nil {
+	if changed := found.changedOnWalk(part, names); changed != nil {
 		return false, changed
 	}
 
@@ -192,48 +191,16 @@ func (found *structures) keepsList(list *shimast.Node) bool {
 		return false
 	}
 
-	return len(path.names) > settings.EmptyLength || !found.partsIndex().grown && found.onlyReadsParameter(path.root)
+	return len(path.names) > settings.EmptyLength || !found.growsElsewhere(list) && found.onlyReadsParameter(path.root)
 }
 
-// isOtherList reports whether a list cannot be the one that a traversal reads, because the
-// types of their elements have nothing in common. A type can be wrong only behind an
-// assertion, and keepsList follows a part behind every one of them.
-func (found *structures) isOtherList(list, read *shimast.Node) bool {
-	return found != nil && skipOuter(read).Kind == shimast.KindPropertyAccessExpression &&
-		found.analyzer.holdOtherElements(list, read) && found.keepsList(read)
-}
-
-// holdOtherElements reports whether no value can be an element of both lists, by their types.
-func (analyzer *Analyzer) holdOtherElements(list, read *shimast.Node) bool {
-	first, second := analyzer.presentType(skipOuter(list)), analyzer.presentType(skipOuter(read))
-	if first == nil || second == nil || !analyzer.isArrayLike(first) || !analyzer.isArrayLike(second) {
-		return false
-	}
-
-	return !slices.ContainsFunc(analyzer.typeArguments(first), func(one *shimchecker.Type) bool {
-		return slices.ContainsFunc(analyzer.typeArguments(second), func(other *shimchecker.Type) bool {
-			return !isPrimitiveType(one) && !isPrimitiveType(other) ||
-				analyzer.checker.IsTypeAssignableTo(one, other) || analyzer.checker.IsTypeAssignableTo(other, one)
-		})
+// growsElsewhere reports whether a list that the program enlarges in a field, in an element
+// or behind a call can be another list. When only another program makes them one, the count
+// in the traversal stops it.
+func (found *structures) growsElsewhere(list *shimast.Node) bool {
+	return slices.ContainsFunc(found.partsIndex().grown, func(grown *shimast.Node) bool {
+		return found.analyzer.canMeet(grown, list)
 	})
-}
-
-// enlargesOthers reports whether every list that a loop enlarges is another one than the
-// list that it reads.
-func (found *structures) enlargesOthers(growth *growth, read *shimast.Node) bool {
-	if growth.unknown || len(growth.fields) > settings.EmptyLength ||
-		slices.ContainsFunc(growth.unnamed, func(list *shimast.Node) bool { return !found.isOtherList(list, read) }) {
-		return false
-	}
-
-	for symbol := range growth.enlarged {
-		if !found.analyzer.isOnlyHolder(symbol, growth.loop) && (symbol.ValueDeclaration() == nil ||
-			!found.isOtherList(symbol.ValueDeclaration().Name(), read)) {
-			return false
-		}
-	}
-
-	return true
 }
 
 // onlyReadsParameter reports whether a function only reads the list that it gets.

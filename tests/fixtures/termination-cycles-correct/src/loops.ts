@@ -74,3 +74,20 @@ export function countTwice(folder: Folder): number {
   }
   return total;
 }
+
+// Another program can give one list twice. The push then closes a cycle behind the check, and the count of the rounds stops the walk.
+export interface Notes {
+  readonly noted: Folder[];
+}
+
+export function noteWithStack(folder: Folder, notes: Notes): number {
+  const waiting: Folder[] = [folder];
+  while (waiting.length > 0) {
+    const current = waiting.pop();
+    if (current !== undefined) {
+      notes.noted.push(current);
+      waiting.push(...current.folders);
+    }
+  }
+  return notes.noted.length;
+}

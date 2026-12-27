@@ -1,4 +1,4 @@
-// Another program can give a function the list of the module that it fills.
+// The program gives a function the list of the module that it fills.
 export const stored: number[] = [1];
 const renamed: number[] = [1];
 const only: number[] = [1];
@@ -21,4 +21,10 @@ export function storeOnly(values: readonly number[]): void {
   for (const value of values) {
     only.push(value);
   }
+}
+
+export function give(): void {
+  storeAll(stored);
+  storeRenamed(renamed);
+  storeOnly(only);
 }

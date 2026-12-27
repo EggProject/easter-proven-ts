@@ -27,11 +27,17 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	}
 
 	name := libraryName(target.node)
+	if flow.parses(call, name) {
+		call.known = true
+
+		return
+	}
 
 	owner, _, _ := strings.Cut(name, memberSeparator)
 	if protocols()[owner] {
 		call.known = true
-		flow.put(call.result, flow.outside)
+		flow.put(call.result, flow.answerAt(call.site))
+		flow.stepsThrough(call)
 
 		return
 	}
@@ -41,15 +47,45 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 		flow.mix(call)
 	}
 
+	if flow.runCollection(run) {
+		return
+	}
+
 	flow.makeResult(run)
 	flow.giveCallbacks(run)
 	flow.gatherValues(run)
+	flow.storeEntries(run)
 	flow.runGiven(run)
 	flow.runOwn(call, run.behaviour, run.contents)
 	flow.noteTrees(run)
 
-	if !givesPrimitive(target.node) {
+	flow.writeUnlisted(run, owner)
+
+	switch {
+	case givesPrimitive(target.node):
+	case flow.givesNewError(owner):
+		flow.put(call.result, flow.madeBy(call.site))
+	default:
 		flow.move(run.contents, call.result)
+	}
+}
+
+// givesNewError reports whether a call makes an error. It gives nothing but the new object,
+// which holds what the call gathers, and never what a conversion of its text gives. For any
+// other object the contents count as given too: await reads those of a Promise.
+func (flow *programFlow) givesNewError(owner string) bool {
+	return flow.given != nil && strings.HasSuffix(owner, errorConstructorName)
+}
+
+// writeUnlisted is what a function that is not in the list of those that end can write, and
+// what it keeps when it is bind, as in groups.set["bind"](groups).
+func (flow *programFlow) writeUnlisted(run *libraryRun, owner string) {
+	if !run.isListed {
+		flow.writeAnywhere(run.call, run.contents)
+	}
+
+	if slices.Contains(functionOwners(), owner) {
+		flow.bindUnfollowed(run.call)
 	}
 }
 
@@ -110,13 +146,7 @@ func (flow *programFlow) giveCallbacks(run *libraryRun) {
 func (flow *programFlow) gatherValues(run *libraryRun) {
 	call, contents := run.call, run.contents
 
-	flow.gather(call.receiver, contents, run.behaviour)
-	flow.each(call.receiver, func(held *entity) {
-		// Object.keys and Array.from give nothing that is Object or Array.
-		if held.kind != libraryEntity || !shimast.IsFunctionLike(held.node) {
-			flow.put(contents, held)
-		}
-	})
+	flow.each(call.receiver, func(held *entity) { flow.gatherReceiver(run, held) })
 
 	for _, argument := range call.arguments {
 		flow.gatherArgument(call, run.behaviour, argument, contents)
@@ -128,6 +158,19 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 
 	if run.name == resolversFunction {
 		flow.put(contents, flow.resolver(call.site, contents))
+	}
+}
+
+// gatherReceiver adds the object of the call. Object.keys and Array.from give nothing that is
+// Object or Array, nor what the program wrote to one of its members.
+func (flow *programFlow) gatherReceiver(run *libraryRun, held *entity) {
+	isFunction := held.kind == libraryEntity && shimast.IsFunctionLike(held.node)
+	if !isFunction || flow.given == nil {
+		flow.gather(flow.only(held), run.contents, run.behaviour)
+	}
+
+	if !isFunction {
+		flow.put(run.contents, held)
 	}
 }
 
@@ -218,7 +261,11 @@ func givesPrimitive(declaration *shimast.Node) bool {
 // membersOf adds the members of an entity to a cell, also those that it has from
 // other entities.
 func (flow *programFlow) membersOf(held *entity, into *valueCell) {
-	flow.family(held, map[*entity]bool{}, func(owner *entity) { flow.move(owner.every, into) })
+	if flow.given != nil {
+		flow.move(flow.contentsOf(held), into)
+	} else {
+		flow.family(held, map[*entity]bool{}, func(owner *entity) { flow.move(owner.every, into) })
+	}
 }
 
 // family tells watch of an entity, and of every entity whose members it has too.
@@ -261,6 +308,10 @@ func (flow *programFlow) gatherArgument(
 	}
 
 	flow.each(call.receiver, func(held *entity) {
+		if !flow.keepsArguments(held) {
+			return
+		}
+
 		kept := flow.member(held, elementsName)
 		flow.move(argument, kept)
 		flow.each(argument, func(given *entity) { flow.membersOf(given, kept) })

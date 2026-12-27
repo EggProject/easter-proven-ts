@@ -366,15 +366,6 @@
       {
         "code": "CP200",
         "file": "src/parameters.ts",
-        "line": 69,
-        "contains": [
-          "End not proven for the for...of over values in fieldGetter",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/parameters.ts",
         "line": 88,
         "contains": [
           "End not proven for the for...of over this.#values in Counter.walk",
@@ -504,42 +495,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/same-list-in-calls.ts",
-        "line": 159,
-        "contains": [
-          "End not proven for the for...of over from in exportedInObject",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-list-in-calls.ts",
-        "line": 171,
-        "contains": [
-          "End not proven for the for...of over values in Members.addAll",
-          "this.items.push(value)"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-list-in-calls.ts",
-        "line": 178,
-        "contains": [
-          "End not proven for the for...of over from in Members.copy",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-list-in-calls.ts",
-        "line": 191,
-        "contains": [
-          "End not proven for the for...of over from in exportedByDefault",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/same-list.ts",
         "line": 11,
         "contains": ["End not proven for the for...of over baskets in neverList"]
@@ -582,15 +537,6 @@
         "line": 45,
         "contains": [
           "list goes into parameter argument 3 of calledByCall.call, and parameter argument 2 of calledByCall.call at src/same-list.ts:45 holds it, too: the type of one of them allows a write that breaks a condition of the other"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-list.ts",
-        "line": 49,
-        "contains": [
-          "End not proven for the for...of over values in givenAway",
-          "runForever of @easter-proven-ts/types"
         ]
       },
       {

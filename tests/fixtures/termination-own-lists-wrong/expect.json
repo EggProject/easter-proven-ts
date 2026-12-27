@@ -320,6 +320,24 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 27,
+        "contains": ["stored is passed to storeAll"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 28,
+        "contains": ["renamed is passed to storeRenamed"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 29,
+        "contains": ["only is passed to storeOnly"]
+      },
+      {
         "code": "CP200",
         "file": "src/a-list-that-can-be-undefined.ts",
         "line": 3,

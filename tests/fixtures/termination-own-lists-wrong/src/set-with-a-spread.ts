@@ -7,3 +7,7 @@ export function f(names: string[], entry: [string, string[]]): number {
   }
   return groups.size;
 }
+
+export function give(names: string[]): number {
+  return f(names, ["a", names]);
+}

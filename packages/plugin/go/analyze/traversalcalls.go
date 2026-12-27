@@ -121,7 +121,7 @@ func (analyzer *Analyzer) declaredParameter(signature *shimchecker.Signature, po
 	}
 
 	parameters := slices.DeleteFunc(slices.Clone(signature.Declaration().Parameters()),
-		func(parameter *shimast.Node) bool { return parameter.Name().Text() == thisKeyword })
+		func(parameter *shimast.Node) bool { return isNamed(parameter.Name(), thisKeyword) })
 	if len(parameters) == settings.EmptyLength {
 		return nil
 	}

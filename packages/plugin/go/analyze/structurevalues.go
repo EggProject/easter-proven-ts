@@ -263,9 +263,14 @@ func reasonOfResult(call *shimast.Node) string {
 // second argument a function gets every object of the result as this and can change it
 // (https://tc39.es/ecma262/multipage/structured-data.html#sec-internalizejsonproperty).
 func (found *structures) readsText(call *shimast.Node) bool {
+	return len(call.Arguments()) == singleArgument && !isSpread(call.Arguments()[settings.FirstArgument]) &&
+		found.isParsing(call)
+}
+
+// isParsing reports whether a call is one of JSON.parse.
+func (found *structures) isParsing(call *shimast.Node) bool {
 	callee := skipOuter(call.Expression())
-	if !accessedNameIs(callee, "parse") || len(call.Arguments()) != singleArgument ||
-		isSpread(call.Arguments()[settings.FirstArgument]) {
+	if !accessedNameIs(callee, "parse") {
 		return false
 	}
 

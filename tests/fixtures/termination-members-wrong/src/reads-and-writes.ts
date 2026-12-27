@@ -1,5 +1,5 @@
-// Each getter and each setter here makes the list longer that is read. Another program
-// can give these lists and objects to every function, and then no function ends.
+// Each getter and each setter here makes the list longer that is read. No function that
+// gets this list and this object, as in given.ts, ends.
 
 export const readOnes: number[] = [1];
 export const writtenOnes: number[] = [1];

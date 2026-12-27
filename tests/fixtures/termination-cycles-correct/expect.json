@@ -208,6 +208,22 @@
       "expression": "module.walkTree((() => { const children = []; const tree = { children }; children.push({ children: [tree] }); return tree; })())",
       "throws": "ContractViolation",
       "message": "contract value without a cycle violated at walkTree parameter tree.children[0].children[0] "
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.partsOf({ name: 'a', children: [{ name: 'b', children: [] }, { name: 'c', children: [{ name: 'd', children: [] }] }] }).length",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.noteWithStack({ folders: [{ folders: [] }, { folders: [{ folders: [] }] }] }, { noted: [] })",
+      "returns": 4
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const noted = []; return module.noteWithStack({ folders: noted }, { noted }); })()",
+      "throws": "ContractViolation",
+      "message": "the walk goes on for longer than the value was large"
     }
   ]
 }

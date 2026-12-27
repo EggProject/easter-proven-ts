@@ -13,6 +13,18 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/a-callback-gets-a-field-with-a-hash.ts",
+        "line": 16,
+        "contains": ["basket cannot be moved into parameter this of basket.each"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-callback-gets-a-field-with-a-hash.ts",
+        "line": 16,
+        "contains": ["basket and (_value: number, _index: number, all: number[]): void => {"]
+      },
+      {
         "code": "CP200",
         "file": "src/a-class-that-extends-it.ts",
         "line": 5,
@@ -20,6 +32,14 @@
           "End not proven for the for...of over values in Basket.addAll",
           "this.items.add(value + 1) at src/a-class-that-extends-it.ts:6 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-class-that-extends-it.ts",
+        "line": 14,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
         ]
       },
       {
@@ -98,6 +118,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/a-field-with-a-hash-is-returned.ts",
+        "line": 16,
+        "contains": [
+          "basket and basket.all() are passed to basket.addAll together, and parameter this of basket.addAll can change them"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/a-generator-hands-out-a-field-with-a-hash.ts",
         "line": 8,
@@ -105,6 +133,14 @@
           "End not proven for the for...of over values in Basket.addAll",
           "this.#items.push(value) at src/a-generator-hands-out-a-field-with-a-hash.ts:9 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-generator-hands-out-a-field-with-a-hash.ts",
+        "line": 18,
+        "contains": [
+          "basket and all are passed to basket.addAll together, and parameter this of basket.addAll can change them"
         ]
       },
       {
@@ -118,6 +154,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/a-method-hands-out-this.ts",
+        "line": 20,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/a-method-returns-this-and-its-list.ts",
         "line": 8,
@@ -125,6 +169,14 @@
           "End not proven for the for...of over values in Basket.addAll",
           "this.items.push(value) at src/a-method-returns-this-and-its-list.ts:9 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-method-returns-this-and-its-list.ts",
+        "line": 19,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
         ]
       },
       {
@@ -166,6 +218,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/another-program-can-read-a-private-set.ts",
+        "line": 13,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/another-program-can-replace-a-private-method-with-an-index.ts",
         "line": 8,
@@ -195,6 +255,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/the-class-is-exported-later.ts",
+        "line": 14,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/the-class-is-given-away.ts",
         "line": 5,
@@ -202,6 +270,14 @@
           "End not proven for the for...of over values in Basket.addAll",
           "this.items.add(value + 1) at src/the-class-is-given-away.ts:6 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-class-is-given-away.ts",
+        "line": 17,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
         ]
       },
       {
@@ -215,6 +291,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/the-constant-is-exported-later.ts",
+        "line": 15,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/the-constant-is-exported.ts",
         "line": 5,
@@ -222,6 +306,14 @@
           "End not proven for the for...of over values in Basket.addAll",
           "this.items.add(value + 1) at src/the-constant-is-exported.ts:6 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-constant-is-exported.ts",
+        "line": 14,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
         ]
       },
       {
@@ -240,6 +332,14 @@
           "End not proven for the for...of over values in Basket.addAll",
           "this.items.add(value + 1) at src/the-constructor-stores-this.ts:10 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-constructor-stores-this.ts",
+        "line": 20,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
         ]
       },
       {
@@ -281,6 +381,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/the-object-goes-into-a-list.ts",
+        "line": 17,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/the-object-with-a-list-is-given-away.ts",
         "line": 5,
@@ -288,6 +396,14 @@
           "End not proven for the for...of over values in Basket.addAll",
           "this.items.push(value) at src/the-object-with-a-list-is-given-away.ts:6 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-object-with-a-list-is-given-away.ts",
+        "line": 18,
+        "contains": [
+          "basket and basket[\"items\"] are passed to basket.addAll together, and parameter this of basket.addAll can change them"
         ]
       },
       {

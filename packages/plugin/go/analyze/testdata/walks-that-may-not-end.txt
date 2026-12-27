@@ -1539,3 +1539,288 @@ export function f(): number {
   children.push(ring);
   return count(structuredClone(ring));
 }
+
+=== an empty list of two types in a traversal
+want: [CP200] End not proven for the for...of over tree.children in visit
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function visit(tree: Tree, seen: number[]): number {
+  seen.push(0);
+  for (const child of tree.children) {
+    seen.push(child === tree ? 1 : 2);
+  }
+  return seen.length;
+}
+export function f(): number {
+  const shared: never[] = [];
+  return visit({ children: shared }, shared);
+}
+
+=== the list of a basket is the list of the tree
+want: [CP200] End not proven for the for...of over tree.children in visit
+interface Tree {
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly prices: number[];
+}
+function visit(tree: Tree, basket: Basket): number {
+  basket.prices.push(0);
+  for (const child of tree.children) {
+    basket.prices.push(child === tree ? 1 : 0);
+  }
+  return 1;
+}
+export function f(): number {
+  const shared: never[] = [];
+  return visit({ children: shared }, { prices: shared });
+}
+
+=== the list of a class is the list of the parts
+want: [CP200] End not proven for the for...of over tree.children in Log.note
+interface Tree {
+  readonly children: readonly Tree[];
+}
+class Log {
+  public readonly all: number[];
+  public constructor(all: number[]) {
+    this.all = all;
+  }
+  public note(tree: Tree): number {
+    this.all.push(0);
+    for (const child of tree.children) {
+      this.all.push(child === tree ? 1 : 0);
+    }
+    return this.all.length;
+  }
+}
+export function f(): number {
+  const shared: never[] = [];
+  return new Log(shared).note({ children: shared });
+}
+
+=== a generator reads the parts that the basket gets
+want: [CP200] End not proven for the for...of over parts({ children }) in f
+interface Tree {
+  readonly children: Tree[];
+}
+function* parts(tree: Tree): Generator<Tree, void> {
+  for (const child of tree.children) {
+    yield child;
+  }
+}
+export function f(): number {
+  const children: Tree[] = [{ children: [] }];
+  const basket = { trees: children };
+  let count = 0;
+  for (const child of parts({ children })) {
+    basket.trees.push(child);
+    count = count + 1;
+  }
+  return count;
+}
+
+=== a recursion behind a generator gets the list
+want: [CP200] End not proven for the for...of over parts(box.tree) in f
+interface Tree {
+  readonly children: Tree[];
+}
+interface Box {
+  readonly tree: Tree;
+}
+function* parts(tree: Tree): Generator<Tree, void> {
+  for (const child of tree.children) {
+    yield child;
+  }
+}
+function add(first: Tree[], next: Tree[], depth: number): void {
+  if (depth > 0) {
+    add(next, next, depth - 1);
+  }
+  first.push({ children: [] });
+}
+export function f(box: Box): number {
+  let count = 0;
+  for (const child of parts(box.tree)) {
+    const other: Tree[] = [];
+    add(other, box.tree.children, 1);
+    count = count + child.children.length;
+  }
+  return count;
+}
+
+=== a caller gives the parts as the list of the leaves
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, found: Tree[]): void {
+  if (tree.children.length === 0) {
+    found.push(tree);
+  }
+  for (const child of tree.children) {
+    f(child, found);
+  }
+}
+
+=== an exported list comes back as the parts
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export const found: Tree[] = [];
+export function f(tree: Tree): void {
+  for (const child of tree.children) {
+    found.push(tree);
+    f(child);
+  }
+}
+
+=== a push in front of the first part
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, found: Tree[]): void {
+  found.push(tree);
+  const first = tree.children[0];
+  if (first !== undefined) {
+    f(first, found);
+  }
+}
+
+=== a push into an exported list
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export const found: Tree[] = [];
+export function f(tree: Tree): void {
+  found.push(tree);
+  const first = tree.children[0];
+  if (first !== undefined) {
+    f(first);
+  }
+}
+
+=== a write of an element into a list of a caller
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, found: Tree[]): void {
+  found[0] = tree;
+  const first = tree.children[0];
+  if (first !== undefined) {
+    f(first, found);
+  }
+}
+
+=== a push between the check and the walk
+want: [CP200] End not proven for the recursion walk -> walk
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function walk(tree: Tree): number {
+  let count = 1;
+  for (const child of tree.children) {
+    count = count + walk(child);
+  }
+  return count;
+}
+export function f(tree: Tree, found: Tree[]): number {
+  found.push(tree);
+  return walk(tree);
+}
+
+=== a push in a function that the walk calls
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly trees: Tree[];
+}
+function note(tree: Tree, basket: Basket): void {
+  basket.trees.push(tree);
+}
+export function f(tree: Tree, basket: Basket): number {
+  note(tree, basket);
+  const first = tree.children[0];
+  return first === undefined ? 0 : f(first, basket);
+}
+
+=== a list of a caller in place of the default
+want: [CP200] End not proven for the recursion walk -> walk
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function walk(tree: Tree, found: Tree[] = []): number {
+  found.push(tree);
+  const first = tree.children[0];
+  return first === undefined ? 0 : walk(first, found);
+}
+export function f(tree: Tree, found: Tree[]): number {
+  return walk(tree, found) + walk(tree);
+}
+
+=== a list of the call before
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+let last: Tree[] = [];
+export function get(): Tree[] {
+  return last;
+}
+export function f(tree: Tree): number {
+  last.push(tree);
+  const first = tree.children[0];
+  return first === undefined ? 0 : f(first);
+}
+
+=== a method pushes into a list of a caller
+want: [CP200] End not proven for the recursion Walks.run -> Walks.run
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export class Walks {
+  public static run(tree: Tree, found: Tree[]): number {
+    found.push(tree);
+    const first = tree.children[0];
+    return first === undefined ? 0 : Walks.run(first, found);
+  }
+}
+
+=== a list of a caller behind any
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, found: any): number {
+  found.push(tree);
+  const first = tree.children[0];
+  return first === undefined ? 0 : f(first, found);
+}
+
+=== a second call gives the list of the basket
+want: [CP200] End not proven for the for...of over trees in countAll
+interface Tree {
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly trees: Tree[];
+}
+function countAll(trees: readonly Tree[], basket: Basket): number {
+  let count = 0;
+  for (const tree of trees) {
+    basket.trees.push({ children: [] });
+    count = count + 1 + countAll(tree.children, basket);
+  }
+  return count;
+}
+export function f(): number {
+  const trees: Tree[] = [{ children: [] }];
+  return countAll(trees, { trees });
+}

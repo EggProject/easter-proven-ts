@@ -15,7 +15,6 @@ class H { public all: PositiveOrZeroNumber[] = [];
   this.all.push(ps.length); this.all.push(...ps); this.all[0] = p; } }
 
 === elements fit
-end not proven: for the for...of over ps in H.add
 class H { public all: Good[] = []; public add(ps: readonly Good[]): void { const first = ps[0];
   if (first !== undefined) { this.all.push(first); } for (const p of ps) { this.all.push(p); } } }
 

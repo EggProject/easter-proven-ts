@@ -54,6 +54,18 @@
       "expression": "module.asserted()",
       "throws": "ContractViolation",
       "message": "violated at kept parameter price (src/function-type-of-parameter.ts:5): got -1"
+    },
+    {
+      "module": "list-of-a-field-in-a-loop.js",
+      "expression": "(() => { const store = new module.Store(); store.addAll(store.all.concat('a')); store.addAll(store.all); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "list-of-a-field-in-a-loop.js",
+      "expression": "(() => { const list = [1]; module.intoField(list, { prices: list }); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
     }
   ]
 }

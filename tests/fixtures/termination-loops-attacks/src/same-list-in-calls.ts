@@ -133,8 +133,8 @@ export function behindInterface(): void {
   copier.copy(list, list);
 }
 
-// Another program can call these with one list twice, and nothing checks that at
-// their entry.
+// Only another program can call the functions from here on with one list twice, and the
+// size check that the plugin writes into the loop stops that.
 export function exported(from: readonly number[], to: number[]): void {
   for (const value of from) {
     to.push(value);

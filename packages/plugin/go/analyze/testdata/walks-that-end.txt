@@ -685,3 +685,137 @@ export function count(tree: Tree): number {
   }
   return total;
 }
+
+=== a walk that notes names in a basket
+interface Tree {
+  readonly name: string;
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly names: string[];
+}
+function visit(tree: Tree, basket: Basket): void {
+  basket.names.push(tree.name);
+  for (const child of tree.children) {
+    visit(child, basket);
+  }
+}
+export function f(): number {
+  const basket: Basket = { names: [] };
+  visit({ name: "a", children: [{ name: "b", children: [] }] }, basket);
+  return basket.names.length;
+}
+
+=== an index loop over the parts that fills a list of texts
+interface Tree {
+  readonly name: string;
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly names: string[];
+}
+export function f(tree: Tree, basket: Basket): number {
+  for (let index = 0; index < tree.children.length; index++) {
+    basket.names.push(tree.children[index]?.name ?? "");
+  }
+  return 1;
+}
+
+=== a walk that fills a list of the module
+interface Tree {
+  readonly name: string;
+  readonly children: readonly Tree[];
+}
+const names: string[] = [];
+function visit(tree: Tree): void {
+  for (const child of tree.children) {
+    names.push(child.name);
+    visit(child);
+  }
+}
+export function f(): number {
+  visit({ name: "a", children: [{ name: "b", children: [] }] });
+  return names.length;
+}
+
+=== a push that no walk runs
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function note(tree: Tree, found: Tree[]): void {
+  found.push(tree);
+}
+export function f(tree: Tree): number {
+  let count = 1;
+  for (const child of tree.children) {
+    count = count + f(child);
+  }
+  return count;
+}
+
+=== a walk that notes names for a caller
+interface Tree {
+  readonly name: string;
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, names: string[]): void {
+  names.push(tree.name);
+  for (const child of tree.children) {
+    f(child, names);
+  }
+}
+
+=== a stack walk that fills a list of a caller
+interface Tree {
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly trees: Tree[];
+}
+export function f(tree: Tree, basket: Basket): void {
+  const stack: Tree[] = [tree];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current !== undefined) {
+      basket.trees.push(current);
+      stack.push(...current.children);
+    }
+  }
+}
+
+=== a walk that joins new lists
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree): Tree[] {
+  const found: Tree[] = [];
+  for (const child of tree.children) {
+    found.push(child);
+    for (const deep of f(child)) {
+      found.push(deep);
+    }
+  }
+  return found;
+}
+
+=== a walk over a list beside a basket
+interface Tree {
+  readonly name: string;
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly names: string[];
+}
+export function add(basket: Basket, name: string): void {
+  basket.names.push(name);
+}
+function countAll(trees: readonly Tree[]): number {
+  let count = 0;
+  for (const tree of trees) {
+    count = count + countWithAll(tree);
+  }
+  return count;
+}
+export function countWithAll(tree: Tree): number {
+  return 1 + countAll(tree.children);
+}

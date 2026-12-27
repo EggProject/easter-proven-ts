@@ -1,6 +1,6 @@
 // The object has a getter that the type of the parameter does not name. A copy of an
-// object reads every field that it has, and Record<string, number> names none. Another
-// program can give each function the list and the object of this file.
+// object reads every field that it has, and Record<string, number> names none. The
+// file given.ts gives the functions the list and the object of this file.
 
 export const names: string[] = ["price"];
 

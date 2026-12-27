@@ -184,7 +184,7 @@ func (growth *growthSearch) inClass(class, call *shimast.Node) {
 
 	if growth.enters(class) {
 		for _, name := range code.fields {
-			growth.inAccessors(call, growth.analyzer.accessorsNamed(name, writeAccess))
+			growth.inAccessors(call, growth.analyzer.accessorsNamed(name, writeAccess, nil))
 		}
 
 		for _, initializer := range code.initializers {

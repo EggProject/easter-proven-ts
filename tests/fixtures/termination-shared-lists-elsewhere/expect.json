@@ -1,0 +1,35 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/reached.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for Object.defineProperty(box, \"price\", { get: (): number => seen.push(1) }) in module top level.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reached.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over seen in sumOfReached.",
+          "box.price at src/reached.ts:10 can add an element to seen during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/settings.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for Object.defineProperty(settings, \"price\", { get: (): number => 2 }) in module top level.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      }
+    ]
+  }
+}

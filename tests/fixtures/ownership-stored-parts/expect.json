@@ -213,15 +213,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/one-object-twice-in-map.ts",
-        "line": 6,
-        "contains": [
-          "Contract not proven for end of the for...of loop in run",
-          "items can get elements while the loop runs, from its body or from other code that holds the list"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/one-object-twice-in-map.ts",
         "line": 6,

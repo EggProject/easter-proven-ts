@@ -13,3 +13,8 @@ class Basket {
 export function f(): Basket {
   return new Basket().self();
 }
+
+// The program itself gives the list.
+export function give(basket: Basket): void {
+  basket.addAll(basket["items"]);
+}

@@ -10,3 +10,10 @@ export class Basket {
     }
   }
 }
+
+// The program itself gives the list.
+export function give(basket: Basket): void {
+  basket.each((_value: number, _index: number, all: number[]): void => {
+    basket.addAll(all);
+  });
+}

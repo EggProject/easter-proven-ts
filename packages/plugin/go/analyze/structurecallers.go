@@ -1,0 +1,197 @@
+package analyze
+
+import (
+	"maps"
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// A walk that a caller from outside starts looks for a cycle before its first statement.
+// This says nothing about what the walk itself does afterwards: when the caller gives the
+// list tree.children a second time as another parameter, a push into this parameter closes
+// a cycle behind the check. No name in the program shows that the two are one list, so the
+// search for the names (unchangedNames) does not find it. A loop counts its rounds and
+// stops. A recursion has no such count.
+
+const changesGivenList = "can put something into a list that a caller can also give as a part of the walked value"
+
+// changedOnWalk is the first place that can change the walked parts, or nil when no place can.
+func (found *structures) changedOnWalk(part *recursivePart, names []string) *obstacle {
+	if changed := found.unchangedNames(names); changed != nil {
+		return changed
+	}
+
+	return found.changedByCaller(part, names)
+}
+
+// changedByCaller is the first place that runs after the check for a cycle and before the
+// end of a walk, and puts an object into a list that another program can give as a part of
+// the walked object too, or nil when there is none.
+func (found *structures) changedByCaller(part *recursivePart, names []string) *obstacle {
+	var running map[*shimast.Node]bool
+
+	for _, list := range found.partsIndex().growths {
+		if running == nil {
+			running = found.runningWith(part)
+		}
+
+		if running[found.analyzer.recursion.graph.runner(list)] &&
+			!found.isMadeOnWalk(list, map[*shimast.Node]bool{}) && found.canBeGivenAsPart(list, names) {
+			return &obstacle{node: list.Parent, reason: changesGivenList}
+		}
+	}
+
+	return nil
+}
+
+// runningWith are the codes that can run in a call from outside that reaches a part of the
+// call graph.
+func (found *structures) runningWith(part *recursivePart) map[*shimast.Node]bool {
+	graph := found.analyzer.recursion.graph
+	running := map[*shimast.Node]bool{}
+
+	for code := range graph.runs {
+		reached := graph.reachedFrom(code)
+
+		if found.startsOutside(code) &&
+			slices.ContainsFunc(part.codes, func(walked *shimast.Node) bool { return reached[walked] }) {
+			maps.Copy(running, reached)
+		}
+	}
+
+	return running
+}
+
+// startsOutside reports whether another program can run a code. It cannot run the code of a
+// module a second time.
+func (found *structures) startsOutside(code *shimast.Node) bool {
+	return (shimast.IsFunctionLike(code) || isClass(code)) && found.isVisible(code)
+}
+
+// reachedFrom are the codes that a code can run, and the code itself.
+func (graph *callGraph) reachedFrom(code *shimast.Node) map[*shimast.Node]bool {
+	reached := map[*shimast.Node]bool{}
+
+	graph.reaches(code, func(next *shimast.Node) bool {
+		reached[next] = true
+
+		return false
+	})
+
+	return reached
+}
+
+// canBeGivenAsPart reports whether a list can be the one in a field with one of some names,
+// also when only another program makes it so.
+func (found *structures) canBeGivenAsPart(list *shimast.Node, names []string) bool {
+	analyzer := found.analyzer
+
+	return slices.ContainsFunc(names, func(name string) bool {
+		return slices.ContainsFunc(found.partsIndex().reads[name], func(read *shimast.Node) bool {
+			if read.Kind == shimast.KindBindingElement {
+				read = read.Name()
+			}
+
+			return analyzer.mayHoldList(analyzer.checker.GetTypeAtLocation(read)) && found.canBeGivenAs(list, read)
+		})
+	})
+}
+
+// canBeGivenAs reports whether another program can make two expressions stand for one
+// object: it gives one object at two ways, or gives an object of the program that it got.
+// What the program alone does is followed by its names (unchangedNames, cycleIn).
+func (found *structures) canBeGivenAs(one, other *shimast.Node) bool {
+	first, second := found.analyzer.objectsOf(one), found.analyzer.objectsOf(other)
+	if len(first) == settings.EmptyLength || len(second) == settings.EmptyLength {
+		return true
+	}
+
+	return slices.ContainsFunc(first, found.isFromOutside) && slices.ContainsFunc(second, found.canComeBack) ||
+		slices.ContainsFunc(first, found.canComeBack) && slices.ContainsFunc(second, found.isFromOutside)
+}
+
+// isMadeOnWalk reports whether the call from outside that runs the code around a list has
+// made the list after its start: no value that a caller gave can have it as a part.
+func (found *structures) isMadeOnWalk(list *shimast.Node, seen map[*shimast.Node]bool) bool {
+	function := outerFunction(list)
+	if function == nil {
+		return false
+	}
+
+	if found.analyzer.isMadeIn(list, function) {
+		return true
+	}
+
+	symbol := found.analyzer.namedVariable(skipOuter(list))
+	if symbol == nil || symbol.ValueDeclaration() == nil || symbol.ValueDeclaration().Kind != shimast.KindParameter ||
+		found.getsOtherValues(symbol) {
+		return false
+	}
+
+	return found.getsMadeOnWalk(symbol.ValueDeclaration(), seen)
+}
+
+// getsMadeOnWalk reports whether every call of a function that no other program can call gives a
+// parameter a list that isMadeOnWalk. A parameter that is asked again gets nothing else.
+func (found *structures) getsMadeOnWalk(parameter *shimast.Node, seen map[*shimast.Node]bool) bool {
+	if seen[parameter] {
+		return true
+	}
+
+	seen[parameter] = true
+	value := parameter.Initializer()
+
+	return found.isReviver(parameter.Parent) || !found.isVisible(parameter.Parent) &&
+		(value == nil || found.analyzer.isMadeIn(value, parameter.Parent)) && found.callersMake(parameter, seen)
+}
+
+// isReviver reports whether a function is the one that JSON.parse calls for each value of
+// the tree that it makes.
+func (found *structures) isReviver(function *shimast.Node) bool {
+	call := withOuter(function).Parent
+
+	return call.Kind == shimast.KindCallExpression && len(call.Arguments()) > settings.SecondArgument &&
+		skipOuter(call.Arguments()[settings.SecondArgument]) == function && found.isParsing(call)
+}
+
+// callersMake is getsMadeOnWalk for the calls. One without the argument gives the default.
+func (found *structures) callersMake(parameter *shimast.Node, seen map[*shimast.Node]bool) bool {
+	return !slices.ContainsFunc(found.callers[codeWith(parameter)], func(run codeRun) bool {
+		argument := found.argumentOf(run, parameter)
+		if argument.isKnown && argument.value == nil {
+			return parameter.Initializer() == nil
+		}
+
+		return argument.value == nil || !run.direct || !found.isMadeOnWalk(argument.value, seen)
+	})
+}
+
+// isFromOutside reports whether another program can give an object at the place where the
+// search for the values (givenFlow) starts from. It starts from every parameter, also from
+// the one of a function that only the program calls.
+func (found *structures) isFromOutside(held *entity) bool {
+	if !held.isGiven() || held.origin == nil {
+		return held.isGiven()
+	}
+
+	root, isPlace := held.origin.root.(*shimast.Node)
+
+	switch {
+	case !isPlace || held.origin.isAnswer:
+		return true
+	case root.Kind == shimast.KindParameter:
+		return found.isVisible(root.Parent)
+	case held.origin.isParsed():
+		return found.analyzer.givenFlow().isKeptGiven(held)
+	default:
+		return true
+	}
+}
+
+// canComeBack reports whether a place can hold an object that another program has.
+func (found *structures) canComeBack(held *entity) bool {
+	return !held.isGiven() || found.isFromOutside(held)
+}

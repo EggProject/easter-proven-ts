@@ -19,8 +19,10 @@ type partIndex struct {
 	general *obstacle
 	// lists are values that can be an array which is a part, although no name shows it.
 	lists []*shimast.Node
-	// grown says that a list which is no variable gets a value.
-	grown bool
+	// growths are the lists into which a value goes that is no number and no text.
+	growths []*shimast.Node
+	// grown are the lists that get a value and are no variable.
+	grown []*shimast.Node
 }
 
 // The reasons why a place keeps a proof from being made.
@@ -38,7 +40,7 @@ func (found *structures) partsIndex() *partIndex {
 
 	found.index = &partIndex{
 		reads: map[string][]*shimast.Node{}, writes: map[string][]*shimast.Node{}, lists: nil, general: nil,
-		grown: false,
+		grown: nil, growths: nil,
 	}
 
 	for _, file := range found.analyzer.program.SourceFiles() {
@@ -219,6 +221,8 @@ func (found *structures) noteAccess(access *shimast.Node) {
 	analyzer := found.analyzer
 	name, isKnown := analyzer.accessedName(access)
 
+	found.noteElement(access)
+
 	if access.Kind == shimast.KindElementAccessExpression && !isKnown {
 		found.noteUnknownName(access)
 
@@ -242,6 +246,14 @@ func (found *structures) noteAccess(access *shimast.Node) {
 	found.index.reads[name] = append(found.index.reads[name], access)
 }
 
+// noteElement records a write under a key: it can put a value into a list.
+func (found *structures) noteElement(access *shimast.Node) {
+	if access.Kind == shimast.KindElementAccessExpression && isWriteTarget(access) &&
+		!found.writesPrimitive(access) {
+		found.index.growths = append(found.index.growths, access.Expression())
+	}
+}
+
 // noteGrowth records a method that puts values into a list. One that is not called in
 // place can run on any list.
 func (found *structures) noteGrowth(access *shimast.Node) {
@@ -252,7 +264,13 @@ func (found *structures) noteGrowth(access *shimast.Node) {
 		return
 	}
 
-	found.index.grown = found.index.grown || skipOuter(access.Expression()).Kind != shimast.KindIdentifier
+	if !found.analyzer.arePrimitive(call.Arguments()) {
+		found.index.growths = append(found.index.growths, access.Expression())
+	}
+
+	if skipOuter(access.Expression()).Kind != shimast.KindIdentifier {
+		found.index.grown = append(found.index.grown, access.Expression())
+	}
 }
 
 // noteUnknownName records an access whose name only the run knows.

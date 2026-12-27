@@ -15,6 +15,8 @@ import (
 // itself made is never excluded.
 func (flow *programFlow) isExcluded(expression *shimast.Node, held *entity) bool {
 	switch {
+	case held.kind == outsideEntity && flow.given != nil:
+		return flow.graph.analyzer.isPrimitive(expression) && flow.isChecked(expression)
 	case held.kind == outsideEntity:
 		return flow.isPlain(flow.graph.analyzer.checker.GetTypeAtLocation(expression)) && flow.isChecked(expression)
 	case held.kind == libraryEntity || held.mixed:
