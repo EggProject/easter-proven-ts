@@ -22,8 +22,8 @@ type construction struct {
 	unseen bool
 }
 
-// constructionOf is the construction of a new expression whose class has a
-// name, or of super(...); nil for another call. TypeScript resolves the call to
+// constructionOf is the construction of a new expression whose class is known
+// (projectClass), or of super(...); nil for another call. TypeScript resolves the call to
 // the constructor that is written, and shows neither the fields of the classes
 // before it nor those of a class without any.
 func (analyzer *Analyzer) constructionOf(node *shimast.Node) *construction {
@@ -47,11 +47,8 @@ func (analyzer *Analyzer) constructionOf(node *shimast.Node) *construction {
 // runs next, or nil when a constructor written in the project says that or
 // none is left.
 func (analyzer *Analyzer) constructs(made *construction, class *shimast.Node) *shimast.Node {
-	if hasDecorator(class) {
-		made.unseen = true
-
-		return nil
-	}
+	// A decorator adds code to what is written, and takes none of it away.
+	made.unseen = made.unseen || hasDecorator(class)
 
 	if constructor := constructorOf(class); constructor != nil {
 		made.runs = append(made.runs, constructor)
@@ -59,7 +56,7 @@ func (analyzer *Analyzer) constructs(made *construction, class *shimast.Node) *s
 		return nil
 	}
 
-	if hasFieldValues(class) {
+	if hasFieldValues(class) || hasDecorator(class) {
 		made.runs = append(made.runs, class)
 	}
 
@@ -68,7 +65,7 @@ func (analyzer *Analyzer) constructs(made *construction, class *shimast.Node) *s
 
 	if base != nil && next == nil {
 		made.library = base
-		made.unseen = !analyzer.namesLibrary(base)
+		made.unseen = made.unseen || !analyzer.namesLibrary(base)
 	}
 
 	return next
@@ -76,13 +73,19 @@ func (analyzer *Analyzer) constructs(made *construction, class *shimast.Node) *s
 
 // constructedBy is the class of the project a call makes an object of, or nil.
 func (analyzer *Analyzer) constructedBy(node *shimast.Node) *shimast.Node {
+	return analyzer.projectClass(classValue(node))
+}
+
+// classValue is the expression whose class new makes an object of, or whose constructor
+// super(...) calls; nil for another call.
+func classValue(node *shimast.Node) *shimast.Node {
 	callee := calleeOf(node)
 
 	switch {
 	case callee.Kind == shimast.KindSuperKeyword:
-		return analyzer.projectClass(extendedBy(classAround(node)))
+		return extendedBy(classAround(node))
 	case node.Kind == shimast.KindNewExpression:
-		return analyzer.projectClass(callee)
+		return callee
 	default:
 		return nil
 	}
@@ -114,19 +117,45 @@ func extendedBy(class *shimast.Node) *shimast.Node {
 	return nil
 }
 
-// projectClass is the class declaration of the project an expression names, or
-// nil. One that is only declared hides what it runs.
-func (analyzer *Analyzer) projectClass(name *shimast.Node) *shimast.Node {
-	if name == nil || !analyzer.namesClass(name) {
+// projectClass is the class of the project that an expression always stands for: one
+// that is written there, or that it names, also through constants; nil for any other.
+// The value of this can be a class that extends the one around it, and a class that is
+// only declared hides what it runs.
+func (analyzer *Analyzer) projectClass(expression *shimast.Node) *shimast.Node {
+	if expression == nil {
 		return nil
 	}
 
-	class := analyzer.valueSymbol(name).ValueDeclaration()
-	if !analyzer.isProjectFile(sourceFileOf(class)) || isAmbient(class) {
+	class := analyzer.behindConstants(expression)
+	if symbol := analyzer.valueSymbol(class); symbol != nil && class.Kind != shimast.KindThisKeyword &&
+		class.Kind != shimast.KindClassExpression {
+		class = symbol.ValueDeclaration()
+	}
+
+	if class == nil || !isClass(class) || !analyzer.isProjectFile(sourceFileOf(class)) || isAmbient(class) {
 		return nil
 	}
 
 	return class
+}
+
+// behindConstants is the expression whose value a name has that stands for a constant,
+// also through other constants.
+func (analyzer *Analyzer) behindConstants(expression *shimast.Node) *shimast.Node {
+	expression = skipOuter(expression)
+	seen := map[*shimast.Node]bool{}
+
+	for expression.Kind == shimast.KindIdentifier {
+		initializer := constantInitializer(analyzer.valueSymbol(expression))
+		if initializer == nil || seen[initializer] {
+			break
+		}
+
+		seen[initializer] = true
+		expression = skipOuter(initializer)
+	}
+
+	return expression
 }
 
 func constructorOf(class *shimast.Node) *shimast.Node {
@@ -158,14 +187,14 @@ func hasDecorator(class *shimast.Node) bool {
 // constructionEffects is what a construction does. Another constructor can be
 // in the place of an inherited one when the prototype of a class is changed.
 func (analyzer *Analyzer) constructionEffects(made *construction, declaration *shimast.Node) *functionEffects {
-	if made.unseen {
-		return invisibleEffects(declaration)
-	}
-
 	// Without a constructor the only effects are those of the fields.
 	result := noEffects(nil)
 	for _, run := range slices.Backward(made.runs) {
 		result = analyzer.included(result, run)
+	}
+
+	if made.unseen {
+		result.include(invisibleEffects(declaration))
 	}
 
 	key := memberKey{name: superName, kind: calledMember}

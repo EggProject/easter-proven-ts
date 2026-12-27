@@ -198,108 +198,57 @@ func (walker *ownershipWalker) inheritedConstructor(node *shimast.Node) {
 		return
 	}
 
-	seen := map[*shimast.Node]bool{}
+	made := walker.analyzer.constructionOf(node)
+	if made == nil {
+		walker.hiddenClass(classValue(node))
 
-	for made := classValue(node); made != nil; {
-		class := walker.analyzer.classWritten(made)
-		if class == nil {
-			walker.hiddenClass(made)
-
-			return
-		}
-
-		if seen[class] {
-			return
-		}
-
-		seen[class] = true
-		made = walker.constructs(class)
-	}
-}
-
-// constructs records what one class runs when an object is made, and returns the
-// expression whose class runs next, or nil.
-func (walker *ownershipWalker) constructs(class *shimast.Node) *shimast.Node {
-	if constructor := constructorOf(class); constructor != nil {
-		// An assertion hides it from TypeScript. It calls super(...) itself.
-		walker.runs(walker.analyzer.effectsOf(constructor))
-
-		return nil
+		return
 	}
 
-	walker.runs(walker.analyzer.effectsOf(class))
-
-	return extendedBy(class)
-}
-
-// classValue is the expression whose class new makes an object of, or whose constructor
-// super(...) calls; nil for another call.
-func classValue(node *shimast.Node) *shimast.Node {
-	callee := calleeOf(node)
-
-	switch {
-	case callee.Kind == shimast.KindSuperKeyword:
-		return extendedBy(classAround(node))
-	case node.Kind == shimast.KindNewExpression:
-		return callee
-	default:
-		return nil
+	for _, run := range made.runs {
+		walker.runs(walker.analyzer.effectsOf(run))
 	}
+
+	walker.hiddenClass(made.library)
 }
 
 // hiddenClass records that the class which an expression stands for is not known. One
 // of the project can write every variable of the project in its fields, also behind the
 // type of a class of the library, which it can extend. Only a name that is declared
-// outside of the project always stands for a class from there.
+// outside of the project always stands for a class from there; a field with such a
+// name, like constructor, can hold every class.
 func (walker *ownershipWalker) hiddenClass(made *shimast.Node) {
-	if walker.analyzer.namesLibrary(made) {
+	if made == nil || walker.analyzer.namesLibraryClass(made) {
 		return
 	}
 
 	walker.unanalysedCall()
 
-	declaration := declarationOf(walker.analyzer.valueSymbol(walker.analyzer.behindConstants(made)))
-	if declaration == nil || walker.analyzer.isProjectFile(sourceFileOf(declaration)) {
+	value := walker.analyzer.behindConstants(made)
+
+	declaration := declarationOf(walker.analyzer.valueSymbol(value))
+	if declaration == nil || isMemberAccess(value) || walker.analyzer.isProjectFile(sourceFileOf(declaration)) {
 		walker.runs(anyEffects())
 	}
 }
 
-// classWritten is the class of the project that an expression always stands for: one
-// that is written there, or that it names, also through constants; nil for any other.
-// The value of this can be a class that extends the one around it.
-func (analyzer *Analyzer) classWritten(expression *shimast.Node) *shimast.Node {
-	value := analyzer.behindConstants(expression)
+// globalObjectName names the object that holds every global value.
+const globalObjectName = "globalThis"
 
-	class := value
-	if symbol := analyzer.valueSymbol(value); symbol != nil && value.Kind != shimast.KindThisKeyword &&
-		value.Kind != shimast.KindClassExpression {
-		class = symbol.ValueDeclaration()
+// namesLibraryClass reports whether an expression always stands for a class of the
+// library: a global name, or a member of a global object.
+func (analyzer *Analyzer) namesLibraryClass(made *shimast.Node) bool {
+	if !analyzer.namesLibrary(made) {
+		return false
 	}
 
-	if class == nil || !isClass(class) || !analyzer.isProjectFile(sourceFileOf(class)) || isAmbient(class) {
-		return nil
+	if !isMemberAccess(made) || analyzer.isNamespace(made) {
+		return true
 	}
 
-	return class
-}
+	global := skipOuter(made.Expression())
 
-// behindConstants is the expression whose value a name has that stands for a constant,
-// also through other constants.
-func (analyzer *Analyzer) behindConstants(expression *shimast.Node) *shimast.Node {
-	expression = skipOuter(expression)
-	seen := map[*shimast.Node]bool{}
-
-	for expression.Kind == shimast.KindIdentifier {
-		initializer := constantInitializer(analyzer.valueSymbol(expression))
-		if initializer == nil || seen[initializer] {
-			break
-		}
-
-		seen[initializer] = true
-		expression = skipOuter(initializer)
-	}
-
-	return expression
+	return global.Kind == shimast.KindIdentifier && global.Text() == globalObjectName
 }
 
 // initializers walks the values of the fields of a class in its summary, or in that

@@ -13,7 +13,7 @@ import (
 // isMadeAfter reports whether an expression is a constant that holds only the literal
 // it is declared with, and the function that declares it has got the object of the
 // variable, a parameter, before that. The literal then is another object, and none of
-// its fields can lead to the first one.
+// its fields can lead to the first one, because only its own fields are used.
 func (analyzer *Analyzer) isMadeAfter(source *shimast.Node, symbol *shimast.Symbol) bool {
 	source = skipOuter(source)
 	if source.Kind != shimast.KindIdentifier || !isParameter(symbol) {
@@ -24,17 +24,32 @@ func (analyzer *Analyzer) isMadeAfter(source *shimast.Node, symbol *shimast.Symb
 	literal := constantInitializer(made)
 	got := functionAround(symbol.ValueDeclaration())
 
-	return literal != nil && got != nil && within(literal, got) && isLiteralOfItsOwn(skipOuter(literal)) &&
-		!analyzer.assignedAnywhere(got)[symbol.Name()] && holdsOneObject(analyzer.bindingType(made))
+	return literal != nil && got != nil && within(literal, got) && analyzer.holdsNoOther(skipOuter(literal)) &&
+		!analyzer.assignedAnywhere(got)[symbol.Name()] && holdsOneObject(analyzer.bindingType(made)) &&
+		onlyItsFields(got, made)
 }
 
-// isLiteralOfItsOwn reports whether an expression is an object literal that copies no
-// other object: such a copy can have fields that no type shows.
-func isLiteralOfItsOwn(expression *shimast.Node) bool {
+// holdsNoOther reports whether an expression is an object literal with no other object
+// in it. Its fields are read, because an assertion, a computed name or a spread can put
+// one there that the type of the literal does not show.
+func (analyzer *Analyzer) holdsNoOther(expression *shimast.Node) bool {
 	return expression.Kind == shimast.KindObjectLiteralExpression &&
 		!slices.ContainsFunc(expression.Properties(), func(property *shimast.Node) bool {
-			return property.Kind == shimast.KindSpreadAssignment
+			return property.Kind != shimast.KindPropertyAssignment || analyzer.isReference(property.Initializer())
 		})
+}
+
+// onlyItsFields reports whether code names a constant, after its declaration, only to
+// read or write a field that its type shows. Behind an assertion, in a call and under
+// another name it can get a field that holds another object.
+func onlyItsFields(code *shimast.Node, constant *shimast.Symbol) bool {
+	if code.Kind == shimast.KindIdentifier && code.Text() == constant.Name() &&
+		code.Parent != constant.ValueDeclaration() {
+		return code.Parent.Kind == shimast.KindPropertyAccessExpression
+	}
+
+	// ForEachChild stops at the first other use.
+	return !code.ForEachChild(func(child *shimast.Node) bool { return !onlyItsFields(child, constant) })
 }
 
 func holdsOneObject(declared *shape) bool {
@@ -119,9 +134,10 @@ func (analyzer *Analyzer) assigns(node *shimast.Node, symbol *shimast.Symbol) bo
 	return found
 }
 
-// assignsLiteral reports whether an assignment gives one name an object literal.
+// assignsLiteral reports whether an assignment gives one name an object literal, and
+// nothing else: the value of the assignment is that object, too.
 func assignsLiteral(node *shimast.Node) bool {
-	if node.Kind != shimast.KindBinaryExpression {
+	if node.Kind != shimast.KindBinaryExpression || node.Parent.Kind != shimast.KindExpressionStatement {
 		return false
 	}
 

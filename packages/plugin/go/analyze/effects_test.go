@@ -844,8 +844,49 @@ func TestCapturedVariableThatGetsAnotherObject(test *testing.T) {
 		{name: "assigned by another function", want: []string{lost + "lower when it returns"}, source: declared +
 			"const lower = (): number => " + lowering + "; const set = (): void => { held = item; }; set(); lower();" +
 			uses},
+		{name: "a new literal that a second name gets", want: []string{lost + "lower when it returns"}, source: `
+export function use(): void {
+  let held: Priced = { price: 1 };
+  let plain: { price: number } = { price: 1 };
+  plain = held = { price: 2 };
+  const lower = (): void => { if (held.price < 5) { plain.price = -1; } };
+  lower();
+}
+`},
 		{name: "never assigned", want: nil, source: declared +
 			"const read = (): number => held.price; if (read() > item.price) { throw new Error(\"low\"); }" + uses},
+	})
+}
+
+// TestConstructorReadFromAnObject verifies that a new of the field constructor counts
+// every class, because it can hold each one, and that a constant with a class counts
+// that class only.
+func TestConstructorReadFromAnObject(test *testing.T) {
+	test.Parallel()
+
+	const (
+		raising  = "{ public readonly raised: number = (current.price = 5); }\n"
+		plain    = "{ public readonly raised: number = 5; }\n"
+		raises   = "class Base " + raising
+		inherits = "class Low extends Base {}\n"
+		makes    = "new Low();"
+	)
+
+	wrong := []string{currentCanChange}
+
+	expectCases(test, []effectCase{
+		{name: "the field constructor of an object", want: wrong, source: madeWhileRead(
+			"class Low "+raising+"const low = new Low();\n", "new (low.constructor as typeof Low)();")},
+		{name: "a constant with the field constructor", want: wrong, source: madeWhileRead(
+			"class Low "+raising+"const Kind = new Low().constructor as typeof Low;\n", "new Kind();")},
+		{name: "a base through the field constructor", want: wrong, source: madeWhileRead(
+			"class Base "+raising+"class Low extends (new Base().constructor as typeof Base) {}\n", makes)},
+		{name: "a constant with a class that has a constructor", want: wrong, source: madeWhileRead(
+			"const Low = class { public constructor() { current.price = 5; } };\n", makes)},
+		{name: "a constant with a class whose constructor changes nothing", want: nil, source: madeWhileRead(
+			"const Low = class { public constructor() {} };\n", makes)},
+		{name: "a class of the library through a global object", want: nil, source: madeWhileRead(
+			"", "new globalThis.Date(); new Intl.NumberFormat();")},
 	})
 }
 
@@ -860,6 +901,9 @@ func TestObjectMadeAfterTheParameter(test *testing.T) {
 		literal = "{ price: 1 }; "
 		lower   = "const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; " +
 			"lower(); return item.price; }"
+		strips   = "function strip(box: { inner: { price: number } }): void { box.inner.price = -1; }\n"
+		stripped = "const lower = (): void => { if (item.price < 5) { strip(counter as unknown as " +
+			"{ inner: { price: number } }); } }; lower(); return item.price; }"
 		kept = "[CP200] Contract not proven for variable item.price of lower when it returns"
 	)
 
@@ -886,6 +930,10 @@ export function use(): void {
 			"counter = item; " + lower,
 		"the literal holds the parameter": start + "const counter: { inner: { price: number } } = { inner: item }; " +
 			strings.ReplaceAll(lower, "counter.price", "counter.inner.price"),
+		"the literal hides the parameter": strips + start +
+			"const counter = { price: 1, inner: item } as { price: number }; " + stripped,
+		"the literal gets the parameter later": strips + start + counter + literal +
+			"(counter as unknown as { inner: Item }).inner = item; " + stripped,
 		"the literal is made before": "export function around(): PositiveOrZeroNumber { " + counter + literal +
 			strings.ReplaceAll(start, "export function", "function") + lower + " return use(counter); }",
 	} {
