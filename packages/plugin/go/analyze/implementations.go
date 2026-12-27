@@ -297,7 +297,9 @@ func (analyzer *Analyzer) memberEffects(callee, declaration *shimast.Node) *func
 	if !known || isNumbered(name) {
 		// An element of an array is written by every method of the array, under
 		// no name.
-		return analyzer.unknownEffects().withParameters(singleParameters(declaration))
+		effects := *analyzer.unknownEffects()
+
+		return effects.withParameters(singleParameters(declaration))
 	}
 
 	if analyzer.namesVariable(callee) {

@@ -353,6 +353,10 @@ type effectsInference struct {
 	// walked are the functions whose bodies are being walked, each called by
 	// the one before it.
 	walked []*effectsVisit
+	// unknown are the last effects of a function nobody knows (unknownEffects),
+	// made for what the functions of the project do with their this (detached).
+	unknown  *functionEffects
+	detached parameterEffect
 	// unfinished counts the answers that were not final.
 	unfinished int
 }
@@ -497,7 +501,7 @@ func newEffectsInference() *effectsInference {
 		visits: map[*shimast.Node]*effectsVisit{}, members: nil, open: nil, walked: nil, reached: nil,
 		joined: map[joinedKey]*functionEffects{}, joinedRound: map[joinedKey]*functionEffects{},
 		joining: map[joinedKey]*effectsVisit{}, unfinished: settings.EmptyLength, asking: nil,
-		askers: map[effectsAsker]map[effectsAsker]bool{},
+		askers: map[effectsAsker]map[effectsAsker]bool{}, unknown: nil, detached: noEffect(),
 	}
 }
 
@@ -823,7 +827,7 @@ func invisibleEffects(declaration *shimast.Node) *functionEffects {
 // anyEffects are the effects of a function nobody knows.
 func anyEffects() *functionEffects {
 	effects := &functionEffects{
-		written: map[*shimast.Symbol]bool{}, variables: newWrittenVariables(), receiver: noEffect(),
+		written: map[*shimast.Symbol]bool{}, variables: nil, receiver: noEffect(),
 		further: anyEffect(), parameters: nil, disturbed: anyDisturbance(), byLibrary: anyDisturbance(),
 		unknown: true, callsBack: true, surrounding: noEffect(),
 	}

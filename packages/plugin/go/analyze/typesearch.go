@@ -79,7 +79,13 @@ func (search *typeSearch) measure(current *shimchecker.Type, level int) int {
 	}
 
 	search.measured[current] = settings.EmptyLength
+
 	parts := search.analyzer.partsOfType(current)
+	if level > settings.EmptyLength {
+		// Of a type that a search enters, the search asks for the members it needs.
+		parts = append(parts, search.analyzer.writtenParts(current)...)
+	}
+
 	search.parts += len(parts) + lengthOfTexts(current)/settings.CharactersOfAPart
 	search.deep = level > settings.MaximumTypeDepth
 
@@ -111,33 +117,30 @@ func (search *typeSearch) enterAll(forms *typeForms) {
 	}
 }
 
-// partsOfType are the types that a type is written with: the types of a union or
-// of a template, its type arguments, and what is inside of an object type or a
-// function type that is written in a generic one, such as { inner: Value }. The
-// arguments of an alias stand first: a longer text among them ends the search
-// before it asks for the next type.
+// partsOfType are the types that a type is written with: the types of a union or of
+// a template, and its type arguments. The arguments of an alias stand first: a longer
+// text among them ends the search before it asks for the next type.
 func (analyzer *Analyzer) partsOfType(current *shimchecker.Type) []*shimchecker.Type {
-	const (
-		listed  = shimchecker.TypeFlagsUnionOrIntersection | shimchecker.TypeFlagsTemplateLiteral
-		written = shimchecker.ObjectFlagsAnonymous | shimchecker.ObjectFlagsInstantiated
-	)
+	const listed = shimchecker.TypeFlagsUnionOrIntersection | shimchecker.TypeFlagsTemplateLiteral
 
 	parts := slices.Concat(current.Alias().TypeArguments(), analyzer.typeArguments(current))
-
-	switch {
-	case current.Flags()&listed != noFlags:
+	if current.Flags()&listed != noFlags {
 		parts = append(parts, current.Types()...)
-	case current.Flags()&shimchecker.TypeFlagsObject != noFlags && current.ObjectFlags()&written == written:
-		parts = append(parts, analyzer.writtenParts(current)...)
-	default:
 	}
 
 	return parts
 }
 
-// writtenParts are the types of the members of an object type, and of what a
-// function type gets and returns.
+// writtenParts are the types inside of an object type or a function type that is
+// written in a generic one, such as { inner: Value }: of its members, and of what it
+// gets and returns. TypeScript makes each of them when it is asked for.
 func (analyzer *Analyzer) writtenParts(current *shimchecker.Type) []*shimchecker.Type {
+	const written = shimchecker.ObjectFlagsAnonymous | shimchecker.ObjectFlagsInstantiated
+
+	if current.Flags()&shimchecker.TypeFlagsObject == noFlags || current.ObjectFlags()&written != written {
+		return nil
+	}
+
 	symbols := shimchecker.Checker_getPropertiesOfType(analyzer.checker, current)
 
 	parts := make([]*shimchecker.Type, settings.EmptyLength, len(symbols))

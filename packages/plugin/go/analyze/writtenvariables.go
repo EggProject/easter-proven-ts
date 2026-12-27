@@ -12,7 +12,11 @@ import (
 // a circle here, and the variables of all of them are found once, when
 // somebody asks. As a part of the effects that the rounds of a component compare,
 // every round would carry them one call further, and walk every function again.
+//
+// A nil one is for code that never gets a variable, such as code that nobody knows:
+// what it can do is said by the other effects.
 type writtenVariables struct {
+	// own and runs are nil as long as they are empty, as they are for most functions.
 	own  map[*shimast.Symbol]bool
 	runs map[*writtenVariables]bool
 	// found are all the variables, or nil before they were asked for. Code that
@@ -21,21 +25,39 @@ type writtenVariables struct {
 }
 
 func newWrittenVariables() *writtenVariables {
-	return &writtenVariables{own: map[*shimast.Symbol]bool{}, runs: map[*writtenVariables]bool{}, found: nil}
+	return &writtenVariables{own: nil, runs: nil, found: nil}
 }
 
 // joins adds the variables that other code writes, also what is found out about
 // it later.
 func (variables *writtenVariables) joins(other *writtenVariables) {
-	if other != variables {
-		variables.runs[other] = true
+	if other == nil || other == variables {
+		return
 	}
+
+	if variables.runs == nil {
+		variables.runs = map[*writtenVariables]bool{}
+	}
+
+	variables.runs[other] = true
+}
+
+// writes adds a variable that the code itself writes.
+func (variables *writtenVariables) writes(symbol *shimast.Symbol) {
+	if variables.own == nil {
+		variables.own = map[*shimast.Symbol]bool{}
+	}
+
+	variables.own[symbol] = true
 }
 
 // joinedWith are the variables that either code writes.
 func (variables *writtenVariables) joinedWith(other *writtenVariables) *writtenVariables {
-	if variables == other {
+	switch {
+	case other == nil || variables == other || variables != nil && variables.runs[other]:
 		return variables
+	case variables == nil:
+		return other
 	}
 
 	result := newWrittenVariables()
@@ -49,6 +71,10 @@ func (variables *writtenVariables) joinedWith(other *writtenVariables) *writtenV
 // runs one another. They are asked for when the effects of the code are finished.
 // none is the empty set that every one of these sets comes from.
 func (variables *writtenVariables) all(none *sharedMap[*shimast.Symbol, bool]) *sharedMap[*shimast.Symbol, bool] {
+	if variables == nil {
+		return none
+	}
+
 	if variables.found == nil {
 		searchComponents(variables,
 			func(current *writtenVariables) iter.Seq[*writtenVariables] { return maps.Keys(current.runs) },
@@ -114,7 +140,7 @@ func (analyzer *Analyzer) writes(effects *functionEffects, symbol *shimast.Symbo
 // addWritten records that the function writes a variable declared outside it.
 func (effects *functionEffects) addWritten(symbol *shimast.Symbol) {
 	if isModuleVariable(symbol) {
-		effects.variables.own[symbol] = true
+		effects.variables.writes(symbol)
 	} else {
 		effects.written[symbol] = true
 	}

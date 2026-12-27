@@ -46,7 +46,11 @@ func (analyzer *Analyzer) named(key memberKey, receiver *shimchecker.Type) []mem
 		return known
 	}
 
-	functions := slices.Concat(behind.always, analyzer.fittingMembers(behind.byType, receiver))
+	functions := behind.always
+	if fitting := analyzer.fittingMembers(behind.byType, receiver); len(fitting) > settings.EmptyLength {
+		functions = slices.Concat(functions, fitting)
+	}
+
 	index.named[asked] = functions
 
 	return functions
