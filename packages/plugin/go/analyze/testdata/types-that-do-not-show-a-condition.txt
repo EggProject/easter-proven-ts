@@ -1,0 +1,142 @@
+=== a promise read through another type of the library
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+export async function put(g: PromiseLike<Weak>): Promise<void> { const x = await g; x.price = -1; }
+export async function f(cb: (g: Promise<Good>) => void, g: Promise<Good>): Promise<PositiveOrZeroNumber> { cb(g); const x = await g; return x.price; }
+
+=== an iterator read through another type of the library
+want: is used after it was moved into parameter g of cb
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+export function put(g: Iterable<Weak>): void { for (const x of g) { x.price = -1; } }
+export function f(cb: (g: IterableIterator<Good>) => void, g: IterableIterator<Good>): number { cb(g); for (const x of g) { return x.price; } return 0; }
+
+=== a promise inside a list inside a promise
+want: is used after it was moved into parameter g of cb
+interface Good { price: PositiveOrZeroNumber } interface Weak { price: number }
+export async function put(g: Promise<Promise<Weak>[]>): Promise<void> { const x = await (await g)[0]; x.price = -1; }
+export async function f(cb: (g: Promise<Promise<Good>[]>) => void, g: Promise<Promise<Good>[]>): Promise<number> { cb(g); const x = await (await g)[0]; return x.price; }
+
+=== a promise of a type without a condition
+interface A { name: string }
+export function put(g: { weight: number }): void { g.weight = -1; }
+export async function f(cb: (g: Promise<A>) => void, g: Promise<A>): Promise<string> { cb(g); const a = await g; return a.name; }
+
+=== a setter in a type alias
+want: Contract not proven for return value of price
+want: is used after it was moved into parameter g of cb
+type Acc = { last: PositiveOrZeroNumber; get price(): PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) };
+export function make(): Acc { return { last: 1, get price(): PositiveOrZeroNumber { return this.last; }, set price(v: PositiveOrZeroNumber) { this.last = v; } }; }
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: Acc) => void, g: Acc): PositiveOrZeroNumber { cb(g); return g.last; }
+
+=== a setter in a type without a name
+want: is used after it was moved into parameter g of cb
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }) => void, g: { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }): PositiveOrZeroNumber { cb(g); return g.last; }
+
+=== a setter beside a function that writes another member
+export function put(g: { weight: number }): void { g.weight = -1; }
+export function f(cb: (g: { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }) => void, g: { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }): PositiveOrZeroNumber { cb(g); return g.last; }
+
+=== a part of a type
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+interface A { last: PositiveOrZeroNumber; price: PositiveOrZeroNumber } type M = Pick<A, "last" | "price">;
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: M) => void, g: M): PositiveOrZeroNumber { cb(g); return g.price; }
+
+=== a type parameter with a condition
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+interface Good { price: PositiveOrZeroNumber }
+export function put(g: { price: number }): void { g.price = -1; }
+export function f<T extends Good>(cb: (g: T) => void, g: T): PositiveOrZeroNumber { cb(g); return g.price; }
+
+=== a type parameter without a condition
+export function put(g: { weight: number }): void { g.weight = -1; }
+export function f<T>(cb: (g: T) => void, g: T): T { cb(g); return g; }
+
+=== a type predicate that names a condition
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+interface Weak { price: number } interface Good { price: PositiveOrZeroNumber }
+export function put(g: Weak): void { g.price = -1; }
+function isGood(x: Weak): x is Good { return x.price >= 0; }
+export function f(cb: (g: Weak) => void, x: Weak): PositiveOrZeroNumber { if (isGood(x)) { cb(x); return x.price; } return 0; }
+
+=== a class with a condition behind instanceof
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+class Good { price: PositiveOrZeroNumber = 1; }
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: object) => void, x: object): PositiveOrZeroNumber { if (x instanceof Good) { cb(x); return x.price; } return 0; }
+
+=== an assertion that names a condition
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+interface A { name: string } interface Good { price: PositiveOrZeroNumber }
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: A) => void, x: A): PositiveOrZeroNumber { const g = x as unknown as Good; cb(x); return g.price; }
+
+=== an assertion that hides a condition
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+want: Contract not proven for parameter x.last of f when it returns
+interface A { name: string } interface Good { name: string; last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: A) => void, x: Good): PositiveOrZeroNumber { const g = x as A; cb(g); return x.last; }
+
+=== an assertion without a condition
+interface A { name: string; list: string[] }
+export function put(g: { size: number }): void { g.size = -1; }
+export function f(cb: (g: A) => void, x: A): string { const g = x as A; cb(g); return x.name; }
+
+=== the type of a constant with a condition
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+interface Good { price: PositiveOrZeroNumber } const base: Good = { price: 1 };
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: typeof base) => void, x: typeof base): PositiveOrZeroNumber { cb(x); return x.price; }
+
+=== the type of a constant that TypeScript infers
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+interface Good { price: PositiveOrZeroNumber } function make(): Good { return { price: 1 }; } const base = { inner: make() };
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: typeof base) => void, x: typeof base): PositiveOrZeroNumber { cb(x); return x.inner.price; }
+
+=== the result type of a function
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+interface Good { price: PositiveOrZeroNumber } function make(): Good { return { price: 1 }; }
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: ReturnType<typeof make>) => void, x: ReturnType<typeof make>): PositiveOrZeroNumber { cb(x); return x.price; }
+
+=== the type of a constant without a condition
+const base = { price: 1, name: "a" };
+export function put(g: { size: number }): void { g.size = -1; }
+export function f(cb: (g: typeof base) => void, x: typeof base): number { cb(x); return x.price; }
+
+=== the type of one constant twice
+interface Good { price: PositiveOrZeroNumber } const base: Good = { price: 1 };
+export function f(cb: (g: typeof base) => void, x: typeof base): number { cb(x); return x.price; }
+
+=== a type that names itself
+want: Contract not proven for initial value of variable step.node in module top level
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for return value of f
+interface Good { price: PositiveOrZeroNumber }
+class Node1 { next: typeof step | undefined; good: Good = { price: 1 }; } const step: { name: string; node: Node1 } = { name: "a", node: new Node1() }; type Step = typeof step;
+export function put(g: { price: number }): void { g.price = -1; }
+export function f(cb: (g: Step) => void, x: Step): PositiveOrZeroNumber { cb(x); return x.node.good.price; }
+
+=== one text that names two types
+want: x cannot be moved into parameter g of cb, which can store it, because 
+want: Contract not proven for parameter x in f
+want: is used after it was moved into parameter g of cb
+want: Contract not proven for argument g of cb in f
+want: Contract not proven for return value of f
+want: Contract not proven for parameter x of f when it returns
+interface Box<T> { value: T; other: T } namespace A { type V = number; export function put(g: Partial<Box<V>>): void { g.value = -1; } } namespace B { type V = PositiveOrZeroNumber; export function f(cb: (g: Partial<Box<V>>) => void, x: Partial<Box<V>>): PositiveOrZeroNumber { cb(x); return x.value ?? 0; } }
+export const both = [A.put, B.f];

@@ -137,7 +137,8 @@ func (walker *ownershipWalker) isLent(holders []*holder) bool {
 }
 
 // changesUnderOther is changesUnderWeakerType for the methods that the type of the receiver
-// allows. Any other method of the same name is one that nobody can name.
+// allows. Any other method of the same name is one that nobody can name. In a summary it
+// counts without a question: the effects that answer it are not final there.
 func (walker *ownershipWalker) changesUnderOther(lent *lentArgument) bool {
 	analyzer, callee := walker.analyzer, calleeOf(lent.place.call)
 	if !isMemberAccess(callee) {
@@ -148,7 +149,8 @@ func (walker *ownershipWalker) changesUnderOther(lent *lentArgument) bool {
 
 	return known && slices.ContainsFunc(analyzer.calledUnder(name, callee), func(member memberFunction) bool {
 		return member.declaration != nil && analyzer.isWeakerChange(lent.place, member.declaration) &&
-			(!analyzer.isRefusedAs(member, analyzer.checker.GetTypeAtLocation(callee.Expression())) ||
+			(walker.summary != nil ||
+				!analyzer.isRefusedAs(member, analyzer.checker.GetTypeAtLocation(callee.Expression())) ||
 				slices.ContainsFunc(lent.holders, func(current *holder) bool {
 					return analyzer.canStrangerBreak(current.shownType())
 				}))
@@ -187,8 +189,13 @@ func (walker *ownershipWalker) breaksLentStrangely(node *shimast.Node, holders [
 }
 
 // detachedOwners are the types through which the methods change their receiver that the
-// project reads as values, so that they can run on every object.
+// project reads as values, so that they can run on every object. Only a walk that is no
+// summary asks for them: by then the effects of these methods are final.
 func (analyzer *Analyzer) detachedOwners() *receiverTypes {
+	if analyzer.detachedReceivers != nil {
+		return analyzer.detachedReceivers
+	}
+
 	types := &receiverTypes{owners: map[*shimast.Node]bool{}, strange: false}
 
 	for _, user := range analyzer.memberIndex().thisUsers {
@@ -196,6 +203,8 @@ func (analyzer *Analyzer) detachedOwners() *receiverTypes {
 			maps.Copy(types.owners, through.owners)
 		}
 	}
+
+	analyzer.detachedReceivers = types
 
 	return types
 }

@@ -45,6 +45,8 @@ type parameterEffect struct {
 	abandoned bool
 	// asserted is set when a type assertion gives the value another type.
 	asserted bool
+	// gained is set when the value can rely on a condition after such an assertion.
+	gained bool
 	// loosened is set when the place that keeps the value has a type that
 	// allows a write the declared type of the parameter does not, or a type that
 	// is not known.
@@ -77,7 +79,8 @@ func invisiblePlace() *keptPlace {
 // noEffect is the effect on an argument that is only read.
 func noEffect() parameterEffect {
 	return parameterEffect{
-		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, unseen: false, written: false,
+		kept: nil, awaited: nil, asserted: false, gained: false, loosened: false, changed: false,
+		unseen: false, written: false,
 		places: "", guessed: false, returned: false, through: nil,
 		escaped: nil, thrown: false, enclosed: false, abandoned: false,
 	}
@@ -86,7 +89,7 @@ func noEffect() parameterEffect {
 // anyEffect is the effect of code that is not visible: it can do everything.
 func anyEffect() parameterEffect {
 	return parameterEffect{
-		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, loosened: false,
+		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, gained: true, loosened: false,
 		changed: true, unseen: true, written: false, places: anywhere, guessed: false, through: ownedBy(nil),
 		returned: true, thrown: true, enclosed: true, abandoned: false,
 	}
@@ -211,6 +214,7 @@ func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
 
 	effect.awaited = firstNamed(effect.awaited, other.awaited)
 	effect.asserted = effect.asserted || other.asserted
+	effect.gained = effect.gained || other.gained
 	effect.loosened = effect.loosened || other.loosened
 	effect.returned = effect.returned || other.returned
 	effect.thrown = effect.thrown || other.thrown

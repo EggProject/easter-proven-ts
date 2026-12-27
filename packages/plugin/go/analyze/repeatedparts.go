@@ -158,6 +158,10 @@ func (places writtenPlaces) inElements() writtenPlaces {
 	}
 
 	for _, path := range places.paths() {
+		if strings.Contains(string(path), pathSign+unknownStep) {
+			return anywhere
+		}
+
 		if inner, found := path.after(wholeValue.under(anyElement)); found {
 			result = result.joined(writtenPlaces(inner) + atItself)
 		}

@@ -72,10 +72,13 @@ func (analyzer *Analyzer) typeBehind(declared *shape) *shimchecker.Type {
 	switch {
 	case declared.reference != nil:
 		return analyzer.checker.GetTypeAtLocation(declared.reference)
-	case declared.kind != shapeObject || declared.declaration == nil:
+	case declared.kind != shapeObject:
 		return nil
-	case declared.declaration.Kind == shimast.KindInterfaceDeclaration || isClass(declared.declaration):
+	case declared.declaration != nil &&
+		(declared.declaration.Kind == shimast.KindInterfaceDeclaration || isClass(declared.declaration)):
 		return shimchecker.Checker_getDeclaredTypeOfSymbol(analyzer.checker, declared.declaration.Symbol())
+	case declared.written != nil:
+		return analyzer.checker.GetTypeAtLocation(declared.written)
 	default:
 		return nil
 	}
@@ -155,8 +158,21 @@ func (analyzer *Analyzer) completed(declared *shape) *shape {
 }
 
 // breaksUnseen reports whether a write through one type can break a condition of another
-// in a member that one of the two shapes leaves out.
+// in a member that one of the two shapes leaves out. A type that refers to itself meets
+// the same question again, which then adds nothing.
 func (analyzer *Analyzer) breaksUnseen(through, value *shape) bool {
+	asked := shapePair{target: through, source: value}
+	if known, found := analyzer.unseenBreaks[asked]; found {
+		return known
+	}
+
+	analyzer.unseenBreaks[asked] = false
+	analyzer.unseenBreaks[asked] = analyzer.breaksUnseenPart(through, value)
+
+	return analyzer.unseenBreaks[asked]
+}
+
+func (analyzer *Analyzer) breaksUnseenPart(through, value *shape) bool {
 	return slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
 		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool {
 			return target != source && analyzer.breaksUnseenIn(target, source)
@@ -172,11 +188,22 @@ func (analyzer *Analyzer) breaksUnseenIn(target, source *shape) bool {
 		return analyzer.breaksArguments(target, source)
 	case target.declaration != nil && target.declaration == source.declaration:
 		return false
-	case analyzer.unseenIn(target).collects || analyzer.unseenIn(source).collects:
-		return analyzer.isCollection(target) && analyzer.isCollection(source)
+	case analyzer.concealsCondition(source):
+		// Any part of the value can be the object that the other type writes.
+		return !analyzer.isOneAnnotation(target, source) &&
+			(!analyzer.areLibraryTypes(target, source) || analyzer.breaksArguments(target, source))
 	default:
-		return analyzer.breaksUnseenField(analyzer.completed(target), analyzer.completed(source), target, source)
+		return analyzer.breaksMembers(target, source)
 	}
+}
+
+// breaksMembers is breaksUnseenIn for two types whose members TypeScript shows.
+func (analyzer *Analyzer) breaksMembers(target, source *shape) bool {
+	if analyzer.unseenIn(target).collects || analyzer.unseenIn(source).collects {
+		return analyzer.isCollection(target) && analyzer.isCollection(source)
+	}
+
+	return analyzer.breaksUnseenField(analyzer.completed(target), analyzer.completed(source), target, source)
 }
 
 // isCollection reports whether a type is a list or a collection, or inherits from one.
@@ -219,21 +246,21 @@ func (analyzer *Analyzer) isOneGeneric(first, second *shape) bool {
 	return named != nil && named == resolveTypeSymbol(analyzer.checker, second.reference.AsTypeReferenceNode().TypeName)
 }
 
-// breaksArguments compares the type arguments of one generic type: Promise<Item> gives an
-// object of the type Item to whoever waits for it.
+// breaksArguments compares the type arguments of one generic type, or of two of the
+// library: Promise<Item> gives an object of the type Item to whoever waits for it.
 func (analyzer *Analyzer) breaksArguments(target, source *shape) bool {
-	given := source.reference.TypeArguments()
+	arguments := target.reference.TypeArguments()
 
-	for index, argument := range target.reference.TypeArguments() {
-		if index >= len(given) {
-			return true
+	for index, given := range source.reference.TypeArguments() {
+		if index >= len(arguments) {
+			return analyzer.reachesCondition(given)
 		}
 
-		relied := analyzer.shapeOf(given[index])
-		if !analyzer.canShare(analyzer.shapeOf(argument), relied, relied) {
+		declared, relied := analyzer.shapeOf(arguments[index]), analyzer.shapeOf(given)
+		if !analyzer.canShare(declared, relied, relied) || analyzer.breaksUnseen(declared, relied) {
 			return true
 		}
 	}
 
-	return false
+	return len(arguments) > len(source.reference.TypeArguments())
 }

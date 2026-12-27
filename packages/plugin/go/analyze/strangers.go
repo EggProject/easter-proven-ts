@@ -27,14 +27,28 @@ type lentParameter struct {
 	declared *shape
 	// written is set when the function can write the argument.
 	written bool
+	// waits is set when the function relies after an await on a readonly field of the
+	// argument.
+	waits bool
 }
 
-// strangeWrite is a question about a value of a type: whether a function nobody can name
-// can write it at all, or can break a condition of it.
+// strangeWrite is a question about a value of a type: what a function nobody can name can
+// do with it.
 type strangeWrite struct {
-	value *shape
-	atAll bool
+	value    *shape
+	question strangeQuestion
 }
+
+type strangeQuestion int
+
+const (
+	// canWrite asks whether one can write the value at all.
+	canWrite strangeQuestion = iota
+	// canBreak asks whether one can break a condition of it, now or later.
+	canBreak
+	// canWait asks whether one relies after an await on what the value was before.
+	canWait
+)
 
 // refusedOwner is a question about a class and the type of a receiver.
 type refusedOwner struct {
@@ -66,7 +80,7 @@ func (analyzer *Analyzer) addStrangers(node *shimast.Node, add func(parameter le
 	switch {
 	case analyzer.readsLibraryStore(node):
 		for _, stored := range analyzer.storedThere(node) {
-			add(lentParameter{entry: stored, declared: stored, written: true})
+			add(lentParameter{entry: stored, declared: stored, written: true, waits: false})
 		}
 	case node.Kind == shimast.KindNewExpression:
 		analyzer.addSettledStranger(node, add)
@@ -89,13 +103,13 @@ func (analyzer *Analyzer) addSettledStranger(creation *shimast.Node, add func(pa
 
 	if written := creation.TypeArguments(); len(written) > settings.EmptyLength {
 		settled := analyzer.shapeOf(written[settings.FirstElement])
-		add(lentParameter{entry: settled, declared: settled, written: true})
+		add(lentParameter{entry: settled, declared: settled, written: true, waits: false})
 
 		return
 	}
 
 	// TypeScript infers the type of the promise, so only what goes in is shown.
-	add(lentParameter{entry: analyzer.settledWith(creation), declared: nil, written: true})
+	add(lentParameter{entry: analyzer.settledWith(creation), declared: nil, written: true, waits: false})
 }
 
 // settledWith is the type that the function which settles a new Promise asks for, when the
@@ -137,7 +151,9 @@ func (analyzer *Analyzer) addDeclaredStranger(declaration *shimast.Node, add fun
 		}
 
 		if declared := analyzer.argumentShape(parameter); !holdsNoObject(declared) {
-			add(lentParameter{entry: declared, declared: declared, written: !analyzer.isReadonlyShape(declared)})
+			add(lentParameter{
+				entry: declared, declared: declared, written: !analyzer.isReadonlyShape(declared), waits: false,
+			})
 		}
 	}
 }
@@ -154,7 +170,7 @@ func (analyzer *Analyzer) addSeenStranger(function *shimast.Node, add func(param
 
 	if effects.further.outlives() && singleParameters(function) == len(argumentParameters(function)) {
 		// The object arguments reaches every argument.
-		add(lentParameter{entry: nil, declared: nil, written: true})
+		add(lentParameter{entry: nil, declared: nil, written: true, waits: false})
 	}
 }
 
@@ -176,7 +192,13 @@ func (analyzer *Analyzer) seenLent(parameter *shimast.Node, effect parameterEffe
 		declared = nil
 	}
 
-	return &lentParameter{entry: entry, declared: declared, written: writes}
+	return &lentParameter{entry: entry, declared: declared, written: writes, waits: effect.reliesAfterAwait(entry)}
+}
+
+// reliesAfterAwait reports whether a body relies after an await on a readonly field of its
+// argument, which it does not read again.
+func (effect parameterEffect) reliesAfterAwait(declared *shape) bool {
+	return effect.awaited != nil && (declared == nil || fixesFields(declared, map[*shape]bool{}))
 }
 
 // outlives reports whether a visible body still reaches an argument after the call.
@@ -197,7 +219,7 @@ func (analyzer *Analyzer) isReadonlyShape(declared *shape) bool {
 func (analyzer *Analyzer) addBrought(add func(parameter lentParameter)) {
 	index := analyzer.memberIndex()
 	if index.bringsAll {
-		add(lentParameter{entry: nil, declared: nil, written: true})
+		add(lentParameter{entry: nil, declared: nil, written: true, waits: false})
 
 		return
 	}
@@ -226,11 +248,15 @@ func (analyzer *Analyzer) addSignatures(current *shimchecker.Type, add func(para
 // of a type, whatever the type it is called through says; and canStrangerBreak
 // whether one of them can break a condition of it, now or later.
 func (analyzer *Analyzer) canStrangerWrite(value *shape) bool {
-	return analyzer.asksStrangers(strangeWrite{value: value, atAll: true})
+	return analyzer.asksStrangers(strangeWrite{value: value, question: canWrite})
 }
 
 func (analyzer *Analyzer) canStrangerBreak(value *shape) bool {
-	return analyzer.asksStrangers(strangeWrite{value: value, atAll: false})
+	return analyzer.asksStrangers(strangeWrite{value: value, question: canBreak})
+}
+
+func (analyzer *Analyzer) canStrangerWait(value *shape) bool {
+	return analyzer.asksStrangers(strangeWrite{value: value, question: canWait})
 }
 
 func (analyzer *Analyzer) asksStrangers(asked strangeWrite) bool {
@@ -254,7 +280,11 @@ func (analyzer *Analyzer) canDo(parameter lentParameter, asked strangeWrite) boo
 		return false
 	}
 
-	if asked.atAll {
+	if asked.question == canWait {
+		return parameter.waits
+	}
+
+	if asked.question == canWrite {
 		return parameter.written && analyzer.canReach(parameter.declared, asked.value)
 	}
 
@@ -393,7 +423,9 @@ func (lent *lentArgument) isHeldByResult() bool {
 
 // lentToStranger records the place that an argument can have after such a call, so
 // that a later one with a weaker type is reported.
-func (walker *ownershipWalker) lentToStranger(record *moveRecord, given []*holder, lent *lentArgument) {
+func (walker *ownershipWalker) lentToStranger(
+	node *shimast.Node, record *moveRecord, given []*holder, lent *lentArgument,
+) {
 	stays := slices.DeleteFunc(slices.Clone(lent.holders), func(current *holder) bool {
 		return slices.Contains(given, current) || !walker.isLentOnly(lent, current)
 	})
@@ -403,6 +435,8 @@ func (walker *ownershipWalker) lentToStranger(record *moveRecord, given []*holde
 			declared: walker.heldAs(lent), at: record.at, from: record.at, into: record.into, lent: true, written: "",
 		})
 	}
+
+	walker.startsStrangely(node, stays, lent)
 }
 
 // effectsOfOther are the effects of a function that only has the name of the member

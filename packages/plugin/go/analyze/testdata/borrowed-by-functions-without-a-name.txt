@@ -354,3 +354,56 @@ want: is used after it was moved into parameter items of note
 interface Item { price: PositiveOrZeroNumber }
 export function lower(text: string, ...items: { price: number }[]): void { for (const i of items) { i.price = -1; } }
 export function f(note: (text: string, ...items: Item[]) => void, item: Item): PositiveOrZeroNumber { note("a", item); return item.price; }
+
+=== a write while a callback relies on a readonly price
+want: while check still uses it
+want: Contract not proven for return value of f
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export async function low(p: R): Promise<PositiveOrZeroNumber> { const b = p.price; await Promise.resolve(); return p.price - b; }
+export async function f(check: (p: Item) => Promise<PositiveOrZeroNumber>): Promise<PositiveOrZeroNumber> { const item: Item = { price: 5 }; const running = check(item); item.price = 0; const r = await running; return r; }
+
+=== a write while a method relies on a readonly price
+want: while rule.check still uses it
+want: Contract not proven for return value of f
+interface Rule { check(p: { price: PositiveOrZeroNumber }): Promise<PositiveOrZeroNumber> }
+export class Low implements Rule { async check(p: { readonly price: PositiveOrZeroNumber }): Promise<PositiveOrZeroNumber> { const b = p.price; await Promise.resolve(); return p.price - b; } }
+interface Item { price: PositiveOrZeroNumber }
+export async function f(rule: Rule): Promise<PositiveOrZeroNumber> { const item: Item = { price: 5 }; const running = rule.check(item); item.price = 0; const r = await running; return r; }
+
+=== a write while a closure relies on a readonly price
+want: Contract not proven for return value of go
+want: while check still uses it
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export function low(p: R): Promise<PositiveOrZeroNumber> { const go = async (): Promise<PositiveOrZeroNumber> => { const b = p.price; await Promise.resolve(); return p.price - b; }; return go(); }
+export async function f(check: (p: Item) => Promise<PositiveOrZeroNumber>): Promise<number> { const item: Item = { price: 5 }; const w = check(item); item.price = 0; return await w; }
+
+=== a write while a function relies on it that a callback started
+want: while check still uses it
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+async function go(p: R): Promise<PositiveOrZeroNumber> { const b = p.price; await Promise.resolve(); return p.price === b ? 1 : -1; }
+export function low(p: R): PositiveOrZeroNumber { void go(p); return 1; }
+export function f(check: (p: Item) => PositiveOrZeroNumber): number { const item: Item = { price: 5 }; const w = check(item); item.price = 0; return w; }
+
+=== a write after a function that left such a call behind
+want: while g still uses it
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export async function low(p: R): Promise<PositiveOrZeroNumber> { const b = p.price; await Promise.resolve(); return p.price === b ? 1 : -1; }
+async function g(cb: (p: Item) => Promise<PositiveOrZeroNumber>, item: Item): Promise<number> { void cb(item); await Promise.resolve(); return item.price; }
+export async function f(cb: (p: Item) => Promise<PositiveOrZeroNumber>): Promise<number> { const item: Item = { price: 5 }; await g(cb, item); item.price = 0; return 1; }
+
+=== a write in a catch clause while such a call can go on
+want: while check still uses it
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export async function low(p: R): Promise<PositiveOrZeroNumber> { const b = p.price; await Promise.resolve(); return p.price === b ? 1 : -1; }
+async function bad(): Promise<PositiveOrZeroNumber> { throw new Error("a"); }
+export async function f(check: (p: Item) => Promise<PositiveOrZeroNumber>): Promise<number> { const item: Item = { price: 5 }; try { await Promise.all([check(item), bad()]); } catch { item.price = 0; } return 1; }
+
+=== a read while a callback relies on a readonly price
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export async function low(p: R): Promise<PositiveOrZeroNumber> { const b = p.price; await Promise.resolve(); return p.price; }
+export async function f(check: (p: Item) => Promise<PositiveOrZeroNumber>): Promise<PositiveOrZeroNumber> { const item: Item = { price: 5 }; const w = check(item); const r = item.price; await w; return r; }
+
+=== a callback that is awaited where it is called
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export async function low(p: R): Promise<PositiveOrZeroNumber> { await Promise.resolve(); return p.price; }
+export async function f(check: (p: Item) => Promise<PositiveOrZeroNumber>): Promise<number> { const item: Item = { price: 5 }; const r = await check(item); item.price = 0; return r; }

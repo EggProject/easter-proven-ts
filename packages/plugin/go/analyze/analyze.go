@@ -114,8 +114,16 @@ type Analyzer struct {
 	// until they are asked for, and commonObjects remembers which types one of them has.
 	madeFields    []map[string]bool
 	commonObjects map[shapePair]bool
-	// everyValue is the type of a value whose declared type shows nothing (holder.retyped).
+	// unseenBreaks remembers the answers of breaksUnseen, and conditionFree the
+	// declarations from which no condition is reached.
+	unseenBreaks  map[shapePair]bool
+	conditionFree map[*shimast.Symbol]bool
+	// detachedReceivers is the answer of detachedOwners.
+	detachedReceivers *receiverTypes
+	// everyValue is the type of a value whose declared type shows nothing (holder.retyped),
+	// and plainValue the one of such a value that no condition can stand on.
 	everyValue *shape
+	plainValue *shape
 	// unseen are the members that the shape of a type leaves out, and completedShapes the
 	// types with them, as far as they were asked for.
 	unseen          map[*shape]*unseenMembers
@@ -196,7 +204,11 @@ func New(
 		refused:           map[refusedOwner]bool{},
 		madeFields:        nil,
 		commonObjects:     map[shapePair]bool{},
+		unseenBreaks:      map[shapePair]bool{},
+		conditionFree:     map[*shimast.Symbol]bool{},
+		detachedReceivers: nil,
 		everyValue:        anythingShape(),
+		plainValue:        anythingShape(),
 		unseen:            map[*shape]*unseenMembers{},
 		completedShapes:   map[*shape]*shape{},
 		assignedIn:        map[*shimast.Node]map[string]bool{},

@@ -113,7 +113,7 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 	}
 
 	if lent.effect.asserted {
-		walker.retypes(lent.holders)
+		walker.retypes(lent.holders, walker.analyzer.valueAfter(lent.effect))
 	}
 
 	if lent.effect.changed && len(lent.holders) > settings.EmptyLength {
@@ -139,7 +139,7 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 
 	switch {
 	case lent.effect.kept != nil:
-		walker.moveLent(lent, &record)
+		walker.moveLent(node, lent, &record)
 	case lent.effect.awaited != nil:
 		walker.heldUntilSettled(node, lent, &record)
 	default:
@@ -147,12 +147,12 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 }
 
 // moveLent moves an argument to the callee that keeps it, for the holders that lose it.
-func (walker *ownershipWalker) moveLent(lent *lentArgument, record *moveRecord) {
+func (walker *ownershipWalker) moveLent(node *shimast.Node, lent *lentArgument, record *moveRecord) {
 	walker.keepLent(lent, lent.effect.kept)
 
 	record.stores = walker.storesAt(lent.effect.kept)
 	given := walker.givenAway(lent)
-	walker.lentToStranger(record, given, lent)
+	walker.lentToStranger(node, record, given, lent)
 	walker.moveInto(lent.node, given, record, "pass a new object with the same fields")
 }
 
@@ -169,9 +169,11 @@ func (walker *ownershipWalker) holdsRepeated(lent *lentArgument, into string) {
 		return
 	}
 
+	declared := walker.writtenAs(lent)
+
 	for _, current := range mutableHolders(lent.holders) {
 		place := placedValue{
-			declared: lent.placed(), at: lent.node, from: lent.node, into: into,
+			declared: declared, at: lent.node, from: lent.node, into: into,
 			lent: false, written: lent.effect.places,
 		}
 		if lent.effect.guessed && walker.analyzer.canStrangerBreak(current.shownType()) {
@@ -180,6 +182,16 @@ func (walker *ownershipWalker) holdsRepeated(lent *lentArgument, into string) {
 
 		walker.reportRepeated(current, parts, place)
 	}
+}
+
+// writtenAs is the type through which a callee can write an argument, also when another
+// method runs in its place, or nil when it is not known.
+func (walker *ownershipWalker) writtenAs(lent *lentArgument) *shape {
+	if lent.place != nil && walker.changesUnderOther(lent) {
+		return nil
+	}
+
+	return lent.placed()
 }
 
 // keepLent records in a summary that a callee keeps an argument.
@@ -203,13 +215,22 @@ func (lent *lentArgument) placed() *shape {
 }
 
 // retypes records that the value of these holders gets another type than the
-// declared one: by an assertion, instanceof, in, or a type predicate.
-func (walker *ownershipWalker) retypes(holders []*holder) {
+// declared one: by an assertion, instanceof, in, or a type predicate. given is what
+// assertedValue answers for the new type.
+func (walker *ownershipWalker) retypes(holders []*holder, given *shape) {
+	gained := given == walker.analyzer.everyValue
+
 	for _, current := range holders {
-		current.ofBinding().retyped = walker.analyzer.everyValue
+		binding := current.ofBinding()
+		if gained || binding.retyped == walker.analyzer.everyValue || walker.analyzer.canRely(binding.declared) {
+			binding.retyped = walker.analyzer.everyValue
+		} else {
+			binding.retyped = walker.analyzer.plainValue
+		}
 
 		if effect := walker.effectOn(current); effect != nil {
 			effect.asserted = true
+			effect.gained = effect.gained || gained
 		}
 	}
 }

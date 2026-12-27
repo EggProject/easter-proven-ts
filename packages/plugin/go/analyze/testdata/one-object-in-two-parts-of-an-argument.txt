@@ -135,3 +135,22 @@ want: holds one object twice, as i and as i
 interface G { price: PositiveOrZeroNumber } interface W { price: number } interface S { go(o: { 0: { g: G }; 1: { g: W } }): void }
 function t(o: { 0: { g: G }; 1: { g: W } }): PositiveOrZeroNumber { o[1].g.price = -1; return o[0].g.price; }
 export function f(): PositiveOrZeroNumber { const i: G = { price: 5 }; return t([{ g: i }, { g: i }]); }
+
+=== parts of a rest parameter
+want: and holds one object twice
+interface Good { price: PositiveOrZeroNumber }
+export function t(...all: { a: Good; b: { price: number } }[]): number { for (const o of all) { o.b.price = -1; } return 0; }
+export function f(): number { const i: Good = { price: 5 }; return t({ a: i, b: i }); }
+
+=== an override with a weaker part
+want: and holds one object twice
+interface Good { price: PositiveOrZeroNumber }
+class T { t(o: { a: Good; b: Good }): PositiveOrZeroNumber { o.b.price = 1; return o.a.price; } }
+export class L extends T { override t(o: { a: Good; b: { price: number } }): PositiveOrZeroNumber { const x = o.a.price; o.b.price = -1; return x; } }
+export function go(t: T): PositiveOrZeroNumber { const i: Good = { price: 5 }; return t.t({ a: i, b: i }); }
+
+=== an override with the same part
+interface Good { price: PositiveOrZeroNumber }
+class T { t(o: { a: Good; b: Good }): number { o.b.price = 1; return 1; } }
+export class L extends T { override t(o: { a: Good; b: Good }): number { o.b.price = 2; return 2; } }
+export function go(t: T): number { const i: Good = { price: 5 }; return t.t({ a: i, b: i }); }

@@ -52,6 +52,9 @@ type shape struct {
 	// reference is a generic type with its type arguments whose structure is not read:
 	// Promise<Item>, Box<Item>.
 	reference *shimast.Node
+	// written is the annotation of a type whose structure is not read, or of an object type
+	// without a name.
+	written *shimast.Node
 	// name is the type as messages show it: Item, readonly Item[], Item | undefined.
 	name string
 	// literal is the JavaScript text of a literal type ("open", 1, true, null,
@@ -117,8 +120,9 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
-		kind: kind, name: name, members: members, contract: nil, declaration: nil, reference: nil, literal: "",
-		fields: nil, indexed: nil, signatures: nil, partlyIndexed: false, writableKeys: false,
+		kind: kind, name: name, members: members, contract: nil, declaration: nil, reference: nil, written: nil,
+		literal: "",
+		fields:  nil, indexed: nil, signatures: nil, partlyIndexed: false, writableKeys: false,
 		readonly: false, outside: false, fixed: false,
 	}
 }
@@ -141,9 +145,24 @@ func (analyzer *Analyzer) shapeOf(typeNode *shimast.Node) *shape {
 		resolved.fixed = analyzer.readonlyThroughout(analyzer.checker.GetTypeAtLocation(typeNode))
 	}
 
+	if resolved.written == nil && needsAnnotation(resolved) {
+		resolved.written = typeNode
+	}
+
 	analyzer.shapes[typeNode] = resolved
 
 	return resolved
+}
+
+// needsAnnotation reports whether only the annotation of a type tells what its shape leaves
+// out.
+func needsAnnotation(resolved *shape) bool {
+	return hidesParts(resolved) || resolved.kind == shapeObject && resolved.declaration == nil
+}
+
+// hidesParts reports whether a type shows nothing of the objects that its values are.
+func hidesParts(declared *shape) bool {
+	return declared.kind == shapeAnything || declared.kind == shapeUnsupported || declared.kind == shapeNonPrimitive
 }
 
 // resolveShape resolves a type annotation that is not resolved yet.

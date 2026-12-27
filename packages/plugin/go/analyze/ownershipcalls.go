@@ -111,13 +111,20 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 // call another type.
 func (walker *ownershipWalker) checkedByPredicate(node *shimast.Node) {
 	signature := walker.analyzer.checker.GetResolvedSignature(node)
-	if signature == nil || signature.Declaration() == nil || predicateOf(signature.Declaration()) == nil {
+	if signature == nil || signature.Declaration() == nil {
 		return
 	}
 
+	predicate := predicateOf(signature.Declaration())
+	if predicate == nil {
+		return
+	}
+
+	given := walker.analyzer.assertedValue(predicate)
+
 	for _, argument := range argumentsOf(node) {
 		if argument != nil {
-			walker.retypes(walker.holdersOf(argument))
+			walker.retypes(walker.holdersOf(argument), given)
 		}
 	}
 }

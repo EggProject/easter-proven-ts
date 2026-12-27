@@ -325,7 +325,7 @@ func (walker *ownershipWalker) awaitExpression(node *shimast.Node) {
 	walker.settles(operand)
 
 	// The calls among the operands have settled.
-	walker.state.started = started
+	walker.state.started = walker.stillStarted(started)
 	walker.awaits(node)
 }
 
@@ -338,8 +338,9 @@ func (walker *ownershipWalker) awaits(node *shimast.Node) {
 
 // expression walks an expression in evaluation order.
 func (walker *ownershipWalker) expression(node *shimast.Node) {
-	if assertedType(node) != nil {
-		walker.retypes(walker.holdersOf(node.Expression()))
+	if asserted := assertedType(node); asserted != nil {
+		given := walker.analyzer.assertedValue(asserted)
+		walker.retypes(walker.holdersOf(node.Expression()), given)
 	}
 
 	if _, visited := walker.visited[node]; !visited {
@@ -452,9 +453,10 @@ func (walker *ownershipWalker) binary(node *shimast.Node) {
 		case isAssignmentOperator(operator):
 			walker.changedMember(expression.Left)
 		case operator == shimast.KindInstanceOfKeyword:
-			walker.retypes(walker.holdersOf(expression.Left))
+			walker.retypes(walker.holdersOf(expression.Left), walker.analyzer.valueOfClass(expression.Right))
 		case operator == shimast.KindInKeyword:
-			walker.retypes(walker.holdersOf(expression.Right))
+			// It chooses among the types that the declared one names.
+			walker.retypes(walker.holdersOf(expression.Right), walker.analyzer.plainValue)
 		default:
 		}
 	}

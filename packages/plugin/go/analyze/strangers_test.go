@@ -41,6 +41,13 @@ func TestOneObjectInTwoPartsOfAnArgument(test *testing.T) {
 	expectPrograms(test, "one-object-in-two-parts-of-an-argument.txt")
 }
 
+// TestTypesThatDoNotShowACondition verifies that a type whose structure is not read, or
+// that leaves out a setter, counts as one with the conditions that it names.
+func TestTypesThatDoNotShowACondition(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "types-that-do-not-show-a-condition.txt")
+}
+
 // TestFunctionThatANamespaceGives verifies that a namespace can stand behind the type
 // of an object with a method, with any function in the place of the method.
 func TestFunctionThatANamespaceGives(test *testing.T) {
