@@ -325,13 +325,14 @@ const fixture = process.argv.at(-1);
 const { answers, output, status } = JSON.parse(readFileSync(fixture + "/fake.json", "utf8"));
 for (const [digest, answer] of Object.entries(answers)) writeFileSync(process.env.SOLVER_STEPS_DIRECTORY + "/" + digest, answer);
 console.log(output);
+if (fixture.endsWith("installed")) console.log(readFileSync(require("node:path").join(fixture, "node_modules", "price-tools", "index.js"), "utf8"));
 if (fixture.endsWith("markers")) console.log(readFileSync(fixture + "/marked.txt").toString("hex"));
 process.exitCode = status;
 `,
   );
   write("packages/plugin/go/solvers/binaries.json", JSON.stringify({ z3: { version: "5.5.0" } }));
-  const fixture = (name, answers, { check = {}, hasByteMarkers = false, output = "", status = check.exit ?? 0 } = {}) => {
-    write(`tests/fixtures/${name}/expect.json`, JSON.stringify({ check: { diagnostics: [], exit: 0, ...check }, hasByteMarkers }));
+  const fixture = (name, answers, { check = {}, hasByteMarkers = false, output = "", packages, status = check.exit ?? 0 } = {}) => {
+    write(`tests/fixtures/${name}/expect.json`, JSON.stringify({ check: { diagnostics: [], exit: 0, ...check }, hasByteMarkers, packages }));
     write(`tests/fixtures/${name}/fake.json`, JSON.stringify({ answers, output, status }));
   };
   const call = () => spawnSync(process.execPath, [script, "--in-container"], { cwd: place, encoding: "utf8" });
@@ -344,6 +345,7 @@ process.exitCode = status;
   fixture("crashing", {}, { check: { crashes: "panic: nil", exit: 2 }, output: "panic: nil" });
   write("tests/fixtures/markers/marked.txt", "a{{ED A0 80}}b");
   fixture("markers", {}, { check: { crashes: "61eda08062", exit: 0 }, hasByteMarkers: true });
+  fixture("installed", {}, { check: { crashes: "the code of the package", exit: 0 }, packages: { "price-tools": { "index.js": "// the code of the package" } } });
   const done = call();
   assert.equal(done.status, 0, done.stderr);
   const counted = JSON.parse(done.stdout.split(MARK)[1]);

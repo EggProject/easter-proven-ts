@@ -15,9 +15,6 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// evalName is the function that runs a text as code, which can change every variable.
-const evalName = "eval"
-
 // packageReturn is a value that a function of a package gives, and what holds there.
 type packageReturn struct {
 	value packageValue
@@ -35,14 +32,15 @@ type packageDoubt struct{ location, reason string }
 // stays undecided is noted, and the declared type stays believed. A proven one also
 // gets the conditions of the library that its type does not state.
 func (analyzer *Analyzer) provePackageFunction(program *driver.Program, packaged *Analyzer, function *packageFunction) {
-	unread := function.unread
+	unread, others := function.unread, otherFiles{unread: "", replaced: ""}
 
 	switch {
 	case unread != "":
 	case program == nil:
 		unread = "TypeScript cannot load the code"
 	default:
-		unread = analyzer.whyOtherFilesRun(program, function.folder)
+		others = analyzer.whyOtherFilesRun(program, function.folder)
+		unread = others.unread
 	}
 
 	if unread != "" {
@@ -53,6 +51,10 @@ func (analyzer *Analyzer) provePackageFunction(program *driver.Program, packaged
 
 	packaged.diagnostics = nil
 	evaluators, undecided := analyzer.proveRunningFiles(packaged, function)
+
+	if another := cmp.Or(function.missing, others.replaced); undecided.reason == "" && another != "" {
+		undecided = packageDoubt{location: function.packageName, reason: another}
+	}
 
 	analyzer.diagnostics = append(analyzer.diagnostics, packaged.diagnostics...)
 
@@ -66,31 +68,29 @@ func (analyzer *Analyzer) provePackageFunction(program *driver.Program, packaged
 }
 
 // proveRunningFiles proves the declared result of a function in every file that can run,
-// and returns the first place that stays undecided.
+// and returns the first place that stays undecided. A file whose code is not read does not
+// hide a wrong result in another one.
 func (analyzer *Analyzer) proveRunningFiles(
 	packaged *Analyzer, function *packageFunction,
 ) ([]*packageEvaluator, packageDoubt) {
-	codes := make([]exportedCode, settings.EmptyLength, len(function.running))
-
-	for _, file := range function.running {
-		code := analyzer.packageBodies(packaged, function, file)
-		if code.unread.reason != "" {
-			return nil, code.unread
-		}
-
-		codes = append(codes, code)
-	}
-
 	var evaluators []*packageEvaluator
 
 	undecided := packageDoubt{location: "", reason: ""}
 
-	for _, code := range codes {
-		ofFile, doubt := analyzer.proveFunctions(packaged, function, code.functions)
-		undecided.location, undecided.reason = cmp.Or(undecided.location, doubt.location),
-			cmp.Or(undecided.reason, doubt.reason)
+	for _, file := range function.running {
+		code := analyzer.packageBodies(packaged, function, file)
+		doubt := code.unread
 
-		evaluators = append(evaluators, ofFile...)
+		if doubt.reason == "" {
+			var ofFile []*packageEvaluator
+
+			ofFile, doubt = analyzer.proveFunctions(packaged, function, code.functions)
+			evaluators = append(evaluators, ofFile...)
+		}
+
+		if undecided.reason == "" {
+			undecided = doubt
+		}
 	}
 
 	return evaluators, undecided
@@ -235,8 +235,8 @@ func (analyzer *Analyzer) whyFileIsNotRead(file *shimast.SourceFile) string {
 		return "the file has the mark of an HTML comment"
 	}
 
-	if len(analyzer.identifiersOf(file)[evalName]) > settings.EmptyLength {
-		return "the file uses " + evalName
+	if len(analyzer.identifiersOf(file)[evalFunction]) > settings.EmptyLength {
+		return "the file uses " + evalFunction
 	}
 
 	return ""

@@ -19,12 +19,10 @@ import (
 
 // The names that a CommonJS file gets from its runner, and the ones around them.
 const (
-	exportsName       = "exports"
-	moduleName        = "module"
-	requireName       = "require"
-	markOfModule      = "__esModule"
-	globalObjectName  = "Object"
-	definePropertyKey = "defineProperty"
+	exportsName  = "exports"
+	moduleName   = "module"
+	requireName  = "require"
+	markOfModule = "__esModule"
 	// argumentsOfDefine is the number of arguments of Object.defineProperty.
 	argumentsOfDefine = 3
 )

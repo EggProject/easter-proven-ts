@@ -188,6 +188,21 @@ const writeMarkedBytes = async (directory) => {
 };
 
 /**
+ * Writes the packages that the expect.json of a fixture holds into its folder, where an import of the fixture finds them, as tests/fixtures.test.mjs does beside its copy. The fixture is the one of the disposable copy.
+ * @param {string} directory - The folder of the fixture.
+ * @param {Record<string, Record<string, string>>} packages - The files of each package and their texts.
+ */
+const writePackages = async (directory, packages) => {
+  for (const [name, files] of Object.entries(packages)) {
+    const installed = path.join(directory, "node_modules", name);
+    await mkdir(installed, { recursive: true });
+    for (const [file, text] of Object.entries(files)) {
+      await writeFile(path.join(installed, file), text);
+    }
+  }
+};
+
+/**
  * The code, file and line of each diagnostic, sorted, to compare what a check printed with what it has to print.
  * @param {readonly { code: string, file?: string, line?: number }[]} diagnostics - The diagnostics.
  * @returns {string} One line for each.
@@ -209,10 +224,11 @@ const checkFixture = async (fixture, recordings, parseDiagnostics) => {
   const directory = path.join(recordings, fixture);
   await mkdir(directory, { recursive: true });
   const source = path.join(FIXTURES, fixture);
-  const { check, hasByteMarkers } = JSON.parse(await readFile(path.join(source, "expect.json"), "utf8"));
+  const { check, hasByteMarkers, packages = {} } = JSON.parse(await readFile(path.join(source, "expect.json"), "utf8"));
   if (hasByteMarkers) {
     await writeMarkedBytes(source);
   }
+  await writePackages(source, packages);
   const { printed, status } = await run([process.execPath, TTSC, "check", "--cwd", source], {
     environment: { [RECORDING_VARIABLE]: directory },
   });

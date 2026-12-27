@@ -237,3 +237,67 @@ func TestFilesOutsideOfAPackageAreNotRead(test *testing.T) {
 		outside: rightClamp, modulesOfUses: strings.ReplaceAll(esModule, "./index.js", target),
 	}))
 }
+
+// TestUnreadFilesDoNotHideAWrongOne holds that a wrong result is reported although another
+// file that can run is not read, is not there or is replaced by a bundler.
+func TestUnreadFilesDoNotHideAWrongOne(test *testing.T) {
+	test.Parallel()
+
+	const (
+		common   = "node_modules/pricing/index.cjs"
+		twoFiles = `{ "name": "pricing", "type": "module", "types": "./index.d.ts", "exports": ` +
+			`{ ".": { "types": "./index.d.ts", "require": "./index.cjs", "default": "./index.js" } } }`
+	)
+
+	for name, files := range map[string]map[string]string{
+		"a form that is not read": {modulesOfUses: twoFiles, common: clamp + "Object.assign(exports, { priceOf });\n"},
+		"a missing file":          {modulesOfUses: twoFiles},
+		"a file for browsers": {
+			modulesOfUses: mainOfTools + `"type": "module", "browser": { "./index.js": "./browser.js" } }`,
+			inBrowser:     rightClamp,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := withFiles(packageOfPrices(declaredClamp, wrongClamp, usedClamp), files)
+			expectMessages(test, analyzePackages(test, project), notProvenResult, foundAt+runningModule)
+		})
+	}
+}
+
+// TestLongFormulasOfPackagesAreCut holds that a value that many statements or operators
+// change does not double with each of them, and that a wrong value beside it is found.
+func TestLongFormulasOfPackagesAreCut(test *testing.T) {
+	test.Parallel()
+
+	const repeated = 40
+
+	for name, one := range map[string]struct {
+		script string
+		want   []string
+	}{
+		"if statements": {
+			script: "export function priceOf(amount) {\n  let flags = amount;\n" +
+				strings.Repeat("  if (globalThis.options) flags = flags * 2 + 1;\n", repeated) + "  return flags;\n}\n",
+			want: []string{notProvenResult},
+		},
+		"calculations": {
+			script: "export function priceOf(amount) {\n  let price = amount;\n" +
+				strings.Repeat("  price = price * price + price;\n", repeated) + "  return price;\n}\n",
+			want: []string{notProvenResult},
+		},
+		"a chain of conditions": {
+			script: "export function priceOf(amount) {\n  const known = amount === 0" +
+				strings.Repeat(" || amount === 7 && amount > 3", repeated) + ";\n  return known ? amount : 0;\n}\n",
+			want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := packageOfPrices(declaredClamp, one.script, usedClamp)
+			expectMessages(test, analyzePackages(test, project), one.want...)
+		})
+	}
+}

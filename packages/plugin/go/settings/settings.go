@@ -73,6 +73,11 @@ const (
 	// CharactersOfAPart is how many characters of a text count as one part: they
 	// take about as much memory as one type.
 	CharactersOfAPart = 100
+	// LongestPackageFormula is how many characters the formula of one value in the
+	// code of a package can have. A longer value is unknown. The functions of
+	// date-fns, semver, uuid, react, clsx and zod stay below it, and 40 if
+	// statements that change one variable took more than 7 GB without it.
+	LongestPackageFormula = 100_000
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8

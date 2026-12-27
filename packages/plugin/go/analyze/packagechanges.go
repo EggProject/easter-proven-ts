@@ -379,8 +379,8 @@ func harmlessMembersOfProcess() []string {
 func (analyzer *Analyzer) wayOutOfModule(file *shimast.SourceFile) *shimast.Node {
 	named := analyzer.identifiersOf(file)
 
-	if len(named[evalName]) > settings.EmptyLength {
-		return named[evalName][settings.FirstElement]
+	if len(named[evalFunction]) > settings.EmptyLength {
+		return named[evalFunction][settings.FirstElement]
 	}
 
 	if found := slices.IndexFunc(named[argumentsName], isOfFile); found != notFound {

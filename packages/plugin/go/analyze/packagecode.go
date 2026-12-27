@@ -46,12 +46,22 @@ type packageFunction struct {
 	folder      string
 	// unread says why nobody can tell which files run, or is "".
 	unread string
+	// missing says why a file that can run beside the readable ones is not read, or is "".
+	missing string
 	// running are the paths of the files that can run, one for each condition of
 	// "exports" and each field that a bundler reads.
 	running []string
 	// conditions are the conditions that every file proves although the declared
 	// type states none.
 	conditions []*Contract
+}
+
+// otherFiles says which files of a package can run in the place of the loaded ones.
+type otherFiles struct {
+	// unread is why nobody can tell what the loaded files show, or "".
+	unread string
+	// replaced is why a bundler takes other files where Node.js runs the loaded ones, or "".
+	replaced string
 }
 
 // packageCode holds the functions of installed packages that a project calls.
@@ -62,7 +72,7 @@ type packageCode struct {
 	// on, by their paths.
 	digests map[string]string
 	// otherFiles are the results of whyOtherFilesRun by the folder of the package.
-	otherFiles map[string]string
+	otherFiles map[string]otherFiles
 	// misread are the files with another text than the one that TypeScript read.
 	misread map[string]bool
 	// unproven are the notes of noteUnproven.
@@ -162,7 +172,7 @@ func (analyzer *Analyzer) filesOfImport(module *importedModule) []string {
 func newPackageCode() *packageCode {
 	return &packageCode{
 		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, unproven: nil,
-		otherFiles: map[string]string{}, misread: map[string]bool{},
+		otherFiles: map[string]otherFiles{}, misread: map[string]bool{},
 	}
 }
 
@@ -263,7 +273,8 @@ func (code *packageCode) add(function *packageFunction) *packageFunction {
 	same := slices.IndexFunc(code.functions, func(known *packageFunction) bool {
 		return known.declaration == function.declaration &&
 			known.name == function.name && known.member == function.member &&
-			known.unread == function.unread && slices.Equal(known.running, function.running)
+			known.unread == function.unread && known.missing == function.missing &&
+			slices.Equal(known.running, function.running)
 	})
 	if same != notFound {
 		return code.functions[same]
@@ -398,7 +409,7 @@ func (analyzer *Analyzer) newPackageFunction(
 	function := &packageFunction{
 		call: call, declaration: declaration, returns: returns,
 		name: imported.exported, member: imported.member, packageName: module.packageName, folder: "",
-		unread: "", running: nil, conditions: nil,
+		unread: "", missing: "", running: nil, conditions: nil,
 	}
 
 	types, _ := installedPackage(string(sourceFileOf(declaration).FileName()))
@@ -419,8 +430,7 @@ func (analyzer *Analyzer) newPackageFunction(
 
 	folder := folders[settings.FirstElement]
 	function.folder = folder
-	function.running = manifests.runningFiles(folder, module)
-	function.unread = manifests.unreadable(function.running, function.folder)
+	manifests.readFiles(function, manifests.runningFiles(folder, module))
 
 	if !code.rests(path.Join(folder, settings.PackageFile), "") && function.unread == "" {
 		function.unread = "its package.json cannot be read"
@@ -463,26 +473,25 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 	return slices.Compact(files)
 }
 
-// unreadable says why the files that can run for a package do not show what it does, or
-// returns "": one of them is not there, is no JavaScript or lies outside of the package.
-func (manifests *packageManifests) unreadable(files []string, folder string) string {
-	if len(files) == settings.EmptyLength {
-		return "its package.json names no file that runs"
-	}
-
+// readFiles gives a function the files of its package that can run. One whose code cannot
+// be read is missing.
+func (manifests *packageManifests) readFiles(function *packageFunction, files []string) {
 	for _, file := range files {
 		switch {
 		case !fileExists(manifests.program, file):
-			return "a file that its package.json names is not there"
+			function.missing = "a file that its package.json names is not there"
 		case !isJavaScript(file):
-			return path.Base(file) + " is no JavaScript"
-		case !isInFolder(file, folder):
-			return path.Base(file) + " lies outside of the package"
+			function.missing = path.Base(file) + " is no JavaScript"
+		case !isInFolder(file, function.folder):
+			function.missing = path.Base(file) + " lies outside of the package"
 		default:
+			function.running = append(function.running, file)
 		}
 	}
 
-	return ""
+	if len(function.running) == settings.EmptyLength {
+		function.unread = cmp.Or(function.missing, "its package.json names no file that runs")
+	}
 }
 
 // isJavaScript reports whether a path has an extension that every runner reads as

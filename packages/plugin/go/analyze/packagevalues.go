@@ -135,6 +135,22 @@ func (evaluator *packageEvaluator) opaque(node *shimast.Node, sort smt.Sort) pac
 	return known(evaluator.prover.opaqueValue(sort, nodeText(evaluator.prover.file, node)))
 }
 
+// bounded is a value, or an unknown one of the same sort when its formula is long. A
+// formula holds the ones that it is made of, so each if statement that changes a variable
+// can double it, and each operator of a chain such as a || b || c.
+// SHORTCUT: the long value is forgotten; when a function of a real package gets there, give
+// the value a variable of the solver with an equation (Flanagan, Saxe, POPL 2001).
+func (evaluator *packageEvaluator) bounded(node *shimast.Node, made packageValue) packageValue {
+	switch {
+	case len(made.term.Text)+len(absentTerm(*made.value).Text) <= settings.LongestPackageFormula:
+		return made
+	case made.isPresent():
+		return evaluator.opaque(node, made.term.Sort)
+	default:
+		return evaluator.unknown(node)
+	}
+}
+
 // skip forgets what a form assigns that the evaluator does not follow, and gives an
 // unknown value. The form can throw.
 func (evaluator *packageEvaluator) skip(node *shimast.Node) packageValue {
@@ -220,7 +236,24 @@ func (evaluator *packageEvaluator) mergedParts(
 	case left.term.Sort != right.term.Sort:
 		return evaluator.unknown(node)
 	default:
-		return known(mergeValue(condition, *left.value, *right.value))
+		return known(mergeOfTruth(condition, *left.value, *right.value))
+	}
+}
+
+// mergeOfTruth is mergeValue, with a shorter formula for a || b and a && b of two booleans,
+// where one of the two values is the condition: a long chain of them stays short.
+func mergeOfTruth(condition smt.Term, left, right value) value {
+	if left.term.Sort != smt.Boolean || left.mayBeAbsent() || right.mayBeAbsent() {
+		return mergeValue(condition, left, right)
+	}
+
+	switch condition.Text {
+	case left.term.Text:
+		return scalarValue(smt.Or(left.term, right.term))
+	case smt.Not(left.term).Text:
+		return scalarValue(smt.And(left.term, right.term))
+	default:
+		return mergeValue(condition, left, right)
 	}
 }
 
@@ -249,7 +282,7 @@ func (evaluator *packageEvaluator) mergedState(
 
 	for symbol, left := range whenTrue {
 		if right, found := whenFalse[symbol]; found {
-			joined[symbol] = evaluator.merged(node, condition, left, right)
+			joined[symbol] = evaluator.bounded(node, evaluator.merged(node, condition, left, right))
 		}
 	}
 

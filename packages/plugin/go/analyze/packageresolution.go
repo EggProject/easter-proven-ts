@@ -108,9 +108,9 @@ func (manifests *packageManifests) filesForBundlers(folder string) []string {
 	return files
 }
 
-// whyOtherFilesRun is the reason for which a tool can run other files of a package than
-// the loaded ones, or "". It notes that the proofs rest on every package.json on the way.
-func (analyzer *Analyzer) whyOtherFilesRun(program *driver.Program, folder string) string {
+// whyOtherFilesRun is why a tool can run other files of a package than the loaded ones. It
+// notes that the proofs rest on every package.json on the way.
+func (analyzer *Analyzer) whyOtherFilesRun(program *driver.Program, folder string) otherFiles {
 	known, isKnown := analyzer.packages.otherFiles[folder]
 	if !isKnown {
 		known = analyzer.readOtherFiles(program, folder)
@@ -120,7 +120,9 @@ func (analyzer *Analyzer) whyOtherFilesRun(program *driver.Program, folder strin
 	return known
 }
 
-func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string) string {
+func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string) otherFiles {
+	others := otherFiles{unread: "", replaced: ""}
+
 	files := slices.DeleteFunc(program.SourceFiles(), func(file *shimast.SourceFile) bool {
 		return !strings.HasPrefix(string(file.FileName()), folder+separator)
 	})
@@ -132,16 +134,18 @@ func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string)
 	if slices.ContainsFunc(foldersOf(files, folder), func(place string) bool {
 		return analyzer.projectFiles.manifests.replacesFile(program, place)
 	}) {
-		return `the field "browser" of a package.json puts other files in the place of these`
+		others.replaced = `the field "browser" of a package.json puts other files in the place of these`
 	}
 
 	for _, file := range files {
 		if reason := analyzer.whyOneFileIsNotKnown(file, folder); reason != "" {
-			return reason
+			others.unread = reason
+
+			break
 		}
 	}
 
-	return ""
+	return others
 }
 
 // whyOneFileIsNotKnown is the reason for which the text of a file, or a file that it

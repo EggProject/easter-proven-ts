@@ -11,8 +11,11 @@ import (
 
 // evaluate follows an expression in the code of a package.
 func (evaluator *packageEvaluator) evaluate(node *shimast.Node) packageValue {
-	node = skipOuter(node)
+	return evaluator.bounded(node, evaluator.evaluateForm(skipOuter(node)))
+}
 
+// evaluateForm follows a literal, or an expression by its form.
+func (evaluator *packageEvaluator) evaluateForm(node *shimast.Node) packageValue {
 	switch node.Kind {
 	case shimast.KindNumericLiteral, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
 		shimast.KindTrueKeyword, shimast.KindFalseKeyword:

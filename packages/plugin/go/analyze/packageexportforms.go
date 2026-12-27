@@ -380,7 +380,7 @@ func (exported *commonExports) isKnownUse(node *shimast.Node) bool {
 		return exported.isKnownModule(node)
 	case node.Text() == requireName:
 		return requiredName(node.Parent) != "" || isTypeQuestion(node)
-	case node.Text() == "arguments":
+	case node.Text() == argumentsName:
 		return ownerOfThis(node) != nil
 	default:
 		return true
@@ -463,8 +463,8 @@ func (exported *commonExports) isKnownWhole(object *shimast.Node) bool {
 // a getter that only returns one.
 func (exported *commonExports) isDefinition(call, object *shimast.Node) bool {
 	callee, arguments := call.Expression(), call.Arguments()
-	if callee.Kind != shimast.KindPropertyAccessExpression || !isNamed(callee.Expression(), globalObjectName) ||
-		callee.Name().Text() != definePropertyKey || len(arguments) != argumentsOfDefine ||
+	if callee.Kind != shimast.KindPropertyAccessExpression || !isNamed(callee.Expression(), objectTypeName) ||
+		callee.Name().Text() != definePropertyMethod || len(arguments) != argumentsOfDefine ||
 		arguments[settings.FirstElement] != object ||
 		arguments[settings.SecondArgument].Kind != shimast.KindStringLiteral {
 		return false
