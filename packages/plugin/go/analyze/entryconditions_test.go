@@ -1,0 +1,110 @@
+package analyze_test
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// inWrongFile is a file of the package that only some orders of the conditions let run.
+const inWrongFile = inPackage + "wrong.js"
+
+// TestOrderOfConditionsDecidesWhichFilesRun holds that a file behind a condition that every
+// runner sets never runs, and that one before it does.
+func TestOrderOfConditionsDecidesWhichFilesRun(test *testing.T) {
+	test.Parallel()
+
+	for conditions, runs := range map[string]bool{
+		`"default": "./index.js", "node": "./wrong.js"`:                                           false,
+		`"import": "./index.js", "require": "./index.js", "default": "./wrong.js"`:                false,
+		`"default": ["./index.js", "./wrong.js"]`:                                                 false,
+		`"node": { "default": "./index.js", "import": "./wrong.js" }, "default": "./index.js"`:    false,
+		`"import": { "default": "./index.js" }, "require": "./index.js", "default": "./wrong.js"`: false,
+		`"node": "./wrong.js", "default": "./index.js"`:                                           true,
+		`"import": "./index.js", "default": "./wrong.js"`:                                         true,
+		`"import": { "node": "./index.js" }, "require": "./index.js", "default": "./wrong.js"`:    true,
+		`"default": ["./missing.js", "./wrong.js"]`:                                               true,
+	} {
+		test.Run(conditions, func(test *testing.T) {
+			test.Parallel()
+
+			messages := analyzePackages(test, withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp),
+				map[string]string{
+					modulesOfUses: `{ "name": "pricing", "type": "module", "exports": { "types": "./index.d.ts", ` +
+						conditions + ` } }`,
+					inWrongFile: wrongClamp,
+				}))
+			if runs == slices.Equal(messages, nil) {
+				test.Errorf("the file runs: %t, the messages: %v", runs, messages)
+			}
+		})
+	}
+}
+
+// TestImportWithASlashNamesAFolder holds that a runner takes the folder for the name
+// price/, and not the file price.js.
+func TestImportWithASlashNamesAFolder(test *testing.T) {
+	test.Parallel()
+
+	project := withFiles(packageOfPrices(declaredClamp, "",
+		strings.ReplaceAll(usedClamp, "\"pricing\"", "\"pricing/price/\"")), map[string]string{
+		modulesOfUses:                  commonManifest,
+		fileOfPrices:                   rightPrices,
+		inPackage + "price/index.js":   wrong + exportOfName,
+		inPackage + "price/index.d.ts": importOfLibrary + declaredClamp,
+	})
+	expectUndecided(test, project)
+}
+
+// TestModuleBesideTheMainFileIsRead holds that a bundler that adds other
+// extensions to "main" than Node.js runs another file.
+func TestModuleBesideTheMainFileIsRead(test *testing.T) {
+	test.Parallel()
+
+	project := withFiles(packageOfPrices(declaredClamp, "", usedClamp), map[string]string{
+		modulesOfUses:              `{ "name": "pricing", "main": "./lib/index", "types": "./index.d.ts" }`,
+		inPackage + "lib/index.js": rightPrices, inPackage + "lib/index.mjs": wrongClamp,
+	})
+	expectMessages(test, analyzePackages(test, project), wrongResultOf(inPackage+"lib/index.mjs"))
+}
+
+// TestCopiesOfAPackageAreNotMixed holds that the JavaScript in the folder of "outDir" can
+// load another copy of a package than the file that TypeScript reads.
+func TestCopiesOfAPackageAreNotMixed(test *testing.T) {
+	test.Parallel()
+
+	project := packageOfPrices(declaredClamp, rightClamp, usedClamp)
+	project.options = map[string]any{"outDir": "./dist"}
+	expectMessages(test, analyzePackages(test, project))
+
+	expectUndecided(test, withFiles(project, map[string]string{
+		"dist/" + modulesOfUses: esModule, "dist/" + runningModule: wrongClamp,
+	}))
+}
+
+// TestFilesThatAreNotUnicodeAreNotProven holds that a byte that TypeScript and Node.js read
+// as another text proves nothing.
+func TestFilesThatAreNotUnicodeAreNotProven(test *testing.T) {
+	test.Parallel()
+
+	expectUndecided(test, packageOfPrices(declaredClamp, "// \xff\n"+rightClamp, usedClamp))
+}
+
+// TestProofRestsOnTheManifestThatWasRead holds that the digest of a package.json is the one
+// of the text that decided which file runs.
+func TestProofRestsOnTheManifestThatWasRead(test *testing.T) {
+	test.Parallel()
+
+	_, result := runProject(test, packageOfPrices(declaredClamp, rightClamp, usedClamp))
+	want := fmt.Sprintf("%x", sha256.Sum256([]byte(esModule)))
+
+	for name, digest := range result.PackageFiles {
+		if strings.HasSuffix(name, modulesOfUses) && digest == want {
+			return
+		}
+	}
+
+	test.Errorf("the package.json is not noted: %v", result.PackageFiles)
+}

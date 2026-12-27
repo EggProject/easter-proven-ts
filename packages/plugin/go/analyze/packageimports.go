@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"path"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -15,10 +14,10 @@ import (
 // of ECMAScript does: through the files of the project that export it again, constants, and
 // the objects with all names of a module.
 
-// packageImport is a name that the files of a folder import with a specifier. exported is
+// packageImport is a name that a file imports with a specifier. exported is
 // "" for the object with all names, and member is a name in the default export.
 type packageImport struct {
-	folder    string
+	importing *shimast.SourceFile
 	specifier string
 	exported  string
 	member    string
@@ -50,8 +49,14 @@ func (analyzer *Analyzer) importOf(node *shimast.Node) (packageImport, bool) {
 	follower := &importFollower{analyzer: analyzer, followed: map[exportedName]bool{}}
 	found := follower.expression(node)
 
-	if found == nil || found.module != nil || found.ofPackage.exported == "" {
-		return packageImport{folder: "", specifier: "", exported: "", member: ""}, false
+	// Only a package that is a function itself, by export = in its types, can be called
+	// as the object with all names.
+	if found != nil && found.module == nil && found.ofPackage.exported == "" {
+		found.ofPackage.exported = defaultExport
+	}
+
+	if found == nil || found.module != nil {
+		return packageImport{importing: nil, specifier: "", exported: "", member: ""}, false
 	}
 
 	return found.ofPackage, true
@@ -79,11 +84,16 @@ func (follower *importFollower) expression(node *shimast.Node) *importedValue {
 // awaited follows await import("prices").
 func (follower *importFollower) awaited(call *shimast.Node) *importedValue {
 	if call.Kind != shimast.KindCallExpression || call.Expression().Kind != shimast.KindImportKeyword ||
-		len(call.Arguments()) == settings.EmptyLength || !isTextLiteral(call.Arguments()[settings.FirstElement]) {
+		len(call.Arguments()) == settings.EmptyLength {
 		return nil
 	}
 
-	return follower.imported(call.Arguments()[settings.FirstElement], "")
+	specifier := skipOuter(call.Arguments()[settings.FirstElement])
+	if !isTextLiteral(specifier) {
+		return nil
+	}
+
+	return follower.imported(specifier, "")
 }
 
 // member follows a name in an object.
@@ -215,12 +225,12 @@ func (follower *importFollower) imported(specifier *shimast.Node, name string) *
 	switch {
 	case module == nil:
 		return &importedValue{module: nil, ofPackage: packageImport{
-			folder:    path.Dir(string(sourceFileOf(specifier).FileName())),
+			importing: sourceFileOf(specifier),
 			specifier: specifier.Text(), exported: name, member: "",
 		}}
 	case name == "":
 		return &importedValue{
-			module: module, ofPackage: packageImport{folder: "", specifier: "", exported: "", member: ""},
+			module: module, ofPackage: packageImport{importing: nil, specifier: "", exported: "", member: ""},
 		}
 	default:
 		return follower.export(module, name)

@@ -39,7 +39,7 @@ func (analyzer *Analyzer) provePackageFunction(program *driver.Program, packaged
 	case program == nil:
 		unread = "TypeScript cannot load the code"
 	default:
-		others = analyzer.whyOtherFilesRun(program, function.folder)
+		others = analyzer.whyOtherFilesRun(packaged, function.folder)
 		unread = others.unread
 	}
 

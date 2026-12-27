@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -105,26 +106,53 @@ func (analyzer *Analyzer) provePackageCode() {
 		analyzer.provePackageFunction(program, packaged, function)
 	}
 
-	analyzer.restsOnAbsentFiles()
+	analyzer.restsOnResolution()
 }
 
-// restsOnAbsentFiles notes the files that were looked for in the packages and are not
-// there, because one that comes later can run in the place of a proven one.
-func (analyzer *Analyzer) restsOnAbsentFiles() {
+// restsOnResolution notes the files that decided which files of the packages run: each
+// package.json, and those that were looked for and are not there, because one that comes
+// later can run in the place of a proven one.
+func (analyzer *Analyzer) restsOnResolution() {
+	called := analyzer.packages.calledFolders()
+	isCalled := func(name string) bool {
+		return slices.ContainsFunc(called, func(folder string) bool { return isInFolder(name, folder) })
+	}
+
+	manifests := analyzer.projectFiles.manifests
+
+	for _, folder := range slices.DeleteFunc(slices.Collect(maps.Keys(manifests.known)), func(name string) bool {
+		return !isCalled(name)
+	}) {
+		analyzer.packages.restsOnManifest(manifests, folder)
+	}
+
+	for key := range manifests.absent.Range {
+		if name, isText := key.(string); isText && isCalled(name) && !folderExists(analyzer.program, name) {
+			analyzer.packages.digests[name] = ""
+		}
+	}
+}
+
+// calledFolders are the folders of the packages whose functions the project calls.
+func (code *packageCode) calledFolders() []string {
 	folders := map[string]bool{}
-	for _, function := range analyzer.packages.functions {
+	for _, function := range code.functions {
 		folders[function.folder] = true
 	}
 
 	delete(folders, "")
 
-	for key := range analyzer.projectFiles.manifests.absent.Range {
-		name, isText := key.(string)
-		if isText && slices.ContainsFunc(slices.Collect(maps.Keys(folders)), func(folder string) bool {
-			return isInFolder(name, folder)
-		}) {
-			analyzer.packages.rests(name, "")
-		}
+	return slices.Collect(maps.Keys(folders))
+}
+
+// restsOnManifest notes the package.json that was read in a folder, or that it has none.
+func (code *packageCode) restsOnManifest(manifests *packageManifests, folder string) {
+	name := path.Join(folder, settings.PackageFile)
+
+	if text, exists := manifests.texts[folder]; exists {
+		code.rests(name, text)
+	} else {
+		code.digests[name] = ""
 	}
 }
 
@@ -158,18 +186,27 @@ func (analyzer *Analyzer) importedPackages(names map[string]bool) []*importedMod
 	modules := map[string]*importedModule{}
 
 	for _, file := range analyzer.program.SourceFiles() {
-		if analyzer.isProjectFile(file) {
-			folder := path.Dir(string(file.FileName()))
+		if !analyzer.isProjectFile(file) {
+			continue
+		}
 
-			for _, specifier := range file.Imports() {
-				modules[folder+"\n"+specifier.Text()] = newImportedModule(folder, specifier.Text())
-			}
+		for _, specifier := range file.Imports() {
+			analyzer.projectFiles.manifests.addModules(modules, file, specifier.Text())
 		}
 	}
 
 	maps.DeleteFunc(modules, func(_ string, module *importedModule) bool { return !names[module.packageName] })
 
 	return slices.Collect(maps.Values(modules))
+}
+
+// addModules adds what a specifier in a file names, once for each folder of the file.
+func (manifests *packageManifests) addModules(
+	modules map[string]*importedModule, importing *shimast.SourceFile, specifier string,
+) {
+	for _, module := range manifests.importedModules(importing, specifier) {
+		modules[module.folder+"\n"+specifier] = module
+	}
 }
 
 func addAll(set map[string]bool, names []string) {
@@ -318,7 +355,7 @@ func (analyzer *Analyzer) addCall(
 
 	name := calledName{imported: imported, declaration: declaration}
 	if known[name] == nil {
-		known[name] = code.add(analyzer.newPackageFunction(code, imported, call, declaration, returns))
+		known[name] = code.add(analyzer.newPackageFunction(imported, call, declaration, returns))
 	}
 
 	code.called[call] = known[name]
@@ -364,12 +401,12 @@ func (analyzer *Analyzer) isOfForeignPackage(declaration *shimast.Node) bool {
 }
 
 func (analyzer *Analyzer) newPackageFunction(
-	code *packageCode,
 	imported packageImport,
 	call, declaration *shimast.Node,
 	returns *shape,
 ) *packageFunction {
-	module := newImportedModule(imported.folder, imported.specifier)
+	manifests := analyzer.projectFiles.manifests
+	module := newImportedModule(path.Dir(string(imported.importing.FileName())), imported.specifier)
 	function := &packageFunction{
 		call: call, declaration: declaration, returns: returns,
 		name: imported.exported, member: imported.member, packageName: module.packageName, folder: "",
@@ -383,11 +420,9 @@ func (analyzer *Analyzer) newPackageFunction(
 		return function
 	}
 
-	manifests := analyzer.projectFiles.manifests
-
-	folders := manifests.packageFolders(module)
-	if len(folders) == settings.EmptyLength {
-		function.unread = "no folder of the package is found"
+	folders := manifests.foldersOfPackage(imported.importing, imported.specifier)
+	if len(folders) != singleFolder || !module.isPlain() || namesFolder(module.name) {
+		function.unread = "not every runner finds the package in the same place"
 
 		return function
 	}
@@ -397,17 +432,45 @@ func (analyzer *Analyzer) newPackageFunction(
 	manifests.readFiles(function, manifests.runningFiles(folder, module))
 	function.unusual = manifests.unusualFiles(function.running, folder, module)
 
-	if !code.rests(path.Join(folder, settings.PackageFile), "") && function.unread == "" {
+	if manifests.fields(folder) == nil && function.unread == "" {
 		function.unread = "its package.json cannot be read"
 	}
 
 	return function
 }
 
+// singleFolder is the number of folders of a package that every runner finds in one place.
+const singleFolder = 1
+
+// foldersOfPackage are the folders in which the runners of a file, and of the JavaScript
+// that TypeScript writes for it, find a package.
+func (manifests *packageManifests) foldersOfPackage(importing *shimast.SourceFile, specifier string) []string {
+	var found []string
+
+	known := map[string]bool{}
+
+	for _, module := range manifests.importedModules(importing, specifier) {
+		folders := manifests.packageFolders(module)
+		if len(folders) == settings.EmptyLength {
+			continue
+		}
+
+		nearest := folders[settings.FirstElement]
+		if actual := realPath(manifests.program, nearest); !known[actual] {
+			known[actual] = true
+
+			found = append(found, nearest)
+		}
+	}
+
+	return found
+}
+
 // rests notes the digest of a file that the proofs rest on, so that a bundler that keeps
 // results runs the plugin again when the file changes. A file that is not there gets an
-// empty digest, because the proofs rest on its absence. It reports whether the file is
-// there and still ends with the text that TypeScript read, which has no byte order mark.
+// empty digest, because the proofs rest on its absence. It reports whether the file still
+// ends with the text that was read, which has no byte order mark, and is written in UTF-8.
+// After a change it notes the digest of what was read, so that the next run sees it.
 func (code *packageCode) rests(name, text string) bool {
 	content, readError := os.ReadFile(filepath.FromSlash(name))
 	if readError != nil {
@@ -416,9 +479,14 @@ func (code *packageCode) rests(name, text string) bool {
 		return false
 	}
 
+	isRead := strings.HasSuffix(string(content), text)
+	if !isRead {
+		content = []byte(text)
+	}
+
 	code.digests[name] = fmt.Sprintf("%x", sha256.Sum256(content))
 
-	return strings.HasSuffix(string(content), text)
+	return isRead && utf8.Valid(content)
 }
 
 // runningFiles returns the paths of the files that an import of an installed package
@@ -429,7 +497,9 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 	fields := manifests.fields(folder)
 
 	if hasExports(fields) {
-		for _, target := range targetsOf(fields["exports"], entryOf(module.inPackage), isConditionOfRunners) {
+		for _, target := range manifests.targetsOf(
+			folder, fields["exports"], entryOf(module.inPackage), isConditionOfRunners,
+		) {
 			files = append(files, path.Join(folder, target))
 		}
 	} else {
@@ -548,18 +618,15 @@ func (analyzer *Analyzer) loadPackageCode(running []string) *driver.Program {
 		return driver.LoadProgram(analyzer.workingDirectory, place, loadOptions)
 	})
 
-	switch {
-	case loadError != nil:
-		return nil
-	case len(problems) > settings.EmptyLength:
+	if loadError != nil || len(problems) > settings.EmptyLength {
 		analyzer.closePackageCode(program)
 
 		return nil
-	default:
-		analyzer.packages.restsOn(program)
-
-		return program
 	}
+
+	analyzer.packages.restsOn(program)
+
+	return program
 }
 
 // withoutSnapshot loads a program that neither reads that document nor writes into it:

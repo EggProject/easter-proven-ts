@@ -120,11 +120,13 @@ func isConditionOfTools(condition string) bool {
 func (manifests *packageManifests) unusualFiles(files []string, folder string, module *importedModule) []string {
 	name := path.Join(folder, module.inPackage)
 	usual := append(manifests.filesOfTools(name), manifests.loadedFile(name))
-	usual = append(usual, manifests.filesForBundlers(name, fieldsOfBundlers())...)
+	usual = append(usual, manifests.filesForBundlers(name, append(fieldsOfBundlers(), "main"))...)
 
 	if fields := manifests.fields(folder); hasExports(fields) {
 		usual = nil
-		for _, target := range targetsOf(fields["exports"], entryOf(module.inPackage), isConditionOfTools) {
+		for _, target := range manifests.targetsOf(
+			folder, fields["exports"], entryOf(module.inPackage), isConditionOfTools,
+		) {
 			usual = append(usual, path.Join(folder, target))
 		}
 	}
@@ -132,37 +134,32 @@ func (manifests *packageManifests) unusualFiles(files []string, folder string, m
 	return slices.DeleteFunc(slices.Clone(files), func(file string) bool { return slices.Contains(usual, file) })
 }
 
-// whyOtherFilesRun is why a tool can run other files of a package than the loaded ones. It
-// notes that the proofs rest on every package.json on the way.
-func (analyzer *Analyzer) whyOtherFilesRun(program *driver.Program, folder string) otherFiles {
+// whyOtherFilesRun is why a tool can run other files of a package than the loaded ones.
+func (analyzer *Analyzer) whyOtherFilesRun(packaged *Analyzer, folder string) otherFiles {
 	known, isKnown := analyzer.packages.otherFiles[folder]
 	if !isKnown {
-		known = analyzer.readOtherFiles(program, folder)
+		known = analyzer.readOtherFiles(packaged, folder)
 		analyzer.packages.otherFiles[folder] = known
 	}
 
 	return known
 }
 
-func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string) otherFiles {
+func (analyzer *Analyzer) readOtherFiles(packaged *Analyzer, folder string) otherFiles {
 	others := otherFiles{unread: "", replaced: ""}
 
-	files := slices.DeleteFunc(program.SourceFiles(), func(file *shimast.SourceFile) bool {
+	files := slices.DeleteFunc(packaged.program.SourceFiles(), func(file *shimast.SourceFile) bool {
 		return !strings.HasPrefix(string(file.FileName()), folder+separator)
 	})
 
-	for _, place := range foldersOf(files, folder) {
-		analyzer.packages.rests(path.Join(place, settings.PackageFile), "")
-	}
-
 	if slices.ContainsFunc(foldersOf(files, folder), func(place string) bool {
-		return analyzer.projectFiles.manifests.replacesFile(program, place)
+		return analyzer.projectFiles.manifests.replacesFile(packaged.program, place)
 	}) {
 		others.replaced = "a field of a package.json puts other files in the place of these"
 	}
 
 	for _, file := range files {
-		if reason := analyzer.whyOneFileIsNotKnown(file, folder); reason != "" {
+		if reason := analyzer.whyOneFileIsNotKnown(packaged, file, folder); reason != "" {
 			others.unread = reason
 
 			break
@@ -173,10 +170,17 @@ func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string)
 }
 
 // whyOneFileIsNotKnown is the reason for which the text of a file, or a file that it
-// imports, is not the one that runs, or lies outside of the folder of its package, or "".
-func (analyzer *Analyzer) whyOneFileIsNotKnown(file *shimast.SourceFile, folder string) string {
+// imports, is not the one that runs, or lies outside of the folder of its package, or for
+// which the functions of JavaScript itself are not known, or "".
+func (analyzer *Analyzer) whyOneFileIsNotKnown(packaged *Analyzer, file *shimast.SourceFile, folder string) string {
+	name := path.Base(string(file.FileName()))
+
 	if analyzer.packages.misread[string(file.FileName())] {
-		return "the text of " + path.Base(string(file.FileName())) + " cannot be read"
+		return "the text of " + name + " cannot be read"
+	}
+
+	if change := packaged.changeOfBuiltIns(file); change != nil {
+		return name + " can change the " + change.Text() + " of JavaScript"
 	}
 
 	if several := analyzer.importOfSeveral(file); several != "" {
@@ -187,10 +191,43 @@ func (analyzer *Analyzer) whyOneFileIsNotKnown(file *shimast.SourceFile, folder 
 		return isRelative(specifier.Text()) &&
 			!isInFolder(path.Join(path.Dir(string(file.FileName())), specifier.Text()), folder)
 	}) {
-		return path.Base(string(file.FileName())) + " imports a file outside of the package"
+		return name + " imports a file outside of the package"
+	}
+
+	if unread := analyzer.importOfUnread(packaged.program, file); unread != "" {
+		return "the file that " + name + " takes with " + unread + " is not read"
 	}
 
 	return ""
+}
+
+// importOfUnread is the first path that a file imports and that names a folder, or a file
+// that is neither read nor data, or "".
+func (analyzer *Analyzer) importOfUnread(program *driver.Program, file *shimast.SourceFile) string {
+	folder := path.Dir(string(file.FileName()))
+
+	for _, specifier := range file.Imports() {
+		if !isRelative(specifier.Text()) {
+			continue
+		}
+
+		loaded := analyzer.projectFiles.manifests.loadedFile(path.Join(folder, specifier.Text()))
+
+		if namesFolder(specifier.Text()) ||
+			program.SourceFile(loaded) == nil && path.Ext(loaded) != jsonExtension {
+			return specifier.Text()
+		}
+	}
+
+	return ""
+}
+
+// namesFolder reports whether a specifier can only name a folder, for which a runner never
+// adds an extension, while TypeScript does.
+func namesFolder(specifier string) bool {
+	last := path.Base(specifier)
+
+	return strings.HasSuffix(specifier, separator) || last == currentFolder || last == folderAbove
 }
 
 // isInFolder reports whether a path is a folder or lies in it.

@@ -3,7 +3,6 @@ package analyze
 import (
 	"cmp"
 	"encoding/json"
-	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -144,8 +143,9 @@ func fileExists(program *driver.Program, name string) bool {
 // imports ask for the same one.
 type packageManifests struct {
 	program *driver.Program
-	// known holds the fields by the folder of the file.
+	// known holds the fields by the folder of the file, and texts what was read there.
 	known map[string]map[string]any
+	texts map[string]string
 	// searched holds the result of searchFolders, which is one for all the imports of
 	// a file.
 	searched map[*shimast.SourceFile][]string
@@ -156,8 +156,8 @@ type packageManifests struct {
 
 func newPackageManifests(program *driver.Program) *packageManifests {
 	return &packageManifests{
-		program: program, known: map[string]map[string]any{}, searched: map[*shimast.SourceFile][]string{},
-		absent: &sync.Map{},
+		program: program, known: map[string]map[string]any{}, texts: map[string]string{},
+		searched: map[*shimast.SourceFile][]string{}, absent: &sync.Map{},
 	}
 }
 
@@ -205,25 +205,46 @@ func withExtensions(name string) []string {
 func (manifests *packageManifests) fields(folder string) map[string]any {
 	known, isKnown := manifests.known[folder]
 	if !isKnown {
-		known = readManifest(manifests.program, folder)
+		known = manifests.readManifest(folder)
 		manifests.known[folder] = known
 	}
 
 	return known
 }
 
+// orderedFields are the fields of a package.json whose keys have an order.
+type orderedFields struct {
+	Exports json.RawMessage `json:"exports"`
+	Imports json.RawMessage `json:"imports"`
+}
+
 // readManifest reads the package.json in a folder, for fields.
-func readManifest(program *driver.Program, folder string) map[string]any {
+func (manifests *packageManifests) readManifest(folder string) map[string]any {
 	name := shimtspath.RootedFilePathFromNormalized(path.Join(folder, settings.PackageFile))
 
-	text, exists := program.TSProgram.Host().FS().ReadFile(name)
+	text, exists := manifests.program.TSProgram.Host().FS().ReadFile(name)
 	if !exists {
 		return nil
 	}
 
+	manifests.texts[folder] = text
+
 	var fields map[string]any
 	if json.Unmarshal([]byte(text), &fields) != nil {
 		return nil
+	}
+
+	var ordered orderedFields
+	if json.Unmarshal([]byte(text), &ordered) != nil {
+		return nil
+	}
+
+	if len(ordered.Exports) > settings.EmptyLength {
+		fields["exports"] = orderedValue(ordered.Exports)
+	}
+
+	if len(ordered.Imports) > settings.EmptyLength {
+		fields["imports"] = orderedValue(ordered.Imports)
 	}
 
 	return fields
@@ -233,7 +254,7 @@ func readManifest(program *driver.Program, folder string) map[string]any {
 // package.json. It passes over a value of another kind, such as false.
 func hasExports(fields map[string]any) bool {
 	switch fields["exports"].(type) {
-	case string, []any, map[string]any:
+	case string, []any, *orderedEntries:
 		return true
 	default:
 		return false
@@ -308,7 +329,9 @@ func (manifests *packageManifests) importedModules(
 		}
 
 		around := nearestManifest(manifests.program, folder)
-		for _, target := range targetsOf(manifests.fields(around)["imports"], specifier, isConditionOfRunners) {
+		for _, target := range manifests.targetsOf(
+			around, manifests.fields(around)["imports"], specifier, isConditionOfRunners,
+		) {
 			module := newImportedModule(around, target)
 			module.isEntry = true
 			modules = append(modules, module)
@@ -326,30 +349,6 @@ func nearestManifest(program *driver.Program, folder string) string {
 	return cmp.Or(string(around), folder)
 }
 
-// targetsOf returns the files and packages that "exports" or "imports" of a
-// package.json gives for a name, under every condition but those of types,
-// because the options of whoever runs the program choose the conditions.
-func targetsOf(entries any, name string, isFollowed func(condition string) bool) []string {
-	mapped, isMap := entries.(map[string]any)
-	if !isMap || !slices.ContainsFunc(slices.Collect(maps.Keys(mapped)), isEntryName) {
-		mapped = map[string]any{wholePackage: entries}
-	}
-
-	match := matchEntry(slices.Collect(maps.Keys(mapped)), name)
-	targets := targetsIn(mapped[match.key], isFollowed)
-
-	// Without a * in the key, one in a target is a part of the name.
-	if strings.Contains(match.key, anyText) {
-		for index, target := range targets {
-			targets[index] = strings.ReplaceAll(target, anyText, match.text)
-		}
-	}
-
-	slices.Sort(targets)
-
-	return slices.Compact(targets)
-}
-
 // entryOf returns the key of a path in a package in "exports": "./lib/price" for
 // lib/price, and "." for the package itself.
 func entryOf(inPackage string) string {
@@ -364,42 +363,6 @@ func entryOf(inPackage string) string {
 // entry and not a condition.
 func isEntryName(key string) bool {
 	return strings.HasPrefix(key, wholePackage) || strings.HasPrefix(key, entryMark)
-}
-
-// targetsIn returns every target in the value of an entry. The value null, which
-// refuses the name, has none.
-func targetsIn(value any, isFollowed func(condition string) bool) []string {
-	var parts []any
-
-	switch entry := value.(type) {
-	case string:
-		return []string{entry}
-	case []any:
-		parts = entry
-	case map[string]any:
-		parts = partsOf(entry, isFollowed)
-	default:
-	}
-
-	var targets []string
-	for _, part := range parts {
-		targets = append(targets, targetsIn(part, isFollowed)...)
-	}
-
-	return targets
-}
-
-// partsOf returns what the followed conditions of an entry lead to.
-func partsOf(conditions map[string]any, isFollowed func(condition string) bool) []any {
-	parts := make([]any, settings.EmptyLength, len(conditions))
-
-	for condition, part := range conditions {
-		if isFollowed(condition) {
-			parts = append(parts, part)
-		}
-	}
-
-	return parts
 }
 
 // isConditionOfRunners reports whether something else than TypeScript can follow a
