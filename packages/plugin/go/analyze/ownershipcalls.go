@@ -87,7 +87,12 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 	callee := walker.operands(node)
 	walker.checkedByPredicate(node)
 
-	switch declaration := walker.analyzer.projectCallee(node); {
+	declaration := walker.analyzer.projectCallee(node)
+	if declaration == nil {
+		walker.inheritedConstructor(node)
+	}
+
+	switch {
 	case declaration != nil:
 		effects := walker.analyzer.calledEffects(node, declaration)
 		walker.throwsCaptured(declaration)
@@ -101,7 +106,6 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 	case walker.analyzer.declaredInStandardLibrary(node):
 		walker.standardCall(node, callee)
 	case walker.isDefaultConstructor(node):
-		walker.defaultConstructor(node)
 	default:
 		walker.outsideCall(node)
 	}
@@ -184,23 +188,106 @@ func (walker *ownershipWalker) isDefaultConstructor(node *shimast.Node) bool {
 		walker.analyzer.isProjectFile(sourceFileOf(symbol.ValueDeclaration()))
 }
 
-// defaultConstructor records in a summary what the fields of a class without
-// a constructor run when an object is made. A field can hold a function that makes
-// an object of the same class or of another one, so what the fields do is found once
-// for each class, as for a function (effectsOf), and not again at every such place.
-// The fields of a class it extends are not followed: they count as code that is not
-// visible.
-func (walker *ownershipWalker) defaultConstructor(node *shimast.Node) {
+// inheritedConstructor records in a summary what the fields run when new or super(...)
+// makes an object and none of its classes in the project has a constructor. A
+// field can hold a function that makes an object of the same class or of another one,
+// so what the fields do is found once for each class, as for a function (effectsOf),
+// and not again at every such place.
+func (walker *ownershipWalker) inheritedConstructor(node *shimast.Node) {
 	if walker.summary == nil {
 		return
 	}
 
-	class := walker.symbolOf(skipOuter(node.Expression())).ValueDeclaration()
-	walker.runs(walker.analyzer.effectsOf(class))
+	seen := map[*shimast.Node]bool{}
 
-	if class.ClassLikeData().HeritageClauses != nil {
-		walker.unanalysedCall()
+	for made := classValue(node); made != nil; {
+		class := walker.analyzer.classWritten(made)
+		if class == nil {
+			walker.hiddenClass(made)
+
+			return
+		}
+
+		if seen[class] {
+			return
+		}
+
+		seen[class] = true
+		walker.runs(walker.analyzer.effectsOf(class))
+
+		made = extendedBy(class)
 	}
+}
+
+// classValue is the expression whose class new makes an object of, or whose constructor
+// super(...) calls; nil for another call.
+func classValue(node *shimast.Node) *shimast.Node {
+	callee := calleeOf(node)
+
+	switch {
+	case callee.Kind == shimast.KindSuperKeyword:
+		return extendedBy(classAround(node))
+	case node.Kind == shimast.KindNewExpression:
+		return callee
+	default:
+		return nil
+	}
+}
+
+// hiddenClass records that the class which an expression stands for is not known. One
+// of the project can write every variable of the project in its fields; only a class
+// whose type is declared outside of it cannot.
+func (walker *ownershipWalker) hiddenClass(made *shimast.Node) {
+	if walker.analyzer.namesLibrary(made) {
+		return
+	}
+
+	walker.unanalysedCall()
+
+	symbol := walker.analyzer.checker.GetTypeAtLocation(made).Symbol()
+	if symbol == nil || slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return walker.analyzer.isProjectFile(sourceFileOf(declaration))
+	}) {
+		walker.runs(anyEffects())
+	}
+}
+
+// classWritten is the class of the project that an expression always stands for: one
+// that is written there, or that it names, also through constants; nil for any other.
+// The value of this can be a class that extends the one around it.
+func (analyzer *Analyzer) classWritten(expression *shimast.Node) *shimast.Node {
+	value := analyzer.behindConstants(expression)
+
+	class := value
+	if symbol := analyzer.valueSymbol(value); symbol != nil && value.Kind != shimast.KindThisKeyword &&
+		value.Kind != shimast.KindClassExpression {
+		class = symbol.ValueDeclaration()
+	}
+
+	if class == nil || !isClass(class) || !analyzer.isProjectFile(sourceFileOf(class)) || isAmbient(class) {
+		return nil
+	}
+
+	return class
+}
+
+// behindConstants is the expression whose value a name has that stands for a constant,
+// also through other constants.
+func (analyzer *Analyzer) behindConstants(expression *shimast.Node) *shimast.Node {
+	expression = skipOuter(expression)
+	seen := map[*shimast.Node]bool{}
+
+	for expression.Kind == shimast.KindIdentifier {
+		initializer := constantInitializer(analyzer.valueSymbol(expression))
+		if initializer == nil || seen[initializer] {
+			break
+		}
+
+		seen[initializer] = true
+		expression = skipOuter(initializer)
+	}
+
+	return expression
 }
 
 // initializers walks the values of the fields of a class in its summary, or in that

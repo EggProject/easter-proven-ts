@@ -95,6 +95,22 @@
         "contains": ["Contract not proven for argument item.price of read in readWrong."]
       },
       {
+        "code": "CP403",
+        "file": "src/fields-of-a-hidden-class.ts",
+        "line": 38,
+        "contains": [
+          "shared is passed to changeWhileInherited, which runs code that can change shared"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/fields-of-a-hidden-class.ts",
+        "line": 41,
+        "contains": [
+          "shared is passed to changeWhileConstant, which runs code that can change shared"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/library-runs-getter.ts",
         "line": 17,

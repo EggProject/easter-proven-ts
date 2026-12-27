@@ -737,7 +737,7 @@ function logged(target: unknown, context: ClassMethodDecoratorContext): void {
 `
 
 	expectCases(test, []effectCase{
-		{name: "correct", want: nil, source: logged + `
+		{name: "a plain field", want: nil, source: logged + `
 class Low { public readonly first: number = 1; @logged public name(): string { return "low"; } }
 export function use(item: Item): PositiveOrZeroNumber {
   const rely = (priced: Priced): PositiveOrZeroNumber => { new Low(); return priced.price; };
@@ -762,38 +762,162 @@ export function use(): PositiveOrZeroNumber {
 	})
 }
 
+// TestFieldsOfAClassThatIsNotNamedCount verifies that the fields of a class without a
+// constructor count when the class made only inherits them, when super(...) reaches
+// them, and when a constant or a value stands for the class.
+func TestFieldsOfAClassThatIsNotNamedCount(test *testing.T) {
+	test.Parallel()
+
+	const (
+		raising  = "{ public readonly raised: number = (current.price = 5); }\n"
+		plain    = "{ public readonly raised: number = 5; }\n"
+		raises   = "class Base " + raising
+		inherits = "class Low extends Base {}\n"
+		makes    = "new Low();"
+	)
+
+	wrong := []string{currentCanChange}
+
+	expectCases(test, []effectCase{
+		{name: "inherited", want: wrong, source: madeWhileRead(raises+inherits, makes)},
+		{name: "in an error", want: wrong, source: madeWhileRead(
+			"class Low extends Error "+raising, `new Low("low");`)},
+		{name: "through super(...)", want: wrong, source: madeWhileRead(
+			raises+"class Low extends Base { public constructor() { super(); } }\n", makes)},
+		{name: "behind a constant", want: wrong, source: madeWhileRead("const Low = class "+raising, makes)},
+		{name: "base behind a constant", want: wrong, source: madeWhileRead(
+			"const Base = class "+raising+inherits, makes)},
+		{name: "written where it is made", want: wrong, source: madeWhileRead("", "new (class "+raising+")();")},
+		{name: "in an object", want: wrong, source: madeWhileRead(
+			raises+"const classes = { Base };\n", "new classes.Base();")},
+		{name: "result of a call as the base", want: wrong, source: madeWhileRead(
+			raises+"function base(): typeof Base { return Base; }\nclass Low extends base() {}\n", makes)},
+		{name: "through this of a subclass", want: wrong, source: madeWhileRead(
+			"class Base { public static make(): Base { return new this(); } }\nclass Low extends Base "+raising,
+			"Low.make();")},
+		{name: "one of two classes", want: wrong, source: madeWhileRead(
+			raises+"class Plain "+plain+
+				"function make(Kind: typeof Base | typeof Plain): object { return new Kind(); }\n",
+			"make(Base);")},
+		{name: "a type parameter", want: wrong, source: madeWhileRead(
+			raises+"function make<Kind extends typeof Base>(kind: Kind): object { return new kind(); }\n",
+			"make(Base);")},
+		{name: "a class of the library as a value", want: nil, source: madeWhileRead(
+			"function make(Kind: typeof Date): object { return new Kind(); }\n", "make(Date);")},
+		{name: "a plain field, inherited", want: nil, source: madeWhileRead("class Base "+plain+inherits, makes)},
+		{name: "a plain field in an error", want: nil, source: madeWhileRead("class Low extends Error "+plain, makes)},
+		{name: "a plain field behind a constant", want: nil, source: madeWhileRead("const Low = class "+plain, makes)},
+		{name: "a plain field in a namespace", want: nil, source: madeWhileRead(
+			"namespace Shop { export class Low "+plain+"}\n", "new Shop.Low();")},
+		{name: "a plain field with an interface", want: nil, source: madeWhileRead(
+			"interface Raised { readonly raised: number }\nclass Low implements Raised "+plain, makes)},
+	})
+}
+
+// TestConstantsThatNameEachOtherEndTheAnalysis verifies that the analysis of code that
+// TypeScript rejects ends, because its errors are shown after it.
+func TestConstantsThatNameEachOtherEndTheAnalysis(test *testing.T) {
+	test.Parallel()
+
+	analyzeSource(test, ownershipTypes+`
+// @ts-expect-error
+const First = Second;
+// @ts-expect-error
+const Second = First;
+function make(): number { new First(); return 1; }
+export function use(): number { return make(); }
+`)
+}
+
+// madeWhileRead is a program that makes an object while it reads a readonly field.
+func madeWhileRead(classes, made string) string {
+	return "let current: { price: number } = { price: 1 };\n" + classes +
+		"function rely(item: { readonly price: number }): number { " + made +
+		" return item.price; }\nexport function use(): number { return rely(current); }\n"
+}
+
+// TestFieldThatWritesUnderAnotherType verifies that the initial value of a field, like
+// a function, has to leave what it captures with its conditions.
+func TestFieldThatWritesUnderAnotherType(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "the type of the item stays", want: nil, source: `
+function helper(item: Item): void { class Step { public readonly raised: number = (item.price = 2); } new Step(); }
+export function use(): PositiveOrZeroNumber { helper({ price: 1 }); return 1; }
+`},
+		{name: "wrong", source: `
+function helper(item: Priced): void {
+  class Step { public readonly lowered: number = ((item as { price: number }).price = -1); }
+  new Step();
+}
+export function use(item: Item): PositiveOrZeroNumber { helper(item); return item.price; }
+`, want: []string{"[CP200] Contract not proven for variable item.price of field lowered when it returns"}},
+	})
+}
+
 // TestClassesThatMakeEachOtherAreReadOnce verifies that what the fields of a class do
 // is found once for each class. In the chain every class makes two objects of the one
-// before it, so a walk for each way through it would not end in the time of a test. The
-// first class lowers a variable, and that is still seen at the end of the chain.
+// before it, and in the group every class makes an object of every one, so a walk for
+// each way through them would not end in the time of a test. One class lowers a
+// variable, and that is still seen from the last one.
 func TestClassesThatMakeEachOtherAreReadOnce(test *testing.T) {
 	test.Parallel()
 
-	const levels = 40
+	const (
+		levels = 40
+		group  = 15
+	)
 
-	var source strings.Builder
+	const lowering = "Lowering"
 
-	source.WriteString("let current: { price: number } = { price: 1 };\n" +
-		"class Lowering { public readonly lowered: number = (current.price = -1); }\n")
+	var chain, together strings.Builder
 
-	made := "Lowering"
+	last := lowering
 
 	for level := range levels {
 		class := "Level" + strconv.Itoa(level)
-		source.WriteString("class " + class + " { public readonly first = (): " + made + " => new " + made +
-			"(); public readonly second = (): " + made + " => new " + made + "(); }\n")
+		chain.WriteString(classThatMakes(class, last, last))
 
-		made = class
+		last = class
 	}
 
-	source.WriteString("function rely(priced: Priced): PositiveOrZeroNumber { new " + made +
-		"(); return priced.price; }\n" +
-		"export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rely(current); }\n")
+	members := make([]string, group)
+	for member := range members {
+		members[member] = "Member" + strconv.Itoa(member)
+	}
 
-	expectMessages(test, analyzeSource(test, ownershipTypes+source.String()),
-		currentCanChange,
-		"[CP200] Contract not proven for argument priced of rely in use",
-	)
+	for _, member := range members {
+		together.WriteString(classThatMakes(member, append([]string{lowering}, members...)...))
+	}
+
+	for made, classes := range map[string]string{last: chain.String(), "Member0": together.String()} {
+		expectMessages(test, analyzeSource(test, ownershipTypes+`
+let current: { price: number } = { price: 1 };
+class Lowering { public readonly lowered: number = (current.price = -1); }
+`+classes+`
+function rely(priced: Priced): PositiveOrZeroNumber { new `+made+`(); return priced.price; }
+export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rely(current); }
+`),
+			currentCanChange,
+			"[CP200] Contract not proven for argument priced of rely in use",
+		)
+	}
+}
+
+// classThatMakes is a class with a field for each of the classes whose objects it makes.
+func classThatMakes(name string, made ...string) string {
+	var source strings.Builder
+
+	source.WriteString("class " + name + " {")
+
+	for index, class := range made {
+		source.WriteString(" public readonly make" + strconv.Itoa(index) + " = (): object => new " + class + "();")
+	}
+
+	source.WriteString(" }\n")
+
+	return source.String()
 }
 
 // TestCalleeThatIsChosenAtRunTime verifies the same for the result of a call,
