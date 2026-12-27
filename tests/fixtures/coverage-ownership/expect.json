@@ -26,15 +26,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/argument-of-a-function-value.ts",
-        "line": 30,
-        "contains": [
-          "End not proven for the for...of over rules in allowed",
-          "rule.allows(parcel) at src/argument-of-a-function-value.ts:31 can add an element to rules during the traversal"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/borrowed-in-callback.ts",
         "line": 13,
         "contains": ["Contract not proven for argument item after lower"]
