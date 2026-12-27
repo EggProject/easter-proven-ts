@@ -399,15 +399,16 @@ func declaresField(declaration *shimast.Node) bool {
 
 // The array methods that add elements to an array.
 const (
-	pushMethod    = "push"
-	unshiftMethod = "unshift"
-	popMethod     = "pop"
-	valuesMethod  = "values"
-	entriesMethod = "entries"
-	sliceMethod   = "slice"
-	reverseMethod = "reverse"
-	keysMethod    = "keys"
-	getMethod     = "get"
+	pushMethod       = "push"
+	unshiftMethod    = "unshift"
+	popMethod        = "pop"
+	valuesMethod     = "values"
+	entriesMethod    = "entries"
+	sliceMethod      = "slice"
+	reverseMethod    = "reverse"
+	copyWithinMethod = "copyWithin"
+	keysMethod       = "keys"
+	getMethod        = "get"
 	// toReversedMethod gives a new array.
 	toReversedMethod = "toReversed"
 	concatMethod     = "concat"
@@ -453,6 +454,7 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 	}
 
 	prover.keepsLength(node, callee)
+	prover.keepsPositions(node, callee)
 
 	added := prover.addedArguments(node, callee)
 	if added.first >= added.end {
@@ -499,6 +501,35 @@ func (prover *prover) keepsLength(node, callee *shimast.Node) {
 			"leaves "+text, equalsText),
 		path: "", condition: nil, optional: false, written: false,
 	}, "the number of elements of "+text)
+}
+
+// keepsPositions leaves a call undecided that can move an element of a tuple to a position
+// with another type: TypeScript allows it, and goes on relying on the types.
+func (prover *prover) keepsPositions(node, callee *shimast.Node) {
+	method, _ := prover.analyzer.accessedName(callee)
+	if !slices.Contains([]string{reverseMethod, sortMethod, copyWithinMethod}, method) {
+		return
+	}
+
+	tuple := prover.changedType(callee.Expression())
+	if tuple == nil || !slices.ContainsFunc(distributed(tuple), prover.analyzer.asksByPosition) {
+		return
+	}
+
+	text := nodeText(prover.file, callee.Expression())
+	prover.obligateUnknown(anythingShape(), place{
+		node: node,
+		target: target("positions of the elements of "+text, " after "+nodeText(prover.file, callee),
+			"moves the elements of "+text, equalsText),
+		path: "", condition: nil, optional: false, written: false,
+	}, "the positions of the elements of "+text)
+}
+
+// asksByPosition reports whether a type is a tuple with a condition that is not the one of
+// every position.
+func (analyzer *Analyzer) asksByPosition(container *shape) bool {
+	return container.kind == shapeTuple && analyzer.hasConditions(container) &&
+		len(analyzer.withoutAlike(container.members)) > singleMember
 }
 
 // exposeAddedArguments exposes, after a call of push, unshift, splice or fill, what it

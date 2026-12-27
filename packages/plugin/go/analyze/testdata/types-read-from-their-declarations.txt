@@ -260,3 +260,29 @@ export class Box<Type> { constructor(public value: Type) {} raise(this: Box<Posi
 === a wrong value for the type that a method states for this
 want: Contract violated: value assigned to this.value in Box.lower
 export class Box<Type> { constructor(public value: Type) {} lower(this: Box<PositiveOrZeroNumber>): void { this.value = -1; } }
+
+=== a copy of one of two objects
+interface Named { readonly price: PositiveOrZeroNumber }
+export function right(first: boolean, one: Named, other: Named): void { const copy = first ? { ...one, get size(): number { return 1; } } : { ...other, get size(): number { return 2; } }; copy.price = 1; }
+
+=== a wrong value in a copy of one of two objects
+want: Contract violated: value assigned to copy.price in wrong
+interface Named { readonly price: PositiveOrZeroNumber }
+interface Free { readonly price: null }
+export function wrong(first: boolean, one: Named, other: Free): void { const copy = first ? { ...one, get size(): number { return 1; } } : { ...other, get size(): number { return 2; } }; copy.price = -1; }
+
+=== every position of a tuple
+export function filled(pair: [PositiveOrZeroNumber, number]): void { pair.fill(1); }
+export function moved(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { pair.reverse(); pair.sort(); pair.copyWithin(0, 1); }
+export function free(pair: [number, string]): void { pair.reverse(); }
+export function read(pair: [PositiveOrZeroNumber, number]): number[] { return pair.toReversed(); }
+
+=== a wrong value in every position of a tuple
+want: Contract violated: argument items[0] of pair.fill in filled
+want: Contract not proven for positions of the elements of pair after pair.reverse in reversed
+want: Contract not proven for positions of the elements of pair after pair.sort in sorted
+want: Contract not proven for positions of the elements of pair after pair.copyWithin in copied
+export function filled(pair: [PositiveOrZeroNumber, string]): void { pair.fill(-1); }
+export function reversed(pair: [PositiveOrZeroNumber, number]): void { pair.reverse(); }
+export function sorted(pair: [PositiveOrZeroNumber, number]): void { pair.sort(); }
+export function copied(pair: [PositiveOrZeroNumber, number]): void { pair.copyWithin(0, 1); }

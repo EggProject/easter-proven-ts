@@ -133,6 +133,24 @@
       "message": "violated at label parameter name (src/string-manipulation-types.ts:1): got \"other\""
     },
     {
+      "module": "string-manipulation-types.js",
+      "expression": "module.shouted(\"Tea\")",
+      "throws": "ContractViolation",
+      "message": "violated at shouted parameter name (src/string-manipulation-types.ts:5): got \"Tea\""
+    },
+    {
+      "module": "template-literal-type.js",
+      "expression": "module.counted(\"tea-maybe-1\")",
+      "throws": "ContractViolation",
+      "message": "violated at counted parameter name (src/template-literal-type.ts:5): got \"tea-maybe-1\""
+    },
+    {
+      "module": "template-literal-type.js",
+      "expression": "module.counted(\"tea-true-1.5\")",
+      "throws": "ContractViolation",
+      "message": "violated at counted parameter name (src/template-literal-type.ts:5): got \"tea-true-1.5\""
+    },
+    {
       "module": "template-literal-type.js",
       "expression": "module.label(\"other\")",
       "throws": "ContractViolation",

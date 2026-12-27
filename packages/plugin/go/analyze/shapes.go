@@ -76,6 +76,8 @@ type shape struct {
 	// literal is the JavaScript text of a literal type ("open", 1, true, null,
 	// undefined), or the typeof name of a shapeTypeof (bigint, symbol).
 	literal string
+	// texts are the texts around the places of a shapePattern, which are its members.
+	texts []string
 	// fields are the fields of an object, in declaration order.
 	fields []*field
 	// members are the members of a union or intersection, the elements of a
@@ -164,7 +166,7 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, reference: nil, written: nil,
-		dependent: false, literal: "", fields: nil, signature: nil, scope: nil, use: nil, promised: nil,
+		dependent: false, literal: "", texts: nil, fields: nil, signature: nil, scope: nil, use: nil, promised: nil,
 		inferred: false, readonly: false, unresolved: false,
 		open: false, contractFree: false, enumerated: false, void: false, indexed: nil, signatures: nil,
 		partlyIndexed: false, writableKeys: false, outside: false, fixed: false,

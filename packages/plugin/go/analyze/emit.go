@@ -44,6 +44,8 @@ type fileEdits struct {
 	checksResolved bool
 	// checksPatterns is set when a helper checks a template literal type.
 	checksPatterns bool
+	// checksCase is set when one of them has a place such as Uppercase<string>.
+	checksCase bool
 	// visits is set when a helper checks a recursive type.
 	visits bool
 }
@@ -61,6 +63,7 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		checksArrays:   false,
 		checksResolved: false,
 		checksPatterns: false,
+		checksCase:     false,
 		visits:         false,
 		recursions:     map[*shape]recursion{},
 		classes:        map[string]bool{},
@@ -411,7 +414,7 @@ func (edits *fileEdits) render() string {
 			"const "+edits.prefix+isArrayHelper+" = "+globalObject+"Array.isArray; ")
 	}
 
-	if captures := edits.classCaptures() + edits.visitCaptures(); captures != "" {
+	if captures := edits.classCaptures() + edits.caseCaptures() + edits.visitCaptures(); captures != "" {
 		edits.insert(edits.firstStatementPosition(), captures)
 	}
 

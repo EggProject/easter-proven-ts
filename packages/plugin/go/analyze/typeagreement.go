@@ -231,7 +231,7 @@ func (analyzer *Analyzer) partAgrees(part *shape, declared *shimchecker.Type) bo
 	case shapeLiteral:
 		return literalAgrees(part, declared)
 	case shapePattern:
-		return flags&shimchecker.TypeFlagsTemplateLiteral != noFlags
+		return flags&(shimchecker.TypeFlagsTemplateLiteral|shimchecker.TypeFlagsStringMapping) != noFlags
 	case shapeIntersection:
 		return analyzer.intersectionAgrees(part, declared)
 	case shapeNonPrimitive:

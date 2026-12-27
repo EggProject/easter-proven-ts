@@ -23,15 +23,21 @@ const (
 	isArrayHelper  = "_isArray"
 	resolvedHelper = "_checkResolved"
 	patternHelper  = "_matches"
-	readableHelper = "_isReadable"
-	applyHelper    = "_apply"
-	standsAtHelper = "_standsAt"
-	readerPrefix   = "_read"
+	// These check one place of a template literal type.
+	bigIntegerHelper = "_isBigInteger"
+	changeHelper     = "_changeCase"
+	upperHelper      = "_toUpperCase"
+	lowerHelper      = "_toLowerCase"
+	readableHelper   = "_isReadable"
+	applyHelper      = "_apply"
+	standsAtHelper   = "_standsAt"
+	readerPrefix     = "_read"
 )
 
 // The pieces of generated JavaScript used more than twice.
 const (
 	functionKeyword   = "function "
+	constKeyword      = "const "
 	checkedValue      = "checked"
 	noViolation       = "return \"\";"
 	failIf            = "if (!"

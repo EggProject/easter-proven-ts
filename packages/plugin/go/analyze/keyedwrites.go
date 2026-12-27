@@ -273,7 +273,7 @@ func (analyzer *Analyzer) elementWritten(list *shape) *shape {
 		return nil
 	}
 
-	return analyzer.intersectionOf(elements)
+	return analyzer.askedByAll(elements)
 }
 
 // unionParts are the members of a union, or the type itself. A type parameter

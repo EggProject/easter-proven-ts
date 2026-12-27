@@ -456,7 +456,7 @@ func arrayWriters() []string {
 		sortMethod,
 		reverseMethod,
 		fillMethod,
-		"copyWithin",
+		copyWithinMethod,
 	}
 }
 
@@ -751,7 +751,7 @@ func (walker *ownershipWalker) propertyHolders(properties []*shimast.Node) []*ho
 
 // sameArrayMethods return the array they are called on.
 func sameArrayMethods() []string {
-	return []string{sortMethod, reverseMethod, fillMethod, "copyWithin"}
+	return []string{sortMethod, reverseMethod, fillMethod, copyWithinMethod}
 }
 
 // elementMethods return an element of the array or a new array of its

@@ -128,8 +128,12 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		return
 	}
 
-	inner = prover.analyzer.provenMember(inner, stored)
+	prover.obligateKnown(prover.analyzer.provenMember(inner, stored), stored, where)
+}
 
+// obligateKnown is obligateParts for a type that has a condition, and a value that is there. A
+// value of an intersection is one of every member.
+func (prover *prover) obligateKnown(inner *shape, stored value, where place) {
 	switch inner.kind {
 	case shapeScalar:
 		prover.obligateScalar(inner, stored, where)
@@ -137,6 +141,10 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		prover.obligateObject(inner, stored, where)
 	case shapeArray:
 		prover.obligateArray(inner, stored, where)
+	case shapeIntersection:
+		for _, member := range inner.members {
+			prover.obligateParts(member, stored, where)
+		}
 	default:
 		prover.obligateUnknown(inner, where, where.target.what(where.path)+" ("+whyUnknown(inner)+")")
 	}

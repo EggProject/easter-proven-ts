@@ -200,10 +200,11 @@ func (edits *fileEdits) classCaptures() string {
 
 	var captures strings.Builder
 
-	captures.WriteString("const " + edits.prefix + applyHelper + " = " + globalObject + "Reflect.apply; ")
+	captures.WriteString(constKeyword + edits.prefix + applyHelper + " = " + globalObject + "Reflect.apply; ")
 
 	for _, class := range slices.Sorted(maps.Keys(edits.classes)) {
-		captures.WriteString("const " + edits.prefix + readerPrefix + class + " = " + readersOfClasses()[class] + "; ")
+		reader := edits.prefix + readerPrefix + class
+		captures.WriteString(constKeyword + reader + " = " + readersOfClasses()[class] + "; ")
 	}
 
 	return captures.String()
@@ -234,56 +235,23 @@ func classOfLibraryShape(name string) (*shape, bool) {
 	return resolved, true
 }
 
-// patternShape resolves a template literal type with places for any string or
-// number: `item-${string}`. The texts between the places stand in literal, as
-// a JavaScript array, and the places in members.
-func (analyzer *Analyzer) patternShape(typeNode *shimast.Node) (*shape, bool) {
-	template := typeNode.AsTemplateLiteralTypeNode()
-	texts := []string{template.Head.Text()}
-
-	var places []*shape
-
-	for _, span := range template.TemplateSpans.Nodes {
-		part := span.AsTemplateLiteralTypeSpan()
-		place := analyzer.shapeOf(part.Type)
-		text, isText := literalText(place)
-
-		switch {
-		case isText:
-			texts[len(texts)-singleMember] += text + part.Literal.Text()
-		case place.kind == shapeScalar && place.contract.Predicate == nil &&
-			place.contract.Primitive != primitiveBoolean:
-			texts = append(texts, part.Literal.Text())
-			places = append(places, place)
-		default:
-			return nil, false
-		}
-	}
-
-	// A template of nothing but strings is string.
-	if !slices.ContainsFunc(texts, func(text string) bool { return text != "" }) &&
-		!slices.ContainsFunc(places, func(place *shape) bool { return primitiveOf(place) != settings.StringName }) {
-		return places[settings.FirstElement], true
-	}
-
-	quoted := make([]string, settings.EmptyLength, len(texts))
-	for _, text := range texts {
-		quoted = append(quoted, javaScriptString(text))
-	}
-
-	resolved := newShape(shapePattern, nodeText(sourceFileOf(typeNode), typeNode), places...)
-	resolved.literal = "[" + strings.Join(quoted, argumentSeparator) + "]"
-
-	return resolved, true
-}
-
 // patternCondition renders the check of a template literal type.
 func (edits *fileEdits) patternCondition(current *shape) string {
 	edits.checksPatterns = true
+	edits.checksCase = edits.checksCase || slices.ContainsFunc(current.members, func(place *shape) bool {
+		return place.kind == shapePattern
+	})
 
 	kinds := make([]string, settings.EmptyLength, len(current.members))
 	for _, place := range current.members {
-		kinds = append(kinds, javaScriptString(place.contract.Primitive))
+		asked := placeKinds(place)
+		quoted := make([]string, settings.EmptyLength, len(asked))
+
+		for _, kind := range asked {
+			quoted = append(quoted, javaScriptString(kind))
+		}
+
+		kinds = append(kinds, "["+strings.Join(quoted, argumentSeparator)+"]")
 	}
 
 	return "typeof checked === \"string\" && " + edits.prefix + patternHelper + "(checked, " + current.literal +
@@ -298,11 +266,12 @@ func (edits *fileEdits) patternCondition(current *shape) string {
 func (edits *fileEdits) patternHelpersSource() string {
 	standsAt := edits.prefix + standsAtHelper
 
-	return functionKeyword + standsAt + "(text: string, part: string, position: number): boolean { " +
+	return edits.bigIntegerHelperSource() + edits.caseHelperSource() +
+		functionKeyword + standsAt + "(text: string, part: string, position: number): boolean { " +
 		"for (let index = 0; index < part.length; index++) { " +
 		"if (text[position + index] !== part[index]) { return false; } } return true; } " +
 		functionKeyword + edits.prefix + patternHelper +
-		"(text: string, parts: readonly string[], places: readonly string[]): boolean { " +
+		"(text: string, parts: readonly string[], places: readonly (readonly string[])[]): boolean { " +
 		"const end = text.length - parts[places.length]!.length; let position = parts[0]!.length; " +
 		"if (end < position || !" + standsAt + "(text, parts[0]!, 0) || !" + standsAt +
 		"(text, parts[places.length]!, end)) { return false; } " +
@@ -311,8 +280,68 @@ func (edits *fileEdits) patternHelpersSource() string {
 		"let stop = isLast ? end : next === \"\" ? position + 1 : position; " +
 		"while (next !== \"\" && stop + next.length <= end && !" + standsAt + "(text, next, stop)) { stop++; } " +
 		"if (stop + next.length > end) { return false; } " +
-		"if (places[index] === \"number\") { let digits = \"\"; " +
-		"for (let place = position; place < stop; place++) { digits += text[place]; } " +
-		"const read = +digits; if (digits === \"\" || read - read !== 0) { return false; } } " +
+		"let part = \"\"; for (let place = position; place < stop; place++) { part += text[place]; } " +
+		"const kind = places[index]![0]; " +
+		"if (kind === \"number\") { const read = +part; " +
+		"if (part === \"\" || read - read !== 0) { return false; } } " +
+		"if (kind === \"bigint\" && !" + edits.prefix + bigIntegerHelper +
+		"(part)) { return false; } " + edits.caseConditionSource() +
 		"position = stop + next.length; } return true; } "
+}
+
+// bigIntegerHelperSource generates the test whether a part of a text is a bigint without its
+// n, as the compiler reads it: digits after an optional minus, or a hexadecimal, octal or
+// binary number.
+func (edits *fileEdits) bigIntegerHelperSource() string {
+	return functionKeyword + edits.prefix + bigIntegerHelper +
+		"(text: string): boolean { let start = text[0] === \"-\" ? 1 : 0; let digits = \"0123456789\"; " +
+		"if (text[start] === \"0\" && text.length - start > 1) { const base = text[start + 1]; " +
+		"digits = base === \"x\" || base === \"X\" ? \"0123456789abcdefABCDEF\" : " +
+		"base === \"o\" || base === \"O\" ? \"01234567\" : base === \"b\" || base === \"B\" ? \"01\" : \"\"; " +
+		"start += 2; } if (start >= text.length) { return false; } " +
+		"for (let index = start; index < text.length; index++) { let found = false; " +
+		"for (let digit = 0; digit < digits.length; digit++) { " +
+		"if (digits[digit] === text[index]) { found = true; } } if (!found) { return false; } } return true; } "
+}
+
+// caseHelperSource generates the change of the case of a text: Capitalize and Uncapitalize
+// change only its first character.
+func (edits *fileEdits) caseHelperSource() string {
+	if !edits.checksCase {
+		return ""
+	}
+
+	return functionKeyword + edits.prefix + changeHelper + "(change: string, text: string): string { " +
+		"const isWhole = change === \"" + upperChange + "\" || change === \"" + lowerChange + "\"; " +
+		"let changed = \"\"; let kept = \"\"; for (let index = 0; index < text.length; index++) { " +
+		"if (isWhole || index === 0) { changed += text[index]; } else { kept += text[index]; } } " +
+		"return (change === \"" + upperChange + "\" || change === \"" + capitalChange + "\" ? " +
+		edits.prefix + upperHelper + "(changed) : " + edits.prefix + lowerHelper + "(changed)) + kept; } "
+}
+
+// caseConditionSource generates the check of a place whose text a change of the case, or one
+// after the other, leaves as it is.
+func (edits *fileEdits) caseConditionSource() string {
+	if !edits.checksCase {
+		return ""
+	}
+
+	return "let changed = part; for (let change = 1; change < places[index]!.length; change++) { " +
+		"changed = " + edits.prefix + changeHelper + "(places[index]![change]!, changed); } " +
+		"if (changed !== part) { return false; } "
+}
+
+// caseCaptures are the statements that keep the methods that change the case of a text as they
+// were when the module loaded.
+func (edits *fileEdits) caseCaptures() string {
+	if !edits.checksCase {
+		return ""
+	}
+
+	capture := func(helper, method string) string {
+		return edits.prefix + helper + ": (text: string) => string = " +
+			globalObject + "Function.prototype.call.bind(" + globalObject + "String.prototype." + method + ")"
+	}
+
+	return constKeyword + capture(upperHelper, "toUpperCase") + ", " + capture(lowerHelper, "toLowerCase") + "; "
 }

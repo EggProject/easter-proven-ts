@@ -50,7 +50,7 @@ func (prover *prover) spreadFieldType(object *shimast.Node, name string) *shape 
 		return nil
 	}
 
-	return prover.analyzer.intersectionOf(append(copies.declared, anythingShape()))
+	return prover.analyzer.askedByAll(append(copies.declared, anythingShape()))
 }
 
 // follow adds the types of the field in an expression that makes a copy.

@@ -176,6 +176,17 @@ func (analyzer *Analyzer) intersectionOf(members []*shape) *shape {
 	return analyzer.sameIntersection(parts)
 }
 
+// askedByAll is what a value has to be when it goes into places of several types. When no
+// value is of all of them, the types stay side by side: never would ask for nothing.
+func (analyzer *Analyzer) askedByAll(types []*shape) *shape {
+	joined := analyzer.intersectionOf(types)
+	if findPart(joined, func(part *shape) bool { return part.kind == shapeNever }, map[*shape]bool{}) == nil {
+		return joined
+	}
+
+	return newShape(shapeIntersection, joinedNames(types, intersectionSeparator), types...)
+}
+
 // sameIntersection is the intersection of the parts, one shape for the same
 // parts. While shapes are still being resolved, it can change with them.
 func (analyzer *Analyzer) sameIntersection(parts []*shape) *shape {

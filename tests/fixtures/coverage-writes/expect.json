@@ -595,6 +595,20 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/tuple-elements-moved.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for positions of the elements of pair after pair.reverse in reversed"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/tuple-fill.ts",
+        "line": 8,
+        "contains": ["Contract violated: argument items[0] of pair.fill in loweredWrong"]
+      },
+      {
         "code": "CP100",
         "file": "src/union-field-write.ts",
         "line": 20,

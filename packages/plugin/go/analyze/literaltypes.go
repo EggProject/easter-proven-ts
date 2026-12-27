@@ -246,7 +246,7 @@ func (prover *prover) writtenOver(earlier, next *field) *field {
 	}
 
 	either := *next
-	either.shape = prover.analyzer.intersectionOf([]*shape{earlier.shape, next.shape})
+	either.shape = prover.analyzer.askedByAll([]*shape{earlier.shape, next.shape})
 	either.optional = earlier.optional
 
 	return &either

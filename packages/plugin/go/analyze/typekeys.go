@@ -498,21 +498,22 @@ func (analyzer *Analyzer) intrinsicShape(typeNode, declaration *shimast.Node) *s
 		return stands
 	}
 
-	change, found := textChanges()[declaration.Name().Text()]
-	names, known := propertyNames(stands)
-
-	if !found || !known || !isBasicLatin(strings.Join(names, "")) {
-		return analyzer.notStructural(typeNode)
+	if changed, known := analyzer.changedForms(declaration.Name().Text(), stands); known {
+		return changed
 	}
 
-	for index, name := range names {
-		names[index] = change(name)
-	}
-
-	return analyzer.textUnion(names)
+	return analyzer.notStructural(typeNode)
 }
 
-// textChanges are the types that change the case of a text.
+// The types that change the case of a text.
+const (
+	upperChange   = "Uppercase"
+	lowerChange   = "Lowercase"
+	capitalChange = "Capitalize"
+	smallChange   = "Uncapitalize"
+)
+
+// textChanges are the changes of a text that they make.
 func textChanges() map[string]func(text string) string {
 	first := func(change func(text string) string) func(text string) string {
 		return func(text string) string {
@@ -525,10 +526,10 @@ func textChanges() map[string]func(text string) string {
 	}
 
 	return map[string]func(text string) string{
-		"Uppercase":    strings.ToUpper,
-		"Lowercase":    strings.ToLower,
-		"Capitalize":   first(strings.ToUpper),
-		"Uncapitalize": first(strings.ToLower),
+		upperChange:   strings.ToUpper,
+		lowerChange:   strings.ToLower,
+		capitalChange: first(strings.ToUpper),
+		smallChange:   first(strings.ToLower),
 	}
 }
 
