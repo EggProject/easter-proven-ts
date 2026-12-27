@@ -835,16 +835,17 @@ func TestCapturedVariableThatGetsAnotherObject(test *testing.T) {
 	)
 
 	lost := "[CP200] Contract not proven for variable held.price of "
+	byLower := []string{lost + "lower when it returns"}
 
 	expectCases(test, []effectCase{
-		{name: "in a function", want: []string{lost + "lower when it returns"}, source: declared +
+		{name: "in a function", want: byLower, source: declared +
 			"held = item; const lower = (): number => " + lowering + "; lower();" + uses},
 		{name: "in a field", want: []string{lost + "field lowered when it returns"}, source: declared +
 			"class Step { public readonly lowered: number = " + lowering + "; } held = item; new Step();" + uses},
-		{name: "assigned by another function", want: []string{lost + "lower when it returns"}, source: declared +
+		{name: "assigned by another function", want: byLower, source: declared +
 			"const lower = (): number => " + lowering + "; const set = (): void => { held = item; }; set(); lower();" +
 			uses},
-		{name: "a new literal that a second name gets", want: []string{lost + "lower when it returns"}, source: `
+		{name: "a new literal that a second name gets", want: byLower, source: `
 export function use(): void {
   let held: Priced = { price: 1 };
   let plain: { price: number } = { price: 1 };
