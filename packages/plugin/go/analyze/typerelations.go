@@ -151,11 +151,15 @@ func isStructure(current *shape) bool { return !isPrimitiveShape(current) }
 func primitiveRelates(source, target *shape) relation {
 	switch target.kind {
 	case shapeScalar, shapeLiteral, shapeTypeof, shapeNonNullish:
-		if primitiveFits(source, target) {
+		switch {
+		case !primitiveFits(source, target):
+			return notRelated
+		case hasPredicate(target) && !includesCondition(source, target):
+			// TypeScript drops the condition, and relates every number.
+			return undecidedRelation
+		default:
 			return related
 		}
-
-		return notRelated
 	case shapeArray, shapeTuple, shapeMap, shapeSet, shapeFunction, shapeNonPrimitive, shapeInstance:
 		return notRelated
 	default:
@@ -235,8 +239,8 @@ func (analyzer *Analyzer) structureRelates(source, target *shape) relation {
 
 // elementsRelate compares an array or a tuple with an array.
 func (analyzer *Analyzer) elementsRelate(source, target *shape) relation {
-	if source.kind != shapeArray && source.kind != shapeTuple {
-		return undecidedRelation
+	if !source.isList() {
+		return analyzer.relatesToNoElements(source)
 	}
 
 	if source.readonly && !target.readonly {
@@ -256,6 +260,10 @@ func (analyzer *Analyzer) isObjectIntersection(current *shape) bool {
 
 // tuplesRelate compares two tuples element by element, as in [Item] extends [never].
 func (analyzer *Analyzer) tuplesRelate(source, target *shape) relation {
+	if !source.isList() {
+		return analyzer.relatesToNoElements(source)
+	}
+
 	if source.kind != shapeTuple {
 		return undecidedRelation
 	}

@@ -151,6 +151,8 @@ func (analyzer *Analyzer) intersectionOf(members []*shape) *shape {
 		parts = appendNew(parts, member)
 	}
 
+	parts = analyzer.withOneCondition(parts)
+
 	for _, member := range members {
 		parts = slices.DeleteFunc(parts, func(part *shape) bool {
 			return part != member && slices.Contains(parts, member) && analyzer.addsNothing(part, member)

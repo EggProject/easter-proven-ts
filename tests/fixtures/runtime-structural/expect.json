@@ -195,7 +195,7 @@
       "module": "main.js",
       "expression": "module.specialNames({'quote\"in name': 1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": -1})",
       "throws": "ContractViolation",
-      "message": "violated at specialNames parameter names.separator here (src/main.ts:65): got -1"
+      "message": "violated at specialNames parameter names.separator\u2028here (src/main.ts:65): got -1"
     },
     {
       "module": "main.js",
@@ -224,7 +224,7 @@
       "module": "main.js",
       "expression": "module.specialFrom(() => ({'quote\"in name': 1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": -1}))",
       "throws": "ContractViolation",
-      "message": "violated at specialFrom return value.separator here (src/main.ts:72): got -1"
+      "message": "violated at specialFrom return value.separator\u2028here (src/main.ts:72): got -1"
     },
     {
       "module": "main.js",
@@ -247,7 +247,7 @@
       "module": "main.js",
       "expression": "module.loneSurrogates({\"required\\uD800name\": 1, \"optional\\uD800name\": 1, mark: \"\\uFFFD\"})",
       "throws": "ContractViolation",
-      "message": "violated at loneSurrogates parameter names.mark (src/main.ts:83): got \"�\""
+      "message": "violated at loneSurrogates parameter names.mark (src/main.ts:83): got \"\ufffd\""
     }
   ]
 }

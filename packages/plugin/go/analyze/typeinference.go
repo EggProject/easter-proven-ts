@@ -56,18 +56,23 @@ func (prover *prover) infersFrom(inference *typeInference, parameter, passed *sh
 	}
 }
 
-// passedFor are the arguments of a call that a parameter gets.
+// passedFor are the arguments of a call that a parameter can get: those from a spread on
+// when one stands before it.
 func passedFor(call, parameter *shimast.Node, index int) []*shimast.Node {
 	arguments := call.Arguments()
-	if index >= len(arguments) {
+
+	if spread := slices.IndexFunc(arguments, isSpread); spread != notFound && spread <= index {
+		return arguments[spread:]
+	}
+
+	switch {
+	case index >= len(arguments):
 		return nil
-	}
-
-	if isRestParameter(parameter) || slices.ContainsFunc(arguments[:index+singleArgument], isSpread) {
+	case isRestParameter(parameter):
 		return arguments[index:]
+	default:
+		return arguments[index : index+singleArgument]
 	}
-
-	return arguments[index : index+singleArgument]
 }
 
 // typeInference collects what is passed for the type parameters of a callee.

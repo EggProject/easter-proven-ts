@@ -22,8 +22,7 @@ func (analyzer *Analyzer) mappedShape(typeNode *shimast.Node) *shape {
 		return analyzer.mappedFrom(typeNode, source)
 	}
 
-	if source.declaration == nil || isTypeAlias(source.declaration) ||
-		source.declaration.Kind == shimast.KindTypeParameter {
+	if declaredMembers(source.declaration) == nil {
 		return analyzer.notStructural(typeNode)
 	}
 

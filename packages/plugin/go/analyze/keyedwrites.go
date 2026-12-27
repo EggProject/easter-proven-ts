@@ -23,18 +23,24 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 	container := prover.changedType(access.Expression)
 	names, known := analyzer.namesOfKey(access.ArgumentExpression)
 
-	if elements := analyzer.elementsWritten(container, names); elements != nil {
+	elements := analyzer.elementsUnder(container, names)
+	if elements != nil && analyzer.isListPosition(access.ArgumentExpression, names) {
 		return elements
 	}
 
-	found := prover.fieldsNamed(access, func(name string) bool {
-		return !known || slices.Contains(names, name)
+	// number[] & { label: string } also has a field that is no position of the list.
+	fields := prover.fieldsNamed(access, func(name string) bool {
+		return !known || slices.Contains(names, name) && (elements == nil || !isNumberName(name))
 	})
 
 	// The key can be one of a Record or an index signature, also when a field has
 	// its name: whoever reads under the key relies on the type of the signature.
-	found = append(found, valuesUnder(container, names)...)
+	return analyzer.askedUnder(slices.Concat(elements, fields, valuesUnder(container, names)), known)
+}
 
+// askedUnder are the types under a key that ask something of a value, or one shape without
+// checks.
+func (analyzer *Analyzer) askedUnder(found []*shape, known bool) []*shape {
 	if !known {
 		// The value has no type that fits every field: only the ones that have a
 		// condition ask something of it.
@@ -46,6 +52,25 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 	}
 
 	return found
+}
+
+// elementsUnder is elementsWritten for a key in brackets, or nil when the names of the key are
+// known and none is a position of a list.
+func (analyzer *Analyzer) elementsUnder(list *shape, names []string) []*shape {
+	if names != nil && !slices.ContainsFunc(names, isNumberName) {
+		return nil
+	}
+
+	return analyzer.elementsWritten(list, names)
+}
+
+// isListPosition reports whether a key names a position of a list and never a field of it.
+func (analyzer *Analyzer) isListPosition(key *shimast.Node, names []string) bool {
+	if names != nil {
+		return all(names, isNumberName)
+	}
+
+	return analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsNumberLike != noFlags
 }
 
 // valuesUnder are the types that the index signatures of an object state for

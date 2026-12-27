@@ -243,14 +243,62 @@ func (analyzer *Analyzer) awaitedWithin(current *shape, awaiting map[*shape]bool
 		return analyzer.eachMember(current.members, func(member *shape) (*shape, bool) {
 			return analyzer.awaitedWithin(member, awaiting)
 		})
-	case isPrimitiveShape(current) || current.kind == shapeArray || current.kind == shapeTuple ||
-		analyzer.isContractFree(current, map[*shape]bool{}):
+	case isPrimitiveShape(current) || current.isList():
 		return current, true
 	default:
-		fields, known := analyzer.objectFields(current)
-
-		return current, known && fieldNamed(fields, thenMethod) == nil
+		return analyzer.givenByThen(current, awaiting)
 	}
+}
+
+// givenByThen is awaitedWithin for an object, which has a then of its own or none.
+func (analyzer *Analyzer) givenByThen(current *shape, awaiting map[*shape]bool) (*shape, bool) {
+	fields, known := analyzer.objectFields(current)
+	then := fieldNamed(fields, thenMethod)
+
+	switch {
+	case then == nil:
+		return current, known || analyzer.isContractFree(current, map[*shape]bool{})
+	case !analyzer.mayHaveConditions(then.shape, map[*shape]bool{}):
+		return freeShape(), true
+	default:
+		return analyzer.givenToCallback(then.shape, awaiting)
+	}
+}
+
+// givenToCallback is what an object with a then gives: the first parameter of the callback
+// that its then takes, awaited again, as Awaited of the standard library reads it.
+func (analyzer *Analyzer) givenToCallback(then *shape, awaiting map[*shape]bool) (*shape, bool) {
+	callback := analyzer.firstParameter(then)
+	if callback == nil {
+		return nil, false
+	}
+
+	given := analyzer.firstParameter(callback)
+	if given == nil {
+		return nil, false
+	}
+
+	return analyzer.awaitedWithin(given, awaiting)
+}
+
+// firstParameter is the type of the first parameter of a function with one plain signature,
+// or nil.
+func (analyzer *Analyzer) firstParameter(function *shape) *shape {
+	if function.kind != shapeFunction || function.signature == nil ||
+		len(function.signature.TypeParameters()) > settings.EmptyLength ||
+		len(function.signature.Parameters()) == settings.EmptyLength {
+		return nil
+	}
+
+	parameter := function.signature.Parameters()[settings.FirstElement]
+	declared := parameter.AsParameterDeclaration()
+
+	if declared.DotDotDotToken != nil || declared.QuestionToken != nil || declared.Type == nil ||
+		isThisParameter(parameter) {
+		return nil
+	}
+
+	return analyzer.shapeWithin(function.scope, declared.Type)
 }
 
 // hasInferredPlace reports whether infer stands anywhere in a type. The places of a
@@ -362,13 +410,37 @@ func (analyzer *Analyzer) fieldsRelateTo(
 	target *shimast.Node,
 	inferred map[*shimast.Symbol]*shape,
 ) relation {
+	if isNullish(source) {
+		return notRelated
+	}
+
 	fields, known := analyzer.objectFields(source)
+	if isPrimitiveShape(source) && primitiveOf(source) == settings.StringName {
+		fields, known = analyzer.fieldsOfText(target)
+	}
+
 	if !known {
 		return undecidedRelation
 	}
 
 	return combined(target.Members(), related, bothRelate, func(member *shimast.Node) relation {
 		return analyzer.fieldRelatesTo(fields, member, inferred)
+	})
+}
+
+// fieldsOfText are the fields of a string that a written object type can ask for: only its
+// length is followed.
+func (analyzer *Analyzer) fieldsOfText(target *shimast.Node) ([]*field, bool) {
+	contract, _ := primitiveCondition(shimast.KindNumberKeyword)
+	length := &field{
+		name: lengthProperty, shape: analyzer.scalarShape(contract), optional: false, readonly: true,
+		private: false, numeric: false, method: false,
+	}
+
+	return []*field{length}, all(target.Members(), func(member *shimast.Node) bool {
+		name, _ := fieldName(member)
+
+		return name == lengthProperty
 	})
 }
 
@@ -433,6 +505,7 @@ func (analyzer *Analyzer) takesArguments(
 	if signature == nil || len(signature.TypeParameters()) > settings.EmptyLength ||
 		len(target.TypeParameters()) > settings.EmptyLength ||
 		isConstructed(signature) != (target.Kind == shimast.KindConstructorType) ||
+		isAbstract(signature) && !isAbstract(target) ||
 		mayNeedMore(signature, target) {
 		return false
 	}
@@ -482,6 +555,11 @@ func (analyzer *Analyzer) resultRelatesTo(
 	return related
 }
 
+// isAbstract reports whether a class, or a type of one, cannot be called with new.
+func isAbstract(signature *shimast.Node) bool {
+	return signature.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags
+}
+
 // isConstructed reports whether a signature is called with new.
 func isConstructed(signature *shimast.Node) bool {
 	return signature.Kind == shimast.KindConstructorType || isClassLike(signature)
@@ -523,16 +601,22 @@ func (analyzer *Analyzer) takesParameters(
 }
 
 // signatureParameters are the parameters of a function, or of the constructor
-// of a class.
+// of a class. TypeScript infers from the last overload.
 func signatureParameters(signature *shimast.Node) ([]*shimast.Node, bool) {
 	if !isClassLike(signature) {
 		return signature.Parameters(), true
 	}
 
+	var last *shimast.Node
+
 	for _, member := range signature.Members() {
-		if member.Kind == shimast.KindConstructor {
-			return member.Parameters(), true
+		if member.Kind == shimast.KindConstructor && (last == nil || member.Body() == nil) {
+			last = member
 		}
+	}
+
+	if last != nil {
+		return last.Parameters(), true
 	}
 
 	// A class without a constructor has that of the class it extends.

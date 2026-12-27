@@ -36,16 +36,17 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 	object := prover.value(assigned.Expression())
 	text := nodeText(prover.file, assigned)
+	name := assigned.AsPropertyAccessExpression().Name()
+	symbol := prover.symbolOf(name)
 	where := place{
 		node:      assigned.Parent,
 		target:    target("value assigned to "+text, "", storesText+text, equalsText),
 		path:      "",
 		condition: nil,
-		optional:  false,
+		optional:  symbol != nil && symbol.Flags()&shimast.SymbolFlagsOptional != noFlags,
 		written:   object.array == nil,
 	}
 
-	name := assigned.AsPropertyAccessExpression().Name()
 	if name.Text() == lengthProperty && object.array != nil {
 		prover.assignLength(object.array, where)
 

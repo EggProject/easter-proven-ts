@@ -526,7 +526,7 @@ func (analyzer *Analyzer) literalTypeShape(typeNode *shimast.Node) *shape {
 	literal := typeNode.AsLiteralTypeNode().Literal
 
 	switch literal.Kind {
-	case shimast.KindStringLiteral:
+	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
 		return literalShape(javaScriptString(literal.Text()))
 	case shimast.KindNumericLiteral:
 		return numberLiteralShape(literal.Text(), "")
@@ -570,6 +570,11 @@ func numberLiteralShape(text, sign string) *shape {
 	encoded, encodeError := json.Marshal(number)
 	if encodeError != nil {
 		return anythingShape()
+	}
+
+	if number == settings.Zero {
+		// The type -0 is the type 0.
+		sign = ""
 	}
 
 	return literalShape(sign + string(encoded))
@@ -741,11 +746,16 @@ func (analyzer *Analyzer) standardLibraryShape(
 // awaitedReference resolves Awaited<Type>.
 func (analyzer *Analyzer) awaitedReference(typeNode *shimast.Node) *shape {
 	awaiting := typeNode.TypeArguments()[elementMember]
-	if awaited, known := analyzer.awaitedAnnotation(awaiting); known && !analyzer.isOpen(awaiting) {
-		return awaited
-	}
+	awaited, known := analyzer.awaitedAnnotation(awaiting)
 
-	return analyzer.notStructural(typeNode)
+	switch {
+	case analyzer.isOpen(awaiting):
+		return analyzer.notStructural(typeNode)
+	case known:
+		return awaited
+	default:
+		return newShape(shapeUnsupported, nodeText(sourceFileOf(typeNode), typeNode))
+	}
 }
 
 // awaitedAnnotation is awaitedShape for a written type. A union is taken apart here: as
@@ -959,7 +969,7 @@ func unsupportedField(name string) *field {
 // among the members of an object type state.
 func (analyzer *Analyzer) addIndexes(resolved *shape, members []*shimast.Node) {
 	for _, member := range members {
-		if member.Kind == shimast.KindIndexSignature {
+		if member.Kind == shimast.KindIndexSignature && isUnnamed(member) {
 			analyzer.addIndex(resolved, member)
 		}
 	}
@@ -1099,16 +1109,20 @@ func isUnread(member *shimast.Node) bool {
 
 // isUnnamed reports whether a member is an index, call or construct signature
 // or has a name that is no text, such as a symbol: not a field, and not
-// checked.
+// checked. A static one is no member of an instance.
 func isUnnamed(member *shimast.Node) bool {
+	if member.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags {
+		return false
+	}
+
 	switch member.Kind {
 	case shimast.KindIndexSignature, shimast.KindCallSignature, shimast.KindConstructSignature:
 		return true
-	case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindGetAccessor:
+	case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindGetAccessor,
+		shimast.KindMethodSignature, shimast.KindMethodDeclaration:
 		_, named := fieldName(member)
 
-		return !named && member.Name().Kind == shimast.KindComputedPropertyName &&
-			member.ModifierFlags()&shimast.ModifierFlagsStatic == noFlags
+		return !named && member.Name().Kind == shimast.KindComputedPropertyName
 	default:
 		return false
 	}

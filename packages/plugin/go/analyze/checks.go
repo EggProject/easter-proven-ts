@@ -131,7 +131,9 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 	fixed := func(name string) func(*shape) string { return func(*shape) string { return name } }
 
 	return map[shapeKind]func(current *shape) string{
-		shapeScalar:  func(current *shape) string { return current.contract.Name },
+		shapeScalar: func(current *shape) string {
+			return strings.ReplaceAll(current.contract.Name, intersectionSeparator, "And")
+		},
 		shapeLiteral: func(current *shape) string { return literalHelperName(current.literal) },
 		shapeTypeof: func(current *shape) string {
 			return map[string]string{"bigint": "BigInt", "symbol": "Symbol"}[current.literal]

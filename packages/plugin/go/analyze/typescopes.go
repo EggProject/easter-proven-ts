@@ -319,10 +319,10 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 
 		switch fallback := parameter.AsTypeParameterDeclaration().DefaultType; {
 		case index < len(arguments):
-			scope.parameters[symbol] = analyzer.argumentWithin(scope, arguments[index], parameter)
+			scope.parameters[symbol] = analyzer.argumentWithin(scope, analyzer.shapeOf(arguments[index]), parameter)
 			scope.open[symbol] = analyzer.isOpen(arguments[index])
 		case fallback != nil && (len(arguments) > settings.EmptyLength || !isCall(typeNode)):
-			stands := analyzer.shapeWithin(scope, fallback)
+			stands := analyzer.argumentWithin(scope, analyzer.shapeWithin(scope, fallback), parameter)
 			// What was resolved before all parameters are known is not kept.
 			scope.shapes = map[*shimast.Node]*shape{}
 			scope.parameters[symbol] = stands
@@ -346,9 +346,7 @@ func isCall(use *shimast.Node) bool {
 // argumentWithin is what a type argument stands for. TypeScript accepts number
 // where the constraint asks for a PositiveNumber, because it knows no
 // contracts, so the condition of the constraint counts as well.
-func (analyzer *Analyzer) argumentWithin(scope *typeScope, argument, parameter *shimast.Node) *shape {
-	stands := analyzer.shapeOf(argument)
-
+func (analyzer *Analyzer) argumentWithin(scope *typeScope, stands *shape, parameter *shimast.Node) *shape {
 	constraint := parameter.AsTypeParameterDeclaration().Constraint
 	if constraint == nil || !analyzer.containsContract(constraint) {
 		return stands

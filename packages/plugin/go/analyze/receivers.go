@@ -240,7 +240,10 @@ func functionsIn(current *shape) []*shape {
 
 	switch current.kind {
 	case shapeFunction:
-		functions = append(functions, current)
+		// A function with overloads has no signature of its own.
+		if current.signature != nil {
+			functions = append(functions, current)
+		}
 	case shapeUnion, shapeIntersection:
 	default:
 		return nil
