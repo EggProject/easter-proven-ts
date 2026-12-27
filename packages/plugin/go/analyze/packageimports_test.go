@@ -163,3 +163,23 @@ func TestCallOfAnotherFunctionIsNotOfThePackage(test *testing.T) {
 		})
 	}
 }
+
+// TestCallThroughAnotherFunctionIsNotRead holds that the code of a package proves nothing
+// for a function that another one calls.
+func TestCallThroughAnotherFunctionIsNotRead(test *testing.T) {
+	test.Parallel()
+
+	const imported = `import { priceOf } from "pricing"; @ `
+
+	for _, call := range []string{
+		imported + `priceOf.call(undefined, amount)`,
+		imported + `[amount].map(priceOf)[0]!`,
+	} {
+		test.Run(call, func(test *testing.T) {
+			test.Parallel()
+
+			project := projectOfCall(callThroughFiles{call: call, prices: "", further: ""}, declaredNumber, rightClamp)
+			expectMessages(test, analyzePackages(test, project), "[CP200]")
+		})
+	}
+}

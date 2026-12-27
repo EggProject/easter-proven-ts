@@ -70,8 +70,15 @@ func (evaluator *packageEvaluator) isFunctionOfMath(name *shimast.Node) bool {
 	declarations := evaluator.analyzer.checker.GetSymbolAtLocation(name).Declarations()
 
 	return !slices.ContainsFunc(declarations, func(declaration *shimast.Node) bool {
-		return declaration.Kind != shimast.KindMethodSignature || !isNamed(declaration.Parent.Name(), mathObject)
+		return declaration.Kind != shimast.KindMethodSignature || !isNamed(declaration.Parent.Name(), mathObject) ||
+			slices.ContainsFunc(declaration.Parameters(), takesList)
 	})
+}
+
+// takesList reports whether a parameter takes a list as one argument, as in
+// Math.sumPrecise(prices), which throws for a number.
+func takesList(parameter *shimast.Node) bool {
+	return parameter.Type() == nil || !isRestParameter(parameter) && parameter.Type().Kind != shimast.KindNumberKeyword
 }
 
 // isGlobal reports whether an expression is the name of a value of JavaScript itself.

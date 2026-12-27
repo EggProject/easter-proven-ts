@@ -292,6 +292,9 @@ func (evaluator *packageEvaluator) branches(
 	return evaluator.merged(node, condition, left, right)
 }
 
+// firstComesBefore is what a comparison gives for two values in their order.
+const firstComesBefore = -1
+
 // mergedState joins the variables after two branches. One that is unknown after a branch
 // is unknown.
 func (evaluator *packageEvaluator) mergedState(
@@ -299,9 +302,18 @@ func (evaluator *packageEvaluator) mergedState(
 ) map[*shimast.Symbol]packageValue {
 	joined := map[*shimast.Symbol]packageValue{}
 
-	for symbol, left := range whenTrue {
+	// A new variable of the solver gets its name by its order.
+	symbols := slices.SortedFunc(maps.Keys(whenTrue), func(one, other *shimast.Symbol) int {
+		if comesBefore(one.ValueDeclaration(), other.ValueDeclaration()) {
+			return firstComesBefore
+		}
+
+		return -firstComesBefore
+	})
+
+	for _, symbol := range symbols {
 		if right, found := whenFalse[symbol]; found {
-			joined[symbol] = evaluator.bounded(node, evaluator.merged(node, condition, left, right))
+			joined[symbol] = evaluator.bounded(node, evaluator.merged(node, condition, whenTrue[symbol], right))
 		}
 	}
 

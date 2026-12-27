@@ -125,6 +125,8 @@ Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests
 
 z3 found inputs that make a value break its condition. The values in `counterexample` satisfy every type in the signature, so a caller may pass them. Repair the function for exactly these values, and keep the result right for all others.
 
+When the message names a function `of the package`, and `at` a file in `node_modules`, the JavaScript of an installed package breaks the type that the package declares. Do not edit that file: [The JavaScript of a package](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#the-javascript-of-a-package) has the steps.
+
 Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper.
 
 If the values cannot occur, or the same field has two values in `counterexample`, look for [the known false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.

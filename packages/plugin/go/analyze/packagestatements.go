@@ -168,12 +168,14 @@ func (evaluator *packageEvaluator) executeLeaving(statement *shimast.Node) {
 // declare follows the declarations of a statement.
 func (evaluator *packageEvaluator) declare(list *shimast.Node) {
 	isVariable := list.Flags&shimast.NodeFlagsBlockScoped == noFlags
+	isUsing := list.Flags&shimast.NodeFlagsUsing != noFlags
 
 	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
 		name, written := declaration.Name(), declaration.Initializer()
 
 		switch {
-		case name.Kind != shimast.KindIdentifier:
+		case name.Kind != shimast.KindIdentifier || isUsing:
+			// using calls a method of its value, now or at the end of the block, or throws.
 			evaluator.skip(declaration)
 		case written != nil:
 			evaluator.store(name, evaluator.evaluate(written))

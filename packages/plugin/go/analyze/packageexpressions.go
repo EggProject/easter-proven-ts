@@ -245,9 +245,20 @@ func (evaluator *packageEvaluator) assignment(node *shimast.Node) packageValue {
 		stored = evaluator.either(node, operator, evaluator.evaluate(name))
 	}
 
-	evaluator.store(name, stored)
+	evaluator.assign(name, stored)
 
 	return stored
+}
+
+// assign gives a variable another value. An assignment to a constant throws.
+func (evaluator *packageEvaluator) assign(name *shimast.Node, stored packageValue) {
+	if symbol := evaluator.analyzer.checker.GetSymbolAtLocation(name); symbol != nil && isConstant(symbol) {
+		evaluator.doubt()
+
+		return
+	}
+
+	evaluator.store(name, stored)
 }
 
 func (evaluator *packageEvaluator) prefix(node *shimast.Node) packageValue {
@@ -300,7 +311,7 @@ func (evaluator *packageEvaluator) increment(
 	}
 
 	updated := knownTerm(smt.Arithmetic(operation, number, smt.Number(incrementStep)))
-	evaluator.store(name, updated)
+	evaluator.assign(name, updated)
 
 	return incremented{before: knownTerm(number), after: updated}
 }

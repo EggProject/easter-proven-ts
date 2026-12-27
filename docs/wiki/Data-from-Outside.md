@@ -47,7 +47,7 @@ Of an installed package the plugin reads the types, and the JavaScript of [some 
 
 When the project calls a function of a package, and its types give it one signature whose result is a number, a text or a boolean, also one that can be `undefined`, the plugin reads the JavaScript that runs for the import. It runs nothing of it, and it does not believe a type that a comment there states.
 
-The plugin follows the called name back to the package: through `priceOf!`, `prices["priceOf"]`, a `const` that holds the function, `await import("pricing")`, `import prices = require("pricing")`, and files of the project that export it again with `export { priceOf } from` or `export * from`. It does not follow a `let`, or an object that the project makes, such as `{ ...prices }` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageimports_test.go)).
+The plugin follows the called name back to the package: through `priceOf!`, `prices["priceOf"]`, a `const` that holds the function, `await import("pricing")`, `import prices = require("pricing")`, and files of the project that export it again with `export { priceOf } from` or `export * from`. It does not follow a `let`, or an object that the project makes, such as `{ ...prices }`, and it does not read a function that is handed on or called through another one, as in `amounts.map(priceOf)` and `priceOf.call(undefined, amount)` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageimports_test.go)).
 
 ```ts
 import { lengthOf, named, priceOf } from "price-tools";
@@ -78,7 +78,7 @@ Do not edit the file in `node_modules`, because the next installation overwrites
 flowchart TD
   A["The project calls a function of an installed package"] --> B{"Is it excluded, or do its types give it several signatures or another result than a number, a text or a boolean?"}
   B -->|yes| T["Its JavaScript is not read"]
-  B -->|no| C["Find every file that the import can run, one for each condition in exports"]
+  B -->|no| C["Find every file that the import can run, one for each condition in exports that a runner can take"]
   C --> D{"What does the JavaScript of these files show?"}
   D -->|"every result has the declared type"| E["Passes, and with an ES module the call has the proven conditions too"]
   D -->|"a result breaks the type in a file that a tool runs without a setting"| F["CP100 in the file of the package"]
@@ -108,7 +108,7 @@ These forms were run:
 | an export that gets a right function and a wrong one, `eval`, `exports` given to another function                                                                     | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageexports_test.go)      |
 | a field `browser` or `react-native` of the `package.json` that replaces a file of the package, or a file that another one of the package changes                      | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagereplacements_test.go) |
 
-The proof is about the files that are installed at the build. Code that changes a built-in function or the object of another package while the program runs can make it false ([#113](https://github.com/EggProject/easter-proven-ts/issues/113)).
+The proof is about the files that are installed at the build. A file of the package that can change a built-in function, such as `Math.abs = ...`, leaves its results undecided ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageways_test.go)). When the project or another package changes one while the program runs, the proof can be false ([#113](https://github.com/EggProject/easter-proven-ts/issues/113)).
 
 ### A declaration file of the project
 
