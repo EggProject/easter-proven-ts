@@ -51,10 +51,15 @@ func (analyzer *Analyzer) valueAfter(effect parameterEffect) *shape {
 func (analyzer *Analyzer) canRely(declared *shape) bool {
 	return declared == nil || findPart(declared, func(part *shape) bool {
 		return part.kind == shapeScalar && part.contract.Predicate != nil || analyzer.concealsCondition(part) ||
-			part.kind == shapeObject && part.declaration != nil && analyzer.reachesCondition(part.declaration) ||
-			part.kind == shapeObject && part.written != nil && analyzer.reachesCondition(part.written) ||
-			part.open && part.isDependent()
+			part.kind == shapeObject && analyzer.namesCondition(part) || part.open && part.isDependent()
 	}, map[*shape]bool{}) != nil
+}
+
+// namesCondition reports whether the declaration or the annotation of an object type
+// states a condition, however deep.
+func (analyzer *Analyzer) namesCondition(declared *shape) bool {
+	return declared.declaration != nil && analyzer.reachesCondition(declared.declaration) ||
+		declared.written != nil && analyzer.reachesCondition(declared.written)
 }
 
 // valueOfClass is assertedValue for an object of the class that an expression names.

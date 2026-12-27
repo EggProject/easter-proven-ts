@@ -100,7 +100,8 @@ func (analyzer *Analyzer) unseenField(member *shimast.Symbol) *field {
 
 	result := &field{
 		name: member.Name(), shape: nil, optional: member.Flags()&shimast.SymbolFlagsOptional != noFlags,
-		readonly: declaration.Kind == shimast.KindGetAccessor || isReadonlyMember(declaration), method: false, private: false, numeric: false,
+		readonly: declaration.Kind == shimast.KindGetAccessor || isReadonlyMember(declaration), method: false,
+		private: false, numeric: false,
 	}
 
 	if annotation := annotationOf(declaration); annotation != nil && !analyzer.namesTypeParameter(annotation) {
@@ -214,7 +215,7 @@ func (analyzer *Analyzer) breaksUnseenIn(target, source *shape) bool {
 		return false
 	case analyzer.isOneGeneric(target, source):
 		return analyzer.breaksArguments(target, source)
-	case target.declaration != nil && target.declaration == source.declaration && !target.isDependent():
+	case isOneDeclaration(target, source):
 		return false
 	case analyzer.concealsCondition(source):
 		// Any part of the value can be the object that the other type writes.
@@ -223,6 +224,12 @@ func (analyzer *Analyzer) breaksUnseenIn(target, source *shape) bool {
 	default:
 		return analyzer.breaksMembers(target, source)
 	}
+}
+
+// isOneDeclaration reports whether two types are the same declared one, which has no type
+// arguments.
+func isOneDeclaration(target, source *shape) bool {
+	return target.declaration != nil && target.declaration == source.declaration && !target.isDependent()
 }
 
 // breaksMembers is breaksUnseenIn for two types whose members TypeScript shows.
@@ -272,7 +279,8 @@ func (analyzer *Analyzer) isScoped(annotation *shimast.Node) bool {
 // isDependent reports whether the type is one use of a generic type: what its annotation
 // or its declaration names does not show the type arguments.
 func (current *shape) isDependent() bool {
-	return current.dependent || current.declaration != nil && len(current.declaration.TypeParameters()) > settings.EmptyLength
+	return current.dependent ||
+		current.declaration != nil && len(current.declaration.TypeParameters()) > settings.EmptyLength
 }
 
 // isOneGeneric reports whether two types are one generic type with type arguments.

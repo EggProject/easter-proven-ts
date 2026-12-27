@@ -224,12 +224,14 @@ export function wrong(items: Item[], more: Item[], key: keyof Item): void {
   item[key] = -1;
 }
 `},
-		"a field under a computed key of what a WeakMap returns": {want: []string{unprovenCode, "[CP100]", unprovenCode}, source: `
+		"a field under a computed key of what a WeakMap returns": {
+			want: []string{unprovenCode, "[CP100]", unprovenCode}, source: `
 interface Item { price: PositiveNumber; size: number }
 export function wrong(items: WeakMap<object, Item>, owner: object, key: keyof Item): void {
   items.get(owner)![key] = -1;
 }
-`},
+`,
+		},
 		"a field of an object made from what concat returns": {want: append(isUndecided(), unprovenCode), source: `
 interface Item { price: PositiveNumber }
 interface Box<Type> { value: Type }

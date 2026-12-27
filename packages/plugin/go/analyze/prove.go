@@ -178,8 +178,6 @@ func (analyzer *Analyzer) newProver(
 		epoch:          firstEpoch,
 		newestEpoch:    firstEpoch,
 		past:           false,
-		objectTypes:    map[*shimast.Node]*shape{},
-		variables:      newAssignedVariables(),
 		present:        firstEpoch,
 		obligating:     map[obligatedObject]bool{},
 		expressions:    nil,
@@ -190,10 +188,10 @@ func (analyzer *Analyzer) newProver(
 		lending:        nil,
 		lendingSources: nil,
 		exposures:      nil,
-		readByIndex:    false,
 		chainStops:     nil,
 
-		passingToLibrary: false, exposedAround: nil,
+		objectTypes: map[*shimast.Node]*shape{}, variables: newAssignedVariables(),
+		passingToLibrary: false, exposedAround: nil, readByIndex: false,
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch,
 
 		unrolledPosition: notUnrolling,

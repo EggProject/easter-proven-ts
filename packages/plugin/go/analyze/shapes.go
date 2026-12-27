@@ -66,9 +66,6 @@ type shape struct {
 	// written is the annotation of a type whose structure is not read, or of an object type
 	// without a name.
 	written *shimast.Node
-	// dependent is set when a type parameter in written stands for a type argument, which
-	// the annotation does not show.
-	dependent bool
 	// name is the type as messages show it: Item, readonly Item[], Item | undefined.
 	name string
 	// literal is the JavaScript text of a literal type ("open", 1, true, null,
@@ -80,6 +77,9 @@ type shape struct {
 	// tuple, the element of an array or Set, or the key and value of a Map.
 	members []*shape
 	kind    shapeKind
+	// dependent is set when a type parameter in written stands for a type argument, which
+	// the annotation does not show.
+	dependent bool
 	// readonly marks readonly T[], ReadonlyArray<T> and readonly tuples.
 	readonly bool
 	// unresolved marks a shapeAnything for a type the plugin does not know,
