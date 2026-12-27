@@ -282,5 +282,23 @@ const (
 // once.
 const LongestRepeatedText = 4096
 
-// SharedNameHashBytes is the length of the hash in the name of such a part.
-const SharedNameHashBytes = 16
+// The names in a formula. No prefix starts with another one, so two kinds of
+// names never meet.
+const (
+	// ConstantNamePrefix starts the name of a constant.
+	ConstantNamePrefix = "variable"
+	// InvariantRelation is the name of the relation of the Horn clauses that
+	// Spacer gets for a loop.
+	InvariantRelation = "Invariant"
+	// PredicateNamePrefix starts the name of the unknown invariant of a loop.
+	PredicateNamePrefix = "predicate"
+	// NextNameSuffix ends the name of a constant in the next iteration of a loop.
+	NextNameSuffix = "_next"
+	// SharedNamePrefix starts the name of a part that is written once.
+	SharedNamePrefix = "shared"
+	// SharedNameHashBytes is the length of the hash in the name of such a part.
+	SharedNameHashBytes = 16
+	// PriorNamePrefix starts the name of a part that stands before a part with a
+	// name.
+	PriorNamePrefix = "prior"
+)

@@ -11,14 +11,6 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// The names of the relation and of the constants of the Horn clauses Spacer
-// gets for a loop.
-const (
-	invariantRelation = "Invariant"
-	predicatePrefix   = "predicate"
-	nextSuffix        = "_next"
-)
-
 // dependentLoops are the loops whose state an obligation depends on: its
 // goal, value or path mentions a constant of their state, directly or
 // through the hypotheses about the constants it mentions.
@@ -253,21 +245,24 @@ func (prover *prover) abstractionOf(current *loop, goal smt.Term) abstraction {
 
 		result.declarations = append(
 			result.declarations,
-			smt.Declaration{Name: state.Text + nextSuffix, Sort: state.Sort},
+			smt.Declaration{Name: state.Text + settings.NextNameSuffix, Sort: state.Sort},
 		)
 	}
 
 	for index := range predicates {
-		name := predicatePrefix + strconv.Itoa(index)
-		result.declarations = append(result.declarations,
-			smt.Declaration{Name: name, Sort: smt.Boolean}, smt.Declaration{Name: name + nextSuffix, Sort: smt.Boolean})
+		name := settings.PredicateNamePrefix + strconv.Itoa(index)
+		result.declarations = append(
+			result.declarations,
+			smt.Declaration{Name: name, Sort: smt.Boolean},
+			smt.Declaration{Name: name + settings.NextNameSuffix, Sort: smt.Boolean},
+		)
 	}
 
 	return result
 }
 
 // application applies the invariant relation to the boolean slots and the
-// predicate constants, now (suffix "") or next (suffix nextSuffix).
+// predicate constants, now (suffix "") or next (suffix settings.NextNameSuffix).
 func (abstracted *abstraction) application(current *loop, suffix string) smt.Application {
 	arguments := make([]smt.Term, settings.EmptyLength, len(abstracted.booleans)+len(abstracted.predicates))
 	for _, index := range abstracted.booleans {
@@ -275,14 +270,15 @@ func (abstracted *abstraction) application(current *loop, suffix string) smt.App
 	}
 
 	for index := range abstracted.predicates {
-		arguments = append(arguments, smt.Variable(predicatePrefix+strconv.Itoa(index)+suffix, smt.Boolean))
+		name := settings.PredicateNamePrefix + strconv.Itoa(index) + suffix
+		arguments = append(arguments, smt.Variable(name, smt.Boolean))
 	}
 
-	return smt.Application{Relation: invariantRelation, Arguments: arguments}
+	return smt.Application{Relation: settings.InvariantRelation, Arguments: arguments}
 }
 
 // definitions relate the predicate constants to the predicates of the state,
-// now (suffix "") or next (suffix nextSuffix).
+// now (suffix "") or next (suffix settings.NextNameSuffix).
 func (abstracted *abstraction) definitions(current *loop, suffix string) []smt.Term {
 	replacements := map[string]smt.Term{}
 
@@ -293,7 +289,7 @@ func (abstracted *abstraction) definitions(current *loop, suffix string) []smt.T
 
 	terms := make([]smt.Term, settings.EmptyLength, len(abstracted.predicates))
 	for index, predicate := range abstracted.predicates {
-		name := smt.Variable(predicatePrefix+strconv.Itoa(index)+suffix, smt.Boolean)
+		name := smt.Variable(settings.PredicateNamePrefix+strconv.Itoa(index)+suffix, smt.Boolean)
 		terms = append(terms, smt.Equal(name, smt.Substitute(predicate, replacements)))
 	}
 
@@ -314,21 +310,22 @@ func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.Horn
 	start := slices.Concat(prover.cheapHypotheses(prover.knownAtStart(current)), current.entryPath)
 	step := slices.Concat(prover.cheapHypotheses(positionsBefore(current.bodyHypotheses)),
 		candidateTerms(current.kept), current.endPath,
-		abstracted.definitions(current, ""), abstracted.definitions(current, nextSuffix))
+		abstracted.definitions(current, ""), abstracted.definitions(current, settings.NextNameSuffix))
 
 	for index := range current.slots {
 		slot := &current.slots[index]
 		start = append(start, smt.Equal(slot.state, slot.initial))
-		step = append(step, smt.Equal(smt.Variable(slot.state.Text+nextSuffix, slot.state.Sort), slot.next))
+		next := smt.Variable(slot.state.Text+settings.NextNameSuffix, slot.state.Sort)
+		step = append(step, smt.Equal(next, slot.next))
 	}
 
-	now, next := abstracted.application(current, ""), abstracted.application(current, nextSuffix)
+	now, next := abstracted.application(current, ""), abstracted.application(current, settings.NextNameSuffix)
 	query := slices.Concat(prover.cheapHypotheses(prover.allPositions()), obligation.path,
 		abstracted.definitions(current, ""), []smt.Term{smt.Not(obligation.goal)})
 
 	return &smt.HornQuery{
 		Declarations: abstracted.declarations,
-		Relations:    []smt.Relation{{Name: invariantRelation, Sorts: sorts}},
+		Relations:    []smt.Relation{{Name: settings.InvariantRelation, Sorts: sorts}},
 		Clauses: []smt.Clause{
 			{Head: &now, Premises: nil, Constraints: append(start, abstracted.definitions(current, "")...)},
 			{Head: &next, Premises: []smt.Application{now}, Constraints: step},

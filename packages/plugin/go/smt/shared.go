@@ -25,9 +25,6 @@ type definition struct {
 // pointer to them, so that a term without any stays small.
 type definitions struct{ all []*definition }
 
-// sharedPrefix starts the name of a definition.
-const sharedPrefix = "shared"
-
 // named returns the term under a name when its text is long: a term that
 // takes it twice then repeats the name and not the text. A term is a tree
 // whose parts are used many times (each condition that changes a variable
@@ -39,7 +36,7 @@ func named(current Term) Term {
 
 	sum := sha256.Sum256([]byte(current.Text))
 	created := &definition{
-		name:    sharedPrefix + hex.EncodeToString(sum[:settings.SharedNameHashBytes]),
+		name:    settings.SharedNamePrefix + hex.EncodeToString(sum[:settings.SharedNameHashBytes]),
 		content: termWith(current.Text, current.Sort, current.uses),
 		symbols: nil,
 	}
@@ -127,9 +124,6 @@ func distinct(symbols []string) []string {
 	})
 }
 
-// priorPrefix starts the name of a part that stands before a definition.
-const priorPrefix = "prior"
-
 // sharing writes one formula with every definition it needs once, in a let
 // around the formula (SMT-LIB 2.7, 3.6.1). The number of steps z3 needs
 // depends on the order in which it meets the parts of the formula for the
@@ -157,7 +151,7 @@ func written(current Term) string {
 }
 
 func (writing *sharing) part(text string, uses *definitions) string {
-	if !strings.Contains(text, sharedPrefix) {
+	if !strings.Contains(text, settings.SharedNamePrefix) {
 		return text
 	}
 
@@ -199,7 +193,7 @@ func (writing *sharing) nameRead() {
 	for _, arguments := range writing.read {
 		for index, argument := range arguments {
 			if !writing.named[argument] {
-				arguments[index] = priorPrefix + strconv.Itoa(len(writing.named))
+				arguments[index] = settings.PriorNamePrefix + strconv.Itoa(len(writing.named))
 				writing.name(arguments[index], argument)
 			}
 		}

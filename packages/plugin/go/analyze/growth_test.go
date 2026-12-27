@@ -33,6 +33,9 @@ const (
 	// rest of the analysis.
 	fewSteps  = 14
 	manySteps = 18
+	// endlessSteps is for a walk that takes time and no memory: when each step
+	// doubles it, the test does not end before the time limit of the tests.
+	endlessSteps = 40
 	// distance makes the second bound of a step larger than the first one.
 	distance = 100
 )
@@ -130,6 +133,13 @@ func sharingPrograms() []growingProgram {
 				"  let left: Item = { price: 1 };\n  let right: Item = { price: 2 };\n",
 			step: "  if (d > #) { left = right; }\n  if (d < #+) { right = left; }\n",
 			end:  loop + "  return left.price + right.price;\n}\n",
+		},
+		{
+			name: "two variables that conditions exchange, written through one of them", steps: endlessSteps,
+			start: begin + "export function run(d: number): number {\n" +
+				"  let left: Item = { price: 1 };\n  let right: Item = { price: 2 };\n",
+			step: "  if (d > #) { left = right; }\n  if (d < #+) { right = left; }\n",
+			end:  "  left.price = 3;\n  return right.price;\n}\n",
 		},
 		{
 			name: "a literal that names one object twice, before a loop", steps: manySteps,

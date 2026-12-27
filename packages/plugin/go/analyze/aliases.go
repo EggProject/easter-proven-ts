@@ -587,8 +587,9 @@ func arrayShapeOf(handle *arrayHandle) *shape {
 func (prover *prover) exposeWrittenHolders(written *shimast.Node, object value) {
 	switch {
 	case object.object != nil && object.object.merged != nil:
-		prover.exposeWrittenHolders(written, objectOf(object.object.merged.whenTrue))
-		prover.exposeWrittenHolders(written, objectOf(object.object.merged.whenFalse))
+		for _, choice := range object.object.choices() {
+			prover.exposeWrittenHolders(written, objectOf(choice))
+		}
 	case identityOf(object) != nil:
 		prover.exposeHolders(ownShapeOf(object), identityOf(object))
 	case !object.isKnown():

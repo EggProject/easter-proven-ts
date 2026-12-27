@@ -146,7 +146,8 @@ func (prover *prover) changedSnapshot(handle *arrayHandle, lengthReason, element
 
 // anyElement is an arbitrary element of an array, with the facts it
 // satisfies: the facts of the elements, the quantified facts of the array
-// and a length of at least one.
+// and a length of at least one. For an array literal that spreads arrays, the
+// length of the array that the element comes from is at least one.
 func (prover *prover) anyElement(handle *arrayHandle, node *shimast.Node, label string) (value, []smt.Term) {
 	return prover.elementWhen(handle, node, label, smt.BooleanLiteral(true))
 }

@@ -1,7 +1,7 @@
 package analyze
 
 import (
-	"fmt"
+	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -209,7 +209,7 @@ func (analyzer *Analyzer) newProver(
 // Messages name values through the source names kept beside the terms
 // (Observed labels, opaque descriptions and hypothesis texts).
 func (prover *prover) freshVariable(sort smt.Sort) smt.Term {
-	name := fmt.Sprintf("variable%d", prover.fresh)
+	name := settings.ConstantNamePrefix + strconv.Itoa(prover.fresh)
 	prover.fresh++
 	prover.declarations = append(prover.declarations, smt.Declaration{Name: name, Sort: sort})
 
