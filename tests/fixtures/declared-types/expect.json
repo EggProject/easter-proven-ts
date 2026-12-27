@@ -93,6 +93,21 @@
       "returns": "number"
     },
     {
+      "module": "correct.js",
+      "expression": "module.givenLinks()",
+      "returns": 2
+    },
+    {
+      "module": "correct.js",
+      "expression": "module.nameOf(new module.Tea())",
+      "returns": "tea"
+    },
+    {
+      "module": "correct.js",
+      "expression": "module.present([1])",
+      "returns": 1
+    },
+    {
       "module": "values.js",
       "expression": "module.tier(1)",
       "returns": "number"

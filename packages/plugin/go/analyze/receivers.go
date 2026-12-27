@@ -53,8 +53,8 @@ func (prover *prover) typeOfField(
 }
 
 // hasSeveralTypes reports whether a spread can have copied a field into an object, or the
-// object is one of several. TypeScript names only one declaration for it then, also when
-// there are several.
+// object is one of several, or of another type than TypeScript shows. TypeScript names only one
+// declaration for the field then, also when there are several.
 func (prover *prover) hasSeveralTypes(object *shimast.Node, symbol *shimast.Symbol) bool {
 	if symbol == nil || len(typedDeclarations(symbol, shimast.KindGetAccessor)) == settings.EmptyLength {
 		return false
@@ -62,7 +62,14 @@ func (prover *prover) hasSeveralTypes(object *shimast.Node, symbol *shimast.Symb
 
 	made := prover.objectType(object)
 
-	return made != nil && (made.inferred || made.kind == shapeUnion)
+	return made != nil && (made.inferred || made.kind == shapeUnion || prover.showsAnotherType(object, made))
+}
+
+// showsAnotherType reports whether TypeScript shows an object as another type than the one
+// whose fields the plugin knows: the wider one of a variable that got a value of both.
+func (prover *prover) showsAnotherType(object *shimast.Node, made *shape) bool {
+	return made.kind == shapeObject && !made.open &&
+		!prover.analyzer.agreesWithOne(made, typeParts(prover.analyzer.checker.GetTypeAtLocation(object)))
 }
 
 // isLiteralKey reports whether the key of an element access is written out.
@@ -329,24 +336,55 @@ func (prover *prover) objectType(expression *shimast.Node) *shape {
 }
 
 // narrowed is a union without the members that TypeScript has excluded where an
-// expression stands. Those that differ only in a condition stay together.
+// expression stands: undefined and null that it does not have there, and the types that
+// its declaration lists and it does not have there. A type that the declaration does not
+// list stays: TypeScript leaves B out of A | B when every B is an A, and the value is still
+// one. Those that differ only in a condition stay together.
 func (prover *prover) narrowed(declared *shape, expression *shimast.Node) *shape {
 	if declared == nil || declared.kind != shapeUnion {
 		return declared
 	}
 
 	types := typeParts(prover.analyzer.checker.GetTypeAtLocation(expression))
+	listed := prover.analyzer.listedTypes(expression)
 
 	kept := slices.DeleteFunc(flattened(declared), func(member *shape) bool {
-		return !slices.ContainsFunc(types, func(one *shimchecker.Type) bool {
-			return prover.analyzer.partsAgree([]*shape{member}, []*shimchecker.Type{one})
-		})
+		return !prover.analyzer.agreesWithOne(member, types) &&
+			(isNullish(member) || prover.analyzer.agreesWithOne(member, listed))
 	})
 	if len(kept) == settings.EmptyLength {
 		return declared
 	}
 
 	return prover.analyzer.unionOf(kept)
+}
+
+// agreesWithOne reports whether a type is one of the types of the checker.
+func (analyzer *Analyzer) agreesWithOne(member *shape, types []*shimchecker.Type) bool {
+	return slices.ContainsFunc(types, func(one *shimchecker.Type) bool {
+		return analyzer.partsAgree([]*shape{member}, []*shimchecker.Type{one})
+	})
+}
+
+// listedTypes are the types that the declaration of a variable or of a field lists, before
+// anything is excluded, or nil for another expression.
+func (analyzer *Analyzer) listedTypes(expression *shimast.Node) []*shimchecker.Type {
+	name := skipOuter(expression)
+
+	switch name.Kind {
+	case shimast.KindPropertyAccessExpression:
+		name = name.Name()
+	case shimast.KindElementAccessExpression:
+		name = name.AsElementAccessExpression().ArgumentExpression
+	default:
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+	if symbol == nil {
+		return nil
+	}
+
+	return typeParts(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol))
 }
 
 func (prover *prover) typeOfObject(expression *shimast.Node) *shape {
@@ -382,7 +420,7 @@ func (prover *prover) ownType(class *shimast.Node) *shape {
 		return nil
 	}
 
-	return prover.analyzer.whole(func() *shape { return prover.analyzer.declaredShape(class.Symbol(), class) })
+	return prover.analyzer.whole(func() *shape { return prover.analyzer.shapeOfClass(class) })
 }
 
 // extendedType is the type that the class around super extends.
@@ -652,7 +690,9 @@ func (prover *prover) instanceType(call *shimast.Node) *shape {
 	case len(call.TypeArguments()) == settings.EmptyLength:
 		return prover.inferredInstance(call, class)
 	default:
-		return prover.analyzer.whole(func() *shape { return prover.analyzer.usedShape(call, class.Symbol(), class) })
+		return prover.analyzer.whole(func() *shape {
+			return prover.analyzer.usedShape(call, prover.analyzer.symbolOfClass(class), class)
+		})
 	}
 }
 
@@ -778,15 +818,19 @@ func spreadOr(part *shimast.Node) *shimast.Node {
 }
 
 // mayHoldConditions is mayPassConditions for a variable. One without a declared type
-// has to be a constant, whose value is written where it is declared.
+// has to be a constant, whose value is written where it is declared. TypeScript refuses
+// const list = [list], and it counts as one with conditions.
 func (prover *prover) mayHoldConditions(symbol *shimast.Symbol) bool {
 	if declared := prover.variableType(symbol); declared != nil {
 		return prover.analyzer.mayHaveConditions(declared, map[*shape]bool{})
 	}
 
-	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
+	if symbol == nil || len(symbol.Declarations()) != singleDeclaration || prover.readConstants[symbol] {
 		return true
 	}
+
+	prover.readConstants[symbol] = true
+	defer delete(prover.readConstants, symbol)
 
 	constant := symbol.Declarations()[settings.FirstElement]
 

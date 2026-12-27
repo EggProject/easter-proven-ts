@@ -75,7 +75,7 @@ func (analyzer *Analyzer) thisShape(typeNode *shimast.Node) *shape {
 		return analyzer.notStructural(typeNode)
 	}
 
-	return analyzer.declaredShape(class.Symbol(), class.Symbol().Declarations()[settings.FirstElement])
+	return analyzer.shapeOfClass(class)
 }
 
 // anonymousClass is what messages of TypeScript call a class without a name.

@@ -881,6 +881,7 @@ func (analyzer *Analyzer) addMembers(resolved *shape, declarations []*shimast.No
 	for _, declaration := range declarations {
 		if declaration.Kind == shimast.KindInterfaceDeclaration || isClassLike(declaration) {
 			own = append(own, analyzer.memberFields(declaration.Members())...)
+			own = append(own, analyzer.assignedFields(declaration)...)
 			resolved.open = resolved.open || hasHiddenMember(declaration.Members())
 			analyzer.addIndexes(resolved, declaration.Members())
 		}

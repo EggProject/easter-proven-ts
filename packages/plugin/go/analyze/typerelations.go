@@ -54,7 +54,13 @@ func (analyzer *Analyzer) relates(source, target *shape) relation {
 		return related
 	case analyzer.isUnknownRelation(source) || analyzer.isUnknownRelation(target) || analyzer.comparing[pair]:
 		return undecidedRelation
-	case source == target || source.kind == shapeNever:
+	case source.kind == shapeNever:
+		return related
+	case source == target:
+		if hidesType(source, map[*shape]bool{}) {
+			return undecidedRelation
+		}
+
 		return related
 	case target.kind == shapeNever:
 		return notRelated

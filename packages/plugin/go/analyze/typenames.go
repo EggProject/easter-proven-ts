@@ -143,13 +143,32 @@ func (analyzer *Analyzer) signatureShape(typeNode, signature *shimast.Node) *sha
 
 // classShape is the shape of the instances of a class of the project.
 func (analyzer *Analyzer) classShape(class *shimast.Node) *shape {
-	symbol := class.Symbol()
-	if symbol == nil || len(class.TypeParameters()) > settings.EmptyLength ||
+	if class.Symbol() == nil || len(class.TypeParameters()) > settings.EmptyLength ||
 		!analyzer.projectFiles.has(sourceFileOf(class)) {
 		return unresolvedShape()
 	}
 
+	return analyzer.shapeOfClass(class)
+}
+
+// shapeOfClass is the shape of a class that has a symbol, the same one that a type naming the
+// class has.
+func (analyzer *Analyzer) shapeOfClass(class *shimast.Node) *shape {
+	symbol := analyzer.symbolOfClass(class)
+
 	return analyzer.declaredShape(symbol, symbol.Declarations()[settings.FirstElement])
+}
+
+// symbolOfClass is the symbol of a class with all its declarations: declare module in another
+// file adds an interface to it, which the symbol of the class itself does not have.
+func (analyzer *Analyzer) symbolOfClass(class *shimast.Node) *shimast.Symbol {
+	if class.Name() != nil {
+		if whole := analyzer.checker.GetSymbolAtLocation(class.Name()); whole != nil {
+			return whole
+		}
+	}
+
+	return class.Symbol()
 }
 
 func positionText(position int) string { return strconv.Itoa(position) }

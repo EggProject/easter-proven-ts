@@ -124,3 +124,26 @@ export function used(): PositiveOrZeroNumber {
 export function anyValue(value: {}): string {
   return typeof value;
 }
+
+export function present(links: Partial<URL[]>): number {
+  return links.length;
+}
+export function givenLinks(): number {
+  return present([new URL("https://example.com"), undefined]);
+}
+
+interface Labelled {
+  price: PositiveOrZeroNumber;
+  name: string;
+  label(): string;
+}
+export class Tea implements Labelled {
+  price: PositiveOrZeroNumber = 1;
+  name: string = "tea";
+  label(): string {
+    return this.name;
+  }
+}
+export function nameOf({ price, ...rest }: Labelled): string {
+  return price === 0 ? "free" : rest.name;
+}

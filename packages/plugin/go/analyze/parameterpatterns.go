@@ -180,13 +180,14 @@ func (analyzer *Analyzer) remainingFields(pattern *shimast.Node, declared *shape
 	return remaining, true
 }
 
-// isLeftOutOfRest reports whether TypeScript leaves a field out of ...rest: a
-// method of a class stands on its prototype, and a private field is not to be
-// seen.
+// isLeftOutOfRest reports whether a field can be missing in ...rest: a private field is not
+// to be seen, and a method of a class stands on its prototype. TypeScript leaves out only a
+// method that a class declares, but the object of an interface can be made by a class too.
 func isLeftOutOfRest(declared *field) bool {
 	return declared.private || declared.shape.kind == shapeFunction &&
 		slices.ContainsFunc(overloadsOf(declared), func(method *shape) bool {
-			return method.signature.Kind == shimast.KindMethodDeclaration
+			return method.signature.Kind == shimast.KindMethodDeclaration ||
+				method.signature.Kind == shimast.KindMethodSignature
 		})
 }
 

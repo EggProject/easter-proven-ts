@@ -303,14 +303,27 @@ func (prover *prover) withWrittenArguments(call, callee *shimast.Node, scopes []
 
 	written := prover.analyzer.scopeOfUse(call, callee)
 	for index := range scopes {
-		for symbol, stands := range written.parameters {
-			scopes[index] = scopes[index].inner(symbol, stands)
+		for _, parameter := range callee.TypeParameters() {
+			argument := written.parameters[parameter.Symbol()]
+			scopes[index] = prover.analyzer.withArgument(scopes[index], parameter, argument)
 		}
 
 		maps.Copy(scopes[index].open, written.open)
 	}
 
 	return scopes
+}
+
+// withArgument is a scope in which a type parameter of a callee stands for its type
+// argument. put<number>() of a Box<PositiveNumber> still takes a PositiveNumber when Type is
+// the constraint, because TypeScript accepts number there.
+func (analyzer *Analyzer) withArgument(scope *typeScope, parameter *shimast.Node, stands *shape) *typeScope {
+	constraint := parameter.AsTypeParameterDeclaration().Constraint
+	if scope != nil && constraint != nil && analyzer.isOpen(constraint) {
+		stands = analyzer.allowedArgument(scope, parameter, stands)
+	}
+
+	return scope.inner(parameter.Symbol(), stands)
 }
 
 // constructorScope is what the type parameters of a class stand for where an

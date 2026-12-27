@@ -327,7 +327,7 @@ func (prover *prover) inferredInstance(call, class *shimast.Node) *shape {
 
 	return prover.analyzer.whole(func() *shape {
 		return prover.analyzer.shapeInScope(
-			class.Symbol(), class, prover.analyzer.scopeWithInferred(call, class, inferred),
+			prover.analyzer.symbolOfClass(class), class, prover.analyzer.scopeWithInferred(call, class, inferred),
 		)
 	})
 }

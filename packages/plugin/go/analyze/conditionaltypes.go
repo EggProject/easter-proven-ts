@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -185,34 +186,63 @@ func (analyzer *Analyzer) argumentsRelateTo(
 // isSameType reports whether two shapes are known to stand for one type. The shapes of two
 // types that the plugin does not read look the same.
 func (analyzer *Analyzer) isSameType(first, second *shape) bool {
-	return first == second || analyzer.identityOf(first) == analyzer.identityOf(second) &&
+	return first == second && first.use == nil || analyzer.identityOf(first) == analyzer.identityOf(second) &&
 		!hidesType(first, map[*shape]bool{})
 }
 
 // hidesType reports whether a type that the plugin does not read stands in a shape. A
-// declared object is identified by its declaration, so what stands in it does not count.
+// declared object is identified by its declaration and its type arguments, so what else
+// stands in it does not count.
 func hidesType(current *shape, seen map[*shape]bool) bool {
-	if current.kind == shapeObject && !current.inferred || seen[current] {
+	if seen[current] {
 		return false
 	}
 
 	seen[current] = true
 
-	return current.unresolved || slices.ContainsFunc(current.fields, func(one *field) bool {
+	if current.kind == shapeObject && !current.inferred {
+		return current.use != nil && slices.ContainsFunc(
+			slices.Collect(maps.Values(current.use.parameters)),
+			func(stands *shape) bool { return hidesType(stands, seen) },
+		)
+	}
+
+	return current.unresolved && !isIdentified(current) || slices.ContainsFunc(current.fields, func(one *field) bool {
 		return hidesType(one.shape, seen)
 	}) || slices.ContainsFunc(current.members, func(member *shape) bool {
 		return hidesType(member, seen)
 	})
 }
 
+// isIdentified reports whether the annotation of a type that the plugin does not read tells
+// which type it is. The checker drops a condition, so there may be none in it.
+func isIdentified(current *shape) bool {
+	return current.contractFree && current.written != nil && !current.dependent
+}
+
 // awaitedShape is what await gives for a value of a type: Awaited of the standard
 // library. It reports false when the object can have a then that is not followed.
 func (analyzer *Analyzer) awaitedShape(current *shape) (*shape, bool) {
+	return analyzer.awaitedWithin(current, map[*shape]bool{})
+}
+
+// awaitedWithin is awaitedShape. A type that is awaited again inside of itself, such as
+// type Next = Promise<Next>, never gives a value, and TypeScript refuses it.
+func (analyzer *Analyzer) awaitedWithin(current *shape, awaiting map[*shape]bool) (*shape, bool) {
+	if awaiting[current] {
+		return nil, false
+	}
+
+	awaiting[current] = true
+	defer delete(awaiting, current)
+
 	switch {
 	case current.promised != nil:
-		return analyzer.awaitedShape(current.promised)
+		return analyzer.awaitedWithin(current.promised, awaiting)
 	case current.kind == shapeUnion:
-		return analyzer.eachMember(current.members, analyzer.awaitedShape)
+		return analyzer.eachMember(current.members, func(member *shape) (*shape, bool) {
+			return analyzer.awaitedWithin(member, awaiting)
+		})
 	case isPrimitiveShape(current) || current.kind == shapeArray || current.kind == shapeTuple ||
 		analyzer.isContractFree(current, map[*shape]bool{}):
 		return current, true

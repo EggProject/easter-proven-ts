@@ -244,6 +244,10 @@ func objectTypes(declaration *shimast.Node) []*shimast.Node {
 		}
 	}
 
+	for _, assigned := range assignedMembers(declaration) {
+		types = append(types, writtenOfAssigned(assigned))
+	}
+
 	return types
 }
 
@@ -337,7 +341,8 @@ func (analyzer *Analyzer) hasOwnCondition(current *shape) bool {
 }
 
 // signatureHasContract reports whether what a function takes or returns has a
-// contract: ReturnType and Parameters take it from there.
+// contract: ReturnType and Parameters take it from there. A parameter of the type Kind of
+// put<Kind extends Type> has what the constraint has.
 func (analyzer *Analyzer) signatureHasContract(function *shape) bool {
 	if function.signature == nil {
 		return false
@@ -346,7 +351,10 @@ func (analyzer *Analyzer) signatureHasContract(function *shape) bool {
 	found := false
 
 	analyzer.within(function.scope, func() {
-		found = slices.ContainsFunc(signatureTypes(function.signature), analyzer.containsContract)
+		found = slices.ContainsFunc(signatureTypes(function.signature), analyzer.containsContract) ||
+			slices.ContainsFunc(function.signature.TypeParameters(), func(parameter *shimast.Node) bool {
+				return analyzer.containsContract(parameter.AsTypeParameterDeclaration().Constraint)
+			})
 	})
 
 	return found

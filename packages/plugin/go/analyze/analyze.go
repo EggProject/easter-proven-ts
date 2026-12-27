@@ -100,6 +100,8 @@ type Analyzer struct {
 	// numbers the shapes in those.
 	usedShapes map[typeUse]*shape
 	identities map[*shape]int
+	// typeNumbers identify the types of the checker that the plugin does not read.
+	typeNumbers map[*shimchecker.Type]int
 	// intersections are the intersections by the identities of their members, so
 	// that the field next of two recursive types has the same shape every time.
 	intersections map[string]*shape
@@ -266,7 +268,7 @@ func New(
 		assumed: nil, assumedFrom: nothingAssumed,
 		agreements: map[comparedType]agreement{}, comparing: map[shapePair]bool{},
 		incomplete: map[*shape]bool{}, confirming: map[*shape]int{},
-		identities: map[*shape]int{}, identifying: map[*shape]bool{},
+		identities: map[*shape]int{}, typeNumbers: map[*shimchecker.Type]int{}, identifying: map[*shape]bool{},
 		usedShapes: map[typeUse]*shape{}, intersections: map[string]*shape{},
 		unseen: map[*shape]*unseenMembers{}, completedShapes: map[*shape]*shape{},
 		library: nil, diagnostics: nil, proved: noneProved,

@@ -57,6 +57,8 @@ type prover struct {
 	statements     map[shimast.Kind]func(statement *shimast.Node) bool
 	// objectTypes are the declared types of the objects whose fields are accessed.
 	objectTypes map[*shimast.Node]*shape
+	// readConstants are the constants whose values mayHoldConditions is reading.
+	readConstants map[*shimast.Symbol]bool
 	// variables are the types of the variables that get more than one value.
 	variables *assignedVariables
 	// obligating holds the objects whose obligations are being recorded, so that
@@ -190,8 +192,8 @@ func (analyzer *Analyzer) newProver(
 		exposures:      nil,
 		chainStops:     nil,
 
-		objectTypes: map[*shimast.Node]*shape{}, variables: newAssignedVariables(),
-		passingToLibrary: false, exposedAround: nil, readByIndex: false,
+		objectTypes: map[*shimast.Node]*shape{}, readConstants: map[*shimast.Symbol]bool{},
+		variables: newAssignedVariables(), passingToLibrary: false, exposedAround: nil, readByIndex: false,
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch,
 
 		unrolledPosition: notUnrolling,

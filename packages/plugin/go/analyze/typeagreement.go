@@ -183,9 +183,7 @@ func (analyzer *Analyzer) partsAgree(parts []*shape, types []*shimchecker.Type) 
 		return true
 	}
 
-	parts = withoutAbsorbed(parts)
-
-	return everyHasOne(parts, types, analyzer.partAgrees) &&
+	return everyHasOne(withoutAbsorbed(parts), types, analyzer.partAgrees) &&
 		everyHasOne(types, parts, func(one *shimchecker.Type, part *shape) bool {
 			return analyzer.partAgrees(part, one)
 		})
@@ -222,6 +220,7 @@ func isOpenType(declared *shimchecker.Type) bool {
 
 // partAgrees compares a shape that is no union with a type that is no union.
 func (analyzer *Analyzer) partAgrees(part *shape, declared *shimchecker.Type) bool {
+	declared = analyzer.withoutEmptyObjects(declared)
 	flags := declared.Flags()
 
 	switch part.kind {
@@ -241,6 +240,32 @@ func (analyzer *Analyzer) partAgrees(part *shape, declared *shimchecker.Type) bo
 		return flags&(shimchecker.TypeFlagsObject|shimchecker.TypeFlagsIntersection) != noFlags &&
 			analyzer.objectAgrees(part, declared)
 	}
+}
+
+// withoutEmptyObjects is the only member of an intersection beside types without a member,
+// such as {}: string & {} has the same values as string, and stands in a union with
+// literals so that an editor still offers them.
+func (analyzer *Analyzer) withoutEmptyObjects(declared *shimchecker.Type) *shimchecker.Type {
+	if declared.Flags()&shimchecker.TypeFlagsIntersection == noFlags {
+		return declared
+	}
+
+	members := slices.DeleteFunc(slices.Clone(declared.Types()), analyzer.isEmptyObject)
+	if len(members) != singleMember {
+		return declared
+	}
+
+	return members[settings.FirstElement]
+}
+
+func (analyzer *Analyzer) isEmptyObject(declared *shimchecker.Type) bool {
+	return declared.Flags()&shimchecker.TypeFlagsObject != noFlags &&
+		len(analyzer.propertiesOf(declared)) == settings.EmptyLength &&
+		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, declared)) == settings.EmptyLength &&
+		len(shimchecker.Checker_getSignaturesOfType(
+			analyzer.checker, declared, shimchecker.SignatureKindCall)) == settings.EmptyLength &&
+		len(shimchecker.Checker_getSignaturesOfType(
+			analyzer.checker, declared, shimchecker.SignatureKindConstruct)) == settings.EmptyLength
 }
 
 // primitiveTypeFlags are the flags of the types whose values have a typeof name.

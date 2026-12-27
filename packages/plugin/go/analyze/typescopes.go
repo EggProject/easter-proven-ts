@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -423,7 +424,8 @@ func (analyzer *Analyzer) identityOf(current *shape) string {
 }
 
 // identityOfKeyword is identityOf for a type without a structure. Two promises are the same
-// type only when they give the same.
+// type only when they give the same, and URL is another type than Headers, of which the
+// plugin reads neither.
 func (analyzer *Analyzer) identityOfKeyword(current *shape) string {
 	identity := strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.unresolved) +
 		strconv.FormatBool(current.contractFree) + strconv.FormatBool(current.outside) +
@@ -432,14 +434,33 @@ func (analyzer *Analyzer) identityOfKeyword(current *shape) string {
 		identity += "(" + analyzer.identityOf(current.promised) + ")"
 	}
 
+	if current.unresolved && isIdentified(current) {
+		identity += "#" + strconv.Itoa(analyzer.numberOfType(analyzer.checker.GetTypeAtLocation(current.written)))
+	}
+
 	return identity
+}
+
+// numberOfType identifies a type of the checker.
+func (analyzer *Analyzer) numberOfType(declared *shimchecker.Type) int {
+	number, found := analyzer.typeNumbers[declared]
+	if !found {
+		number = len(analyzer.typeNumbers)
+		analyzer.typeNumbers[declared] = number
+	}
+
+	return number
 }
 
 // identityOfDeclared is identityOf for a type that its declaration identifies. Nothing
 // declares that of an object literal, and it is made anew each time it is asked for.
 func (analyzer *Analyzer) identityOfDeclared(current *shape) string {
-	if !current.inferred {
+	switch {
+	case isWrittenFunction(current):
+		return analyzer.identityOfFunction(current)
+	case !current.inferred:
 		return analyzer.numberOf(current)
+	default:
 	}
 
 	parts := make([]string, settings.EmptyLength, len(current.fields))
@@ -452,6 +473,34 @@ func (analyzer *Analyzer) identityOfDeclared(current *shape) string {
 	slices.Sort(parts)
 
 	return strconv.Itoa(int(current.kind)) + "{" + strings.Join(parts, argumentSeparator) + "}"
+}
+
+// isWrittenFunction reports whether a type is that of a function in the code whose signature
+// says everything about it.
+func isWrittenFunction(current *shape) bool {
+	signature := current.signature
+
+	return current.kind == shapeFunction && signature != nil && current.scope == nil && signature.Body() != nil &&
+		len(signature.TypeParameters()) == settings.EmptyLength &&
+		signature.Type() != nil && signature.Type().Kind != shimast.KindTypePredicate &&
+		!slices.ContainsFunc(signature.Parameters(), func(parameter *shimast.Node) bool {
+			return parameter.Type() == nil
+		})
+}
+
+// identityOfFunction is identityOf for isWrittenFunction: two functions that take and return
+// the same types have one type.
+func (analyzer *Analyzer) identityOfFunction(current *shape) string {
+	parameters := current.signature.Parameters()
+	parts := make([]string, settings.EmptyLength, len(parameters))
+
+	for _, parameter := range parameters {
+		parts = append(parts, strconv.FormatBool(parameter.QuestionToken() != nil || parameter.Initializer() != nil)+
+			strconv.FormatBool(isRestParameter(parameter))+analyzer.identityOf(analyzer.shapeOf(parameter.Type())))
+	}
+
+	return strconv.Itoa(int(current.kind)) + "[" + strings.Join(parts, argumentSeparator) + "]" +
+		analyzer.identityOf(analyzer.shapeOf(current.signature.Type()))
 }
 
 // numberOf identifies a shape by itself, and not by what it is built of.

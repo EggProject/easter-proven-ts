@@ -331,7 +331,7 @@ func (analyzer *Analyzer) mappedElement(mapped *shimast.MappedTypeNode, source, 
 
 	switch {
 	case isModified(mapped.QuestionToken, false):
-		return optionalShape(analyzer.withoutUndefined(element))
+		return analyzer.unionOf([]*shape{analyzer.withoutUndefined(element), literalShape(undefinedText)})
 	case mapped.QuestionToken == nil || source.kind == shapeTuple:
 		return element
 	default:
