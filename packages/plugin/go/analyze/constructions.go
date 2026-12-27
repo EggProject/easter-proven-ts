@@ -20,8 +20,8 @@ type construction struct {
 	// unseen is set when a decorator, or a base class that is not known, can
 	// run other code.
 	unseen bool
-	// replaced is set when the project changes the prototype of a class: any class of it
-	// can then be the base.
+	// replaced is set when the project can give one of these classes another prototype
+	// (collectRebased): any class of it can then be the base.
 	replaced bool
 }
 
@@ -37,18 +37,19 @@ func (analyzer *Analyzer) constructionOf(node *shimast.Node) *construction {
 
 	result := &construction{runs: nil, library: nil, unseen: false, replaced: false}
 	seen := map[*shimast.Node]bool{}
-	inherits := calleeOf(node).Kind == shimast.KindSuperKeyword
+
+	if calleeOf(node).Kind == shimast.KindSuperKeyword {
+		result.replaced = analyzer.isRebased(classAround(node))
+	}
 
 	for class != nil && !seen[class] {
 		seen[class] = true
-		inherits = inherits || extendedBy(class) != nil
+		result.replaced = result.replaced || analyzer.isRebased(class)
 		class = analyzer.constructs(result, class)
 	}
 
-	if inherits && analyzer.memberIndex().rebased {
-		// Another constructor can stand in the place of the inherited one.
-		result.unseen, result.replaced = true, true
-	}
+	// Another constructor can stand in the place of the inherited one.
+	result.unseen = result.unseen || result.replaced
 
 	return result
 }
@@ -128,7 +129,7 @@ func extendedBy(class *shimast.Node) *shimast.Node {
 }
 
 // projectClass is the class of the project that an expression always stands for: one
-// that is written there, or that it names (behindConstants); nil for any other. The
+// that is written there, or that it names (standsFor); nil for any other. The
 // value of this and of new.target can be a class that extends the one around it, and a
 // class that is only declared hides what it runs.
 func (analyzer *Analyzer) projectClass(expression *shimast.Node) *shimast.Node {
@@ -136,8 +137,8 @@ func (analyzer *Analyzer) projectClass(expression *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	class := analyzer.behindConstants(expression)
-	if class.Kind == shimast.KindIdentifier || analyzer.namesModuleMember(class) {
+	class := analyzer.standsFor(expression)
+	if class.Kind == shimast.KindIdentifier {
 		class = declarationOf(analyzer.valueSymbol(class))
 	}
 
@@ -148,45 +149,183 @@ func (analyzer *Analyzer) projectClass(expression *shimast.Node) *shimast.Node {
 	return class
 }
 
-// behindConstants is the expression whose value a name has that stands for a constant,
-// also through other constants and as a member of a namespace or a module.
-func (analyzer *Analyzer) behindConstants(expression *shimast.Node) *shimast.Node {
-	expression = skipOuter(expression)
-	seen := map[*shimast.Node]bool{}
+// standsFor is the expression or the declaration whose value an expression always
+// has: it follows constants, and the members that nothing in the project replaces.
+// What it cannot follow stands for itself.
+func (analyzer *Analyzer) standsFor(expression *shimast.Node) *shimast.Node {
+	return analyzer.followed(expression, map[*shimast.Node]bool{})
+}
 
-	for expression.Kind == shimast.KindIdentifier || analyzer.namesModuleMember(expression) {
-		initializer := constantInitializer(analyzer.valueSymbol(expression))
-		if initializer == nil || seen[initializer] {
+// followed is standsFor that ends at an expression seen before.
+func (analyzer *Analyzer) followed(expression *shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
+	expression = skipOuter(expression)
+
+	for !seen[expression] {
+		seen[expression] = true
+
+		next := analyzer.fixedValue(expression, seen)
+		if next == nil {
 			break
 		}
 
-		seen[initializer] = true
-		expression = skipOuter(initializer)
+		expression = skipOuter(next)
 	}
 
 	return expression
 }
 
-// namesModuleMember reports whether an expression names what a namespace or an imported
-// module declares: Shop.Low. A variable that only has the type of the namespace can hold
-// another object, and the project can write a member of a namespace, but none of a module.
-func (analyzer *Analyzer) namesModuleMember(expression *shimast.Node) bool {
-	if expression.Kind != shimast.KindPropertyAccessExpression {
-		return false
+// fixedValue is what gives a constant or a member its only value, or nil.
+func (analyzer *Analyzer) fixedValue(expression *shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
+	switch expression.Kind {
+	case shimast.KindExpressionWithTypeArguments:
+		// Low<number> is the class Low.
+		return expression.Expression()
+	case shimast.KindIdentifier:
+		return analyzer.fixedVariable(expression, seen)
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		if name, known := analyzer.accessedName(expression); known {
+			return analyzer.fixedMember(expression.Expression(), name, seen)
+		}
+
+		return nil
+	default:
+		return nil
+	}
+}
+
+// fixedVariable is what gives a constant its value, or nil.
+func (analyzer *Analyzer) fixedVariable(name *shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
+	symbol := analyzer.valueSymbol(name)
+	if value := constantInitializer(symbol); value != nil {
+		return value
 	}
 
-	owner := expression.Expression()
-	if owner.Kind != shimast.KindIdentifier && !analyzer.namesModuleMember(owner) {
-		return false
+	if element := declarationOf(symbol); element != nil && element.Kind == shimast.KindBindingElement {
+		return analyzer.fixedElement(element, seen)
 	}
 
-	declaration := declarationOf(analyzer.valueSymbol(owner))
-	if declaration == nil {
-		return false
+	return nil
+}
+
+// fixedElement is the member that a constant takes out of an object with a pattern:
+// const { Low } = Shop.
+func (analyzer *Analyzer) fixedElement(element *shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
+	variable := element.Parent.Parent
+	if !isPlainElement(element) || element.AsBindingElement().DotDotDotToken != nil ||
+		variable.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(variable) ||
+		variable.Initializer() == nil {
+		return nil
 	}
 
-	return declaration.Kind == shimast.KindSourceFile || declaration.Kind == shimast.KindModuleDeclaration &&
-		!analyzer.isMethodReplaced(expression.Name().Text())
+	return analyzer.fixedMember(variable.Initializer(), nameText(keyOfPart(element)), seen)
+}
+
+// fixedMember is what a member of an object is declared as, or the value written for
+// it, when the object is a namespace, a module, a class or a literal that a constant
+// holds, and nothing in the project writes the member. A variable that only has the
+// type of such an object can hold another one.
+func (analyzer *Analyzer) fixedMember(
+	object *shimast.Node, name string, seen map[*shimast.Node]bool,
+) *shimast.Node {
+	owner := analyzer.followed(object, seen)
+	declared := owner
+
+	if owner.Kind == shimast.KindIdentifier {
+		declared = declarationOf(analyzer.valueSymbol(owner))
+	}
+
+	if declared == nil {
+		return nil
+	}
+
+	// Nothing can write a member of a module.
+	if declared.Kind == shimast.KindSourceFile {
+		return analyzer.fixedExport(owner, name)
+	}
+
+	if analyzer.isReplacedIn(name, owner) {
+		return nil
+	}
+
+	switch declared.Kind {
+	case shimast.KindModuleDeclaration:
+		return analyzer.fixedExport(owner, name)
+	case shimast.KindClassDeclaration, shimast.KindClassExpression:
+		return analyzer.fixedStatic(declared, name)
+	case shimast.KindObjectLiteralExpression:
+		return analyzer.fixedProperty(declared, name)
+	default:
+		return nil
+	}
+}
+
+// fixedExport is what a namespace or a module declares under a name, or the value of a
+// constant there. The members of the library keep their own names (namesLibraryClass).
+func (analyzer *Analyzer) fixedExport(module *shimast.Node, name string) *shimast.Node {
+	symbol := analyzer.withoutAlias(
+		analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(module), name))
+	if symbol == nil || inStandardLibrary(symbol) {
+		return nil
+	}
+
+	if value := constantInitializer(symbol); value != nil {
+		return value
+	}
+
+	return symbol.ValueDeclaration()
+}
+
+// fixedStatic is the value of a static field of a class.
+func (analyzer *Analyzer) fixedStatic(class *shimast.Node, name string) *shimast.Node {
+	if hasDecorator(class) {
+		return nil
+	}
+
+	members := class.Members()
+
+	index := slices.IndexFunc(members, func(member *shimast.Node) bool {
+		return member.Kind == shimast.KindPropertyDeclaration && isStatic(member) && analyzer.isWritten(member, name)
+	})
+	if index < settings.FirstElement {
+		return nil
+	}
+
+	return members[index].Initializer()
+}
+
+// isWritten reports whether a member is written with a name.
+func (analyzer *Analyzer) isWritten(member *shimast.Node, name string) bool {
+	written, known := analyzer.nameWritten(member.Name())
+
+	return known && written == name
+}
+
+// fixedProperty is the value that an object literal gives a member. A spread and a
+// name that is not known can give it another one.
+func (analyzer *Analyzer) fixedProperty(literal *shimast.Node, name string) *shimast.Node {
+	var value *shimast.Node
+
+	for _, property := range literal.Properties() {
+		if property.Kind == shimast.KindSpreadAssignment {
+			return nil
+		}
+
+		written, known := analyzer.nameWritten(property.Name())
+
+		switch {
+		case !known:
+			return nil
+		case written != name:
+		case property.Kind == shimast.KindPropertyAssignment:
+			value = property.Initializer()
+		case property.Kind == shimast.KindShorthandPropertyAssignment:
+			value = property.Name()
+		default:
+			return nil
+		}
+	}
+
+	return value
 }
 
 func constructorOf(class *shimast.Node) *shimast.Node {
@@ -228,7 +367,8 @@ func (analyzer *Analyzer) constructionEffects(made *construction, declaration *s
 		result.include(invisibleEffects(declaration))
 	}
 
-	key := memberKey{name: superName, kind: calledMember}
+	// A function under a name that is not known can be written as the prototype.
+	key := memberKey{name: anyName, kind: calledMember}
 	if analyzer.hasMember(key) {
 		named := analyzer.disturbanceByName(key)
 		result.disturbed = result.disturbed.joined(&named)
@@ -308,7 +448,7 @@ func (prover *prover) evaluatedClass(class *shimast.Node) {
 func (analyzer *Analyzer) evaluationChanges(class *shimast.Node) bool {
 	base := extendedBy(class)
 
-	return hasDecorator(class) || base != nil && !analyzer.namesClass(base) && !analyzer.namesLibrary(base) ||
+	return hasDecorator(class) || base != nil && analyzer.projectClass(base) == nil && !analyzer.namesLibrary(base) ||
 		slices.ContainsFunc(class.Members(), analyzer.memberChanges)
 }
 

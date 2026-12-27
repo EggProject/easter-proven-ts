@@ -438,7 +438,7 @@ func (reader *groupReader) heritage(node *shimast.Node) {
 	}
 
 	for _, extended := range clause.Types.Nodes {
-		if base := skipOuter(extended.Expression()); !reader.analyzer.namesClass(base) &&
+		if base := skipOuter(extended.Expression()); reader.analyzer.projectClass(base) == nil &&
 			!reader.analyzer.namesLibrary(base) {
 			reader.unseen(reader.groupOf(base))
 		}

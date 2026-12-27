@@ -171,6 +171,9 @@ type memberIndex struct {
 	// replaced are the names under which the project writes a member after its
 	// object was made, or code that is not visible can do so (collectCrossing).
 	replaced map[string]bool
+	// writtenInto are the functions that the project puts into an object of a type that
+	// is known under a name that is not, for each name that it can be.
+	writtenInto map[string][]memberFunction
 	// crossed are the types that were searched because an object of them crosses
 	// the border to code that is not visible.
 	crossed map[crossing]bool
@@ -217,12 +220,19 @@ type memberIndex struct {
 	// fromLibrary reports whether an object that is written into can be one of the
 	// library, by its type.
 	fromLibrary func(into *shimchecker.Type) bool
+	// rebased are the classes that can get another prototype (rebasings): super(...) then
+	// runs another constructor. A nil class stands for one that is not known.
+	rebased map[*shimast.Node]bool
 	// errorClasses are the types of the errors the project declares.
 	errorClasses []*shimchecker.Type
 	// typedCalls are the calls that show only the type of the function they run.
 	typedCalls []*shimast.Node
 	// thisUsers are the functions of namesThis in the order of the files.
 	thisUsers []*shimast.Node
+	// copies are the calls that give an object the members of others (Object.assign).
+	copies []*shimast.Node
+	// rebasings are the places where the project gives an object another prototype.
+	rebasings []rebasing
 	// broughtParts is the size of the types in searched.
 	broughtParts int
 	// disguised is set when an assertion hides a function, or an object of the
@@ -245,9 +255,9 @@ type memberIndex struct {
 	// bringsUnknown is set when code outside the project gives a value whose
 	// type does not show what it is: a member of it can be a getter.
 	bringsUnknown bool
-	// rebased is set when the project gives something another prototype that can be a
-	// class: super(...) then runs another constructor (canBeClass).
-	rebased bool
+	// complete is set when every file has been read: before that, a write of a member can
+	// still come.
+	complete bool
 	// moves is set when the project gives an object the members of another one,
 	// as its own or through the prototype (collectMove).
 	moves bool
@@ -643,7 +653,9 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		subclasses: map[*shimast.Node][]*shimast.Node{},
 		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
-		disguised: false, generates: false, moves: false, rebased: false,
+		disguised: false, generates: false, moves: false,
+		complete: false, copies: nil, rebasings: nil, rebased: map[*shimast.Node]bool{},
+		writtenInto: map[string][]memberFunction{},
 		callsHidden: sync.OnceValue(analyzer.hidesFunctions),
 		foreign:     sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},
 		claimed: map[*shimast.Symbol][]*shimast.Node{},
@@ -670,6 +682,9 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 
 	analyzer.givenErrors()
 	analyzer.collectTypedCalls()
+
+	analyzer.effects.members.complete = true
+	analyzer.collectRebased()
 
 	return analyzer.effects.members
 }
@@ -733,7 +748,11 @@ func (analyzer *Analyzer) collectExpression(node *shimast.Node) {
 // add adds a function that code of the project, or code outside it, puts in
 // the place of a member.
 func (index *memberIndex) add(name string, kind memberKind, member memberFunction) {
-	if !member.given {
+	switch {
+	case member.given:
+	case member.unnamed && member.into != nil:
+		index.writtenInto[name] = append(index.writtenInto[name], member)
+	default:
 		index.replaced[name] = true
 	}
 
@@ -825,11 +844,14 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 		return
 	}
 
-	analyzer.rebasesByAssignment(target)
-
 	name, known := analyzer.accessedName(target)
-	if known && name == prototypeName {
-		analyzer.effects.members.add(superName, calledMember, unknownMember())
+	if !known {
+		name = anyName
+	}
+
+	analyzer.rebasesByMember(target.Expression(), name, value)
+
+	if name == prototypeName {
 		analyzer.effects.members.moves = true
 
 		return

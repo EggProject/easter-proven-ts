@@ -977,13 +977,17 @@ func TestClassNamedThroughAnother(test *testing.T) {
 }
 
 // TestClassOfAPackage verifies that a class of a package counts the same, imported by its
-// name or as a member of the module, and that a field of the package holds any class.
+// name or as a member of the module, and that a field or a variable of the package holds
+// any class. A global variable only does when the project writes it.
 func TestClassOfAPackage(test *testing.T) {
 	test.Parallel()
 
 	const (
-		shop    = "export class Thing {}\nexport const kinds: { Kind: typeof Thing };\nexport let Kind: typeof Thing;\n"
-		runs    = "exports.Thing = class {};\nexports.kinds = { Kind: exports.Thing };\nexports.Kind = exports.Thing;\n"
+		shop = "export class Thing {}\nexport const kinds: { Kind: typeof Thing };\n" +
+			"export let Kind: typeof Thing;\nexport var Old: typeof Thing;\n" +
+			"declare global { var Global: typeof Thing; }\n"
+		runs = "exports.Thing = class {};\nexports.kinds = { Kind: exports.Thing };\nexports.Kind = exports.Thing;\n" +
+			"exports.Old = exports.Thing;\nglobalThis.Global = exports.Thing;\n"
 		list    = "const kinds: { readonly Kind: typeof Thing } = { Kind: Low };\n"
 		raising = "class Low extends Thing { public readonly raised: number = (current.price = 5); }\n"
 		thing   = "import { Thing } from \"shop\";\n"
@@ -997,10 +1001,15 @@ func TestClassOfAPackage(test *testing.T) {
 		classes, made string
 		want          []string
 	}{
-		"imported alone":     {classes: thing, made: "new Thing();", want: nil},
-		"in its module":      {classes: "import * as shop from \"shop\";\n", made: "new shop.Thing();", want: nil},
-		"in its field":       {classes: "import { kinds } from \"shop\";\n", made: ofKinds, want: wrong},
-		"in a let of it":     {classes: "import { Kind } from \"shop\";\n", made: ofLet, want: wrong},
+		"imported alone": {classes: thing, made: "new Thing();", want: nil},
+		"in its module":  {classes: "import * as shop from \"shop\";\n", made: "new shop.Thing();", want: nil},
+		"in its field":   {classes: "import { kinds } from \"shop\";\n", made: ofKinds, want: wrong},
+		"in a let of it": {classes: "import { Kind } from \"shop\";\n", made: ofLet, want: wrong},
+		"in a var of it": {classes: "import { Old } from \"shop\";\n", made: "new Old();", want: wrong},
+		"global":         {classes: thing, made: "new Global();", want: nil},
+		"global and written": {
+			classes: thing + raising + "globalThis.Global = Low;\n", made: "new Global();", want: wrong,
+		},
 		"in a field of ours": {classes: thing + raising + list, made: ofKinds, want: wrong},
 	} {
 		test.Run(name, func(test *testing.T) {

@@ -109,7 +109,8 @@ func (reader *groupReader) construct(call *groupCall, made *construction) {
 	reader.runs(call, nil, disturbed)
 	reader.usedBy(call, effects)
 
-	if !analyzer.namesClass(call.callee) && call.callee.Kind != shimast.KindSuperKeyword {
+	if !analyzer.namesClass(call.callee) && call.callee.Kind != shimast.KindSuperKeyword &&
+		reader.inScope(analyzer.constructedBy(call.node)) {
 		// The class is a value: it reaches what it captured.
 		reader.unseen(reader.groupOf(call.callee))
 	}

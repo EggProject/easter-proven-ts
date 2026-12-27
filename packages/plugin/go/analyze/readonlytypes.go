@@ -135,9 +135,59 @@ func isMethodSymbol(member *shimast.Symbol) bool {
 // isMethodReplaced reports whether the project writes a member under a name,
 // or under one that is not known.
 func (analyzer *Analyzer) isMethodReplaced(name string) bool {
-	index := analyzer.memberIndex()
+	return analyzer.memberIndex().replacedIn(name, func(memberFunction) bool { return true })
+}
 
-	return index.replaced[name] || index.replaced[anyName]
+// isReplacedIn is isMethodReplaced for the member of one object: a function that is
+// put into another object under a name that is not known replaces nothing in this one,
+// and Object.assign writes it, too.
+func (analyzer *Analyzer) isReplacedIn(name string, object *shimast.Node) bool {
+	index := analyzer.memberIndex()
+	if !index.complete {
+		return true
+	}
+
+	holder := analyzer.checker.GetTypeAtLocation(object)
+
+	return slices.ContainsFunc(index.copies, func(call *shimast.Node) bool { return analyzer.copies(call, name) }) ||
+		index.replacedIn(name, func(member memberFunction) bool {
+			return analyzer.canHaveUnnamed(member, name, holder)
+		})
+}
+
+// copies reports whether a call of Object.assign can write a function under a name into
+// an object that was there before.
+func (analyzer *Analyzer) copies(call *shimast.Node, name string) bool {
+	arguments := call.Arguments()
+	if len(arguments) <= singleArgument ||
+		skipOuter(arguments[settings.FirstElement]).Kind == shimast.KindObjectLiteralExpression {
+		return false
+	}
+
+	return isSpread(arguments[settings.FirstElement]) ||
+		slices.ContainsFunc(arguments[singleArgument:], func(source *shimast.Node) bool {
+			return isSpread(source) ||
+				analyzer.canHoldFunction(analyzer.checker.GetTypeAtLocation(skipOuter(source)), name)
+		})
+}
+
+// canHoldFunction reports whether an object of a type can have a function under a name.
+func (analyzer *Analyzer) canHoldFunction(holder *shimchecker.Type, name string) bool {
+	if hidesObject(holder) ||
+		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, holder)) > settings.EmptyLength {
+		return true
+	}
+
+	member := analyzer.checker.GetPropertyOfType(holder, name)
+
+	return member != nil && analyzer.canTypeBeCalled(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, member))
+}
+
+// replacedIn reports whether a member with a name is written, where fits says whether a
+// function under a name that is not known can come into the object asked for.
+func (index *memberIndex) replacedIn(name string, fits func(member memberFunction) bool) bool {
+	return index.replaced[name] || index.replaced[anyName] ||
+		slices.ContainsFunc(index.writtenInto[name], fits) || slices.ContainsFunc(index.writtenInto[anyName], fits)
 }
 
 // isPlainFunction reports whether every value of a type is a function or a

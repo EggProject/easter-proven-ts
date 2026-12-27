@@ -222,34 +222,47 @@ func (walker *ownershipWalker) inheritedConstructor(node *shimast.Node) {
 // outside of the project always stands for a class from there; a field with such a
 // name, like constructor, can hold every class.
 func (walker *ownershipWalker) hiddenClass(made *shimast.Node) {
-	if made == nil || walker.analyzer.namesLibraryClass(walker.analyzer.behindConstants(made)) {
+	if made == nil || walker.analyzer.namesLibraryClass(walker.analyzer.standsFor(made)) {
 		return
 	}
 
 	walker.unanalysedCall()
 
-	if !walker.analyzer.namesPackageClass(walker.analyzer.behindConstants(made)) {
+	if !walker.analyzer.namesPackageClass(walker.analyzer.standsFor(made)) {
 		walker.runs(anyEffects())
 	}
 }
 
-// namesPackageClass reports whether an expression always stands for a class of a
-// package: a name that the package declares, also as a member of its module. A let of
-// the package can get another class.
+// namesPackageClass reports whether what an expression stands for (standsFor) is a class
+// of a package: a name that the package declares, also as a member of its module. A
+// variable of a module of the package can get another class; a global one is written
+// under its name, as one of the library.
 func (analyzer *Analyzer) namesPackageClass(made *shimast.Node) bool {
-	if isMemberAccess(made) && !analyzer.namesModuleMember(made) {
-		return false
+	declaration := made
+	if made.Kind == shimast.KindIdentifier {
+		declaration = declarationOf(analyzer.valueSymbol(made))
 	}
 
-	symbol := analyzer.valueSymbol(made)
-
-	declaration := declarationOf(symbol)
-	if declaration == nil || analyzer.isProjectFile(sourceFileOf(declaration)) || inStandardLibrary(symbol) {
+	if declaration == nil || analyzer.isProjectFile(sourceFileOf(declaration)) ||
+		isStandardLibraryFile(sourceFileOf(declaration)) {
 		return false
 	}
 
 	return isClass(declaration) || declaration.Kind == shimast.KindVariableDeclaration &&
-		declaration.Parent.Flags&shimast.NodeFlagsLet == noFlags
+		(isConstantDeclaration(declaration) ||
+			isGlobalVariable(declaration) && !analyzer.isMethodReplaced(nameText(declaration.Name())))
+}
+
+// isGlobalVariable reports whether every file can name a variable without an import: it
+// is declared at the top level of a file that is no module, or in declare global.
+func isGlobalVariable(variable *shimast.Node) bool {
+	around := variable.Parent.Parent.Parent
+	if around.Kind == shimast.KindSourceFile {
+		return around.AsSourceFile().ExternalModuleIndicator == nil
+	}
+
+	return around.Kind == shimast.KindModuleBlock &&
+		around.Parent.AsModuleDeclaration().Keyword == shimast.KindGlobalKeyword
 }
 
 // globalObjectName names the object that holds every global value.

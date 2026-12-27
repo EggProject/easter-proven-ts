@@ -24,11 +24,9 @@ const (
 	descriptorPosition      = 2
 )
 
-// superName is the name under which the constructor that super(...) runs can
-// be replaced, and prototypeName the member that replaces it. evalFunction runs
-// a text as code.
+// prototypeName is the member that replaces the constructor that super(...) runs.
+// evalFunction runs a text as code.
 const (
-	superName     = "super"
 	prototypeName = "__proto__"
 	evalFunction  = "eval"
 )
@@ -63,7 +61,7 @@ func codeMakers() []string {
 // library puts in the place of a member under a name it gets. What
 // Object.assign, Object.create and a changed prototype give an object is
 // written under its name somewhere; a changed prototype of a class also
-// changes the constructor super(...) runs.
+// changes the constructor super(...) runs (rebases).
 func (analyzer *Analyzer) collectLibraryWrite(node *shimast.Node) {
 	name := analyzer.writerOf(node)
 	if !slices.Contains(memberWriters(), name) || analyzer.isForwarded(node) {
@@ -107,7 +105,7 @@ func isCalledOnWriter(callee *shimast.Node) bool {
 func (analyzer *Analyzer) collectWrites(name string, node *shimast.Node) {
 	arguments := node.Arguments()
 	if name == setPrototypeMethod && len(arguments) > settings.EmptyLength {
-		analyzer.rebases(arguments[settings.FirstElement])
+		analyzer.rebases(arguments[settings.FirstElement], argumentAt(arguments, singleArgument))
 	}
 
 	if slices.ContainsFunc(arguments, isSpread) {
@@ -119,27 +117,35 @@ func (analyzer *Analyzer) collectWrites(name string, node *shimast.Node) {
 	analyzer.collectWritten(name, node, arguments)
 }
 
+// argumentAt is an argument of a call, or nil when a spread can stand in its place.
+func argumentAt(arguments []*shimast.Node, index int) *shimast.Node {
+	if index >= len(arguments) || slices.ContainsFunc(arguments, isSpread) {
+		return nil
+	}
+
+	return arguments[index]
+}
+
+// rebasing is a place where an object gets another prototype; a value that is not
+// known is nil.
+type rebasing struct {
+	object *shimast.Node
+	value  *shimast.Node
+}
+
 // rebases records that an object gets another prototype.
-func (analyzer *Analyzer) rebases(target *shimast.Node) {
-	analyzer.effects.members.rebased = analyzer.effects.members.rebased || analyzer.canBeClass(target)
+func (analyzer *Analyzer) rebases(object, value *shimast.Node) {
+	index := analyzer.effects.members
+	index.rebasings = append(index.rebasings, rebasing{object: object, value: value})
 }
 
 // rebasesByMember records the same for a write of a member of the object: __proto__, or a
 // name that is not known on a class.
-func (analyzer *Analyzer) rebasesByMember(object *shimast.Node, name string) {
-	if name == prototypeName || name == anyName && analyzer.isClassValue(object) {
-		analyzer.rebases(object)
+func (analyzer *Analyzer) rebasesByMember(object *shimast.Node, name string, value *shimast.Node) {
+	if name == prototypeName || name == anyName && analyzer.isClassValue(object) &&
+		(value == nil || analyzer.canRun(value, name)) {
+		analyzer.rebases(object, value)
 	}
-}
-
-// rebasesByAssignment records it for object.name = value.
-func (analyzer *Analyzer) rebasesByAssignment(target *shimast.Node) {
-	name, known := analyzer.accessedName(target)
-	if !known {
-		name = anyName
-	}
-
-	analyzer.rebasesByMember(target.Expression(), name)
 }
 
 // isClassValue reports whether TypeScript shows a class, whatever an assertion says.
@@ -149,24 +155,91 @@ func (analyzer *Analyzer) isClassValue(expression *shimast.Node) bool {
 		shimchecker.SignatureKindConstruct)) > settings.EmptyLength
 }
 
-// canBeClass reports whether an expression can stand for a class. A new object can not,
-// also behind a constant, and neither can this in a constructor.
-func (analyzer *Analyzer) canBeClass(expression *shimast.Node) bool {
-	value := analyzer.behindConstants(expression)
+// collectRebased finds the classes that can get another constructor for super(...).
+// Only a class that extends another one runs super(...), and only a prototype that is a
+// constructor can run there: every other one makes super(...) throw.
+func (analyzer *Analyzer) collectRebased() {
+	index := analyzer.effects.members
+
+	for _, current := range index.rebasings {
+		if (current.value == nil || analyzer.canBeConstructor(current.value)) &&
+			analyzer.canBeConstructor(current.object) && !analyzer.isOtherFunction(current.object) {
+			index.rebased[analyzer.projectClass(current.object)] = true
+		}
+	}
+}
+
+// isRebased reports whether the project can give a class another constructor for its
+// super(...).
+func (analyzer *Analyzer) isRebased(class *shimast.Node) bool {
+	index := analyzer.memberIndex()
+
+	return extendedBy(class) != nil && (index.rebased[class] || index.rebased[nil])
+}
+
+// isOtherFunction reports whether an expression stands for a constructor that is no
+// class of the project: a function, or a class of the library.
+func (analyzer *Analyzer) isOtherFunction(expression *shimast.Node) bool {
+	value := analyzer.standsFor(expression)
+
+	return analyzer.functionValue(value) != nil || analyzer.namesLibraryClass(value)
+}
+
+// canBeConstructor reports whether an expression can stand for a class or a function
+// that new can run. A value that is written there, a new object, the prototype of a
+// class and this in a constructor are none.
+func (analyzer *Analyzer) canBeConstructor(expression *shimast.Node) bool {
+	value := analyzer.standsFor(expression)
 
 	switch value.Kind {
-	case shimast.KindObjectLiteralExpression, shimast.KindArrayLiteralExpression, shimast.KindNewExpression:
+	case shimast.KindArrowFunction:
 		return false
-	case shimast.KindThisKeyword:
-		around := functionAround(value)
-		for around != nil && around.Kind == shimast.KindArrowFunction {
-			around = functionAround(around)
-		}
+	case shimast.KindNewExpression:
+		return analyzer.givesAnother(value)
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		// Nothing can write the prototype of a class.
+		name, known := analyzer.accessedName(value)
 
-		return around == nil || around.Kind != shimast.KindConstructor
+		return !known || name != prototypeMember || analyzer.projectClass(value.Expression()) == nil &&
+			!analyzer.namesLibraryClass(analyzer.standsFor(value.Expression()))
+	case shimast.KindThisKeyword:
+		return !isMadeObject(value)
 	default:
+		return !isLiteralValue(value)
+	}
+}
+
+// givesAnother reports whether new can give another value than a new object of the class:
+// what a constructor returns, or a Proxy, which can stand for a class.
+func (analyzer *Analyzer) givesAnother(made *shimast.Node) bool {
+	if writerName(analyzer.standsFor(calleeOf(made))) == proxyClass {
 		return true
 	}
+
+	seen := map[*shimast.Node]bool{}
+	for class := analyzer.constructedBy(made); class != nil && !seen[class]; {
+		seen[class] = true
+
+		if constructor := constructorOf(class); constructor != nil &&
+			len(returnedExpressions(constructor)) > settings.EmptyLength {
+			return true
+		}
+
+		class = analyzer.projectClass(extendedBy(class))
+	}
+
+	return false
+}
+
+// isMadeObject reports whether this is the object that new makes: in a constructor or
+// in the value of a field.
+func isMadeObject(this *shimast.Node) bool {
+	around := functionAround(this)
+	for around != nil && around.Kind == shimast.KindArrowFunction {
+		around = functionAround(around)
+	}
+
+	return around != nil && (around.Kind == shimast.KindConstructor || isInstanceField(around))
 }
 
 func (analyzer *Analyzer) collectWritten(name string, node *shimast.Node, arguments []*shimast.Node) {
@@ -174,7 +247,6 @@ func (analyzer *Analyzer) collectWritten(name string, node *shimast.Node, argume
 	case name == proxyClass, name == revocableMethod:
 		analyzer.collectTraps(arguments)
 	case name == setPrototypeMethod:
-		analyzer.effects.members.add(superName, calledMember, unknownMember())
 	case name == fromEntriesMethod:
 		if analyzer.holdsCallable(node) {
 			member := unknownMember()
@@ -207,10 +279,12 @@ func (analyzer *Analyzer) collectNamedWrite(writer string, arguments []*shimast.
 	}
 
 	object := arguments[settings.FirstElement]
-	analyzer.rebasesByMember(object, name)
-
 	if writer == setMethod && len(arguments) > descriptorPosition+singleArgument {
 		object = arguments[descriptorPosition+singleArgument]
+	}
+
+	if writer == setMethod {
+		analyzer.rebasesByMember(object, name, arguments[descriptorPosition])
 	}
 
 	target := analyzer.writtenInto(object, name)
@@ -260,6 +334,10 @@ func (analyzer *Analyzer) isOwnPlace(object *shimast.Node) bool {
 // members of another one, so that a function written into a class or a literal
 // can stand in an object of the library.
 func (analyzer *Analyzer) collectMove(node *shimast.Node) {
+	if analyzer.writerOf(node) == assignMethod {
+		analyzer.effects.members.copies = append(analyzer.effects.members.copies, node)
+	}
+
 	analyzer.effects.members.moves = analyzer.effects.members.moves ||
 		(isCalledOnWriter(calleeOf(node)) || analyzer.standardWriter(node) != "") &&
 			analyzer.movesMembers(analyzer.writerOf(node), node.Arguments())
