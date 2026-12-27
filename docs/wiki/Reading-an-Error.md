@@ -562,7 +562,7 @@ Source: [the forms of a name](https://github.com/EggProject/easter-proven-ts/blo
 
 ### The reason is `the checks at run time read the built-in objects from globalThis, and the file gives this name another value`
 
-A module declares or imports something with the name `globalThis` outside of its functions. The checks the plugin writes into the module read `Array`, `Map` and the other built-in objects from `globalThis`, so this value would take their place. Give it another name, here `settings`:
+A module declares or imports something with the name `globalThis` outside of its functions and blocks. The checks the plugin writes into the module read `Array`, `Map` and the other built-in objects from `globalThis`, so this value would take their place. Give it another name, here `settings`:
 
 ```ts
 export const settings = { currency: "EUR" };

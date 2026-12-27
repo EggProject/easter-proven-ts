@@ -3,6 +3,7 @@ package analyze
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -1099,8 +1100,12 @@ func (analyzer *Analyzer) memberShape(member *shimast.Node, name string) (*shape
 	case shimast.KindPropertySignature, shimast.KindPropertyDeclaration:
 		return analyzer.propertyShape(member, name), true
 	case shimast.KindGetAccessor:
-		// A getter of a class has its own check where it returns.
-		return analyzer.accessorShape(member, name), !isClassLike(member.Parent)
+		if isClassLike(member.Parent) {
+			// A getter of a class has its own check where it returns.
+			return nil, false
+		}
+
+		return analyzer.accessorShape(member, name), true
 	case shimast.KindMethodSignature, shimast.KindMethodDeclaration:
 		return analyzer.methodShape(member, name), true
 	default:
@@ -1134,20 +1139,65 @@ func (analyzer *Analyzer) methodShape(signature *shimast.Node, name string) *sha
 // accessorShape is the shape of a property that is declared with get. When its
 // set takes another type than the get gives, no shape is that of the property.
 func (analyzer *Analyzer) accessorShape(getter *shimast.Node, name string) *shape {
-	given := analyzer.shapeOf(getter.Type())
+	given := getter.Type()
+	taken := setterAnnotation(getter, name)
 
-	if slices.ContainsFunc(getter.Parent.Members(), func(member *shimast.Node) bool {
-		setterName, _ := fieldName(member)
+	switch {
+	case given == nil && taken == nil:
+		return unresolvedShape()
+	case given == nil:
+		// The get has the type of the set, as in the checker.
+		return analyzer.shapeOf(taken)
+	case taken == nil || isWrittenAlike(given, taken) ||
+		analyzer.identityOf(analyzer.shapeOf(given)) == analyzer.identityOf(analyzer.shapeOf(taken)):
+		return analyzer.shapeOf(given)
+	default:
+		return analyzer.notStructural(given)
+	}
+}
 
-		return member.Kind == shimast.KindSetAccessor && setterName == name &&
-			slices.ContainsFunc(member.Parameters(), func(parameter *shimast.Node) bool {
-				return analyzer.identityOf(analyzer.shapeOf(parameter.Type())) != analyzer.identityOf(given)
-			})
-	}) {
-		return analyzer.notStructural(getter.Type())
+// setterAnnotation is the type that the set beside a get takes, or nil.
+func setterAnnotation(getter *shimast.Node, name string) *shimast.Node {
+	for _, member := range getter.Parent.Members() {
+		if setterName, _ := fieldName(member); member.Kind == shimast.KindSetAccessor && setterName == name {
+			return writtenAnnotation(member)
+		}
 	}
 
-	return given
+	return nil
+}
+
+// isWrittenAlike reports whether two types of one declaration are written with
+// the same words. The names in them mean the same there, so the types are equal.
+func isWrittenAlike(first, second *shimast.Node) bool {
+	return first.Kind == second.Kind && slices.Equal(wordsOf(first), wordsOf(second))
+}
+
+// wordsOf are the texts of the parts of a type that have no parts themselves, and
+// what stands between them, without the white space there.
+func wordsOf(typeNode *shimast.Node) []string {
+	const separators = " \t\r\n;,"
+
+	var words []string
+
+	text := sourceFileOf(typeNode).Text()
+	position := skipTrivia(text, typeNode.Pos())
+	addBetween := func(end int) {
+		if between := strings.Trim(text[position:end], separators); between != "" {
+			words = append(words, between)
+		}
+	}
+
+	typeNode.ForEachChild(func(part *shimast.Node) bool {
+		addBetween(skipTrivia(text, part.Pos()))
+		words = append(words, wordsOf(part)...)
+		position = part.End()
+
+		return false
+	})
+	addBetween(typeNode.End())
+
+	return words
 }
 
 func isPrivate(member *shimast.Node) bool {

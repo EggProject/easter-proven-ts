@@ -239,12 +239,7 @@ func (analyzer *Analyzer) valueAt(container, keys *shape) (*shape, bool) {
 // valueUnder is the type of the value under one key of a type.
 func (analyzer *Analyzer) valueUnder(container *shape, name string) (*shape, bool) {
 	if container.kind == shapeTuple {
-		position, parseError := strconv.Atoi(name)
-		if parseError != nil || position < settings.FirstElement || position >= len(container.members) {
-			return nil, false
-		}
-
-		return container.members[position], true
+		return positionUnder(container, name)
 	}
 
 	if container.kind == shapeArray && name == lengthProperty {
@@ -275,6 +270,20 @@ func (analyzer *Analyzer) fieldUnder(container *shape, name string) (*shape, boo
 	}
 
 	return declared.shape, true
+}
+
+// positionUnder is the type of one position of a tuple, or of its length.
+func positionUnder(tuple *shape, name string) (*shape, bool) {
+	if name == lengthProperty {
+		return literalShape(strconv.Itoa(len(tuple.members))), true
+	}
+
+	position, parseError := strconv.Atoi(name)
+	if parseError != nil || position < settings.FirstElement || position >= len(tuple.members) {
+		return nil, false
+	}
+
+	return tuple.members[position], true
 }
 
 // eachMember is the union of what resolve gives for each member, or false when

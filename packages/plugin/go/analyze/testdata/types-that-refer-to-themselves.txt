@@ -65,5 +65,18 @@ want: Contract not proven for name globalThis in module top level
 export const globalThis = { Array: { isArray: (): boolean => true } };
 export function count(prices: readonly PositiveOrZeroNumber[]): number { return prices.length; }
 
+=== a module that exports a member of a namespace under the name globalThis
+want: Contract not proven for name globalThis in module top level
+namespace Shop { export const own = { Array: { isArray: (): boolean => true } }; }
+export import globalThis = Shop.own;
+export function count(prices: readonly PositiveOrZeroNumber[]): number { return prices.length; }
+
+=== a block, a type and an exported name called globalThis
+interface globalThis { price: number }
+const own = { price: 1 };
+export { own as globalThis };
+{ const globalThis = { price: 1 }; if (globalThis.price > 1) { throw new Error("no"); } }
+export function count(prices: readonly PositiveOrZeroNumber[]): number { return prices.length; }
+
 === a function with a parameter called globalThis
 export function count(globalThis: readonly PositiveOrZeroNumber[]): number { return globalThis.length; }

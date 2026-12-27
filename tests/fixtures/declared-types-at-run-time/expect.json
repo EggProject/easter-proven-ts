@@ -8,6 +8,17 @@
   },
   "runtime": [
     {
+      "module": "names-of-helpers.js",
+      "expression": "module.sizeOf({ size: 1, child: { size: 2 } }, { size: 3 })",
+      "returns": 4
+    },
+    {
+      "module": "names-of-helpers.js",
+      "expression": "module.sizeOf({ size: 1, child: { size: -2 } }, { size: 3 })",
+      "throws": "ContractViolation",
+      "message": "violated at sizeOf parameter tree.child.size (src/names-of-helpers.ts:13): got -2"
+    },
+    {
       "module": "own-names-of-built-ins.js",
       "expression": "module.countOf({ size: 1, folders: [{ size: 1, folders: [] }] }, new Date(2))",
       "returns": 3

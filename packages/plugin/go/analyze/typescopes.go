@@ -319,6 +319,8 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 			// What was resolved before all parameters are known is not kept.
 			scope.shapes = map[*shimast.Node]*shape{}
 			scope.parameters[symbol] = stands
+			// type Row<Item, Same = Item> leaves Same as open as Item.
+			analyzer.within(scope, func() { scope.open[symbol] = analyzer.isOpen(fallback) })
 		default:
 			scope.parameters[symbol] = analyzer.constraintShape(parameter)
 			scope.open[symbol] = true

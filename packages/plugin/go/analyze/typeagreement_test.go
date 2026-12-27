@@ -86,3 +86,17 @@ func TestPartsOfAParameter(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "parts-of-a-parameter.txt")
 }
+
+// TestCopiesMadeByASpread verifies that a write into a copy asks for the
+// condition of the field in what was copied, and for none that it does not have.
+func TestCopiesMadeByASpread(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "copies-made-by-a-spread.txt")
+}
+
+// TestTypesThatNameAnother verifies that typeof a field, and the default of a type
+// parameter, keep the condition and the doubt of the type that they name.
+func TestTypesThatNameAnother(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "types-that-name-another.txt")
+}

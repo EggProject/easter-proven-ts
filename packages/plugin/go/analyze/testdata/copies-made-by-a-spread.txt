@@ -1,0 +1,69 @@
+=== a write into a copy of a readonly field without a condition
+interface Goods { readonly count: PositiveOrZeroNumber }
+interface Loose { readonly count: number }
+export function right(item: Loose): number { const copy = { ...item }; copy.count = -5; return 1; }
+
+=== a write into a copy of a readonly field
+want: Contract violated: value assigned to copy.count in wrong
+interface Goods { readonly count: PositiveOrZeroNumber }
+interface Loose { readonly count: number }
+export function right(item: Goods): number { const copy = { ...item }; copy.count = 5; return 1; }
+export function wrong(item: Goods): number { const copy = { ...item }; copy.count = -5; return 1; }
+
+=== a write into what a rest takes
+interface Goods { readonly count: PositiveOrZeroNumber }
+interface Loose { readonly count: number }
+interface Named extends Loose { name: string }
+export function right(item: Named): number { const { name, ...rest } = item; rest.count = -5; return name.length; }
+
+=== a field that two spreads have
+interface Options { size?: number }
+const defaults = { size: 1, name: "a" };
+export function right(options: Options): number { const settings = { ...defaults, ...options }; settings.size = 5; return 1; }
+
+=== the last spread gives the field
+want: Contract violated: value assigned to copy.count in wrong
+interface Goods { readonly count: PositiveOrZeroNumber }
+interface Loose { readonly count: number }
+export function right(loose: Loose, item: Goods): number { const copy = { ...item, ...loose }; copy.count = -5; return 1; }
+export function wrong(loose: Loose, item: Goods): number { const copy = { ...loose, ...item }; copy.count = -5; return 1; }
+
+=== a copy that is made of itself
+want: Contract violated: value assigned to state.count in wrong
+interface Goods { readonly count: PositiveOrZeroNumber }
+interface Loose { readonly count: number }
+export function right(item: Goods): number { let state = { ...item }; state = { ...state, count: 2 }; state.count = 5; return 1; }
+export function wrong(item: Goods): number { let state = { ...item }; state = { ...state, count: 2 }; state.count = -5; return 1; }
+
+=== one of two copies
+want: Contract violated: value assigned to copy.count in wrong
+interface Goods { readonly count: PositiveOrZeroNumber }
+interface Loose { readonly count: number }
+export function right(item: Goods, other: Loose, first: boolean): number { const copy = first ? { ...item } : { ...other }; copy.count = 5; return 1; }
+export function wrong(item: Goods, other: Loose, first: boolean): number { const copy = first ? { ...item } : { ...other }; copy.count = -5; return 1; }
+
+=== a copy inside of a copy
+want: Contract violated: value assigned to copy.inner.count in wrong
+interface Goods { readonly count: PositiveOrZeroNumber }
+interface Loose { readonly count: number }
+interface Holder { readonly inner: Goods }
+export function right(item: Holder): number { const copy = { ...item, inner: { ...item.inner } }; copy.inner.count = 5; return 1; }
+export function wrong(item: Holder): number { const copy = { ...item, inner: { ...item.inner } }; copy.inner.count = -5; return 1; }
+
+=== a copy of a mapped type whose field is declared without the condition
+want: Contract violated: value assigned to copy.count in wrong
+interface Base { count: number }
+type Strict = { readonly [Key in keyof Base]: PositiveOrZeroNumber };
+export function wrong(item: Strict): number { const copy = { ...item }; copy.count = -5; return 1; }
+
+=== a copy that a variable gets another object in
+want: Contract violated: value assigned to copy.count in wrong
+interface Goods { readonly count: PositiveOrZeroNumber }
+interface Loose { readonly count: number }
+interface Changed { count: PositiveOrZeroNumber }
+export function wrong(strict: Changed, loose: Loose): void { let copy = { ...loose }; copy = strict; copy.count = -5; }
+
+=== a copy of a generic type
+want: Contract violated: value assigned to copy.inner.count in wrong
+interface Box<Type> { readonly inner: { count: Type } }
+export function wrong(item: Box<PositiveOrZeroNumber>): void { const copy = { ...item }; copy.inner.count = -5; }

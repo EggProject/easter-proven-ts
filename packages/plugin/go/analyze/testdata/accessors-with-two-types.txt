@@ -31,3 +31,24 @@ export function right(asks: Asks): void { asks.price = 1; }
 want: Contract violated: value assigned to asks.price in wrong
 class Asks { private held = 1; public get price(): number { return this.held; } public set price(next: PositiveOrZeroNumber) { this.held = next; } }
 export function wrong(asks: Asks): void { asks.price = -1; }
+
+=== a get without a type beside a set
+want: price needs an explicit return type annotation
+interface Priced { get price(); set price(value: PositiveOrZeroNumber) }
+export function run(item: Priced): number { return 1; }
+
+=== a get of a class without a type beside a set
+want: Priced.price needs an explicit return type annotation
+class Priced { private held = 1; public get price() { return this.held; } public set price(value: number) { this.held = value; } }
+export function run(item: Priced): number { return 1; }
+
+=== a get and a set with the same type without a name
+interface Holder { get box(): { price: PositiveOrZeroNumber }; set box(value: {
+  price: PositiveOrZeroNumber,
+}) }
+export function read(holder: Holder): PositiveOrZeroNumber { return holder.box.price; }
+
+=== a get and a set with two types without a name
+want: Contract not proven for parameter holder in read
+interface Holder { get box(): { price: PositiveOrZeroNumber }; set box(value: { price: number }) }
+export function read(holder: Holder): PositiveOrZeroNumber { return holder.box.price; }

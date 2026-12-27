@@ -32,6 +32,10 @@ func (analyzer *Analyzer) valueTypeShape(typeNode *shimast.Node) *shape {
 		return analyzer.thisShape(typeNode)
 	}
 
+	if field, found := analyzer.fieldOfValue(referencedName(typeNode)); found {
+		return field
+	}
+
 	// The value of this in a static member is the class or one that extends it.
 	symbol := resolveTypeSymbol(analyzer.checker, referencedName(typeNode))
 	if symbol == nil || isThisName(typeNode) || typeNode.TypeArguments() != nil ||
@@ -56,7 +60,7 @@ func (analyzer *Analyzer) valueTypeShape(typeNode *shimast.Node) *shape {
 // field: its written type, or the function it is made of.
 func (analyzer *Analyzer) variableTypeShape(typeNode, declaration *shimast.Node) *shape {
 	if declaration.Type() != nil {
-		return analyzer.shapeOf(declaration.Type())
+		return analyzer.declaredValueShape(declaration)
 	}
 
 	if initial := declaration.Initializer(); initial != nil && shimast.IsFunctionLike(initial) {
@@ -64,6 +68,67 @@ func (analyzer *Analyzer) variableTypeShape(typeNode, declaration *shimast.Node)
 	}
 
 	return analyzer.notStructural(typeNode)
+}
+
+// fieldOfValue resolves typeof box.value through the written type of box, which
+// says what the type parameters of Box stand for. It is not found when box has no
+// written type, or is no variable, and when the name has only one part.
+func (analyzer *Analyzer) fieldOfValue(name *shimast.Node) (*shape, bool) {
+	if name.Kind != shimast.KindQualifiedName {
+		return nil, false
+	}
+
+	if owner, found := analyzer.typeOfValue(name.AsQualifiedName().Left); found {
+		key := literalShape(javaScriptString(name.AsQualifiedName().Right.Text()))
+		if field, known := analyzer.valueAt(owner, key); known {
+			return field, true
+		}
+	}
+
+	if symbol := resolveTypeSymbol(analyzer.checker, name); symbol != nil && isMadeForType(symbol) {
+		// The declaration can be that of another type than the field has here.
+		return newShape(shapeUnsupported, nodeText(sourceFileOf(name), name)), true
+	}
+
+	return nil, false
+}
+
+// typeOfValue is the written type of the value that a name in typeof stands for.
+func (analyzer *Analyzer) typeOfValue(name *shimast.Node) (*shape, bool) {
+	if name.Kind == shimast.KindQualifiedName {
+		return analyzer.fieldOfValue(name)
+	}
+
+	symbol := resolveTypeSymbol(analyzer.checker, name)
+	if symbol == nil || len(symbol.Declarations()) != singleMember {
+		return nil, false
+	}
+
+	declaration := symbol.Declarations()[settings.FirstElement]
+	if declaration.Kind != shimast.KindVariableDeclaration && declaration.Kind != shimast.KindParameter ||
+		declaration.Type() == nil {
+		return nil, false
+	}
+
+	return analyzer.declaredValueShape(declaration), true
+}
+
+// declaredValueShape is the written type of a variable, a parameter or a field,
+// with the undefined that a question mark adds. A type parameter or this in the
+// type of a field depends on the object, which is not known here.
+func (analyzer *Analyzer) declaredValueShape(declaration *shimast.Node) *shape {
+	annotation := declaration.Type()
+
+	isField := declaration.Kind == shimast.KindPropertySignature || declaration.Kind == shimast.KindPropertyDeclaration
+	if isField && (analyzer.isOpen(annotation) || analyzer.thisIn(annotation) != nil) {
+		return newShape(shapeUnsupported, nodeText(sourceFileOf(annotation), annotation))
+	}
+
+	if declaration.QuestionToken() != nil {
+		return analyzer.unionOf([]*shape{analyzer.shapeOf(annotation), literalShape(undefinedText)})
+	}
+
+	return analyzer.shapeOf(annotation)
 }
 
 // signatureShape is the shape of a function with the declaration of what it

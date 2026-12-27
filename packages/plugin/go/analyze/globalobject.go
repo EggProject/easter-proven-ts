@@ -4,6 +4,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 const (
@@ -15,38 +16,48 @@ const (
 )
 
 // checkGlobalObject reports a CP200 for a file that gives the name globalThis
-// another value: the checks at run time would read the built-in objects from it.
+// another value: the checks at run time would read the built-in objects from it. A
+// name inside of a function or a block hides nothing from the checks, which stand
+// in the file itself.
 func (analyzer *Analyzer) checkGlobalObject(file *shimast.SourceFile) {
-	for _, name := range analyzer.identifiersOf(file)[globalObjectName] {
-		if name.Parent.Name() != name || !declaresVariable(name.Parent) ||
-			enclosingFunction(name.Parent.Parent) != nil {
-			continue
-		}
-
-		analyzer.reportUnproven(file, name, &diagnostic.UnprovenReport{
-			Location:   analyzer.location(file, name),
-			Function:   moduleTopLevel,
-			Obligation: "name " + globalObjectName,
-			Condition:  "the global object of JavaScript",
-			Hypotheses: nil,
-			Reason: "the checks at run time read the built-in objects from " + globalObjectName +
-				", and the file gives this name another value",
-			Candidate:  "",
-			Suggestion: "give it another name",
-		})
+	symbol := variableOfFile(file, globalObjectName)
+	if symbol == nil {
+		return
 	}
+
+	name := symbol.Declarations()[settings.FirstElement].Name()
+
+	analyzer.reportUnproven(file, name, &diagnostic.UnprovenReport{
+		Location:   analyzer.location(file, name),
+		Function:   moduleTopLevel,
+		Obligation: "name " + globalObjectName,
+		Condition:  "the global object of JavaScript",
+		Hypotheses: nil,
+		Reason: "the checks at run time read the built-in objects from " + globalObjectName +
+			", and the file gives this name another value",
+		Candidate:  "",
+		Suggestion: "give it another name",
+	})
 }
 
-// declaresVariable reports whether a declaration gives a name a value that code
-// can read under it, unlike a field or a type.
-func declaresVariable(declaration *shimast.Node) bool {
-	switch declaration.Kind {
-	case shimast.KindVariableDeclaration, shimast.KindBindingElement, shimast.KindFunctionDeclaration,
-		shimast.KindClassDeclaration, shimast.KindEnumDeclaration, shimast.KindModuleDeclaration,
-		shimast.KindImportSpecifier, shimast.KindImportClause, shimast.KindNamespaceImport,
-		shimast.KindImportEqualsDeclaration:
-		return true
-	default:
-		return false
+// variableOfFile is the value that a file declares or imports under a name for all
+// of its code, or nil.
+func variableOfFile(file *shimast.SourceFile, name string) *shimast.Symbol {
+	const values = shimast.SymbolFlagsValue | shimast.SymbolFlagsExportValue | shimast.SymbolFlagsAlias
+
+	if symbol := file.AsNode().Locals().Get(name); symbol != nil && symbol.Flags()&values != noFlags {
+		return symbol
 	}
+
+	if file.AsNode().Symbol() == nil {
+		return nil
+	}
+
+	// The compiler has export import name = ... only among the exports.
+	if exported := file.AsNode().Symbol().Exports().Get(name); exported != nil &&
+		exported.Declarations()[settings.FirstElement].Kind == shimast.KindImportEqualsDeclaration {
+		return exported
+	}
+
+	return nil
 }

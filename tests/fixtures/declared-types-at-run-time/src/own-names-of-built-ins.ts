@@ -14,3 +14,11 @@ export interface Folder {
 export function countOf(folder: Folder, changed: Date): number {
   return folder.folders.length + changed.getTime();
 }
+
+// The name in the block hides nothing from the checks.
+{
+  const globalThis = { currency: "EUR" };
+  if (globalThis.currency === "") {
+    throw new Error("no currency");
+  }
+}

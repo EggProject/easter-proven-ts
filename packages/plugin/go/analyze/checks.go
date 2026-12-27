@@ -81,6 +81,11 @@ func (edits *fileEdits) checkerName(current *shape) string {
 func (edits *fileEdits) uniqueName(base string, current *shape) string {
 	const firstNumber = 2
 
+	if strings.HasPrefix(base, partsPrefix) {
+		// _partsOfTree would be the second helper of a recursive type Tree.
+		base = sharedHelper + base
+	}
+
 	name := base
 	for number := firstNumber; ; number++ {
 		owner, taken := edits.helpers[name]

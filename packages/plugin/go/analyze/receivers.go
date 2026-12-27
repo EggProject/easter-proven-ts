@@ -40,7 +40,12 @@ func (prover *prover) typeOfField(
 		return declared
 	}
 
-	return prover.memberOf(prover.objectType(name.Parent.Expression()), text)
+	object := name.Parent.Expression()
+	if declared := prover.memberOf(prover.objectType(object), text); declared != nil || !isMappedField(name, symbol) {
+		return declared
+	}
+
+	return prover.spreadFieldType(object, text)
 }
 
 // typeUnderKey is the type of what is written under a key that is computed: that
@@ -181,8 +186,13 @@ func writtenAnnotation(declaration *shimast.Node) *shimast.Node {
 // type, such as a Record: the compiler makes a symbol for it that belongs to no
 // declaration. A field that several types of a union have is made the same way.
 func isMappedField(name *shimast.Node, symbol *shimast.Symbol) bool {
-	return isMemberAccess(name.Parent) && symbol.Flags()&shimast.SymbolFlagsTransient != noFlags &&
-		shimast.SymbolParentOf(symbol) == nil
+	return isMemberAccess(name.Parent) && isMadeForType(symbol)
+}
+
+// isMadeForType reports whether the compiler has made a symbol for a field that
+// belongs to no declaration.
+func isMadeForType(symbol *shimast.Symbol) bool {
+	return symbol.Flags()&shimast.SymbolFlagsTransient != noFlags && shimast.SymbolParentOf(symbol) == nil
 }
 
 // dependsOnObject reports whether the type of a member is known only from the

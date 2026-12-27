@@ -1089,6 +1089,14 @@
         "file": "src/weaker-name-of-a-shared-object.ts",
         "line": 37,
         "contains": ["Contract not proven for parameter items in underAKey"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/write-into-a-spread-copy.ts",
+        "line": 14,
+        "contains": [
+          "Contract violated: value assigned to copy.price in raiseWrong can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }
