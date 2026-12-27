@@ -48,6 +48,9 @@ type programFlow struct {
 	ending    map[string]endingFunction
 	bounds    map[*entity]*entity
 	callbacks map[*shimast.Node]*callbackRuns
+	// given follows where the values from outside come from. It is nil for the calls: they
+	// only ask whether a value comes from there.
+	given *givenValues
 	// waiting are the cells with watchers that do not know all entities.
 	waiting []*valueCell
 	calls   []*callFlow
@@ -110,6 +113,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		ending:      endingFunctions(),
 		bounds:      map[*entity]*entity{},
 		callbacks:   map[*shimast.Node]*callbackRuns{},
+		given:       nil,
 		ownLists:    false,
 		reloads:     false,
 		trees:       nil,

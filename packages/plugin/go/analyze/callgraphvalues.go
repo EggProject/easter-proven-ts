@@ -62,7 +62,9 @@ type entity struct {
 	settles *valueCell
 	// alone is the cell that holds only this entity, for every place that uses it.
 	alone *valueCell
-	kind  entityKind
+	// origin is the way on which code outside of the project gives the value, or nil.
+	origin *givenOrigin
+	kind   entityKind
 	// overrides says that its class extends a class of the library.
 	overrides bool
 	// bound says that it is a function after bind, whose first arguments are fixed.
@@ -101,8 +103,8 @@ func newCell() *valueCell {
 func newEntity(kind entityKind, node *shimast.Node) *entity {
 	return &entity{
 		node: node, members: map[string]*valueCell{}, every: newCell(), getters: newCell(), setters: newCell(),
-		parents: newCell(), copies: newCell(), declared: map[string]bool{}, settles: nil, alone: nil, kind: kind,
-		overrides: false, bound: false, mixed: false, named: false,
+		parents: newCell(), copies: newCell(), declared: map[string]bool{}, settles: nil, alone: nil, origin: nil,
+		kind: kind, overrides: false, bound: false, mixed: false, named: false,
 	}
 }
 
@@ -119,6 +121,10 @@ func (flow *programFlow) put(cell *valueCell, held *entity) {
 
 // each tells watch of every entity that the cell holds or will hold.
 func (flow *programFlow) each(cell *valueCell, watch func(held *entity)) {
+	if flow.given != nil && !flow.given.takesStep() {
+		return
+	}
+
 	cell.watchers = append(cell.watchers, &cellWatcher{watch: watch, told: settings.EmptyLength})
 	flow.queue(cell)
 }
@@ -144,7 +150,7 @@ func (flow *programFlow) move(from, into *valueCell) {
 
 // spread tells all watchers of all entities, until nothing is new.
 func (flow *programFlow) spread() {
-	for len(flow.waiting) > settings.EmptyLength {
+	for len(flow.waiting) > settings.EmptyLength && !flow.isLost() {
 		cell := flow.waiting[settings.FirstElement]
 		flow.waiting = flow.waiting[singleMember:]
 		cell.queued = false
@@ -177,6 +183,7 @@ func (flow *programFlow) member(owner *entity, name string) *valueCell {
 		flow.move(cell, owner.setters)
 	default:
 		flow.move(cell, owner.every)
+		flow.noteWritten(owner, name, cell)
 	}
 
 	return cell

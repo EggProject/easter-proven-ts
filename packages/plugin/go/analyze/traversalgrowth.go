@@ -373,7 +373,24 @@ func (analyzer *Analyzer) runsUnseenCode(node *shimast.Node) bool {
 func (analyzer *Analyzer) runsOwnIterator(node *shimast.Node) bool {
 	return analyzer.runsIterator(node) &&
 		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(iteratedPart(node))) == noCollection &&
-		analyzer.calledGenerator(skipOuter(iteratedPart(node))) == nil
+		analyzer.calledGenerator(skipOuter(iteratedPart(node))) == nil &&
+		!analyzer.givesListIterator(iteratedPart(node))
+}
+
+// givesListIterator reports whether an expression such as row.entries() gives the
+// iterator of the library over an array, a Set or a Map: its steps run no code of the
+// project.
+func (analyzer *Analyzer) givesListIterator(expression *shimast.Node) bool {
+	viewed, isView := analyzer.viewOf(expression)
+
+	return isView && analyzer.stepsPlainly(viewed)
+}
+
+// stepsPlainly reports whether an expression is an array, a Set or a Map with the
+// operations of the library.
+func (analyzer *Analyzer) stepsPlainly(expression *shimast.Node) bool {
+	return analyzer.collectionOf(analyzer.presentType(expression)) != noCollection &&
+		analyzer.replacedOperationOf(expression) == ""
 }
 
 // inNew searches the code that a new runs.
@@ -392,7 +409,7 @@ func (growth *growthSearch) inLiteral(literal *shimast.Node) {
 		if name.symbol == nil {
 			growth.inUnknown(literal)
 		} else {
-			growth.inAccessors(literal, growth.analyzer.accessorsNamed(name.symbol.Name(), readAccess))
+			growth.inAccessors(literal, growth.analyzer.accessorsNamed(name.symbol.Name(), readAccess, nil))
 		}
 	}
 }
@@ -411,7 +428,7 @@ func (growth *growthSearch) inMember(access *shimast.Node) {
 	case analyzer.isPrimitive(access.Expression()) ||
 		analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(access.Expression())):
 	default:
-		accessors := analyzer.accessorsNamed(access.Name().Text(), accessOf(access))
+		accessors := analyzer.accessorsNamed(access.Name().Text(), accessOf(access), access.Expression())
 		if analyzer.callsGlobalObject(access) {
 			accessors = slices.DeleteFunc(accessors, func(code *shimast.Node) bool {
 				return code.Kind == shimast.KindDecorator
@@ -573,23 +590,31 @@ func (growth *growthSearch) addsKey(code, key *shimast.Node) {
 
 // inWrite judges a write to a field of an object that no literal of the function
 // makes. inMember searches the setters of the program. What a field of the platform or
-// of a package does when it is written is not known, and neither is it for a name that
-// is calculated. The setter of an object of another program, which can add an element
-// too, is stopped by the check of guardGrowth.
+// of a package does when it is written is not known, and neither is it for a calculated
+// name of an object that can be one of these. The setter of an object of another
+// program, which can add an element too, is stopped by the check of guardGrowth.
 func (growth *growthSearch) inWrite(target *shimast.Node) {
 	root := growth.rootBehind(target.Expression())
 	if root.symbol != nil && root.origin == newOrigin && !root.isPath {
 		return
 	}
 
-	if target.Kind == shimast.KindPropertyAccessExpression {
-		symbol := growth.analyzer.checker.GetSymbolAtLocation(target.Name())
-		if symbol != nil && !isDeclaredOutside(symbol) {
-			return
-		}
+	if !growth.analyzer.writesOwnMember(target) {
+		growth.inUnknown(target)
+	}
+}
+
+// writesOwnMember reports whether a write changes a member that a declaration of the
+// project describes, or a calculated member of an object that is none of the platform and
+// of no package: inMembers has searched the setters of the program for it.
+func (analyzer *Analyzer) writesOwnMember(target *shimast.Node) bool {
+	if target.Kind == shimast.KindElementAccessExpression {
+		return analyzer.namesOwnObjects(target.Expression())
 	}
 
-	growth.inUnknown(target)
+	symbol := analyzer.checker.GetSymbolAtLocation(target.Name())
+
+	return symbol != nil && !isDeclaredOutside(symbol)
 }
 
 func (growth *growthSearch) adds(code *shimast.Node) {
@@ -661,7 +686,7 @@ func (growth *growthSearch) inFunction(call, function *shimast.Node) {
 // gives back or waits for, before the code behind the call runs.
 func (growth *growthSearch) inSettled(call *shimast.Node) {
 	for _, name := range settledMembers() {
-		growth.inAccessors(call, growth.analyzer.accessorsNamed(name, readAccess))
+		growth.inAccessors(call, growth.analyzer.accessorsNamed(name, readAccess, nil))
 	}
 }
 
@@ -885,7 +910,8 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 		return false
 	}
 
-	return !growth.areApart(growth.rootBehind(expression), growth.root) && !growth.isMadeAfter(expression)
+	return !growth.areApart(growth.rootBehind(expression), growth.root) && !growth.isMadeAfter(expression) &&
+		analyzer.canMeet(expression, growth.held)
 }
 
 // isMadeAfter reports whether the function has got the value that is read from its

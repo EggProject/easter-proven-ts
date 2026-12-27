@@ -1,0 +1,630 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/a-calculated-name.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over page.items ?? [] in put.",
+          "page[name]?.push(entry) at src/a-calculated-name.ts:7 can add an element to page.items during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-calculated-write.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over page.items in walk.",
+          "page.names.push(entry) at src/a-calculated-write.ts:9 can add an element to page.items during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-field-of-a-function.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over list in put.",
+          "put.all.push(entry) at src/a-field-of-a-function.ts:4 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-field-of-a-function.ts",
+        "line": 11,
+        "contains": [
+          "list is used after it was moved into put.all at src/a-field-of-a-function.ts:10."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-function-defines-the-getter.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for Object.defineProperty(...) in mark.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-function-defines-the-getter.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "box.price at src/a-function-defines-the-getter.ts:12 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-generator-gets-the-list.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over list in keeper.",
+          "got.push(entry) at src/a-generator-gets-the-list.ts:6 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-generator-gives-the-list.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "same.push(entry) at src/a-generator-gives-the-list.ts:9 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-getter-gives-the-field.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over list in Store.addAll.",
+          "this.all.push(entry) at src/a-getter-gives-the-field.ts:9 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-getter-gives-the-field.ts",
+        "line": 15,
+        "contains": [
+          "store and store.list are passed to store.addAll together, and parameter this of store.addAll can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-joined-name-of-a-getter.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for Object.defineProperty(box, \"pri\" + \"ce\", { get: (): number => list.push(\"b\") }) in module top level.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-joined-name-of-a-getter.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "box.price at src/a-joined-name-of-a-getter.ts:8 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-long-way.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over page.a.b.c.d.e.items in walk.",
+          "page.a.b.c.d.e.names.push(entry) at src/a-long-way.ts:15 can add an element to page.a.b.c.d.e.items during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-map-gives-the-list.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "group.push(entry) at src/a-map-gives-the-list.ts:8 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-map-of-entries.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "groups.get(\"a\")?.push(entry) at src/a-map-of-entries.ts:6 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-pair-is-the-list.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over pairs in swap.",
+          "pair[pairs.length] at src/a-pair-is-the-list.ts:5 can add an element to pairs during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-pair-is-the-list.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for pairs.push(pairs) in run.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-pair-is-the-list.ts",
+        "line": 11,
+        "contains": [
+          "pairs is used after it was moved into parameter argument 1 of pairs.push at src/a-pair-is-the-list.ts:10, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-parameter-property.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over list in Store.addAll.",
+          "this.all.push(entry) at src/a-parameter-property.ts:6 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-parameter-property.ts",
+        "line": 12,
+        "contains": [
+          "list is used after it was moved into parameter all of Store at src/a-parameter-property.ts:12, which stores it at src/a-parameter-property.ts:3."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-pattern-takes-both.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over prices in copy.",
+          "names.push(price) at src/a-pattern-takes-both.ts:9 can add an element to prices during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-replaced-method.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over list in Store.addAll.",
+          "this.pick().push(entry) at src/a-replaced-method.ts:9 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-replaced-method.ts",
+        "line": 16,
+        "contains": [
+          "list is returned: list is captured from the function this function is written in, and this function can run more than once."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-replaced-method.ts",
+        "line": 17,
+        "contains": [
+          "list is used after it was captured by the function at src/a-replaced-method.ts:16, which can run after run returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-set-of-lists.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "one.push(entry) at src/a-set-of-lists.ts:7 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-tagged-template.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over first.items in put.",
+          "second.items.push(entry) at src/a-tagged-template.ts:8 can add an element to first.items during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-tagged-template.ts",
+        "line": 13,
+        "contains": [
+          "box and box are passed to put together, and parameter second of put can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-thrown-list.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "problem.list.push(entry) at src/a-thrown-list.ts:14 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-thrown-list.ts",
+        "line": 13,
+        "contains": [
+          "list is used after it was moved into parameter list of Held at src/a-thrown-list.ts:10, which stores it at src/a-thrown-list.ts:5."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-thrown-list.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for problem.list.push(entry) in run.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-weak-map.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "kept.get(key)?.push(entry) at src/a-weak-map.ts:8 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-write-behind-a-parameter.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over page.items in walk.",
+          "page.names.push(entry) at src/a-write-behind-a-parameter.ts:9 can add an element to page.items during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-answer-gets-the-list.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over walked in run.",
+          "take().list.push(value) at src/an-answer-gets-the-list.ts:8 can add an element to walked during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/an-answer-gets-the-list.ts",
+        "line": 7,
+        "contains": [
+          "walked is used after it was moved into take().list at src/an-answer-gets-the-list.ts:6."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-empty-list-of-two-types.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over box.pairs in run.",
+          "box.numbers.push(2) at src/an-empty-list-of-two-types.ts:9 can add an element to box.pairs during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-index-loop.ts",
+        "line": 6,
+        "contains": ["end of the for loop in add.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-iterator-by-hand.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "box.items.push(entry) at src/an-iterator-by-hand.ts:9 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/an-object-comes-back.ts",
+        "line": 7,
+        "contains": [
+          "holder cannot be moved into parameter held of give, which can store it, because its body is not visible: holder is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-object-comes-back.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over walked in run.",
+          "holder.list.push(value) at src/an-object-comes-back.ts:12 can add an element to walked during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/an-object-comes-back.ts",
+        "line": 11,
+        "contains": [
+          "walked is used after it was moved into take().list at src/an-object-comes-back.ts:10."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-hides-the-list.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over baskets in add.",
+          "basket.prices.push(1) at src/any-hides-the-list.ts:7 can add an element to baskets during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-hides-the-list.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for list.push({ prices: list }) in run.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/any-hides-the-list.ts",
+        "line": 13,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of list.push at src/any-hides-the-list.ts:12, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assign-adds-the-group.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over list in group.",
+          "(groups[entry.key] ??= []).push(entry) at src/assign-adds-the-group.ts:8 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/assign-adds-the-group.ts",
+        "line": 14,
+        "contains": [
+          "list is used after it was moved into groups at src/assign-adds-the-group.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/concat-gives-the-list.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "lists[0]?.push(entry) at src/concat-gives-the-list.ts:6 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/define-property-gives-the-list.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for Object.defineProperty(basket, \"prices\", { value: list }) in run.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/define-property-gives-the-list.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "basket.prices.push(entry) at src/define-property-gives-the-list.ts:10 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/entries-give-the-list.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "inner.push(entry) at src/entries-give-the-list.ts:6 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/find-gives-the-list.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "found?.push(entry) at src/find-gives-the-list.ts:7 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-gives-the-list.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over baskets in run.",
+          "lists[0]?.push(basket) at src/map-gives-the-list.ts:10 can add an element to baskets during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-values.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "group.push(entry) at src/object-values.ts:7 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/one-list-in-a-field.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over baskets in add.",
+          "basket.prices.push(basket) at src/one-list-in-a-field.ts:7 can add an element to baskets during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-runs-push.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for Reflect.apply(open.push, open, [list]) in run.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-runs-push.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "row.push(1) at src/reflect-runs-push.ts:7 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/reflect-runs-push.ts",
+        "line": 6,
+        "contains": [
+          "list is used after it was moved into parameter argument 3 of Reflect.apply at src/reflect-runs-push.ts:5, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/reflect-runs-push.ts",
+        "line": 7,
+        "contains": [
+          "row is used after it was moved into parameter argument 3 of Reflect.apply at src/reflect-runs-push.ts:5, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-parameter.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over first in put.",
+          "second.push(entry) at src/rest-parameter.ts:6 can add an element to first during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/rest-parameter.ts",
+        "line": 11,
+        "contains": [
+          "list and list are passed to put together, and parameter lists of put can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sort-gives-the-list.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "sorted.push(entry) at src/sort-gives-the-list.ts:6 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/splice-gives-the-list.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "taken[0]?.push(entry) at src/splice-gives-the-list.ts:7 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-group-is-the-list.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over list in group.",
+          "(groups[entry.key] ??= []).push(entry) at src/the-group-is-the-list.ts:8 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/the-group-is-the-list.ts",
+        "line": 14,
+        "contains": [
+          "list is used after it was moved into groups[\"a\"] at src/the-group-is-the-list.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-value-of-an-assignment.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over list in run.",
+          "second.items.push(entry) at src/the-value-of-an-assignment.ts:7 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-holds-the-list.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over list in put.",
+          "this.items.push(entry) at src/this-holds-the-list.ts:7 can add an element to list during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/two-objects-of-a-class.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over other.children in Node2.take.",
+          "this.children.push(child) at src/two-objects-of-a-class.ts:6 can add an element to other.children during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/two-objects-of-a-class.ts",
+        "line": 13,
+        "contains": [
+          "node and node are passed to node.take together, and parameter this of node.take can change them."
+        ]
+      }
+    ]
+  }
+}

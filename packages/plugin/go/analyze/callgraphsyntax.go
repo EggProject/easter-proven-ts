@@ -318,12 +318,15 @@ func (flow *programFlow) iterate(site *shimast.Node, value *valueCell) *valueCel
 func (flow *programFlow) elementsOf(held *entity, elements *valueCell) {
 	switch held.kind {
 	case outsideEntity, unknownEntity, packageEntity:
-		flow.put(elements, held)
+		flow.put(elements, flow.partOf(held, elementsName))
 	default:
+		if flow.given != nil {
+			flow.putKept(held, elementsName, elements)
+		}
 	}
 
-	flow.move(flow.member(held, elementsName), elements)
-	flow.move(flow.member(held, anyMember), elements)
+	flow.move(flow.readable(held, elementsName), elements)
+	flow.move(flow.readable(held, anyMember), elements)
 }
 
 // runIterator runs next and return of iterators, and adds the values that they
@@ -372,7 +375,7 @@ func (flow *programFlow) await(node *shimast.Node, into *valueCell) {
 // yield hands a value to the code that reads the generator, and gives what that
 // code passes to next.
 func (flow *programFlow) yield(node *shimast.Node, into *valueCell) {
-	flow.put(into, flow.outside)
+	flow.put(into, flow.givenAt(node))
 
 	function := nearestFunction(node)
 	if function == nil {
@@ -420,7 +423,7 @@ func (flow *programFlow) jsx(node *shimast.Node, into *valueCell) {
 	}
 
 	flow.each(flow.of(component), func(target *entity) {
-		flow.runHidden(node, target, newCell(), []*valueCell{flow.only(flow.outside)}, flow.ignored)
+		flow.runHidden(node, target, newCell(), []*valueCell{flow.only(flow.attributes())}, flow.ignored)
 	})
 }
 
@@ -593,11 +596,12 @@ func (flow *programFlow) function(node *shimast.Node) *functionCells {
 	}
 	flow.functions[node] = made
 	flow.move(made.yields, flow.member(made.iterator, elementsName))
-	flow.put(made.passed, flow.outside)
+	flow.put(made.passed, flow.givenAt(node))
 
 	for _, parameter := range node.Parameters() {
-		cell := flow.singleValue(flow.outside)
+		cell := flow.singleValue(flow.givenAt(parameter))
 		made.parameters = append(made.parameters, cell)
+		flow.put(made.passed, flow.givenAt(parameter))
 
 		value := newCell()
 		if parameter.AsParameterDeclaration().DotDotDotToken != nil {

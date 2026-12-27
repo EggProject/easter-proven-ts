@@ -127,6 +127,17 @@ const (
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8
+	// GivenStepLimit is how many members deep the search for two holders of one list
+	// tells the values apart that code outside of the program gives. Behind them every
+	// value can be each other one.
+	GivenStepLimit = 4
+	// GivenNameLimit is how many of these steps may take a member by its name and not an
+	// element of a list: each further one multiplies the values by the names of the program.
+	GivenNameLimit = 2
+	// GivenWorkLimit is how many inclusions between the values of a program this search
+	// follows before it tells no two values apart any more. A project of 243 files with loops
+	// needs 60 thousand.
+	GivenWorkLimit = 2_000_000
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.

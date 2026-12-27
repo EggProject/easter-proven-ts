@@ -395,7 +395,8 @@ func (analyzer *Analyzer) replacesNamed(target *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(index)
 
 	return (current == nil || current.Flags()&shimchecker.TypeFlagsNumberLike == noFlags) &&
-		analyzer.mayBeList(analyzer.checker.GetTypeAtLocation(target.Expression()))
+		analyzer.mayBeList(analyzer.checker.GetTypeAtLocation(target.Expression())) &&
+		!analyzer.takesOnlyData(target.Expression())
 }
 
 // isListOperation reports whether a name is one of an operation of a list that the

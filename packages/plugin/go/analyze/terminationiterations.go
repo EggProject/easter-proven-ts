@@ -102,10 +102,10 @@ func (found *growth) keepsList(list *shimast.Node) bool {
 
 	symbol := found.analyzer.variableOf(list)
 	if symbol == nil || outerAssertion(list) != nil {
-		return found.keepsUnnamed()
+		return found.keepsUnnamed() || found.enlargesOtherLists(list)
 	}
 
-	return found.keepsElements(symbol)
+	return found.keepsElements(symbol) || found.enlargesOtherLists(list)
 }
 
 // recordPatterns records the values that the patterns of a declaration read, as

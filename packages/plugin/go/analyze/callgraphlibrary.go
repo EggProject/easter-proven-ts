@@ -27,11 +27,16 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	}
 
 	name := libraryName(target.node)
+	if flow.parses(call, name) {
+		call.known = true
+
+		return
+	}
 
 	owner, _, _ := strings.Cut(name, memberSeparator)
 	if protocols()[owner] {
 		call.known = true
-		flow.put(call.result, flow.outside)
+		flow.put(call.result, flow.answerAt(call.site))
 
 		return
 	}
@@ -41,12 +46,21 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 		flow.mix(call)
 	}
 
+	if flow.runCollection(run) {
+		return
+	}
+
 	flow.makeResult(run)
 	flow.giveCallbacks(run)
 	flow.gatherValues(run)
+	flow.storeEntries(run)
 	flow.runGiven(run)
 	flow.runOwn(call, run.behaviour, run.contents)
 	flow.noteTrees(run)
+
+	if !run.isListed {
+		flow.writeAnywhere(call, run.contents)
+	}
 
 	if !givesPrimitive(target.node) {
 		flow.move(run.contents, call.result)
@@ -218,7 +232,11 @@ func givesPrimitive(declaration *shimast.Node) bool {
 // membersOf adds the members of an entity to a cell, also those that it has from
 // other entities.
 func (flow *programFlow) membersOf(held *entity, into *valueCell) {
-	flow.family(held, map[*entity]bool{}, func(owner *entity) { flow.move(owner.every, into) })
+	if flow.given != nil {
+		flow.move(flow.contentsOf(held), into)
+	} else {
+		flow.family(held, map[*entity]bool{}, func(owner *entity) { flow.move(owner.every, into) })
+	}
 }
 
 // family tells watch of an entity, and of every entity whose members it has too.
@@ -261,6 +279,10 @@ func (flow *programFlow) gatherArgument(
 	}
 
 	flow.each(call.receiver, func(held *entity) {
+		if !flow.keepsArguments(held) {
+			return
+		}
+
 		kept := flow.member(held, elementsName)
 		flow.move(argument, kept)
 		flow.each(argument, func(given *entity) { flow.membersOf(given, kept) })

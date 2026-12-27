@@ -86,6 +86,7 @@ func (flow *programFlow) callExpression(node *shimast.Node, into *valueCell) {
 		return
 	}
 
+	flow.writeUnnamed(call, callee)
 	flow.each(flow.of(callee), func(target *entity) { flow.enter(call, target) })
 	flow.declaredCallee(call)
 }
@@ -153,6 +154,7 @@ func (flow *programFlow) taggedTemplate(node *shimast.Node, into *valueCell) {
 
 	tag := skipOuter(tagged.Tag)
 	flow.receive(call, tag)
+	flow.writeUnnamed(call, tag)
 	flow.each(flow.of(tag), func(target *entity) { flow.enter(call, target) })
 	flow.declaredCallee(call)
 }
@@ -395,8 +397,9 @@ func (flow *programFlow) enterResolver(call *callFlow, target *entity) {
 func (flow *programFlow) enterOutside(call *callFlow, target *entity) {
 	call.outside = call.outside || target.kind == outsideEntity
 	call.unknown = call.unknown || target.kind == unknownEntity
-	flow.put(call.result, target)
 	flow.giveAway(call)
+	flow.writeUnknown(call, target)
+	flow.answer(call, target)
 }
 
 // enterPackage is a call of a function without a body in the project. Nothing
@@ -414,23 +417,24 @@ func (flow *programFlow) enterPackage(call *callFlow, target *entity) {
 		})
 	}
 
-	if !flow.graph.analyzer.isPrimitive(call.site) {
-		flow.put(call.result, target)
-	}
-
 	flow.giveAway(call)
+
+	if !flow.graph.analyzer.isPrimitive(call.site) {
+		flow.answer(call, target)
+	}
 }
 
 // giveAway runs every function of the project that a call gives to code that the
 // graph does not see, also inside of an object: that code can run it at once.
 func (flow *programFlow) giveAway(call *callFlow) {
-	for _, argument := range call.arguments {
+	for _, argument := range flow.handedOver(call) {
 		given, isNew := flow.result(call.site, argument, "given")
 		if !isNew {
 			continue
 		}
 
 		flow.move(argument, given)
+		flow.keep(given)
 		flow.each(given, func(held *entity) {
 			flow.membersOf(held, given)
 
@@ -439,7 +443,7 @@ func (flow *programFlow) giveAway(call *callFlow) {
 					call.site,
 					held,
 					flow.only(flow.outside),
-					[]*valueCell{flow.only(flow.outside)},
+					flow.giveBack(),
 					flow.ignored,
 				)
 			}
@@ -554,6 +558,11 @@ func (flow *programFlow) runHidden(
 ) {
 	call := flow.newCall(site, receivers, result)
 	call.arguments = arguments
+
+	if flow.runsLibrary(call, target) {
+		return
+	}
+
 	flow.enter(call, target)
 
 	if call.unknown || len(call.missing) > settings.EmptyLength {

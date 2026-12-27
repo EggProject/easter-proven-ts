@@ -61,25 +61,8 @@ type undecidedCall struct {
 
 // newCallGraph follows the values of all files of the project.
 func (analyzer *Analyzer) newCallGraph() *callGraph {
-	graph := &callGraph{
-		analyzer: analyzer, runs: map[*shimast.Node][]codeRun{}, known: map[codeRun]bool{},
-		parts: map[*shimast.Node]*recursivePart{}, inOrder: nil, undecided: nil,
-		files: map[*shimast.SourceFile]int{},
-	}
-
-	var files []*shimast.SourceFile
-
-	for _, file := range analyzer.program.SourceFiles() {
-		if analyzer.isProjectFile(file) && !file.IsDeclarationFile {
-			files = append(files, file)
-		}
-	}
-
-	// The compiler gives the files in the order of the imports, which says nothing about
-	// the program: no message may depend on it.
-	slices.SortFunc(files, func(left, right *shimast.SourceFile) int {
-		return cmp.Compare(left.FileName(), right.FileName())
-	})
+	graph := newEmptyGraph(analyzer)
+	files := analyzer.followedFiles()
 
 	for index, file := range files {
 		graph.files[file] = index
@@ -97,6 +80,15 @@ func (analyzer *Analyzer) newCallGraph() *callGraph {
 	graph.findParts()
 
 	return graph
+}
+
+// newEmptyGraph is a graph without any edge.
+func newEmptyGraph(analyzer *Analyzer) *callGraph {
+	return &callGraph{
+		analyzer: analyzer, runs: map[*shimast.Node][]codeRun{}, known: map[codeRun]bool{},
+		parts: map[*shimast.Node]*recursivePart{}, inOrder: nil, undecided: nil,
+		files: map[*shimast.SourceFile]int{},
+	}
 }
 
 // order compares two places of the source: by the path of the file, then by position.
