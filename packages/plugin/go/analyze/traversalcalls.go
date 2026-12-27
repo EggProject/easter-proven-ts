@@ -121,7 +121,7 @@ func (analyzer *Analyzer) declaredParameter(signature *shimchecker.Signature, po
 	}
 
 	parameters := slices.DeleteFunc(slices.Clone(signature.Declaration().Parameters()),
-		func(parameter *shimast.Node) bool { return parameter.Name().Text() == "this" })
+		func(parameter *shimast.Node) bool { return parameter.Name().Text() == thisKeyword })
 	if len(parameters) == settings.EmptyLength {
 		return nil
 	}
@@ -154,7 +154,7 @@ func (analyzer *Analyzer) isWalked(declared *shimchecker.Type) bool {
 		return false
 	default:
 		return analyzer.hasIterator(declared) ||
-			slices.ContainsFunc([]string{lengthProperty, keysMethod, nextMember}, func(name string) bool {
+			slices.ContainsFunc([]string{lengthProperty, keysMethod, nextName}, func(name string) bool {
 				return analyzer.checker.GetPropertyOfType(declared, name) != nil
 			})
 	}
@@ -168,9 +168,9 @@ func setComparisons() []string {
 		intersectionMethod,
 		differenceMethod,
 		symmetricDifferenceMethod,
-		"isSubsetOf",
-		"isSupersetOf",
-		"isDisjointFrom",
+		isSubsetOfMethod,
+		isSupersetOfMethod,
+		isDisjointFromMethod,
 	}
 }
 

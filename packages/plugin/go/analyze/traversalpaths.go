@@ -238,7 +238,7 @@ func (search *pathSearch) inLabeled(statement *shimast.Node) exits {
 func jumpExits(statement *shimast.Node) exits {
 	found := newExits()
 
-	target := jumpTarget(statement)
+	target := jumpedStatement(statement)
 	if statement.Kind == shimast.KindBreakStatement {
 		found.breaks[target] = true
 	} else {
@@ -248,9 +248,9 @@ func jumpExits(statement *shimast.Node) exits {
 	return found
 }
 
-// jumpTarget is the statement that a break leaves or the loop that a continue
+// jumpedStatement is the statement that a break leaves or the loop that a continue
 // repeats.
-func jumpTarget(jump *shimast.Node) *shimast.Node {
+func jumpedStatement(jump *shimast.Node) *shimast.Node {
 	isBreak := jump.Kind == shimast.KindBreakStatement
 
 	if label := jump.Label(); label != nil {
@@ -266,7 +266,7 @@ func jumpTarget(jump *shimast.Node) *shimast.Node {
 	return nil
 }
 
-// labelTarget is jumpTarget for a jump that names a label.
+// labelTarget is jumpedStatement for a jump that names a label.
 func labelTarget(jump *shimast.Node, label string) *shimast.Node {
 	labeled := jump.Parent
 	for labeled != nil && (labeled.Kind != shimast.KindLabeledStatement || labeled.Label().Text() != label) {
@@ -287,16 +287,6 @@ func unlabeled(statement *shimast.Node) *shimast.Node {
 	}
 
 	return statement
-}
-
-func isLoop(node *shimast.Node) bool {
-	switch node.Kind {
-	case shimast.KindForStatement, shimast.KindWhileStatement, shimast.KindDoStatement,
-		shimast.KindForOfStatement, shimast.KindForInStatement:
-		return true
-	default:
-		return false
-	}
 }
 
 // loopParts are the parts of a loop: the code that runs once before it, the

@@ -40,7 +40,7 @@ const (
 	listForm
 	setForm
 	mapForm
-	functionForm
+	callableForm
 	generatorForm
 	// viewForm is an iterator over an array, a Set or a Map.
 	viewForm
@@ -128,7 +128,7 @@ func listValue(elements []executedValue) executedValue {
 }
 
 func functionValue(function *shimast.Node, scope *executionScope) executedValue {
-	object := newObject(functionForm)
+	object := newObject(callableForm)
 	object.function, object.scope = function, scope
 
 	return valueOfObject(object)
@@ -146,7 +146,7 @@ func (current *executedValue) is(kind executedForm) bool {
 	return current.kind == objectKind && current.object.kind == kind
 }
 
-func (current *executedValue) isFunction() bool { return current.is(functionForm) }
+func (current *executedValue) isFunction() bool { return current.is(callableForm) }
 
 // isFlat reports whether a value holds no other object than functions, so that
 // nothing can change it behind another name.

@@ -63,12 +63,6 @@ type growth struct {
 	foreign bool
 }
 
-// The methods of a list that take an element away.
-const (
-	popMethod   = "pop"
-	shiftMethod = "shift"
-)
-
 // growthIn searches the code of a loop.
 func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 	if known, found := analyzer.growths[loop]; found {
@@ -207,7 +201,7 @@ func (found *growth) enters(function *shimast.Node) bool {
 
 // runs reports whether a node stands in code outside of the loop that runs with it.
 func (found *growth) runs(node *shimast.Node) bool {
-	return found.isSearched(functionAround(node)) || found.isInInitializer(node)
+	return found.isSearched(outerFunction(node)) || found.isInInitializer(node)
 }
 
 func (found *growth) isInInitializer(node *shimast.Node) bool {
@@ -283,7 +277,7 @@ func (found *growth) runsUnseenCode(node *shimast.Node) bool {
 // and not in the loop or the function around it: then the rounds go on without it. What
 // the function waits for has to be a value of a known type of the project or a Promise.
 func (found *growth) waitsLater(wait *shimast.Node) bool {
-	function := functionAround(wait)
+	function := outerFunction(wait)
 
 	return found.isSearched(function) && !isInside(found.loop, function) &&
 		!isInside(function, found.loop) && found.analyzer.isKnownValue(wait.Expression())
@@ -388,7 +382,7 @@ func (analyzer *Analyzer) makesPlainObject(node *shimast.Node) bool {
 	return constructor.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(constructor) &&
 		slices.Contains([]string{
 			arrayTypeName,
-			"Date",
+			dateObject,
 			errorTypeName,
 			mapTypeName,
 			rangeErrorTypeName,
@@ -587,7 +581,7 @@ func (found *growth) enlarge(list *shimast.Node) {
 			!found.analyzer.runsWith(skipOuter(list), symbol.ValueDeclaration())
 	} else if field := found.analyzer.ownListField(list); field != nil {
 		found.fields[field] = true
-	} else if function := functionAround(list); function != nil && found.analyzer.isMadeIn(list, function) {
+	} else if function := outerFunction(list); function != nil && found.analyzer.isMadeIn(list, function) {
 		found.unnamed = append(found.unnamed, list)
 	} else {
 		found.unknown = true
@@ -843,7 +837,7 @@ func (analyzer *Analyzer) isKeyedCollection(expression *shimast.Node) bool {
 	symbol := current.Symbol()
 
 	return slices.Contains(
-		[]string{setTypeName, mapTypeName, readonlySetTypeName, readonlyMapTypeName, "WeakSet", weakMapTypeName},
+		[]string{setTypeName, mapTypeName, readonlySetTypeName, readonlyMapTypeName, weakSetTypeName, weakMapTypeName},
 		symbol.Name(),
 	) &&
 		!slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
@@ -866,7 +860,7 @@ func (analyzer *Analyzer) isPlainFunctionOf(object, call *shimast.Node) bool {
 	switch object.Text() {
 	case mathObject, numberObject, dateObject, stringObject, jsonObject, bigIntObject, "console":
 		return analyzer.arePrimitive(call.Arguments())
-	case "Object":
+	case objectTypeName:
 		return slices.Contains([]string{keysMethod, "freeze", "isFrozen", "is", "hasOwn"}, name)
 	case arrayTypeName:
 		return name == "isArray" || name == "of" || name == fromMethod &&
@@ -1110,7 +1104,7 @@ func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess)
 // gives members code whose names stand nowhere.
 func definesEveryMember(name *shimast.Node) bool {
 	return slices.Contains([]string{
-		"Proxy", "defineProperty", "defineProperties", "__defineGetter__", "__defineSetter__",
+		"Proxy", definePropertyMethod, definePropertiesMethod, "__defineGetter__", "__defineSetter__",
 	}, name.Text()) || name.Text() == "create" && definesMembers(name)
 }
 
@@ -1232,7 +1226,7 @@ func (found *growth) isAssigned(symbol *shimast.Symbol) bool {
 		}
 
 		return isInside(use, found.loop) || found.runs(use) ||
-			(found.unknown || found.foreign) && functionAround(use) != functionAround(found.loop)
+			(found.unknown || found.foreign) && outerFunction(use) != outerFunction(found.loop)
 	})
 }
 
@@ -1267,7 +1261,7 @@ func (found *growth) keepsUnnamed() bool {
 // enlargesOnlyOthers reports whether every list that the loop enlarges is another
 // one than that of a variable: it was made by the declaration of its own variable,
 // behind the list of a parameter or beside another new list, every call in the program
-// shows that another parameter holds it, or only a hidden field of this does. Code can
+// shows that another parameter or a constant of a module holds it, or only a hidden field of this does. Code can
 // reach a field that is only private in TypeScript, so then every call has to show where
 // the list of the parameter comes from. A call of another program can give one list
 // twice, which the check of checksLimit stops.
@@ -1295,7 +1289,7 @@ func (found *growth) enlargesOnlyOthers(symbol *shimast.Symbol) bool {
 // variable.
 func (found *growth) isInNoField(symbol *shimast.Symbol) bool {
 	for field := range found.fields {
-		if !found.analyzer.isNewValue(symbol) && !found.analyzer.isHiddenMember(field.ValueDeclaration()) &&
+		if !found.analyzer.holdsNewValue(symbol) && !found.analyzer.isHiddenMember(field.ValueDeclaration()) &&
 			!found.analyzer.getsOwnLists(symbol) {
 			return false
 		}
@@ -1311,7 +1305,7 @@ func (found *growth) holdsAnother(enlarged, read *shimast.Symbol) bool {
 		return true
 	}
 
-	areNew := found.analyzer.isNewValue(read) && found.analyzer.isNewValue(enlarged)
+	areNew := found.analyzer.holdsNewValue(read) && found.analyzer.holdsNewValue(enlarged)
 	if found.captured[enlarged] && !areNew {
 		return false
 	}

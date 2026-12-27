@@ -15,33 +15,15 @@
     },
     {
       "module": "destructuring-default-call.js",
-      "expression": "module.offered({})",
-      "throws": "ContractViolation",
-      "message": "violated at need parameter price (src/destructuring-default-call.ts:6): got -1"
-    },
-    {
-      "module": "destructuring-default-call.js",
-      "expression": "module.keyed()",
-      "throws": "ContractViolation",
-      "message": "violated at need parameter price (src/destructuring-default-call.ts:6): got -1"
-    },
-    {
-      "module": "destructuring-default-call.js",
       "expression": "module.derived()",
       "throws": "ContractViolation",
-      "message": "violated at baseOf parameter price (src/destructuring-default-call.ts:18): got -1"
-    },
-    {
-      "module": "destructuring-default-call.js",
-      "expression": "module.deleted({})",
-      "throws": "ContractViolation",
-      "message": "violated at need parameter price (src/destructuring-default-call.ts:6): got -1"
+      "message": "violated at baseOf parameter price (src/destructuring-default-call.ts:6): got -1"
     },
     {
       "module": "destructuring-default-call.js",
       "expression": "module.offeredToCallback([undefined])",
       "throws": "ContractViolation",
-      "message": "violated at need parameter price (src/destructuring-default-call.ts:6): got -1"
+      "message": "violated at need parameter price (src/destructuring-default-call.ts:3): got -1"
     },
     {
       "module": "reflect-apply-argument.js",
@@ -83,12 +65,6 @@
       "expression": "module.indexed([1])",
       "throws": "ContractViolation",
       "message": "parameter sum (src/array-reduce-start.ts:20): got -1"
-    },
-    {
-      "module": "split-group-returned.js",
-      "expression": "module.price(\"x,b,c\")",
-      "throws": "ContractViolation",
-      "message": "violated at cut return value[1] (src/split-group-returned.ts:4): got undefined"
     }
   ]
 }

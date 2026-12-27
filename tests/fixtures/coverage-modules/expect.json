@@ -3,10 +3,16 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP100",
-        "file": "src/ambient-namespace.ts",
-        "line": 10,
-        "contains": ["Contract violated: return value of priceWrong"]
+        "code": "CP200",
+        "file": "src/ambient-module.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of read"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ambient-module.ts",
+        "line": 5,
+        "contains": ["End not proven for lowest() in read."]
       },
       {
         "code": "CP200",
@@ -22,9 +28,27 @@
       },
       {
         "code": "CP100",
+        "file": "src/ambient-namespace.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of priceWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/directive-prologue.ts",
         "line": 11,
         "contains": ["Contract violated: return value of readWrong"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/dynamic-import.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/dynamic-import.ts",
+        "line": 11
       },
       {
         "code": "CP100",
@@ -51,12 +75,6 @@
         "contains": ["Contract violated: argument price of need in module top level"]
       },
       {
-        "code": "CP100",
-        "file": "src/namespace-blocks.ts",
-        "line": 17,
-        "contains": ["Contract violated: return value of readWrong"]
-      },
-      {
         "code": "CP200",
         "file": "src/exported-default-value.ts",
         "line": 7,
@@ -69,10 +87,43 @@
         "contains": ["Contract not proven for return value of readWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/exported-object.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for load(\"./exported-object\") in lower",
+          "no analysis of the package shows that load ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-object.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of priceWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-variable.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of read"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-augmentation.ts",
+        "line": 9,
+        "contains": ["End not proven for prices.firstPrice() in read."]
+      },
+      {
         "code": "CP100",
         "file": "src/import-equals.ts",
         "line": 8,
         "contains": ["Contract violated: return value of readWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/imported-constant.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of read"]
       },
       {
         "code": "CP100",
@@ -93,22 +144,28 @@
         "contains": ["Contract violated: argument price of need in module top level"]
       },
       {
+        "code": "CP200",
+        "file": "src/module-code-loop.ts",
+        "line": 8,
+        "contains": ["Contract not proven for value assigned to price in module top level"]
+      },
+      {
         "code": "CP100",
         "file": "src/module-exports.ts",
         "line": 14,
         "contains": ["Contract violated: return value of priceWrong"]
       },
       {
-        "code": "CP100",
-        "file": "src/module-imports.ts",
-        "line": 9,
-        "contains": ["Contract violated: return value of readWrong"]
-      },
-      {
         "code": "CP200",
         "file": "src/module-imports.ts",
         "line": 9,
         "contains": ["End not proven for prices.price() in readWrong."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-imports.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of readWrong"]
       },
       {
         "code": "CP100",
@@ -124,6 +181,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/namespace-blocks.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of readWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/namespace-merging.ts",
         "line": 15,
         "contains": ["Contract violated: return value of readWrong"]
@@ -133,54 +196,6 @@
         "file": "src/triple-slash-reference.ts",
         "line": 11,
         "contains": ["Contract violated: return value of readWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/ambient-module.ts",
-        "line": 5,
-        "contains": ["Contract not proven for return value of read"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/ambient-module.ts",
-        "line": 5,
-        "contains": ["End not proven for lowest() in read."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/exported-variable.ts",
-        "line": 8,
-        "contains": ["Contract not proven for return value of read"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/imported-constant.ts",
-        "line": 5,
-        "contains": ["Contract not proven for return value of read"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/module-code-loop.ts",
-        "line": 8,
-        "contains": ["Contract not proven for value assigned to price in module top level"]
-      },
-      {
-        "code": "CP201",
-        "severity": "warning",
-        "file": "src/dynamic-import.ts",
-        "line": 7
-      },
-      {
-        "code": "CP201",
-        "severity": "warning",
-        "file": "src/dynamic-import.ts",
-        "line": 11
-      },
-      {
-        "code": "CP200",
-        "file": "src/global-augmentation.ts",
-        "line": 9,
-        "contains": ["End not proven for prices.firstPrice() in read."]
       }
     ]
   }

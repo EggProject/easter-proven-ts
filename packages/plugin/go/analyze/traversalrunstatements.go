@@ -301,7 +301,7 @@ func (run *execution) executeLeaving(statement *shimast.Node) completion {
 }
 
 func executeJump(statement *shimast.Node) completion {
-	last := completion{target: jumpTarget(statement), value: undefinedValue(), kind: endsWithBreak}
+	last := completion{target: jumpedStatement(statement), value: undefinedValue(), kind: endsWithBreak}
 	if statement.Kind == shimast.KindContinueStatement {
 		last.kind = endsWithContinue
 	}

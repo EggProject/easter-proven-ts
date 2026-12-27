@@ -13,7 +13,7 @@ import (
 // the project. The emitted checks refuse another value where it comes in, so only
 // an assertion or any can hide an object behind such a type. What the project
 // itself made is never excluded.
-func (flow *valueFlow) isExcluded(expression *shimast.Node, held *entity) bool {
+func (flow *programFlow) isExcluded(expression *shimast.Node, held *entity) bool {
 	switch {
 	case held.kind == outsideEntity:
 		return flow.isPlain(flow.graph.analyzer.checker.GetTypeAtLocation(expression)) && flow.isChecked(expression)
@@ -26,7 +26,7 @@ func (flow *valueFlow) isExcluded(expression *shimast.Node, held *entity) bool {
 
 // isPlain reports whether no value of a type can be an object with a method of the
 // project. A list can, when a class of the project extends the list of the library.
-func (flow *valueFlow) isPlain(current *shimchecker.Type) bool {
+func (flow *programFlow) isPlain(current *shimchecker.Type) bool {
 	if current == nil || isPrimitiveType(current) {
 		return current != nil
 	}
@@ -45,7 +45,7 @@ func (flow *valueFlow) isPlain(current *shimchecker.Type) bool {
 // isChecked reports whether a value from outside has the declared type of an
 // expression: every way to it goes through a declaration with a type, and through
 // no assertion and no any.
-func (flow *valueFlow) isChecked(expression *shimast.Node) bool {
+func (flow *programFlow) isChecked(expression *shimast.Node) bool {
 	switch expression.Kind {
 	case shimast.KindParenthesizedExpression, shimast.KindNonNullExpression, shimast.KindSatisfiesExpression,
 		shimast.KindAwaitExpression:
@@ -72,14 +72,14 @@ func (flow *valueFlow) isChecked(expression *shimast.Node) bool {
 	}
 }
 
-func (flow *valueFlow) areChecked(expressions ...*shimast.Node) bool {
+func (flow *programFlow) areChecked(expressions ...*shimast.Node) bool {
 	return !slices.ContainsFunc(expressions, func(expression *shimast.Node) bool {
 		return !flow.isChecked(expression)
 	})
 }
 
 // isCheckedName reports whether every declaration of a name states what it holds.
-func (flow *valueFlow) isCheckedName(name *shimast.Node) bool {
+func (flow *programFlow) isCheckedName(name *shimast.Node) bool {
 	checker := flow.graph.analyzer.checker
 	symbol := checker.GetSymbolAtLocation(name)
 
@@ -91,7 +91,7 @@ func (flow *valueFlow) isCheckedName(name *shimast.Node) bool {
 
 // isTyped reports whether the checks see what a declaration gets: it states its
 // type, or it is a constant with a checked value.
-func (flow *valueFlow) isTyped(declaration *shimast.Node) bool {
+func (flow *programFlow) isTyped(declaration *shimast.Node) bool {
 	for declaration.Kind == shimast.KindBindingElement {
 		declaration = declaration.Parent.Parent
 	}
@@ -123,7 +123,7 @@ func (flow *valueFlow) isTyped(declaration *shimast.Node) bool {
 // givesChecked reports whether a call gives a checked value: a function of the
 // project checks what it returns, and a function of the library passes on what it
 // gets.
-func (flow *valueFlow) givesChecked(call *shimast.Node) bool {
+func (flow *programFlow) givesChecked(call *shimast.Node) bool {
 	signature := flow.graph.analyzer.checker.GetResolvedSignature(call)
 	if signature == nil || signature.Declaration() == nil {
 		return false

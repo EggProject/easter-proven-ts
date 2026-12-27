@@ -54,6 +54,7 @@ const TESTED_OUTSIDE = [
   "run-task",
   "runner",
   "surroundings",
+  "system-calls",
   "tasks",
   "trace",
   "workflows",

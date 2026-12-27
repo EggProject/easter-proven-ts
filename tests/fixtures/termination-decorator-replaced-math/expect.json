@@ -22,14 +22,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/a-parameter-with-the-type-of-math.ts",
-        "line": 25,
-        "contains": [
-          "all is used after it was captured by the function at src/a-parameter-with-the-type-of-math.ts:3, which can run after the module top level ends."
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/math-is-replaced-by-a-decorated-object.ts",
         "line": 15,
@@ -55,14 +47,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/math-is-replaced-by-a-decorated-object.ts",
-        "line": 26,
-        "contains": [
-          "all is used after it was captured by the function at src/math-is-replaced-by-a-decorated-object.ts:3, which can run after the module top level ends."
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/math-is-replaced-by-an-object-whose-decorated-accessor-is-called.ts",
         "line": 15,
@@ -85,14 +69,6 @@
           "End not proven for the for...of over from in read",
           "Math.random at src/math-is-replaced-by-an-object-whose-decorated-accessor-is-called.ts:21 can add an element to from during the traversal",
           "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/math-is-replaced-by-an-object-whose-decorated-accessor-is-called.ts",
-        "line": 26,
-        "contains": [
-          "all is used after it was captured by the function at src/math-is-replaced-by-an-object-whose-decorated-accessor-is-called.ts:3, which can run after the module top level ends."
         ]
       }
     ]

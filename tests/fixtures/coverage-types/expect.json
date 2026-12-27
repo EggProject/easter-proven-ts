@@ -3,178 +3,16 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP100",
-        "file": "src/angle-bracket-assertion.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value of assertedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/boolean-condition.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value of pricedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/boolean-literals.ts",
-        "line": 9,
-        "contains": ["Contract violated: return value of pricedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/call-signature.ts",
-        "line": 11,
-        "contains": ["Contract violated: return value of amountWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/const-assertion.ts",
-        "line": 10,
-        "contains": ["Contract violated: return value of firstTierWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/const-assertion.ts",
-        "line": 20,
-        "contains": ["Contract violated: return value of lowestRateWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/const-type-parameter.ts",
-        "line": 10,
-        "contains": ["Contract violated: return value of usedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/construct-signature.ts",
-        "line": 13,
-        "contains": ["Contract violated: argument price of constructor in madeWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/constructor-type.ts",
-        "line": 10,
-        "contains": ["Contract violated: argument price of constructor in madeWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/equality-narrowing.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value of sameWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/excess-property.ts",
-        "line": 12,
-        "contains": ["Contract violated: return value.price of itemWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/generic-array-type.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value[1] of pairWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/generic-function.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value of countedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/generic-readonly-array-type.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value[1] of pairWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/interface-extension.ts",
-        "line": 13,
-        "contains": ["Contract violated: return value.price of teaWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/interface-merging.ts",
-        "line": 13,
-        "contains": ["Contract violated: return value.fee of itemWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/interface-type.ts",
-        "line": 10,
-        "contains": ["Contract violated: return value of priceOfWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/method-signature.ts",
-        "line": 10,
-        "contains": ["Contract violated: return value of amountWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/non-null-assertion.ts",
-        "line": 8,
-        "contains": ["Contract violated: return value of firstWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/number-type.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value of limitedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/optional-property.ts",
-        "line": 10,
-        "contains": ["Contract violated: return value of discountOfWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/readonly-array-type.ts",
-        "line": 9,
-        "contains": ["Contract violated: return value of firstWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/recursive-type.ts",
-        "line": 11,
-        "contains": ["Contract violated: return value.children[0].price of treeWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/satisfies-operator.ts",
-        "line": 14,
-        "contains": ["Contract violated: return value.price of itemWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/suppressed-error.ts",
-        "line": 9,
-        "contains": ["Contract violated: return value of priceWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/type-alias.ts",
-        "line": 9,
-        "contains": ["Contract violated: return value of reducedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/type-assertion.ts",
-        "line": 8,
-        "contains": ["Contract violated: return value of assertedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/undefined-value.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value of knownWrong"]
-      },
-      {
         "code": "CP200",
         "file": "src/ambient-enum.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of price"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/angle-bracket-assertion.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of assertedWrong"]
       },
       {
         "code": "CP200",
@@ -195,6 +33,30 @@
         "contains": ["Contract not proven for return value of first"]
       },
       {
+        "code": "CP100",
+        "file": "src/asserted-key.ts",
+        "line": 8,
+        "contains": [
+          "Contract violated: value assigned to item[key] in assignedLater can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/asserted-key.ts",
+        "line": 13,
+        "contains": [
+          "Contract violated: value assigned to item[names.key] in readFromAField can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/asserted-key.ts",
+        "line": 18,
+        "contains": [
+          "Contract violated: value assigned to item[key] in readInALoop can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/awaited-type.ts",
         "line": 3,
@@ -213,10 +75,22 @@
         "contains": ["Contract not proven for return value of counted"]
       },
       {
+        "code": "CP100",
+        "file": "src/boolean-condition.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of pricedWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/boolean-literal-type.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of priced"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/boolean-literals.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of pricedWrong"]
       },
       {
         "code": "CP200",
@@ -231,10 +105,28 @@
         "contains": ["Contract not proven for parameter reader in amountWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/call-signature.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of amountWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/computed-enum.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of base"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/const-assertion.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of firstTierWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/const-assertion.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of lowestRateWrong"]
       },
       {
         "code": "CP200",
@@ -247,6 +139,12 @@
         "file": "src/const-type-parameter.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/const-type-parameter.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of usedWrong"]
       },
       {
         "code": "CP200",
@@ -273,6 +171,12 @@
         "contains": ["Contract not proven for return value of madeWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/construct-signature.ts",
+        "line": 13,
+        "contains": ["Contract violated: argument price of constructor in madeWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/constructor-type.ts",
         "line": 7,
@@ -285,10 +189,28 @@
         "contains": ["Contract not proven for return value of madeWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/constructor-type.ts",
+        "line": 10,
+        "contains": ["Contract violated: argument price of constructor in madeWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/declaration-merging-function.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of lowest"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/declared-type.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value.price of declaredWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/declared-type.ts",
+        "line": 12,
+        "contains": ["Contract violated: return value.children[0].price of treeWrong"]
       },
       {
         "code": "CP200",
@@ -315,6 +237,18 @@
         "contains": ["Contract not proven for return value of label"]
       },
       {
+        "code": "CP100",
+        "file": "src/equality-narrowing.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of sameWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/excess-property.ts",
+        "line": 12,
+        "contains": ["Contract violated: return value.price of itemWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/exclude-type.ts",
         "line": 3,
@@ -331,6 +265,22 @@
         "file": "src/exhaustiveness-check.ts",
         "line": 11,
         "contains": ["Contract not proven for return value of rate"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/extended-type-alias.ts",
+        "line": 19,
+        "contains": [
+          "Contract violated: return value.price of teaWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/extended-type-alias.ts",
+        "line": 23,
+        "contains": [
+          "Contract violated: value assigned to item.copy.price in copiedWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
       },
       {
         "code": "CP200",
@@ -355,6 +305,24 @@
         "file": "src/generic-argument-check.ts",
         "line": 10,
         "contains": ["Contract not proven for argument box of opened in boxed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generic-array-type.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value[1] of pairWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generic-function.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of countedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generic-readonly-array-type.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value[1] of pairWrong"]
       },
       {
         "code": "CP200",
@@ -399,6 +367,24 @@
         "contains": ["Contract not proven for return value of amountOf"]
       },
       {
+        "code": "CP100",
+        "file": "src/interface-extension.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value.price of teaWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/interface-merging.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value.fee of itemWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/interface-type.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of priceOfWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/intersection-type.ts",
         "line": 5,
@@ -441,6 +427,12 @@
         "contains": ["Contract not proven for return value of teaPriceWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/method-signature.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of amountWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/named-tuple-member.ts",
         "line": 4,
@@ -457,6 +449,12 @@
         "file": "src/no-infer-type.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of price"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/non-null-assertion.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value of firstWrong"]
       },
       {
         "code": "CP200",
@@ -495,6 +493,12 @@
         "contains": ["Contract not proven for return value of stepWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/number-type.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of limitedWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/numeric-enum.ts",
         "line": 9,
@@ -507,6 +511,12 @@
         "contains": ["Contract not proven for return value of offsetValueWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/optional-property.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of discountOfWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/optional-tuple-element.ts",
         "line": 3,
@@ -517,6 +527,12 @@
         "file": "src/optional-tuple-element.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of range"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-array-type.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of firstWrong"]
       },
       {
         "code": "CP200",
@@ -543,10 +559,34 @@
         "contains": ["Contract not proven for return value of teaPriceWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/recursive-type.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value.children[0].price of treeWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/satisfies-operator.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value.price of itemWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/string-literal-type.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of rateWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/suppressed-error.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of priceWrong"]
+      },
+      {
+        "code": "TS2322",
+        "file": "src/suppressed-type-error.ts",
+        "line": 7,
+        "contains": ["Type 'string' is not assignable to type 'number'"]
       },
       {
         "code": "CP200",
@@ -591,6 +631,30 @@
         "contains": ["Contract not proven for return value of knownWrong"]
       },
       {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to pair[0] in ofAParameter"],
+        "file": "src/tuple-element-write.ts",
+        "line": 4
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to box.pair[1] in ofAField"],
+        "file": "src/tuple-element-write.ts",
+        "line": 7
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to rows[0]![0] in ofAnElement"],
+        "file": "src/tuple-element-write.ts",
+        "line": 10
+      },
+      {
+        "code": "CP200",
+        "file": "src/tuple-length.ts",
+        "line": 9,
+        "contains": ["Contract not proven for number of elements of pair after pair.push in longer"]
+      },
+      {
         "code": "CP200",
         "file": "src/tuple.ts",
         "line": 4,
@@ -601,6 +665,18 @@
         "file": "src/tuple.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of lowWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-alias.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of reducedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-assertion.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value of assertedWrong"]
       },
       {
         "code": "CP200",
@@ -621,10 +697,28 @@
         "contains": ["Contract not proven for return value of guarded"]
       },
       {
+        "code": "CP100",
+        "file": "src/type-that-refers-to-itself.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value.price of leafWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-that-refers-to-itself.ts",
+        "line": 21,
+        "contains": ["Contract violated: value assigned to tree.child.price in changedWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/typeof-narrowing.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of amountOf"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/undefined-value.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of knownWrong"]
       },
       {
         "code": "CP200",
@@ -718,21 +812,29 @@
       },
       {
         "code": "CP100",
-        "file": "src/declared-type.ts",
-        "line": 8,
-        "contains": ["Contract violated: return value.price of declaredWrong"]
+        "file": "src/written-under-a-key.ts",
+        "line": 21,
+        "contains": ["Contract violated: value assigned to shop[\"tea\"].price in inherited"]
       },
       {
         "code": "CP100",
-        "file": "src/declared-type.ts",
-        "line": 12,
-        "contains": ["Contract violated: return value.children[0].price of treeWrong"]
+        "file": "src/written-under-a-key.ts",
+        "line": 27,
+        "contains": [
+          "Contract violated: value assigned to shelf[\"tea\"].price in inheritedFromRecord"
+        ]
       },
       {
-        "code": "TS2322",
-        "file": "src/suppressed-type-error.ts",
-        "line": 7,
-        "contains": ["Type 'string' is not assignable to type 'number'"]
+        "code": "CP100",
+        "file": "src/written-under-a-key.ts",
+        "line": 33,
+        "contains": ["Contract violated: value assigned to items[\"1\"].price in secondSignature"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/written-under-a-key.ts",
+        "line": 39,
+        "contains": ["Contract violated: value assigned to items.tea.price in afterADot"]
       }
     ]
   }

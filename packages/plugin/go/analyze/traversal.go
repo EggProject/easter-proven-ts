@@ -212,7 +212,7 @@ func (analyzer *Analyzer) reportRepetition(
 
 // enclosingName names the function around a node for a message.
 func enclosingName(node *shimast.Node) string {
-	if function := enclosingFunction(node); function != nil {
+	if function := outerFunction(node); function != nil {
 		return functionName(function)
 	}
 

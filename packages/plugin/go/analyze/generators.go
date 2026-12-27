@@ -171,7 +171,7 @@ func (analyzer *Analyzer) endOfLoop(loop *shimast.Node) string {
 // follows gives an element to the reader of the generator. Such a loop need not
 // end: each step of the generator does, and the reader has to stop.
 func (analyzer *Analyzer) yieldsInEveryRound(loop *shimast.Node) bool {
-	function := enclosingFunction(loop)
+	function := outerFunction(loop)
 
 	return function != nil && makesGenerator(function) && newPathSearch(analyzer.givesElement).everyRound(loop)
 }
@@ -187,7 +187,7 @@ func (analyzer *Analyzer) yieldsInEveryRound(loop *shimast.Node) bool {
 func (prover *prover) generatorLoopEnds(loop *shimast.Node) bool {
 	analyzer := prover.analyzer
 
-	function := enclosingFunction(loop)
+	function := outerFunction(loop)
 	if !isLoop(loop) || function == nil || !makesGenerator(function) {
 		return false
 	}
@@ -286,7 +286,7 @@ func (analyzer *Analyzer) mentionEnds(mention *shimast.Node, search *readerSearc
 // readerEnds reports whether the code that reads the generator of a call comes to
 // its end. A generator that reads it has readers of its own.
 func (analyzer *Analyzer) readerEnds(call *shimast.Node, search *readerSearch) bool {
-	around := enclosingFunction(call)
+	around := outerFunction(call)
 	if around != nil && makesGenerator(around) && !analyzer.everyReaderEnds(around, search) {
 		return false
 	}
@@ -407,7 +407,7 @@ func (analyzer *Analyzer) passesOn(run codeRun) bool {
 	passed := withOuter(run.site).Parent
 
 	return passed.Kind == shimast.KindYieldExpression && passed.AsYieldExpression().AsteriskToken != nil &&
-		enclosingFunction(passed) == run.from && isBehindElement(passed, run.from)
+		outerFunction(passed) == run.from && isBehindElement(passed, run.from)
 }
 
 // isBehindElement reports whether a generator has given an element whenever it

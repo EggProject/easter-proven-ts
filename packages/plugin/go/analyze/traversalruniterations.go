@@ -338,7 +338,7 @@ func (run *execution) eachStep(
 		iterator = made
 	}
 
-	next, found := iterator.object.fields[nextMember]
+	next, found := iterator.object.fields[nextName]
 	if !found {
 		return undecided()
 	}

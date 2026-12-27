@@ -239,7 +239,7 @@ func (analyzer *Analyzer) endlessStateAt(node *shimast.Node) string {
 
 // codeAround is the function around a node, or its module.
 func codeAround(node *shimast.Node) *shimast.Node {
-	if code := enclosingFunction(node); code != nil {
+	if code := outerFunction(node); code != nil {
 		return code
 	}
 
@@ -359,7 +359,7 @@ func (scope *executionScope) variable(symbol *shimast.Symbol) *executedVariable 
 // began with, in a function around it or in a module. Every other variable is
 // declared by the run itself, and before that JavaScript throws.
 func (run *execution) isOutside(declaration *shimast.Node) bool {
-	home := enclosingFunction(declaration)
+	home := outerFunction(declaration)
 
 	return !inside(declaration, run.started) && (home == nil || inside(run.started, home))
 }

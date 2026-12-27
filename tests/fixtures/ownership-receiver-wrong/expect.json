@@ -3,50 +3,35 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP404",
-        "file": "src/main.ts",
-        "line": 52,
-        "contains": ["Owned<Counter> is written outside the type annotation of a parameter"]
-      },
-      {
         "code": "CP403",
         "file": "src/main.ts",
-        "line": 13,
-        "contains": ["this is returned", "this is an implicit parameter without Owned"]
-      },
-      {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 18,
+        "line": 27,
         "contains": [
-          "this is stored in lastCounter, a variable declared outside this function",
-          "this is an implicit parameter without Owned"
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/main.ts",
-        "line": 24,
-        "contains": [
-          "this cannot be moved into the function at src/main.ts:23, which can run after Counter.later returns",
-          "this is an implicit parameter without Owned"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 35,
-        "contains": [
-          "this and this.names are passed to this.merge together",
-          "parameter this of this.merge can change them"
+          "this and this.names are passed to this.merge together, and parameter this of this.merge can change them"
         ]
       },
       {
         "code": "CP401",
         "file": "src/main.ts",
-        "line": 47,
+        "line": 41,
         "contains": [
-          "counter is used after it was moved into parameter this of counter.close at src/main.ts:46"
+          "counter is used after it was moved into parameter this of counter.remember at src/main.ts:40, which stores it at src/main.ts:11"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 48,
+        "contains": [
+          "counter is used after it was moved into parameter this of counter.later at src/main.ts:47, which stores it at src/main.ts:15"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 55,
+        "contains": [
+          "counter is used after it was moved into parameter this of counter.close at src/main.ts:54, which stores it at src/main.ts:32"
         ]
       }
     ]

@@ -21,14 +21,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/another-base-class-for-a-traversal.ts",
-        "line": 18,
-        "contains": [
-          "kept is used after it was captured by the function at src/another-base-class-for-a-traversal.ts:4, which can run after the module top level ends."
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/another-base-class-for-an-index.ts",
         "line": 14,
@@ -44,28 +36,12 @@
         "contains": ["end of the for loop in read.", "runForever of @easter-proven-ts/types"]
       },
       {
-        "code": "CP403",
-        "file": "src/another-base-class-for-an-index.ts",
-        "line": 22,
-        "contains": [
-          "kept is used after it was captured by the function at src/another-base-class-for-an-index.ts:4, which can run after the module top level ends."
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/another-base-class-through-a-field.ts",
         "line": 13,
         "contains": [
           "End not proven for the for...of over all in read",
           "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/another-base-class-through-a-field.ts",
-        "line": 18,
-        "contains": [
-          "kept is used after it was captured by the function at src/another-base-class-through-a-field.ts:4, which can run after the module top level ends."
         ]
       }
     ]

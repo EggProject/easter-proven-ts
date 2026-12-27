@@ -39,12 +39,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 17,
-        "contains": ["keep(item) is returned: item is a parameter without Owned"]
-      },
-      {
         "code": "CP200",
         "file": "src/main.ts",
         "line": 17,

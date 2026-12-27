@@ -38,9 +38,9 @@ func (analyzer *Analyzer) typeMayBeCallable(current *shimchecker.Type) bool {
 	}
 }
 
-// isNewValue reports whether a constant holds a list, a Set, a Map or an object
+// holdsNewValue reports whether a constant holds a list, a Set, a Map or an object
 // that its declaration makes.
-func (analyzer *Analyzer) isNewValue(symbol *shimast.Symbol) bool {
+func (analyzer *Analyzer) holdsNewValue(symbol *shimast.Symbol) bool {
 	declaration := symbol.ValueDeclaration()
 
 	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
@@ -113,13 +113,13 @@ func (analyzer *Analyzer) usesOf(symbol *shimast.Symbol) []*shimast.Node {
 
 	file := sourceFileOf(declaration)
 	if analyzer.uses[file] == nil {
-		analyzer.uses[file] = analyzer.collectUses(file)
+		analyzer.uses[file] = analyzer.collectNameUses(file)
 	}
 
 	return analyzer.uses[file][symbol]
 }
 
-func (analyzer *Analyzer) collectUses(file *shimast.SourceFile) map[*shimast.Symbol][]*shimast.Node {
+func (analyzer *Analyzer) collectNameUses(file *shimast.SourceFile) map[*shimast.Symbol][]*shimast.Node {
 	uses := map[*shimast.Symbol][]*shimast.Node{}
 
 	var visit func(node *shimast.Node) bool
@@ -157,7 +157,7 @@ func isNameOfDeclaration(identifier *shimast.Node) bool {
 func (analyzer *Analyzer) isOnlyHolder(symbol *shimast.Symbol, loop *shimast.Node) bool {
 	declaration := symbol.ValueDeclaration()
 
-	return analyzer.isNewValue(symbol) && !isExportedVariable(declaration) &&
+	return analyzer.holdsNewValue(symbol) && !isExportedVariable(declaration) &&
 		!slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
 			return !analyzer.keepsHolder(use, declaration) && !runsBehind(use, declaration, loop)
 		})
@@ -166,8 +166,8 @@ func (analyzer *Analyzer) isOnlyHolder(symbol *shimast.Symbol, loop *shimast.Nod
 // runsBehind reports whether a use of a variable runs only behind the last round
 // of a loop, for the value that its declaration made.
 func runsBehind(use, declaration, loop *shimast.Node) bool {
-	home := functionAround(declaration)
-	if functionAround(use) != home || functionAround(loop) != home {
+	home := outerFunction(declaration)
+	if outerFunction(use) != home || outerFunction(loop) != home {
 		return false
 	}
 
@@ -226,9 +226,9 @@ const elementAndIndex = 2
 // declares it does: it stands in this function, or in callbacks written in calls
 // of the methods of a list, which call them at once.
 func (analyzer *Analyzer) runsWith(use, declaration *shimast.Node) bool {
-	home := functionAround(declaration)
+	home := outerFunction(declaration)
 
-	for function := functionAround(use); function != home; function = functionAround(function) {
+	for function := outerFunction(use); function != home; function = outerFunction(function) {
 		if function == nil || !analyzer.runsAtOnce(function) {
 			return false
 		}
@@ -255,9 +255,9 @@ func (analyzer *Analyzer) runsAtOnce(function *shimast.Node) bool {
 		analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(callee.Expression()))
 }
 
-// functionAround is the function a node stands in, or nil for the code outside
+// outerFunction is the function a node stands in, or nil for the code outside
 // every function.
-func functionAround(node *shimast.Node) *shimast.Node {
+func outerFunction(node *shimast.Node) *shimast.Node {
 	for node = node.Parent; node != nil; node = node.Parent {
 		if shimast.IsFunctionLike(node) || node.Kind == shimast.KindClassStaticBlockDeclaration {
 			return node
@@ -272,7 +272,7 @@ func functionAround(node *shimast.Node) *shimast.Node {
 // the constant is declared in this code or in a function that the loop calls.
 func (found *growth) isOlderThan(parameter, constant *shimast.Symbol) bool {
 	declaration := parameter.ValueDeclaration()
-	if declaration == nil || declaration.Kind != shimast.KindParameter || !found.analyzer.isNewValue(constant) {
+	if declaration == nil || declaration.Kind != shimast.KindParameter || !found.analyzer.holdsNewValue(constant) {
 		return false
 	}
 
@@ -285,7 +285,7 @@ func (found *growth) isOlderThan(parameter, constant *shimast.Symbol) bool {
 		return true
 	}
 
-	called := functionAround(constant.ValueDeclaration())
+	called := outerFunction(constant.ValueDeclaration())
 
 	return called != nil && found.isSearched(called) && !isInside(function, called)
 }

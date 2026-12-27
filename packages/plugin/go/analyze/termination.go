@@ -140,7 +140,7 @@ func (prover *prover) unprovenEnd(current *loop, node *shimast.Node) loopEnd {
 // endsInGenerator reports whether a loop that belongs directly to a generator
 // function ends by the rules for generators.
 func (prover *prover) endsInGenerator(node *shimast.Node) bool {
-	function := functionAround(node)
+	function := outerFunction(node)
 
 	return function != nil && function.BodyData() != nil && function.BodyData().AsteriskToken != nil &&
 		prover.generatorLoopEnds(node)
@@ -239,10 +239,28 @@ func (prover *prover) reportEnd(node *shimast.Node, end loopEnd) {
 		Reason: end.reason, Values: end.values, Waits: end.waits, Hypotheses: slices.Clone(prover.hypothesisText),
 	}
 
+	ending := unprovenLoop{loop: node, code: diagnostic.Unproven, message: ""}
 	if end.endless {
-		analyzer.report(prover.file, node, diagnostic.Disproved, report.FormatEndless())
+		ending.code, ending.message = diagnostic.Disproved, report.FormatEndless()
 	} else {
-		analyzer.report(prover.file, node, diagnostic.Unproven, report.Format())
+		ending.message = report.Format()
+	}
+
+	prover.endings = append(prover.endings, ending)
+}
+
+// unprovenLoop is a loop whose end is not proven, with its message. It is reported when
+// the scope is done, because the run that found it can be dropped (runRepeated).
+type unprovenLoop struct {
+	loop    *shimast.Node
+	message string
+	code    diagnostic.Code
+}
+
+// reportEndings reports the loops whose end is not proven.
+func (prover *prover) reportEndings() {
+	for _, ending := range prover.endings {
+		prover.analyzer.report(prover.file, ending.loop, ending.code, ending.message)
 	}
 }
 
@@ -267,20 +285,31 @@ func (prover *prover) judgeApart(statement *shimast.Node) {
 	obligations, observe := len(prover.obligations), len(prover.observe)
 	text, loops := len(prover.hypothesisText), len(prover.loops)
 
+	ends := prover.roundEnds()
+
+	prover.runLoopStatement(statement)
+	prover.dropRoundEnds(ends)
+
+	prover.state, prover.path, prover.readByIndex = state, path, readByIndex
+	prover.obligations, prover.observe = prover.obligations[:obligations], prover.observe[:observe]
+	prover.hypothesisText, prover.loops = prover.hypothesisText[:text], prover.loops[:loops]
+}
+
+// roundEnds counts how often continue has ended each round that is being run.
+func (prover *prover) roundEnds() []int {
 	ends := make([]int, settings.EmptyLength, len(prover.rounds))
 	for _, round := range prover.rounds {
 		ends = append(ends, len(round.ends))
 	}
 
-	prover.runLoopStatement(statement)
+	return ends
+}
 
+// dropRoundEnds takes back what a run that does not count has added to the rounds.
+func (prover *prover) dropRoundEnds(ends []int) {
 	for index, round := range prover.rounds {
 		round.ends = round.ends[:ends[index]]
 	}
-
-	prover.state, prover.path, prover.readByIndex = state, path, readByIndex
-	prover.obligations, prover.observe = prover.obligations[:obligations], prover.observe[:observe]
-	prover.hypothesisText, prover.loops = prover.hypothesisText[:text], prover.loops[:loops]
 }
 
 // withoutJudging runs code whose loops judgeApart has judged.
@@ -348,45 +377,17 @@ func (prover *prover) havocFinally(jump, loop *shimast.Node) {
 	}
 }
 
-// finallyAfter is the finally block that runs after a block of a try statement,
-// or nil.
-func finallyAfter(node *shimast.Node) *shimast.Node {
-	if node.Parent == nil || node.Parent.Kind != shimast.KindTryStatement {
-		return nil
-	}
-
-	if block := node.Parent.AsTryStatement().FinallyBlock; block != node {
-		return block
-	}
-
-	return nil
-}
-
 // continuedLoop is the loop whose next round a continue starts, or nil.
 func continuedLoop(statement *shimast.Node) *shimast.Node {
 	label := statement.AsContinueStatement().Label
 
 	for node := statement.Parent; node != nil && !shimast.IsFunctionLike(node); node = node.Parent {
-		if _, isLoop := loopKinds()[node.Kind]; isLoop && (label == nil || hasLabel(node, label.Text())) {
+		if _, isLoop := loopKinds()[node.Kind]; isLoop && (label == nil || hasLabel(node, label)) {
 			return node
 		}
 	}
 
 	return nil
-}
-
-// hasLabel reports whether a label stands before a statement.
-func hasLabel(statement *shimast.Node, label string) bool {
-	parent := statement.Parent
-	for parent != nil && parent.Kind == shimast.KindLabeledStatement {
-		if parent.AsLabeledStatement().Label.Text() == label {
-			return true
-		}
-
-		parent = parent.Parent
-	}
-
-	return false
 }
 
 // executeLabeled runs a statement behind a label. A loop there is judged from the
@@ -435,7 +436,7 @@ func (prover *prover) skip(statements []*shimast.Node) {
 // judgeSkippedLoops reports every loop of the scope that the prover did not run,
 // so that no loop stays without an answer.
 func (prover *prover) judgeSkippedLoops() {
-	for _, code := range prover.scope {
+	for _, code := range prover.parts {
 		if code != nil && !shimast.IsFunctionLike(code) {
 			prover.eachLoop(code, prover.judgeSkippedLoop)
 		}

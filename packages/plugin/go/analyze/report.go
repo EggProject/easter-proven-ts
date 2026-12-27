@@ -11,6 +11,8 @@ import (
 
 // finish runs the solver on every obligation and reports CP100 or CP200.
 func (analyzer *Analyzer) finish(prover *prover) {
+	prover.reportEndings()
+
 	for index := range prover.obligations {
 		analyzer.decide(prover, &prover.obligations[index])
 	}

@@ -29,6 +29,12 @@
       "module": "size-changed-from-outside.js",
       "expression": "(() => { const target = []; module.copy([1, 2], target); return target.join(); })()",
       "returns": "1,2"
+    },
+    {
+      "module": "split-group-returned.js",
+      "expression": "module.price(\"x,b,c\")",
+      "throws": "ContractViolation",
+      "message": "violated at cut return value[1] (src/split-group-returned.ts:4): got undefined"
     }
   ]
 }

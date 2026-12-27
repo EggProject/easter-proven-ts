@@ -53,24 +53,6 @@
         "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
       },
       {
-        "code": "CP403",
-        "file": "src/reviver-cycle.ts",
-        "line": 6,
-        "contains": ["this is stored in value: this is an implicit parameter without Owned."]
-      },
-      {
-        "code": "CP403",
-        "file": "src/reviver-cycle.ts",
-        "line": 6,
-        "contains": ["value is returned: value is a parameter without Owned."]
-      },
-      {
-        "code": "CP403",
-        "file": "src/self-in-constructor.ts",
-        "line": 3,
-        "contains": ["this is stored in this.next: this is an implicit parameter without Owned."]
-      },
-      {
         "code": "CP200",
         "file": "src/self-in-constructor.ts",
         "line": 4,

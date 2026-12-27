@@ -7,3 +7,7 @@ interface Item {
 export function spoil(item: Item): void {
   Reflect.set(item, "price", -1);
 }
+
+export function lowered(item: Item): void {
+  Reflect.set(item, "price", 1);
+}

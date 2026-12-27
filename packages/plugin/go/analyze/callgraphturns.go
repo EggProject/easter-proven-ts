@@ -16,7 +16,7 @@ import (
 // The await has to stand in the same function, in a statement before the call
 // that is always executed before it, and the Promise has to be made there: a
 // stored Promise that a timer has settled once lets nobody else in.
-func (flow *valueFlow) startsNewTurn(call *shimast.Node) bool {
+func (flow *programFlow) startsNewTurn(call *shimast.Node) bool {
 	function := nearestFunction(call)
 	if function == nil || !isAsync(function) || isGenerator(function) || !isDiscarded(call) {
 		return false
@@ -49,7 +49,7 @@ func isDiscarded(call *shimast.Node) bool {
 
 // waitsForTimer reports whether a statement is await of a Promise that only a
 // timer settles.
-func (flow *valueFlow) waitsForTimer(statement *shimast.Node) bool {
+func (flow *programFlow) waitsForTimer(statement *shimast.Node) bool {
 	if statement.Kind != shimast.KindExpressionStatement {
 		return false
 	}
@@ -63,7 +63,7 @@ func (flow *valueFlow) waitsForTimer(statement *shimast.Node) bool {
 // isMadeForTimer reports whether an expression makes a new Promise that only a
 // timer settles: new Promise(executor), or a call of a function of the project
 // that returns one.
-func (flow *valueFlow) isMadeForTimer(made *shimast.Node, seen map[*shimast.Node]bool) bool {
+func (flow *programFlow) isMadeForTimer(made *shimast.Node, seen map[*shimast.Node]bool) bool {
 	switch made.Kind {
 	case shimast.KindNewExpression:
 		return flow.callsLibrary(made, promiseFunction) && len(made.Arguments()) == singleMember &&
@@ -84,7 +84,7 @@ func (flow *valueFlow) isMadeForTimer(made *shimast.Node, seen map[*shimast.Node
 
 // returnsTimer reports whether every call of a function gives a new Promise that
 // only a timer settles.
-func (flow *valueFlow) returnsTimer(function *shimast.Node, seen map[*shimast.Node]bool) bool {
+func (flow *programFlow) returnsTimer(function *shimast.Node, seen map[*shimast.Node]bool) bool {
 	body := function.Body()
 	if body.Kind != shimast.KindBlock {
 		return flow.isMadeForTimer(skipOuter(body), seen)
@@ -122,7 +122,7 @@ func containsReturn(node *shimast.Node) bool {
 
 // constantFunction is the function that a name always stands for: a declared
 // function, or a constant whose value is a function.
-func (flow *valueFlow) constantFunction(name *shimast.Node) *shimast.Node {
+func (flow *programFlow) constantFunction(name *shimast.Node) *shimast.Node {
 	if name.Kind != shimast.KindIdentifier {
 		return nil
 	}
@@ -166,7 +166,7 @@ func functionIn(initializer *shimast.Node) *shimast.Node {
 
 // settlesInTimer reports whether an executor hands the functions that settle the
 // Promise to timers only: directly, or inside of the function that a timer calls.
-func (flow *valueFlow) settlesInTimer(executor *shimast.Node) bool {
+func (flow *programFlow) settlesInTimer(executor *shimast.Node) bool {
 	if !isCode(executor) || isAsync(executor) || len(executor.Parameters()) == settings.EmptyLength {
 		return false
 	}
@@ -186,7 +186,7 @@ func (flow *valueFlow) settlesInTimer(executor *shimast.Node) bool {
 
 // usesInTimer reports whether every use of some names stands in the arguments of
 // a timer.
-func (flow *valueFlow) usesInTimer(node *shimast.Node, names map[string]bool) bool {
+func (flow *programFlow) usesInTimer(node *shimast.Node, names map[string]bool) bool {
 	if node.Kind == shimast.KindIdentifier {
 		return !names[node.Text()] && node.Text() != argumentsName
 	}
@@ -199,7 +199,7 @@ func (flow *valueFlow) usesInTimer(node *shimast.Node, names map[string]bool) bo
 // isCallbackOfTimer reports whether a node is what a timer calls: one of some
 // names, or a function that is written there. Any other expression could settle
 // the Promise while it is evaluated.
-func (flow *valueFlow) isCallbackOfTimer(node *shimast.Node, names map[string]bool) bool {
+func (flow *programFlow) isCallbackOfTimer(node *shimast.Node, names map[string]bool) bool {
 	call := node.Parent
 	if call.Kind != shimast.KindCallExpression || len(call.Arguments()) == settings.EmptyLength ||
 		call.Arguments()[settings.FirstElement] != node || !flow.defers(call) {
@@ -210,7 +210,7 @@ func (flow *valueFlow) isCallbackOfTimer(node *shimast.Node, names map[string]bo
 }
 
 // defers reports whether a call hands its callback to a timer.
-func (flow *valueFlow) defers(call *shimast.Node) bool {
+func (flow *programFlow) defers(call *shimast.Node) bool {
 	signature := flow.graph.analyzer.checker.GetResolvedSignature(call)
 	if signature == nil || signature.Declaration() == nil || !isPlatformFile(sourceFileOf(signature.Declaration())) {
 		return false
@@ -223,7 +223,7 @@ func (flow *valueFlow) defers(call *shimast.Node) bool {
 
 // callsLibrary reports whether a call resolves to a function of the library with
 // a name.
-func (flow *valueFlow) callsLibrary(call *shimast.Node, name string) bool {
+func (flow *programFlow) callsLibrary(call *shimast.Node, name string) bool {
 	signature := flow.graph.analyzer.checker.GetResolvedSignature(call)
 
 	return signature != nil && signature.Declaration() != nil &&

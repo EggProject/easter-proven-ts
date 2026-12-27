@@ -135,6 +135,14 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/derived-iterators.ts",
+        "line": 27,
+        "contains": [
+          "all is used after it was moved into parameter argument 1 of Iterator.from at src/derived-iterators.ts:26, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/derived-iterators.ts",
         "line": 41,
@@ -155,14 +163,6 @@
         "line": 55,
         "contains": [
           "all is used after it was captured by the function at src/derived-iterators.ts:50, which can run after stepsOfIterator returns"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/derived-iterators.ts",
-        "line": 56,
-        "contains": [
-          "value is used after it was captured by the function at src/derived-iterators.ts:50, which can run after stepsOfIterator returns"
         ]
       },
       {
@@ -262,14 +262,6 @@
         "contains": [
           "End not proven for the for...of over all in callerCanAdd",
           "other code runs at each await of the traversal, and it can add an element to all"
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/growing-reader.ts",
-        "line": 45,
-        "contains": [
-          "item cannot be moved into the part of callerCanAdd after the await at src/growing-reader.ts:46, which runs after callerCanAdd returns, in an earlier iteration of the loop: all is a parameter without Owned"
         ]
       },
       {

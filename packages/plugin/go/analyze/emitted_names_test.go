@@ -45,7 +45,7 @@ var (
 // fails the test, so a new name has to be a full word and be added on purpose.
 func isAllowedWord(token string) bool {
 	allowed := []string{
-		"function", "const", "let", "if", "for", "of", "return", "throw", "new", "typeof", "true", "false",
+		functionWord, "const", "let", "if", "for", "of", "return", "throw", "new", "typeof", "true", "false",
 		"null", "undefined", "any", "unknown", "string", "number", "object",
 		"RangeError", "JSON", "stringify", "name", "length", "get", "entries", "has", "values",
 		"value", "checked", "violation", "check", "failure", "label", "path", "location", "index", "entry",

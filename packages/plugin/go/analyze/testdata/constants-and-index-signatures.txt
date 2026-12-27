@@ -1,0 +1,186 @@
+=== tupleconst
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const other = [all, 1] as const; hit(other[0]); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== const1
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const other = [all] as const; hit(other[0]); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== constobj
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const other = { a: all } as const; hit(other.a); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== typed
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const other: [Box1<Good>, number] = [all, 1]; hit(other[0]); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== typedro
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const other: readonly [Box1<Good>, number] = [all, 1]; hit(other[0]); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== patt
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const [other] = [all, 1] as const; hit(other); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== mixed
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const other = [all, 1]; hit(other[0] as Box1<Good>); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== mixed2
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const other = [1, all] as const; hit(other[1]); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== two
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const other = [all, all]; hit(other[0]!); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== obj2
+want: Contract not proven for return value of use
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+function change(all: Box1<Good>): void { const other = { a: all, b: 1 }; hit(other.a); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== weak holder
+want: Contract not proven for return value of use
+function change(all: { held: { price: number } }): void { const other = { a: all } as const; other.a.held.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
+
+=== weak item
+want: Contract violated: return value of use
+function change(all: { price: number }): void { const other = { a: all } as const; other.a.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change(item); return item.price; }
+
+=== weak item no const
+want: Contract violated: return value of use
+function change(all: { price: number }): void { const other = { a: all }; other.a.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change(item); return item.price; }
+
+=== weak item typed readonly
+want: Contract violated: return value of use
+function change(all: { price: number }): void { const other: { readonly a: { price: number } } = { a: all }; other.a.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change(item); return item.price; }
+
+=== weak item list
+want: Contract not proven for return value of use
+function change(all: { price: number }[]): void { const other = { a: all } as const; other.a[0]!.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change([item]); return item.price; }
+
+=== index field
+want: item
+class Shop { public constructor(private readonly all: { [key: string]: Good }) {} public run(): void { this.all["a"]!.price = 2; } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ a: item }); shop.run(); return item.price; }
+
+=== index field wrong
+want: item
+function hit(g: { [key: string]: { price: number } }): void { g["a"]!.price = -1; }
+class Shop { public constructor(private readonly all: { [key: string]: Good }) {} public run(): void { hit(this.all); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ a: item }); shop.run(); return item.price; }
+
+=== record field wrong
+want: item
+function hit(g: Record<string, { price: number }>): void { g["a"]!.price = -1; }
+class Shop { public constructor(private readonly all: Record<string, Good>) {} public run(): void { hit(this.all); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ a: item }); shop.run(); return item.price; }
+
+=== holder field wrong
+want: Contract not proven for field all.held.price of Shop.run when it returns
+want: item
+function hit(g: { held: { price: number } }): void { g.held.price = -1; }
+class Shop { public constructor(private readonly all: { held: Good }) {} public run(): void { hit(this.all); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ held: item }); shop.run(); return item.price; }
+
+=== index field name wrong
+want: item
+function hit(g: { [key: string]: { price: number } }): void { g["a"]!.price = -1; }
+class Shop { public constructor(private readonly all: { [key: string]: Good }) {} public run(): void { const all = this.all; hit(all); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ a: item }); shop.run(); return item.price; }
+
+=== index field name name wrong
+want: item
+function hit(g: { [key: string]: { price: number } }): void { g["a"]!.price = -1; }
+class Shop { public constructor(private readonly all: { [key: string]: Good }) {} public run(): void { const all = this.all; let other: { [key: string]: { price: number } }; other = all; hit(other); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ a: item }); shop.run(); return item.price; }
+
+=== weak field
+want: item
+class Shop { public constructor(private readonly all: { held: { price: number } }) {} public run(): void { this.all.held.price = -1; } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ held: item }); shop.run(); return item.price; }
+
+=== weak field const
+want: item
+want: Contract not proven for return value of use
+class Shop { public constructor(private readonly all: { price: number }) {} public run(): void { this.all.price = -1; } }
+export function use(): PositiveOrZeroNumber { const item = { price: 5 }; const shop = new Shop(item); shop.run(); return item.price; }
+
+=== interface index field wrong
+want: item
+interface Many { [key: string]: Good }
+function hit(g: { [key: string]: { price: number } }): void { g["a"]!.price = -1; }
+class Shop { public constructor(private readonly all: Many) {} public run(): void { hit(this.all); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ a: item }); shop.run(); return item.price; }
+
+=== interface extends record wrong
+want: item
+interface Many extends Record<string, Good> {}
+function hit(g: { [key: string]: { price: number } }): void { g["a"]!.price = -1; }
+class Shop { public constructor(private readonly all: Many) {} public run(): void { hit(this.all); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ a: item }); shop.run(); return item.price; }
+
+=== intersection index wrong
+want: Contract not proven for field all of Shop.run when it returns
+want: item
+want: Contract not proven for argument all of Shop in use
+type Many = { readonly n: number } & Record<string, unknown> & { readonly a: Good };
+function hit(g: { a: { price: number } }): void { g.a.price = -1; }
+class Shop { public constructor(private readonly all: Many) {} public run(): void { hit(this.all); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ n: 1, a: item }); shop.run(); return item.price; }
+
+=== readonly keys of weak
+want: item
+class Shop { public constructor(private readonly all: { readonly [key: string]: { price: number } }) {} public run(): void { this.all["a"]!.price = -1; } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ a: item }); shop.run(); return item.price; }
+
+=== control readonly
+want: Contract not proven for parameter all in Shop.constructor
+want: item
+want: Contract not proven for argument all of Shop in use
+class Shop { public constructor(private readonly all: { readonly [key: string]: { readonly price: PositiveOrZeroNumber } }) {} public run(): number { return Object.keys(this.all).length; } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const shop = new Shop({ a: item }); shop.run(); return item.price; }
+
+=== control readonly texts
+class Shop { public constructor(private readonly all: { readonly [key: string]: string }) {} public run(): string | undefined { return this.all["a"]; } }
+export function use(): string { const item = { a: "b" }; const shop = new Shop(item); shop.run(); return item.a; }
+
+=== a constant that its valueOf gives back
+want: Contract not proven for return value of read
+const shared: Good = { price: 1 };
+export function spoil(): void { const alias = shared.valueOf() as Item; alias.price = -1; }
+export function read(): PositiveOrZeroNumber { return shared.price; }

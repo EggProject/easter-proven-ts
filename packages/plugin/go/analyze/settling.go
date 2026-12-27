@@ -69,7 +69,7 @@ func (analyzer *Analyzer) warnAwaitAt(file *shimast.SourceFile, node *shimast.No
 		node = loop.AwaitModifier
 		promise, awaited = promiseOfRound, nodeText(file, loop.Expression)
 	case isAwaitUsing(node):
-		promise, awaited = promiseOfDispose, declaredNames(file, node)
+		promise, awaited = promiseOfDispose, declaredTexts(file, node)
 	case around.isAsyncGenerator && analyzer.awaitsItself(node):
 		place, promise = placeInGenerator(node), promiseOfGenerator
 		awaited = nodeText(file, node.Expression())
@@ -165,15 +165,8 @@ func canBeObject(current *shimchecker.Type) bool {
 	}
 }
 
-// isAwaitUsing reports whether node is the list of variables of an await using
-// declaration, which stands in a statement or in the head of a loop.
-func isAwaitUsing(node *shimast.Node) bool {
-	return node.Kind == shimast.KindVariableDeclarationList &&
-		node.Flags&shimast.NodeFlagsAwaitUsing == shimast.NodeFlagsAwaitUsing
-}
-
-// declaredNames are the names a list of variables declares: "file, lock".
-func declaredNames(file *shimast.SourceFile, list *shimast.Node) string {
+// declaredTexts are the names a list of variables declares: "file, lock".
+func declaredTexts(file *shimast.SourceFile, list *shimast.Node) string {
 	declarations := list.AsVariableDeclarationList().Declarations.Nodes
 
 	names := make([]string, settings.EmptyLength, len(declarations))

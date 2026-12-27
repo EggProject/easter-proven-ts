@@ -52,7 +52,7 @@ func (analyzer *Analyzer) replacedOperationOf(list *shimast.Node) string {
 // method such as map gives a list of the class of its own list.
 func (analyzer *Analyzer) isPlainList(expression *shimast.Node) bool {
 	if symbol := analyzer.variableOf(expression); symbol != nil {
-		return analyzer.isNewValue(symbol) && analyzer.isPlainList(symbol.ValueDeclaration().Initializer())
+		return analyzer.holdsNewValue(symbol) && analyzer.isPlainList(symbol.ValueDeclaration().Initializer())
 	}
 
 	if !analyzer.makesValue(expression) {
@@ -207,7 +207,7 @@ func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
 	}
 
 	if !slices.Contains([]string{
-		"defineProperty", "defineProperties", setterOfPrototype, "__defineGetter__",
+		definePropertyMethod, definePropertiesMethod, setterOfPrototype, "__defineGetter__",
 	}, name.Text()) {
 		return false
 	}
@@ -256,7 +256,7 @@ func (analyzer *Analyzer) isPrototypeOfAnotherClass(name *shimast.Node) bool {
 // readsPrototype reports whether a calculated name can be prototype.
 func (analyzer *Analyzer) readsPrototype(access *shimast.Node) bool {
 	index := skipOuter(access.AsElementAccessExpression().ArgumentExpression)
-	if isTextLiteral(index) || index.Kind == shimast.KindNumericLiteral {
+	if isWrittenText(index) || index.Kind == shimast.KindNumericLiteral {
 		return false
 	}
 
@@ -287,7 +287,7 @@ func (analyzer *Analyzer) canNamePrototype(access *shimast.Node) bool {
 	index := skipOuter(access.AsElementAccessExpression().ArgumentExpression)
 	name := analyzer.checker.GetTypeAtLocation(index)
 
-	if isTextLiteral(index) || name != nil && name.Flags()&shimchecker.TypeFlagsNumberLike != noFlags {
+	if isWrittenText(index) || name != nil && name.Flags()&shimchecker.TypeFlagsNumberLike != noFlags {
 		return false
 	}
 
@@ -307,7 +307,7 @@ func listClasses() []string {
 		mapTypeName,
 		readonlyMapTypeName,
 		stringObject,
-		"Iterator",
+		iteratorClass,
 		"ArrayBuffer",
 		"Int8Array",
 		uint8ArrayTypeName,
@@ -388,7 +388,7 @@ func (analyzer *Analyzer) replacesOperation(target *shimast.Node) bool {
 // replacesNamed is replacesOperation for an element: list["push"] = ...
 func (analyzer *Analyzer) replacesNamed(target *shimast.Node) bool {
 	index := skipOuter(target.AsElementAccessExpression().ArgumentExpression)
-	if isTextLiteral(index) {
+	if isWrittenText(index) {
 		return isListOperation(index.Text()) && !analyzer.isOfOwnClass(target.Expression())
 	}
 
@@ -402,7 +402,7 @@ func (analyzer *Analyzer) replacesNamed(target *shimast.Node) bool {
 // proof that a loop ends relies on. The length is none: an array has its own, which
 // a write changes like push and pop do.
 func isListOperation(name string) bool {
-	return slices.Contains([]string{nextMember, pushMethod, popMethod, shiftMethod, unshiftMethod, forEachMethod}, name)
+	return slices.Contains([]string{nextName, pushMethod, popMethod, shiftMethod, unshiftMethod, forEachMethod}, name)
 }
 
 // isOfOwnClass reports whether a value is of a class, an interface or an object

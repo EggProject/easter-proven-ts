@@ -21,7 +21,7 @@ type callbackRuns struct {
 // get what it gathers, and it can give back all of that. An object of the
 // library, such as Math, is no function: the declaration of its member names the
 // function that runs.
-func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
+func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	if !shimast.IsFunctionLike(target.node) {
 		return
 	}
@@ -66,7 +66,7 @@ type libraryRun struct {
 
 // libraryRun finds how a function of the library behaves. One that is not in the list can
 // do everything, and nothing shows that it ends.
-func (flow *valueFlow) libraryRun(call *callFlow, target *entity, name string) *libraryRun {
+func (flow *programFlow) libraryRun(call *callFlow, target *entity, name string) *libraryRun {
 	behaviour, isListed := flow.ending[listedName(name)]
 	if isListed {
 		call.known = true
@@ -80,10 +80,10 @@ func (flow *valueFlow) libraryRun(call *callFlow, target *entity, name string) *
 }
 
 // makeResult is the object that the call makes, and the cell of its contents.
-func (flow *valueFlow) makeResult(run *libraryRun) {
+func (flow *programFlow) makeResult(run *libraryRun) {
 	made := flow.madeBy(run.call.site)
 	made.named = made.named || run.behaviour.named
-	run.contents = flow.member(made, elementsMember)
+	run.contents = flow.member(made, elementsName)
 
 	if run.behaviour.simple {
 		flow.put(run.call.result, made)
@@ -93,7 +93,7 @@ func (flow *valueFlow) makeResult(run *libraryRun) {
 }
 
 // giveCallbacks is what the callbacks of the call get beside of its contents.
-func (flow *valueFlow) giveCallbacks(run *libraryRun) {
+func (flow *programFlow) giveCallbacks(run *libraryRun) {
 	given := flow.callbacksAt(run.call.site, run.contents).given
 	if run.name == promiseFunction || !run.isListed {
 		flow.put(given, flow.resolver(run.call.site, run.contents))
@@ -107,7 +107,7 @@ func (flow *valueFlow) giveCallbacks(run *libraryRun) {
 }
 
 // gatherValues adds the object of the call and its arguments to its contents.
-func (flow *valueFlow) gatherValues(run *libraryRun) {
+func (flow *programFlow) gatherValues(run *libraryRun) {
 	call, contents := run.call, run.contents
 
 	flow.gather(call.receiver, contents, run.behaviour)
@@ -132,7 +132,7 @@ func (flow *valueFlow) gatherValues(run *libraryRun) {
 }
 
 // runGiven runs the functions that the call gets, and those that its object keeps.
-func (flow *valueFlow) runGiven(run *libraryRun) {
+func (flow *programFlow) runGiven(run *libraryRun) {
 	call, contents := run.call, run.contents
 
 	if run.behaviour.callbacks == runsCallbacks {
@@ -141,13 +141,13 @@ func (flow *valueFlow) runGiven(run *libraryRun) {
 
 	if run.behaviour.held {
 		flow.runCallbacks(call, contents, []*valueCell{contents})
-		flow.runMember(call.site, contents, symbolMember("dispose"), noArguments(), newCell())
-		flow.runMember(call.site, contents, symbolMember("asyncDispose"), noArguments(), newCell())
+		flow.runMember(call.site, contents, symbolMember("dispose"), noArguments(), flow.ignored)
+		flow.runMember(call.site, contents, symbolMember("asyncDispose"), noArguments(), flow.ignored)
 	}
 }
 
 // noteTrees notes a call that reads a whole tree, or that makes a tree flat.
-func (flow *valueFlow) noteTrees(run *libraryRun) {
+func (flow *programFlow) noteTrees(run *libraryRun) {
 	if run.behaviour.deep && !slices.Contains(flow.trees, run.call.site) {
 		flow.trees = append(flow.trees, run.call.site)
 	}
@@ -168,7 +168,7 @@ const (
 
 // mix gives the members of every argument of Object.assign to the first one, and
 // runs the setters of the first one.
-func (flow *valueFlow) mix(call *callFlow) {
+func (flow *programFlow) mix(call *callFlow) {
 	for _, argument := range call.arguments {
 		flow.each(call.arguments[settings.FirstArgument], func(target *entity) {
 			flow.refuseShared(call.site, target)
@@ -178,7 +178,7 @@ func (flow *valueFlow) mix(call *callFlow) {
 					call.site,
 					accessor,
 					call.arguments[settings.FirstArgument],
-					[]*valueCell{flow.singleValue(flow.outside)},
+					[]*valueCell{flow.only(flow.outside)},
 					newCell(),
 				)
 			})
@@ -188,7 +188,7 @@ func (flow *valueFlow) mix(call *callFlow) {
 
 // madeBy is the object that the library makes at a place. The names of its
 // members are not known.
-func (flow *valueFlow) madeBy(site *shimast.Node) *entity {
+func (flow *programFlow) madeBy(site *shimast.Node) *entity {
 	held, found := flow.made[site]
 	if !found {
 		held = newEntity(objectEntity, site)
@@ -217,12 +217,12 @@ func givesPrimitive(declaration *shimast.Node) bool {
 
 // membersOf adds the members of an entity to a cell, also those that it has from
 // other entities.
-func (flow *valueFlow) membersOf(held *entity, into *valueCell) {
+func (flow *programFlow) membersOf(held *entity, into *valueCell) {
 	flow.family(held, map[*entity]bool{}, func(owner *entity) { flow.move(owner.every, into) })
 }
 
 // family tells watch of an entity, and of every entity whose members it has too.
-func (flow *valueFlow) family(held *entity, seen map[*entity]bool, watch func(owner *entity)) {
+func (flow *programFlow) family(held *entity, seen map[*entity]bool, watch func(owner *entity)) {
 	if seen[held] {
 		return
 	}
@@ -236,7 +236,7 @@ func (flow *valueFlow) family(held *entity, seen map[*entity]bool, watch func(ow
 
 // gather adds the members of the values of a cell to contents, and for a function
 // that reads whole trees the members of those members too.
-func (flow *valueFlow) gather(value, contents *valueCell, behaviour endingFunction) {
+func (flow *programFlow) gather(value, contents *valueCell, behaviour endingFunction) {
 	flow.each(value, func(held *entity) { flow.membersOf(held, contents) })
 
 	if behaviour.deep {
@@ -246,7 +246,7 @@ func (flow *valueFlow) gather(value, contents *valueCell, behaviour endingFuncti
 
 // gatherArgument adds an argument to what a function of the library holds. A
 // function that is called at once is no value of the result.
-func (flow *valueFlow) gatherArgument(
+func (flow *programFlow) gatherArgument(
 	call *callFlow, behaviour endingFunction, argument, contents *valueCell,
 ) {
 	flow.gather(argument, contents, behaviour)
@@ -261,14 +261,14 @@ func (flow *valueFlow) gatherArgument(
 	}
 
 	flow.each(call.receiver, func(held *entity) {
-		kept := flow.member(held, elementsMember)
+		kept := flow.member(held, elementsName)
 		flow.move(argument, kept)
 		flow.each(argument, func(given *entity) { flow.membersOf(given, kept) })
 	})
 }
 
 // callbacksAt are the calls of callbacks at a place.
-func (flow *valueFlow) callbacksAt(site *shimast.Node, contents *valueCell) *callbackRuns {
+func (flow *programFlow) callbacksAt(site *shimast.Node, contents *valueCell) *callbackRuns {
 	runs, found := flow.callbacks[site]
 	if found {
 		return runs
@@ -284,7 +284,7 @@ func (flow *valueFlow) callbacksAt(site *shimast.Node, contents *valueCell) *cal
 
 // runCallbacks runs the functions among some values of a call of the library that
 // calls them before it returns, or in the queue of microtasks.
-func (flow *valueFlow) runCallbacks(call *callFlow, contents *valueCell, callbacks []*valueCell) {
+func (flow *programFlow) runCallbacks(call *callFlow, contents *valueCell, callbacks []*valueCell) {
 	runs := flow.callbacksAt(call.site, contents)
 
 	for _, argument := range callbacks {
@@ -293,13 +293,13 @@ func (flow *valueFlow) runCallbacks(call *callFlow, contents *valueCell, callbac
 }
 
 // runCallback runs one of the callbacks of a place once.
-func (flow *valueFlow) runCallback(site *shimast.Node, runs *callbackRuns, held *entity) {
+func (flow *programFlow) runCallback(site *shimast.Node, runs *callbackRuns, held *entity) {
 	if !isFunctionValue(held) || runs.entered[held] {
 		return
 	}
 
 	runs.entered[held] = true
-	run := flow.newCall(site, runs.returned)
+	run := flow.newCall(site, newCell(), runs.returned)
 	run.arguments, run.spread, run.receiver = []*valueCell{runs.given}, true, runs.given
 	flow.enter(run, held)
 
@@ -324,7 +324,7 @@ func isFunctionValue(held *entity) bool {
 // isCallable reports whether a value that is given to the library can be a
 // function: a value of a package that is declared as a number or an object
 // without a call signature is not.
-func (flow *valueFlow) isCallable(site *shimast.Node, held *entity) bool {
+func (flow *programFlow) isCallable(site *shimast.Node, held *entity) bool {
 	if held.kind != packageEntity {
 		return true
 	}
@@ -343,7 +343,7 @@ func (flow *valueFlow) isCallable(site *shimast.Node, held *entity) bool {
 // runOwn runs the methods of the project that a function of the library runs on
 // what it gets: conversions, accessors, iterators, and what a class that extends
 // a class of the library overrides.
-func (flow *valueFlow) runOwn(call *callFlow, behaviour endingFunction, contents *valueCell) {
+func (flow *programFlow) runOwn(call *callFlow, behaviour endingFunction, contents *valueCell) {
 	if behaviour.converts {
 		flow.touch(call.site, contents)
 	}
@@ -365,7 +365,7 @@ func (flow *valueFlow) runOwn(call *callFlow, behaviour endingFunction, contents
 
 // convertNumbers runs the conversion of an object that an assertion passes as a
 // number or a text, such as the index of at: a function of the library converts it.
-func (flow *valueFlow) convertNumbers(call *callFlow) {
+func (flow *programFlow) convertNumbers(call *callFlow) {
 	if call.spread || call.site.Kind != shimast.KindCallExpression && call.site.Kind != shimast.KindNewExpression {
 		return
 	}
@@ -383,7 +383,7 @@ func (flow *valueFlow) convertNumbers(call *callFlow) {
 // touch runs everything that the library can run on a value that it reads: its
 // conversions, its accessors, toJSON and its iterator. What these give is read in
 // turn.
-func (flow *valueFlow) touch(site *shimast.Node, value *valueCell) {
+func (flow *programFlow) touch(site *shimast.Node, value *valueCell) {
 	if _, isNew := flow.result(site, value, toJSONMember); !isNew {
 		return
 	}
@@ -395,10 +395,10 @@ func (flow *valueFlow) touch(site *shimast.Node, value *valueCell) {
 }
 
 // runGetters runs all accessors of an entity that give a value.
-func (flow *valueFlow) runGetters(site *shimast.Node, held *entity, result *valueCell) {
+func (flow *programFlow) runGetters(site *shimast.Node, held *entity, result *valueCell) {
 	flow.family(held, map[*entity]bool{}, func(owner *entity) {
 		flow.each(owner.getters, func(accessor *entity) {
-			flow.runHidden(site, accessor, flow.singleValue(held), noArguments(), result)
+			flow.runHidden(site, accessor, flow.only(held), noArguments(), result)
 		})
 	})
 }
@@ -406,7 +406,7 @@ func (flow *valueFlow) runGetters(site *shimast.Node, held *entity, result *valu
 // runOverridden runs the members of a class that override a member of the class
 // of the library that it extends, and its constructor when the function makes a
 // new object of the same class.
-func (flow *valueFlow) runOverridden(site *shimast.Node, behaviour endingFunction, held *entity) {
+func (flow *programFlow) runOverridden(site *shimast.Node, behaviour endingFunction, held *entity) {
 	isStatic := held.kind == classEntity
 	if !flow.belongsToLibrary(held) {
 		return
@@ -414,7 +414,7 @@ func (flow *valueFlow) runOverridden(site *shimast.Node, behaviour endingFunctio
 
 	// Array.from and Promise.all make an object of the class that they are called on.
 	if behaviour.species || isStatic {
-		flow.runHidden(site, flow.class(held.node).held, newCell(), noArguments(), newCell())
+		flow.runHidden(site, flow.class(held.node).held, newCell(), noArguments(), flow.ignored)
 	}
 
 	if behaviour.overrides || isStatic {
@@ -424,21 +424,21 @@ func (flow *valueFlow) runOverridden(site *shimast.Node, behaviour endingFunctio
 
 // belongsToLibrary reports whether an entity is a class that extends a class of the
 // library, or one of its objects.
-func (flow *valueFlow) belongsToLibrary(held *entity) bool {
+func (flow *programFlow) belongsToLibrary(held *entity) bool {
 	return (held.kind == classEntity || held.kind == objectEntity) && isClass(held.node) &&
 		flow.extendsLibrary(held.node, map[*shimast.Node]bool{})
 }
 
 // runOverriding runs the members of a class, or of one of its objects, that override a
 // member of the class of the library that it extends.
-func (flow *valueFlow) runOverriding(site *shimast.Node, held *entity) {
+func (flow *programFlow) runOverriding(site *shimast.Node, held *entity) {
 	isStatic := held.kind == classEntity
 
 	for _, member := range held.node.Members() {
 		if isStaticMember(member) == isStatic && flow.overridesLibrary(held.node, member) {
 			flow.runHidden(
-				site, flow.function(member).held, flow.singleValue(held),
-				[]*valueCell{flow.singleValue(flow.outside)}, newCell(),
+				site, flow.function(member).held, flow.only(held),
+				[]*valueCell{flow.only(flow.outside)}, flow.ignored,
 			)
 		}
 	}
@@ -446,7 +446,7 @@ func (flow *valueFlow) runOverriding(site *shimast.Node, held *entity) {
 
 // extendsLibrary reports whether a class extends, at any distance, a class of the
 // library or something that is not known.
-func (flow *valueFlow) extendsLibrary(class *shimast.Node, seen map[*shimast.Node]bool) bool {
+func (flow *programFlow) extendsLibrary(class *shimast.Node, seen map[*shimast.Node]bool) bool {
 	heritage := baseExpression(class)
 	if heritage == nil || seen[class] {
 		return false
@@ -464,7 +464,7 @@ func (flow *valueFlow) extendsLibrary(class *shimast.Node, seen map[*shimast.Nod
 
 // overridesLibrary reports whether a member of a class has the name of a member
 // of the class that it extends.
-func (flow *valueFlow) overridesLibrary(class, member *shimast.Node) bool {
+func (flow *programFlow) overridesLibrary(class, member *shimast.Node) bool {
 	if !isCode(member) || member.Kind == shimast.KindConstructor {
 		return false
 	}

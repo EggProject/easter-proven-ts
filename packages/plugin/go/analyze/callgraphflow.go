@@ -10,15 +10,15 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// valueFlow finds for every place of the program the functions, the classes and
+// programFlow finds for every place of the program the functions, the classes and
 // the objects that it can hold: an inclusion-based points-to analysis without the
 // order of the statements. It reads no type to exclude a value, so an assertion
 // or any cannot hide one. Numbers, texts and booleans are no entities.
-type valueFlow struct {
+type programFlow struct {
 	graph       *callGraph
 	expressions map[*shimast.Node]*valueCell
 	variables   map[*shimast.Symbol]*valueCell
-	functions   map[*shimast.Node]*functionFlow
+	functions   map[*shimast.Node]*functionCells
 	classes     map[*shimast.Node]*classFlow
 	// subclasses are the classes whose heritage names a class of the project.
 	subclasses map[*shimast.Node][]*shimast.Node
@@ -37,9 +37,14 @@ type valueFlow struct {
 	global *entity
 	// thrown is what a throw statement of the project throws.
 	thrown *valueCell
+	// ignored takes what a call gives that nothing reads, and stays empty: the text of
+	// a conversion, for example.
+	ignored *valueCell
 	// handled are the results of what a place makes of a value.
 	handled   map[handling]*valueCell
 	resolvers map[*shimast.Node]*entity
+	// hidden are the members that the language and the library read of an entity.
+	hidden    map[hiddenName]*hiddenMember
 	ending    map[string]endingFunction
 	bounds    map[*entity]*entity
 	callbacks map[*shimast.Node]*callbackRuns
@@ -54,8 +59,8 @@ type valueFlow struct {
 	reloads bool
 }
 
-// functionFlow is what a function gets and gives.
-type functionFlow struct {
+// functionCells is what a function gets and gives.
+type functionCells struct {
 	held *entity
 	// this holds the receivers, passed every argument of every call.
 	this   *valueCell
@@ -80,17 +85,35 @@ type classFlow struct {
 	passed *valueCell
 }
 
-func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.SourceFile) *valueFlow {
-	flow := &valueFlow{
-		graph: graph, expressions: map[*shimast.Node]*valueCell{}, variables: map[*shimast.Symbol]*valueCell{},
-		functions: map[*shimast.Node]*functionFlow{}, classes: map[*shimast.Node]*classFlow{},
-		subclasses: map[*shimast.Node][]*shimast.Node{}, made: map[*shimast.Node]*entity{},
-		moves: map[cellMove]bool{}, waiting: nil, calls: nil, kinds: nil,
-		unknown: newEntity(unknownEntity, nil), outside: newEntity(outsideEntity, nil),
-		library: map[*shimast.Node]*entity{}, global: nil, thrown: newCell(), handled: map[handling]*valueCell{},
-		resolvers: map[*shimast.Node]*entity{}, ending: endingFunctions(), bounds: map[*entity]*entity{},
-		callbacks: map[*shimast.Node]*callbackRuns{}, ownLists: false, reloads: false, trees: nil,
-		runners: map[*shimast.Node]*shimast.Node{},
+func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.SourceFile) *programFlow {
+	flow := &programFlow{
+		graph:       graph,
+		expressions: map[*shimast.Node]*valueCell{},
+		variables:   map[*shimast.Symbol]*valueCell{},
+		functions:   map[*shimast.Node]*functionCells{},
+		classes:     map[*shimast.Node]*classFlow{},
+		subclasses:  map[*shimast.Node][]*shimast.Node{},
+		made:        map[*shimast.Node]*entity{},
+		moves:       map[cellMove]bool{},
+		waiting:     nil,
+		calls:       nil,
+		kinds:       nil,
+		unknown:     newEntity(unknownEntity, nil),
+		outside:     newEntity(outsideEntity, nil),
+		library:     map[*shimast.Node]*entity{},
+		global:      nil,
+		thrown:      newCell(),
+		ignored:     newCell(),
+		handled:     map[handling]*valueCell{},
+		resolvers:   map[*shimast.Node]*entity{},
+		hidden:      map[hiddenName]*hiddenMember{},
+		ending:      endingFunctions(),
+		bounds:      map[*entity]*entity{},
+		callbacks:   map[*shimast.Node]*callbackRuns{},
+		ownLists:    false,
+		reloads:     false,
+		trees:       nil,
+		runners:     map[*shimast.Node]*shimast.Node{},
 	}
 	flow.put(flow.thrown, flow.outside)
 	flow.ownLists = analyzer.hasOwnLists(files)
@@ -101,7 +124,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 
 // follow reads the files, spreads the values, and tells the graph of every call
 // whose target or whose end is not known.
-func (flow *valueFlow) follow(files []*shimast.SourceFile) {
+func (flow *programFlow) follow(files []*shimast.SourceFile) {
 	for _, file := range files {
 		flow.findSubclasses(file.AsNode())
 	}
@@ -120,7 +143,7 @@ func (flow *valueFlow) follow(files []*shimast.SourceFile) {
 
 // expressionKinds are the kinds of expressions that the flow follows. Any other
 // kind gives an unknown value.
-func (flow *valueFlow) expressionKinds() map[shimast.Kind]func(node *shimast.Node, into *valueCell) {
+func (flow *programFlow) expressionKinds() map[shimast.Kind]func(node *shimast.Node, into *valueCell) {
 	inner := func(node *shimast.Node, into *valueCell) { flow.move(flow.of(node.Expression()), into) }
 	nothing := func(*shimast.Node, *valueCell) {}
 	function := func(node *shimast.Node, into *valueCell) { flow.put(into, flow.function(node).held) }
@@ -173,7 +196,7 @@ func (flow *valueFlow) expressionKinds() map[shimast.Kind]func(node *shimast.Nod
 }
 
 // of is what an expression can hold.
-func (flow *valueFlow) of(node *shimast.Node) *valueCell {
+func (flow *programFlow) of(node *shimast.Node) *valueCell {
 	if cell, found := flow.expressions[node]; found {
 		return cell
 	}
@@ -197,7 +220,7 @@ func (flow *valueFlow) of(node *shimast.Node) *valueCell {
 }
 
 // identifier is a use of a variable, a function, a class or an import.
-func (flow *valueFlow) identifier(node *shimast.Node, into *valueCell) {
+func (flow *programFlow) identifier(node *shimast.Node, into *valueCell) {
 	checker := flow.graph.analyzer.checker
 
 	symbol := checker.GetSymbolAtLocation(node)
@@ -226,7 +249,7 @@ func (flow *valueFlow) identifier(node *shimast.Node, into *valueCell) {
 
 // globalValue is the object that holds Math, Set and everything else that every module
 // can name. One entity stands for it at each place that names globalThis.
-func (flow *valueFlow) globalValue(node *shimast.Node) *entity {
+func (flow *programFlow) globalValue(node *shimast.Node) *entity {
 	if flow.global == nil {
 		flow.global = newEntity(libraryEntity, node)
 	}
@@ -236,7 +259,7 @@ func (flow *valueFlow) globalValue(node *shimast.Node) *entity {
 
 // addsGlobal reports whether a write to the global object gives it a member that the
 // library does not have, such as a cache of the program: it replaces nothing.
-func (flow *valueFlow) addsGlobal(held *entity, use *memberUse) bool {
+func (flow *programFlow) addsGlobal(held *entity, use *memberUse) bool {
 	if held != flow.global || !use.named {
 		return false
 	}
@@ -253,26 +276,25 @@ func (flow *valueFlow) addsGlobal(held *entity, use *memberUse) bool {
 // project makes.
 const (
 	undefinedName = "undefined"
-	argumentsName = "arguments"
 	globalObject  = "globalThis"
 )
 
 // listOf is an object whose elements are what a cell holds, one for each node.
-func (flow *valueFlow) listOf(node *shimast.Node, elements *valueCell) *entity {
+func (flow *programFlow) listOf(node *shimast.Node, elements *valueCell) *entity {
 	list, found := flow.made[node]
 	if !found {
 		list = newEntity(objectEntity, node)
 		flow.made[node] = list
 	}
 
-	flow.move(elements, flow.member(list, elementsMember))
+	flow.move(elements, flow.member(list, elementsName))
 
 	return list
 }
 
 // symbolValue is the value of a name: what was written to the variable, and the
 // declarations of the name.
-func (flow *valueFlow) symbolValue(node *shimast.Node, symbol *shimast.Symbol, into *valueCell) {
+func (flow *programFlow) symbolValue(node *shimast.Node, symbol *shimast.Symbol, into *valueCell) {
 	flow.moveDeclared(node, flow.variable(symbol), into)
 
 	for _, declaration := range symbol.Declarations() {
@@ -291,7 +313,7 @@ func (flow *valueFlow) symbolValue(node *shimast.Node, symbol *shimast.Symbol, i
 
 // moveDeclared is move, but a value of a package that the place declares as a
 // number, a text or a boolean is no entity.
-func (flow *valueFlow) moveDeclared(node *shimast.Node, from, into *valueCell) {
+func (flow *programFlow) moveDeclared(node *shimast.Node, from, into *valueCell) {
 	flow.each(from, func(held *entity) {
 		if held.kind != packageEntity || !flow.graph.analyzer.isPrimitive(node) {
 			flow.put(into, held)
@@ -300,7 +322,7 @@ func (flow *valueFlow) moveDeclared(node *shimast.Node, from, into *valueCell) {
 }
 
 // declaredValue is the value that a declaration of the project itself gives.
-func (flow *valueFlow) declaredValue(declaration *shimast.Node, into *valueCell) {
+func (flow *programFlow) declaredValue(declaration *shimast.Node, into *valueCell) {
 	switch {
 	case isCode(declaration) && declaration.Kind != shimast.KindConstructor:
 		flow.put(into, flow.function(declaration).held)
@@ -311,7 +333,7 @@ func (flow *valueFlow) declaredValue(declaration *shimast.Node, into *valueCell)
 }
 
 // variable is what a variable, a parameter or an exported name holds.
-func (flow *valueFlow) variable(symbol *shimast.Symbol) *valueCell {
+func (flow *programFlow) variable(symbol *shimast.Symbol) *valueCell {
 	if cell, found := flow.variables[symbol]; found {
 		return cell
 	}
@@ -324,7 +346,7 @@ func (flow *valueFlow) variable(symbol *shimast.Symbol) *valueCell {
 
 // libraryValue is a function of the library that is used as a value, such as
 // values.map(String), or an object of the library, such as Math.
-func (flow *valueFlow) libraryValue(node, declaration *shimast.Node, into *valueCell) {
+func (flow *programFlow) libraryValue(node, declaration *shimast.Node, into *valueCell) {
 	used := flow.graph.analyzer.checker.GetTypeAtLocation(node)
 	if used == nil {
 		return
@@ -342,7 +364,7 @@ func (flow *valueFlow) libraryValue(node, declaration *shimast.Node, into *value
 
 // calledDeclarations are the declarations that a call of a value of a type, or its
 // construction, runs.
-func (flow *valueFlow) calledDeclarations(used *shimchecker.Type) []*shimast.Node {
+func (flow *programFlow) calledDeclarations(used *shimchecker.Type) []*shimast.Node {
 	checker := flow.graph.analyzer.checker
 
 	var declarations []*shimast.Node
@@ -361,7 +383,7 @@ func (flow *valueFlow) calledDeclarations(used *shimchecker.Type) []*shimast.Nod
 
 // libraryFunction is the entity of a function or an object that a declaration of
 // the library describes.
-func (flow *valueFlow) libraryFunction(declaration *shimast.Node) *entity {
+func (flow *programFlow) libraryFunction(declaration *shimast.Node) *entity {
 	held, found := flow.library[declaration]
 	if !found {
 		held = newEntity(libraryEntity, declaration)
@@ -372,7 +394,7 @@ func (flow *valueFlow) libraryFunction(declaration *shimast.Node) *entity {
 }
 
 // foreign is a value that a package, or a declaration without a body, gives.
-func (flow *valueFlow) foreign(declaration *shimast.Node) *entity {
+func (flow *programFlow) foreign(declaration *shimast.Node) *entity {
 	held, found := flow.library[declaration]
 	if !found {
 		held = newEntity(packageEntity, declaration)
@@ -384,7 +406,7 @@ func (flow *valueFlow) foreign(declaration *shimast.Node) *entity {
 
 // memberName is the name of a member, or false when it is not known. An array
 // index is the same member for every index.
-func (flow *valueFlow) memberName(name *shimast.Node) (string, bool) {
+func (flow *programFlow) memberName(name *shimast.Node) (string, bool) {
 	switch name.Kind {
 	case shimast.KindIdentifier, shimast.KindPrivateIdentifier:
 		return name.Text(), true
@@ -396,13 +418,13 @@ func (flow *valueFlow) memberName(name *shimast.Node) (string, bool) {
 }
 
 // keyName is the name of a member that an expression gives, or false.
-func (flow *valueFlow) keyName(key *shimast.Node) (string, bool) {
+func (flow *programFlow) keyName(key *shimast.Node) (string, bool) {
 	key = skipOuter(key)
 
 	switch key.Kind {
 	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral, shimast.KindNumericLiteral:
 		if isNumber(key.Text()) {
-			return elementsMember, true
+			return elementsName, true
 		}
 
 		return key.Text(), true

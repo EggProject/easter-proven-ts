@@ -93,7 +93,7 @@ func (search *madeSearch) ownVariable(name *shimast.Node) *shimast.Symbol {
 	if declaration.Kind != shimast.KindVariableDeclaration || declaration.Name().Kind != shimast.KindIdentifier ||
 		declaration.Parent.Kind != shimast.KindVariableDeclarationList ||
 		takesElements(declaration.Parent.Parent) ||
-		functionAround(declaration) != search.function || !search.analyzer.runsWith(name, declaration) {
+		outerFunction(declaration) != search.function || !search.analyzer.runsWith(name, declaration) {
 		return nil
 	}
 
@@ -117,8 +117,6 @@ func (search *madeSearch) assignsMade(use *shimast.Node) bool {
 // the function has made without elements, and that gets only made values: every use of
 // it reads it, or is groups.set(key, value) with such a value.
 func (search *madeSearch) isMadeElement(call *shimast.Node) bool {
-	const getMethod = "get"
-
 	callee := skipOuter(call.Expression())
 	if callee.Kind != shimast.KindPropertyAccessExpression || callee.Name().Text() != getMethod {
 		return false

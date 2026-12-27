@@ -42,6 +42,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/a-decorator-on-the-method-add.ts",
+        "line": 20,
+        "contains": [
+          "list is passed to new Basket().addAll, which runs code that can change list, and parameter values of new Basket().addAll has a readonly field: list is declared outside this function"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/a-field-with-a-function-gets-this.ts",
         "line": 9,
@@ -50,12 +58,6 @@
           "this.items.add(value + 1) at src/a-field-with-a-function-gets-this.ts:10 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/a-field-with-a-hash-gets-the-list.ts",
-        "line": 5,
-        "contains": ["values is stored in this.#items: values is a parameter without Owned."]
       },
       {
         "code": "CP200",
@@ -86,12 +88,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/a-field-with-a-hash-is-returned.ts",
-        "line": 5,
-        "contains": ["this.#items is returned: this is an implicit parameter without Owned."]
-      },
-      {
         "code": "CP200",
         "file": "src/a-field-with-a-hash-is-returned.ts",
         "line": 8,
@@ -112,12 +108,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/a-method-hands-out-this.ts",
-        "line": 5,
-        "contains": ["this is returned: this is an implicit parameter without Owned."]
-      },
-      {
         "code": "CP200",
         "file": "src/a-method-hands-out-this.ts",
         "line": 8,
@@ -126,12 +116,6 @@
           "this.items.add(value + 1) at src/a-method-hands-out-this.ts:9 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/a-method-returns-this-and-its-list.ts",
-        "line": 5,
-        "contains": ["this is returned: this is an implicit parameter without Owned."]
       },
       {
         "code": "CP200",
@@ -158,7 +142,7 @@
         "file": "src/a-public-add-that-a-subclass-replaces.ts",
         "line": 20,
         "contains": [
-          "list is used after it was captured by the function at src/a-public-add-that-a-subclass-replaces.ts:14, which can run after the module top level ends."
+          "list is passed to new Loud().addAll, which runs code that can change list, and parameter values of new Loud().addAll has a readonly field: list is declared outside this function"
         ]
       },
       {
@@ -244,7 +228,9 @@
         "code": "CP403",
         "file": "src/the-constructor-stores-this.ts",
         "line": 6,
-        "contains": ["this is stored in kept: this is an implicit parameter without Owned."]
+        "contains": [
+          "this is stored in kept: this is the object the constructor makes, and the caller of the constructor gets it"
+        ]
       },
       {
         "code": "CP200",
@@ -271,7 +257,7 @@
         "file": "src/the-initial-value-is-a-list-of-the-module.ts",
         "line": 12,
         "contains": [
-          "shared is used after it was captured by the function at src/the-initial-value-is-a-list-of-the-module.ts:3, which can run after the module top level ends."
+          "shared is passed to new Basket().addAll, which runs code that can change shared, and parameter values of new Basket().addAll has a readonly field: shared is declared outside this function"
         ]
       },
       {
@@ -305,12 +291,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/the-private-list-is-returned.ts",
-        "line": 5,
-        "contains": ["this.items is returned: this is an implicit parameter without Owned."]
-      },
-      {
         "code": "CP200",
         "file": "src/the-private-list-is-returned.ts",
         "line": 8,
@@ -318,6 +298,14 @@
           "End not proven for the for...of over values in Basket.addAll",
           "this.items.add(value + 1) at src/the-private-list-is-returned.ts:9 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-private-list-is-returned.ts",
+        "line": 15,
+        "contains": [
+          "basket and basket.all() are passed to basket.addAll together, and parameter this of basket.addAll can change them"
         ]
       },
       {

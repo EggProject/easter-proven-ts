@@ -3,12 +3,6 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP403",
-        "file": "src/getters.ts",
-        "line": 50,
-        "contains": ["kept is stored in this.#kept: kept is a parameter without Owned."]
-      },
-      {
         "code": "CP200",
         "file": "src/getters.ts",
         "line": 67,
@@ -57,12 +51,6 @@
           "value.add(value.size + 1) at src/getters.ts:61 can add an element to from during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/getters.ts",
-        "line": 99,
-        "contains": ["from is stored in holder.target: from is a parameter without Owned."]
       },
       {
         "code": "CP200",
@@ -215,14 +203,6 @@
         "line": 180,
         "contains": [
           "own is used after it was captured by the function at src/reads-and-writes.ts:176, which can run after writtenInALiteral returns."
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/reads-and-writes.ts",
-        "line": 181,
-        "contains": [
-          "item is used after it was captured by the function at src/reads-and-writes.ts:176, which can run after writtenInALiteral returns."
         ]
       },
       {

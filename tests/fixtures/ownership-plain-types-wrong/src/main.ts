@@ -5,14 +5,23 @@ type Person = { name: string };
 
 let lastPerson: Person | undefined = undefined;
 
-export function returnsNames(names: string[]): string[] {
-  return names;
-}
-
-export function storesAPerson(person: Person): void {
+function storePerson(person: Person): void {
   lastPerson = person;
 }
 
-export function returnsInANewObject(names: string[]): { names: string[] } {
-  return { names };
+export function renamedAfterStoring(): string {
+  const person: Person = { name: "Ada" };
+  storePerson(person);
+  person.name = "Grace";
+  return person.name;
+}
+
+const sharedNames: string[] = [];
+
+export function returnsTheSharedNames(): string[] {
+  return sharedNames;
+}
+
+export function returnsInANewObject(): { names: string[] } {
+  return { names: sharedNames };
 }

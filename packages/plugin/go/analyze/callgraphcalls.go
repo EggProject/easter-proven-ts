@@ -17,8 +17,8 @@ type callFlow struct {
 	result   *valueCell
 	// entered are the targets that were followed, values those of them that the
 	// callee itself can hold. The others are only declared by its type.
-	entered   map[*entity]bool
-	values    map[*entity]bool
+	entered   []*entity
+	values    []*entity
 	arguments []*valueCell
 	missing   []missingEnd
 	// known says that the call runs a target whose code the graph follows, outside
@@ -41,22 +41,22 @@ type missingEnd struct {
 }
 
 // newCall is a call at a place without arguments.
-func (flow *valueFlow) newCall(site *shimast.Node, result *valueCell) *callFlow {
+func (flow *programFlow) newCall(site *shimast.Node, receiver, result *valueCell) *callFlow {
 	runner, found := flow.runners[site]
 	if !found {
 		runner = flow.graph.runner(site)
 	}
 
 	return &callFlow{
-		site: site, runner: runner, receiver: newCell(), result: result,
-		entered: map[*entity]bool{}, values: map[*entity]bool{}, arguments: noArguments(), missing: nil,
+		site: site, runner: runner, receiver: receiver, result: result,
+		entered: nil, values: nil, arguments: noArguments(), missing: nil,
 		known: false, outside: false, unknown: false, spread: false, direct: false, constructs: false,
 	}
 }
 
 // callExpression is a call or a new expression. The code of a module runs once,
 // so import() and require() repeat nothing.
-func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
+func (flow *programFlow) callExpression(node *shimast.Node, into *valueCell) {
 	callee := skipOuter(node.Expression())
 	if callee.Kind == shimast.KindImportKeyword {
 		flow.importCall(node)
@@ -68,7 +68,7 @@ func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
 		return
 	}
 
-	call := flow.newCall(node, into)
+	call := flow.newCall(node, newCell(), into)
 	call.constructs = node.Kind == shimast.KindNewExpression || callee.Kind == shimast.KindSuperKeyword
 	call.direct = true
 	flow.calls = append(flow.calls, call)
@@ -92,16 +92,16 @@ func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
 
 // importCall is a call of import(). A name with another query runs the code of the same
 // module once more.
-func (flow *valueFlow) importCall(node *shimast.Node) {
+func (flow *programFlow) importCall(node *shimast.Node) {
 	if arguments := node.Arguments(); len(arguments) == settings.EmptyLength ||
-		!isTextLiteral(arguments[settings.FirstElement]) {
+		!isWrittenText(arguments[settings.FirstElement]) {
 		flow.undecideOnce(node, false, "the module that it loads is not known")
 	}
 }
 
 // passArguments are the values of the arguments of a call. After a spread the
 // positions are not known.
-func (flow *valueFlow) passArguments(call *callFlow, arguments []*shimast.Node) {
+func (flow *programFlow) passArguments(call *callFlow, arguments []*shimast.Node) {
 	for _, argument := range arguments {
 		if argument.Kind == shimast.KindSpreadElement {
 			call.spread, call.direct = true, false
@@ -113,7 +113,7 @@ func (flow *valueFlow) passArguments(call *callFlow, arguments []*shimast.Node) 
 }
 
 // receive notes the object of a method call: for super.method() it is this.
-func (flow *valueFlow) receive(call *callFlow, callee *shimast.Node) {
+func (flow *programFlow) receive(call *callFlow, callee *shimast.Node) {
 	if callee.Kind != shimast.KindPropertyAccessExpression && callee.Kind != shimast.KindElementAccessExpression {
 		return
 	}
@@ -126,7 +126,7 @@ func (flow *valueFlow) receive(call *callFlow, callee *shimast.Node) {
 }
 
 // superCall runs the constructor of the base class on the same instance.
-func (flow *valueFlow) superCall(call *callFlow, node *shimast.Node) {
+func (flow *programFlow) superCall(call *callFlow, node *shimast.Node) {
 	for parent := node.Parent; parent != nil; parent = parent.Parent {
 		if isClass(parent) {
 			made := flow.class(parent)
@@ -139,9 +139,9 @@ func (flow *valueFlow) superCall(call *callFlow, node *shimast.Node) {
 }
 
 // taggedTemplate is a call of the tag with the texts and the values.
-func (flow *valueFlow) taggedTemplate(node *shimast.Node, into *valueCell) {
+func (flow *programFlow) taggedTemplate(node *shimast.Node, into *valueCell) {
 	tagged := node.AsTaggedTemplateExpression()
-	call := flow.newCall(node, into)
+	call := flow.newCall(node, newCell(), into)
 	call.arguments = append(call.arguments, newCell())
 	flow.calls = append(flow.calls, call)
 
@@ -158,7 +158,7 @@ func (flow *valueFlow) taggedTemplate(node *shimast.Node, into *valueCell) {
 }
 
 // declaredCallee adds the function that the type checker finds for a call.
-func (flow *valueFlow) declaredCallee(call *callFlow) {
+func (flow *programFlow) declaredCallee(call *callFlow) {
 	signature := flow.graph.analyzer.checker.GetResolvedSignature(call.site)
 	if signature == nil || signature.Declaration() == nil {
 		return
@@ -181,7 +181,7 @@ func (flow *valueFlow) declaredCallee(call *callFlow) {
 
 // isForeign reports whether a declaration describes code that the project does
 // not contain.
-func (flow *valueFlow) isForeign(declaration *shimast.Node) bool {
+func (flow *programFlow) isForeign(declaration *shimast.Node) bool {
 	file := sourceFileOf(declaration)
 
 	return !flow.graph.analyzer.isProjectFile(file) || file.IsDeclarationFile || isAmbient(declaration)
@@ -189,13 +189,13 @@ func (flow *valueFlow) isForeign(declaration *shimast.Node) bool {
 
 // callsThrough follows call, apply and bind of a function: the target is the
 // receiver, and every argument can go to every parameter and to this.
-func (flow *valueFlow) callsThrough(call *callFlow, callee *shimast.Node) bool {
+func (flow *programFlow) callsThrough(call *callFlow, callee *shimast.Node) bool {
 	if callee.Kind != shimast.KindPropertyAccessExpression || !flow.graph.analyzer.callsPlatform(call.site) {
 		return false
 	}
 
 	binds := callee.Name().Text() == "bind"
-	if !binds && callee.Name().Text() != "call" && callee.Name().Text() != applyMethod {
+	if !binds && callee.Name().Text() != callMethod && callee.Name().Text() != applyMethod {
 		return false
 	}
 
@@ -223,7 +223,7 @@ func (flow *valueFlow) callsThrough(call *callFlow, callee *shimast.Node) bool {
 
 // callsIndirectly follows a call whose function is an argument or the receiver of another
 // one, and reports whether it is such a call.
-func (flow *valueFlow) callsIndirectly(call *callFlow, callee *shimast.Node) bool {
+func (flow *programFlow) callsIndirectly(call *callFlow, callee *shimast.Node) bool {
 	return flow.callsReflected(call, callee) || flow.callsThrough(call, callee)
 }
 
@@ -243,7 +243,7 @@ const (
 // (https://tc39.es/ecma262/multipage/reflection.html#sec-reflect.apply). Every other list,
 // a spread in front of it, and a third argument of construct, whose prototype is read,
 // leave the end of the call unknown.
-func (flow *valueFlow) reflectedList(call *callFlow, callee *shimast.Node) *shimast.Node {
+func (flow *programFlow) reflectedList(call *callFlow, callee *shimast.Node) *shimast.Node {
 	analyzer := flow.graph.analyzer
 	if callee.Kind != shimast.KindPropertyAccessExpression || !analyzer.callsPlatform(call.site) || call.spread {
 		return nil
@@ -271,13 +271,13 @@ func (flow *valueFlow) reflectedList(call *callFlow, callee *shimast.Node) *shim
 
 // callsReflected follows Reflect.apply and Reflect.construct, which run their first
 // argument with the elements of a list.
-func (flow *valueFlow) callsReflected(call *callFlow, callee *shimast.Node) bool {
+func (flow *programFlow) callsReflected(call *callFlow, callee *shimast.Node) bool {
 	list := flow.reflectedList(call, callee)
 	if list == nil {
 		return false
 	}
 
-	reflected := flow.newCall(call.site, call.result)
+	reflected := flow.newCall(call.site, newCell(), call.result)
 	reflected.constructs = callee.Name().Text() == constructFunction
 	flow.passArguments(reflected, list.AsArrayLiteralExpression().Elements.Nodes)
 
@@ -306,7 +306,7 @@ func (flow *valueFlow) callsReflected(call *callFlow, callee *shimast.Node) bool
 
 // bindFunction gives the arguments of bind to a function without running it. The
 // bound function gets the arguments of its calls at other positions.
-func (flow *valueFlow) bindFunction(call *callFlow, target *entity) {
+func (flow *programFlow) bindFunction(call *callFlow, target *entity) {
 	call.known = true
 
 	switch target.kind {
@@ -322,7 +322,7 @@ func (flow *valueFlow) bindFunction(call *callFlow, target *entity) {
 }
 
 // boundOf is the value of a function after bind.
-func (flow *valueFlow) boundOf(target *entity) *entity {
+func (flow *programFlow) boundOf(target *entity) *entity {
 	if target.bound {
 		return target
 	}
@@ -347,18 +347,21 @@ func (analyzer *Analyzer) callsPlatform(node *shimast.Node) bool {
 }
 
 // enter lets a call run one of the values that its callee can hold.
-func (flow *valueFlow) enter(call *callFlow, target *entity) {
-	call.values[target] = true
+func (flow *programFlow) enter(call *callFlow, target *entity) {
+	if !slices.Contains(call.values, target) {
+		call.values = append(call.values, target)
+	}
+
 	flow.run(call, target)
 }
 
 // run lets a call run a target once.
-func (flow *valueFlow) run(call *callFlow, target *entity) {
-	if call.entered[target] {
+func (flow *programFlow) run(call *callFlow, target *entity) {
+	if slices.Contains(call.entered, target) {
 		return
 	}
 
-	call.entered[target] = true
+	call.entered = append(call.entered, target)
 
 	switch target.kind {
 	case functionEntity:
@@ -379,7 +382,7 @@ func (flow *valueFlow) run(call *callFlow, target *entity) {
 }
 
 // enterResolver is a call of a function that settles a Promise.
-func (flow *valueFlow) enterResolver(call *callFlow, target *entity) {
+func (flow *programFlow) enterResolver(call *callFlow, target *entity) {
 	call.known = true
 
 	for _, argument := range call.arguments {
@@ -389,7 +392,7 @@ func (flow *valueFlow) enterResolver(call *callFlow, target *entity) {
 
 // enterOutside is a call of a function that comes from outside of the project, or that is
 // not known.
-func (flow *valueFlow) enterOutside(call *callFlow, target *entity) {
+func (flow *programFlow) enterOutside(call *callFlow, target *entity) {
 	call.outside = call.outside || target.kind == outsideEntity
 	call.unknown = call.unknown || target.kind == unknownEntity
 	flow.put(call.result, target)
@@ -399,7 +402,7 @@ func (flow *valueFlow) enterOutside(call *callFlow, target *entity) {
 // enterPackage is a call of a function without a body in the project. Nothing
 // shows that it ends, unless it belongs to the library of the plugin or to a
 // package that the project excludes.
-func (flow *valueFlow) enterPackage(call *callFlow, target *entity) {
+func (flow *programFlow) enterPackage(call *callFlow, target *entity) {
 	file := sourceFileOf(target.node)
 
 	if flow.graph.analyzer.excludedPackage(target.node) != "" ||
@@ -420,7 +423,7 @@ func (flow *valueFlow) enterPackage(call *callFlow, target *entity) {
 
 // giveAway runs every function of the project that a call gives to code that the
 // graph does not see, also inside of an object: that code can run it at once.
-func (flow *valueFlow) giveAway(call *callFlow) {
+func (flow *programFlow) giveAway(call *callFlow) {
 	for _, argument := range call.arguments {
 		given, isNew := flow.result(call.site, argument, "given")
 		if !isNew {
@@ -435,9 +438,9 @@ func (flow *valueFlow) giveAway(call *callFlow) {
 				flow.runHidden(
 					call.site,
 					held,
-					flow.singleValue(flow.outside),
-					[]*valueCell{flow.singleValue(flow.outside)},
-					newCell(),
+					flow.only(flow.outside),
+					[]*valueCell{flow.only(flow.outside)},
+					flow.ignored,
 				)
 			}
 		})
@@ -446,7 +449,7 @@ func (flow *valueFlow) giveAway(call *callFlow) {
 
 // enterFunction adds the edge to a function, and connects the arguments with its
 // parameters and its result with the result of the call.
-func (flow *valueFlow) enterFunction(call *callFlow, target *entity) {
+func (flow *programFlow) enterFunction(call *callFlow, target *entity) {
 	made := flow.function(target.node)
 	passing := *call
 	passing.direct, passing.spread = call.direct && !target.bound, call.spread || target.bound
@@ -469,7 +472,7 @@ func (flow *valueFlow) enterFunction(call *callFlow, target *entity) {
 }
 
 // pass connects the arguments of a call with the parameters of a function.
-func (flow *valueFlow) pass(call *callFlow, made *functionFlow) {
+func (flow *programFlow) pass(call *callFlow, made *functionCells) {
 	first := firstParameter(made.held.node)
 
 	for index, argument := range call.arguments {
@@ -491,7 +494,7 @@ func (flow *valueFlow) pass(call *callFlow, made *functionFlow) {
 
 // enterClass adds the edge to the constructor of a class and the initializers of
 // its fields.
-func (flow *valueFlow) enterClass(call *callFlow, target *entity) {
+func (flow *programFlow) enterClass(call *callFlow, target *entity) {
 	made := flow.class(target.node)
 	constructor := constructorOf(target.node)
 	passing := *call
@@ -517,7 +520,7 @@ func (flow *valueFlow) enterClass(call *callFlow, target *entity) {
 
 // runMember runs a member of a value that the language or the library runs
 // without a call in the source.
-func (flow *valueFlow) runMember(
+func (flow *programFlow) runMember(
 	site *shimast.Node, receivers *valueCell, name string, arguments []*valueCell, result *valueCell,
 ) {
 	flow.each(receivers, func(held *entity) {
@@ -526,22 +529,31 @@ func (flow *valueFlow) runMember(
 		}
 
 		// this is the object that has the method, and no other one of the place.
-		owner := flow.singleValue(held)
-		use := flow.newUse(site, owner, newCell())
-		use.name, use.named, use.hidden = name, true, true
+		owner := flow.only(held)
+		member := flow.hiddenMember(held, name)
+		flow.each(member.getters, func(getter *entity) { flow.runHidden(site, getter, owner, nil, member.values) })
+		flow.runFound(site, member, func(target *entity) { flow.runHidden(site, target, owner, arguments, result) })
+	})
+}
 
-		flow.read(held, use)
-		flow.each(use.into, func(target *entity) { flow.runHidden(site, target, owner, arguments, result) })
+// runFound runs what a member is, and what stands for the whole object where the place
+// can be an object of code outside of the project.
+func (flow *programFlow) runFound(site *shimast.Node, member *hiddenMember, run func(target *entity)) {
+	flow.each(member.values, run)
+	flow.each(member.whole, func(whole *entity) {
+		if whole.kind == outsideEntity || !flow.graph.analyzer.isPrimitive(site) {
+			run(whole)
+		}
 	})
 }
 
 // runHidden runs a function at a place that does not call it by its arguments: an
 // accessor, a callback of the library, a conversion.
-func (flow *valueFlow) runHidden(
+func (flow *programFlow) runHidden(
 	site *shimast.Node, target *entity, receivers *valueCell, arguments []*valueCell, result *valueCell,
 ) {
-	call := flow.newCall(site, result)
-	call.arguments, call.receiver = arguments, receivers
+	call := flow.newCall(site, receivers, result)
+	call.arguments = arguments
 	flow.enter(call, target)
 
 	if call.unknown || len(call.missing) > settings.EmptyLength {
@@ -558,9 +570,9 @@ const hiddenRun = "it runs code that is not known"
 func (call *callFlow) isFollowed() bool { return call.known || call.outside }
 
 // decide tells the graph why the target or the end of a call is not known.
-func (flow *valueFlow) decide(call *callFlow) {
+func (flow *programFlow) decide(call *callFlow) {
 	for _, missing := range call.missing {
-		if call.values[missing.target] || !call.isFollowed() {
+		if slices.Contains(call.values, missing.target) || !call.isFollowed() {
 			flow.undecideOnce(call.site, true, missing.reason)
 		}
 	}
@@ -572,7 +584,7 @@ func (flow *valueFlow) decide(call *callFlow) {
 
 // isRequire reports whether a call of a JavaScript file loads a module: TypeScript
 // takes require with a text for an import, unless the project declares the name.
-func (flow *valueFlow) isRequire(node, callee *shimast.Node) bool {
+func (flow *programFlow) isRequire(node, callee *shimast.Node) bool {
 	if flow.reloads || !looksLikeRequire(node, callee) {
 		return false
 	}
@@ -588,10 +600,10 @@ func (flow *valueFlow) isRequire(node, callee *shimast.Node) bool {
 func looksLikeRequire(node, callee *shimast.Node) bool {
 	return node.Kind == shimast.KindCallExpression && node.Flags&shimast.NodeFlagsJavaScriptFile != noFlags &&
 		callee.Kind == shimast.KindIdentifier && callee.Text() == "require" &&
-		len(node.Arguments()) == singleMember && isTextLiteral(node.Arguments()[settings.FirstElement])
+		len(node.Arguments()) == singleMember && isWrittenText(node.Arguments()[settings.FirstElement])
 }
 
-func isTextLiteral(node *shimast.Node) bool {
+func isWrittenText(node *shimast.Node) bool {
 	return node.Kind == shimast.KindStringLiteral || node.Kind == shimast.KindNoSubstitutionTemplateLiteral
 }
 

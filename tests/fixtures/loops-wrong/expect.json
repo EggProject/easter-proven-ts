@@ -15,6 +15,14 @@
       {
         "code": "CP100",
         "file": "src/main.ts",
+        "line": 19,
+        "contains": [
+          "Contract violated: end of the while loop in stepDown can break that every run of the loop ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
         "line": 22,
         "contains": [
           "return value of stepDown",
@@ -30,14 +38,6 @@
           "return value of forEachUnguarded",
           "after 2 iterations of the forEach loop at src/main.ts:28",
           "=> returns Infinity"
-        ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/main.ts",
-        "line": 19,
-        "contains": [
-          "Contract violated: end of the while loop in stepDown can break that every run of the loop ends"
         ]
       }
     ]

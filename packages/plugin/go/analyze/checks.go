@@ -113,7 +113,7 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 		shapeScalar:  func(current *shape) string { return current.contract.Name },
 		shapeLiteral: func(current *shape) string { return literalHelperName(current.literal) },
 		shapeTypeof: func(current *shape) string {
-			return map[string]string{"bigint": bigIntObject, "symbol": "Symbol"}[current.literal]
+			return map[string]string{"bigint": bigIntObject, "symbol": symbolTypeName}[current.literal]
 		},
 		shapeArray:        func(current *shape) string { return "ArrayOf" + helperBaseName(current.element()) },
 		shapeTuple:        fixed("Tuple"),
@@ -124,8 +124,8 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 				helperBaseName(current.members[valueMember])
 		},
 		shapeSet:          func(current *shape) string { return "SetOf" + helperBaseName(current.element()) },
-		shapeFunction:     fixed("Function"),
-		shapeNonPrimitive: fixed("Object"),
+		shapeFunction:     fixed(functionTypeName),
+		shapeNonPrimitive: fixed(objectTypeName),
 	}
 }
 

@@ -1,15 +1,13 @@
 package analyze
 
 import (
-	"slices"
-
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // findSubclasses notes for each class of the project the classes that extend it.
-func (flow *valueFlow) findSubclasses(node *shimast.Node) {
+func (flow *programFlow) findSubclasses(node *shimast.Node) {
 	if node.Kind == shimast.KindIdentifier && node.Text() == "require" && !isRequireOnly(node) {
 		flow.reloads = true
 	}
@@ -26,7 +24,7 @@ func (flow *valueFlow) findSubclasses(node *shimast.Node) {
 }
 
 // noteSubclass notes a class for the class that it extends.
-func (flow *valueFlow) noteSubclass(class *shimast.Node) {
+func (flow *programFlow) noteSubclass(class *shimast.Node) {
 	heritage := baseExpression(class)
 	if heritage == nil {
 		return
@@ -40,7 +38,7 @@ func (flow *valueFlow) noteSubclass(class *shimast.Node) {
 }
 
 // declarationsOf are the declarations of the name that an expression uses.
-func (flow *valueFlow) declarationsOf(expression *shimast.Node) []*shimast.Node {
+func (flow *programFlow) declarationsOf(expression *shimast.Node) []*shimast.Node {
 	if expression.Kind == shimast.KindPropertyAccessExpression {
 		expression = expression.Name()
 	}
@@ -83,22 +81,8 @@ func baseExpression(class *shimast.Node) *shimast.Node {
 	return nil
 }
 
-// constructorOf is the constructor with a body of a class, or nil.
-func constructorOf(class *shimast.Node) *shimast.Node {
-	members := class.Members()
-
-	index := slices.IndexFunc(members, func(member *shimast.Node) bool {
-		return member.Kind == shimast.KindConstructor && member.Body() != nil
-	})
-	if index < settings.EmptyLength {
-		return nil
-	}
-
-	return members[index]
-}
-
 // class is the value of a class, and its instances.
-func (flow *valueFlow) class(node *shimast.Node) *classFlow {
+func (flow *programFlow) class(node *shimast.Node) *classFlow {
 	if made, found := flow.classes[node]; found {
 		return made
 	}
@@ -131,10 +115,10 @@ func (flow *valueFlow) class(node *shimast.Node) *classFlow {
 
 // implicitConstructor passes the arguments of a class without a constructor to
 // its base class.
-func (flow *valueFlow) implicitConstructor(made *classFlow, heritage *shimast.Node) {
+func (flow *programFlow) implicitConstructor(made *classFlow, heritage *shimast.Node) {
 	site := heritage.Parent
 	flow.runners[site] = made.held.node
-	call := flow.newCall(site, newCell())
+	call := flow.newCall(site, newCell(), flow.ignored)
 	call.arguments, call.spread = []*valueCell{made.passed}, true
 	call.receiver, call.constructs = made.self, true
 	flow.calls = append(flow.calls, call)
@@ -142,7 +126,7 @@ func (flow *valueFlow) implicitConstructor(made *classFlow, heritage *shimast.No
 }
 
 // extend gives a class what it inherits from a base class.
-func (flow *valueFlow) extend(made *classFlow, base *entity) {
+func (flow *programFlow) extend(made *classFlow, base *entity) {
 	if base.kind != classEntity {
 		made.instance.overrides = made.instance.overrides || base.kind == libraryEntity
 		flow.put(made.instance.parents, base)
@@ -159,7 +143,7 @@ func (flow *valueFlow) extend(made *classFlow, base *entity) {
 }
 
 // classMember adds a member of a class to its instances, or to the class itself.
-func (flow *valueFlow) classMember(made *classFlow, member *shimast.Node) {
+func (flow *programFlow) classMember(made *classFlow, member *shimast.Node) {
 	switch member.Kind {
 	case shimast.KindConstructor:
 		if isCode(member) {
@@ -175,7 +159,7 @@ func (flow *valueFlow) classMember(made *classFlow, member *shimast.Node) {
 	}
 }
 
-func (flow *valueFlow) classMethod(made *classFlow, member *shimast.Node) {
+func (flow *programFlow) classMethod(made *classFlow, member *shimast.Node) {
 	owner, this := made.instance, made.self
 	if isStaticMember(member) {
 		owner, this = made.held, made.statics
@@ -185,7 +169,7 @@ func (flow *valueFlow) classMethod(made *classFlow, member *shimast.Node) {
 	flow.declare(owner, member)
 }
 
-func (flow *valueFlow) field(made *classFlow, member *shimast.Node) {
+func (flow *programFlow) field(made *classFlow, member *shimast.Node) {
 	owner := made.instance
 	if isStaticMember(member) {
 		owner = made.held
@@ -200,7 +184,7 @@ func (flow *valueFlow) field(made *classFlow, member *shimast.Node) {
 
 // declare notes that an entity has a member of its own, which hides the inherited
 // one. An accessor hides only its own direction: the other one can be inherited.
-func (flow *valueFlow) declare(owner *entity, member *shimast.Node) {
+func (flow *programFlow) declare(owner *entity, member *shimast.Node) {
 	if name, known := flow.memberName(member.Name()); known && member.Kind != shimast.KindGetAccessor &&
 		member.Kind != shimast.KindSetAccessor {
 		owner.declared[name] = true
@@ -209,7 +193,7 @@ func (flow *valueFlow) declare(owner *entity, member *shimast.Node) {
 
 // constructor connects the constructor of a class with its instances and with
 // the fields that its parameters declare.
-func (flow *valueFlow) constructor(made *classFlow, constructor *shimast.Node) {
+func (flow *programFlow) constructor(made *classFlow, constructor *shimast.Node) {
 	function := flow.function(constructor)
 	flow.move(made.self, function.this)
 

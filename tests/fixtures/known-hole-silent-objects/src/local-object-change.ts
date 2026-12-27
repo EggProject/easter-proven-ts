@@ -8,9 +8,3 @@ export function byAssign(): number {
   Object.assign(item, { price: -1 });
   return item.price;
 }
-export class Basket {
-  readonly item: Item = { price: 1 };
-  lower(): void {
-    Object.assign(this.item, { price: -1 });
-  }
-}

@@ -27,7 +27,7 @@ type constructionCode struct {
 func constructionOf(class *shimast.Node) (constructionCode, bool) {
 	code := constructionCode{initializers: nil, constructor: nil, fields: nil}
 
-	if isDecorated(class) || slices.ContainsFunc(class.Members(), hasCalculatedName) {
+	if holdsDecorator(class) || slices.ContainsFunc(class.Members(), hasCalculatedName) {
 		return code, false
 	}
 
@@ -85,16 +85,6 @@ func callsBaseClass(call *shimast.Node) bool {
 	return call.Kind == shimast.KindCallExpression && call.Expression().Kind == shimast.KindSuperKeyword
 }
 
-// classAround is the class that a node stands in.
-func classAround(node *shimast.Node) *shimast.Node {
-	class := node.Parent
-	for class != nil && !isClass(class) {
-		class = class.Parent
-	}
-
-	return class
-}
-
 // constructsPlainly reports whether the constructor of a class of the library that a
 // class of the project extends runs no code of the project. The one of a Set calls add
 // for each element, which the class can replace, and the one of a Promise calls what it
@@ -119,7 +109,7 @@ func (analyzer *Analyzer) constructsPlainly(base *shimast.Node, arguments []*shi
 
 // inConstruction searches the code that new runs for a class of the project.
 func (found *growth) inConstruction(call *shimast.Node) {
-	class := found.analyzer.classOf(skipOuter(call.Expression()))
+	class := found.analyzer.classNamed(skipOuter(call.Expression()))
 	if class == nil {
 		found.unknown = true
 	} else {
@@ -163,7 +153,7 @@ func (found *growth) inBaseClass(class, call *shimast.Node) {
 		return
 	}
 
-	if known := found.analyzer.classOf(base); found.analyzer.searchListReplacements().prototypes {
+	if known := found.analyzer.classNamed(base); found.analyzer.searchListReplacements().prototypes {
 		found.unknown = true
 	} else if known != nil {
 		found.inClass(known, call)
@@ -174,7 +164,7 @@ func (found *growth) inBaseClass(class, call *shimast.Node) {
 
 // inConstruction searches the code that new runs for a class of the project.
 func (growth *growthSearch) inConstruction(call *shimast.Node) {
-	class := growth.analyzer.classOf(skipOuter(call.Expression()))
+	class := growth.analyzer.classNamed(skipOuter(call.Expression()))
 	if class == nil {
 		growth.inUnknown(call)
 	} else {
@@ -217,7 +207,7 @@ func (growth *growthSearch) inBaseClass(class, call *shimast.Node) {
 		return
 	}
 
-	if known := growth.analyzer.classOf(base); growth.analyzer.searchListReplacements().prototypes {
+	if known := growth.analyzer.classNamed(base); growth.analyzer.searchListReplacements().prototypes {
 		growth.inUnknown(call)
 	} else if known != nil {
 		growth.inClass(known, call)
@@ -242,9 +232,9 @@ func extendedClass(class *shimast.Node) *shimast.Node {
 	return nil
 }
 
-// classOf is the class of the project that a name stands for, or nil, also for one
+// classNamed is the class of the project that a name stands for, or nil, also for one
 // that extends itself through others.
-func (analyzer *Analyzer) classOf(name *shimast.Node) *shimast.Node {
+func (analyzer *Analyzer) classNamed(name *shimast.Node) *shimast.Node {
 	class := analyzer.declaredClass(name)
 
 	seen := []*shimast.Node{}

@@ -303,7 +303,7 @@ import { runForever, runForever as serve } from "./index";
 import * as library from "./index";
 declare const waiting: Promise<void>;
 export async function named(): Promise<void> { await runForever(async (): Promise<void> => { await waiting; }); }
-export async function renamed(): Promise<void> { await serve((): Promise<void> => waiting); }
+export async function renamedTerms(): Promise<void> { await serve((): Promise<void> => waiting); }
 export async function whole(): Promise<void> { await (library.runForever((): Promise<void> => waiting)); }
 `, foreverLibrary)
 

@@ -41,20 +41,6 @@ export function ofAParameter(price: PositiveOrZeroNumber): number {
   lower();
   return price;
 }
-export function ofAnArray(): number {
-  const prices: PositiveOrZeroNumber[] = [];
-  const add = (): void => {
-    prices.push(-1);
-  };
-  add();
-  return prices.length === 0 ? 0 : prices[0]!;
-}
-export function ofAnElement(prices: PositiveOrZeroNumber[]): void {
-  const lower = (): void => {
-    prices[0] = -1;
-  };
-  lower();
-}
 export function byAnIndexedForEach(prices: readonly number[]): number {
   let last: PositiveOrZeroNumber = 1;
   prices.forEach((price: number, index: number): void => {

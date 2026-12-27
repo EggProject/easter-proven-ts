@@ -9,6 +9,30 @@
         "contains": ["Contract violated: argument items[0] of result.push in copiedWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/assigning-switch.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of rate"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assignment-in-finally.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of finished"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assignment-in-finally.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of finishedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assignment-in-try.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of tried"]
+      },
+      {
         "code": "CP100",
         "file": "src/block-level-function.ts",
         "line": 17,
@@ -21,6 +45,24 @@
         "contains": ["Contract violated: return value of keptWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/break-statement.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of firstLarge"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/case-value-behind-default.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of chosenWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/catch-binding.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of reason"]
+      },
+      {
         "code": "CP100",
         "file": "src/comma-operator.ts",
         "line": 10,
@@ -28,9 +70,27 @@
       },
       {
         "code": "CP100",
+        "file": "src/conditional-operator-undefined.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of firstNameWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conditional-operator-undefined.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of firstPriceWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/conditional-operator.ts",
         "line": 7,
         "contains": ["Contract violated: return value of cappedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/continue-statement.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of lastLarge"]
       },
       {
         "code": "CP100",
@@ -58,210 +118,6 @@
       },
       {
         "code": "CP100",
-        "file": "src/finally-override.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value of settledWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/for-loop.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value of countedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/for-of-loop.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value of largestWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/function-hoisting.ts",
-        "line": 10,
-        "contains": ["Contract violated: return value of earlyWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/if-statement.ts",
-        "line": 12,
-        "contains": ["Contract violated: return value of absoluteWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/logical-operators.ts",
-        "line": 10,
-        "contains": ["Contract violated: return value of eitherWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/mutual-recursion.ts",
-        "line": 10,
-        "contains": ["Contract violated: argument count of odd in evenWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/rethrown-error.ts",
-        "line": 17,
-        "contains": ["Contract violated: return value of rethrownWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/switch-fall-through.ts",
-        "line": 16,
-        "contains": ["Contract violated: return value of rateWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/switch-statement.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value of byKindWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/termination.ts",
-        "line": 4,
-        "contains": [
-          "Contract violated: end of the for loop in spin can break that every run of the loop ends.",
-          " => the loop never ends"
-        ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/termination.ts",
-        "line": 19,
-        "contains": [
-          "Contract violated: end of the while loop in countedWrong can break that every run of the loop ends.",
-          " => the loop never ends"
-        ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/text-length-in-loop.ts",
-        "line": 19,
-        "contains": ["Contract violated: return value of lastPairWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/throw-statement.ts",
-        "line": 14,
-        "contains": ["Contract violated: return value of reducedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/try-catch.ts",
-        "line": 20,
-        "contains": ["Contract violated: return value of parsedWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/undefined-in-loop.ts",
-        "line": 34,
-        "contains": ["Contract not proven for return value of absentWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/undefined-in-loop.ts",
-        "line": 44,
-        "contains": ["Contract not proven for return value of absentTextWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/undefined-in-loop.ts",
-        "line": 54,
-        "contains": ["Contract not proven for return value of absentInCallbackWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/undefined-in-loop.ts",
-        "line": 65,
-        "contains": ["Contract not proven for return value of absentFoldWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/undefined-in-loop.ts",
-        "line": 21,
-        "contains": ["End not proven for the for...of over names in presentText."]
-      },
-      {
-        "code": "CP100",
-        "file": "src/using-in-loop.ts",
-        "line": 18,
-        "contains": ["Contract violated: return value of largestWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/using-in-loop.ts",
-        "line": 8,
-        "contains": ["End not proven for the for...of over resources in largest."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/using-in-loop.ts",
-        "line": 15,
-        "contains": ["End not proven for the for...of over resources in largestWrong."]
-      },
-      {
-        "code": "CP100",
-        "file": "src/while-loop.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value of countedWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/assigning-switch.ts",
-        "line": 12,
-        "contains": ["Contract not proven for return value of rate"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/assignment-in-finally.ts",
-        "line": 10,
-        "contains": ["Contract not proven for return value of finished"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/assignment-in-finally.ts",
-        "line": 19,
-        "contains": ["Contract not proven for return value of finishedWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/assignment-in-try.ts",
-        "line": 10,
-        "contains": ["Contract not proven for return value of tried"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/break-statement.ts",
-        "line": 11,
-        "contains": ["Contract not proven for return value of firstLarge"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/catch-binding.ts",
-        "line": 10,
-        "contains": ["Contract not proven for return value of reason"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/conditional-operator-undefined.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value of firstNameWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/conditional-operator-undefined.ts",
-        "line": 18,
-        "contains": ["Contract violated: return value of firstPriceWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/continue-statement.ts",
-        "line": 11,
-        "contains": ["Contract not proven for return value of lastLarge"]
-      },
-      {
-        "code": "CP100",
         "file": "src/endless-recursion.ts",
         "line": 4,
         "contains": [
@@ -269,10 +125,22 @@
         ]
       },
       {
+        "code": "CP100",
+        "file": "src/finally-override.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of settledWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/for-in.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of keyCount"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/for-loop.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of countedWrong"]
       },
       {
         "code": "CP100",
@@ -299,6 +167,12 @@
         "contains": ["Contract not proven for return value of last"]
       },
       {
+        "code": "CP100",
+        "file": "src/for-of-loop.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of largestWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/for-of-map.ts",
         "line": 6,
@@ -315,6 +189,66 @@
         "file": "src/for-of-string.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-hoisting.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of earlyWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 49,
+        "contains": [
+          "Contract violated: return value of getterWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 62,
+        "contains": [
+          "Contract violated: return value of getterInPatternWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 75,
+        "contains": [
+          "Contract violated: return value of getterInSpreadWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 87,
+        "contains": [
+          "Contract violated: return value of textWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 98,
+        "contains": [
+          "Contract violated: return value of callbackWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 109,
+        "contains": [
+          "Contract violated: return value of namedComparatorWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/if-statement.ts",
+        "line": 12,
+        "contains": ["Contract violated: return value of absoluteWrong"]
       },
       {
         "code": "CP200",
@@ -339,6 +273,12 @@
         "file": "src/logical-operator-values.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of second"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/logical-operators.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of eitherWrong"]
       },
       {
         "code": "CP100",
@@ -369,6 +309,12 @@
         "file": "src/loop-target.ts",
         "line": 8,
         "contains": ["Contract violated: value assigned to item.price in field"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-target.ts",
+        "line": 11,
+        "contains": ["Contract not proven for end of the for...in loop in fieldInAForIn."]
       },
       {
         "code": "CP200",
@@ -410,19 +356,19 @@
         "code": "CP200",
         "file": "src/loop-target.ts",
         "line": 37,
-        "contains": ["item.name in keyOfAnArray"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/loop-target.ts",
-        "line": 11,
-        "contains": ["Contract not proven for end of the for...in loop in fieldInAForIn."]
+        "contains": ["Contract not proven for end of the for...in loop in keyOfAnArray."]
       },
       {
         "code": "CP200",
         "file": "src/loop-target.ts",
         "line": 37,
-        "contains": ["Contract not proven for end of the for...in loop in keyOfAnArray."]
+        "contains": ["item.name in keyOfAnArray"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutual-recursion.ts",
+        "line": 10,
+        "contains": ["Contract violated: argument count of odd in evenWrong"]
       },
       {
         "code": "CP200",
@@ -533,6 +479,108 @@
         "contains": ["Contract not proven for return value of nameOfAForInWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/rethrown-error.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of rethrownWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/switch-fall-through.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of rateWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/switch-statement.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of byKindWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/termination.ts",
+        "line": 4,
+        "contains": [
+          "Contract violated: end of the for loop in spin can break that every run of the loop ends.",
+          " => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/termination.ts",
+        "line": 19,
+        "contains": [
+          "Contract violated: end of the while loop in countedWrong can break that every run of the loop ends.",
+          " => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/text-length-in-loop.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of lastPairWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/throw-statement.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of reducedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/try-catch.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of parsedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-in-loop.ts",
+        "line": 21,
+        "contains": ["End not proven for the for...of over names in presentText."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-in-loop.ts",
+        "line": 34,
+        "contains": ["Contract not proven for return value of absentWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-in-loop.ts",
+        "line": 44,
+        "contains": ["Contract not proven for return value of absentTextWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-in-loop.ts",
+        "line": 54,
+        "contains": ["Contract not proven for return value of absentInCallbackWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-in-loop.ts",
+        "line": 65,
+        "contains": ["Contract not proven for return value of absentFoldWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/using-in-loop.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over resources in largest."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/using-in-loop.ts",
+        "line": 15,
+        "contains": ["End not proven for the for...of over resources in largestWrong."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/using-in-loop.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of largestWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/var-hoisting.ts",
         "line": 7,
@@ -543,6 +591,12 @@
         "file": "src/var-hoisting.ts",
         "line": 13,
         "contains": ["Contract not proven for return value of hoistedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/while-loop.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of countedWrong"]
       }
     ]
   }

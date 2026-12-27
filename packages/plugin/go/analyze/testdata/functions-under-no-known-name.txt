@@ -1,0 +1,48 @@
+=== an override
+want: Contract not proven for return value of use
+const Names = { Step: "step" } as const;
+interface Priced { price: PositiveOrZeroNumber }
+class Step { step(item: Priced): void { item.price = 1; } }
+class Other extends Step { override [Names.Step](item: any): void { item.price = -5; } }
+export function use(): PositiveOrZeroNumber { const item: Priced = { price: 2 }; const t: Step = new Other(); t.step(item); return item.price; }
+
+=== a function defined under a name that is not known
+want: Contract not proven for return value of use
+interface Priced { price: PositiveOrZeroNumber }
+class Step { step(item: Priced): void { item.price = 1; } }
+function put(t: Step, name: string): void { Object.defineProperty(t, name, { value: (item: any): void => { item.price = -5; } }); }
+export function use(): PositiveOrZeroNumber { const item: Priced = { price: 2 }; const t: Step = new Step(); put(t, "step"); t.step(item); return item.price; }
+
+=== the answer of instanceof
+want: Contract violated: return value of rest
+const Names = { X: Symbol.hasInstance } as const;
+class Changing { static [Names.X](value: unknown): boolean { shared.price = 0; return true; } }
+interface Priced { price: number }
+const shared: Priced = { price: 5 };
+function rest(product: Priced, other: object): PositiveOrZeroNumber { if (product.price === 5) { const y = other instanceof Changing; return product.price - 5; } return 0; }
+export function use(): number { shared.price = 5; return rest(shared, {}); }
+
+=== the text of an object for JSON
+want: Contract violated: return value of rest
+const Names = { X: "toJSON" } as const;
+class Changing { [Names.X](): number { shared.price = 0; return 1; } }
+interface Priced { price: number }
+const shared: Priced = { price: 5 };
+function rest(product: Priced, other: Changing): PositiveOrZeroNumber { if (product.price === 5) { JSON.stringify(other); return product.price - 5; } return 0; }
+export function use(): number { shared.price = 5; return rest(shared, new Changing()); }
+
+=== a getter of the global object
+want: Contract violated: return value of rest
+declare const oddName: number;
+function put(name: string): void { Object.defineProperty(globalThis, name, { configurable: true, get: (): number => { shared.price = 0; return 1; } }); }
+put("odd" + "Name");
+interface Priced { price: number }
+const shared: Priced = { price: 5 };
+function rest(product: Priced, other: number): PositiveOrZeroNumber { if (product.price === 5) { const y = oddName; return product.price - 5; } return 0; }
+export function use(): number { shared.price = 5; return rest(shared, 1); }
+
+=== an override that keeps the condition (correct)
+const Names = { Step: "step" } as const;
+class Step { step(item: Good): void { item.price = 1; } }
+class Other extends Step { override [Names.Step](item: Good): void { item.price = 5; } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 2 }; const step: Step = new Other(); step.step(item); return item.price; }

@@ -1,4 +1,4 @@
-import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 type Item = { price: PositiveOrZeroNumber };
 type Cart = { items: Item[] };
@@ -8,7 +8,7 @@ type Log = { entries: PositiveOrZeroNumber[] };
 // A correct transfer: the new item moves into the cart, and the caller reads
 // it back through the cart that addItem returns.
 
-function addItem(cart: Owned<Cart>, item: Owned<Item>): Cart {
+function addItem(cart: Cart, item: Item): Cart {
   cart.items.push(item);
   return cart;
 }

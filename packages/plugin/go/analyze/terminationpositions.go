@@ -158,7 +158,7 @@ func (analyzer *Analyzer) onlyAssignment(loop *shimast.Node, variable *shimast.S
 		}
 
 		assignment := withOuter(use).Parent
-		if functionAround(use) != functionAround(loop) || search != nil ||
+		if outerFunction(use) != outerFunction(loop) || search != nil ||
 			assignment.Kind != shimast.KindBinaryExpression ||
 			assignment.AsBinaryExpression().OperatorToken.Kind != shimast.KindEqualsToken {
 			return nil
@@ -173,7 +173,7 @@ func (analyzer *Analyzer) onlyAssignment(loop *shimast.Node, variable *shimast.S
 // standsBeside reports whether code of the function around a loop runs outside of the
 // rounds of the loop.
 func standsBeside(loop, code *shimast.Node) bool {
-	return functionAround(code) == functionAround(loop) && !repeatsIn(loop, code)
+	return outerFunction(code) == outerFunction(loop) && !repeatsIn(loop, code)
 }
 
 // repeatsIn reports whether code belongs to the rounds of a loop. What a for statement

@@ -21,7 +21,7 @@ const jumpReason = "assigned in a loop with break, continue or a label, which th
 // carriedBy are the bindings assigned in node that exist before it, in
 // declaration order: the state a loop carries from one iteration to the next.
 func (prover *prover) carriedBy(node *shimast.Node) []*shimast.Symbol {
-	assigned := assignedNames(node)
+	assigned := prover.analyzer.assignedNames(node)
 
 	var carried []*shimast.Symbol
 
@@ -92,6 +92,13 @@ func (prover *prover) runLoopStatement(statement *shimast.Node) {
 	}
 }
 
+// isAwaitUsing reports whether a node is the list of an await using declaration,
+// which waits at the end of its block.
+func isAwaitUsing(node *shimast.Node) bool {
+	return node.Kind == shimast.KindVariableDeclarationList &&
+		node.Flags&shimast.NodeFlagsAwaitUsing == shimast.NodeFlagsAwaitUsing
+}
+
 // isForAwait reports whether a statement is for await...of.
 func isForAwait(statement *shimast.Node) bool {
 	return statement.Kind == shimast.KindForOfStatement && statement.AsForInOrOfStatement().AwaitModifier != nil
@@ -106,7 +113,7 @@ func (prover *prover) statementLoop(
 	return &loopSpecification{
 		iteration:       func() bool { return prover.runRound(statement, body) },
 		iterationLength: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
-		carried: prover.carriedBy(statement), guardAfterBody: false,
+		carried: prover.carriedBy(statement), guardAfterBody: false, changes: false,
 	}
 }
 
@@ -141,10 +148,13 @@ func (prover *prover) executeFor(statement *shimast.Node) {
 // binds an arbitrary element of the iterable.
 func (prover *prover) executeForOf(statement *shimast.Node) {
 	loop := statement.AsForInOrOfStatement()
+
 	iterable := prover.value(loop.Expression)
+	prover.implicitRun(statement)
 	prover.iterated[statement] = iterable
 
-	if isForAwait(statement) {
+	if isForAwait(statement) || prover.analyzer.methodOverridden(iteratorSymbol) {
+		// Its iterator can give other values than its elements.
 		iterable = unknownValue()
 	}
 
@@ -153,29 +163,48 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 	specification := prover.statementLoop(statement, "for...of loop", nil, loop.Statement)
 	prover.iterate(specification, iterable)
 	specification.iteration = func() bool {
-		name := loopVariable(loop.Initializer)
+		prover.bindIteration(loop.Initializer, iterable, label)
+		stopped := prover.runRound(statement, loop.Statement)
 
-		switch {
-		case name == nil && loop.Initializer.Kind == shimast.KindVariableDeclarationList:
-			prover.value(loop.Initializer)
-			prover.bindUnknownPattern(loop.Initializer)
-		case name == nil:
-			element, facts := prover.iterationElement(iterable, loop.Initializer, label)
-			prover.path = append(appendTerm(prover.path), facts...)
-			prover.assign(loop.Initializer, element)
-		default:
-			element, facts := prover.iterationElement(iterable, name, label)
-			prover.path = append(appendTerm(prover.path), facts...)
-			prover.observeValue(label, element)
-
-			if symbol := prover.symbolOf(name); symbol != nil {
-				prover.state[symbol] = element
-			}
+		if loop.Initializer.Kind == shimast.KindVariableDeclarationList {
+			prover.disposeList(loop.Initializer)
 		}
 
-		return prover.runRound(statement, loop.Statement)
+		return stopped
 	}
 	prover.runLoop(specification)
+}
+
+// bindIteration gives the target of a for...of loop its next element.
+func (prover *prover) bindIteration(target *shimast.Node, iterable value, label string) {
+	name := loopVariable(target)
+	if name == nil {
+		prover.bindLoopTarget(target, iterable, label)
+
+		return
+	}
+
+	element, facts := prover.iterationElement(iterable, name, label)
+	prover.path = append(appendTerm(prover.path), facts...)
+	prover.observeValue(label, element)
+
+	if symbol := prover.symbolOf(name); symbol != nil {
+		prover.state[symbol] = element
+	}
+}
+
+// bindLoopTarget handles what a for...of loop gives its values to when it is no
+// single new variable: for (order.price of prices), for (const [name] of names).
+func (prover *prover) bindLoopTarget(target *shimast.Node, iterable value, label string) {
+	if target.Kind == shimast.KindVariableDeclarationList {
+		prover.bindUnknownPattern(target)
+
+		return
+	}
+
+	element, facts := prover.iterationElement(iterable, target, label)
+	prover.path = append(appendTerm(prover.path), facts...)
+	prover.assign(target, element)
 }
 
 // iterate sets the length of the array a loop iterates and, when bounded
@@ -311,7 +340,7 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 	specification := &loopSpecification{
 		iteration:       func() bool { return prover.forEachIteration(callback, receiver, label) },
 		iterationLength: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
-		carried: prover.carriedBy(callback), guardAfterBody: false,
+		carried: prover.carriedBy(callback), guardAfterBody: false, changes: false,
 	}
 	prover.iterate(specification, receiver)
 	prover.iterated[node] = receiver
@@ -329,7 +358,7 @@ func (prover *prover) forEachIteration(callback *shimast.Node, receiver value, l
 
 	body := callback.Body()
 	if body.Kind == shimast.KindBlock {
-		return prover.executeStatements(body.AsBlock().Statements.Nodes)
+		return prover.executeBlock(body)
 	}
 
 	prover.value(body)
@@ -357,10 +386,15 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 			path:      "",
 			condition: nil,
 			optional:  false,
+			written:   false,
 		})
 
 		if receiver.array == nil {
 			element = prover.assumeFresh(declared, text, name)
+			if receiver.source != nil {
+				prover.exposeSourceTo(declared, receiver.source)
+				element.source = receiver.source
+			}
 		}
 	}
 

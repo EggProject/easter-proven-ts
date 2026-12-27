@@ -1,0 +1,63 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over amounts in lower",
+          "one.amount at src/proxy-trap-stores-target.ts:15 can add an element to amounts during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 14,
+        "contains": [
+          "amounts cannot be moved into parameter this of the iterator of amounts, which stores it at src/proxy-trap-stores-target.ts:21: amounts is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 15,
+        "contains": [
+          "one cannot be moved into parameter this of one.amount, which stores it at src/proxy-trap-stores-target.ts:21: amounts is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for new Proxy(...) in watched",
+          "ProxyConstructor.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 21,
+        "contains": [
+          "amounts cannot be moved into parameter this of amounts.push, which stores it at src/proxy-trap-stores-target.ts:21: amounts is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 29,
+        "contains": [
+          "order is used after it was moved into parameter this of order.pieces at src/proxy-trap-stores-target.ts:27, which stores it at src/proxy-trap-stores-target.ts:21"
+        ]
+      }
+    ]
+  }
+}

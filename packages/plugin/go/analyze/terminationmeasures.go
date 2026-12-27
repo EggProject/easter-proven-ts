@@ -222,12 +222,12 @@ func (prover *prover) isKeptShort(loop *shimast.Node, text *shimast.Symbol) bool
 // nobody knows.
 func (found *growth) isAssignedElsewhere(symbol *shimast.Symbol) bool {
 	return slices.ContainsFunc(found.analyzer.usesOf(symbol), func(use *shimast.Node) bool {
-		function := functionAround(use)
+		function := outerFunction(use)
 
 		// The function around the loop can run again, with variables of its own.
 		return isWriteTarget(use) && (found.isInInitializer(use) ||
 			found.isSearched(function) && !isInside(found.loop, function) ||
-			(found.unknown || found.foreign) && function != functionAround(found.loop))
+			(found.unknown || found.foreign) && function != outerFunction(found.loop))
 	})
 }
 

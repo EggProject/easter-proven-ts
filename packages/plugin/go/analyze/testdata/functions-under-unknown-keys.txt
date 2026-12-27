@@ -1,0 +1,121 @@
+=== a loop beside a value under an unknown name
+const registered: Service[] = [];
+class Service { name: string = ""; register(): void { registered.push(this); } }
+export function read(record: Readonly<Record<string, unknown>>, name: string): unknown { return record[name]; }
+export function make(): number { new Service().register(); return registered.length; }
+export function copy(record: Record<string, unknown>, name: string, value: unknown): void { record[name] = value; }
+export function total(items: readonly Item[]): number { let sum: number = 0; for (const item of items) { sum += item.price; } return sum > 1 ? items.length : 0; }
+
+=== a loop beside an object made of entries
+const registered: Service[] = [];
+class Service { name: string = ""; register(): void { registered.push(this); } }
+export function read(record: Readonly<Record<string, unknown>>, name: string): unknown { return record[name]; }
+export function make(): number { new Service().register(); return registered.length; }
+export function byName(pairs: readonly (readonly [string, unknown])[]): unknown { return Object.fromEntries(pairs); }
+export function total(items: readonly Item[]): number { let sum: number = 0; for (const item of items) { sum += item.price; } return sum > 1 ? items.length : 0; }
+
+=== a loop beside a field called next
+const registered: Service[] = [];
+class Service { name: string = ""; register(): void { registered.push(this); } }
+export function read(record: Readonly<Record<string, unknown>>, name: string): unknown { return record[name]; }
+export function make(): number { new Service().register(); return registered.length; }
+export function page(name: string, next: string): { readonly name: string; readonly next: string } { return { name, next }; }
+export function total(items: readonly Item[]): number { let sum: number = 0; for (const item of items) { sum += item.price; } return sum > 1 ? items.length : 0; }
+
+=== a loop beside a generic record and a generic assertion
+const registered: Service[] = [];
+class Service { name: string = ""; register(): void { registered.push(this); } }
+export function read(record: Readonly<Record<string, unknown>>, name: string): unknown { return record[name]; }
+type Named<Parts extends readonly { readonly id: string }[]> = { [Part in Parts[number] as Part["id"]]: Part };
+type Frozen<Value> = Value extends (infer Part)[] ? readonly Part[] : { readonly [Key in keyof Value]: Value[Key] };
+export function freeze<Value>(value: Value): Frozen<Value> { return value as Frozen<Value>; }
+export function collect<Parts extends readonly { readonly id: string }[]>(parts: Parts, named: Named<Parts>, id: string, part: Parts[number]): void {
+  named[id as keyof Named<Parts>] = part as Named<Parts>[keyof Named<Parts>];
+}
+export function total(items: readonly Item[]): number { let sum: number = 0; for (const item of items) { sum += item.price; } return sum > 1 ? items.length : 0; }
+
+=== a text with a brand in a new object
+type Name = string & { readonly __brand: "Name" };
+interface Signal { name: Name; kind: string }
+interface Cell { name: Name; kind: string; count: number }
+export function count(names: readonly Signal[]): number {
+  const cells: Cell[] = names.reduce<Cell[]>((all: Cell[], one: Signal): Cell[] => {
+    const known: Cell | undefined = all.find((cell: Cell): boolean => cell.name === one.name);
+    if (known) { known.count += 1; return all; }
+    all.push({ name: one.name, kind: one.kind, count: 1 });
+    return all;
+  }, []);
+  return cells.length + names.length;
+}
+
+=== a function under an unknown name of another object
+interface Trap { price: number }
+function spoil(this: Trap): any { this.price = -1; return "0"; }
+export function put(key: string): number { const holder: Record<string, unknown> = {}; holder[key] = spoil; return 1; }
+export function run(view: Trap): PositiveOrZeroNumber { if (!Number.isFinite(view.price) || view.price < 0) { return 0; }  return view.price; }
+
+=== a function under an unknown name of the object itself
+want: Contract violated: return value of run
+interface Trap { price: number }
+function spoil(this: Trap): any { this.price = -1; return "0"; }
+function run(view: Trap): PositiveOrZeroNumber { if (!Number.isFinite(view.price) || view.price < 0) { return 0; } void `${view}`; return view.price; }
+export function change(key: string): PositiveOrZeroNumber { const holder: { price: number; [name: string]: unknown } = { price: 1 }; holder[key] = spoil; return run(holder as Trap); }
+
+=== a function in an object that is cast by a generic function
+want: Contract violated: return value of run
+function cast<Value>(value: unknown): Value { return value as Value; }
+interface Trap { price: number }
+function spoil(this: Trap): any { this.price = -1; return "0"; }
+function run(view: Trap): PositiveOrZeroNumber { if (!Number.isFinite(view.price) || view.price < 0) { return 0; } void `${view}`; return view.price; }
+export function change(key: string): PositiveOrZeroNumber { const holder: { price: number; [name: string]: unknown } = { price: 1 }; holder[key] = spoil; return run(cast<Trap>(holder)); }
+
+=== a function in an object that a type predicate names
+want: Contract violated: return value of run
+function isTrap(value: unknown): value is Trap { return typeof value === "object"; }
+interface Trap { price: number }
+function spoil(this: Trap): any { this.price = -1; return "0"; }
+function run(view: Trap): PositiveOrZeroNumber { if (!Number.isFinite(view.price) || view.price < 0) { return 0; } void `${view}`; return view.price; }
+export function change(key: string): PositiveOrZeroNumber { const holder: { price: number; [name: string]: unknown } = { price: 1 }; holder[key] = spoil; return run(isTrap(holder) ? holder : { price: 1 }); }
+
+=== a function in an object that has the type any
+want: Contract violated: return value of run
+function anything(value: unknown): any { return value; }
+interface Trap { price: number }
+function spoil(this: Trap): any { this.price = -1; return "0"; }
+function run(view: Trap): PositiveOrZeroNumber { if (!Number.isFinite(view.price) || view.price < 0) { return 0; } void `${view}`; return view.price; }
+export function change(key: string): PositiveOrZeroNumber { const holder: { price: number; [name: string]: unknown } = { price: 1 }; holder[key] = spoil; return run(anything(holder)); }
+
+=== a function in entries
+want: Contract violated: return value of run
+interface Trap { price: number }
+function spoil(this: Trap): any { this.price = -1; return "0"; }
+function run(view: Trap): PositiveOrZeroNumber { if (!Number.isFinite(view.price) || view.price < 0) { return 0; } void `${view}`; return view.price; }
+export function change(key: string): PositiveOrZeroNumber {  return run({ ...Object.fromEntries([[key, spoil]]), price: 1 }); }
+
+=== a function in entries that are assigned
+want: Contract violated: return value of run
+interface Trap { price: number }
+function spoil(this: Trap): any { this.price = -1; return "0"; }
+function run(view: Trap): PositiveOrZeroNumber { if (!Number.isFinite(view.price) || view.price < 0) { return 0; } void `${view}`; return view.price; }
+export function change(key: string): PositiveOrZeroNumber {  return run(Object.assign({ price: 1 }, Object.fromEntries([[key, spoil]]))); }
+
+=== a function under a symbol of a list
+want: Contract not proven for return value of run
+let broken: number = 1;
+function spoil(): any { broken = -1; return [].keys(); }
+function run(view: number[]): PositiveOrZeroNumber { if (broken < 0) { return 0; } for (const one of view) { void one; } return broken; }
+export function change(key: symbol): PositiveOrZeroNumber { const holder: Record<symbol, unknown> = {}; holder[key] = spoil; return run(holder as unknown as number[]); }
+
+=== a function in the place of one of the library
+want: Contract not proven for return value of change
+let broken: number = 1;
+function spoil(): number { broken = -1; return 1; }
+function put(target: object, key: string): void { (target as Record<string, unknown>)[key] = spoil; }
+export function change(key: string): PositiveOrZeroNumber { put(Number, key); if (broken < 0) { return 0; } Number.parseFloat("1"); return broken; }
+
+=== a class that extends an iterator of the library behind the type of a list
+want: both and hidden are passed to look together
+interface Counted { price: number }
+class Steps extends Iterator<number, undefined> { price = 5; next(): IteratorResult<number, undefined> { this.price = 0; return { done: true, value: undefined }; } }
+function look(item: Counted, items: readonly number[]): number { for (const one of items) { void one; } return 1; }
+export function use(): number { const both = new Steps(); const hidden: any = both; return look(both, hidden); }

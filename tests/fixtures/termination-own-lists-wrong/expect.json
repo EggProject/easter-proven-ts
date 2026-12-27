@@ -22,22 +22,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/a-class-that-extends-set-whose-constructor-runs-add.ts",
-        "line": 17,
-        "contains": [
-          "kept is used after it was captured by the function at src/a-class-that-extends-set-whose-constructor-runs-add.ts:3, which can run after the module top level ends."
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/a-decorator-replaces-the-class.ts",
-        "line": 7,
-        "contains": [
-          "made cannot be moved into the function at src/a-decorator-replaces-the-class.ts:7, which can run after loud returns: made is a parameter without Owned."
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/a-decorator-replaces-the-class.ts",
         "line": 14,
@@ -61,7 +45,7 @@
         "file": "src/a-decorator-replaces-the-class.ts",
         "line": 26,
         "contains": [
-          "kept is used after it was captured by the function at src/a-decorator-replaces-the-class.ts:3, which can run after the module top level ends."
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
         ]
       },
       {
@@ -79,7 +63,7 @@
         "file": "src/a-field-initializer-adds.ts",
         "line": 14,
         "contains": [
-          "kept is used after it was captured by the function at src/a-field-initializer-adds.ts:3, which can run after the module top level ends."
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
         ]
       },
       {
@@ -89,6 +73,14 @@
         "contains": ["end of the for loop in read.", "runForever of @easter-proven-ts/types"]
       },
       {
+        "code": "CP403",
+        "file": "src/a-field-initializer-of-a-class-that-extends-what-a-function-makes.ts",
+        "line": 18,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter all of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/a-field-of-a-parameter-that-gets-the-group.ts",
         "line": 6,
@@ -96,22 +88,6 @@
           "End not proven for the for...of over order.names in f",
           "found.push(name) at src/a-field-of-a-parameter-that-gets-the-group.ts:7 can add an element to order.names during the traversal",
           "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/a-field-of-a-parameter-that-gets-the-group.ts",
-        "line": 7,
-        "contains": [
-          "found is used after it was moved into order.names at src/a-field-of-a-parameter-that-gets-the-group.ts:5."
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/a-field-of-a-parameter-that-gets-the-group.ts",
-        "line": 9,
-        "contains": [
-          "groups is used after it was moved into order.names at src/a-field-of-a-parameter-that-gets-the-group.ts:5."
         ]
       },
       {
@@ -219,6 +195,20 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/a-map-of-the-module-whose-list-the-caller-gives.ts",
+        "line": 7,
+        "contains": ["found is stored in groups: groups is declared outside this function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-map-of-the-module-whose-list-the-caller-gives.ts",
+        "line": 12,
+        "contains": [
+          "groups.get(\"a\") ?? [] is passed to group, which runs code that can change groups, and parameter names of group has a readonly field: groups is declared outside this function"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/a-parameter-that-gets-the-group-later.ts",
         "line": 6,
@@ -262,6 +252,20 @@
         "file": "src/an-error-whose-message-is-an-object.ts",
         "line": 10,
         "contains": ["end of the for loop in read.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/an-error-whose-message-is-an-object.ts",
+        "line": 11,
+        "contains": [
+          "text is used after it was moved into parameter text of Failure at src/an-error-whose-message-is-an-object.ts:11 in an earlier iteration of the loop, which is not proven to let it go: the analysis cannot follow it at src/an-error-whose-message-is-an-object.ts:5"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/foreach-with-a-function-that-gets-the-map.ts",
+        "line": 3,
+        "contains": ["kept is stored in all: kept is declared outside this function"]
       },
       {
         "code": "CP200",
@@ -318,7 +322,7 @@
         "file": "src/load-adds-after-its-await-and-the-loop-waits.ts",
         "line": 17,
         "contains": [
-          "kept is used after it was captured by the function at src/load-adds-after-its-await-and-the-loop-waits.ts:3, which can run after the module top level ends."
+          "kept is passed to read, which runs code that can change kept, and parameter ids of read has a readonly field: kept is declared outside this function"
         ]
       },
       {
@@ -343,7 +347,7 @@
         "file": "src/load-adds-before-its-await.ts",
         "line": 16,
         "contains": [
-          "kept is used after it was captured by the function at src/load-adds-before-its-await.ts:3, which can run after the module top level ends."
+          "kept is passed to read, which runs code that can change kept, and parameter ids of read has a readonly field: kept is declared outside this function"
         ]
       },
       {
@@ -364,6 +368,30 @@
           "End not proven for the for...of over names in f",
           "groups.get(\"a\")?.push(name) at src/set-is-taken-without-a-call.ts:7 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/set-is-taken-without-a-call.ts",
+        "line": 6,
+        "contains": [
+          "names is used after it was moved into parameter argument 2 of put at src/set-is-taken-without-a-call.ts:5, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/set-is-taken-without-a-call.ts",
+        "line": 7,
+        "contains": [
+          "groups is used after it was moved into parameter argument 1 of groups.set.bind at src/set-is-taken-without-a-call.ts:4, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/set-is-taken-without-a-call.ts",
+        "line": 9,
+        "contains": [
+          "groups is used after it was moved into parameter argument 1 of groups.set.bind at src/set-is-taken-without-a-call.ts:4, which can store it, because its body is not visible"
         ]
       },
       {
@@ -391,7 +419,7 @@
         "file": "src/the-base-class-adds-without-a-constructor.ts",
         "line": 17,
         "contains": [
-          "kept is used after it was captured by the function at src/the-base-class-adds-without-a-constructor.ts:3, which can run after the module top level ends."
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
         ]
       },
       {
@@ -409,7 +437,7 @@
         "file": "src/the-base-class-adds.ts",
         "line": 21,
         "contains": [
-          "kept is used after it was captured by the function at src/the-base-class-adds.ts:3, which can run after the module top level ends."
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
         ]
       },
       {
@@ -423,12 +451,10 @@
         ]
       },
       {
-        "code": "CP402",
+        "code": "CP403",
         "file": "src/the-callback-of-foreach-gets-the-map.ts",
         "line": 6,
-        "contains": [
-          "names cannot be moved into the function at src/the-callback-of-foreach-gets-the-map.ts:5, which can run after f returns: names is a parameter without Owned."
-        ]
+        "contains": ["names is stored in all: names is declared outside this function"]
       },
       {
         "code": "CP200",
@@ -455,7 +481,7 @@
         "file": "src/the-class-is-a-parameter.ts",
         "line": 20,
         "contains": [
-          "kept is used after it was captured by the function at src/the-class-is-a-parameter.ts:6, which can run after the module top level ends."
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
         ]
       },
       {
@@ -473,7 +499,7 @@
         "file": "src/the-constructor-adds-to-the-list-that-is-read.ts",
         "line": 16,
         "contains": [
-          "kept is used after it was captured by the function at src/the-constructor-adds-to-the-list-that-is-read.ts:3, which can run after the module top level ends."
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
         ]
       },
       {
@@ -491,7 +517,7 @@
         "file": "src/the-constructor-calls-a-method-that-a-subclass-replaces.ts",
         "line": 22,
         "contains": [
-          "kept is used after it was captured by the function at src/the-constructor-calls-a-method-that-a-subclass-replaces.ts:9, which can run after the module top level ends."
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
         ]
       },
       {
@@ -535,6 +561,14 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/the-map-is-lent-to-a-function-that-puts-it-in.ts",
+        "line": 8,
+        "contains": [
+          "names is used after it was moved into parameter names of put at src/the-map-is-lent-to-a-function-that-puts-it-in.ts:7, which stores it at src/the-map-is-lent-to-a-function-that-puts-it-in.ts:3"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/the-map-is-made-with-it.ts",
         "line": 4,
@@ -555,26 +589,12 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/the-then-of-what-load-returns-adds-to-the-set.ts",
-        "line": 10,
-        "contains": ["loud is returned: loud is declared outside this function."]
-      },
-      {
         "code": "CP200",
         "file": "src/the-then-of-what-load-returns-adds-to-the-set.ts",
         "line": 14,
         "contains": [
           "End not proven for the for...of over ids in read",
           "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/the-then-of-what-load-returns-adds-to-the-set.ts",
-        "line": 20,
-        "contains": [
-          "kept is used after it was captured by the function at src/the-then-of-what-load-returns-adds-to-the-set.ts:4, which can run after the module top level ends."
         ]
       },
       {
@@ -591,14 +611,6 @@
         "contains": [
           "End not proven for the for...of over ids in read",
           "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/the-then-of-what-load-waits-for-adds-to-the-set.ts",
-        "line": 21,
-        "contains": [
-          "kept is used after it was captured by the function at src/the-then-of-what-load-waits-for-adds-to-the-set.ts:4, which can run after the module top level ends."
         ]
       },
       {
@@ -616,14 +628,6 @@
           "End not proven for the for...of over ids in read",
           "all.push at src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts:16 can add an element to ids during the traversal",
           "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
-        "line": 21,
-        "contains": [
-          "kept is used after it was captured by the function at src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts:4, which can run after the module top level ends."
         ]
       },
       {

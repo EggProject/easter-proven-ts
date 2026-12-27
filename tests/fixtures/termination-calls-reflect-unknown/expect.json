@@ -12,6 +12,14 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/lists.ts",
+        "line": 17,
+        "contains": [
+          "getter cannot be moved into parameter argument 3 of Reflect.apply, which can store it, because its body is not visible: getter is declared outside this function"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/lists.ts",
         "line": 21,

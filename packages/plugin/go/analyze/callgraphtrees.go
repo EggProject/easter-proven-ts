@@ -18,7 +18,7 @@ import (
 const flattening = "the list can hold itself"
 
 // readAgain adds these edges, when the values of all places are known.
-func (flow *valueFlow) readAgain() {
+func (flow *programFlow) readAgain() {
 	for _, site := range flow.trees {
 		codes := flow.codesAt(site)
 		for _, code := range codes {
@@ -28,7 +28,7 @@ func (flow *valueFlow) readAgain() {
 }
 
 // codesAt are the codes that a call can run, each one once.
-func (flow *valueFlow) codesAt(site *shimast.Node) []*shimast.Node {
+func (flow *programFlow) codesAt(site *shimast.Node) []*shimast.Node {
 	var codes []*shimast.Node
 
 	for _, run := range flow.graph.runs[flow.graph.runner(site)] {
@@ -42,7 +42,7 @@ func (flow *valueFlow) codesAt(site *shimast.Node) []*shimast.Node {
 
 // readResult adds the edges from one code to those of the codes of the same place
 // that run on its result.
-func (flow *valueFlow) readResult(site, code *shimast.Node, codes []*shimast.Node) {
+func (flow *programFlow) readResult(site, code *shimast.Node, codes []*shimast.Node) {
 	made, found := flow.functions[code]
 	if !found {
 		return
@@ -61,7 +61,7 @@ func (flow *valueFlow) readResult(site, code *shimast.Node, codes []*shimast.Nod
 }
 
 // runsOn reports whether a code of a place runs on what a tree holds.
-func (flow *valueFlow) runsOn(tree *valueTree, site, code *shimast.Node) bool {
+func (flow *programFlow) runsOn(tree *valueTree, site, code *shimast.Node) bool {
 	runs, found := flow.functions[code]
 
 	return found && (tree.holds[runs.held] || flow.isCallbackAt(site, runs.held))
@@ -82,7 +82,7 @@ func (tree *valueTree) add(cell *valueCell) {
 	}
 }
 
-func (flow *valueFlow) treeOf(value *valueCell) *valueTree {
+func (flow *programFlow) treeOf(value *valueCell) *valueTree {
 	tree := &valueTree{holds: map[*entity]bool{}, inOrder: nil}
 	tree.add(value)
 
@@ -98,7 +98,7 @@ func (flow *valueFlow) treeOf(value *valueCell) *valueTree {
 
 // eachOwner tells watch of an entity, and of every entity whose members it has
 // too, as they are known now.
-func (flow *valueFlow) eachOwner(held *entity, seen map[*entity]bool, watch func(owner *entity)) {
+func (flow *programFlow) eachOwner(held *entity, seen map[*entity]bool, watch func(owner *entity)) {
 	if seen[held] {
 		return
 	}
@@ -113,7 +113,7 @@ func (flow *valueFlow) eachOwner(held *entity, seen map[*entity]bool, watch func
 }
 
 // isMadeBy reports whether a code, or a code that it runs, can make an object.
-func (flow *valueFlow) isMadeBy(code *shimast.Node, held *entity) bool {
+func (flow *programFlow) isMadeBy(code *shimast.Node, held *entity) bool {
 	if held.kind != objectEntity {
 		return false
 	}
@@ -132,7 +132,7 @@ func (flow *valueFlow) isMadeBy(code *shimast.Node, held *entity) bool {
 }
 
 // isCallbackAt reports whether a function was given to the library at a place.
-func (flow *valueFlow) isCallbackAt(site *shimast.Node, function *entity) bool {
+func (flow *programFlow) isCallbackAt(site *shimast.Node, function *entity) bool {
 	runs, found := flow.callbacks[site]
 
 	return found && runs.entered[function]
@@ -140,7 +140,7 @@ func (flow *valueFlow) isCallbackAt(site *shimast.Node, function *entity) bool {
 
 // flatten refuses a call of flat whose depth is no number of the source, unless
 // the type of the list shows how deep it is.
-func (flow *valueFlow) flatten(site *shimast.Node) {
+func (flow *programFlow) flatten(site *shimast.Node) {
 	if site.Kind != shimast.KindCallExpression || len(site.Arguments()) == settings.EmptyLength ||
 		skipOuter(site.Arguments()[settings.FirstElement]).Kind == shimast.KindNumericLiteral {
 		return

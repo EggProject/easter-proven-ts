@@ -12,7 +12,7 @@ import (
 // every member.
 func (analyzer *Analyzer) isHiddenMember(member *shimast.Node) bool {
 	class := member.Parent
-	if !isClass(class) || isDecorated(class) {
+	if !isClass(class) || holdsDecorator(class) {
 		return false
 	}
 
@@ -20,8 +20,8 @@ func (analyzer *Analyzer) isHiddenMember(member *shimast.Node) bool {
 		member.ModifierFlags()&shimast.ModifierFlagsPrivate != noFlags && analyzer.hidesObjects(class)
 }
 
-// isDecorated reports whether a class or one of its members has a decorator.
-func isDecorated(class *shimast.Node) bool {
+// holdsDecorator reports whether a class or one of its members has a decorator.
+func holdsDecorator(class *shimast.Node) bool {
 	return hasPart(class, func(part *shimast.Node) bool { return part.Kind == shimast.KindDecorator })
 }
 

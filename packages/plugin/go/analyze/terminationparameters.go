@@ -84,7 +84,7 @@ func (analyzer *Analyzer) names(expression, variable *shimast.Node) bool {
 // variable is declared and not in a function that can run meanwhile.
 func (analyzer *Analyzer) namesOnlyHolder(argument *shimast.Node) bool {
 	symbol := analyzer.variableOf(argument)
-	if symbol == nil || outerAssertion(argument) != nil || !analyzer.isNewValue(symbol) ||
+	if symbol == nil || outerAssertion(argument) != nil || !analyzer.holdsNewValue(symbol) ||
 		isExportedVariable(symbol.ValueDeclaration()) || !analyzer.runsWith(argument, symbol.ValueDeclaration()) {
 		return false
 	}
@@ -214,7 +214,7 @@ func isVisibleOutside(declaration *shimast.Node) bool {
 // isGlobalName reports whether a declaration stands at the top of a file that is no
 // module.
 func isGlobalName(declaration *shimast.Node) bool {
-	return functionAround(declaration) == nil && sourceFileOf(declaration).ExternalModuleIndicator == nil
+	return outerFunction(declaration) == nil && sourceFileOf(declaration).ExternalModuleIndicator == nil
 }
 
 // declaresName reports whether a name is that of another declaration, which takes

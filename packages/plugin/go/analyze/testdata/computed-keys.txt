@@ -1,0 +1,17 @@
+
+
+=== a joined name beside an index signature
+want: value assigned to
+export const f = (open: { [name: string]: number; price: PositiveOrZeroNumber }): PositiveOrZeroNumber => { open["pri" + "ce"] = -1; return open.price; };
+
+=== a record
+want: value assigned to
+export const f = (r: Record<string, Good>, k: string): void => { r[k] = { price: -1 }; };
+
+=== a record that gets what fits
+export const f = (r: Record<string, Good>, k: string, x: Good): void => { r[k] = { price: 1 }; r["b"] = x; };
+
+=== one of two readonly objects under a key
+want: value assigned to
+const saved: Record<string, Good> = {};
+export const f = (k: string, a: { readonly price: number }, b: { readonly price: number }, c: boolean): void => { saved[k] = c ? a : b; };

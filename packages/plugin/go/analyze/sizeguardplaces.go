@@ -28,7 +28,7 @@ type stepGuard struct {
 // countsSteps notes the check that counts the elements of a value while they are read,
 // and reports whether there is a place for it.
 func (search *traversalSearch) countsSteps(held *shimast.Node) bool {
-	generator := enclosingFunction(held)
+	generator := outerFunction(held)
 
 	switch {
 	case isInside(held, search.whole) && !holdsYield(search.whole):
@@ -125,7 +125,7 @@ func (analyzer *Analyzer) limitOfIterator(reader *shimast.Node) string {
 
 	symbol := analyzer.namedVariable(value)
 	if symbol == nil || symbol.ValueDeclaration() == nil || analyzer.isAssignedAnywhere(symbol) ||
-		enclosingFunction(reader) != enclosingFunction(made) || isHiddenAt(value.Text(), reader, made) {
+		outerFunction(reader) != outerFunction(made) || isHiddenAt(value.Text(), reader, made) {
 		return largest
 	}
 
@@ -320,7 +320,7 @@ func (analyzer *Analyzer) takesIterable(declared *shimchecker.Type) bool {
 
 // countsResult notes the check for a value that the function of flatMap returns.
 func (search *traversalSearch) countsResult(read *shimast.Node, guard stepGuard) bool {
-	function := enclosingFunction(read)
+	function := outerFunction(read)
 	if function == nil || !isFunctionExpression(function) || !isInside(function, search.whole) {
 		return false
 	}

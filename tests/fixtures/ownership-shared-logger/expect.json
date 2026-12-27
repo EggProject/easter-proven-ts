@@ -1,0 +1,31 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/services-share-logger.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/services-share-logger.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for this.logger.info(\"total\") in Prices.total",
+          "no analysis of the package shows that logger ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/services-share-logger.ts",
+        "line": 30,
+        "contains": [
+          "End not proven for this.logger.info(\"price\") in Orders.price",
+          "no analysis of the package shows that logger ends"
+        ]
+      }
+    ]
+  }
+}

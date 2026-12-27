@@ -150,7 +150,7 @@ func (analyzer *Analyzer) onlySource(loop *shimast.Node, variable *shimast.Symbo
 		}
 
 		taken := analyzer.takenFrom(withOuter(use).Parent)
-		if taken == nil || functionAround(use) != functionAround(loop) || list != nil && taken != list {
+		if taken == nil || outerFunction(use) != outerFunction(loop) || list != nil && taken != list {
 			return nil
 		}
 
@@ -163,7 +163,7 @@ func (analyzer *Analyzer) onlySource(loop *shimast.Node, variable *shimast.Symbo
 // canWriteIn reports whether a use of a variable writes it, in a loop or in a function
 // that can run during the loop.
 func canWriteIn(use, loop *shimast.Node) bool {
-	return isWriteTarget(use) && (functionAround(use) != functionAround(loop) || isInside(use, loop))
+	return isWriteTarget(use) && (outerFunction(use) != outerFunction(loop) || isInside(use, loop))
 }
 
 // takenFrom is the list whose element an assignment such as next = queue.shift()

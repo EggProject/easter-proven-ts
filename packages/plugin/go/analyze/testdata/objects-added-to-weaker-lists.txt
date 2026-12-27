@@ -1,0 +1,186 @@
+=== push
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Item[] = []; all.push(item); all[0]!.price = -1; }
+
+=== push nonempty
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good, all: Item[]): void { all.push(item); all[0]!.price = -1; }
+
+=== push loop
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Item[] = []; all.push(item); for (const i of all) { i.price = -1; } }
+
+=== push forEach
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Item[] = []; all.push(item); all.forEach((i: Item): void => { i.price = -1; }); }
+
+=== push map
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Item[] = []; all.push(item); all.map((i: Item): void => { i.price = -1; }); }
+
+=== push callee
+want: Contract not proven for parameter item.price of f when it returns
+function lower(all: Item[]): void { all[0]!.price = -1; }
+export function f(item: Good): void { const all: Item[] = []; all.push(item); lower(all); }
+
+=== push pop
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Item[] = []; all.push(item); all.pop()!.price = -1; }
+
+=== unshift
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Item[] = []; all.unshift(item); all[0]!.price = -1; }
+
+=== splice
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Item[] = []; all.splice(0, 0, item); all[0]!.price = -1; }
+
+=== fill
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Item[] = [{ price: 1 }]; all.fill(item); all[0]!.price = -1; }
+
+=== push this
+want: Contract not proven for parameter item.price of Shop.add when it returns
+class Shop { all: Item[] = []; add(item: Good): void { this.all.push(item); this.all[0]!.price = -1; } }
+export const s: Shop = new Shop();
+
+=== push conditional
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good, c: boolean): void { const all: Item[] = []; if (c) { all.push(item); } all[0]!.price = -1; }
+
+=== push two
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good, other: Item): void { const all: Item[] = []; all.push(other, item); all[1]!.price = -1; }
+
+=== push spread
+want: Contract not proven for parameter items[] of f when it returns
+export function f(items: Good[]): void { const all: Item[] = []; all.push(...items); all[0]!.price = -1; }
+
+=== push spread part weaker
+want: Contract not proven for argument items[0] of all.push in f
+want: Contract not proven for parameter items[] of f when it returns
+type Two = { price: number; count: PositiveOrZeroNumber };
+export function f(items: { price: PositiveOrZeroNumber; count: PositiveOrZeroNumber }[]): void { const all: Two[] = []; all.push(...items); all[0]!.price = -1; }
+
+=== push untyped
+want: Contract violated: value assigned to all[0]!.price in f
+export function f(item: Good): void { const all = []; all.push(item); all[0]!.price = -1; }
+
+=== push inferred
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all = [{ price: 1 }]; all.push(item); all[1]!.price = -1; }
+
+=== push any
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: any[] = []; all.push(item); all[0].price = -1; }
+
+=== push key
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good, all: Item[], key: "push" | "unshift"): void { all[key](item); all[0]!.price = -1; }
+
+=== set add
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Set<Item> = new Set<Item>(); all.add(item); for (const i of all) { i.price = -1; } }
+
+=== map set
+want: Contract not proven for parameter item.price of f when it calls all.get
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const all: Map<string, Item> = new Map<string, Item>(); all.set("a", item); all.get("a")!.price = -1; }
+
+=== ok push good
+export function f(item: Good): void { const all: Good[] = []; all.push(item); all[0]!.price = 1; }
+
+=== ok push read
+export function f(item: Good): number { const all: Item[] = []; all.push(item); return all.length; }
+
+=== ok push read price
+export function f(item: Good): number { const all: Item[] = []; all.push(item); let sum: number = 0; for (const i of all) { sum += i.price; } return sum; }
+
+=== ok push twice good
+export function f(item: Good, other: Good): number { const all: Good[] = []; all.push(item); all.push(other); return all.length; }
+
+=== ok push twice readonly
+export function f(item: Good, other: Good): number { const all: { readonly price: number }[] = []; all.push(item); all.push(other); return all.length; }
+
+=== chain push
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good, box: { all: Item[] } | undefined): void { box?.all.push(item); if (box) { box.all[0]!.price = -1; } }
+
+=== chain push callee
+want: Contract not proven for parameter item.price of f when it returns
+function lower(all: Item[]): void { all[0]!.price = -1; }
+export function f(item: Good, box: { all: Item[] } | undefined): void { box?.all.push(item); if (box) { lower(box.all); } }
+
+=== optional field push
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good, box: { all?: Item[] }): void { box.all?.push(item); box.all![0]!.price = -1; }
+
+=== map get push
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good, boxes: Map<string, Item[]>): void { boxes.get("a")!.push(item); boxes.get("a")![0]!.price = -1; }
+
+=== weak field
+want: Contract not proven for parameter x.price of Store.set when it returns
+class Store { last?: Item; count: number = 0; set(x: Good): void { this.last = x; this.last.price = -1; } }
+export const s: Store = new Store();
+
+=== weak record field
+want: Contract not proven for parameter x.price of Store.set when it returns
+class Store { items: Record<string, Item> = {}; set(k: string, x: Good): void { this.items[k] = x; this.items[k].price = -1; } }
+
+=== weak record number
+want: Contract not proven for parameter x.price of Store.set when it returns
+class Store { items: Record<string, number> = {}; set(k: string, x: { price: PositiveOrZeroNumber }): void { this.items = x; this.items[k] = -1; } }
+
+=== weak record param
+want: Contract not proven for parameter x.price of f when it returns
+export function f(all: Record<string, number>[], x: { price: PositiveOrZeroNumber }, k: string): void { all[0] = x; all[0][k] = -1; }
+
+=== ok record of records
+export function f(all: Record<string, Record<string, Good>>, x: Good, k: string): void { const inner: Record<string, Good> = {}; inner[k] = x; all[k] = inner; }
+
+=== ok record
+class H { public byKey: Record<string, Good[]> = {};
+  public add(key: string, more: Good): void { const list = this.byKey[key] ?? []; list.push(more);
+  this.byKey[key] = list; } }
+
+=== ok map
+export function f(all: Map<string, Good[]>, key: string, more: Good): void { const list = all.get(key) ?? []; list.push(more); all.set(key, list); }
+
+=== ok untyped twice
+export function f(more: Good, other: Good): number { const list = []; list.push(more); list.push(other); return list.length; }
+
+=== ok inferred twice
+export function f(more: Good, other: Good): number { const list = [more]; list.push(other); list.push(other); return list.length; }
+
+=== with text
+want: Contract not proven for parameter item.price of f when it returns
+export function t(): void { new Function("Math.max = () => -1")(); }
+export function f(item: Good): void { const plain = new WeakRef<Item>(item).deref()!; plain.price = -1; }
+
+=== with text map
+want: Contract not proven for parameter item.price of f when it returns
+export function t(): void { new Function("Math.max = () => -1")(); }
+export function f(item: Good): void { const plain = new Map<string, Item>([["a", item]]).get("a")!; plain.price = -1; }
+
+=== with text map set
+want: Contract not proven for parameter item.price of f when it returns
+export function t(): void { new Function("Math.max = () => -1")(); }
+export function f(item: Good): void { const all = new Map<string, Item>(); all.set("a", item); all.get("a")!.price = -1; }
+
+=== with text push
+want: Contract not proven for parameter item.price of f when it returns
+export function t(): void { new Function("Math.max = () => -1")(); }
+export function f(item: Good): void { const all: Item[] = []; all.push(item); all[0]!.price = -1; }
+
+=== ok with text string
+end not proven: for new Function("Math.max
+end not proven: for new Function("Math.max
+export function t(): void { new Function("Math.max = () => -1")(); }
+export function f(item: Good): string { return String(item.price) + JSON.stringify(item); }
+
+=== with define map
+want: Contract not proven for parameter item.price of f when it returns
+export function t(o: object, k: string): void { Object.defineProperty(o, k, { value: (): number => 1 }); }
+export function f(item: Good): void { const plain = new Map<string, Item>([["a", item]]).get("a")!; plain.price = -1; }
+

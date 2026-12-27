@@ -533,7 +533,7 @@ func (run *execution) addKeyedMethods(
 ) {
 	collection := object.object
 
-	found["has"] = run.withEntry(collection, isEntry)
+	found[hasMethod] = run.withEntry(collection, isEntry)
 	found["delete"] = run.withEntry(collection, removeEntry)
 	found["clear"] = func([]executedValue) (executedValue, bool) {
 		for _, entry := range collection.entries {
@@ -547,7 +547,7 @@ func (run *execution) addKeyedMethods(
 	}
 
 	if collection.kind == mapForm {
-		found["get"] = run.withEntry(collection, readEntry)
+		found[getMethod] = run.withEntry(collection, readEntry)
 		found["set"] = run.settingEntry(object)
 	} else {
 		found[addMethod] = run.settingEntry(object)

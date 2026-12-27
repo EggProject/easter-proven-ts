@@ -1,0 +1,39 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/method-taken-from-object.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-taken-from-object.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over saved in spoil",
+          "one.price at src/method-taken-from-object.ts:11 can add an element to saved during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-taken-from-object.ts",
+        "line": 30,
+        "contains": [
+          "End not proven for Object.defineProperty(Parcel.prototype, \"depth\", described()) in module top level",
+          "ObjectConstructor.defineProperty is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-taken-from-object.ts",
+        "line": 34,
+        "contains": [
+          "parcel is used after it was moved into parameter this of parcel.depth at src/method-taken-from-object.ts:32, which stores it at src/method-taken-from-object.ts:17"
+        ]
+      }
+    ]
+  }
+}

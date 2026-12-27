@@ -365,12 +365,6 @@ func (analyzer *Analyzer) namesOwnVariable(name *shimast.Node) bool {
 	return sourceFileOf(declaration) == sourceFileOf(name)
 }
 
-// isRestParameter reports whether a declaration is a parameter that takes all further
-// arguments: the call makes its array.
-func isRestParameter(declaration *shimast.Node) bool {
-	return declaration.Kind == shimast.KindParameter && declaration.AsParameterDeclaration().DotDotDotToken != nil
-}
-
 // holdsPause reports whether an expression holds an await or a yield, which cannot
 // stand in another function.
 func holdsPause(expression *shimast.Node) bool {

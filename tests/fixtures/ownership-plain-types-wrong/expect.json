@@ -3,25 +3,34 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP403",
+        "code": "CP401",
         "file": "src/main.ts",
-        "line": 9,
-        "contains": ["names is returned", "names is a parameter without Owned"]
+        "line": 15,
+        "contains": [
+          "person is used after it was moved into parameter person of storePerson at src/main.ts:14, which stores it at src/main.ts:9"
+        ]
       },
       {
-        "code": "CP403",
+        "code": "CP401",
         "file": "src/main.ts",
-        "line": 13,
+        "line": 16,
         "contains": [
-          "person is stored in lastPerson, a variable declared outside this function",
-          "person is a parameter without Owned"
+          "person is used after it was moved into parameter person of storePerson at src/main.ts:14, which stores it at src/main.ts:9"
         ]
       },
       {
         "code": "CP403",
         "file": "src/main.ts",
-        "line": 17,
-        "contains": ["{ names } is returned", "names is a parameter without Owned"]
+        "line": 22,
+        "contains": ["sharedNames is returned: sharedNames is declared outside this function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 26,
+        "contains": [
+          "{ names: sharedNames } is returned: sharedNames is declared outside this function"
+        ]
       }
     ]
   }

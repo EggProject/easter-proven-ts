@@ -374,6 +374,3 @@ func (prover *prover) isExactRead(expression *shimast.Node) bool {
 			return !isNumber
 		})
 }
-
-// sliceMethod is the method that gives a part of a text.
-const sliceMethod = "slice"

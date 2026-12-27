@@ -10,8 +10,8 @@ import (
 
 // The members of an entity that have no name of their own.
 const (
-	// elementsMember holds the elements of an array, a Map, a Set or a generator.
-	elementsMember = "[elements]"
+	// elementsName holds the elements of an array, a Map, a Set or a generator.
+	elementsName = "[elements]"
 	// anyMember holds what is written under a name that is not known: every
 	// member read can give it.
 	anyMember = "[any]"
@@ -60,7 +60,9 @@ type entity struct {
 	declared map[string]bool
 	// settles is what a resolverEntity fills.
 	settles *valueCell
-	kind    entityKind
+	// alone is the cell that holds only this entity, for every place that uses it.
+	alone *valueCell
+	kind  entityKind
 	// overrides says that its class extends a class of the library.
 	overrides bool
 	// bound says that it is a function after bind, whose first arguments are fixed.
@@ -99,14 +101,14 @@ func newCell() *valueCell {
 func newEntity(kind entityKind, node *shimast.Node) *entity {
 	return &entity{
 		node: node, members: map[string]*valueCell{}, every: newCell(), getters: newCell(), setters: newCell(),
-		parents: newCell(), copies: newCell(), declared: map[string]bool{}, settles: nil, kind: kind, overrides: false,
-		bound: false, mixed: false, named: false,
+		parents: newCell(), copies: newCell(), declared: map[string]bool{}, settles: nil, alone: nil, kind: kind,
+		overrides: false, bound: false, mixed: false, named: false,
 	}
 }
 
 // put adds an entity to a cell.
-func (flow *valueFlow) put(cell *valueCell, held *entity) {
-	if cell.holds[held] {
+func (flow *programFlow) put(cell *valueCell, held *entity) {
+	if cell == flow.ignored || cell.holds[held] {
 		return
 	}
 
@@ -116,13 +118,13 @@ func (flow *valueFlow) put(cell *valueCell, held *entity) {
 }
 
 // each tells watch of every entity that the cell holds or will hold.
-func (flow *valueFlow) each(cell *valueCell, watch func(held *entity)) {
+func (flow *programFlow) each(cell *valueCell, watch func(held *entity)) {
 	cell.watchers = append(cell.watchers, &cellWatcher{watch: watch, told: settings.EmptyLength})
 	flow.queue(cell)
 }
 
 // queue notes that a cell has watchers that do not know all of its entities.
-func (flow *valueFlow) queue(cell *valueCell) {
+func (flow *programFlow) queue(cell *valueCell) {
 	if !cell.queued {
 		cell.queued = true
 		flow.waiting = append(flow.waiting, cell)
@@ -130,9 +132,9 @@ func (flow *valueFlow) queue(cell *valueCell) {
 }
 
 // move makes everything that from holds, now or later, a value of into.
-func (flow *valueFlow) move(from, into *valueCell) {
+func (flow *programFlow) move(from, into *valueCell) {
 	step := cellMove{from: from, into: into}
-	if from == into || flow.moves[step] {
+	if from == into || into == flow.ignored || flow.moves[step] {
 		return
 	}
 
@@ -141,7 +143,7 @@ func (flow *valueFlow) move(from, into *valueCell) {
 }
 
 // spread tells all watchers of all entities, until nothing is new.
-func (flow *valueFlow) spread() {
+func (flow *programFlow) spread() {
 	for len(flow.waiting) > settings.EmptyLength {
 		cell := flow.waiting[settings.FirstElement]
 		flow.waiting = flow.waiting[singleMember:]
@@ -160,7 +162,7 @@ func (flow *valueFlow) spread() {
 }
 
 // member is the cell of a named member of an entity.
-func (flow *valueFlow) member(owner *entity, name string) *valueCell {
+func (flow *programFlow) member(owner *entity, name string) *valueCell {
 	if cell, found := owner.members[name]; found {
 		return cell
 	}

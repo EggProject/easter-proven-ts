@@ -1,0 +1,97 @@
+=== method this item
+want: Contract not proven for field own.price of run when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const other = { own: item, run(): void { hit(this.own); } }; other.run(); return item.price; }
+
+=== method this direct write
+want: Contract not proven for field own.price of run when it returns
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const other: { own: Good; run: () => void } = { own: item, run(): void { const w: { price: number } = this.own; w.price = -1; } }; other.run(); return item.price; }
+
+=== method this two calls
+want: Contract not proven for field own.price of go when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const other = { own: item, run(): void { this.go(); }, go(): void { hit(this.own); } }; other.run(); return item.price; }
+
+=== method this getter
+want: Contract not proven for field own.price of run when it returns
+function hit(g: { price: number }): number { g.price = -1; return 1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const other = { own: item, get run(): number { return hit(this.own); } }; void other.run; return item.price; }
+
+=== method typed
+want: Contract not proven for field own.price of run when it returns
+interface Other { own: Good; run(): void }
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const other: Other = { own: item, run(): void { hit(this.own); } }; other.run(); return item.price; }
+
+=== ok method
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const other = { own: item, run(): void { this.own.price = 7; } }; other.run(); return item.price; }
+
+=== iterator
+want: Contract not proven for return value of use
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; hit([item][Symbol.iterator]().next().value!); return item.price; }
+
+=== iterator values
+want: Contract not proven for return value of use
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; hit([item].values().next().value!); return item.price; }
+
+=== iterator typed list
+want: Contract not proven for return value of use
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const list: Good[] = [item]; hit(list.values().next().value!); return item.price; }
+
+=== iterator name
+want: Contract not proven for return value of use
+function hit(g: { price: number }): void { g.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const steps = [item].values(); const step = steps.next(); if (step.done !== true) { hit(step.value); } return item.price; }
+
+=== filter
+want: Contract not proven for return value of use
+function hit(g: { price: number }[]): void { g[0]!.price = -1; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const all: Good[] = [item]; hit(all.filter((): boolean => true)); return item.price; }
+
+=== class method
+want: Contract not proven for field own.price of Keep.run when it returns
+want: item
+function hit(g: { price: number }): void { g.price = -1; }
+class Keep { public constructor(private readonly own: Good) {} public run(): void { hit(this.own); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; new Keep(item).run(); return item.price; }
+
+=== class method item
+want: Contract not proven for field own.price of Keep.run when it returns
+want: item
+function hit(g: { price: number }): void { g.price = -1; }
+class Keep { public constructor(private readonly own: Good) {} public run(): void { hit(this.own); } }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const keep = new Keep(item); keep.run(); return item.price; }
+
+=== class given
+want: Contract not proven for field own.price of Keep.run when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+class Keep { public constructor(public readonly own: Good) {} public run(): void { hit(this.own); } }
+export function use(keep: Keep): PositiveOrZeroNumber { keep.run(); return keep.own.price; }
+
+=== object given other function
+want: Contract not proven for field own.price of run when it returns
+interface Other { own: Good; run(): void }
+function hit(g: { price: number }): void { g.price = -1; }
+function call(other: Other): void { other.run(); }
+export function use(): PositiveOrZeroNumber { const other: Other = { own: { price: 5 }, run(): void { hit(this.own); } }; call(other); return other.own.price; }
+
+=== object made elsewhere
+want: Contract not proven for field own.price of run when it returns
+interface Other { own: Good; run(): void }
+function hit(g: { price: number }): void { g.price = -1; }
+function make(): Other { return { own: { price: 5 }, run(): void { hit(this.own); } }; }
+export function use(): PositiveOrZeroNumber { const other = make(); other.run(); return other.own.price; }
+
+=== ok call results
+function pick(items: readonly Good[]): readonly Good[] { return items.filter((one: Good): boolean => one.price > 1); }
+export function use(items: readonly Good[]): number { const picked = pick(items); let sum = 0; for (const one of picked) { sum += one.price; } return sum; }
+
+=== ok made list changed
+function make(): Good[] { return [{ price: 1 }]; }
+export function use(): PositiveOrZeroNumber { const items = make(); items.push({ price: 2 }); const first = items[0]; if (first !== undefined) { first.price = 3; return first.price; } return 0; }
+
+=== ok iterator
+export function use(items: Good[]): PositiveOrZeroNumber { for (const one of items.values()) { one.price = 1; } const step = items.values().next(); if (step.done === true) { return 0; } return 1; }

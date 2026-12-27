@@ -134,7 +134,7 @@ func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
 	switch {
 	case name == nil:
 		return "", false
-	case name.Text() == "matchAll":
+	case name.Text() == matchAllMethod:
 		// Each match begins behind the one before.
 		search.guardText(callee.Expression())
 
@@ -277,19 +277,12 @@ func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
 	switch name := symbol.Name(); {
 	case slices.Contains([]string{setTypeName, mapTypeName, readonlySetTypeName, readonlyMapTypeName}, name):
 		return keyedCollection
-	case slices.Contains(typedArrayNames(), name):
+	case slices.Contains(typedArrays(), name):
+		// A view over a resizable buffer can get longer, but never beyond the length that
+		// the buffer was made with.
 		return fixedCollection
 	default:
 		return noCollection
-	}
-}
-
-// typedArrayNames are the views of a buffer. One over a resizable buffer can get
-// longer, but never beyond the length that the buffer was made with.
-func typedArrayNames() []string {
-	return []string{
-		"Int8Array", uint8ArrayTypeName, "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
-		"Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
 	}
 }
 

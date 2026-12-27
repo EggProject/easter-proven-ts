@@ -4,8 +4,7 @@ function twice(run: () => void): void {
 }
 
 export function printTwice(names: string[]): void {
-  const count = names.length;
   twice((): void => {
-    console.log(count);
+    console.log(names.length);
   });
 }

@@ -300,7 +300,7 @@ func (proof *recursionProof) addCall(query *smt.Query, chain []codeRun, position
 
 // namesAt are the names of the constants of the function that makes a call of a chain.
 func (proof *recursionProof) namesAt(chain []codeRun, position int) map[string]smt.Term {
-	return renamed(proof.calls[chain[position].site][settings.FirstElement].prover.declarations, position)
+	return renamedTerms(proof.calls[chain[position].site][settings.FirstElement].prover.declarations, position)
 }
 
 // isReachedDifferently reports whether the provers did not reach a call exactly once, with
@@ -312,9 +312,9 @@ func (proof *recursionProof) isReachedDifferently(run codeRun) bool {
 		len(calls[settings.FirstElement].arguments) != len(proof.entries[run.code])
 }
 
-// renamed gives the constants of the prover at a position of a chain names of
+// renamedTerms gives the constants of the prover at a position of a chain names of
 // their own.
-func renamed(declarations []smt.Declaration, position int) map[string]smt.Term {
+func renamedTerms(declarations []smt.Declaration, position int) map[string]smt.Term {
 	names := map[string]smt.Term{}
 	for _, declaration := range declarations {
 		names[declaration.Name] = smt.Variable(
@@ -418,7 +418,7 @@ func (proof *recursionProof) isOwnConstant(code, name *shimast.Node) bool {
 
 	declaration := symbol.ValueDeclaration()
 	if declaration.Kind == shimast.KindParameter {
-		return declaration.Parent == code && !assignedNames(code.Body())[name.Text()]
+		return declaration.Parent == code && !proof.analyzer.assignedNames(code.Body())[name.Text()]
 	}
 
 	return declaration.Kind == shimast.KindVariableDeclaration && nearestFunction(declaration) == code &&

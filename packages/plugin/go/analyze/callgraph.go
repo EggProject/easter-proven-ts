@@ -14,7 +14,7 @@ import (
 // code is a function with a body, a class (its constructor together with the
 // initializers of its fields) or a file (its top level).
 //
-// The graph follows the values themselves and not their types (valueFlow), so
+// The graph follows the values themselves and not their types (programFlow), so
 // any and an assertion hide no call. An edge that is missing would hide an
 // endless recursion, so there are three answers for every call: the codes it can
 // run, "nothing of the project", or an undecided call, which is CP200.
@@ -71,9 +71,18 @@ func (analyzer *Analyzer) newCallGraph() *callGraph {
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if analyzer.isProjectFile(file) && !file.IsDeclarationFile {
-			graph.files[file] = len(files)
 			files = append(files, file)
 		}
+	}
+
+	// The compiler gives the files in the order of the imports, which says nothing about
+	// the program: no message may depend on it.
+	slices.SortFunc(files, func(left, right *shimast.SourceFile) int {
+		return cmp.Compare(left.FileName(), right.FileName())
+	})
+
+	for index, file := range files {
+		graph.files[file] = index
 	}
 
 	analyzer.newValueFlow(graph, files).follow(files)
@@ -90,7 +99,7 @@ func (analyzer *Analyzer) newCallGraph() *callGraph {
 	return graph
 }
 
-// order compares two places of the source: by file, then by position.
+// order compares two places of the source: by the path of the file, then by position.
 func (graph *callGraph) order(left, right *shimast.Node) int {
 	return cmp.Or(
 		graph.files[sourceFileOf(left)]-graph.files[sourceFileOf(right)],
@@ -160,16 +169,6 @@ func isCode(node *shimast.Node) bool {
 // isStaticMember reports whether a member of a class belongs to the class itself.
 func isStaticMember(member *shimast.Node) bool {
 	return member.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags
-}
-
-// isAsync reports whether a function is async.
-func isAsync(function *shimast.Node) bool {
-	return function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags
-}
-
-// isGenerator reports whether a function is a generator.
-func isGenerator(function *shimast.Node) bool {
-	return function.BodyData() != nil && function.BodyData().AsteriskToken != nil
 }
 
 // codeName names a code in a message.

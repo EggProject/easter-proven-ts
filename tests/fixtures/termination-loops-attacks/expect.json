@@ -159,11 +159,11 @@
         ]
       },
       {
-        "code": "CP403",
+        "code": "CP401",
         "file": "src/hidden-growth.ts",
         "line": 15,
         "contains": [
-          "list and list.push.bind(list) are passed to readBound together, and parameter pushes of readBound can change them"
+          "list is used after it was moved into parameter argument 1 of list.push.bind at src/hidden-growth.ts:15, which can store it, because its body is not visible"
         ]
       },
       {
@@ -180,6 +180,38 @@
         "file": "src/hidden-growth.ts",
         "line": 30,
         "contains": ["end of the for loop in boundLocal", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 30,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of list.push.bind at src/hidden-growth.ts:29, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 36,
+        "contains": [
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 36,
+        "contains": [
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/hidden-growth.ts",
+        "line": 36,
+        "contains": [
+          "boundList cannot be moved into parameter argument 1 of boundList.push.bind, which can store it, because its body is not visible: boundList is declared outside this function"
+        ]
       },
       {
         "code": "CP200",
@@ -236,6 +268,14 @@
         "contains": ["end of the for loop in sameShape", "runForever of @easter-proven-ts/types"]
       },
       {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 85,
+        "contains": [
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/hidden-growth.ts",
         "line": 91,
@@ -254,11 +294,11 @@
         "contains": ["End not proven for [Symbol.split](): string[] { in module top level"]
       },
       {
-        "code": "CP402",
+        "code": "CP401",
         "file": "src/hidden-growth.ts",
         "line": 99,
         "contains": [
-          "boundList cannot be moved into the function at src/hidden-growth.ts:98, which can run after the module top level ends: boundList is captured by the function at src/hidden-growth.ts:21"
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
         ]
       },
       {
@@ -266,6 +306,14 @@
         "file": "src/hidden-growth.ts",
         "line": 105,
         "contains": ["end of the for loop in splits", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 105,
+        "contains": [
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP200",
@@ -419,6 +467,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/same-list-in-calls.ts",
+        "line": 97,
+        "contains": [
+          "first and second are passed to copyYielded together, and parameter to of copyYielded can change them"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/same-list-in-calls.ts",
         "line": 104,
@@ -428,12 +484,28 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/same-list-in-calls.ts",
+        "line": 114,
+        "contains": [
+          "shared is passed to passesOn, which runs code that can change shared, and parameter values of passesOn has a readonly field: shared is declared outside this function"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/same-list-in-calls.ts",
         "line": 124,
         "contains": [
           "End not proven for the for...of over from in Copier.copy",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list-in-calls.ts",
+        "line": 133,
+        "contains": [
+          "list and list are passed to copier.copy together, and parameter to of copier.copy can change them: readonly does not bind the function that is called"
         ]
       },
       {
@@ -498,7 +570,7 @@
         "file": "src/same-list.ts",
         "line": 33,
         "contains": [
-          "list and list are passed to fills together, and parameter baskets of fills can change them"
+          "list and list are passed to fills together, and parameter both of fills can change them"
         ]
       },
       {
@@ -508,6 +580,14 @@
         "contains": [
           "End not proven for the for...of over values in calledByCall",
           "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list.ts",
+        "line": 45,
+        "contains": [
+          "list goes into parameter argument 3 of calledByCall.call, and parameter argument 2 of calledByCall.call at src/same-list.ts:45 holds it, too: the type of one of them allows a write that breaks a condition of the other"
         ]
       },
       {
@@ -558,14 +638,6 @@
         "line": 97,
         "contains": [
           "names is used after it was captured by the function at src/same-list.ts:92, which can run after shows returns"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/same-list.ts",
-        "line": 98,
-        "contains": [
-          "name is used after it was captured by the function at src/same-list.ts:92, which can run after shows returns"
         ]
       }
     ]

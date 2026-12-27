@@ -99,11 +99,6 @@ func isExportedVariable(declaration *shimast.Node) bool {
 	return statement == nil || statement.ModifierFlags()&shimast.ModifierFlagsExport != noFlags
 }
 
-// isCallee reports whether a node is what a call calls.
-func isCallee(node *shimast.Node) bool {
-	return node.Parent.Kind == shimast.KindCallExpression && node.Parent.Expression() == node
-}
-
 // isPureMethod reports whether a property access names a method of a regular
 // expression or of an Intl.NumberFormat of the standard library that leaves the
 // methods and the pattern of its object as they are.

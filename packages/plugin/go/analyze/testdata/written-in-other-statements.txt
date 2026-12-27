@@ -1,0 +1,70 @@
+=== catch undefined
+want: Contract not proven for return value of f
+export function f(b: boolean): PositiveOrZeroNumber { let s: string | undefined = "a"; try { s = undefined; if (b) { throw new Error("x"); } s = "b"; } catch { return s === undefined ? -1 : 1; } return 1; }
+
+=== catch sort
+want: Contract not proven for return value of f
+export function f(b: boolean): PositiveOrZeroNumber { let s: string | number = 1; try { s = "k"; if (b) { throw new Error("x"); } s = 2; } catch { return typeof s === "string" ? -1 : 1; } return 1; }
+
+=== switch undefined
+want: Contract not proven for return value of f
+export function f(n: number): PositiveOrZeroNumber { let s: number | undefined = 1; switch (n) { case 1: s = undefined; break; default: } return s === undefined ? -1 : 1; }
+
+=== switch null
+want: Contract not proven for return value of f
+export function f(n: number): PositiveOrZeroNumber { let s: number | null = 1; switch (n) { case 1: s = null; break; default: } return s === null ? -1 : 1; }
+
+=== optional call und
+want: Contract not proven for return value of f
+export function f(g: ((n: unknown) => void) | undefined): PositiveOrZeroNumber { let s: number | undefined = 1; g?.(s = undefined); return s === undefined ? -1 : 1; }
+
+=== or undefined
+want: Contract not proven for return value of f
+export function f(b: boolean): PositiveOrZeroNumber { let s: number | undefined = 1; b && (s = undefined); return s === undefined ? -1 : 1; }
+
+=== finally undefined
+want: Contract not proven for return value of f
+export function f(b: boolean): PositiveOrZeroNumber { let s: number | undefined = 1; try { if (b) { throw new Error("k"); } } catch { } finally { s = undefined; } return s === undefined ? -1 : 1; }
+
+=== finally callback
+want: Contract not proven for return value of f
+export function f(p: readonly number[]): PositiveOrZeroNumber { let a = 1; try { } finally { p.forEach((x: number): void => { a = -1; }); } return a; }
+
+=== for callback
+want: Contract not proven for return value of f
+export function f(p: readonly number[], n: number): PositiveOrZeroNumber { let a = 1; for (let i = 0; i < n; i += 1) { p.forEach((x: number): void => { a = -1; }); } return a; }
+
+=== forof callback
+want: Contract not proven for return value of f
+export function f(p: readonly number[], n: readonly number[]): PositiveOrZeroNumber { let a = 1; for (const y of n) { p.forEach((x: number): void => { a = -1; }); } return a; }
+
+=== for each in for each
+want: Contract not proven for return value of f
+export function f(p: readonly number[], n: readonly number[]): PositiveOrZeroNumber { let a = 1; n.forEach((y: number): void => { p.forEach((x: number): void => { a = -1; }); }); return a; }
+
+=== ok switch
+export function f(n: number): PositiveOrZeroNumber { let s: number | undefined = 1; switch (n) { case 1: s = 2; break; default: } return s === undefined ? 1 : 1; }
+
+=== switch loose undefined
+want: Contract not proven for return value of f
+export function f(n: number): PositiveOrZeroNumber { let s: number | null = 1; switch (n) { case 1: s = null; break; default: } return s == undefined ? -1 : 1; }
+
+=== try loose undefined
+want: Contract not proven for return value of f
+export function f(n: number): PositiveOrZeroNumber { let s: number | null = 1; try { s = null; if (n > 1) { throw new Error("k"); } s = 1; } catch { return s == undefined ? -1 : 1; } return 1;  }
+
+=== text switch wrong
+want: Contract not proven for return value of f
+export function f(n: number): PositiveOrZeroNumber { let s: number | string = 1; switch (n) { case 1: s = "a"; break; default: } return typeof s === "number" ? 1 : -1; }
+
+=== forEach in switch
+want: Contract not proven for return value of f
+export function f(p: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber { let a = 1; switch (1) { default: p.forEach((x: PositiveOrZeroNumber): void => { a = -1; }); } return a; }
+
+=== do around callback
+want: Contract violated: return value of f
+export function f(p: readonly number[]): PositiveOrZeroNumber { let low = 1; do { p.forEach((): void => { low = -1; }); } while (false); return low; }
+
+=== label pattern
+want: Contract not proven for return value of f
+export function f(t: string): PositiveOrZeroNumber { let s: string | undefined = ""; here: { [, s] = t.split(","); } return s === undefined ? -1 : 1; }

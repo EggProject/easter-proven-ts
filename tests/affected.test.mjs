@@ -57,6 +57,16 @@ const cases = [
     ],
   },
   {
+    file: "packages/plugin/go/analyze/testdata/computed-keys.txt",
+    selects: [
+      ...PLUGIN,
+      "fixtures:output-folder",
+      "go:analyze",
+      "scripts:documentation",
+      "scripts:skill-prover",
+    ],
+  },
+  {
     file: "packages/types/index.d.ts",
     selects: [
       "examples:nextjs",
@@ -67,6 +77,7 @@ const cases = [
       LINT,
       "renaming ",
       "scripts:documentation",
+      "scripts:wrong-programs",
       "solver",
     ],
   },

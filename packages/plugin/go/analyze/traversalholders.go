@@ -87,11 +87,11 @@ func (analyzer *Analyzer) onlyReadsMember(access *shimast.Node) bool {
 // value while the function waits: no function captured it, and no code got it
 // that can keep it.
 func (analyzer *Analyzer) holdsAlone(symbol *shimast.Symbol) bool {
-	home := enclosingFunction(symbol.ValueDeclaration())
+	home := outerFunction(symbol.ValueDeclaration())
 	search := analyzer.newMentionSearch()
 
 	return home != nil && analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		return search.useOf(mention) != sharesValue && enclosingFunction(mention) == home
+		return search.useOf(mention) != sharesValue && outerFunction(mention) == home
 	})
 }
 
@@ -115,7 +115,7 @@ func (analyzer *Analyzer) everyUseIn(
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindIdentifier && node.Text() == symbol.Name() && analyzer.namesVariable(node, symbol) {
+		if node.Kind == shimast.KindIdentifier && node.Text() == symbol.Name() && analyzer.namesSymbol(node, symbol) {
 			accepted = accepts(node)
 		}
 
@@ -136,12 +136,12 @@ func (analyzer *Analyzer) everyUseIn(
 func (*Analyzer) canMention(file *shimast.SourceFile, symbol *shimast.Symbol) bool {
 	declaration := symbol.ValueDeclaration()
 
-	return sourceFileOf(declaration) == file || enclosingFunction(declaration) == nil
+	return sourceFileOf(declaration) == file || outerFunction(declaration) == nil
 }
 
-// namesVariable reports whether an identifier names a variable, also through an
+// namesSymbol reports whether an identifier names a variable, also through an
 // import, a shorthand property or an export.
-func (analyzer *Analyzer) namesVariable(identifier *shimast.Node, symbol *shimast.Symbol) bool {
+func (analyzer *Analyzer) namesSymbol(identifier *shimast.Node, symbol *shimast.Symbol) bool {
 	if identifier.Parent != nil && identifier.Parent.Kind == shimast.KindShorthandPropertyAssignment {
 		return analyzer.checker.GetShorthandAssignmentValueSymbol(identifier.Parent) == symbol
 	}
@@ -300,12 +300,12 @@ func (search *mentionSearch) useOfArgument(call, argument *shimast.Node) mention
 func (analyzer *Analyzer) onlyReadsArguments(call, callee *shimast.Node) bool {
 	if call.Kind == shimast.KindNewExpression {
 		return analyzer.isGlobalLibrary(callee) &&
-			slices.Contains(append(typedArrayNames(), setTypeName, mapTypeName), callee.Text())
+			slices.Contains(append(typedArrays(), setTypeName, mapTypeName), callee.Text())
 	}
 
 	name := accessedName(callee)
 
-	return name != nil && analyzer.callsStandardLibrary(call) && slices.Contains(readingFunctions(), name.Text())
+	return name != nil && analyzer.callsStandardLibrary(call) && slices.Contains(keptByFunctions(), name.Text())
 }
 
 // isAssignedAnywhere reports whether code assigns a variable after its

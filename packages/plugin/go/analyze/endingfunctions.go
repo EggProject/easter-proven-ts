@@ -240,7 +240,7 @@ func collectionFunctions() []endingGroup {
 		{everySet, unkeyed, "forEach", runs},
 		{everySet, unkeyed, "difference intersection isDisjointFrom isSubsetOf isSupersetOf " +
 			"symmetricDifference union", keeps.runningOwn().calling("has keys next")},
-		{"WeakSet", "sec-weakset.prototype.", "add delete has", keeps},
+		{weakSetTypeName, "sec-weakset.prototype.", "add delete has", keeps},
 		{"WeakRef", "sec-weak-ref.prototype.", "deref", keeps},
 		{"DisposableStack", "sec-disposablestack.prototype.", "adopt defer move use", keeps},
 		{"DisposableStack", "sec-disposablestack.prototype.", "dispose", keeps.runningHeld()},
@@ -255,11 +255,10 @@ func collectionFunctions() []endingGroup {
 }
 
 // everySet are the interfaces of a Set.
-const everySet = setTypeName + " " + readonlySetTypeName
+const everySet = setTypeName + nameSeparator + readonlySetTypeName
 
-// typedArrays are the interfaces of the lists of numbers in a buffer.
-const typedArrays = "Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array " +
-	"Float16Array Float32Array Float64Array BigInt64Array BigUint64Array"
+// typedArrayNames are the interfaces of the lists of numbers in a buffer.
+func typedArrayNames() string { return strings.Join(typedArrays(), nameSeparator) }
 
 // bufferFunctions are the functions of buffers and of the lists over them.
 // Atomics.wait is missing on purpose: it waits until another thread wakes it.
@@ -270,15 +269,15 @@ func bufferFunctions() []endingGroup {
 
 	return []endingGroup{
 		{
-			typedArrays,
+			typedArrayNames(),
 			clause,
 			"at copyWithin entries every fill find findIndex findLast findLastIndex forEach includes " +
 				"indexOf keys lastIndexOf reduce reduceRight reverse set some sort toReversed toSorted values with",
 			converting,
 		},
-		{typedArrays, clause, "filter map slice subarray", converting.makingSame()},
-		{typedArrays, clause, "join toLocaleString toString", converting.runningOwn()},
-		{named(typedArrays, "Constructor"), "sec-%typedarray%.", "from of", converting},
+		{typedArrayNames(), clause, "filter map slice subarray", converting.makingSame()},
+		{typedArrayNames(), clause, "join toLocaleString toString", converting.runningOwn()},
+		{named(typedArrayNames(), "Constructor"), "sec-%typedarray%.", "from of", converting},
 		{uint8ArrayTypeName, "sec-uint8array.prototype.", "setFromBase64 setFromHex toBase64 toHex", converting},
 		{"Uint8ArrayConstructor", "sec-uint8array.", "fromBase64 fromHex", converting},
 		{
@@ -295,9 +294,12 @@ func bufferFunctions() []endingGroup {
 	}
 }
 
+// nameSeparator stands between the names of a list.
+const nameSeparator = " "
+
 // named adds the same text to every name of a list.
 func named(names, added string) string {
-	return strings.ReplaceAll(names, " ", added+" ") + added
+	return strings.ReplaceAll(names, nameSeparator, added+nameSeparator) + added
 }
 
 func textFunctions() []endingGroup {
@@ -308,7 +310,7 @@ func textFunctions() []endingGroup {
 			"isWellFormed lastIndexOf localeCompare match matchAll normalize padEnd padStart repeat replace " +
 			"replaceAll search slice split startsWith substr substring toLocaleLowerCase toLocaleUpperCase " +
 			"toLowerCase toString toUpperCase toWellFormed trim trimEnd trimStart valueOf", converting.runningOwn()},
-		{"StringConstructor", "sec-string.", "fromCharCode fromCodePoint raw", converting},
+		{stringConstructorName, "sec-string.", "fromCharCode fromCodePoint raw", converting},
 		{"NumberConstructor", "sec-number.", "isFinite isInteger isNaN isSafeInteger parseFloat parseInt", converting},
 		{
 			"Number",
@@ -325,11 +327,11 @@ func textFunctions() []endingGroup {
 		},
 		{bigIntObject, "sec-bigint.prototype.", "toLocaleString toString valueOf", converting},
 		{"BigIntConstructor", "sec-bigint.", "asIntN asUintN", converting},
-		{"SymbolConstructor", "sec-symbol.", "for keyFor", converting},
-		{"Symbol", "sec-symbol.prototype.", "toString valueOf", converting},
+		{symbolConstructorName, "sec-symbol.", "for keyFor", converting},
+		{symbolTypeName, "sec-symbol.prototype.", "toString valueOf", converting},
 		{"RegExp", "sec-regexp.prototype.", "exec test toString", converting.runningOwn()},
 		{"DateConstructor", "sec-date.", "now parse UTC", converting},
-		{"Date", "sec-date.prototype.", "getDate getDay getFullYear getHours getMilliseconds getMinutes getMonth " +
+		{dateObject, "sec-date.prototype.", "getDate getDay getFullYear getHours getMilliseconds getMinutes getMonth " +
 			"getSeconds getTime getTimezoneOffset getUTCDate getUTCDay getUTCFullYear getUTCHours getUTCMilliseconds " +
 			"getUTCMinutes getUTCMonth getUTCSeconds setDate setFullYear setHours setMilliseconds setMinutes " +
 			"setMonth setSeconds setTime setUTCDate setUTCFullYear setUTCHours setUTCMilliseconds " +
@@ -385,9 +387,9 @@ func objectFunctions() []endingGroup {
 			objectConstructorName, objectClauses, "getOwnPropertyDescriptor getOwnPropertyDescriptors getPrototypeOf",
 			keeps.revealing(),
 		},
-		{"Reflect", "sec-reflect.", "get getOwnPropertyDescriptor getPrototypeOf", keeps.revealing()},
-		{"Reflect", "sec-reflect.", "has isExtensible ownKeys preventExtensions", keeps.converting()},
-		{"ErrorConstructor", "sec-error.", "isError", keeps},
+		{reflectObject, "sec-reflect.", "get getOwnPropertyDescriptor getPrototypeOf", keeps.revealing()},
+		{reflectObject, "sec-reflect.", "has isExtensible ownKeys preventExtensions", keeps.converting()},
+		{errorConstructorName, "sec-error.", "isError", keeps},
 		{jsonObject, "sec-json.", "isRawJSON rawJSON", runs.converting()},
 		{objectConstructorName, objectClauses, "assign entries getOwnPropertyNames getOwnPropertySymbols " +
 			"hasOwn is isExtensible isFrozen isSealed keys values", keeps.converting()},
@@ -396,14 +398,14 @@ func objectFunctions() []endingGroup {
 		{objectConstructorName, objectClauses, groupByMethod, runs.converting().naming()},
 		{"MapConstructor", "sec-map.", groupByMethod, runs.converting()},
 		{
-			"Object",
+			objectTypeName,
 			"sec-object.prototype.",
 			"hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString " +
 				valueOfMember,
 			runs.runningOwn(),
 		},
-		{"Boolean", "sec-boolean.prototype.", valueOfMember, runs},
-		{"Function", "sec-function.prototype.", toStringMember, runs},
+		{booleanTypeName, "sec-boolean.prototype.", valueOfMember, runs},
+		{functionTypeName, "sec-function.prototype.", toStringMember, runs},
 		{jsonObject, "sec-json.", "parse stringify", runs.runningOwn().readingTrees()},
 		{errorTypeName, "sec-error.prototype.", toStringMember, runs.runningOwn()},
 	}
@@ -458,7 +460,7 @@ func constructingFunctions() []endingGroup {
 			"SuppressedErrorConstructor.call SuppressedErrorConstructor.new",
 			keeps.converting(),
 		},
-		{"", "sec-typedarray-constructors", named(typedArrays, "Constructor.new"), runs.converting()},
+		{"", "sec-typedarray-constructors", named(typedArrayNames(), "Constructor.new"), runs.converting()},
 		{"", "sec-arraybuffer-length", "ArrayBufferConstructor.new", runs.converting()},
 		{"", "sec-sharedarraybuffer-length", "SharedArrayBufferConstructor.new", runs.converting()},
 		{"", "sec-dataview-buffer-byteoffset-bytelength", "DataViewConstructor.new", runs.converting()},
@@ -491,7 +493,7 @@ func symbolFunctions() []endingGroup {
 
 	return []endingGroup{
 		{"", "sec-array.prototype-%symbol.iterator%", named("Array ReadonlyArray", iteratorSuffix), keeps},
-		{"", "sec-%typedarray%.prototype-%symbol.iterator%", named(typedArrays, iteratorSuffix), keeps},
+		{"", "sec-%typedarray%.prototype-%symbol.iterator%", named(typedArrayNames(), iteratorSuffix), keeps},
 		{"", "sec-string.prototype-%symbol.iterator%", named(stringObject, iteratorSuffix), keeps},
 		{"", "sec-map.prototype-%symbol.iterator%", named("Map ReadonlyMap", iteratorSuffix), keeps},
 		{"", "sec-set.prototype-%symbol.iterator%", named(everySet, iteratorSuffix), keeps},
@@ -524,8 +526,8 @@ func plainFunctions() []endingGroup {
 	return []endingGroup{
 		{"", "sec-parsefloat-string", "parseFloat", converting},
 		{"", "sec-parseint-string-radix", "parseInt", converting},
-		{"", "sec-isnan-number", "isNaN", converting},
-		{"", "sec-isfinite-number", "isFinite", converting},
+		{"", "sec-isnan-number", isNaNFunction, converting},
+		{"", "sec-isfinite-number", isFiniteFunction, converting},
 		{"", "sec-encodeuri-uri", "encodeURI", converting},
 		{"", "sec-encodeuricomponent-uricomponent", "encodeURIComponent", converting},
 		{"", "sec-decodeuri-encodeduri", "decodeURI", converting},
@@ -538,8 +540,15 @@ func plainFunctions() []endingGroup {
 // outside.
 func protocols() map[string]bool {
 	return map[string]bool{
-		"Iterator": true, "AsyncIterator": true, "Iterable": true, "AsyncIterable": true, "IterableIterator": true,
-		"AsyncIterableIterator": true, "Disposable": true, "AsyncDisposable": true, "PromiseLike": true,
+		iteratorClass:           true,
+		asyncIteratorTypeName:   true,
+		"Iterable":              true,
+		"AsyncIterable":         true,
+		"IterableIterator":      true,
+		"AsyncIterableIterator": true,
+		"Disposable":            true,
+		"AsyncDisposable":       true,
+		"PromiseLike":           true,
 	}
 }
 

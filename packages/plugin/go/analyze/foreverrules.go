@@ -241,7 +241,7 @@ func (analyzer *Analyzer) isHiddenMention(name *shimast.Node) bool {
 	case shimast.KindShorthandPropertyAssignment:
 		imported := importNamed(sourceFileOf(name), name.Text())
 
-		return imported != nil && analyzer.namesVariable(name, analyzer.importedSymbol(imported)) &&
+		return imported != nil && analyzer.namesSymbol(name, analyzer.importedSymbol(imported)) &&
 			analyzer.givesRunForever(analyzer.importedFile(imported), importedName(imported), nil)
 	case shimast.KindPropertyAccessExpression:
 		if parent.Name() == name {
@@ -250,10 +250,10 @@ func (analyzer *Analyzer) isHiddenMention(name *shimast.Node) bool {
 	default:
 	}
 
-	return !isCalled(withOuter(node)) && analyzer.isRunForever(node)
+	return !isCalleeOfCall(withOuter(node)) && analyzer.isRunForever(node)
 }
 
-func isCalled(callee *shimast.Node) bool {
+func isCalleeOfCall(callee *shimast.Node) bool {
 	return callee.Parent != nil && callee.Parent.Kind == shimast.KindCallExpression &&
 		callee.Parent.Expression() == callee
 }
@@ -460,7 +460,7 @@ func (analyzer *Analyzer) callEndsWithMicrotasks(call *shimast.Node, functions [
 	switch accessedName(callee).Text() {
 	case resolveMethod:
 		return analyzer.allEndWithMicrotasks(call.Arguments(), functions)
-	case allMethod, "allSettled":
+	case allMethod, allSettledMethod:
 		return len(call.Arguments()) == singleArgument &&
 			analyzer.listEndsWithMicrotasks(skipOuter(call.Arguments()[settings.FirstArgument]), functions)
 	default:

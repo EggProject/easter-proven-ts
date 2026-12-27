@@ -3,16 +3,24 @@
     "exit": 0,
     "diagnostics": [
       {
-        "code": "CP201",
         "severity": "warning",
+        "code": "CP201",
         "file": "src/after-await.ts",
-        "line": 3
+        "line": 2,
+        "contains": [
+          "Not proven that report goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
-        "code": "CP201",
         "severity": "warning",
+        "code": "CP201",
         "file": "src/after-await.ts",
-        "line": 9
+        "line": 10,
+        "contains": [
+          "Not proven that clearedAfterReport goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP201",

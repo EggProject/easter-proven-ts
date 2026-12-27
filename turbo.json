@@ -126,6 +126,7 @@
     "@easter-proven-ts/plugin#check:lint-go": {
       "inputs": [
         "go/**",
+        "!go/**/testdata/**",
         "$TURBO_ROOT$/.golangci.yml",
         "$TURBO_ROOT$/scripts/lint-go.mjs",
         "$TURBO_ROOT$/mise.lock",
@@ -134,7 +135,7 @@
       "outputLogs": "new-only"
     },
     "@easter-proven-ts/plugin#check:vet": {
-      "inputs": ["go/**"],
+      "inputs": ["go/**", "!go/**/testdata/**"],
       "outputLogs": "new-only"
     },
     "@easter-proven-ts/plugin#check:go:analyze": {
@@ -160,8 +161,12 @@
         "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
         "$TURBO_ROOT$/packages/types/index.{cjs,cts,d.mts,js,jsx,mjs,mts,node,wasm}",
         "$TURBO_ROOT$/packages/types/package.json",
+        "go/analyze/testdata/**",
+        "$TURBO_ROOT$/tests/fixtures/{argument-changes,library-members-replaced-harmlessly,library-runs-by-name,library-runs-hidden-function,library-runs-nothing-harmful,library-runs-project-code,ownership-hidden-calls-wrong,ownership-holders-wrong,ownership-left-early,ownership-library-callbacks,ownership-method-taken,ownership-proxy-traps,ownership-stored-parts,shared-results}/src/**",
         "$TURBO_ROOT$/tests/go-virtual-project/**",
-        "$TURBO_ROOT$/tests/package.json"
+        "$TURBO_ROOT$/tests/library-runs/programs.json",
+        "$TURBO_ROOT$/tests/package.json",
+        "$TURBO_ROOT$/tests/wrong-programs/programs.json"
       ],
       "outputLogs": "new-only"
     },
@@ -430,7 +435,18 @@
         "tests/runner.test.mjs",
         "tests/setup-fakes.mjs",
         "tests/surroundings.test.mjs",
+        "tests/system-calls.test.mjs",
         "tests/trace.test.mjs"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:wrong-programs": {
+      "inputs": [
+        "packages/types/*.{ts,tsx}",
+        "packages/types/package.json",
+        "tests/program-families.mjs",
+        "tests/wrong-programs.test.mjs",
+        "tests/wrong-programs/**"
       ],
       "outputLogs": "new-only"
     },

@@ -222,7 +222,7 @@ func (analyzer *Analyzer) rootOfConstant(root holderRoot, declaration *shimast.N
 	switch {
 	case analyzer.makesCollection(given) || given.Kind == shimast.KindObjectLiteralExpression:
 		root.origin = newOrigin
-		if enclosingFunction(declaration) == nil {
+		if outerFunction(declaration) == nil {
 			root.origin = moduleOrigin
 		}
 	case given.Kind == shimast.KindIdentifier || given.Kind == shimast.KindPropertyAccessExpression:
@@ -711,7 +711,7 @@ func (growth *growthSearch) inArguments(call, callee *shimast.Node) {
 	name := accessedName(callee)
 	// A method of an array, a Set or a Map changes its object and none of its
 	// arguments. A function such as Reflect.apply can change them.
-	keepsArguments := name != nil && (slices.Contains(readingFunctions(), name.Text()) ||
+	keepsArguments := name != nil && (slices.Contains(keptByFunctions(), name.Text()) ||
 		growth.analyzer.isMethodOfCollection(callee))
 
 	for _, argument := range call.Arguments() {
@@ -779,9 +779,9 @@ func (growth *growthSearch) inGrowing(call *shimast.Node, method string) {
 	}
 }
 
-// readingFunctions are the functions of the standard library that read a value
+// keptByFunctions are the functions of the standard library that read a value
 // they get and neither change nor keep it.
-func readingFunctions() []string {
+func keptByFunctions() []string {
 	return []string{
 		fromMethod,
 		"fromEntries",
@@ -796,17 +796,17 @@ func readingFunctions() []string {
 		valuesMethod,
 		entriesMethod,
 		concatMethod,
-		"has",
-		"get",
+		hasMethod,
+		getMethod,
 		includesMethod,
 		indexOfMethod,
 		unionMethod,
 		intersectionMethod,
 		differenceMethod,
 		symmetricDifferenceMethod,
-		"isSubsetOf",
-		"isSupersetOf",
-		"isDisjointFrom",
+		isSubsetOfMethod,
+		isSupersetOfMethod,
+		isDisjointFromMethod,
 		"max",
 		"min",
 		"is",
@@ -918,8 +918,8 @@ func (analyzer *Analyzer) isOnlyInField(expression, other *shimast.Node) bool {
 // areApart reports whether what two expressions start with never leads to the same
 // value: one of them is held by its variable alone, both are made by code of their
 // own, or one was made before the other. Two parameters are apart when every call in
-// the program shows it; a call of another program that gives one value twice is stopped
-// by the check of guardGrowth.
+// the program shows it; a call of another program that gives one value twice is
+// stopped by the check of guardGrowth.
 func (growth *growthSearch) areApart(one, other holderRoot) bool {
 	if one.symbol == other.symbol {
 		return false
@@ -953,7 +953,7 @@ func (growth *growthSearch) isOlder(parameter, constant holderRoot) bool {
 	}
 
 	function := parameter.symbol.ValueDeclaration().Parent
-	home := functionAround(constant.symbol.ValueDeclaration())
+	home := outerFunction(constant.symbol.ValueDeclaration())
 
 	return isInside(constant.symbol.ValueDeclaration(), function) ||
 		home != nil && (growth.functions[home] || growth.hidden[home]) && !isInside(function, home)

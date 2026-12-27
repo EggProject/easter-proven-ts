@@ -62,7 +62,7 @@ const (
 // package.json says without the version, because it names the file that an import
 // loads.
 const (
-	LibraryIndexDigest    = "6894ac1a12993ad8b6ebc136ce91dced6316baa060e8026df9915b1ac010a212"
+	LibraryIndexDigest    = "3004b4ad5326207a38ff10ca315fcbacaaec3d0674b718452b4435079d9aef61"
 	LibraryInternalDigest = "0cd8e7fdb1c1412bc27647410d046fcdd824abc1397d216bdc8a4cd47c537e21"
 	LibraryScriptDigest   = "9cbf95a4956813d24a934c59d7ec630a3d0f0193b52aa677f865341496a948bf"
 	LibraryModuleDigest   = "05c297f487f6a3c865a7427a0ea3e1349c0134cf6ef2f226589fcce0b6968d11"
@@ -107,6 +107,26 @@ const (
 	ExecutionStepLimit = 100_000
 	// ExecutionDepthLimit is how many calls an execution nests.
 	ExecutionDepthLimit = 200
+	// MaximumSearchedTypes ends the search in a type that refers to itself and
+	// makes a new type at every step. An ended search counts as the strict
+	// answer: no fact is kept.
+	MaximumSearchedTypes = 100
+	// MaximumBroughtTypes ends the search in the types of the objects that the
+	// packages of a project give it, all together. An ended search counts as the
+	// strict answer: every member can be a getter of such an object. Two calls
+	// of react bring 544 types with 29,005 parts, one of effect 513 types.
+	MaximumBroughtTypes = 10_000
+	// MaximumBroughtParts ends the same search. It counts the members of these
+	// types, their type arguments, the types of a union and the length of a
+	// text, because a tuple that is longer at every step took 4 GB before it was
+	// in the 10,000th type, and takes 239 MB with this limit.
+	MaximumBroughtParts = 300_000
+	// CharactersOfAPart is how many characters of a text count as one part: they
+	// take about as much memory as one type.
+	CharactersOfAPart = 100
+	// MaximumPathSteps is how deep inside a new object the ownership rules
+	// follow where a value is. A value deeper inside can be anywhere in it.
+	MaximumPathSteps = 8
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.
@@ -114,9 +134,6 @@ const (
 	// LongestSplit is the number of parts of a split text whose content is known:
 	// each one adds a text to the query.
 	LongestSplit = 4
-	// OwnershipLoopPasses is how often the ownership rules walk a loop body:
-	// the second pass sees what the first moved, as the next iteration would.
-	OwnershipLoopPasses = 2
 )
 
 // The options of z3.
