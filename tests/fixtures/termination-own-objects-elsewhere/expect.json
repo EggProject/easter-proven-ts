@@ -1,0 +1,52 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/a-decorated-method.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for @noted in module top level.",
+          "a decorator is not analysed"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-proxy-and-a-copy.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for new Proxy({ count: 1, other: 2 }, { get: (): number => 2 }) in module top level.",
+          "ProxyConstructor.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-proxy-and-a-pattern.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for new Proxy({ count: 1 }, { get: (): number => 2 }) in module top level.",
+          "ProxyConstructor.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-proxy-and-an-index.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for new Proxy({ count: 1 }, { get: (): number => 2 }) in module top level.",
+          "ProxyConstructor.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-proxy.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for new Proxy({ count: 1 }, { get: (): number => 2 }) in module top level.",
+          "ProxyConstructor.new is not in the list of the functions that end"
+        ]
+      }
+    ]
+  }
+}

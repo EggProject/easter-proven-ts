@@ -281,7 +281,7 @@ func calledParts(code *shimast.Node) []*shimast.Node {
 		return []*shimast.Node{code}
 	}
 
-	return append(parameterCode(function), function.Body())
+	return slices.Concat(parameterPatterns(function), parameterCode(function), []*shimast.Node{function.Body()})
 }
 
 // runsNoOtherCode reports whether code consists of statements, written values and

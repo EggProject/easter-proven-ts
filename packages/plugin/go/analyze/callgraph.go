@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strings"
 
@@ -35,10 +36,53 @@ type callGraph struct {
 	runs     map[*shimast.Node][]codeRun
 	known    map[codeRun]bool
 	// parts are the strongly connected parts by the codes in them.
-	parts     map[*shimast.Node]*recursivePart
-	files     map[*shimast.SourceFile]int
-	inOrder   []*recursivePart
-	undecided []undecidedCall
+	parts   map[*shimast.Node]*recursivePart
+	files   map[*shimast.SourceFile]int
+	reasons map[undecidedPlace]bool
+	// shared are the edges that many places have in the same way, by the code that they
+	// start from.
+	shared      map[*shimast.Node][]sharedRun
+	knownShared map[sharedRun]bool
+	places      map[*shimast.Node]*sharedRuns
+	inOrder     []*recursivePart
+	undecided   []undecidedCall
+}
+
+// undecidedPlace is a reason at a place, which is recorded once.
+type undecidedPlace struct {
+	site   *shimast.Node
+	reason string
+}
+
+// sharedRuns are codes that every place of some shared edges can run.
+type sharedRuns struct {
+	// place stands for all of these edges in the search for strongly connected parts.
+	place *shimast.Node
+	known map[*shimast.Node]bool
+	codes []*shimast.Node
+}
+
+func newSharedRuns() *sharedRuns {
+	return &sharedRuns{place: new(shimast.Node), codes: nil, known: map[*shimast.Node]bool{}}
+}
+
+func (runs *sharedRuns) add(code *shimast.Node) {
+	if !runs.known[code] {
+		runs.known[code] = true
+		runs.codes = append(runs.codes, code)
+	}
+}
+
+// sharedRun is one edge to each of some codes.
+type sharedRun struct {
+	from *shimast.Node
+	site *shimast.Node
+	runs *sharedRuns
+}
+
+// to is the edge to one of the codes.
+func (shared sharedRun) to(code *shimast.Node) codeRun {
+	return codeRun{from: shared.from, code: code, site: shared.site, direct: false}
 }
 
 // codeRun is an edge of the graph: from can run code at site.
@@ -87,7 +131,9 @@ func newEmptyGraph(analyzer *Analyzer) *callGraph {
 	return &callGraph{
 		analyzer: analyzer, runs: map[*shimast.Node][]codeRun{}, known: map[codeRun]bool{},
 		parts: map[*shimast.Node]*recursivePart{}, inOrder: nil, undecided: nil,
-		files: map[*shimast.SourceFile]int{},
+		files: map[*shimast.SourceFile]int{}, reasons: map[undecidedPlace]bool{},
+		shared: map[*shimast.Node][]sharedRun{}, knownShared: map[sharedRun]bool{},
+		places: map[*shimast.Node]*sharedRuns{},
 	}
 }
 
@@ -108,6 +154,80 @@ func (graph *callGraph) add(run codeRun) {
 
 	graph.known[run] = true
 	graph.runs[run.from] = append(graph.runs[run.from], run)
+}
+
+// addShared records a shared edge once.
+func (graph *callGraph) addShared(run sharedRun) {
+	if !graph.knownShared[run] {
+		graph.knownShared[run] = true
+		graph.places[run.runs.place] = run.runs
+		graph.shared[run.from] = append(graph.shared[run.from], run)
+	}
+}
+
+// has reports whether the graph has an edge, also as a shared one.
+func (graph *callGraph) has(run codeRun) bool {
+	return graph.known[run] || !run.direct && slices.ContainsFunc(graph.shared[run.from], func(shared sharedRun) bool {
+		return shared.site == run.site && shared.runs.known[run.code]
+	})
+}
+
+// eachNext visits what a code can run. The codes of a shared edge follow after the place
+// that stands for them, so that the edges of all places to all codes are never listed.
+func (graph *callGraph) eachNext(code *shimast.Node, visit func(next *shimast.Node)) {
+	if runs := graph.places[code]; runs != nil {
+		for _, next := range runs.codes {
+			visit(next)
+		}
+
+		return
+	}
+
+	for _, run := range graph.runs[code] {
+		visit(run.code)
+	}
+
+	for _, shared := range graph.shared[code] {
+		visit(shared.runs.place)
+	}
+}
+
+// isSharedPlace reports whether a node only stands for the codes of shared edges.
+func (graph *callGraph) isSharedPlace(node *shimast.Node) bool { return graph.places[node] != nil }
+
+// runningCodes are the codes that run others, in the order of the source.
+func (graph *callGraph) runningCodes() []*shimast.Node {
+	codes := slices.Collect(maps.Keys(graph.runs))
+
+	for code := range graph.shared {
+		if _, found := graph.runs[code]; !found {
+			codes = append(codes, code)
+		}
+	}
+
+	slices.SortFunc(codes, graph.order)
+
+	return codes
+}
+
+// runsOf are the edges that start from a code, in the order of the source.
+func (graph *callGraph) runsOf(code *shimast.Node) []codeRun {
+	runs := slices.Clone(graph.runs[code])
+	added := map[codeRun]bool{}
+
+	for _, shared := range graph.shared[code] {
+		for _, target := range shared.runs.codes {
+			run := shared.to(target)
+			if !graph.known[run] && !added[run] {
+				added[run] = true
+				runs = append(runs, run)
+			}
+		}
+	}
+
+	slices.SortStableFunc(runs, func(left, right codeRun) int { return graph.order(left.site, right.site) })
+
+	return runs
 }
 
 // runner is the code that runs a node. The code of an inlined callback of
@@ -197,18 +317,28 @@ func (graph *callGraph) reaches(from *shimast.Node, wanted func(code *shimast.No
 	return false
 }
 
-// newRuns are the codes that a code can run and that were not seen before.
+// newRuns are the codes that a code can run and that were not seen before. A seen place
+// of shared edges has all of its codes seen.
 func (graph *callGraph) newRuns(code *shimast.Node, seen map[*shimast.Node]bool) []*shimast.Node {
-	var found []*shimast.Node
+	wasSeen := func(next *shimast.Node) bool {
+		known := seen[next]
+		seen[next] = true
 
+		return known
+	}
+
+	var found []*shimast.Node
 	for _, run := range graph.runs[code] {
-		if !seen[run.code] {
-			seen[run.code] = true
-			found = append(found, run.code)
+		found = append(found, run.code)
+	}
+
+	for _, shared := range graph.shared[code] {
+		if !wasSeen(shared.runs.place) {
+			found = append(found, shared.runs.codes...)
 		}
 	}
 
-	return found
+	return slices.DeleteFunc(found, wasSeen)
 }
 
 // component is the strongly connected part of a code, or nil when the code
@@ -217,7 +347,7 @@ func (graph *callGraph) component(code *shimast.Node) *recursivePart { return gr
 
 // undecide records a call whose target or whose end is not known.
 func (graph *callGraph) undecide(site *shimast.Node, waiting bool, reasons ...string) {
-	graph.undecided = append(graph.undecided, undecidedCall{
-		site: site, reason: strings.Join(reasons, "; "), waiting: waiting,
-	})
+	reason := strings.Join(reasons, "; ")
+	graph.reasons[undecidedPlace{site: site, reason: reason}] = true
+	graph.undecided = append(graph.undecided, undecidedCall{site: site, reason: reason, waiting: waiting})
 }

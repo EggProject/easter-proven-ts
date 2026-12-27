@@ -28,12 +28,7 @@ type partSearch struct {
 
 // findParts finds the strongly connected parts of the graph.
 func (graph *callGraph) findParts() {
-	codes := make([]*shimast.Node, settings.EmptyLength, len(graph.runs))
-	for code := range graph.runs {
-		codes = append(codes, code)
-	}
-
-	slices.SortFunc(codes, graph.order)
+	codes := graph.runningCodes()
 
 	search := &partSearch{
 		graph: graph, found: map[*shimast.Node]int{}, earliest: map[*shimast.Node]int{},
@@ -59,14 +54,14 @@ func (search *partSearch) from(code *shimast.Node) {
 	search.stack = append(search.stack, code)
 	search.open[code] = true
 
-	for _, run := range search.graph.runs[code] {
-		if _, visited := search.found[run.code]; !visited {
-			search.from(run.code)
-			search.earliest[code] = min(search.earliest[code], search.earliest[run.code])
-		} else if search.open[run.code] {
-			search.earliest[code] = min(search.earliest[code], search.found[run.code])
+	search.graph.eachNext(code, func(next *shimast.Node) {
+		if _, visited := search.found[next]; !visited {
+			search.from(next)
+			search.earliest[code] = min(search.earliest[code], search.earliest[next])
+		} else if search.open[next] {
+			search.earliest[code] = min(search.earliest[code], search.found[next])
 		}
-	}
+	})
 
 	if search.earliest[code] != position {
 		return
@@ -80,7 +75,7 @@ func (search *partSearch) from(code *shimast.Node) {
 		delete(search.open, closed)
 	}
 
-	search.graph.addPart(codes)
+	search.graph.addPart(slices.DeleteFunc(codes, search.graph.isSharedPlace))
 }
 
 // addPart keeps a part whose codes can run themselves again.
@@ -102,17 +97,17 @@ func (graph *callGraph) addPart(codes []*shimast.Node) {
 
 // runsBetween are the edges between some codes.
 func (graph *callGraph) runsBetween(codes []*shimast.Node) []codeRun {
-	var between []codeRun
-
+	inside := map[*shimast.Node]bool{}
 	for _, code := range codes {
-		for _, run := range graph.runs[code] {
-			if slices.Contains(codes, run.code) {
-				between = append(between, run)
-			}
-		}
+		inside[code] = true
 	}
 
-	return between
+	between := make([][]codeRun, len(codes))
+	for index, code := range codes {
+		between[index] = graph.runsOf(code)
+	}
+
+	return slices.DeleteFunc(slices.Concat(between...), func(run codeRun) bool { return !inside[run.code] })
 }
 
 // changeArc relates a size of a code before a call with a size of the called

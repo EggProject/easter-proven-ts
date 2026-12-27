@@ -235,7 +235,7 @@ func (search *valueSearch) field(place, object *shimast.Node, name string) {
 
 // call follows what a function gives back.
 func (search *valueSearch) call(call *shimast.Node) {
-	runs := search.found.sites[call]
+	runs := search.found.edges.runsAt(call)
 
 	switch {
 	case search.found.readsText(call):
@@ -384,7 +384,7 @@ func returnedBy(function *shimast.Node) []*shimast.Node {
 // object before its construction ends: a value that has this in it is none that the search
 // knows, so a cycle over this is found where the value is made.
 func (search *valueSearch) construction(call *shimast.Node) {
-	runs := search.found.sites[call]
+	runs := search.found.edges.runsAt(call)
 	index := slices.IndexFunc(runs, func(run codeRun) bool { return isClass(run.code) })
 
 	class := search.found.classOf(call)

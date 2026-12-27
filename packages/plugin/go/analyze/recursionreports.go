@@ -411,7 +411,7 @@ func onlyCalculates(operator shimast.Kind) bool {
 // callsOwnPart reports whether a call of a function runs only functions of its own part,
 // and one of them with its arguments.
 func (proof *recursionProof) callsOwnPart(code, call *shimast.Node) bool {
-	runs := proof.graph.runs[code]
+	runs := proof.graph.runsOf(code)
 
 	return slices.ContainsFunc(runs, func(run codeRun) bool { return run.site == call && run.direct }) &&
 		!slices.ContainsFunc(runs, func(run codeRun) bool {

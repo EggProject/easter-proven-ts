@@ -24,10 +24,8 @@ type structures struct {
 	index *partIndex
 	// unchanged remembers for a set of names which place can change a part.
 	unchanged map[string]*obstacle
-	// callers are the edges of the call graph by the code that they run, and sites
-	// the same edges by the place of the call.
-	callers map[*shimast.Node][]codeRun
-	sites   map[*shimast.Node][]codeRun
+	// edges are the edges of the call graph that a proof has to look at.
+	edges *runIndex
 	// cycles remembers which values were found to have no cycle.
 	cycles map[cycleQuestion]*obstacle
 	// loops are the loops that get a check in front of them, with the value to check.
@@ -61,35 +59,14 @@ type obstacle struct {
 func newStructures(analyzer *Analyzer) *structures {
 	found := &structures{
 		analyzer: analyzer, index: nil, unchanged: map[string]*obstacle{},
-		callers: map[*shimast.Node][]codeRun{}, sites: map[*shimast.Node][]codeRun{},
+		edges:  nil,
 		cycles: map[cycleQuestion]*obstacle{}, asked: nil, known: map[string]*structureObligation{},
 		settled: settings.EmptyLength, proven: nil, loops: map[*shimast.Node]loopStructure{},
 	}
 
-	for _, runs := range analyzer.recursion.graph.runs {
-		for _, run := range slices.DeleteFunc(slices.Clone(runs), found.isCovered) {
-			found.callers[run.code] = append(found.callers[run.code], run)
-			found.sites[run.site] = append(found.sites[run.site], run)
-		}
-	}
-
-	found.sortRuns()
+	found.edges = newRunIndex(analyzer.recursion.graph, found.isCovered)
 
 	return found
-}
-
-// sortRuns puts the edges into the order of the program, so that every run gives the same
-// messages.
-func (found *structures) sortRuns() {
-	graph := found.analyzer.recursion.graph
-
-	for _, runs := range found.callers {
-		slices.SortStableFunc(runs, func(left, right codeRun) int { return graph.order(left.site, right.site) })
-	}
-
-	for _, runs := range found.sites {
-		slices.SortStableFunc(runs, func(left, right codeRun) int { return graph.order(left.code, right.code) })
-	}
 }
 
 // isCovered reports whether an edge says that list.map(walk) calls walk with walk itself as
@@ -105,7 +82,7 @@ func (found *structures) isCovered(run codeRun) bool {
 	other := codeRun{from: run.from, code: run.code, site: run.site, direct: false}
 
 	return given != nil && given.position == settings.FirstArgument && found.isCallback(given, run.code) &&
-		found.analyzer.recursion.graph.known[other]
+		found.analyzer.recursion.graph.has(other)
 }
 
 // runsOf are the edges of a part of the call graph that a proof has to look at.

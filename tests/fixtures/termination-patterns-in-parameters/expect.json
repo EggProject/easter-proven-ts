@@ -1,0 +1,115 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/a-callback.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for the for...of over list in f.",
+          "list.push(1) at src/a-callback.ts:9 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-generator.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over list in f.",
+          "[count] at src/a-generator.ts:7 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-getter-and-an-index.ts",
+        "line": 17,
+        "contains": [
+          "Contract not proven for end of the for loop in f.",
+          "list can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-getter.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for the for...of over list in f.",
+          "list.push(1) at src/a-getter.ts:8 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-method.ts",
+        "line": 20,
+        "contains": [
+          "End not proven for the for...of over list in f.",
+          "reader.read(shadow) at src/a-method.ts:21 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-named-callback.ts",
+        "line": 17,
+        "contains": [
+          "Contract not proven for end of the for loop in f.",
+          "list can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-named-callback.ts",
+        "line": 24,
+        "contains": [
+          "End not proven for the for...of over list in g.",
+          "boxes.map(read) at src/a-named-callback.ts:25 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-pattern-in-a-pattern.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the for...of over list in f.",
+          "list.push(1) at src/a-pattern-in-a-pattern.ts:9 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-unknown-iterator.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over list in g.",
+          "[count] at src/an-unknown-iterator.ts:13 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-unknown-iterator.ts",
+        "line": 20,
+        "contains": [
+          "End not proven for the for...of over list in h.",
+          "...all at src/an-unknown-iterator.ts:21 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-unknown-iterator.ts",
+        "line": 21,
+        "contains": [
+          "End not proven for the spread of all in h.",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-unknown-iterator.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for the for...of over list in k.",
+          "[first] at src/an-unknown-iterator.ts:29 can add an element to list during the traversal, and every added element is read too"
+        ]
+      }
+    ]
+  }
+}

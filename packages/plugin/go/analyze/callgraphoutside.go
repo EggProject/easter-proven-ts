@@ -26,6 +26,14 @@ func (flow *programFlow) isExcluded(expression *shimast.Node, held *entity) bool
 	}
 }
 
+// exclusionsOf are the entities of a group that the type of an expression excludes.
+func (flow *programFlow) exclusionsOf(expression *shimast.Node) groupFilter {
+	return groupFilter{
+		outside: flow.isExcluded(expression, flow.outside), library: flow.isExcluded(expression, flow.anyLibrary),
+		packages: false, functions: false, methods: false,
+	}
+}
+
 // isPlain reports whether no value of a type can be an object with a method of the
 // project. A list can, when a class of the project extends the list of the library.
 func (flow *programFlow) isPlain(current *shimchecker.Type) bool {

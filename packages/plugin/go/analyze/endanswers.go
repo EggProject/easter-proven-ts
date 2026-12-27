@@ -9,6 +9,8 @@ import (
 type endAnswers struct {
 	// sharing follows where the values from outside of the program come from (givenFlow).
 	sharing *programFlow
+	// published are the values that code outside of the program can have (canPublish).
+	published *publishedValues
 	// growths remembers what the code of each loop can make larger (growthIn).
 	growths map[*shimast.Node]*growth
 	// uses remembers for each file where its variables are named (usesOf).
@@ -43,6 +45,7 @@ type endAnswers struct {
 func newEndAnswers() endAnswers {
 	return endAnswers{
 		sharing:        nil,
+		published:      nil,
 		growths:        map[*shimast.Node]*growth{},
 		uses:           map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
 		accessors:      nil,

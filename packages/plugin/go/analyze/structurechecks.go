@@ -127,7 +127,7 @@ func onlyNameOf(function *shimast.Node) *shimast.Symbol {
 // an array.
 func (found *structures) isPlainUse(mention *shimast.Node) bool {
 	if call := callOf(mention); call != nil {
-		return call.Kind == shimast.KindCallExpression && len(found.sites[call]) > settings.EmptyLength
+		return call.Kind == shimast.KindCallExpression && len(found.edges.runsAt(call)) > settings.EmptyLength
 	}
 
 	given := found.callbackCall(withOuter(mention).Parent)
@@ -256,7 +256,7 @@ func (found *structures) writeNotes(
 	for _, run := range found.runsOf(part) {
 		check := checks[bodyOwner(run.code)]
 		if check == nil || sourceFileOf(run.site) != sourceFileOf(run.code) || !hasPlainParameters(check.function) ||
-			!covered.givesParts(run, check.obligations) || len(found.sites[run.site]) != singleMember {
+			!covered.givesParts(run, check.obligations) || len(found.edges.runsAt(run.site)) != singleMember {
 			continue
 		}
 
@@ -336,7 +336,7 @@ func (covered *coverage) isChecked(parameter *shimast.Node, names []string) bool
 
 	covered.seen[parameter] = true
 
-	callers := covered.found.callers[parameter.Parent]
+	callers := covered.found.edges.callersOf(parameter.Parent)
 	isCovered := len(callers) > settings.EmptyLength && !slices.ContainsFunc(callers, func(run codeRun) bool {
 		return !covered.givesParts(run, []*structureObligation{{parameter: parameter, names: names}})
 	})

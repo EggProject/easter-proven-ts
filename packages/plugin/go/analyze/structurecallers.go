@@ -47,11 +47,9 @@ func (found *structures) changedByCaller(part *recursivePart, names []string) *o
 	return nil
 }
 
-// runningWith are the codes that can run in a call from outside that reaches a part of the
-// call graph: everything behind each code that another program can run and that leads to the
-// part. Both ways go over each edge once, also in a project with thousands of functions.
-func (found *structures) runningWith(part *recursivePart) map[*shimast.Node]bool {
-	graph := found.analyzer.recursion.graph
+// runners are the codes that run each code. A place of shared edges stands between the codes
+// that have these edges and the codes that they run.
+func (graph *callGraph) runners() map[*shimast.Node][]*shimast.Node {
 	runners := map[*shimast.Node][]*shimast.Node{}
 
 	for code, runs := range graph.runs {
@@ -60,11 +58,39 @@ func (found *structures) runningWith(part *recursivePart) map[*shimast.Node]bool
 		}
 	}
 
+	graph.addSharedRunners(runners)
+
+	return runners
+}
+
+func (graph *callGraph) addSharedRunners(runners map[*shimast.Node][]*shimast.Node) {
+	for code, shared := range graph.shared {
+		for _, run := range shared {
+			runners[run.runs.place] = append(runners[run.runs.place], code)
+		}
+	}
+
+	for place, runs := range graph.places {
+		for _, code := range runs.codes {
+			runners[code] = append(runners[code], place)
+		}
+	}
+}
+
+// runningWith are the codes that can run in a call from outside that reaches a part of the
+// call graph: everything behind each code that another program can run and that leads to the
+// part. Both ways go over each edge once, also in a project with thousands of functions.
+func (found *structures) runningWith(part *recursivePart) map[*shimast.Node]bool {
+	graph := found.analyzer.recursion.graph
+	runners := graph.runners()
+
 	leading := reachedFrom(part.codes, func(code *shimast.Node) []*shimast.Node { return runners[code] })
 	maps.DeleteFunc(leading, func(code *shimast.Node, _ bool) bool { return !found.startsOutside(code) })
 
+	seen := map[*shimast.Node]bool{}
+
 	return reachedFrom(slices.Collect(maps.Keys(leading)), func(code *shimast.Node) []*shimast.Node {
-		return graph.newRuns(code, map[*shimast.Node]bool{})
+		return graph.newRuns(code, seen)
 	})
 }
 
@@ -168,7 +194,7 @@ func (found *structures) isReviver(function *shimast.Node) bool {
 
 // callersMake is getsMadeOnWalk for the calls. One without the argument gives the default.
 func (found *structures) callersMake(parameter *shimast.Node, seen map[*shimast.Node]bool) bool {
-	return !slices.ContainsFunc(found.callers[codeWith(parameter)], func(run codeRun) bool {
+	return !slices.ContainsFunc(found.edges.callersOf(codeWith(parameter)), func(run codeRun) bool {
 		argument := found.argumentOf(run, parameter)
 		if argument.isKnown && argument.value == nil {
 			return parameter.Initializer() == nil

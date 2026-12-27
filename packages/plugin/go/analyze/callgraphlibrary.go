@@ -79,8 +79,18 @@ func (flow *programFlow) givesNewError(owner string) bool {
 
 // writeUnlisted is what a function that is not in the list of those that end can write, and
 // what it keeps when it is bind, as in groups.set["bind"](groups).
+//
+// A new Proxy keeps its target and its handler for itself, and gives them to nobody
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-proxycreate).
+// The functions of the handler run where the program uses the Proxy, and can get every
+// object that inherits from it.
 func (flow *programFlow) writeUnlisted(run *libraryRun, owner string) {
-	if !run.isListed {
+	switch {
+	case run.isListed:
+	case flow.given != nil && run.name == proxyFunction:
+		flow.put(flow.callbacksAt(run.call.site, run.contents).given, flow.unknown)
+		flow.runCallbacks(run.call, run.contents, []*valueCell{run.contents})
+	default:
 		flow.writeAnywhere(run.call, run.contents)
 	}
 
@@ -138,7 +148,7 @@ func (flow *programFlow) giveCallbacks(run *libraryRun) {
 	// A callback of a Promise can get everything that is thrown. Any other callback
 	// gets what the function holds or makes.
 	if strings.HasPrefix(run.name, promiseTypeName) || !run.isListed {
-		flow.move(flow.thrown, given)
+		flow.move(flow.grouped(flow.thrown), given)
 	}
 }
 
@@ -146,7 +156,14 @@ func (flow *programFlow) giveCallbacks(run *libraryRun) {
 func (flow *programFlow) gatherValues(run *libraryRun) {
 	call, contents := run.call, run.contents
 
-	flow.each(call.receiver, func(held *entity) { flow.gatherReceiver(run, held) })
+	if flow.given == nil {
+		flow.gather(call.receiver, contents, run.behaviour)
+		flow.moveFiltered(call.receiver, contents, groupFilter{
+			outside: false, library: false, packages: false, functions: false, methods: true,
+		})
+	} else {
+		flow.each(call.receiver, func(held *entity) { flow.gatherReceiver(run, held) })
+	}
 
 	for _, argument := range call.arguments {
 		flow.gatherArgument(call, run.behaviour, argument, contents)
@@ -164,14 +181,15 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 // gatherReceiver adds the object of the call. Object.keys and Array.from give nothing that is
 // Object or Array, nor what the program wrote to one of its members.
 func (flow *programFlow) gatherReceiver(run *libraryRun, held *entity) {
-	isFunction := held.kind == libraryEntity && shimast.IsFunctionLike(held.node)
-	if !isFunction || flow.given == nil {
+	if !held.isMethod() {
 		flow.gather(flow.only(held), run.contents, run.behaviour)
-	}
-
-	if !isFunction {
 		flow.put(run.contents, held)
 	}
+}
+
+// isMethod reports whether an entity is a function that the library declares.
+func (held *entity) isMethod() bool {
+	return held.kind == libraryEntity && shimast.IsFunctionLike(held.node)
 }
 
 // runGiven runs the functions that the call gets, and those that its object keeps.
@@ -205,6 +223,8 @@ const (
 	assigningFunction = "ObjectConstructor.assign"
 	// promiseFunction gives its callback the functions that settle the new Promise.
 	promiseFunction = "PromiseConstructor.new"
+	// proxyFunction makes a Proxy.
+	proxyFunction = "ProxyConstructor.new"
 	// resolversFunction gives these functions back.
 	resolversFunction = "PromiseConstructor.withResolvers"
 )
@@ -261,10 +281,13 @@ func givesPrimitive(declaration *shimast.Node) bool {
 // membersOf adds the members of an entity to a cell, also those that it has from
 // other entities.
 func (flow *programFlow) membersOf(held *entity, into *valueCell) {
-	if flow.given != nil {
+	switch {
+	case flow.given != nil:
 		flow.move(flow.contentsOf(held), into)
-	} else {
-		flow.family(held, map[*entity]bool{}, func(owner *entity) { flow.move(owner.every, into) })
+	case held.kind == groupEntity:
+		flow.move(flow.groupContents(held), into)
+	default:
+		flow.move(flow.familyOf(held), into)
 	}
 }
 
@@ -284,6 +307,16 @@ func (flow *programFlow) family(held *entity, seen map[*entity]bool, watch func(
 // gather adds the members of the values of a cell to contents, and for a function
 // that reads whole trees the members of those members too.
 func (flow *programFlow) gather(value, contents *valueCell, behaviour endingFunction) {
+	if flow.given == nil {
+		flow.move(flow.groupContents(flow.groupOf(value)), contents)
+
+		if behaviour.deep {
+			flow.put(contents, flow.closedGroup(flow.groupOf(contents)))
+		}
+
+		return
+	}
+
 	flow.each(value, func(held *entity) { flow.membersOf(held, contents) })
 
 	if behaviour.deep {
@@ -297,24 +330,27 @@ func (flow *programFlow) gatherArgument(
 	call *callFlow, behaviour endingFunction, argument, contents *valueCell,
 ) {
 	flow.gather(argument, contents, behaviour)
-	flow.each(argument, func(held *entity) {
-		if held.kind != functionEntity || behaviour.callbacks == keepsCallbacks {
-			flow.put(contents, held)
-		}
-	})
+
+	if behaviour.callbacks == keepsCallbacks {
+		flow.move(argument, contents)
+	} else {
+		flow.moveFiltered(
+			argument, contents,
+			groupFilter{outside: false, library: false, packages: false, functions: true, methods: false},
+		)
+	}
 
 	if behaviour.callbacks != keepsCallbacks {
 		return
 	}
 
+	given := newCell()
+	flow.move(argument, given)
+	flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, given) })
 	flow.each(call.receiver, func(held *entity) {
-		if !flow.keepsArguments(held) {
-			return
+		if flow.keepsArguments(held) {
+			flow.move(given, flow.member(held, elementsName))
 		}
-
-		kept := flow.member(held, elementsName)
-		flow.move(argument, kept)
-		flow.each(argument, func(given *entity) { flow.membersOf(given, kept) })
 	})
 }
 
@@ -384,10 +420,13 @@ func (flow *programFlow) isCallable(site *shimast.Node, held *entity) bool {
 
 	return slices.ContainsFunc(site.Arguments(), func(argument *shimast.Node) bool {
 		given := checker.GetTypeAtLocation(argument)
+		if !slices.Contains(flow.of(argument).expanded(), held) {
+			return false
+		}
 
-		return flow.of(argument).holds[held] && (given == nil || len(shimchecker.Checker_getSignaturesOfType(
+		return given == nil || len(shimchecker.Checker_getSignaturesOfType(
 			checker, given, shimchecker.SignatureKindCall,
-		)) > settings.EmptyLength || given.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags)
+		)) > settings.EmptyLength || given.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags
 	})
 }
 
@@ -442,16 +481,34 @@ func (flow *programFlow) touch(site *shimast.Node, value *valueCell) {
 	flow.convertValue(site, value)
 	flow.runMember(site, value, toJSONMember, noArguments(), value)
 	flow.move(flow.iterate(site, value), value)
-	flow.each(value, func(held *entity) { flow.runGetters(site, held, value) })
+	flow.runGetters(site, value, value)
 }
 
-// runGetters runs all accessors of an entity that give a value.
-func (flow *programFlow) runGetters(site *shimast.Node, held *entity, result *valueCell) {
-	flow.family(held, map[*entity]bool{}, func(owner *entity) {
-		flow.each(owner.getters, func(accessor *entity) {
-			flow.runHidden(site, accessor, flow.only(held), noArguments(), result)
+// runGetters runs all accessors of a value that give a value.
+func (flow *programFlow) runGetters(site *shimast.Node, value, result *valueCell) {
+	if flow.given != nil {
+		flow.each(value, func(held *entity) {
+			flow.eachGetter(held, func(accessor *entity) {
+				flow.runHidden(site, accessor, flow.only(held), noArguments(), result)
+			})
 		})
-	})
+
+		return
+	}
+
+	getters := flow.gettersOf(flow.groupOf(value))
+	flow.runShared(site, getters)
+	flow.move(getters.result, result)
+}
+
+// eachGetter tells watch of all getters of an entity, also of those that it has from
+// others.
+func (flow *programFlow) eachGetter(held *entity, watch func(accessor *entity)) {
+	if flow.given == nil {
+		flow.each(flow.accessorsOf(held), watch)
+	} else {
+		flow.family(held, map[*entity]bool{}, func(owner *entity) { flow.each(owner.getters, watch) })
+	}
 }
 
 // runOverridden runs the members of a class that override a member of the class

@@ -29,6 +29,8 @@ type programFlow struct {
 	kinds   map[shimast.Kind]func(node *shimast.Node, into *valueCell)
 	unknown *entity
 	outside *entity
+	// anyLibrary stands for each value of the library where only its kind counts.
+	anyLibrary *entity
 	// runners are the codes of places that another code runs than the one around
 	// them: the base of a class without a constructor runs in its construction.
 	runners map[*shimast.Node]*shimast.Node
@@ -51,9 +53,13 @@ type programFlow struct {
 	// given follows where the values from outside come from. It is nil for the calls: they
 	// only ask whether a value comes from there.
 	given *givenValues
+	// groups let the places that read one big set share it.
+	groups *valueGroups
 	// waiting are the cells with watchers that do not know all entities.
 	waiting []*valueCell
 	calls   []*callFlow
+	// patterns are the objects that the patterns of declarations take apart.
+	patterns map[*shimast.Node]*valueCell
 	// trees are the calls of functions of the library that read whole trees.
 	trees []*shimast.Node
 	// ownLists says that a class of the project extends a list of the library.
@@ -100,9 +106,11 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		moves:       map[cellMove]bool{},
 		waiting:     nil,
 		calls:       nil,
+		patterns:    map[*shimast.Node]*valueCell{},
 		kinds:       nil,
 		unknown:     newEntity(unknownEntity, nil),
 		outside:     newEntity(outsideEntity, nil),
+		anyLibrary:  newEntity(libraryEntity, nil),
 		library:     map[*shimast.Node]*entity{},
 		global:      nil,
 		thrown:      newCell(),
@@ -114,6 +122,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		bounds:      map[*entity]*entity{},
 		callbacks:   map[*shimast.Node]*callbackRuns{},
 		given:       nil,
+		groups:      newValueGroups(),
 		ownLists:    false,
 		reloads:     false,
 		trees:       nil,
@@ -208,9 +217,13 @@ func (flow *programFlow) of(node *shimast.Node) *valueCell {
 	cell, all := newCell(), newCell()
 	flow.expressions[node] = cell
 
-	flow.each(all, func(held *entity) {
-		if !flow.isExcluded(node, held) {
+	flow.eachOrGroup(all, func(held *entity) {
+		switch {
+		case held.kind == groupEntity:
+			flow.put(cell, flow.without(held, flow.exclusionsOf(node)))
+		case !flow.isExcluded(node, held):
 			flow.put(cell, held)
+		default:
 		}
 	})
 
@@ -318,9 +331,14 @@ func (flow *programFlow) symbolValue(node *shimast.Node, symbol *shimast.Symbol,
 // moveDeclared is move, but a value of a package that the place declares as a
 // number, a text or a boolean is no entity.
 func (flow *programFlow) moveDeclared(node *shimast.Node, from, into *valueCell) {
-	flow.each(from, func(held *entity) {
-		if held.kind != packageEntity || !flow.graph.analyzer.isPrimitive(node) {
+	flow.eachOrGroup(from, func(held *entity) {
+		switch {
+		case held.kind == groupEntity && flow.graph.analyzer.isPrimitive(node):
+			filter := groupFilter{outside: false, library: false, packages: true, functions: false, methods: false}
+			flow.put(into, flow.without(held, filter))
+		case held.kind != packageEntity || !flow.graph.analyzer.isPrimitive(node):
 			flow.put(into, held)
+		default:
 		}
 	})
 }

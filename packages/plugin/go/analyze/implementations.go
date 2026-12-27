@@ -209,6 +209,8 @@ type memberIndex struct {
 	// untyped those that values of the type any get where they stand.
 	promised []*shimchecker.Type
 	untyped  func() []*shimchecker.Type
+	// parseReplaced says that JSON.parse can be a function of the project.
+	parseReplaced func() bool
 	// retyped are the assertions that TypeScript would not accept as they are, and
 	// underType and untypedAs remember the answers of canBeUnderType and isUntyped.
 	retyped   []retyping
@@ -639,8 +641,11 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		foreign: sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},
 		claimed: map[*shimast.Symbol][]*shimast.Node{},
 		unseen:  map[string][]*shimchecker.Type{}, fromAny: sync.OnceValue(analyzer.collectFromAny),
-		promised: nil, untyped: sync.OnceValue(analyzer.collectUntyped),
-		retyped: nil, underType: map[typePair]bool{}, untypedAs: map[*shimchecker.Type]bool{},
+		promised: nil, untyped: sync.OnceValue(func() []*shimchecker.Type {
+			return analyzer.collectUntyped(analyzer.parsesText)
+		}),
+		parseReplaced: sync.OnceValue(analyzer.isParseReplaced),
+		retyped:       nil, underType: map[typePair]bool{}, untypedAs: map[*shimchecker.Type]bool{},
 		fromLibrary: analyzer.fromLibrary,
 		narrowed:    map[*shimast.Symbol]bool{}, elementNarrowed: false,
 		misled: map[*shimast.Symbol]bool{}, loose: map[*shimast.Symbol]bool{},

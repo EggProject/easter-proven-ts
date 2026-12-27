@@ -31,7 +31,7 @@ func (flow *programFlow) readAgain() {
 func (flow *programFlow) codesAt(site *shimast.Node) []*shimast.Node {
 	var codes []*shimast.Node
 
-	for _, run := range flow.graph.runs[flow.graph.runner(site)] {
+	for _, run := range flow.graph.runsOf(flow.graph.runner(site)) {
 		if run.site == site && !slices.Contains(codes, run.code) {
 			codes = append(codes, run.code)
 		}
@@ -75,7 +75,12 @@ type valueTree struct {
 
 func (tree *valueTree) add(cell *valueCell) {
 	for _, held := range cell.inOrder {
-		if !tree.holds[held] {
+		switch {
+		case tree.holds[held]:
+		case held.kind == groupEntity:
+			tree.holds[held] = true
+			tree.add(held.held.cell)
+		default:
 			tree.holds[held] = true
 			tree.inOrder = append(tree.inOrder, held)
 		}
@@ -107,7 +112,7 @@ func (flow *programFlow) eachOwner(held *entity, seen map[*entity]bool, watch fu
 
 	watch(held)
 
-	for _, parent := range slices.Concat(held.parents.inOrder, held.copies.inOrder) {
+	for _, parent := range slices.Concat(held.parents.expanded(), held.copies.expanded()) {
 		flow.eachOwner(parent, seen, watch)
 	}
 }

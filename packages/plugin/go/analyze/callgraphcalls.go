@@ -42,16 +42,20 @@ type missingEnd struct {
 
 // newCall is a call at a place without arguments.
 func (flow *programFlow) newCall(site *shimast.Node, receiver, result *valueCell) *callFlow {
-	runner, found := flow.runners[site]
-	if !found {
-		runner = flow.graph.runner(site)
-	}
-
 	return &callFlow{
-		site: site, runner: runner, receiver: receiver, result: result,
+		site: site, runner: flow.runnerOf(site), receiver: receiver, result: result,
 		entered: nil, values: nil, arguments: noArguments(), missing: nil,
 		known: false, outside: false, unknown: false, spread: false, direct: false, constructs: false,
 	}
+}
+
+// runnerOf is the code that makes the calls of a place.
+func (flow *programFlow) runnerOf(site *shimast.Node) *shimast.Node {
+	if runner, found := flow.runners[site]; found {
+		return runner
+	}
+
+	return flow.graph.runner(site)
 }
 
 // callExpression is a call or a new expression. The code of a module runs once,
@@ -447,27 +451,30 @@ func (flow *programFlow) enterPackage(call *callFlow, target *entity) {
 // graph does not see, also inside of an object: that code can run it at once.
 func (flow *programFlow) giveAway(call *callFlow) {
 	for _, argument := range flow.handedOver(call) {
-		given, isNew := flow.result(call.site, argument, "given")
-		if !isNew {
-			continue
+		if flow.given == nil {
+			flow.handOver(call.site, flow.groupOf(argument))
+		} else {
+			flow.giveKept(call.site, argument)
 		}
-
-		flow.move(argument, given)
-		flow.keep(given)
-		flow.each(given, func(held *entity) {
-			flow.membersOf(held, given)
-
-			if held.kind == functionEntity {
-				flow.runHidden(
-					call.site,
-					held,
-					flow.only(flow.outside),
-					flow.giveBack(),
-					flow.ignored,
-				)
-			}
-		})
 	}
+}
+
+// giveKept is giveAway for one argument in the search for shared objects.
+func (flow *programFlow) giveKept(site *shimast.Node, argument *valueCell) {
+	given, isNew := flow.result(site, argument, "given")
+	if !isNew {
+		return
+	}
+
+	flow.move(argument, given)
+	flow.keep(given)
+	flow.each(given, func(held *entity) {
+		flow.membersOf(held, given)
+
+		if held.kind == functionEntity {
+			flow.runHidden(site, held, flow.only(flow.outside), flow.giveBack(), flow.ignored)
+		}
+	})
 }
 
 // enterFunction adds the edge to a function, and connects the arguments with its
@@ -478,13 +485,22 @@ func (flow *programFlow) enterFunction(call *callFlow, target *entity) {
 	passing.direct, passing.spread = call.direct && !target.bound, call.spread || target.bound
 	call.known = true
 
-	if target.node != nearestFunction(call.site) || !flow.startsNewTurn(call.site) {
-		flow.graph.add(codeRun{from: call.runner, code: target.node, site: call.site, direct: passing.direct})
-	}
-
+	flow.addRun(call.runner, call.site, target.node, passing.direct)
 	flow.pass(&passing, made)
+	flow.takeResult(call, target)
+}
 
-	switch {
+// addRun adds the edge to a function, unless a place starts a new turn of the function that
+// it stands in.
+func (flow *programFlow) addRun(runner, site, function *shimast.Node, isDirect bool) {
+	if function != nearestFunction(site) || !flow.startsNewTurn(site) {
+		flow.graph.add(codeRun{from: runner, code: function, site: site, direct: isDirect})
+	}
+}
+
+// takeResult gives a call what a function returns.
+func (flow *programFlow) takeResult(call *callFlow, target *entity) {
+	switch made := flow.function(target.node); {
 	case call.constructs:
 		flow.put(call.result, flow.unknown)
 	case isGenerator(target.node):
@@ -546,17 +562,26 @@ func (flow *programFlow) enterClass(call *callFlow, target *entity) {
 func (flow *programFlow) runMember(
 	site *shimast.Node, receivers *valueCell, name string, arguments []*valueCell, result *valueCell,
 ) {
-	flow.each(receivers, func(held *entity) {
-		if held.kind == outsideEntity || held.kind == libraryEntity {
-			return
-		}
+	if flow.given == nil {
+		flow.runGroupMember(site, flow.groupOf(receivers), name, arguments, result)
+	} else {
+		flow.each(receivers, func(held *entity) { flow.runMemberOf(site, held, name, arguments, result) })
+	}
+}
 
-		// this is the object that has the method, and no other one of the place.
-		owner := flow.only(held)
-		member := flow.hiddenMember(held, name)
-		flow.each(member.getters, func(getter *entity) { flow.runHidden(site, getter, owner, nil, member.values) })
-		flow.runFound(site, member, func(target *entity) { flow.runHidden(site, target, owner, arguments, result) })
-	})
+// runMemberOf is runMember for one entity.
+func (flow *programFlow) runMemberOf(
+	site *shimast.Node, held *entity, name string, arguments []*valueCell, result *valueCell,
+) {
+	if held.kind == outsideEntity || held.kind == libraryEntity {
+		return
+	}
+
+	// this is the object that has the method, and no other one of the place.
+	owner := flow.only(held)
+	member := flow.hiddenMember(held, name)
+	flow.each(member.getters, func(getter *entity) { flow.runHidden(site, getter, owner, nil, member.values) })
+	flow.runFound(site, member, func(target *entity) { flow.runHidden(site, target, owner, arguments, result) })
 }
 
 // runFound runs what a member is, and what stands for the whole object where the place

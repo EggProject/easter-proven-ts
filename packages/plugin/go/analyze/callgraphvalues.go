@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -40,6 +41,8 @@ const (
 	// resolverEntity is a function that settles a Promise: resolve, and the
 	// callback that an await gives to then.
 	resolverEntity
+	// groupEntity stands for everything that a cell holds (valueGroups).
+	groupEntity
 )
 
 // entity stands for all values that one place of the source makes.
@@ -64,7 +67,9 @@ type entity struct {
 	alone *valueCell
 	// origin is the way on which code outside of the project gives the value, or nil.
 	origin *givenOrigin
-	kind   entityKind
+	// held is what a groupEntity stands for.
+	held groupKey
+	kind entityKind
 	// overrides says that its class extends a class of the library.
 	overrides bool
 	// bound says that it is a function after bind, whose first arguments are fixed.
@@ -88,7 +93,12 @@ type valueCell struct {
 // cellWatcher is told once of every entity of a cell, in the order of arrival.
 type cellWatcher struct {
 	watch func(held *entity)
-	told  int
+	// seen are the entities that it knows, once there is a group.
+	seen map[*entity]bool
+	told int
+	// takesGroups says that watch handles a group as one entity. Every other watcher is
+	// told of the entities in it.
+	takesGroups bool
 }
 
 // cellMove is an inclusion: what one cell holds the other one holds too.
@@ -104,7 +114,8 @@ func newEntity(kind entityKind, node *shimast.Node) *entity {
 	return &entity{
 		node: node, members: map[string]*valueCell{}, every: newCell(), getters: newCell(), setters: newCell(),
 		parents: newCell(), copies: newCell(), declared: map[string]bool{}, settles: nil, alone: nil, origin: nil,
-		kind: kind, overrides: false, bound: false, mixed: false, named: false,
+		kind: kind, held: groupKey{cell: nil, filter: keepsEverything()},
+		overrides: false, bound: false, mixed: false, named: false,
 	}
 }
 
@@ -119,14 +130,69 @@ func (flow *programFlow) put(cell *valueCell, held *entity) {
 	flow.queue(cell)
 }
 
-// each tells watch of every entity that the cell holds or will hold.
+// each tells watch of every entity that the cell holds or will hold, also in a group.
 func (flow *programFlow) each(cell *valueCell, watch func(held *entity)) {
+	flow.watch(cell, &cellWatcher{watch: watch, told: settings.EmptyLength, takesGroups: false, seen: nil})
+}
+
+// eachOrGroup is each for a watch that handles a group as one entity.
+func (flow *programFlow) eachOrGroup(cell *valueCell, watch func(held *entity)) {
+	flow.watch(cell, &cellWatcher{watch: watch, told: settings.EmptyLength, takesGroups: true, seen: nil})
+}
+
+func (flow *programFlow) watch(cell *valueCell, watcher *cellWatcher) {
 	if flow.given != nil && !flow.given.takesStep() {
 		return
 	}
 
-	cell.watchers = append(cell.watchers, &cellWatcher{watch: watch, told: settings.EmptyLength})
+	cell.watchers = append(cell.watchers, watcher)
 	flow.queue(cell)
+}
+
+// tell tells a watcher of the next entity of its cell.
+func (flow *programFlow) tell(watcher *cellWatcher, cell *valueCell) {
+	held := cell.inOrder[watcher.told]
+	watcher.told++
+
+	if watcher.takesGroups || watcher.seen == nil && held.kind != groupEntity {
+		watcher.watch(held)
+
+		return
+	}
+
+	if watcher.seen == nil {
+		watcher.seen = map[*entity]bool{}
+		for _, known := range cell.inOrder[:watcher.told-singleMember] {
+			watcher.seen[known] = true
+		}
+	}
+
+	flow.tellGroup(watcher, held)
+}
+
+// tellGroup tells a watcher of an entity, or of everything in a group, unless it knows it.
+func (flow *programFlow) tellGroup(watcher *cellWatcher, held *entity) {
+	switch {
+	case watcher.seen[held]:
+	case held.kind == groupEntity:
+		watcher.seen[held] = true
+		flow.eachOrGroup(held.held.cell, func(inner *entity) { flow.tellGroup(watcher, inner) })
+	default:
+		watcher.seen[held] = true
+		watcher.watch(held)
+	}
+}
+
+// expanded are the entities that a cell holds now, also those in its groups.
+func (cell *valueCell) expanded() []*entity {
+	if !slices.ContainsFunc(cell.inOrder, func(held *entity) bool { return held.kind == groupEntity }) {
+		return cell.inOrder
+	}
+
+	tree := &valueTree{holds: map[*entity]bool{}, inOrder: nil}
+	tree.add(cell)
+
+	return tree.inOrder
 }
 
 // queue notes that a cell has watchers that do not know all of its entities.
@@ -145,7 +211,7 @@ func (flow *programFlow) move(from, into *valueCell) {
 	}
 
 	flow.moves[step] = true
-	flow.each(from, func(held *entity) { flow.put(into, held) })
+	flow.eachOrGroup(from, func(held *entity) { flow.put(into, held) })
 }
 
 // spread tells all watchers of all entities, until nothing is new.
@@ -159,9 +225,7 @@ func (flow *programFlow) spread() {
 		for index := settings.FirstElement; index < len(cell.watchers); index++ {
 			watcher := cell.watchers[index]
 			for watcher.told < len(cell.inOrder) {
-				held := cell.inOrder[watcher.told]
-				watcher.told++
-				watcher.watch(held)
+				flow.tell(watcher, cell)
 			}
 		}
 	}

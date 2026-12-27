@@ -422,13 +422,13 @@ func (growth *growthSearch) inLiteral(literal *shimast.Node) {
 // inMember searches the code that a use of a field can run. An interface does not say
 // whether the object has a getter or a setter, so every one of the program with this
 // name counts, also for a field of the library: an object of the project can have the
-// type Error. Every field of a Proxy can run code that is not known.
+// type Error. A read runs no operation of a list: one that a class of the project declares
+// runs where it is called (inLibrary).
 func (growth *growthSearch) inMember(access *shimast.Node) {
 	analyzer := growth.analyzer
 
 	switch {
-	case analyzer.searchListReplacements().collections != "",
-		analyzer.checker.GetSymbolAtLocation(access.Name()) == nil:
+	case analyzer.checker.GetSymbolAtLocation(access.Name()) == nil:
 		growth.inUnknown(access)
 	case analyzer.isPrimitive(access.Expression()) ||
 		analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(access.Expression())):
@@ -502,8 +502,21 @@ func (growth *growthSearch) inAccessors(node *shimast.Node, accessors []*shimast
 			return
 		}
 
-		growth.inHidden(accessor, func() { growth.inCodes(append(parameterCode(accessor), accessor.Body())) })
+		growth.inHidden(accessor, func() {
+			growth.inParameters(accessor)
+			growth.inCode(accessor.Body())
+		})
 	}
+}
+
+// inParameters searches what the parameters of a function run: their patterns and their
+// default values.
+func (growth *growthSearch) inParameters(function *shimast.Node) {
+	for _, pattern := range parameterPatterns(function) {
+		growth.inNode(pattern)
+	}
+
+	growth.inCodes(parameterCode(function))
 }
 
 func (growth *growthSearch) inCodes(codes []*shimast.Node) {
@@ -683,7 +696,7 @@ func (growth *growthSearch) inFunction(call, function *shimast.Node) {
 		growth.inSettled(call)
 	}
 
-	growth.inCodes(parameterCode(function))
+	growth.inParameters(function)
 	growth.lend(call, function)
 	growth.inCode(function.Body())
 }

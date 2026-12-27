@@ -1,0 +1,494 @@
+package analyze
+
+import (
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// Some values of the graph stand for many objects at once: a value from outside, an object
+// of the library or of a package, and what a throw statement throws. Everything that the
+// project writes to one of them can be read at every place that reads one. When each of
+// these places got a copy of the whole set, the work grew with the third power of the
+// number of the files.
+//
+// So the set stands once, in the cell where it grows, and the places share one entity for
+// it, a group. This is the implicit representation of
+// https://arxiv.org/abs/2512.07299 for memory that code outside of the program reaches. A
+// group changes no answer: each looks into it, and what every place would do in the same
+// way with each entity of it is done once.
+//
+// Only the search for calls has groups. The one for shared objects (givenValues) has a value
+// of its own for what comes back from other code.
+
+// groupFilter says which entities of a cell a group leaves out, because the type of the
+// place that reads them excludes them (exclusionsOf).
+type groupFilter struct {
+	outside, library, packages, functions, methods bool
+}
+
+// drops reports whether the filter leaves an entity out.
+func (filter groupFilter) drops(held *entity) bool {
+	return filter.library && held.mixed || filter.methods && held.isMethod() || filter.dropsKind(held.kind)
+}
+
+func (filter groupFilter) dropsKind(kind entityKind) bool {
+	switch kind {
+	case outsideEntity:
+		return filter.outside
+	case libraryEntity:
+		return filter.library
+	case packageEntity:
+		return filter.packages
+	case functionEntity:
+		return filter.functions
+	default:
+		return false
+	}
+}
+
+// keepsEverything is the filter that keeps every entity.
+func keepsEverything() groupFilter {
+	return groupFilter{outside: false, library: false, packages: false, functions: false, methods: false}
+}
+
+// with is the filter that leaves out what one of two filters leaves out.
+func (filter groupFilter) with(other groupFilter) groupFilter {
+	return groupFilter{
+		outside:  filter.outside || other.outside,
+		library:  filter.library || other.library,
+		packages: filter.packages || other.packages, functions: filter.functions || other.functions,
+		methods: filter.methods || other.methods,
+	}
+}
+
+// groupKey names a group: the cell whose entities it stands for, without some of them.
+type groupKey struct {
+	cell   *valueCell
+	filter groupFilter
+}
+
+// valueGroups are the groups of a programFlow, and what is done once for each of them.
+type valueGroups struct {
+	made map[groupKey]*entity
+	// shown are the cells that hold a group instead of the entities of a cell.
+	shown map[*valueCell]*valueCell
+	// families are the members of an entity, and accessors its getters, also those that it
+	// has from other entities.
+	families  map[*entity]*valueCell
+	accessors map[*entity]*valueCell
+	// closed holds, for a group, everything that its entities hold at any depth, lists the
+	// same for the elements of the lists in it alone.
+	closed map[*entity]*entity
+	lists  map[*entity]*entity
+	// contents and elements are the members and the elements of the entities of a group.
+	contents map[*entity]*valueCell
+	elements map[*entity]*valueCell
+	views    map[hiddenName]*hiddenMember
+	members  map[hiddenName]*groupMember
+	getters  map[*entity]*sharedCalls
+	handed   map[*entity]*sharedCalls
+}
+
+func newValueGroups() *valueGroups {
+	return &valueGroups{
+		made: map[groupKey]*entity{}, shown: map[*valueCell]*valueCell{}, families: map[*entity]*valueCell{},
+		accessors: map[*entity]*valueCell{},
+		closed:    map[*entity]*entity{}, lists: map[*entity]*entity{}, contents: map[*entity]*valueCell{},
+		elements: map[*entity]*valueCell{}, views: map[hiddenName]*hiddenMember{},
+		members: map[hiddenName]*groupMember{}, getters: map[*entity]*sharedCalls{},
+		handed: map[*entity]*sharedCalls{},
+	}
+}
+
+// groupOf is the entity that stands for everything that a cell holds.
+func (flow *programFlow) groupOf(cell *valueCell) *entity {
+	key := groupKey{cell: cell, filter: keepsEverything()}
+	if group, found := flow.groups.made[key]; found {
+		return group
+	}
+
+	group := newEntity(groupEntity, nil)
+	group.held = key
+	flow.groups.made[key] = group
+
+	return group
+}
+
+// without is a group that leaves out some of the entities of another one, also of the
+// groups in it.
+func (flow *programFlow) without(group *entity, filter groupFilter) *entity {
+	key := groupKey{cell: group.held.cell, filter: group.held.filter.with(filter)}
+	if key == group.held {
+		return group
+	}
+
+	if made, found := flow.groups.made[key]; found {
+		return made
+	}
+
+	made := newEntity(groupEntity, nil)
+	made.held = groupKey{cell: newCell(), filter: key.filter}
+	flow.groups.made[key] = made
+	flow.moveFiltered(group.held.cell, made.held.cell, key.filter)
+
+	return made
+}
+
+// moveFiltered is move for the entities that a filter keeps.
+func (flow *programFlow) moveFiltered(from, into *valueCell, filter groupFilter) {
+	flow.eachOrGroup(from, func(held *entity) {
+		if held.kind == groupEntity {
+			flow.put(into, flow.without(held, filter))
+		} else if !filter.drops(held) {
+			flow.put(into, held)
+		}
+	})
+}
+
+// grouped is what a place that reads a cell gets: the only entity in it, or the group of the
+// cell as soon as it holds more.
+func (flow *programFlow) grouped(cell *valueCell) *valueCell {
+	if flow.given != nil {
+		return cell
+	}
+
+	if shown, found := flow.groups.shown[cell]; found {
+		return shown
+	}
+
+	shown := newCell()
+	flow.groups.shown[cell] = shown
+	flow.eachOrGroup(cell, func(held *entity) {
+		if held == cell.inOrder[settings.FirstElement] {
+			flow.put(shown, held)
+		} else {
+			flow.put(shown, flow.groupOf(cell))
+		}
+	})
+
+	return shown
+}
+
+// standsForMany reports whether one entity stands for every value that comes from outside
+// of the project, or for an object that every file can name.
+func (flow *programFlow) standsForMany(held *entity) bool {
+	switch held.kind {
+	case outsideEntity, unknownEntity, libraryEntity, packageEntity:
+		return flow.given == nil
+	default:
+		return false
+	}
+}
+
+// shownMember is the cell of a member as a read sees it.
+func (flow *programFlow) shownMember(owner *entity, name string) *valueCell {
+	if flow.standsForMany(owner) {
+		return flow.grouped(flow.member(owner, name))
+	}
+
+	return flow.member(owner, name)
+}
+
+// familyOf holds the members of an entity, also those that it has from other entities. What
+// these have is included from their own cells, so a chain of copies is walked once for the
+// whole program and not once for each reader.
+func (flow *programFlow) familyOf(held *entity) *valueCell {
+	members, found := flow.groups.families[held]
+	if !found {
+		members = newCell()
+		flow.groups.families[held] = members
+		flow.move(held.every, members)
+		flow.eachRelative(held, func(relative *entity) { flow.membersOf(relative, members) })
+	}
+
+	if flow.standsForMany(held) {
+		return flow.grouped(members)
+	}
+
+	return members
+}
+
+// eachRelative tells watch of the entities whose members an entity has too.
+func (flow *programFlow) eachRelative(held *entity, watch func(relative *entity)) {
+	flow.eachOrGroup(held.parents, watch)
+	flow.eachOrGroup(held.copies, watch)
+}
+
+// accessorsOf holds the getters of an entity, or of the entities of a group, also those that
+// they have from others.
+func (flow *programFlow) accessorsOf(held *entity) *valueCell {
+	accessors, found := flow.groups.accessors[held]
+	if found {
+		return accessors
+	}
+
+	accessors = newCell()
+	flow.groups.accessors[held] = accessors
+
+	if held.kind == groupEntity {
+		flow.each(held.held.cell, func(inner *entity) { flow.move(flow.accessorsOf(inner), accessors) })
+	} else {
+		flow.move(held.getters, accessors)
+		flow.eachRelative(held, func(relative *entity) { flow.move(flow.accessorsOf(relative), accessors) })
+	}
+
+	return accessors
+}
+
+// closedGroup stands for the entities of a group and everything that these hold, at any
+// depth: the members of its entities are in it too.
+func (flow *programFlow) closedGroup(group *entity) *entity {
+	if closed, found := flow.groups.closed[group]; found {
+		return closed
+	}
+
+	reached := newCell()
+	closed := flow.groupOf(reached)
+	flow.groups.closed[group], flow.groups.closed[closed] = closed, closed
+	flow.move(group.held.cell, reached)
+	flow.each(reached, func(held *entity) { flow.membersOf(held, reached) })
+
+	return closed
+}
+
+// listGroup stands for the entities of a group and the elements of the lists in it, at any
+// depth: a list converts its elements.
+func (flow *programFlow) listGroup(group *entity) *entity {
+	if lists, found := flow.groups.lists[group]; found {
+		return lists
+	}
+
+	reached := newCell()
+	lists := flow.groupOf(reached)
+	flow.groups.lists[group], flow.groups.lists[lists] = lists, lists
+	flow.move(group.held.cell, reached)
+	flow.each(reached, func(held *entity) {
+		if held.convertsElements() {
+			flow.move(flow.member(held, elementsName), reached)
+		}
+	})
+
+	return lists
+}
+
+// groupContents holds the members of the entities of a group.
+func (flow *programFlow) groupContents(group *entity) *valueCell {
+	contents, found := flow.groups.contents[group]
+	if !found {
+		contents = newCell()
+		flow.groups.contents[group] = contents
+		flow.each(group.held.cell, func(held *entity) { flow.membersOf(held, contents) })
+	}
+
+	return contents
+}
+
+// groupElements holds the elements of the entities of a group.
+func (flow *programFlow) groupElements(group *entity) *valueCell {
+	elements, found := flow.groups.elements[group]
+	if !found {
+		elements = newCell()
+		flow.groups.elements[group] = elements
+		flow.each(group.held.cell, func(held *entity) { flow.elementsOf(held, elements) })
+	}
+
+	return elements
+}
+
+// groupView is what a read of a member finds in the entities of a group: the values, the
+// getters, and the entities for which the place decides.
+func (flow *programFlow) groupView(group *entity, name string) *hiddenMember {
+	key := hiddenName{owner: group, name: name}
+	if view, found := flow.groups.views[key]; found {
+		return view
+	}
+
+	view := &hiddenMember{values: newCell(), getters: newCell(), whole: newCell()}
+	flow.groups.views[key] = view
+
+	use := flow.newUse(nil, group.held.cell, view.values)
+	use.name, use.named, use.found = name, true, view
+
+	flow.each(group.held.cell, func(held *entity) { flow.read(held, use) })
+
+	return view
+}
+
+// readGroup gives the member of the entities of a group to a use.
+func (flow *programFlow) readGroup(group *entity, use *memberUse) {
+	if !use.named || use.name == ancestorMember {
+		flow.each(group.held.cell, func(held *entity) { flow.read(held, use) })
+
+		return
+	}
+
+	view := flow.groupView(group, use.name)
+	flow.move(view.values, use.into)
+	flow.each(view.whole, func(held *entity) { flow.readWhole(held, use) })
+
+	if use.found != nil {
+		flow.move(view.getters, use.found.getters)
+	} else {
+		flow.each(view.getters, func(getter *entity) {
+			flow.runHidden(use.site, getter, use.receivers, nil, use.into)
+		})
+	}
+}
+
+// sharedCalls are functions of the project that places run in the same way: with the same
+// arguments, so their parameters get them once, and each place gets one edge.
+type sharedCalls struct {
+	runs *sharedRuns
+	// functions are the codes, and result is what they give.
+	functions *valueCell
+	result    *valueCell
+	arguments []*valueCell
+}
+
+func newSharedCalls(arguments []*valueCell) *sharedCalls {
+	return &sharedCalls{runs: newSharedRuns(), arguments: arguments, functions: newCell(), result: newCell()}
+}
+
+// share adds a function, which gets the receivers as its this.
+func (flow *programFlow) share(calls *sharedCalls, function *entity, receivers *valueCell) {
+	call := &callFlow{
+		site: function.node, runner: function.node, receiver: receivers, result: calls.result,
+		entered: nil, values: nil, arguments: calls.arguments, missing: nil,
+		known: false, outside: false, unknown: false, spread: function.bound, direct: false, constructs: false,
+	}
+
+	calls.runs.add(function.node)
+	flow.put(calls.functions, function)
+	flow.pass(call, flow.function(function.node))
+	flow.takeResult(call, function)
+}
+
+// runShared lets a place run the functions of shared calls. Where a call starts a new turn,
+// the function around it does not run itself, so that place has edges of its own.
+func (flow *programFlow) runShared(site *shimast.Node, calls *sharedCalls) {
+	if flow.startsNewTurn(site) {
+		flow.each(calls.functions, func(function *entity) {
+			flow.addRun(flow.runnerOf(site), site, function.node, false)
+		})
+
+		return
+	}
+
+	flow.graph.addShared(sharedRun{from: flow.runnerOf(site), site: site, runs: calls.runs})
+}
+
+// groupMember is a member of the entities of a group that the language or the library runs.
+type groupMember struct {
+	methods, getters *sharedCalls
+	// functions are the methods for the places that pass something.
+	functions *valueCell
+	// others are the entities whose member is no function of the project.
+	others *valueCell
+}
+
+// memberOfGroup finds such a member once for all places.
+func (flow *programFlow) memberOfGroup(group *entity, name string) *groupMember {
+	key := hiddenName{owner: group, name: name}
+	if found, isKnown := flow.groups.members[key]; isKnown {
+		return found
+	}
+
+	found := &groupMember{
+		methods: newSharedCalls(noArguments()), getters: newSharedCalls(noArguments()),
+		functions: newCell(), others: newCell(),
+	}
+	flow.groups.members[key] = found
+
+	flow.each(group.held.cell, func(held *entity) {
+		if held.kind == outsideEntity || held.kind == libraryEntity {
+			return
+		}
+
+		flow.addToGroupMember(found, held, name)
+	})
+
+	return found
+}
+
+// addToGroupMember adds what one entity of the group has under the name.
+func (flow *programFlow) addToGroupMember(found *groupMember, held *entity, name string) {
+	owner, member := flow.only(held), flow.hiddenMember(held, name)
+	eachFunction := func(cell *valueCell, watch func(function *entity)) {
+		flow.each(cell, func(value *entity) {
+			if value.kind == functionEntity {
+				watch(value)
+			} else {
+				flow.put(found.others, held)
+			}
+		})
+	}
+
+	flow.each(member.whole, func(*entity) { flow.put(found.others, held) })
+	eachFunction(member.getters, func(getter *entity) {
+		flow.share(found.getters, getter, owner)
+		flow.takeResult(flow.newGiving(getter.node, member.values), getter)
+	})
+	eachFunction(member.values, func(method *entity) {
+		flow.put(found.functions, method)
+		flow.move(owner, flow.function(method.node).this)
+		flow.share(found.methods, method, owner)
+	})
+}
+
+// newGiving is a call that gives its result to a cell, for a function that runs elsewhere.
+func (flow *programFlow) newGiving(site *shimast.Node, result *valueCell) *callFlow {
+	return flow.newCall(site, newCell(), result)
+}
+
+// runGroupMember is runMember for the entities of a group.
+func (flow *programFlow) runGroupMember(
+	site *shimast.Node, group *entity, name string, arguments []*valueCell, result *valueCell,
+) {
+	found := flow.memberOfGroup(group, name)
+	flow.runShared(site, found.getters)
+	flow.each(found.others, func(held *entity) { flow.runMemberOf(site, held, name, arguments, result) })
+
+	if len(arguments) == settings.EmptyLength {
+		flow.runShared(site, found.methods)
+		flow.move(found.methods.result, result)
+	} else {
+		flow.each(found.functions, func(method *entity) {
+			flow.runHidden(site, method, newCell(), arguments, result)
+		})
+	}
+}
+
+// gettersOf are the getters of all entities of a group. Only a function is one.
+func (flow *programFlow) gettersOf(group *entity) *sharedCalls {
+	calls, found := flow.groups.getters[group]
+	if found {
+		return calls
+	}
+
+	calls = newSharedCalls(noArguments())
+	flow.groups.getters[group] = calls
+	flow.each(group.held.cell, func(held *entity) {
+		flow.eachGetter(held, func(getter *entity) { flow.share(calls, getter, flow.only(held)) })
+	})
+
+	return calls
+}
+
+// handOver runs every function of a group that code outside of the project gets.
+func (flow *programFlow) handOver(site *shimast.Node, group *entity) {
+	closed := flow.closedGroup(group)
+
+	calls, found := flow.groups.handed[closed]
+	if !found {
+		calls = newSharedCalls(flow.giveBack())
+		flow.groups.handed[closed] = calls
+		flow.each(closed.held.cell, func(held *entity) {
+			if held.kind == functionEntity {
+				flow.share(calls, held, flow.only(flow.outside))
+			}
+		})
+	}
+
+	flow.runShared(site, calls)
+}

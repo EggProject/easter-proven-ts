@@ -17,8 +17,12 @@ func makesGenerator(function *shimast.Node) bool {
 }
 
 // calledGenerator is the generator of the project that a call makes, or nil when
-// another function could run.
+// another function could run or the node is no call, such as the pattern [first].
 func (analyzer *Analyzer) calledGenerator(call *shimast.Node) *shimast.Node {
+	if call.Kind != shimast.KindCallExpression {
+		return nil
+	}
+
 	function := analyzer.calledFunction(call, skipOuter(call.Expression()))
 	if function == nil || !makesGenerator(function) {
 		return nil

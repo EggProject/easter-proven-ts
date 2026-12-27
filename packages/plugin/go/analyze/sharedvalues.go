@@ -296,7 +296,7 @@ func (flow *programFlow) readable(owner *entity, name string) *valueCell {
 	case flow.isBack(owner):
 		return flow.handedBack(flow.member(flow.outside, name))
 	case owner.origin == nil:
-		return flow.member(owner, name)
+		return flow.shownMember(owner, name)
 	default:
 		return flow.viewOf(owner, name, func(other *entity) *valueCell { return flow.member(other, name) })
 	}
@@ -307,6 +307,8 @@ func (flow *programFlow) everyReadable(owner *entity) *valueCell {
 	switch {
 	case flow.isBack(owner):
 		return flow.handedBack(flow.outside.every)
+	case flow.standsForMany(owner):
+		return flow.grouped(owner.every)
 	case owner.origin == nil:
 		return owner.every
 	default:
@@ -339,7 +341,7 @@ func (flow *programFlow) handedBack(written *valueCell) *valueCell {
 func (flow *programFlow) writtenOutside(name string) *valueCell {
 	switch {
 	case flow.given == nil:
-		return flow.member(flow.outside, name)
+		return flow.shownMember(flow.outside, name)
 	case name == anyMember:
 		return flow.handedBack(flow.given.answers.every)
 	default:
@@ -788,14 +790,19 @@ func (analyzer *Analyzer) followedFiles() []*shimast.SourceFile {
 	return files
 }
 
-// objectsOf are the entities that an expression can stand for, or nil when that is not
-// known.
+// objectsOf are the entities that an expression, or the object that a pattern takes apart,
+// can stand for, or nil when that is not known.
 func (analyzer *Analyzer) objectsOf(expression *shimast.Node) []*entity {
 	flow := analyzer.givenFlow()
-	cell := flow.of(skipOuter(expression))
+
+	cell := flow.patterns[expression]
+	if expression.Kind != shimast.KindObjectBindingPattern {
+		cell = flow.of(skipOuter(expression))
+	}
+
 	flow.spread()
 
-	if flow.isLost() {
+	if flow.isLost() || cell == nil {
 		return nil
 	}
 
@@ -859,18 +866,43 @@ func (analyzer *Analyzer) canGiveMembers(changed, read *shimast.Node) bool {
 	}
 
 	flow := analyzer.givenFlow()
+	family := flow.familyOfAll(objects)
+	isForeign := slices.ContainsFunc(family, (*entity).isGiven)
+
+	return slices.ContainsFunc(targets, func(target *entity) bool {
+		canReturn := !target.isGiven() && (!target.isLiteral() || analyzer.canPublish(target))
+
+		return target.isWhole() || isForeign && canReturn || flow.meetsAny(target, family)
+	})
+}
+
+// canBeOneOf reports whether an expression can stand for one of some objects of the
+// program, or for one that inherits from them. What other code gives can be one of them
+// only when other code can have it.
+func (analyzer *Analyzer) canBeOneOf(targets []*entity, read *shimast.Node) bool {
+	objects := analyzer.objectsOf(read)
+	if len(targets) == settings.EmptyLength || len(objects) == settings.EmptyLength {
+		return true
+	}
+
+	flow := analyzer.givenFlow()
+	family := flow.familyOfAll(objects)
+	isForeign := slices.ContainsFunc(family, (*entity).isGiven)
+
+	return slices.ContainsFunc(targets, func(target *entity) bool {
+		return target.isWhole() || isForeign && analyzer.canPublish(target) || flow.meetsAny(target, family)
+	})
+}
+
+// familyOfAll are some objects with those from which they inherit.
+func (flow *programFlow) familyOfAll(objects []*entity) []*entity {
 	family := &valueTree{holds: map[*entity]bool{}, inOrder: nil}
 
 	for _, object := range objects {
 		flow.eachOwner(object, map[*entity]bool{}, func(owner *entity) { family.add(flow.only(owner)) })
 	}
 
-	isForeign := slices.ContainsFunc(family.inOrder, (*entity).isGiven)
-
-	return slices.ContainsFunc(targets, func(target *entity) bool {
-		return target.isWhole() || isForeign && !target.isGiven() && !target.isLiteral() ||
-			flow.meetsAny(target, family.inOrder)
-	})
+	return family.inOrder
 }
 
 // handedOver are the values that other code gets with a call: the arguments, and the

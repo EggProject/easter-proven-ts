@@ -48,7 +48,7 @@ func (flow *programFlow) access(node *shimast.Node, into *valueCell) {
 	use := flow.newUse(node, flow.objectOf(node), into)
 	use.name, use.named = flow.accessedName(node)
 	flow.declaredMember(node, use)
-	flow.each(use.receivers, func(held *entity) { flow.read(held, use) })
+	flow.eachOrGroup(use.receivers, func(held *entity) { flow.read(held, use) })
 }
 
 // objectOf is what the object of an access can hold: for super the instances of
@@ -97,6 +97,12 @@ func (flow *programFlow) read(held *entity, use *memberUse) {
 
 	use.seen[held] = true
 
+	if held.kind == groupEntity {
+		flow.readGroup(held, use)
+
+		return
+	}
+
 	flow.readWhole(held, use)
 
 	accessors := held.getters
@@ -109,19 +115,34 @@ func (flow *programFlow) read(held *entity, use *memberUse) {
 		flow.move(flow.everyReadable(held), use.into)
 	}
 
-	if use.found != nil {
-		flow.move(accessors, use.found.getters)
-	} else {
-		flow.each(
-			accessors,
-			func(accessor *entity) { flow.runHidden(use.site, accessor, use.receivers, nil, use.into) },
-		)
-	}
-
-	flow.each(held.copies, func(copied *entity) { flow.read(copied, use) })
+	flow.useAccessors(accessors, use)
+	flow.eachCopy(held, use)
 
 	if !use.named || !held.declared[use.name] {
 		flow.each(held.parents, func(parent *entity) { flow.read(parent, use) })
+	}
+}
+
+// useAccessors runs the getters that a use finds, or gives them to what it looks for.
+func (flow *programFlow) useAccessors(accessors *valueCell, use *memberUse) {
+	if use.found != nil {
+		flow.move(accessors, use.found.getters)
+
+		return
+	}
+
+	flow.each(
+		accessors,
+		func(accessor *entity) { flow.runHidden(use.site, accessor, use.receivers, nil, use.into) },
+	)
+}
+
+// eachCopy reads the entities whose members were copied to another one.
+func (flow *programFlow) eachCopy(held *entity, use *memberUse) {
+	if flow.standsForMany(held) && !use.hidden {
+		flow.eachOrGroup(flow.grouped(held.copies), func(copied *entity) { flow.read(copied, use) })
+	} else {
+		flow.each(held.copies, func(copied *entity) { flow.read(copied, use) })
 	}
 }
 
@@ -166,22 +187,33 @@ func (flow *programFlow) readWhole(held *entity, use *memberUse) {
 		flow.undecideOnce(use.site, false, "the call graph does not follow "+ancestorMember)
 	}
 
-	switch held.kind {
-	case outsideEntity, packageEntity:
-		if use.found != nil {
-			flow.put(use.found.whole, held)
-		} else if !use.platform && (held.kind == outsideEntity || !flow.graph.analyzer.isPrimitive(use.site)) {
-			flow.put(use.into, flow.partOf(held, use.memberName()))
-		}
-	case unknownEntity:
+	switch {
+	case use.leavesOpen(held):
+		flow.put(use.found.whole, held)
+	case held.kind == outsideEntity || held.kind == packageEntity:
+		flow.readOutside(held, use)
+	case held.kind == unknownEntity:
 		flow.put(use.into, held)
-	case libraryEntity:
+	case held.kind == libraryEntity:
 		flow.readLibrary(held, use)
 	default:
 		flow.partGiven(held, use)
 	}
 
 	flow.readMixed(held, use)
+}
+
+// leavesOpen reports whether each place that shares this read decides about an entity itself.
+func (use *memberUse) leavesOpen(held *entity) bool {
+	return use.found != nil && (held.kind == outsideEntity || held.kind == packageEntity ||
+		held.kind == libraryEntity && !use.hidden)
+}
+
+// readOutside gives a member of a value from outside or of a package.
+func (flow *programFlow) readOutside(held *entity, use *memberUse) {
+	if !use.platform && (held.kind == outsideEntity || !flow.graph.analyzer.isPrimitive(use.site)) {
+		flow.put(use.into, flow.partOf(held, use.memberName()))
+	}
 }
 
 // readMixed gives the elements of an object that the library made, for any name.
@@ -283,9 +315,7 @@ func (flow *programFlow) runSetters(held *entity, accessors *valueCell, use *mem
 
 // undecideOnce records a place once.
 func (flow *programFlow) undecideOnce(site *shimast.Node, waiting bool, reason string) {
-	if !slices.ContainsFunc(flow.graph.undecided, func(call undecidedCall) bool {
-		return call.site == site && call.reason == reason
-	}) {
+	if step := (undecidedPlace{site: site, reason: reason}); !flow.graph.reasons[step] {
 		flow.graph.undecide(site, waiting, reason)
 	}
 }
@@ -521,7 +551,7 @@ func (flow *programFlow) memberOf(site, name *shimast.Node, value *valueCell) *v
 		flow.convert(site, name.Expression())
 	}
 
-	flow.each(value, func(held *entity) { flow.read(held, use) })
+	flow.eachOrGroup(value, func(held *entity) { flow.read(held, use) })
 
 	return use.into
 }
@@ -542,10 +572,8 @@ func (flow *programFlow) copyOf(node *shimast.Node, value *valueCell) *valueCell
 // copyMembers gives the members of a value to an entity. The accessors of the
 // value run, and what they give is a member of the copy.
 func (flow *programFlow) copyMembers(site *shimast.Node, copied *entity, value *valueCell) {
-	flow.each(value, func(held *entity) {
-		flow.put(copied.copies, held)
-		flow.runGetters(site, held, flow.member(copied, anyMember))
-	})
+	flow.move(value, copied.copies)
+	flow.runGetters(site, value, flow.member(copied, anyMember))
 }
 
 // bind gives a value to the name or the pattern of a declaration.
@@ -558,6 +586,8 @@ func (flow *programFlow) bind(name *shimast.Node, value *valueCell) {
 	case shimast.KindArrayBindingPattern:
 		flow.bindElements(name, value)
 	default:
+		flow.patterns[name] = value
+
 		for _, element := range name.Elements() {
 			flow.bindMember(element, value)
 		}

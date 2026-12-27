@@ -229,6 +229,31 @@ func parameterCode(function *shimast.Node) []*shimast.Node {
 	return code
 }
 
+// parameterPatterns are the patterns in the parameters of a function, also those inside of
+// another one. A call takes the arguments apart with them, which runs getters and iterators
+// (https://tc39.es/ecma262/#sec-functiondeclarationinstantiation).
+func parameterPatterns(function *shimast.Node) []*shimast.Node {
+	var (
+		patterns []*shimast.Node
+		visit    func(node *shimast.Node) bool
+	)
+
+	visit = func(node *shimast.Node) bool {
+		if name := node.Name(); name != nil && shimast.IsBindingPattern(name) {
+			patterns = append(patterns, name)
+			name.ForEachChild(visit)
+		}
+
+		return false
+	}
+
+	for _, parameter := range function.Parameters() {
+		visit(parameter)
+	}
+
+	return patterns
+}
+
 // scanOwn scans code of the scope itself, outside nested functions and class
 // static blocks.
 func (names scopeNames) scanOwn(node *shimast.Node) {

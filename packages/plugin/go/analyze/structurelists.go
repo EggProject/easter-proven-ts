@@ -316,7 +316,7 @@ func (search *listSearch) assigned(target *shimast.Node) {
 
 // argument follows a list into the functions that a call runs.
 func (search *listSearch) argument(list, call *shimast.Node) {
-	runs := search.found.sites[call]
+	runs := search.found.edges.runsAt(call)
 
 	if len(runs) == settings.EmptyLength || slices.ContainsFunc(runs, func(run codeRun) bool { return !run.direct }) {
 		if !search.found.onlyReads(call) || search.holdsLists(list) {
@@ -411,7 +411,7 @@ func (search *listSearch) result(list *shimast.Node) {
 		return
 	}
 
-	for _, run := range search.found.callers[function] {
+	for _, run := range search.found.edges.callersOf(function) {
 		switch {
 		case run.direct:
 			search.use(run.site)

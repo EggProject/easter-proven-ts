@@ -223,8 +223,13 @@ func (found *growth) isSearched(function *shimast.Node) bool {
 	return found.functions[function] || found.hidden[function]
 }
 
-// inBody searches the code of a function, with the default values of its parameters.
+// inBody searches the code of a function, with the patterns and the default values of its
+// parameters.
 func (found *growth) inBody(function *shimast.Node) {
+	for _, pattern := range parameterPatterns(function) {
+		found.inNode(pattern)
+	}
+
 	for _, code := range append(parameterCode(function), function.Body()) {
 		if code != nil {
 			found.search(code)
@@ -929,12 +934,17 @@ func (analyzer *Analyzer) accessorsOf(node, object *shimast.Node) ([]*shimast.No
 	}
 
 	if node.Kind == shimast.KindElementAccessExpression && analyzer.hasEveryName(current) {
-		return analyzer.accessorsWhere(
-			func(_ string, code memberCode) bool { return code.runs&access != noAccess },
-		), true
+		return analyzer.accessorsOfAnyName(access, object), true
 	}
 
-	return analyzer.accessorsOfFields(node, analyzer.checker.GetPropertiesOfType(current))
+	return analyzer.accessorsOfFields(node, object, analyzer.checker.GetPropertiesOfType(current))
+}
+
+// accessorsOfAnyName are the places of the program that give the object a member code.
+func (analyzer *Analyzer) accessorsOfAnyName(access memberAccess, object *shimast.Node) []*shimast.Node {
+	return analyzer.accessorsWhere(func(_ string, code memberCode) bool {
+		return code.runs&access != noAccess && analyzer.canServe(code, object)
+	})
 }
 
 // hasEveryName reports whether a type such as Record<string, number> has fields that it
@@ -945,7 +955,9 @@ func (analyzer *Analyzer) hasEveryName(current *shimchecker.Type) bool {
 
 // accessorsOfFields is accessorsOf for a node that uses the fields which the type of
 // the object names.
-func (analyzer *Analyzer) accessorsOfFields(node *shimast.Node, fields []*shimast.Symbol) ([]*shimast.Node, bool) {
+func (analyzer *Analyzer) accessorsOfFields(
+	node, object *shimast.Node, fields []*shimast.Symbol,
+) ([]*shimast.Node, bool) {
 	access := accessOf(node)
 	accessors := []*shimast.Node{}
 
@@ -954,13 +966,12 @@ func (analyzer *Analyzer) accessorsOfFields(node *shimast.Node, fields []*shimas
 			return nil, false
 		}
 
-		accessors = append(accessors, analyzer.accessorsNamed(property.Name(), access, objectOfAccess(node))...)
+		accessors = append(accessors, analyzer.accessorsNamed(property.Name(), access, object)...)
 	}
 
 	if copiesFields(node) {
 		accessors = append(accessors, analyzer.accessorsWhere(func(name string, code memberCode) bool {
-			return name == calculatedName || code.changed != nil || code.node.Kind == shimast.KindGetAccessor &&
-				code.node.Parent.Kind == shimast.KindObjectLiteralExpression
+			return code.isCopied(name) && analyzer.canServe(code, object)
 		})...)
 	}
 
@@ -1039,8 +1050,9 @@ func (analyzer *Analyzer) namesReadBy(literal *shimast.Node) []readName {
 const calculatedName = ""
 
 // accessorsNamed are the places of the program that give a member with a name code
-// which a use of it runs. The object is the expression whose member is used, or nil when
-// none names it: code that gives another object a member runs in no use of this one.
+// which a use of it runs. The object is the expression or the pattern whose member is
+// used, or nil when none names it: code that gives another object a member runs in no use
+// of this one.
 func (analyzer *Analyzer) accessorsNamed(
 	name string, access memberAccess, object *shimast.Node,
 ) []*shimast.Node {
@@ -1049,8 +1061,7 @@ func (analyzer *Analyzer) accessorsNamed(
 	var found []*shimast.Node
 
 	for _, code := range slices.Concat(accessors[name], accessors[calculatedName]) {
-		if code.runs&access != noAccess &&
-			(object == nil || code.changed == nil || analyzer.canGiveMembers(code.changed, object)) {
+		if code.runs&access != noAccess && analyzer.canServe(code, object) {
 			found = append(found, code.node)
 		}
 	}
@@ -1058,13 +1069,26 @@ func (analyzer *Analyzer) accessorsNamed(
 	return found
 }
 
-// objectOfAccess is the object in front of box[name], or nil for every other node.
-func objectOfAccess(node *shimast.Node) *shimast.Node {
-	if node.Kind == shimast.KindElementAccessExpression {
-		return node.Expression()
-	}
+// canServe reports whether a use of a member of an object can run a code. A Proxy runs it
+// for its own members only
+// (https://tc39.es/ecma262/#sec-proxy-object-internal-methods-and-internal-slots), and a
+// decorator gets nothing but its own class
+// (https://github.com/tc39/proposal-decorators#detailed-design).
+func (analyzer *Analyzer) canServe(code memberCode, object *shimast.Node) bool {
+	switch {
+	case object == nil:
+		return true
+	case code.made != nil:
+		// The call also gives what the library could have taken from its arguments, which is
+		// no Proxy, so only the object that it makes counts.
+		return analyzer.canBeOneOf([]*entity{analyzer.givenFlow().madeBy(code.made)}, object)
+	case code.class != nil:
+		class := analyzer.givenFlow().class(code.class)
 
-	return nil
+		return analyzer.canBeOneOf([]*entity{class.held, class.instance}, object)
+	default:
+		return code.changed == nil || analyzer.canGiveMembers(code.changed, object)
+	}
 }
 
 // memberAccess says what a use of a member does with it, or which uses run the code
@@ -1086,7 +1110,17 @@ type memberCode struct {
 	// changed is the expression of the object that gets the member, or nil when the place
 	// does not name it.
 	changed *shimast.Node
-	runs    memberAccess
+	// made is the expression that makes the Proxy whose members run the code, and class the
+	// class that a decorator changes. Both are nil when the place shows neither.
+	made  *shimast.Node
+	class *shimast.Node
+	runs  memberAccess
+}
+
+// isCopied reports whether a copy of an object can run a code that the type does not name.
+func (code memberCode) isCopied(name string) bool {
+	return name == calculatedName || code.changed != nil || code.node.Kind == shimast.KindGetAccessor &&
+		code.node.Parent.Kind == shimast.KindObjectLiteralExpression
 }
 
 // accessOf is what the place of a member does with it. Only = and the target of a
@@ -1155,6 +1189,36 @@ func changedObject(node *shimast.Node) *shimast.Node {
 	default:
 		return nil
 	}
+}
+
+// madeProxy is the expression new Proxy(...) whose class a node names, or nil. Any other
+// use of the name Proxy can make one anywhere.
+func (analyzer *Analyzer) madeProxy(name *shimast.Node) *shimast.Node {
+	if name.Kind != shimast.KindIdentifier || name.Text() != proxyClass || !analyzer.isGlobalLibrary(name) {
+		return nil
+	}
+
+	if made := withOuter(name).Parent; made.Kind == shimast.KindNewExpression && skipOuter(made.Expression()) == name {
+		return made
+	}
+
+	return nil
+}
+
+// decoratedClass is the class to which a decorator, or the member behind it, belongs, or
+// nil.
+func decoratedClass(decorator *shimast.Node) *shimast.Node {
+	if decorator.Kind != shimast.KindDecorator {
+		return nil
+	}
+
+	for parent := decorator.Parent; parent != nil; parent = parent.Parent {
+		if isClass(parent) {
+			return parent
+		}
+	}
+
+	return nil
 }
 
 // definedName is the written name of the member that a call such as
@@ -1241,7 +1305,8 @@ func (analyzer *Analyzer) accessorsByName() map[string][]memberCode {
 	visit = func(node *shimast.Node) bool {
 		if name, access := analyzer.givenMember(node); access != noAccess {
 			analyzer.accessors[name] = append(analyzer.accessors[name], memberCode{
-				node: node, changed: changedObject(node), runs: access,
+				node: node, changed: changedObject(node), made: analyzer.madeProxy(node),
+				class: decoratedClass(node), runs: access,
 			})
 		}
 

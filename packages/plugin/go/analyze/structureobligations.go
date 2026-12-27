@@ -46,7 +46,7 @@ func (found *structures) settle() {
 		obligation := found.asked[found.settled]
 		found.settleDefault(obligation)
 
-		for _, run := range found.callers[codeWith(obligation.parameter)] {
+		for _, run := range found.edges.callersOf(codeWith(obligation.parameter)) {
 			found.settleCall(obligation, run)
 		}
 	}

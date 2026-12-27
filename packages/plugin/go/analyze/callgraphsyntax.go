@@ -263,16 +263,28 @@ func (flow *programFlow) convertValue(site *shimast.Node, value *valueCell) {
 		return
 	}
 
+	converted := value
+	if flow.given == nil {
+		converted = flow.listGroup(flow.groupOf(value)).held.cell
+	}
+
 	for _, name := range []string{toStringMember, valueOfMember, symbolMember("toPrimitive")} {
-		flow.runMember(site, value, name, noArguments(), flow.ignored)
+		flow.runMember(site, converted, name, noArguments(), flow.ignored)
+	}
+
+	if flow.given == nil {
+		return
 	}
 
 	flow.each(value, func(held *entity) {
-		if held.kind == objectEntity && !isClass(held.node) {
+		if held.convertsElements() {
 			flow.convertValue(site, flow.member(held, elementsName))
 		}
 	})
 }
+
+// convertsElements reports whether the conversion of an object converts its elements too.
+func (held *entity) convertsElements() bool { return held.kind == objectEntity && !isClass(held.node) }
 
 // handling is a value that a place of the source handles in one way.
 type handling struct {
@@ -305,10 +317,15 @@ func (flow *programFlow) iterate(site *shimast.Node, value *valueCell) *valueCel
 
 	iterators := newCell()
 
-	flow.each(value, func(held *entity) { flow.elementsOf(held, elements) })
+	if flow.given == nil {
+		flow.move(flow.groupElements(flow.groupOf(value)), elements)
+	} else {
+		flow.each(value, func(held *entity) { flow.elementsOf(held, elements) })
+	}
+
 	flow.runMember(site, value, symbolMember("iterator"), noArguments(), iterators)
 	flow.runMember(site, value, symbolMember("asyncIterator"), noArguments(), iterators)
-	flow.each(iterators, func(held *entity) { flow.elementsOf(held, elements) })
+	flow.eachOrGroup(iterators, func(held *entity) { flow.elementsOf(held, elements) })
 	flow.runIterator(site, iterators, elements)
 
 	return elements
@@ -317,6 +334,10 @@ func (flow *programFlow) iterate(site *shimast.Node, value *valueCell) *valueCel
 // elementsOf adds the elements of an entity.
 func (flow *programFlow) elementsOf(held *entity, elements *valueCell) {
 	switch held.kind {
+	case groupEntity:
+		flow.move(flow.groupElements(held), elements)
+
+		return
 	case outsideEntity, unknownEntity, packageEntity:
 		flow.put(elements, flow.partOf(held, elementsName))
 	default:
@@ -339,7 +360,7 @@ func (flow *programFlow) runIterator(site *shimast.Node, iterators, elements *va
 	use := flow.newUse(site, rounds, elements)
 	use.name, use.named = doneValueMember, true
 
-	flow.each(rounds, func(held *entity) { flow.read(held, use) })
+	flow.eachOrGroup(rounds, func(held *entity) { flow.read(held, use) })
 }
 
 // settle is what awaiting a value gives. The method then of an object of the
@@ -510,7 +531,7 @@ func (flow *programFlow) returnStatement(node *shimast.Node) {
 
 func (flow *programFlow) catchClause(node *shimast.Node) {
 	if caught := node.AsCatchClause().VariableDeclaration; caught != nil {
-		flow.bind(caught.Name(), flow.thrown)
+		flow.bind(caught.Name(), flow.grouped(flow.thrown))
 	}
 }
 
