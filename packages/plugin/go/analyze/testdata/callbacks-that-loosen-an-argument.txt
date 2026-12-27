@@ -70,8 +70,7 @@ export function run(): void { for (const l of kept) { l.price = -1; } }
 export function put(g: { name(): string }): void { if (g instanceof G) { kept.push(g); } }
 export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
 
-=== a callback whose entry has another field, which the argument can have
-want: g is used after it was moved into parameter g of cb
+=== a callback whose entry has another field
 interface G { price: PositiveOrZeroNumber }
 const kept: { weight: number }[] = [];
 export function run(): void { for (const l of kept) { l.weight = -1; } }
@@ -321,7 +320,7 @@ export function go(ab: AB): PositiveOrZeroNumber { const g: (x: AB) => void = lo
 
 === a callback that writes inside a shared field
 want: moved into parameter a of cb
-interface G { price: PositiveOrZeroNumber } interface A { g: G; name: string } interface B { readonly g: { price: number }; weight: number }
+interface G { price: PositiveOrZeroNumber } interface Both { g: G; name: string; weight: number } interface A { g: G; name: string } interface B { readonly g: { price: number }; weight: number }
 export function low(b: B): void { b.g.price = -1; }
 export function f(cb: (a: A) => void, a: A): PositiveOrZeroNumber { cb(a); return a.g.price; }
 

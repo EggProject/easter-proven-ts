@@ -157,6 +157,14 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/object-behind-a-class.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was moved into parameter item of reader.add at src/object-behind-a-class.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/object-behind-a-class.ts",
         "line": 19,

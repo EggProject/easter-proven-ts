@@ -110,6 +110,10 @@ type Analyzer struct {
 	// (isLibraryStore), and refused which objects TypeScript refuses as a receiver.
 	libraryStores map[foreignKey]bool
 	refused       map[refusedOwner]bool
+	// madeFields are the names of the fields of every object that the project shows, nil
+	// until they are asked for, and commonObjects remembers which types one of them has.
+	madeFields    []map[string]bool
+	commonObjects map[shapePair]bool
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -182,6 +186,8 @@ func New(
 		strangeWrites:     map[strangeWrite]bool{},
 		libraryStores:     map[foreignKey]bool{},
 		refused:           map[refusedOwner]bool{},
+		madeFields:        nil,
+		commonObjects:     map[shapePair]bool{},
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},

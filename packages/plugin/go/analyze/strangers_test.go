@@ -1,6 +1,10 @@
 package analyze_test
 
-import "testing"
+import (
+	"slices"
+	"strings"
+	"testing"
+)
 
 // TestFunctionValueBorrowsItsArguments verifies that a function which nobody can name
 // only borrows what it gets, unless a function of the project writes it, or keeps it
@@ -51,4 +55,35 @@ func TestFunctionThatANamespaceGives(test *testing.T) {
 func TestCallbackThatLoosensItsArgument(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "callbacks-that-loosen-an-argument.txt")
+}
+
+// TestMethodThatHidesAFieldOfAPackageType verifies that a type which only a package
+// writes counts too, when an object of it has the field that the method hides.
+func TestMethodThatHidesAFieldOfAPackageType(test *testing.T) {
+	test.Parallel()
+
+	const program = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
+		"import type { Heavy } from \"shop\";\n" +
+		"interface Goods { price: PositiveOrZeroNumber }\n" +
+		"const kept: { weight: number }[] = [];\n" +
+		"export function put(goods: { readonly weight: number }): void { kept.push(goods); }\n" +
+		"interface Rule { take(goods: Goods): void }\n" +
+		"interface HeavyRule { take(goods: Heavy): void }\n" +
+		"export function read(rule: Rule, goods: Goods): PositiveOrZeroNumber {\n" +
+		"  rule.take(goods); return goods.price;\n}\n" +
+		"export function start(): Rule { const rule: HeavyRule = { take: put }; return rule; }\n"
+
+	messages := analyzeProject(test, temporaryProject{
+		files: map[string]string{
+			"src/node_modules/shop/index.d.ts": "export interface Heavy { price: number; weight: number }\n",
+			mainFile:                           program,
+		},
+		links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+	})
+
+	if !slices.ContainsFunc(messages, func(message string) bool {
+		return strings.Contains(message, "goods is used after it was moved into parameter goods of rule.take")
+	}) {
+		test.Errorf("the hidden field of the package type was not seen: %q", messages)
+	}
 }

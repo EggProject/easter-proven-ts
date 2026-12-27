@@ -215,12 +215,12 @@ func (analyzer *Analyzer) asksStrangers(asked strangeWrite) bool {
 
 // canDo reports whether a function does through one parameter what is asked.
 func (analyzer *Analyzer) canDo(parameter lentParameter, asked strangeWrite) bool {
-	if !canReach(parameter.entry, asked.value) {
+	if !analyzer.canReach(parameter.entry, asked.value) {
 		return false
 	}
 
 	if asked.atAll {
-		return parameter.written && canReach(parameter.declared, asked.value)
+		return parameter.written && analyzer.canReach(parameter.declared, asked.value)
 	}
 
 	return !analyzer.canShare(parameter.declared, asked.value, asked.value) ||
@@ -233,8 +233,7 @@ func (analyzer *Analyzer) canDo(parameter lentParameter, asked strangeWrite) boo
 func (analyzer *Analyzer) breaksHidden(through, value *shape) bool {
 	return slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
 		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool {
-			return isPlainObject(target) && isPlainObject(source) && !fits(source, target) && !fits(target, source) &&
-				!haveDistinctField(target, source) && analyzer.breaksShared(target, source)
+			return analyzer.haveCommonObject(target, source) && analyzer.breaksShared(target, source)
 		})
 	})
 }
@@ -252,9 +251,11 @@ func (analyzer *Analyzer) breaksShared(target, source *shape) bool {
 
 // canReach reports whether an object that a value of a type is, or holds, can be one
 // that a function reaches through another type.
-func canReach(through, value *shape) bool {
+func (analyzer *Analyzer) canReach(through, value *shape) bool {
 	return through == nil || value == nil || slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
-		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool { return canBeOneObject(target, source) })
+		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool {
+			return canBeOneObject(target, source) || analyzer.haveCommonObject(target, source)
+		})
 	})
 }
 
@@ -265,17 +266,8 @@ func canBeOneObject(target, source *shape) bool {
 		return false
 	}
 
-	return !isPlainObject(target) || !isPlainObject(source) || !haveDistinctField(target, source)
-}
-
-// haveDistinctField reports whether two types ask for values under one name that no object
-// has both. A field that only one of them has shows nothing: the object can have it, too.
-func haveDistinctField(first, second *shape) bool {
-	return slices.ContainsFunc(first.fields, func(current *field) bool {
-		other, found := second.field(current.name)
-
-		return found && !current.optional && !other.optional && areDistinct(current.shape, other.shape)
-	})
+	return !isPlainObject(target) || !isPlainObject(source) ||
+		(fits(source, target) || fits(target, source)) && !areUnrelated(source, target)
 }
 
 // areDistinct reports whether the kinds of two types show that no object has both. An
