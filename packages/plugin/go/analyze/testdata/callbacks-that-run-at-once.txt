@@ -93,3 +93,47 @@ const saved: Good[] = [];
 const later: ((value: number) => void)[] = [];
 export class Channel { forEach(callback: (value: number) => void): void { later.push(callback); } }
 export function run(all: Map<string, number>, list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); all.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+
+=== a callback in a project that defines a property under an unknown name
+const saved: Good[] = [];
+export function fill(target: object, name: string, value: () => void): void { Object.defineProperty(target, name, { value }); }
+export function run(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+
+=== a callback in a project that sets a member under an unknown name
+const saved: Good[] = [];
+export function fill(target: object, name: string, value: unknown): void { Reflect.set(target, name, value); }
+export function run(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+
+=== a callback of an array beside a class that extends Map and runs its own later
+const saved: Good[] = [];
+export class Late extends Map<string, number> { override forEach(callback: (value: number, key: string, all: Map<string, number>) => void, _self?: unknown): void { setTimeout((): void => { callback(1, "", new Map<string, number>()); }, 0); } }
+export function run(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+
+=== a callback of a method that was defined in the array
+want: item is used after it was captured
+const saved: Good[] = [];
+export function run(list: number[]): void { Object.defineProperty(list, "forEach", { value: (callback: (value: number, index: number, all: number[]) => void): void => { setTimeout((): void => { callback(1, 0, []); }, 0); } }); const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
+
+=== a named callback of an object of the project that an assertion makes a list
+want: item is used after it was captured
+const saved: Good[] = [];
+class Late { forEach(callback: (value: number, index: number, all: number[]) => void): void { setTimeout((): void => { callback(1, 0, []); }, 0); } }
+export function run(): void { const list: number[] = new Late() as unknown as number[]; const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; list.forEach(own); saved.push(item); }
+
+=== a named callback of an object of the project that the type any makes a list
+want: item is used after it was captured
+const saved: Good[] = [];
+class Late { forEach(callback: (value: number, index: number, all: number[]) => void): void { setTimeout((): void => { callback(1, 0, []); }, 0); } }
+export function run(): void { const late: any = new Late(); const list: number[] = late; const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; list.forEach(own); saved.push(item); }
+
+=== a named callback of a list that gets the members of an object
+want: item is used after it was captured
+const saved: Good[] = [];
+class Late { forEach(callback: (value: number, index: number, all: number[]) => void): void { setTimeout((): void => { callback(1, 0, []); }, 0); } }
+export function run(list: number[]): void { Object.assign(list, new Late()); const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; list.forEach(own); saved.push(item); }
+
+=== a named callback of a list with another prototype
+want: item is used after it was captured
+const saved: Good[] = [];
+class Late { forEach(callback: (value: number, index: number, all: number[]) => void): void { setTimeout((): void => { callback(1, 0, []); }, 0); } }
+export function run(list: number[]): void { Object.setPrototypeOf(list, new Late()); const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; list.forEach(own); saved.push(item); }

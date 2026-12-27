@@ -290,7 +290,7 @@ func (analyzer *Analyzer) keepsCallback(node *shimast.Node) bool {
 	call := placed.parent
 	index := slices.Index(call.Arguments(), placed.child)
 
-	return slices.ContainsFunc(analyzer.standIns(calleeOf(call)), func(member memberFunction) bool {
+	return slices.ContainsFunc(analyzer.standIns(calleeOf(call), placed.child), func(member memberFunction) bool {
 		effect := analyzer.atArgument(analyzer.effectsBehind(member), call.Arguments(), index)
 
 		return effect.kept != nil || effect.returned || effect.awaited != nil
@@ -301,7 +301,7 @@ func (analyzer *Analyzer) keepsCallback(node *shimast.Node) bool {
 // function of the standard library that a callee names. Only a function put
 // there replaces one of a global object, of a text, or of what the library made
 // in place.
-func (analyzer *Analyzer) standIns(callee *shimast.Node) []memberFunction {
+func (analyzer *Analyzer) standIns(callee, callback *shimast.Node) []memberFunction {
 	if !isMemberAccess(callee) {
 		return nil
 	}
@@ -309,18 +309,32 @@ func (analyzer *Analyzer) standIns(callee *shimast.Node) []memberFunction {
 	name, _ := analyzer.accessedName(callee)
 	object := callee.Expression()
 	receiver := analyzer.checker.GetTypeAtLocation(object)
-	members := analyzer.named(memberKey{name: name, kind: calledMember}, receiver)
+	needsPlaced := analyzer.isNamespace(callee) || !analyzer.canBeObject(object) || analyzer.isMadeInPlace(object)
+	key := memberKey{name: name, kind: calledMember}
 
-	if len(members) == settings.EmptyLength {
-		return nil
+	members := analyzer.memberIndex().under(key)
+	if callback.Kind != shimast.KindIdentifier {
+		members = analyzer.surelyStandIn(key, receiver)
 	}
 
-	needsPlaced := analyzer.isNamespace(callee) || !analyzer.canBeObject(object) || analyzer.isMadeInPlace(object)
-	disguised := analyzer.memberIndex().disguised
-
 	return slices.DeleteFunc(slices.Clone(members), func(member memberFunction) bool {
-		return !member.placed && (needsPlaced || !member.inherits && !disguised) ||
-			!analyzer.canHaveUnnamed(member, name, receiver)
+		return member.given || needsPlaced && !member.placed || !analyzer.canHaveUnnamed(member, name, receiver)
+	})
+}
+
+// surelyStandIn are the functions that replace one of the library in objects of
+// a type for sure: the project puts it into an object of the library under this
+// name, or a class that extends one of the library has it.
+//
+// A project can also hide such an object behind an assertion, the type any or an
+// unknown name. A callback with a name counts as kept then. For one that is
+// written in the call that would refuse most callbacks of a large project.
+func (analyzer *Analyzer) surelyStandIn(key memberKey, receiver *shimchecker.Type) []memberFunction {
+	return slices.DeleteFunc(slices.Clone(analyzer.memberIndex().functions[key]), func(member memberFunction) bool {
+		owner := ownerOf(member)
+
+		return !member.placed && (!member.inherits ||
+			owner != nil && !analyzer.canBeOneObject(analyzer.typeOfOwner(owner), receiver))
 	})
 }
 

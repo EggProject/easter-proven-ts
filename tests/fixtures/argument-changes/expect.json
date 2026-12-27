@@ -292,16 +292,14 @@
         "code": "CP403",
         "file": "src/array-from-callback.ts",
         "line": 9,
-        "contains": [
-          "item is returned: item is captured from the function this function is written in"
-        ]
+        "contains": ["item is returned: item is declared outside this function"]
       },
       {
         "code": "CP401",
         "file": "src/array-from-callback.ts",
         "line": 15,
         "contains": [
-          "item is used after it was moved into parameter item of f at src/array-from-callback.ts:14, which stores it at src/array-from-callback.ts:9"
+          "item is used after it was moved into parameter item of f at src/array-from-callback.ts:14, which can store it, because its body is not visible"
         ]
       },
       {
