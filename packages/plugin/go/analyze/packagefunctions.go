@@ -1,0 +1,437 @@
+package analyze
+
+import (
+	"cmp"
+	"context"
+	"path"
+	"slices"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	"github.com/samchon/ttsc/packages/ttsc/driver"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// evalName is the function that runs a text as code, which can change every variable.
+const evalName = "eval"
+
+// packageReturn is a value that a function of a package gives, and what holds there.
+type packageReturn struct {
+	value packageValue
+	node  *shimast.Node
+	path  []smt.Term
+	// doubts is how many doubts of the evaluator arose before.
+	doubts int
+}
+
+// packageDoubt says where the proof of a function ends, and why.
+type packageDoubt struct{ location, reason string }
+
+// provePackageFunction proves the result of a function in every file that can run. A
+// result that breaks the declared type is CP100 at the place in the package. One that
+// stays undecided is noted, and the declared type stays believed. A proven one also
+// gets the conditions of the library that its type does not state.
+func (analyzer *Analyzer) provePackageFunction(program *driver.Program, function *packageFunction) {
+	if function.unread != "" || program == nil {
+		analyzer.noteUnproven(function, function.packageName,
+			cmp.Or(function.unread, "TypeScript cannot load the code"))
+
+		return
+	}
+
+	packaged := New(program, analyzer.workingDirectory, analyzer.options, analyzer.solver)
+	evaluators, undecided := analyzer.proveRunningFiles(packaged, function)
+
+	analyzer.diagnostics = append(analyzer.diagnostics, packaged.diagnostics...)
+
+	switch {
+	case undecided.reason != "":
+		analyzer.noteUnproven(function, undecided.location, undecided.reason)
+	case len(packaged.diagnostics) == settings.EmptyLength:
+		function.conditions = analyzer.unstatedConditions(function, evaluators)
+	default:
+	}
+}
+
+// proveRunningFiles proves the declared result of a function in every file that can run,
+// and returns the first place that stays undecided.
+func (analyzer *Analyzer) proveRunningFiles(
+	packaged *Analyzer, function *packageFunction,
+) ([]*packageEvaluator, packageDoubt) {
+	var bodies []*shimast.Node
+
+	for _, file := range function.running {
+		code := analyzer.packageBodies(packaged, function, file)
+		if code.unread.reason != "" {
+			return nil, code.unread
+		}
+
+		bodies = append(bodies, code.functions...)
+	}
+
+	var evaluators []*packageEvaluator
+
+	undecided := packageDoubt{location: "", reason: ""}
+
+	for _, body := range bodies {
+		evaluator := newPackageEvaluator(packaged, body, function)
+		evaluator.run(function.declaration, analyzer)
+
+		if doubt := evaluator.prove(function.returns); undecided.reason == "" {
+			undecided = doubt
+		}
+
+		evaluators = append(evaluators, evaluator)
+	}
+
+	return evaluators, undecided
+}
+
+// packageBodies finds the code that a file runs for a function.
+func (analyzer *Analyzer) packageBodies(packaged *Analyzer, function *packageFunction, name string) exportedCode {
+	file := packaged.program.SourceFile(name)
+
+	switch {
+	case file == nil:
+		return exportedCode{functions: nil, unread: packageDoubt{
+			location: analyzer.relativePath(name), reason: "TypeScript cannot read the file",
+		}}
+	case isCommonModule(file):
+		return packaged.commonFunctions(file, function.name, function.member)
+	case function.member != "":
+		return exportedCode{functions: nil, unread: packageDoubt{
+			location: analyzer.relativePath(name), reason: "the default export is an object that is not read",
+		}}
+	default:
+		body, unread := packaged.exportedFunction(file, function.name)
+
+		return exportedCode{functions: []*shimast.Node{body}, unread: unread}
+	}
+}
+
+// exportedFunction finds the code of a function that an ES module exports. A name with
+// more than one value has no single code.
+func (analyzer *Analyzer) exportedFunction(file *shimast.SourceFile, name string) (*shimast.Node, packageDoubt) {
+	doubt := func(reason string) (*shimast.Node, packageDoubt) {
+		return nil, packageDoubt{location: analyzer.relativeName(file), reason: reason}
+	}
+
+	if !isEcmaScriptModule(file) || file.AsNode().Symbol() == nil {
+		return doubt(noEcmaScriptModule)
+	}
+
+	index := slices.IndexFunc(analyzer.checker.GetExportsOfModule(file.AsNode().Symbol()),
+		func(exported *shimast.Symbol) bool { return exported.Name() == name })
+	if index == notFound {
+		return doubt("no export " + name + " is found")
+	}
+
+	symbol := analyzer.withoutAlias(analyzer.checker.GetExportsOfModule(file.AsNode().Symbol())[index])
+	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
+		return doubt("the export " + name + " has no single declaration")
+	}
+
+	declaration := symbol.Declarations()[settings.FirstElement]
+
+	// A CommonJS file can give the name another value later.
+	if declaring := sourceFileOf(declaration); !isEcmaScriptModule(declaring) {
+		return nil, packageDoubt{location: analyzer.relativeName(declaring), reason: noEcmaScriptModule}
+	}
+
+	return analyzer.functionOf(declaration)
+}
+
+// noEcmaScriptModule is the reason for a file whose exports are not known.
+const noEcmaScriptModule = "the file is no ES module"
+
+// isEcmaScriptModule reports whether a file imports or exports with the syntax of
+// ECMAScript. TypeScript also names the file itself as the sign of a module, for
+// CommonJS.
+func isEcmaScriptModule(file *shimast.SourceFile) bool {
+	sign := file.ExternalModuleIndicator
+
+	return sign != nil && sign != file.AsNode() && path.Ext(string(file.FileName())) != commonExtension
+}
+
+// functionOf is the function that a declaration in a package makes.
+func (analyzer *Analyzer) functionOf(declaration *shimast.Node) (*shimast.Node, packageDoubt) {
+	file := sourceFileOf(declaration)
+	function := declaration
+
+	switch declaration.Kind {
+	case shimast.KindVariableDeclaration:
+		function = declaration.Initializer()
+	case shimast.KindExportAssignment:
+		function = declaration.Expression()
+	default:
+	}
+
+	if function != nil {
+		function = skipOuter(function)
+	}
+
+	reason := analyzer.whyFileIsNotRead(file)
+	if reason == "" {
+		reason = analyzer.whyFunctionIsNotRead(function, declaration)
+	}
+
+	return function, packageDoubt{location: analyzer.location(file, declaration), reason: reason}
+}
+
+// whyFileIsNotRead is the reason for which the code of a file does not show what its
+// functions do, or "".
+func (analyzer *Analyzer) whyFileIsNotRead(file *shimast.SourceFile) string {
+	if len(analyzer.program.TSProgram.GetSyntacticDiagnostics(context.Background(), file)) > settings.EmptyLength {
+		return "the file has a syntax error"
+	}
+
+	// Outside of an ES module these texts start a comment, which TypeScript does not know.
+	if !isEcmaScriptModule(file) &&
+		(strings.Contains(file.Text(), "<!--") || strings.Contains(file.Text(), "-->")) {
+		return "the file has the mark of an HTML comment"
+	}
+
+	if len(analyzer.identifiersOf(file)[evalName]) > settings.EmptyLength {
+		return "the file uses " + evalName
+	}
+
+	return ""
+}
+
+// whyFunctionIsNotRead is the reason for which a declaration does not show the code of a
+// function, or "".
+func (analyzer *Analyzer) whyFunctionIsNotRead(function, declaration *shimast.Node) string {
+	name := declaration.Name()
+
+	switch {
+	case function == nil || !isWrittenFunction(function) || function.Body() == nil:
+		return "the export is no function that is written there"
+	case !isPlainFunction(function):
+		return "the function is async or a generator"
+	case name != nil && analyzer.common.assignedIn(sourceFileOf(declaration))[name.Text()]:
+		return "the file assigns " + name.Text() + " again"
+	case namesItself(function, "arguments"):
+		return "the function uses arguments"
+	default:
+		return ""
+	}
+}
+
+// isWrittenFunction reports whether a node is the code of a function with parameters of
+// its own, and no method.
+func isWrittenFunction(node *shimast.Node) bool {
+	return node.Kind == shimast.KindFunctionDeclaration || node.Kind == shimast.KindFunctionExpression ||
+		node.Kind == shimast.KindArrowFunction
+}
+
+// namesItself reports whether a node contains an identifier with a text.
+func namesItself(node *shimast.Node, name string) bool {
+	return node.Kind == shimast.KindIdentifier && node.Text() == name ||
+		node.ForEachChild(func(child *shimast.Node) bool { return namesItself(child, name) })
+}
+
+// prove asks the solver whether every value that the function gives is one of the
+// declared shape. It reports the first one that is not, and returns the first place that
+// stays undecided.
+func (evaluator *packageEvaluator) prove(declared *shape) packageDoubt {
+	undecided := packageDoubt{location: "", reason: ""}
+
+	for index := range evaluator.returns {
+		returned := &evaluator.returns[index]
+
+		decided := evaluator.decideReturn(declared, returned)
+		if decided.status == smt.Disproved {
+			evaluator.analyzer.reportDisproved(evaluator.prover, decided.obligation, decided.model)
+
+			return packageDoubt{location: "", reason: ""}
+		}
+
+		if decided.status == smt.Unknown && undecided.reason == "" {
+			undecided = packageDoubt{
+				location: evaluator.analyzer.location(evaluator.prover.file, returned.node), reason: decided.reason,
+			}
+		}
+	}
+
+	return undecided
+}
+
+// decidedReturn is what the solver says about one value: proved, disproved with a
+// counterexample that can happen, or unknown with the reason.
+type decidedReturn struct {
+	obligation *obligation
+	reason     string
+	model      []smt.Value
+	status     smt.Status
+	// isRefuted reports whether the solver found an example against the goal, also one
+	// that depends on an unknown value: no proof of the goal exists then.
+	isRefuted bool
+}
+
+// valuesNotAnalysed starts the reason that names the values without a proof.
+const valuesNotAnalysed = "the proof depends on values the prover does not analyse: "
+
+func (evaluator *packageEvaluator) decideReturn(declared *shape, returned *packageReturn) decidedReturn {
+	return evaluator.decideGoal(goalOf(declared, returned.value), shapeLabel(declared), returned)
+}
+
+// decideGoal asks the solver for a goal about one value. condition names the goal in a
+// message.
+func (evaluator *packageEvaluator) decideGoal(
+	goal smt.Term, condition string, returned *packageReturn,
+) decidedReturn {
+	decided := decidedReturn{status: smt.Proved, reason: "", obligation: nil, model: nil, isRefuted: false}
+
+	if returned.value.isUnknown() {
+		// No solver can prove a value of which nothing is known, nor show one that breaks it.
+		decided.status, decided.reason = smt.Unknown, valuesNotAnalysed+returned.value.what
+
+		return decided
+	}
+
+	if goal.Text == settings.TrueText {
+		return decided
+	}
+
+	prover := evaluator.prover
+	hidden := !returned.value.isScalar()
+	decided.obligation = &obligation{
+		node: returned.node, goal: goal, term: returned.value.term, absent: returned.value.absent, hidden: hidden,
+		condition: condition, what: "return value" + returned.value.described(), shows: "returns",
+		path: slices.Concat(evaluator.doubts[:returned.doubts], returned.path),
+	}
+
+	asked := prover.questionOf(decided.obligation)
+
+	result, solveError := prover.decide(asked)
+
+	switch {
+	case solveError != nil:
+		decided.status, decided.reason = smt.Unknown, "the solver failed: "+solveError.Error()
+	case result.Status == smt.Unknown:
+		decided.status, decided.reason = smt.Unknown, "z3 answered unknown: "+result.Reason
+	case result.Status == smt.Disproved:
+		unknown := prover.unknownValues(asked)
+		decided.status, decided.isRefuted = smt.Disproved, true
+
+		isConfirmed, model := prover.confirmed(asked, unknown, result.Model)
+		if decided.model = model; !isConfirmed {
+			decided.status = smt.Unknown
+			decided.reason = valuesNotAnalysed +
+				strings.Join(slices.Compact(descriptions(unknown)), ", ")
+		}
+	default:
+	}
+
+	return decided
+}
+
+// goalOf is the condition under which a value is one of the declared shape: a number,
+// text or boolean with its condition, or undefined where the type allows it.
+func goalOf(declared *shape, given packageValue) smt.Term {
+	inner, optional := optionalInner(declared)
+
+	isRight := inner.accepts(given)
+
+	switch {
+	case !given.mayBeAbsent():
+		return isRight
+	case optional && isRight.Text == settings.TrueText:
+		return isRight
+	case optional:
+		return smt.Or(*given.absent, isRight)
+	default:
+		return smt.And(smt.Not(*given.absent), isRight)
+	}
+}
+
+// accepts is the condition under which a number, text or boolean has a declared shape.
+func (current *shape) accepts(given packageValue) smt.Term {
+	switch {
+	case !given.isScalar() || given.term.Sort != sortOfPrimitive(current.contract.Primitive):
+		return smt.BooleanLiteral(false)
+	case current.contract.Predicate == nil:
+		return smt.BooleanLiteral(true)
+	default:
+		return smt.ApplyPredicate(current.contract.Predicate, given.term)
+	}
+}
+
+// unstatedConditions are the conditions of the library that every value of a function
+// has in every file, for a function whose declared type states none.
+func (analyzer *Analyzer) unstatedConditions(function *packageFunction, evaluators []*packageEvaluator) []*Contract {
+	if function.returns.kind != shapeScalar || function.returns.contract.Predicate != nil {
+		return nil
+	}
+
+	candidates := slices.DeleteFunc(slices.Clone(analyzer.libraryContracts()), func(contract *Contract) bool {
+		return contract.Primitive != function.returns.contract.Primitive || contract.Predicate == nil
+	})
+
+	breaksAll := func(evaluator *packageEvaluator) bool { return evaluator.breaksEach(candidates) }
+	if len(candidates) == settings.EmptyLength || slices.ContainsFunc(evaluators, breaksAll) {
+		return nil
+	}
+
+	return slices.DeleteFunc(candidates, func(contract *Contract) bool {
+		return slices.ContainsFunc(evaluators, func(evaluator *packageEvaluator) bool {
+			return !evaluator.provesAll(contract)
+		})
+	})
+}
+
+// breaksEach reports whether one value of the function can break all of the conditions at
+// once, so that none of them is provable. Most functions end here, with one question in
+// place of one for each condition.
+func (evaluator *packageEvaluator) breaksEach(contracts []*Contract) bool {
+	for index := range evaluator.returns {
+		returned := &evaluator.returns[index]
+
+		goals := make([]smt.Term, settings.EmptyLength, len(contracts))
+		for _, contract := range contracts {
+			goals = append(goals, goalOf(shapeOfContract(contract), returned.value))
+		}
+
+		if evaluator.decideGoal(smt.Or(goals...), "one of the conditions of the library", returned).isRefuted {
+			return true
+		}
+	}
+
+	return false
+}
+
+func shapeOfContract(contract *Contract) *shape {
+	declared := newShape(shapeScalar, contract.Name)
+	declared.contract = contract
+
+	return declared
+}
+
+// provesAll reports whether every value of the function keeps a condition.
+func (evaluator *packageEvaluator) provesAll(contract *Contract) bool {
+	declared := shapeOfContract(contract)
+
+	for index := range evaluator.returns {
+		if decided := evaluator.decideReturn(declared, &evaluator.returns[index]); decided.status != smt.Proved {
+			return false
+		}
+	}
+
+	return true
+}
+
+// assumeProvenByPackage adds what the code of a package proves about the result of a
+// call, which the types of the package do not state.
+func (prover *prover) assumeProvenByPackage(call *shimast.Node, result value) {
+	function := prover.analyzer.packages.called[call]
+	if function == nil || !result.isScalar() {
+		return
+	}
+
+	for _, contract := range function.conditions {
+		prover.assume([]smt.Term{smt.ApplyPredicate(contract.Predicate, result.term)},
+			nodeText(prover.file, call)+": "+contract.Label()+", proven by the code of "+function.packageName)
+	}
+}

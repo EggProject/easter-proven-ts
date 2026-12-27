@@ -139,7 +139,7 @@ func scriptInPlace(program *driver.Program, name string) string {
 // not here: it runs nothing.
 func addedExtensions() []string {
 	return []string{
-		javaScriptExtension, ".node", ".wasm", ".jsx", ".mjs", ".cjs",
+		javaScriptExtension, ".node", ".wasm", ".jsx", moduleExtension, commonExtension,
 		typeScriptExtension, ".tsx", ".mts", ".cts",
 	}
 }

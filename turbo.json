@@ -184,6 +184,27 @@
       ],
       "outputLogs": "new-only"
     },
+    "@easter-proven-ts/plugin#check:go:main": {
+      "inputs": [
+        "go/*.go",
+        "go/analyze/*.go",
+        "go/configuration/*.go",
+        "go/diagnostic/*.go",
+        "go/predicate/*.go",
+        "go/settings/*.go",
+        "go/smt/*.go",
+        "go/solvers/*.go",
+        "!go/analyze/*_test.go",
+        "!go/configuration/*_test.go",
+        "!go/diagnostic/*_test.go",
+        "!go/predicate/*_test.go",
+        "!go/settings/*_test.go",
+        "!go/smt/*_test.go",
+        "!go/solvers/*_test.go",
+        "go/solvers/binaries.json"
+      ],
+      "outputLogs": "new-only"
+    },
     "@easter-proven-ts/plugin#check:go:predicate": {
       "inputs": [
         "go/internal/testenvironment/*.go",

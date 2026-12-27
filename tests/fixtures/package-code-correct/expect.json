@@ -1,0 +1,34 @@
+{
+  "packages": {
+    "price-tools": {
+      "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\nexport declare function priceOf(amount: number): PositiveOrZeroNumber;\nexport declare function lengthOf(text: string): number;\nexport declare function named(name: string | undefined): string;\n",
+      "price.js": "const lowest = 0;\n\nexport const priceOf = (amount) => (Number.isFinite(amount) && amount > lowest ? amount : lowest);\n",
+      "index.js": "export { priceOf } from \"./price.js\";\n\nexport function lengthOf(text) {\n  return text.trim().length;\n}\n\nexport function named(name) {\n  if (name === undefined) {\n    return \"unknown\";\n  }\n  return `${name}!`;\n}\n"
+    }
+  },
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.price(-1)",
+      "returns": 0
+    },
+    {
+      "module": "main.js",
+      "expression": "module.size(\" tea \")",
+      "returns": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.label(undefined)",
+      "returns": "unknown"
+    }
+  ]
+}

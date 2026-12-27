@@ -37,6 +37,8 @@ const (
 	// indexName is the file of a folder, without its extension.
 	indexName           = "index"
 	javaScriptExtension = ".js"
+	commonExtension     = ".cjs"
+	moduleExtension     = ".mjs"
 )
 
 // searchFolders returns the folders from which a file looks for what it

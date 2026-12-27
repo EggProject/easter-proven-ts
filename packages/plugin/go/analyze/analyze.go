@@ -72,6 +72,13 @@ const moduleTopLevel = "module top level"
 // Result is the outcome of analysing a Program.
 type Result struct {
 	Rewritten map[string]string
+	// PackageFiles are the SHA-256 digests of the files of installed packages that the
+	// proofs rest on, by their paths.
+	PackageFiles map[string]string
+	// UnprovenPackages say for each function of an installed package that the project
+	// calls why its code does not prove the declared result, which stays believed.
+	// SHORTCUT: no message says so; every one is CP200 when issue 208 is done.
+	UnprovenPackages []string
 	// Files are the analysed files.
 	Files       []*shimast.SourceFile
 	Diagnostics []driver.Diagnostic
@@ -163,9 +170,13 @@ type Analyzer struct {
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
 	// identifiers are the identifiers of each file by their text.
 	identifiers map[*shimast.SourceFile]map[string][]*shimast.Node
+	// common is what was read of the CommonJS files of installed packages.
+	common *commonFiles
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
+	// packages are the functions of installed packages that the project calls.
+	packages *packageCode
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
@@ -228,10 +239,12 @@ func New(
 		trusted:           map[*shimast.Symbol]bool{},
 		constants:         nil,
 		identifiers:       map[*shimast.SourceFile]map[string][]*shimast.Node{},
+		common:            newCommonFiles(),
 		unchanged:         map[*shimast.Symbol]bool{},
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:         true,
 		library:           nil,
+		packages:          &packageCode{called: nil, functions: nil, digests: nil, unproven: nil},
 		diagnostics:       nil,
 		proved:            noneProved,
 	}
@@ -248,7 +261,10 @@ func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
 
 // Run analyses every project file.
 func (analyzer *Analyzer) Run() *Result {
-	result := &Result{Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved}
+	result := &Result{
+		Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved, PackageFiles: nil,
+		UnprovenPackages: nil,
+	}
 
 	analyzer.checkSources()
 	analyzer.checkCompilerOptions()
@@ -258,6 +274,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 	analyzer.checkEncodings()
 	analyzer.checkFieldNames()
+	analyzer.provePackageCode()
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
@@ -282,6 +299,8 @@ func (analyzer *Analyzer) Run() *Result {
 
 	result.Diagnostics = analyzer.diagnostics
 	result.Proved = analyzer.proved
+	result.PackageFiles = analyzer.packages.digests
+	result.UnprovenPackages = analyzer.packages.unproven
 
 	return result
 }

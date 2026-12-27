@@ -135,6 +135,8 @@
     "tests/fixtures/ownership-receiver-wrong",
     "tests/fixtures/ownership-shared-logger",
     "tests/fixtures/ownership-stored-parts",
+    "tests/fixtures/package-code-correct",
+    "tests/fixtures/package-code-wrong",
     "tests/fixtures/parse-price",
     "tests/fixtures/phase2-constructs",
     "tests/fixtures/positive-or-zero-number-finite",

@@ -1,4 +1,11 @@
 {
+  "packages": {
+    "price-tools": {
+      "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "export declare function lengthOf(text: string): number;\n",
+      "index.js": "export function lengthOf(text) {\n  return text.trim().length;\n}\n"
+    }
+  },
   "check": {
     "exit": 2,
     "diagnostics": [
@@ -61,6 +68,12 @@
         "file": "src/package-function.ts",
         "line": 5,
         "contains": ["Contract not proven for return value of element"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-result.ts",
+        "line": 9,
+        "contains": ["return value of sizeWrong"]
       },
       {
         "code": "CP200",

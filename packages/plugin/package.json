@@ -19,6 +19,7 @@
     "check:go:analyze": "node ../../scripts/run-task.mjs go -C go test -count=1 -timeout=20m -v ./analyze",
     "check:go:configuration": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./configuration",
     "check:go:diagnostic": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./diagnostic",
+    "check:go:main": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./",
     "check:go:predicate": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./predicate",
     "check:go:smt": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./smt",
     "check:go:solvers": "node ../../scripts/run-task.mjs go -C go test -count=1 -v ./solvers"

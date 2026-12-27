@@ -8,7 +8,7 @@ import {
   NO_LINE,
   PROJECT_NAME,
 } from "#scripts/settings.mjs";
-import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import assert from "node:assert/strict";
 import os from "node:os";
@@ -173,7 +173,9 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
  * @param {string} directory - Its directory.
  */
 const checkBuild = async (expectation, name, directory) => {
-  const outputDirectory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-`));
+  // The packages of expect.json stand beside the copy of the fixture, where the JavaScript finds them too.
+  const place = "packages" in expectation ? path.dirname(directory) : os.tmpdir();
+  const outputDirectory = await mkdtemp(path.join(place, `${PROJECT_NAME}-${name}-`));
   try {
     await buildAndRun(expectation, directory, outputDirectory);
   } finally {
@@ -230,7 +232,50 @@ const checkDirectory = async (expectation, name, directory) => {
 };
 
 /**
- * Checks one fixture, in a copy when its files have markers for bytes.
+ * Writes the packages that expect.json holds into the folder above the copy of a fixture. TypeScript and Node.js look there after the node_modules of the copy, which are those of the repository. Their types name the conditions of the library, so it stands beside them.
+ * @param {Readonly<Record<string, Readonly<Record<string, string>>>>} packages - The files of each package and their texts.
+ * @param {string} parent - The folder above the copy.
+ */
+const writePackages = async (packages, parent) => {
+  const installed = path.join(parent, "node_modules");
+  await mkdir(installed, { recursive: true });
+  const scope = `@${PROJECT_NAME}`;
+  await symlink(path.join(NODE_MODULES_PATH, scope), path.join(installed, scope), "dir");
+  await Promise.all(
+    Object.entries(packages).map(async ([packageName, files]) => {
+      const directory = path.join(installed, packageName);
+      await mkdir(directory, { recursive: true });
+      await Promise.all(
+        Object.entries(files).map(async ([file, text]) =>
+          writeFile(path.join(directory, file), text),
+        ),
+      );
+    }),
+  );
+};
+
+/**
+ * Checks a copy of a fixture, with the bytes its markers name and the packages its expect.json holds.
+ * @param {Expectation} expectation - The expect.json of the fixture.
+ * @param {string} name - The fixture.
+ * @param {string} directory - The fixture directory.
+ * @returns {Promise<void>} When every check passed.
+ */
+const checkCopy = async (expectation, name, directory) => {
+  const packages = expectation.packages ?? {};
+  const parent = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-copy-`));
+  const copy = path.join(parent, name);
+  try {
+    await writePackages(packages, parent);
+    await writeCopyWithBytes(directory, copy);
+    await checkDirectory(expectation, name, copy);
+  } finally {
+    await rm(parent, { force: true, recursive: true });
+  }
+};
+
+/**
+ * Checks one fixture, in a copy when its files have markers for bytes or its expect.json holds packages.
  * @param {string} name - The fixture.
  * @returns {Promise<void>} When every check passed.
  */
@@ -239,17 +284,9 @@ const checkFixture = async (name) => {
   const expectation = /** @type {Expectation} */ (
     JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
   );
-  if (!(expectation.hasByteMarkers ?? false)) {
-    await checkDirectory(expectation, name, directory);
-    return;
-  }
-  const copy = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-bytes-`));
-  try {
-    await writeCopyWithBytes(directory, copy);
-    await checkDirectory(expectation, name, copy);
-  } finally {
-    await rm(copy, { force: true, recursive: true });
-  }
+  const check =
+    (expectation.hasByteMarkers ?? "packages" in expectation) ? checkCopy : checkDirectory;
+  await check(expectation, name, directory);
 };
 
 const name = path.basename(process.cwd());

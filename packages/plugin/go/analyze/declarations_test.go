@@ -76,10 +76,10 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 			folder: realFolder, links: nil, options: nil,
 			specifier: pathOfShop, exclude: nil, want: []string{notProvenImport(pathOfShop)},
 		},
-		// Nothing tells such a folder from an installed package.
+		// Nothing tells such a folder from an installed package, whose JavaScript is read.
 		"a real folder by its name": {
 			folder: realFolder, links: nil, options: nil,
-			specifier: shopPackage, exclude: nil, want: nil,
+			specifier: shopPackage, exclude: nil, want: []string{wrongResultOf(realFolder + indexScript)},
 		},
 		"a linked folder": {
 			folder: shopPackage, links: linked, options: nil,
@@ -101,7 +101,7 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
 					one.folder + "/index.d.ts":   declaredLowest,
-					one.folder + "/index.js":     "exports.lowest = () => -1;\n",
+					one.folder + indexScript:     "exports.lowest = () => -1;\n",
 					one.folder + "/package.json": "{ \"name\": \"@market/shop\", \"main\": \"index.js\" }\n",
 					mainFile:                     callLowest(one.specifier),
 				},
@@ -133,7 +133,7 @@ func TestLinkedFileInAnInstalledPackage(test *testing.T) {
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
 					installedCell + cellFile:    emptyModule,
-					installedCell + "/index.js": patch,
+					installedCell + indexScript: patch,
 					"own/linked.d.ts":           emptyModule,
 					"own/linked.js":             patch,
 					mainFile:                    main,

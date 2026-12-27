@@ -847,7 +847,9 @@ func TestSecondCopyBehindALink(test *testing.T) {
 		exclude []string
 		want    []string
 	}{
-		"merged": {options: nil, exclude: nil, want: []string{missing}},
+		"merged": {
+			options: nil, exclude: nil, want: []string{missing, wrongResultOf(installedShop + indexScript)},
+		},
 		"without merging": {
 			options: map[string]any{"deduplicatePackages": false}, exclude: nil,
 			want: []string{notProvenImport(shopPackage)},

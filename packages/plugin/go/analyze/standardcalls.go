@@ -81,9 +81,9 @@ func collections() []string { return []string{mapTypeName, setTypeName, weakMapT
 // code whose body is not visible.
 func readingOwners() []string {
 	return []string{
-		"Array", arrayConstructor, asyncGeneratorTypeName, "AsyncIterator", "BigInt", "BigIntConstructor", "Boolean",
+		"Array", arrayConstructor, asyncGeneratorTypeName, "AsyncIterator", "BigInt", "BigIntConstructor",
 		consoleTypeName, "Date", dateConstructor, "Error", "ErrorConstructor", generatorTypeName, "Iterator",
-		iteratorTypeName,
+		booleanObject, iteratorTypeName,
 		jsonObject, mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
 		objectTypeName, objectConstructor, promiseTypeName, promiseConstructor, promiseLikeName, reflectNamespace,
 		regularExpressionName, setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", "Symbol",
@@ -95,7 +95,7 @@ func readingOwners() []string {
 // read what they get; structuredClone copies it.
 func readingFunctions() []string {
 	return []string{
-		cloneFunction, "isNaN", "isFinite", "parseInt", "parseFloat", stringTypeName, "Number", "Boolean",
+		cloneFunction, "isNaN", "isFinite", "parseInt", "parseFloat", stringTypeName, "Number", booleanObject,
 	}
 }
 
@@ -371,7 +371,7 @@ func immediateCallers() map[string][]string {
 		arrayConstructor:    {fromMethod},
 		objectConstructor:   {groupByMethod},
 		mapConstructor:      {groupByMethod},
-		stringTypeName:      {"replace", "replaceAll"},
+		stringTypeName:      {replaceMethod, replaceAllMethod},
 		jsonObject:          {"parse", "stringify"},
 	}
 }

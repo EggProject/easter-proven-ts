@@ -86,7 +86,15 @@ const (
 	// LongestSplit is the number of parts of a split text whose content is known:
 	// each one adds a text to the query.
 	LongestSplit = 4
+	// DeepestPackageImport is how many files of an installed package can follow one
+	// another through imports: TypeScript reads no JavaScript of a package behind it. A
+	// function behind it counts as one that nobody read.
+	DeepestPackageImport = 100
 )
+
+// PackageCodeConfiguration is the name of the configuration of the program with the
+// JavaScript of installed packages. The file is only in memory.
+const PackageCodeConfiguration = ProjectName + "-packages.tsconfig.json"
 
 // The options of z3.
 const (

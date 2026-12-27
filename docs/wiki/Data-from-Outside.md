@@ -41,7 +41,67 @@ If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, the plugi
 
 ## A package
 
-Of an installed package the plugin reads the types, not the code of the JavaScript ([#47](https://github.com/EggProject/easter-proven-ts/issues/47)). In the files that TypeScript reads there it reports [a byte that is not valid UTF-8](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-byte--is-not-valid-utf-8) and [a field name in two spellings](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-program-also-writes-this-name-as-). A TypeScript source in `node_modules` that the project imports is analysed like the code of the project, unless `exclude` names its package. The declared return type of a package function is what the plugin knows about the result: a bare `number` needs a guard like the ones above. If the package declares this type as `PositiveOrZeroNumber`, the plugin believes it, also when the package is wrong. A function of yours can take and return a wrong value of an object type from the declaration file of an installed package, and nothing stops it ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)). The same holds for an array, a `Map`, a `Set` or a union that the declaration file gives a name, such as `type Prices = PositiveOrZeroNumber[]`. Write such a type out in your own code. The name `Price` of a declaration `type Price = PositiveOrZeroNumber` counts as the condition type itself, also in `Price[]`. For a package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) the plugin believes no condition, also when its types come from `@types`: every result is an unknown value of its declared type and needs a guard.
+Of an installed package the plugin reads the types, and the JavaScript of [some functions](#the-javascript-of-a-package) that the project calls. In the files that TypeScript reads there it reports [a byte that is not valid UTF-8](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-byte--is-not-valid-utf-8) and [a field name in two spellings](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-program-also-writes-this-name-as-). A TypeScript source in `node_modules` that the project imports is analysed like the code of the project, unless `exclude` names its package. Of the result the plugin knows the declared return type, and what the JavaScript proves beyond it: a bare `number` for which it proves nothing needs a guard like the ones above. If the package declares the type as `PositiveOrZeroNumber` and the JavaScript neither proves nor refutes it, the plugin believes it, also when the package is wrong. A function of yours can take and return a wrong value of an object type from the declaration file of an installed package, and nothing stops it ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)). The same holds for an array, a `Map`, a `Set` or a union that the declaration file gives a name, such as `type Prices = PositiveOrZeroNumber[]`. Write such a type out in your own code. The name `Price` of a declaration `type Price = PositiveOrZeroNumber` counts as the condition type itself, also in `Price[]`. For a package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) the plugin believes no condition, also when its types come from `@types`: every result is an unknown value of its declared type and needs a guard.
+
+### The JavaScript of a package
+
+When the project calls a function of a package by the name of an import, and its types give it one signature whose result is a number, a text or a boolean, also one that can be `undefined`, the plugin reads the JavaScript that runs for the import. It runs nothing of it, and it does not believe a type that a comment there states.
+
+```ts
+import { lengthOf, named, priceOf } from "price-tools";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+
+export function price(amount: number): PositiveOrZeroNumber {
+  return priceOf(amount);
+}
+
+export function size(text: string): PositiveOrZeroNumber {
+  return lengthOf(text);
+}
+```
+
+`lengthOf` returns `text.length` and is declared as `number`. Its JavaScript proves the condition, so `size` needs no guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/package-code-correct/expect.json)).
+
+A function whose JavaScript breaks its declared type is `CP100`, with the file and the line in the package and an input that shows it. Here the package declares the result of `parsePrice` as `PositiveOrZeroNumber` and returns `Number(text)` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/package-code-wrong/expect.json)):
+
+```text
+return value of parsePrice of the package price-tools can break PositiveOrZeroNumber
+```
+
+Do not edit the file in `node_modules`, because the next installation overwrites it. Install a version of the package that is right, or call another function. When there is none, name the package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) and guard each result.
+
+```mermaid
+flowchart TD
+  A["The project calls a function of an installed package"] --> B{"Is it excluded, or do its types give it several signatures or another result than a number, a text or a boolean?"}
+  B -->|yes| T["Its JavaScript is not read"]
+  B -->|no| C["Find every file that the import can run, one for each condition in exports"]
+  C --> D{"What does the JavaScript of these files show?"}
+  D -->|"every result has the declared type"| E["Passes, and the call has the proven conditions"]
+  D -->|"a result breaks the type"| F["CP100 in the file of the package"]
+  D -->|"neither"| G["The declared type is believed, without a message"]
+```
+
+**An undecided result gives no message,** and the declared type is believed ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). The build of this program is green, and `next("tea")` returns 1 although `total` gives a text ([probe](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage/jsx-and-packages.md)):
+
+```ts
+export function next(name: string): PositiveOrZeroNumber {
+  const count = total(name);
+  return count > 5 ? 0 : 1;
+}
+```
+
+Test the result of a function of a package with `Number.isFinite` and `throw` before you calculate with it, also when it is declared with a condition.
+
+These forms were run:
+
+| Form in the package                                                                                                                                                   | Result                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| a guard with `return`, a constant that holds an arrow function, a function that another file of the package exports                                                   | [proven](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)       |
+| exports of a CommonJS file as TypeScript, Babel and esbuild write them, `module.exports` with an object, and one file for `production` and one for the rest           | [proven](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageexports_test.go)    |
+| a result that a loop, a `switch` or a `try` statement assigned, one out of an object, an array or a class, a variable of the module, `arguments`, an `async` function | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)    |
+| an export that is assigned twice, `eval`, `exports` given to another function                                                                                         | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageexports_test.go) |
+
+The proof is about the files that are installed at the build. Code that changes a built-in function or the object of another package while the program runs can make it false ([#113](https://github.com/EggProject/easter-proven-ts/issues/113)).
 
 ### A declaration file of the project
 
@@ -81,7 +141,7 @@ A declaration such as `declare module "shop"`, `declare function` or `declare gl
 
 **A type in a declaration file of the project** has its conditions proven and checked at run time as if it stood in a source.
 
-**Which declaration files belong to the project.** Those whose real path is under no folder named `node_modules`, and those that a file of the project names by their path, such as `./node_modules/shop/index`. In `tsconfig.json`, `files`, `include` and [a path in `types`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go) name a file; an entry of `paths` and a folder in `typeRoots` do not. A real folder `node_modules/shop` that is imported as `shop`, or by a name that `paths` gives it, looks like an installed package, so its declarations are believed, also when somebody wrote it into the project ([#47](https://github.com/EggProject/easter-proven-ts/issues/47)). The declaration files and the JavaScript of a package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) never belong to the project.
+**Which declaration files belong to the project.** Those whose real path is under no folder named `node_modules`, and those that a file of the project names by their path, such as `./node_modules/shop/index`. In `tsconfig.json`, `files`, `include` and [a path in `types`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go) name a file; an entry of `paths` and a folder in `typeRoots` do not. A real folder `node_modules/shop` that is imported as `shop`, or by a name that `paths` gives it, looks like an installed package, so its declarations are believed where its JavaScript does not decide the result, also when somebody wrote it into the project ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). The declaration files and the JavaScript of a package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) never belong to the project.
 
 **A package of the same workspace** belongs to the project, because npm [links its folder](https://docs.npmjs.com/cli/v11/using-npm/workspaces) into `node_modules`. The import of a value from its declarations is `CP200`, also when TypeScript generated them ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)). Two ways lead out:
 
