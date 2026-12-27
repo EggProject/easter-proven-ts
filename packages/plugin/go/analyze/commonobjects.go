@@ -73,8 +73,14 @@ func (analyzer *Analyzer) typesMade(node *shimast.Node) []*shimchecker.Type {
 		return analyzer.objectTypes(node)
 	case shimast.KindObjectLiteralExpression, shimast.KindCallExpression, shimast.KindNewExpression,
 		shimast.KindAwaitExpression, shimast.KindTypeReference:
-		if made := analyzer.checker.GetTypeAtLocation(node); made != nil {
-			return membersOfUnion(made)
+		made := analyzer.checker.GetTypeAtLocation(node)
+		if made != nil && made.Flags()&shimchecker.TypeFlagsUnion != noFlags {
+			return made.Types()
+		}
+
+		if made != nil {
+			// An object of an intersection has the fields of all its members.
+			return []*shimchecker.Type{made}
 		}
 	default:
 	}

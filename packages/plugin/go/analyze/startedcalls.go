@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -20,6 +21,12 @@ type startedUse struct {
 	lasts bool
 }
 
+// startedKey is a value and a call that still uses it.
+type startedKey struct {
+	holder *holder
+	call   *shimast.Node
+}
+
 // starts records the values such a call uses until its promise settles.
 func (walker *ownershipWalker) starts(node *shimast.Node, lent *lentArgument) {
 	if !walker.isStartedElement(node) {
@@ -28,7 +35,7 @@ func (walker *ownershipWalker) starts(node *shimast.Node, lent *lentArgument) {
 
 	for _, current := range lent.holders {
 		if current.mutable {
-			walker.state.started[current] = startedUse{
+			walker.state.started[startedKey{holder: current, call: node}] = startedUse{
 				callee: nodeText(walker.file, calleeOf(node)), awaited: lent.effect.awaited, lasts: false,
 			}
 		}
@@ -46,10 +53,10 @@ func (walker *ownershipWalker) startsStrangely(node *shimast.Node, holders []*ho
 		}
 
 		use := startedUse{callee: callee, awaited: lent.effect.awaited, lasts: lasts}
-		walker.state.started[current] = use
+		walker.state.started[startedKey{holder: current, call: node}] = use
 
 		if canAbandon(node, lent.effect.abandoned) {
-			walker.abandoned[current] = use
+			walker.abandoned[startedKey{holder: current, call: node}] = use
 		}
 	}
 }
@@ -68,15 +75,43 @@ func (walker *ownershipWalker) startedCallee(node *shimast.Node, lent *lentArgum
 }
 
 // stillStarted are the calls that still use a value when a promise is settled: those of before
-// that go on, and what a function that was waited for left behind.
-func (walker *ownershipWalker) stillStarted(before map[*holder]startedUse) map[*holder]startedUse {
-	for current, use := range walker.state.started {
-		if _, found := before[current]; use.lasts && !found {
-			before[current] = use
+// but the one that the promise belongs to, and what a function that was waited for left behind.
+func (walker *ownershipWalker) stillStarted(
+	promise *shimast.Node, before map[startedKey]startedUse,
+) map[startedKey]startedUse {
+	for key, use := range walker.state.started {
+		if use.lasts {
+			before[key] = use
 		}
 	}
 
+	settled := walker.keptCall(promise)
+
+	maps.DeleteFunc(before, func(key startedKey, use startedUse) bool { return !use.lasts && key.call == settled })
+
 	return before
+}
+
+// keptCall is the call whose promise a constant holds, or nil. In a loop the constant holds
+// the promise of one iteration, and the calls of the others can still run.
+func (walker *ownershipWalker) keptCall(promise *shimast.Node) *shimast.Node {
+	promise = skipOuter(promise)
+	if promise.Kind != shimast.KindIdentifier {
+		return nil
+	}
+
+	value := constantInitializer(walker.symbolOf(promise))
+	if value == nil {
+		return nil
+	}
+
+	for current := value; current != nil && current != walker.function; current = current.Parent {
+		if isLoop(current) {
+			return nil
+		}
+	}
+
+	return skipOuter(value)
 }
 
 // abandons records the values that a call can go on using after the code that
@@ -85,7 +120,7 @@ func (walker *ownershipWalker) stillStarted(before map[*holder]startedUse) map[*
 func (walker *ownershipWalker) abandons(node *shimast.Node, lent *lentArgument) {
 	for _, current := range lent.holders {
 		if current.mutable {
-			walker.abandoned[current] = startedUse{
+			walker.abandoned[startedKey{holder: current, call: node}] = startedUse{
 				callee: nodeText(walker.file, calleeOf(node)), awaited: lent.effect.awaited, lasts: false,
 			}
 		}
@@ -180,8 +215,23 @@ func (walker *ownershipWalker) isStartedElement(node *shimast.Node) bool {
 		walker.analyzer.settlesInArray(placed.parent, walker.function)
 }
 
+// firstStarted is the call that still uses a value and is written before the others, or nil.
+func (walker *ownershipWalker) firstStarted(current *holder) *startedUse {
+	var first *startedUse
+
+	var call *shimast.Node
+
+	for key, use := range walker.state.started {
+		if key.holder == current && (call == nil || comesBefore(key.call, call)) {
+			first, call = &use, key.call
+		}
+	}
+
+	return first
+}
+
 // goesOn says where a call that was started before goes on.
-func (walker *ownershipWalker) goesOn(use startedUse) string {
+func (walker *ownershipWalker) goesOn(use *startedUse) string {
 	if use.awaited == nil {
 		return "can go on after an await, because its body is not visible"
 	}
@@ -198,8 +248,8 @@ func (walker *ownershipWalker) disturbsStarted(node *shimast.Node, holders []*ho
 	}
 
 	for _, current := range holders {
-		use, found := walker.state.started[current]
-		if !found {
+		use := walker.firstStarted(current)
+		if use == nil {
 			continue
 		}
 

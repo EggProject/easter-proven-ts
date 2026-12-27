@@ -325,7 +325,7 @@ func (walker *ownershipWalker) awaitExpression(node *shimast.Node) {
 	walker.settles(operand)
 
 	// The calls among the operands have settled.
-	walker.state.started = walker.stillStarted(started)
+	walker.state.started = walker.stillStarted(operand, started)
 	walker.awaits(node)
 }
 

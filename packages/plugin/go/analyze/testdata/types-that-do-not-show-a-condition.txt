@@ -140,3 +140,13 @@ want: Contract not proven for return value of f
 want: Contract not proven for parameter x of f when it returns
 interface Box<T> { value: T; other: T } namespace A { type V = number; export function put(g: Partial<Box<V>>): void { g.value = -1; } } namespace B { type V = PositiveOrZeroNumber; export function f(cb: (g: Partial<Box<V>>) => void, x: Partial<Box<V>>): PositiveOrZeroNumber { cb(x); return x.value ?? 0; } }
 export const both = [A.put, B.f];
+
+=== two types that refer to each other
+want: is used after it was moved into parameter x of ca
+want: x is used after it was moved into parameter x of cb
+want: Contract not proven for return value of f
+interface Box<T> { value: T } interface GoodA { b: Box<GoodB>; inner: GoodInner } interface GoodB { a: Box<GoodA> } interface GoodInner { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }
+interface WeakA { b: Box<WeakB>; inner: { price: number } } interface WeakB { a: Box<WeakA> }
+export function keepA(x: WeakA): void { x.inner.price = -1; } export function keepB(x: WeakB): void { x.a.value.inner.price = -1; }
+export function g(ca: (x: GoodA) => void, y: GoodA): PositiveOrZeroNumber { ca(y); return y.inner.last; }
+export function f(cb: (x: GoodB) => void, x: GoodB): PositiveOrZeroNumber { cb(x); return x.a.value.inner.last; }

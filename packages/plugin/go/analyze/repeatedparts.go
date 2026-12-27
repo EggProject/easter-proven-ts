@@ -87,7 +87,8 @@ func (places writtenPlaces) paths() []partPath {
 	return paths
 }
 
-// joined are the places of both, in one order. Too many of them count as every place.
+// joined are the places of both, in one order. Too many of them count as every place, which
+// no further one changes: the effects of functions that call each other may only grow.
 func (places writtenPlaces) joined(other writtenPlaces) writtenPlaces {
 	switch {
 	case places == other || other == "":
@@ -100,7 +101,7 @@ func (places writtenPlaces) joined(other writtenPlaces) writtenPlaces {
 	slices.Sort(paths)
 	paths = slices.Compact(paths)
 
-	if len(paths) > settings.MaximumWrittenPlaces {
+	if len(paths) > settings.MaximumWrittenPlaces || slices.Contains(paths, partPath(pathSign+unknownStep)) {
 		return anywhere
 	}
 
@@ -319,11 +320,12 @@ func (walker *ownershipWalker) stepOfAccess(member *shimast.Node) string {
 		return anyElement
 	}
 
-	if name, known := walker.analyzer.accessedName(member); known {
-		return name
+	name, known := walker.analyzer.accessedName(member)
+	if !known || walker.analyzer.canBeGetter(member, name) {
+		return unknownStep
 	}
 
-	return unknownStep
+	return name
 }
 
 // holdsParts records what a variable holds that gets the value of an expression.

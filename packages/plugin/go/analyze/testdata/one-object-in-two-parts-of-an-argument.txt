@@ -154,3 +154,14 @@ interface Good { price: PositiveOrZeroNumber }
 class T { t(o: { a: Good; b: Good }): number { o.b.price = 1; return 1; } }
 export class L extends T { override t(o: { a: Good; b: Good }): number { o.b.price = 2; return 2; } }
 export function go(t: T): number { const i: Good = { price: 5 }; return t.t({ a: i, b: i }); }
+
+=== a recursive function that writes many parts
+interface Part { x: PositiveOrZeroNumber } interface Tree { a: Part; b: Part; c: Part; d: Part; e: Part; f: Part; g: Part; h: Part; left?: Tree; right?: Tree }
+export function reset(p: Tree): void { p.a.x = 0; p.b.x = 0; p.c.x = 0; p.d.x = 0; p.e.x = 0; p.f.x = 0; p.g.x = 0; p.h.x = 0; if (p.left !== undefined) { reset(p.left); } if (p.right !== undefined) { reset(p.right); } }
+
+=== a getter that gives another part
+want: and holds one object twice
+want: Contract not proven for return value of f
+interface Item { price: PositiveOrZeroNumber } interface Pair { weak: { price: number }; good: Item; readonly view: { price: number } }
+function lower(p: Pair): void { p.view.price = -1; }
+export function f(): PositiveOrZeroNumber { const item: Item = { price: 1 }; lower({ weak: item, good: item, get view(): { price: number } { return this.weak; } }); return item.price; }

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -158,18 +159,45 @@ func (analyzer *Analyzer) completed(declared *shape) *shape {
 }
 
 // breaksUnseen reports whether a write through one type can break a condition of another
-// in a member that one of the two shapes leaves out. A type that refers to itself meets
-// the same question again, which then adds nothing.
+// in a member that one of the two shapes leaves out. Types that refer to each other meet a
+// question again that is still open, which then adds nothing.
 func (analyzer *Analyzer) breaksUnseen(through, value *shape) bool {
 	asked := shapePair{target: through, source: value}
 	if known, found := analyzer.unseenBreaks[asked]; found {
 		return known
 	}
 
-	analyzer.unseenBreaks[asked] = false
-	analyzer.unseenBreaks[asked] = analyzer.breaksUnseenPart(through, value)
+	if analyzer.openBreaks[asked] {
+		return false
+	}
 
-	return analyzer.unseenBreaks[asked]
+	first := len(analyzer.openBreaks) == settings.EmptyLength
+	analyzer.openBreaks[asked] = true
+
+	breaks := analyzer.breaksUnseenPart(through, value)
+	if breaks {
+		analyzer.unseenBreaks[asked] = true
+	}
+
+	if first {
+		// Only at its end one without a break is answered: every question it met has none.
+		if !breaks {
+			maps.Copy(analyzer.unseenBreaks, withoutBreak(analyzer.openBreaks))
+		}
+
+		clear(analyzer.openBreaks)
+	}
+
+	return breaks
+}
+
+func withoutBreak(asked map[shapePair]bool) map[shapePair]bool {
+	answers := make(map[shapePair]bool, len(asked))
+	for question := range asked {
+		answers[question] = false
+	}
+
+	return answers
 }
 
 func (analyzer *Analyzer) breaksUnseenPart(through, value *shape) bool {

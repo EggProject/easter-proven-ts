@@ -291,7 +291,7 @@ func (walker *ownershipWalker) guarded(walk func() bool, caught *shimast.CatchCl
 
 	entered := walker.state.copied()
 	abandoned := walker.abandoned
-	walker.abandoned = map[*holder]startedUse{}
+	walker.abandoned = map[startedKey]startedUse{}
 	stopped := false
 	paths := walker.collected(func() { stopped = walk() })
 	thrown := joinedStates(entered.mergedWith(walker.state), paths.all())

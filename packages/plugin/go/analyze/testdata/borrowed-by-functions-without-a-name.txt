@@ -407,3 +407,35 @@ export async function f(check: (p: Item) => Promise<PositiveOrZeroNumber>): Prom
 interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
 export async function low(p: R): Promise<PositiveOrZeroNumber> { await Promise.resolve(); return p.price; }
 export async function f(check: (p: Item) => Promise<PositiveOrZeroNumber>): Promise<number> { const item: Item = { price: 5 }; const r = await check(item); item.price = 0; return r; }
+
+=== two types that only Object.assign joins
+want: is used after it was moved into parameter a of cb.take
+interface A { price: PositiveOrZeroNumber; name: string } interface B { price: number; weight: number }
+export function low(b: B): void { b.price = -1; }
+const a0: A = { price: 1, name: "a" }; const b0: B = { price: 1, weight: 1 }; export const both = Object.assign(a0, b0);
+export function f(cb: { take(a: A): void }, a: A): PositiveOrZeroNumber { cb.take(a); return a.price; }
+
+=== a write after two calls that were awaited together
+want: item and item are passed to Promise.all together, and parameter item o
+want: while g still uses it
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export async function low(p: R): Promise<PositiveOrZeroNumber> { const b = p.price; await Promise.resolve(); return p.price === b ? 1 : -1; }
+async function g(cb: (p: Item) => Promise<PositiveOrZeroNumber>, item: Item): Promise<number> { void cb(item); await Promise.resolve(); return item.price; }
+export async function f(cb: (p: Item) => Promise<PositiveOrZeroNumber>): Promise<number> { const item: Item = { price: 5 }; await Promise.all([g(cb, item), cb(item)]); item.price = 0; return 1; }
+
+=== a write after the promise that a constant holds
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export async function low(p: R): Promise<PositiveOrZeroNumber> { await Promise.resolve(); return p.price; }
+export async function f(check: (p: Item) => Promise<PositiveOrZeroNumber>): Promise<number> { const item: Item = { price: 5 }; const running = check(item); const result = await running; item.price = 0; return result; }
+
+=== a write while another call can go on
+want: while look still uses it
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export async function low(p: R): Promise<PositiveOrZeroNumber> { await Promise.resolve(); return p.price; }
+export async function f(check: (p: Item) => Promise<PositiveOrZeroNumber>, look: (p: R) => void): Promise<number> { const item: Item = { price: 5 }; look(item); const running = check(item); const result = await running; item.price = 0; return result; }
+
+=== a write after the promise of one iteration
+want: while check still uses it
+interface Item { price: PositiveOrZeroNumber } interface R { readonly price: PositiveOrZeroNumber }
+export async function low(p: R): Promise<PositiveOrZeroNumber> { await Promise.resolve(); return p.price; }
+export async function f(check: (p: R) => Promise<PositiveOrZeroNumber>): Promise<void> { const item: Item = { price: 5 }; for (let i = 0; i < 3; i++) { const running = check(item); if (i === 2) { await running; item.price = 0; } } }

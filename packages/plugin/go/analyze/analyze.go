@@ -114,9 +114,11 @@ type Analyzer struct {
 	// until they are asked for, and commonObjects remembers which types one of them has.
 	madeFields    []map[string]bool
 	commonObjects map[shapePair]bool
-	// unseenBreaks remembers the answers of breaksUnseen, and conditionFree the
+	// unseenBreaks remembers the answers of breaksUnseen, openBreaks the questions of the
+	// one that is being answered, and conditionFree the
 	// declarations from which no condition is reached.
 	unseenBreaks  map[shapePair]bool
+	openBreaks    map[shapePair]bool
 	conditionFree map[*shimast.Symbol]bool
 	// detachedReceivers is the answer of detachedOwners.
 	detachedReceivers *receiverTypes
@@ -205,6 +207,7 @@ func New(
 		madeFields:        nil,
 		commonObjects:     map[shapePair]bool{},
 		unseenBreaks:      map[shapePair]bool{},
+		openBreaks:        map[shapePair]bool{},
 		conditionFree:     map[*shimast.Symbol]bool{},
 		detachedReceivers: nil,
 		everyValue:        anythingShape(),

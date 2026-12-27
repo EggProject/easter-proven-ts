@@ -482,6 +482,14 @@ func (analyzer *Analyzer) accessorEffects(node *shimast.Node, name string, kind 
 	return result
 }
 
+// canBeGetter reports whether a getter can stand behind a member: it gives any object, also
+// one that is in another member.
+func (analyzer *Analyzer) canBeGetter(node *shimast.Node, name string) bool {
+	unseen := analyzer.disturbedByUnseenGetter(node, name, getterMember)
+
+	return analyzer.hasMember(memberKey{name: name, kind: getterMember}) || !unseen.changesNothing()
+}
+
 // disturbedByUnseenGetter is what a getter does that is not one of the project:
 // one of code outside the project can do everything, and two of the library run
 // code of the project: get RegExp.prototype.flags reads the other flags (ECMAScript),

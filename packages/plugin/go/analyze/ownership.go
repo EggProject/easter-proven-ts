@@ -175,7 +175,7 @@ type ownershipState struct {
 	released map[*shimast.Symbol]releasedVariable
 	// started are the holders of what a call still uses that Promise.all runs
 	// together with the elements after it.
-	started map[*holder]startedUse
+	started map[startedKey]startedUse
 	// placed are the places outside the function that hold a value.
 	placed map[*holder][]placedValue
 	// parts are the values that a variable got as parts of its value.
@@ -195,7 +195,7 @@ func newOwnershipState() *ownershipState {
 		captured: map[*holder]*shimast.Node{},
 		reached:  map[*shimast.Symbol][]*holder{},
 		released: map[*shimast.Symbol]releasedVariable{},
-		started:  map[*holder]startedUse{},
+		started:  map[startedKey]startedUse{},
 		placed:   map[*holder][]placedValue{},
 		parts:    map[*shimast.Symbol][]heldPart{},
 		loosened: map[*holder][]looseChange{},
@@ -331,9 +331,11 @@ func (state *ownershipState) replace(old, replacement *holder) {
 		delete(state.moved, old)
 	}
 
-	if use, started := state.started[old]; started {
-		state.started[replacement] = use
-		delete(state.started, old)
+	for key, use := range maps.Clone(state.started) {
+		if key.holder == old {
+			state.started[startedKey{holder: replacement, call: key.call}] = use
+			delete(state.started, key)
+		}
 	}
 }
 
@@ -492,7 +494,7 @@ type ownershipWalker struct {
 	rejected map[*holder]bool
 	// abandoned are the holders of what calls can still use after the code that
 	// is walked ended with an error (abandons).
-	abandoned map[*holder]startedUse
+	abandoned map[startedKey]startedUse
 	// sharedParts are the holders that the names of a pattern have in common.
 	sharedParts map[*shimast.Node]*holder
 	// capturedNames remembers what a nested function captures.
@@ -541,7 +543,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		visited: map[*shimast.Node]bool{}, statementKinds: nil, expressionKinds: nil, holderKinds: nil,
 		former: map[formerValue]*holder{}, pending: map[*shimast.Node]*shimast.Symbol{},
 		thrown: nil, unnamed: map[*shimast.Symbol]bool{}, finishing: settings.EmptyLength, moves: settings.EmptyLength,
-		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{}, abandoned: map[*holder]startedUse{},
+		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{}, abandoned: map[startedKey]startedUse{},
 		capturedNames: map[*shimast.Node][]capturedName{}, laterFunctions: map[*shimast.Node]*laterCode{},
 		functionNames: map[*shimast.Node]*functionNames{}, sharedParts: map[*shimast.Node]*holder{},
 	}
