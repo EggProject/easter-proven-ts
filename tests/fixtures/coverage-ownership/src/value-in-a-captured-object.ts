@@ -1,7 +1,5 @@
-import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
-
 interface Item {
-  price: PositiveOrZeroNumber;
+  price: number;
 }
 
 interface Cart {

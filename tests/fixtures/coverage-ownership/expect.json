@@ -209,49 +209,49 @@
       {
         "code": "CP401",
         "file": "src/value-in-a-captured-object.ts",
-        "line": 29,
+        "line": 27,
         "contains": [
-          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:28"
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:26"
         ]
       },
       {
         "code": "CP401",
         "file": "src/value-in-a-captured-object.ts",
-        "line": 30,
+        "line": 28,
         "contains": [
-          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:28"
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:26"
         ]
       },
       {
         "code": "CP401",
         "file": "src/value-in-a-captured-object.ts",
-        "line": 59,
+        "line": 57,
         "contains": [
-          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:58"
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:56"
         ]
       },
       {
         "code": "CP401",
         "file": "src/value-in-a-captured-object.ts",
-        "line": 60,
+        "line": 58,
         "contains": [
-          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:58"
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:56"
         ]
       },
       {
         "code": "CP401",
         "file": "src/value-in-a-captured-object.ts",
-        "line": 73,
+        "line": 71,
         "contains": [
-          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:71"
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:69"
         ]
       },
       {
         "code": "CP401",
         "file": "src/value-in-a-captured-object.ts",
-        "line": 74,
+        "line": 72,
         "contains": [
-          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:71"
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:69"
         ]
       },
       {
