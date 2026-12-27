@@ -179,9 +179,20 @@ func Symbols(current Term) []string {
 // Substitute replaces every constant named in replacements, as a whole
 // symbol outside string literals, by its replacement.
 func Substitute(current Term, replacements map[string]Term) Term {
+	return SubstituteAll([]Term{current}, replacements)[settings.FirstElement]
+}
+
+// SubstituteAll is Substitute for several terms, which can share definitions: each
+// definition is replaced once.
+func SubstituteAll(terms []Term, replacements map[string]Term) []Term {
 	replacing := substitution{replacements: replacements, replaced: map[string]Term{}}
 
-	return replacing.apply(current)
+	replaced := make([]Term, len(terms))
+	for index, current := range terms {
+		replaced[index] = replacing.apply(current)
+	}
+
+	return replaced
 }
 
 // Replace puts another term in place of every occurrence of a term that is no

@@ -161,15 +161,14 @@ func (prover *prover) confirmed(asked *question, unknown []opaqueValue, model []
 func (prover *prover) hypothesesAt(positions []int, replacements map[string]smt.Term) []smt.Term {
 	terms := make([]smt.Term, settings.EmptyLength, len(positions))
 	for _, position := range positions {
-		hypothesis := prover.hypotheses[position]
-		if len(replacements) > settings.EmptyLength {
-			hypothesis = smt.Substitute(hypothesis, replacements)
-		}
-
-		terms = append(terms, hypothesis)
+		terms = append(terms, prover.hypotheses[position])
 	}
 
-	return terms
+	if len(replacements) == settings.EmptyLength {
+		return terms
+	}
+
+	return smt.SubstituteAll(terms, replacements)
 }
 
 // allPositions are the positions of all hypotheses made so far.

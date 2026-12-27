@@ -150,6 +150,48 @@ func written(current Term) string {
 	return writing.opening.String() + content + strings.Repeat(settings.CloseParenthesis, len(writing.named))
 }
 
+// writtenWithin writes formulas, each with its own definitions, and stops when their
+// texts are longer than the limit together.
+func writtenWithin(formulas []Term, limit int) ([]string, bool) {
+	texts, length := make([]string, len(formulas)), settings.EmptyLength
+	for index, formula := range formulas {
+		texts[index] = written(formula)
+
+		length += len(texts[index])
+		if length > limit {
+			return texts, false
+		}
+	}
+
+	return texts, true
+}
+
+// naming writes the assertions of one script, and names every definition where the
+// script needs it for the first time (:named, SMT-LIB 2.7, 4.1.6). A let holds for
+// one assertion only, so a program with many paths writes the conditions of the
+// earlier paths in each of them. z3 meets the parts in the same order in both forms,
+// but it needs other steps with names: twenty times as many for one text of
+// tests/fixtures/long-formulas. So only a script that is too long gets names.
+type naming map[string]bool
+
+func (names naming) written(current Term) string {
+	if current.uses == nil {
+		return current.Text
+	}
+
+	return scanSymbols(current.Text, func(symbol string) string {
+		used := current.uses.find(symbol)
+		if used == nil || names[symbol] {
+			return symbol
+		}
+
+		content := names.written(used.content)
+		names[symbol] = true
+
+		return "(! " + content + " :named " + symbol + settings.CloseParenthesis
+	})
+}
+
 func (writing *sharing) part(text string, uses *definitions) string {
 	if !strings.Contains(text, settings.SharedNamePrefix) {
 		return text

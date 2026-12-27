@@ -30,8 +30,14 @@ func (current *numbering) of(text string, names map[string]int) int {
 	}
 
 	head, arguments := parts[settings.FirstElement], parts[singleTerm:]
-	if head == "let" {
+	switch head {
+	case "let":
 		return current.ofLet(arguments, names)
+	case "!":
+		number := current.of(arguments[settings.FirstElement], names)
+		names[arguments[len(arguments)-singleTerm]] = number
+
+		return number
 	}
 
 	numbers := make([]string, len(arguments))
@@ -209,20 +215,59 @@ func namedInRound(test *testing.T, formulas *formulas) int {
 	return named
 }
 
-// expectSameParts reads terms as the assertions of one query.
+// expectSameParts reads terms as the assertions of one query, in both forms.
 func expectSameParts(test *testing.T, assertions ...pair) {
 	test.Helper()
+	expectSamePartsWritten(test, written, assertions)
+	expectSamePartsWritten(test, naming{}.written, assertions)
+}
+
+func expectSamePartsWritten(test *testing.T, write func(Term) string, assertions []pair) {
+	test.Helper()
+
+	names := map[string]int{}
 
 	named := numbering{numbers: map[string]int{}, created: nil}
 	plain := numbering{numbers: map[string]int{}, created: nil}
 
 	for _, assertion := range assertions {
-		text := written(assertion.term)
+		text := write(assertion.term)
 
-		if named.of(text, map[string]int{}) != plain.of(assertion.plain, map[string]int{}) ||
+		if named.of(text, names) != plain.of(assertion.plain, map[string]int{}) ||
 			!slices.Equal(named.created, plain.created) {
 			test.Fatalf("the parts have another order\n%s\n%s", text, assertion.plain)
 		}
+	}
+}
+
+const twice = 2
+
+// scriptOfPaths is a query with many paths, each of which has the conditions of all
+// paths before it.
+func scriptOfPaths(paths int) string {
+	query := Query{Declarations: nil, Hypotheses: nil, Goal: BooleanLiteral(false), Observe: nil}
+	before := BooleanLiteral(true)
+
+	for path := range paths {
+		number := strconv.Itoa(path)
+		condition := apply(Boolean, "fp.lt", Variable("number", Float), Variable("limit"+number, Float))
+		before = apply(Boolean, "and", before, condition)
+		query.Hypotheses = append(query.Hypotheses, apply(Boolean, "=>", before, Variable("path"+number, Boolean)))
+	}
+
+	return (&Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil}).Script(&query)
+}
+
+// TestAScriptGrowsWithItsPaths verifies that a condition of many assertions is written
+// once when the script would be too long otherwise.
+func TestAScriptGrowsWithItsPaths(test *testing.T) {
+	test.Parallel()
+
+	large := len(scriptOfPaths(settings.PathsOfAScript * twice))
+
+	small := len(scriptOfPaths(settings.PathsOfAScript))
+	if small > settings.LongestScriptWithoutNames || large > small*settings.LargestTestGrowthPerDoubling {
+		test.Errorf("the script has %d characters, and with twice as many paths %d", small, large)
 	}
 }
 

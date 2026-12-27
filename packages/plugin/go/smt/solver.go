@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -106,6 +107,15 @@ func checkCommand(query *Query) string {
 	return "(check-sat)\n"
 }
 
+func observedTerms(query *Query) []Term {
+	terms := make([]Term, len(query.Observe))
+	for index, current := range query.Observe {
+		terms[index] = current.Term
+	}
+
+	return terms
+}
+
 // Script renders the SMT-LIB2 script for query. The script is a function of
 // the query alone: the same query always gives the same text, and with the
 // same z3 binary the same answer.
@@ -120,20 +130,27 @@ func (solver *Solver) Script(query *Query) string {
 		fmt.Fprintf(&builder, "(declare-const %s %s)\n", declaration.Name, declaration.Sort.SMT())
 	}
 
-	for _, hypothesis := range query.Hypotheses {
-		fmt.Fprintf(&builder, "(assert %s)\n", written(hypothesis))
+	formulas := append(slices.Clone(query.Hypotheses), query.Goal)
+	formulas = append(formulas, observedTerms(query)...)
+
+	texts, fit := writtenWithin(formulas, settings.LongestScriptWithoutNames)
+	if !fit {
+		names := naming{}
+		for index, formula := range formulas {
+			texts[index] = names.written(formula)
+		}
 	}
 
-	fmt.Fprintf(&builder, "(assert (not %s))\n", written(query.Goal))
+	hypotheses, goal := texts[:len(query.Hypotheses)], texts[len(query.Hypotheses)]
+	for _, hypothesis := range hypotheses {
+		fmt.Fprintf(&builder, "(assert %s)\n", hypothesis)
+	}
+
+	fmt.Fprintf(&builder, "(assert (not %s))\n", goal)
 	builder.WriteString(checkCommand(query))
 	builder.WriteString("(get-info :reason-unknown)\n")
 
-	if len(query.Observe) > settings.EmptyLength {
-		observed := make([]string, settings.EmptyLength, len(query.Observe))
-		for _, current := range query.Observe {
-			observed = append(observed, written(current.Term))
-		}
-
+	if observed := texts[len(query.Hypotheses)+singleTerm:]; len(observed) > settings.EmptyLength {
 		builder.WriteString("(get-value (" + strings.Join(observed, settings.Space) + "))\n")
 	}
 
@@ -195,8 +212,10 @@ func runScript(path, script string) (string, error) {
 	command.Stdout, command.Stderr = &output, &errorOutput
 	runError := command.Run()
 
-	if startError, isStartError := errors.AsType[*exec.Error](runError); isStartError {
-		return "", &UnavailableError{Cause: startError}
+	// z3 ran when the error is an exit code. Every other error, also one about
+	// the file of an absolute path, says that it did not.
+	if _, isExitCode := errors.AsType[*exec.ExitError](runError); runError != nil && !isExitCode {
+		return "", &UnavailableError{Cause: runError}
 	}
 
 	if strings.HasPrefix(errorOutput.String(), outOfMemory) {

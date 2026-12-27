@@ -54,7 +54,6 @@ func TestGetterInALargeTypeIsRead(test *testing.T) {
 	test.Parallel()
 
 	const (
-		many     = 200
 		alone    = "Part%d"
 		inArrays = "ReadonlyArray<ReadonlyArray<Part%d>>"
 	)
@@ -64,10 +63,10 @@ func TestGetterInALargeTypeIsRead(test *testing.T) {
 		last int
 	}{
 		"a small type":      {part: alone, last: settings.MaximumPathSteps},
-		"within the search": {part: alone, last: many},
-		"beyond the search": {part: alone, last: settings.MaximumSearchedTypes + many},
-		"inside arrays":     {part: inArrays, last: many},
-		"inside an alias":   {part: "Readonly<Part%d>", last: many},
+		"within the search": {part: alone, last: settings.TypesInARow},
+		"beyond the search": {part: alone, last: settings.MaximumSearchedTypes + settings.TypesInARow},
+		"inside arrays":     {part: inArrays, last: settings.TypesInARow},
+		"inside an alias":   {part: "Readonly<Part%d>", last: settings.TypesInARow},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()

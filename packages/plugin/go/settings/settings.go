@@ -88,6 +88,12 @@ const (
 	// MaximumWrittenPlaces is how many objects inside an argument the ownership rules tell
 	// apart when a function writes them. A function that writes more can write every one.
 	MaximumWrittenPlaces = 16
+	// LongestScriptWithoutNames is the length of the formulas of one query from which
+	// on they share the names of their parts. The longest query of tests/fixtures has
+	// 269,184 characters, so all of them keep the steps they have without names. A
+	// function with 40 early returns has 1.31 MB and needs fewer steps without names.
+	// One with 60 has 2.94 MB, which names make 0.18 MB, and needs fewer steps with them.
+	LongestScriptWithoutNames = 2_000_000
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.
@@ -260,6 +266,12 @@ const (
 	GrowthStepsOfUsualPrograms    = 400
 	GrowthStepsOfCheapPrograms    = 1000
 	GrowthStepsOfCheapestPrograms = 3000
+	// TypesInARow is how many types stand in a row in the tests of the search in a
+	// type: far less than MaximumSearchedTypes.
+	TypesInARow = 200
+	// PathsOfAScript is how many paths the smaller query of a test has. With twice as
+	// many the script is longer than LongestScriptWithoutNames.
+	PathsOfAScript = 340
 	// LevelsOfQuantifiers is how many quantifiers stand inside one another in the
 	// smaller program of a test, and MoreLevelsOfQuantifiers in the larger one.
 	LevelsOfQuantifiers     = 3
