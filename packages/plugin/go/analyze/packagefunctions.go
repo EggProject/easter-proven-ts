@@ -84,7 +84,7 @@ func (analyzer *Analyzer) proveRunningFiles(
 		if doubt.reason == "" {
 			var ofFile []*packageEvaluator
 
-			ofFile, doubt = analyzer.proveFunctions(packaged, function, code.functions)
+			ofFile, doubt = analyzer.proveFunctions(packaged, function, code.functions, file)
 			evaluators = append(evaluators, ofFile...)
 		}
 
@@ -98,9 +98,10 @@ func (analyzer *Analyzer) proveRunningFiles(
 
 // proveFunctions proves the result of every function that an exported name of a file can
 // stand for. One that breaks the declared type is a violation only when all of them do,
-// because a later assignment or the environment can put another one in its place.
+// because a later assignment or the environment can put another one in its place, and only
+// in a file that a tool runs without a setting in the project.
 func (analyzer *Analyzer) proveFunctions(
-	packaged *Analyzer, function *packageFunction, bodies []*shimast.Node,
+	packaged *Analyzer, function *packageFunction, bodies []*shimast.Node, name string,
 ) ([]*packageEvaluator, packageDoubt) {
 	evaluators := make([]*packageEvaluator, settings.EmptyLength, len(bodies))
 	undecided, broken := packageDoubt{location: "", reason: ""}, settings.EmptyLength
@@ -122,15 +123,27 @@ func (analyzer *Analyzer) proveFunctions(
 		evaluators = append(evaluators, evaluator)
 	}
 
-	if broken > settings.EmptyLength && broken < len(bodies) {
+	why := whyNoViolation(broken, len(bodies), slices.Contains(function.unusual, name))
+	if why != "" {
 		packaged.diagnostics, packaged.reported = packaged.diagnostics[:before], reported
-		undecided = packageDoubt{
-			location: packaged.relativeName(sourceFileOf(bodies[settings.FirstElement])),
-			reason:   "the export has several values, and not all of them break the declared type",
-		}
+		undecided = packageDoubt{location: analyzer.relativePath(name), reason: why}
 	}
 
 	return evaluators, undecided
+}
+
+// whyNoViolation is why wrong functions of a file are no violation, or "".
+func whyNoViolation(broken, count int, isUnusual bool) string {
+	switch {
+	case broken == settings.EmptyLength:
+		return ""
+	case broken < count:
+		return "the export has several values, and not all of them break the declared type"
+	case isUnusual:
+		return "it breaks the declared type, and only a setting of the project makes this file run"
+	default:
+		return ""
+	}
 }
 
 // packageBodies finds the code that a file runs for a function.

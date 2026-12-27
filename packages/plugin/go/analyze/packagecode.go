@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -51,6 +52,8 @@ type packageFunction struct {
 	// running are the paths of the files that can run, one for each condition of
 	// "exports" and each field that a bundler reads.
 	running []string
+	// unusual are those of them that no tool runs without a setting in the project.
+	unusual []string
 	// conditions are the conditions that every file proves although the declared
 	// type states none.
 	conditions []*Contract
@@ -100,6 +103,28 @@ func (analyzer *Analyzer) provePackageCode() {
 
 	for _, function := range analyzer.packages.functions {
 		analyzer.provePackageFunction(program, packaged, function)
+	}
+
+	analyzer.restsOnAbsentFiles()
+}
+
+// restsOnAbsentFiles notes the files that were looked for in the packages and are not
+// there, because one that comes later can run in the place of a proven one.
+func (analyzer *Analyzer) restsOnAbsentFiles() {
+	folders := map[string]bool{}
+	for _, function := range analyzer.packages.functions {
+		folders[function.folder] = true
+	}
+
+	delete(folders, "")
+
+	for key := range analyzer.projectFiles.manifests.absent.Range {
+		name, isText := key.(string)
+		if isText && slices.ContainsFunc(slices.Collect(maps.Keys(folders)), func(folder string) bool {
+			return isInFolder(name, folder)
+		}) {
+			analyzer.packages.rests(name, "")
+		}
 	}
 }
 
@@ -165,7 +190,7 @@ func (analyzer *Analyzer) filesOfImport(module *importedModule) []string {
 	files := manifests.runningFiles(folders[settings.FirstElement], module)
 
 	return slices.DeleteFunc(files, func(name string) bool {
-		return !isJavaScript(name) || !fileExists(manifests.program, name)
+		return !isJavaScript(name) || !manifests.hasFile(name)
 	})
 }
 
@@ -348,7 +373,7 @@ func (analyzer *Analyzer) newPackageFunction(
 	function := &packageFunction{
 		call: call, declaration: declaration, returns: returns,
 		name: imported.exported, member: imported.member, packageName: module.packageName, folder: "",
-		unread: "", missing: "", running: nil, conditions: nil,
+		unread: "", missing: "", running: nil, unusual: nil, conditions: nil,
 	}
 
 	types, _ := installedPackage(string(sourceFileOf(declaration).FileName()))
@@ -370,6 +395,7 @@ func (analyzer *Analyzer) newPackageFunction(
 	folder := folders[settings.FirstElement]
 	function.folder = folder
 	manifests.readFiles(function, manifests.runningFiles(folder, module))
+	function.unusual = manifests.unusualFiles(function.running, folder, module)
 
 	if !code.rests(path.Join(folder, settings.PackageFile), "") && function.unread == "" {
 		function.unread = "its package.json cannot be read"
@@ -403,7 +429,7 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 	fields := manifests.fields(folder)
 
 	if hasExports(fields) {
-		for _, target := range targetsOf(fields["exports"], entryOf(module.inPackage)) {
+		for _, target := range targetsOf(fields["exports"], entryOf(module.inPackage), isConditionOfRunners) {
 			files = append(files, path.Join(folder, target))
 		}
 	} else {
@@ -420,7 +446,7 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 func (manifests *packageManifests) readFiles(function *packageFunction, files []string) {
 	for _, file := range files {
 		switch {
-		case !fileExists(manifests.program, file):
+		case !manifests.hasFile(file):
 			function.missing = "a file that its package.json names is not there"
 		case !isJavaScript(file):
 			function.missing = path.Base(file) + " is no JavaScript"
@@ -446,11 +472,25 @@ func isJavaScript(name string) bool {
 // library of TypeScript, so that an import finds the JavaScript, and without the
 // folders node_modules, so that the program reads only the files of the packages that
 // their own relative imports name.
-type packageCodeFiles struct{ shimvfs.FS }
+type packageCodeFiles struct {
+	shimvfs.FS
+
+	// absent is that of packageManifests.
+	absent *sync.Map
+}
 
 // FileExists reports whether a file exists that is no TypeScript.
 func (files packageCodeFiles) FileExists(name shimtspath.RootedFilePath) bool {
-	return !isHiddenFromPackages(string(name)) && files.FS.FileExists(name)
+	if isHiddenFromPackages(string(name)) {
+		return false
+	}
+
+	exists := files.FS.FileExists(name)
+	if !exists {
+		files.absent.Store(string(name), true)
+	}
+
+	return exists
 }
 
 // ReadFile reads a file that is no TypeScript.
@@ -494,7 +534,9 @@ func (analyzer *Analyzer) loadPackageCode(running []string) *driver.Program {
 	}
 
 	place := path.Join(analyzer.workingDirectory, settings.PackageCodeConfiguration)
-	overlay := driver.NewOverlayFS(packageCodeFiles{FS: driver.DefaultFS()})
+	overlay := driver.NewOverlayFS(packageCodeFiles{
+		FS: driver.DefaultFS(), absent: analyzer.projectFiles.manifests.absent,
+	})
 	overlay.Set(place, string(configuration))
 
 	var loadOptions driver.LoadProgramOptions

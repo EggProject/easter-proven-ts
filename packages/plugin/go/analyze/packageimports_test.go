@@ -31,6 +31,11 @@ func callsInOneFile() []string {
 		`import * as prices from "pricing"; const own = prices; @ own.priceOf(amount)`,
 		`import * as prices from "pricing"; const { priceOf } = prices; @ priceOf(amount)`,
 		`import * as prices from "pricing"; const { priceOf: own } = prices; @ own(amount)`,
+		`import * as prices from "pricing"; import own = prices.priceOf; @ own(amount)`,
+		`import prices = require("pricing"); @ prices.priceOf(amount)`,
+		`import prices = require("pricing"); import own = prices.priceOf; @ own(amount)`,
+		`const prices = await import("pricing"); @ prices.priceOf(amount)`,
+		`const { priceOf } = await import("pricing"); @ priceOf(amount)`,
 	}
 }
 
@@ -93,6 +98,8 @@ func projectOfCall(one callThroughFiles, types, script string) temporaryProject 
 	head, call, _ := strings.Cut(one.call, callMark)
 	project := packageOfPrices(types, script,
 		head+"\nexport function used(amount: number): PositiveOrZeroNumber { return "+call+"; }\n")
+	// These settings allow import prices = require("pricing") beside await in a module.
+	project.options = map[string]any{moduleOption: "preserve", resolutionOption: resolutionOfBundlers}
 
 	files := map[string]string{}
 	if one.prices != "" {

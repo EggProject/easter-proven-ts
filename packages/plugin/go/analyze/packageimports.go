@@ -69,7 +69,21 @@ func (follower *importFollower) expression(node *shimast.Node) *importedValue {
 		return follower.member(follower.expression(node.Expression()), name.Text())
 	}
 
+	if node.Kind == shimast.KindAwaitExpression {
+		return follower.awaited(skipOuter(node.Expression()))
+	}
+
 	return nil
+}
+
+// awaited follows await import("prices").
+func (follower *importFollower) awaited(call *shimast.Node) *importedValue {
+	if call.Kind != shimast.KindCallExpression || call.Expression().Kind != shimast.KindImportKeyword ||
+		len(call.Arguments()) == settings.EmptyLength || !isTextLiteral(call.Arguments()[settings.FirstElement]) {
+		return nil
+	}
+
+	return follower.imported(call.Arguments()[settings.FirstElement], "")
 }
 
 // member follows a name in an object.
@@ -101,7 +115,9 @@ func (follower *importFollower) symbol(symbol *shimast.Symbol) *importedValue {
 	switch declaration.Kind {
 	case shimast.KindImportClause, shimast.KindNamespaceImport, shimast.KindImportSpecifier,
 		shimast.KindNamespaceExport:
-		return follower.imported(statementOfModule(declaration), sourceName(declaration))
+		return follower.imported(statementOfModule(declaration).ModuleSpecifier(), sourceName(declaration))
+	case shimast.KindImportEqualsDeclaration:
+		return follower.required(declaration.AsImportEqualsDeclaration().ModuleReference)
 	case shimast.KindExportSpecifier:
 		return follower.exportSpecifier(symbol, declaration)
 	case shimast.KindExportAssignment:
@@ -147,10 +163,24 @@ func statementOfModule(declaration *shimast.Node) *shimast.Node {
 // exportSpecifier follows export { priceOf } and export { priceOf } from "prices".
 func (follower *importFollower) exportSpecifier(symbol *shimast.Symbol, specifier *shimast.Node) *importedValue {
 	if statement := specifier.Parent.Parent; statement.ModuleSpecifier() != nil {
-		return follower.imported(statement, sourceName(specifier))
+		return follower.imported(statement.ModuleSpecifier(), sourceName(specifier))
 	}
 
 	return follower.symbol(follower.analyzer.checker.GetImmediateAliasedSymbol(symbol))
+}
+
+// required follows import prices = require("prices") and import own = prices.priceOf.
+func (follower *importFollower) required(reference *shimast.Node) *importedValue {
+	switch reference.Kind {
+	case shimast.KindExternalModuleReference:
+		return follower.imported(reference.Expression(), "")
+	case shimast.KindQualifiedName:
+		name := reference.AsQualifiedName()
+
+		return follower.member(follower.required(name.Left), name.Right.Text())
+	default:
+		return follower.expression(reference)
+	}
 }
 
 // constant follows const price = priceOf and const { priceOf } = prices.
@@ -177,16 +207,16 @@ func (follower *importFollower) constant(declaration *shimast.Node) *importedVal
 	return follower.member(follower.constant(pattern.Parent), name.Text())
 }
 
-// imported follows a name that a statement takes from a module. The name "" stands for
+// imported follows a name of the module that a specifier names. The name "" stands for
 // the object with all of them.
-func (follower *importFollower) imported(statement *shimast.Node, name string) *importedValue {
-	module := follower.projectModule(statement.ModuleSpecifier())
+func (follower *importFollower) imported(specifier *shimast.Node, name string) *importedValue {
+	module := follower.projectModule(specifier)
 
 	switch {
 	case module == nil:
 		return &importedValue{module: nil, ofPackage: packageImport{
-			folder:    path.Dir(string(sourceFileOf(statement).FileName())),
-			specifier: statement.ModuleSpecifier().Text(), exported: name, member: "",
+			folder:    path.Dir(string(sourceFileOf(specifier).FileName())),
+			specifier: specifier.Text(), exported: name, member: "",
 		}}
 	case name == "":
 		return &importedValue{
@@ -243,5 +273,5 @@ func (follower *importFollower) exportedAgain(statement *shimast.Node, name stri
 		return nil
 	}
 
-	return follower.imported(statement, name)
+	return follower.imported(statement.ModuleSpecifier(), name)
 }

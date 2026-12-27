@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -92,8 +93,8 @@ func (analyzer *Analyzer) exportedMethodsOf(file *shimast.SourceFile) exportedMe
 }
 
 func (reader *methodReader) read(exported *commonExports) {
-	for _, values := range exported.members {
-		for _, value := range values {
+	for _, name := range slices.Sorted(maps.Keys(exported.members)) {
+		for _, value := range exported.members[name] {
 			reader.value(value)
 		}
 	}

@@ -47,7 +47,7 @@ Of an installed package the plugin reads the types, and the JavaScript of [some 
 
 When the project calls a function of a package, and its types give it one signature whose result is a number, a text or a boolean, also one that can be `undefined`, the plugin reads the JavaScript that runs for the import. It runs nothing of it, and it does not believe a type that a comment there states.
 
-The plugin follows the called name back to the package: through `priceOf!`, `prices["priceOf"]`, a `const` that holds the function, and files of the project that export it again with `export { priceOf } from` or `export * from`. It does not follow a `let`, or an object that the project makes, such as `{ ...prices }` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageimports_test.go)).
+The plugin follows the called name back to the package: through `priceOf!`, `prices["priceOf"]`, a `const` that holds the function, `await import("pricing")`, `import prices = require("pricing")`, and files of the project that export it again with `export { priceOf } from` or `export * from`. It does not follow a `let`, or an object that the project makes, such as `{ ...prices }` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageimports_test.go)).
 
 ```ts
 import { lengthOf, named, priceOf } from "price-tools";
@@ -81,7 +81,7 @@ flowchart TD
   B -->|no| C["Find every file that the import can run, one for each condition in exports"]
   C --> D{"What does the JavaScript of these files show?"}
   D -->|"every result has the declared type"| E["Passes, and with an ES module the call has the proven conditions too"]
-  D -->|"a result breaks the type"| F["CP100 in the file of the package"]
+  D -->|"a result breaks the type in a file that a tool runs without a setting"| F["CP100 in the file of the package"]
   D -->|"neither"| G["The declared type is believed, without a message"]
 ```
 
@@ -95,6 +95,8 @@ export function next(name: string): PositiveOrZeroNumber {
 ```
 
 Test the result of a function of a package with `Number.isFinite` and `throw` before you calculate with it, also when it is declared with a condition.
+
+A wrong result is `CP100` only in a file that Node.js or a bundler runs without a setting. In one behind another field or condition of the `package.json`, such as `"legacy": "./old.js"`, it leaves the result undecided, because it runs only in a project that names the field ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)).
 
 These forms were run:
 

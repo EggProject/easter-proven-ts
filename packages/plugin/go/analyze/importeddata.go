@@ -231,7 +231,7 @@ func (manifests *packageManifests) placesInPackage(folder string, module *import
 		}}
 	}
 
-	targets := targetsOf(fields["exports"], entryOf(module.inPackage))
+	targets := targetsOf(fields["exports"], entryOf(module.inPackage), isConditionOfRunners)
 	places := make([]importedPlace, settings.EmptyLength, len(targets))
 
 	for _, target := range targets {

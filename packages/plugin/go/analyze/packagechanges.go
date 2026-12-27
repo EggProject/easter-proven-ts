@@ -73,16 +73,20 @@ func (analyzer *Analyzer) readChangesOfExports() *changesOfExports {
 		analyzer.readImportedExports(file)
 	}
 
-	for file, change := range changes.ofFile {
-		changes.add(file, change)
+	for _, file := range analyzer.program.SourceFiles() {
+		changes.add(file, changes.ofFile[file])
 	}
 
 	return changes
 }
 
-// add notes a change of the exports of a file, and of the files whose exports it gives as
-// its own.
+// add notes a change of the exports of a file, which can be nil, for the files whose
+// exports it gives as its own.
 func (changes *changesOfExports) add(file *shimast.SourceFile, change *shimast.Node) {
+	if change == nil {
+		return
+	}
+
 	for _, given := range changes.given[file] {
 		if changes.ofFile[given] == nil {
 			changes.ofFile[given] = change

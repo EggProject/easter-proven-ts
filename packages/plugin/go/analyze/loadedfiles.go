@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimcore "github.com/microsoft/typescript-go/shim/core"
@@ -148,12 +149,26 @@ type packageManifests struct {
 	// searched holds the result of searchFolders, which is one for all the imports of
 	// a file.
 	searched map[*shimast.SourceFile][]string
+	// absent are the files that were looked for and are not there. TypeScript looks for
+	// several at the same time.
+	absent *sync.Map
 }
 
 func newPackageManifests(program *driver.Program) *packageManifests {
 	return &packageManifests{
 		program: program, known: map[string]map[string]any{}, searched: map[*shimast.SourceFile][]string{},
+		absent: &sync.Map{},
 	}
+}
+
+// hasFile reports whether a file exists, and notes one that does not.
+func (manifests *packageManifests) hasFile(name string) bool {
+	exists := fileExists(manifests.program, name)
+	if !exists {
+		manifests.absent.Store(name, true)
+	}
+
+	return exists
 }
 
 // loadedFile returns the file that "require" loads for a path, or "":
@@ -172,7 +187,7 @@ func (manifests *packageManifests) loadedFile(name string) string {
 		places = append(places, withExtensions(path.Join(name, indexName))...)
 	}
 
-	found := slices.IndexFunc(places, func(place string) bool { return fileExists(manifests.program, place) })
+	found := slices.IndexFunc(places, manifests.hasFile)
 	if found == notFound {
 		return ""
 	}
@@ -293,7 +308,7 @@ func (manifests *packageManifests) importedModules(
 		}
 
 		around := nearestManifest(manifests.program, folder)
-		for _, target := range targetsOf(manifests.fields(around)["imports"], specifier) {
+		for _, target := range targetsOf(manifests.fields(around)["imports"], specifier, isConditionOfRunners) {
 			module := newImportedModule(around, target)
 			module.isEntry = true
 			modules = append(modules, module)
@@ -314,14 +329,14 @@ func nearestManifest(program *driver.Program, folder string) string {
 // targetsOf returns the files and packages that "exports" or "imports" of a
 // package.json gives for a name, under every condition but those of types,
 // because the options of whoever runs the program choose the conditions.
-func targetsOf(entries any, name string) []string {
+func targetsOf(entries any, name string, isFollowed func(condition string) bool) []string {
 	mapped, isMap := entries.(map[string]any)
 	if !isMap || !slices.ContainsFunc(slices.Collect(maps.Keys(mapped)), isEntryName) {
 		mapped = map[string]any{wholePackage: entries}
 	}
 
 	match := matchEntry(slices.Collect(maps.Keys(mapped)), name)
-	targets := targetsIn(mapped[match.key])
+	targets := targetsIn(mapped[match.key], isFollowed)
 
 	// Without a * in the key, one in a target is a part of the name.
 	if strings.Contains(match.key, anyText) {
@@ -353,7 +368,7 @@ func isEntryName(key string) bool {
 
 // targetsIn returns every target in the value of an entry. The value null, which
 // refuses the name, has none.
-func targetsIn(value any) []string {
+func targetsIn(value any, isFollowed func(condition string) bool) []string {
 	var parts []any
 
 	switch entry := value.(type) {
@@ -362,30 +377,37 @@ func targetsIn(value any) []string {
 	case []any:
 		parts = entry
 	case map[string]any:
-		parts = partsOfRunners(entry)
+		parts = partsOf(entry, isFollowed)
 	default:
 	}
 
 	var targets []string
 	for _, part := range parts {
-		targets = append(targets, targetsIn(part)...)
+		targets = append(targets, targetsIn(part, isFollowed)...)
 	}
 
 	return targets
 }
 
-// partsOfRunners returns what the conditions of an entry lead to, without those of
-// types.
-func partsOfRunners(conditions map[string]any) []any {
+// partsOf returns what the followed conditions of an entry lead to.
+func partsOf(conditions map[string]any, isFollowed func(condition string) bool) []any {
 	parts := make([]any, settings.EmptyLength, len(conditions))
 
 	for condition, part := range conditions {
-		if name, _, _ := strings.Cut(condition, "@"); name != typesCondition {
+		if isFollowed(condition) {
 			parts = append(parts, part)
 		}
 	}
 
 	return parts
+}
+
+// isConditionOfRunners reports whether something else than TypeScript can follow a
+// condition.
+func isConditionOfRunners(condition string) bool {
+	name, _, _ := strings.Cut(condition, "@")
+
+	return name != typesCondition
 }
 
 // keyMatch is a key that matches a name, and the text that * stands for in it.

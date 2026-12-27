@@ -314,6 +314,21 @@ func packagesWithBranches() map[string]packageWithBranches {
 			},
 			want: []string{wrongResultOf(inBrowsers)},
 		},
+		// No tool runs these files unless the project names the field or the condition.
+		"a field of its own": {
+			files: map[string]string{
+				modulesOfUses: `{ "name": "pricing", "main": "./index.js", "legacy": "./browser.js",` +
+					` "types": "./index.d.ts" }`,
+				inBrowsers: wrongClamp,
+			},
+			want: []string{notProvenResult},
+		},
+		"a condition of its own": {
+			files: map[string]string{
+				modulesOfUses: strings.ReplaceAll(branches, `"browser"`, `"legacy"`), inBrowsers: wrongClamp,
+			},
+			want: []string{notProvenResult},
+		},
 		"other files for browsers": {
 			files: map[string]string{
 				modulesOfUses: `{ "name": "pricing", "main": "./index.js", ` +

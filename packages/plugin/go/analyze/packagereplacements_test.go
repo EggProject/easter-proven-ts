@@ -3,6 +3,7 @@ package analyze_test
 import (
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -309,22 +310,28 @@ func TestFolderOfAPackageWithItsOwnManifest(test *testing.T) {
 	test.Errorf("the proof does not rest on the package.json of the folder: %v", result.PackageFiles)
 }
 
-// TestProofRestsOnAnAbsentManifest holds that a folder without a package.json is noted,
-// because one that comes later can put other files in the place of the proven ones.
-func TestProofRestsOnAnAbsentManifest(test *testing.T) {
+// TestProofRestsOnAbsentFiles holds that the files that were looked for and are not there
+// are noted, because one that comes later can run in the place of a proven one.
+func TestProofRestsOnAbsentFiles(test *testing.T) {
 	test.Parallel()
 
-	project := withFiles(packageOfPrices(declaredClamp, "export { priceOf } from \"./source/one.js\";\n", usedClamp),
-		map[string]string{"node_modules/pricing/source/one.js": rightClamp})
+	const folder = "node_modules/pricing/"
+
+	project := withFiles(packageOfPrices(declaredClamp, "export { priceOf } from \"./source/one\";\n", usedClamp),
+		map[string]string{
+			folder + "package.json": `{ "name": "pricing", "type": "module", "main": "./index.js", ` +
+				`"module": "./module.js", "types": "./index.d.ts" }`,
+			folder + "source/one/index.js": rightClamp,
+		})
 	_, result := runProject(test, project)
 
-	for name, digest := range result.PackageFiles {
-		if strings.HasSuffix(name, "pricing/source"+manifestOfOther) && digest == "" {
-			return
+	for _, absent := range []string{"source/package.json", "module.js", "index.native.js", "source/one.js"} {
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(result.PackageFiles)), func(name string) bool {
+			return strings.HasSuffix(name, folder+absent) && result.PackageFiles[name] == ""
+		}) {
+			test.Errorf("the absence of %s is not noted: %v", absent, result.PackageFiles)
 		}
 	}
-
-	test.Errorf("the absence of the package.json is not noted: %v", result.PackageFiles)
 }
 
 // TestOverwrittenExportIsNoViolation holds that a wrong function that a right one

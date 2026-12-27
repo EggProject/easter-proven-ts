@@ -27,7 +27,7 @@ func extensionsOfTools() []string {
 
 // fieldsOfBundlers are the fields that bundlers read without a setting in the project.
 func fieldsOfBundlers() []string {
-	return []string{"module", "browser", "jsnext:main", "react-native"}
+	return strings.Fields("module browser jsnext:main jsnext react-native")
 }
 
 // otherFields are the fields with a text that name no file that an import runs. Only a
@@ -45,7 +45,7 @@ func (manifests *packageManifests) filesFor(name string) []string {
 	files := append([]string{manifests.loadedFile(name)}, manifests.filesOfTools(name)...)
 
 	if folderExists(manifests.program, name) && !manifests.isFile(name) {
-		files = append(files, manifests.filesForBundlers(name)...)
+		files = append(files, manifests.filesForBundlers(name, slices.Sorted(maps.Keys(manifests.fields(name))))...)
 	}
 
 	return files
@@ -53,15 +53,13 @@ func (manifests *packageManifests) filesFor(name string) []string {
 
 // isFile reports whether require takes a file for a path, and no folder.
 func (manifests *packageManifests) isFile(name string) bool {
-	return slices.ContainsFunc(append(withExtensions(name), name), func(place string) bool {
-		return fileExists(manifests.program, place)
-	})
+	return slices.ContainsFunc(append(withExtensions(name), name), manifests.hasFile)
 }
 
 // filesOfTools returns the files that a path without an extension names only for some
 // bundlers.
 func (manifests *packageManifests) filesOfTools(name string) []string {
-	if fileExists(manifests.program, name) {
+	if manifests.hasFile(name) {
 		return nil
 	}
 
@@ -69,7 +67,7 @@ func (manifests *packageManifests) filesOfTools(name string) []string {
 
 	for _, extension := range extensionsOfTools() {
 		for _, place := range []string{name + extension, path.Join(name, indexName+extension)} {
-			if fileExists(manifests.program, place) {
+			if manifests.hasFile(place) {
 				files = append(files, place)
 			}
 		}
@@ -81,12 +79,12 @@ func (manifests *packageManifests) filesOfTools(name string) []string {
 // filesForBundlers are the files that the fields of a package.json name. Each bundler has
 // its own list of fields, which a project can change, so every field counts. One that
 // bundlers read by themselves gives a path also when no JavaScript is there.
-func (manifests *packageManifests) filesForBundlers(folder string) []string {
+func (manifests *packageManifests) filesForBundlers(folder string, names []string) []string {
 	var files []string
 
 	fields := manifests.fields(folder)
 
-	for _, name := range slices.Sorted(maps.Keys(fields)) {
+	for _, name := range names {
 		entry, isText := fields[name].(string)
 		if !isText || slices.Contains(otherFields(), name) {
 			continue
@@ -106,6 +104,32 @@ func (manifests *packageManifests) filesForBundlers(folder string) []string {
 	}
 
 	return files
+}
+
+// isConditionOfTools reports whether a tool sets a condition of "exports" without a setting
+// in the project.
+func isConditionOfTools(condition string) bool {
+	conditions := strings.Fields("node node-addons import require module-sync default module browser development " +
+		"production react-native deno bun worker workerd edge-light electron react-server webpack nwjs")
+
+	return slices.Contains(conditions, condition)
+}
+
+// unusualFiles are the files that no tool runs without a setting in the project: a field
+// or a condition of the package's own counts only for a project that names it.
+func (manifests *packageManifests) unusualFiles(files []string, folder string, module *importedModule) []string {
+	name := path.Join(folder, module.inPackage)
+	usual := append(manifests.filesOfTools(name), manifests.loadedFile(name))
+	usual = append(usual, manifests.filesForBundlers(name, fieldsOfBundlers())...)
+
+	if fields := manifests.fields(folder); hasExports(fields) {
+		usual = nil
+		for _, target := range targetsOf(fields["exports"], entryOf(module.inPackage), isConditionOfTools) {
+			usual = append(usual, path.Join(folder, target))
+		}
+	}
+
+	return slices.DeleteFunc(slices.Clone(files), func(file string) bool { return slices.Contains(usual, file) })
 }
 
 // whyOtherFilesRun is why a tool can run other files of a package than the loaded ones. It

@@ -165,7 +165,9 @@ func (manifests *packageManifests) holds(folder, inPackage string) bool {
 		return manifests.loadedFile(path.Join(folder, inPackage)) != ""
 	}
 
-	return slices.ContainsFunc(targetsOf(fields["exports"], entryOf(inPackage)), func(target string) bool {
+	targets := targetsOf(fields["exports"], entryOf(inPackage), isConditionOfRunners)
+
+	return slices.ContainsFunc(targets, func(target string) bool {
 		return isPlainPath(target) && fileExists(manifests.program, path.Join(folder, target))
 	})
 }
