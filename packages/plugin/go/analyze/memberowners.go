@@ -41,7 +41,7 @@ func (analyzer *Analyzer) named(key memberKey, receiver *shimchecker.Type) []mem
 
 	index := analyzer.memberIndex()
 
-	asked := askedMember{key: key, ofArray: receiver != nil && analyzer.isArrayLike(receiver), receiver: receiver}
+	asked := askedMember{key: key, ofArray: analyzer.isArrayReceiver(receiver), receiver: receiver}
 	if known, found := index.named[asked]; found {
 		return known
 	}
@@ -60,7 +60,7 @@ func (analyzer *Analyzer) named(key memberKey, receiver *shimchecker.Type) []mem
 func (analyzer *Analyzer) candidatesFor(key memberKey, receiver *shimchecker.Type) *namedFunctions {
 	index := analyzer.memberIndex()
 
-	asked := askedMember{key: key, ofArray: receiver != nil && analyzer.isArrayLike(receiver), receiver: nil}
+	asked := askedMember{key: key, ofArray: analyzer.isArrayReceiver(receiver), receiver: nil}
 	if known, found := index.behind[asked]; found {
 		return known
 	}

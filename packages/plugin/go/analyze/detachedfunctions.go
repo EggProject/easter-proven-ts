@@ -186,7 +186,7 @@ func (analyzer *Analyzer) isTakenBy(function *shimast.Node, taken takenMember) b
 func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 	asked := joinedKey{
 		member:   memberKey{name: anyName, kind: detachedMember},
-		resolved: nil, foreign: nil, byName: true, ofArray: false,
+		resolved: nil, foreign: nil, byName: true, elsewhere: false, ofArray: false,
 	}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
@@ -194,7 +194,10 @@ func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 
 		for _, user := range analyzer.memberIndex().thisUsers {
 			if analyzer.isDetached(user) {
-				result.receiver = result.receiver.joined(analyzer.effectsOf(user).receiver)
+				receiver := analyzer.effectsOf(user).receiver
+				// There can be thousands of types, so detachedOwners reads them where they are asked for.
+				receiver.through = nil
+				result.receiver = result.receiver.joined(receiver)
 			}
 		}
 
@@ -213,7 +216,8 @@ func (analyzer *Analyzer) unknownEffects() *functionEffects {
 
 	effects := anyEffects()
 	effects.receiver = effects.receiver.joined(detached)
-	effects.further.written = true
+	effects.receiver.through = &receiverTypes{owners: nil, unknown: false, strange: true}
+	effects.further.guessed = true
 	analyzer.effects.unknown, analyzer.effects.detached = effects, detached
 
 	return effects
@@ -227,7 +231,7 @@ func (analyzer *Analyzer) includeForeign(result *functionEffects, foreign []memb
 		effects := analyzer.effectsBehind(member)
 		if member.declaration == nil {
 			declared := *effects
-			declared.further.written = false
+			declared.further.guessed = false
 			effects = &declared
 		}
 

@@ -78,8 +78,69 @@ type Result struct {
 	Proved      int
 }
 
+// strangerAnswers is what is known about functions that nobody can name.
+type strangerAnswers struct {
+	// strangeParameters are the parameters of the functions that a function value
+	// can be, nil until they are asked for, and strangeWrites remembers what they
+	// can do to a value (strangers).
+	strangeParameters map[lentParameter]bool
+	strangeWrites     map[strangeWrite]bool
+	// libraryStores remembers which types an object of the library can stand behind
+	// (isLibraryStore), and refused which objects TypeScript refuses as a receiver.
+	libraryStores map[foreignKey]bool
+	refused       map[refusedOwner]bool
+}
+
+// objectAnswers is what is known about the objects of the project, and about each two of
+// their types.
+type objectAnswers struct {
+	// madeObjects has the fields of every object that the project shows, nil until they are
+	// asked for, and madeWritten the lists of names in it. waitingObjects has the fields that
+	// the types can have which are not read yet, and waitingTypes these types, nil after that.
+	madeObjects    *namedObjects
+	madeWritten    map[string]bool
+	waitingObjects *namedObjects
+	// typeObjects remembers objectsIn, and objectPairs what two object types have to do with
+	// each other.
+	typeObjects map[*shape][]*shape
+	objectPairs *objectPairs
+	// preserved remembers the answers of preservesShown.
+	preserved map[shapePair]bool
+	// openBreaks are the questions of the breaksUnseen that is being answered.
+	openBreaks   map[objectPair]bool
+	waitingTypes []*shimchecker.Type
+}
+
+// concealedAnswers is what is known about the members that the shape of a type leaves out.
+type concealedAnswers struct {
+	// conditionBound says which declarations a condition is reached from, concealed which
+	// types hide one (concealsCondition), annotations has the names in the annotation of a
+	// type, and referred the symbol that its reference names.
+	conditionBound map[*shimast.Symbol]bool
+	concealed      map[*shape]bool
+	annotations    map[*shape]*annotatedNames
+	referred       map[*shape]*shimast.Symbol
+	// unseen are the members that the shape of a type leaves out, and completedShapes the
+	// types with them, as far as they were asked for.
+	unseen          map[*shape]*unseenMembers
+	completedShapes map[*shape]*shape
+}
+
+// occurrenceAnswers is what is known about where types come from and which ones hold others.
+type occurrenceAnswers struct {
+	// foreignTypes remembers foreignType, occurring typeOccursIn, and fitting
+	// holdsFitting.
+	foreignTypes       map[*shimchecker.Type]bool
+	occurring, fitting map[typePair]bool
+}
+
 // Analyzer holds per-run state.
 type Analyzer struct {
+	strangerAnswers
+	objectAnswers
+	concealedAnswers
+	occurrenceAnswers
+
 	program *driver.Program
 	checker *shimchecker.Checker
 	solver  *smt.Solver
@@ -100,6 +161,14 @@ type Analyzer struct {
 	writtenTypes *typeAnswers
 	// madeShapes are the types of the expressions that no annotation shows.
 	madeShapes map[*shimast.Node]*shape
+	// detachedReceivers is the answer of detachedOwners.
+	detachedReceivers *receiverTypes
+	// everyValue is the type of a value whose declared type shows nothing (holder.retyped),
+	// and plainValue the one of such a value that no condition can stand on.
+	everyValue *shape
+	plainValue *shape
+	// assignedIn are the names that a function assigns, as far as they were asked for.
+	assignedIn map[*shimast.Node]map[string]bool
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -107,10 +176,6 @@ type Analyzer struct {
 	eitherShapes map[*shape][]*shape
 	// readonlyTypes remembers readonlyThroughout.
 	readonlyTypes map[*shimchecker.Type]bool
-	// foreignTypes remembers foreignType, occurring typeOccursIn, and fitting
-	// holdsFitting.
-	foreignTypes       map[*shimchecker.Type]bool
-	occurring, fitting map[typePair]bool
 	// implicit are the forms that run code without a call (implicitForms).
 	implicit   map[shimast.Kind]func(node *shimast.Node) []implicitRun
 	conditions map[*shape]bool
@@ -130,7 +195,9 @@ type Analyzer struct {
 	// noVariables is the empty set that the sets of written variables come from
 	// (writtenVariables).
 	noVariables *sharedMap[*shimast.Symbol, bool]
-	objectNames map[objectName]bool
+	// changeOwners are the types through which methods change their receiver.
+	changeOwners *changeOwners
+	objectNames  map[objectName]bool
 	// leavingBlocks are the answers of leavesEarly for the blocks behind a try.
 	leavingBlocks map[*shimast.Node]bool
 	// trusted remembers for each constant of a module whether its declared type
@@ -170,51 +237,98 @@ func New(
 	solver *smt.Solver,
 ) *Analyzer {
 	return &Analyzer{
-		program:          program,
-		checker:          program.Checker,
-		workingDirectory: workingDirectory,
-		options:          options,
-		solver:           solver,
-		libraryFiles:     map[*shimast.SourceFile]bool{},
-		projectFiles:     findProjectFiles(program, options),
-		contracts:        map[*shimast.Node]*Contract{},
-		shapes:           map[*shimast.Node]*shape{},
-		declaredShapes:   map[*shimast.Node]*shape{},
-		openShapes:       &openShapes{waiting: map[*shape][]*filledShape{}, filled: nil},
-		scalarShapes:     map[string]*shape{},
-		classShapes:      map[*shimast.Node]*shape{},
-		writtenTypes:     newTypeAnswers(),
-		madeShapes:       map[*shimast.Node]*shape{},
-		typeTrusts:       map[*shimast.Symbol]typeTrust{},
-		eitherShapes:     map[*shape][]*shape{},
-		readonlyTypes:    map[*shimchecker.Type]bool{},
-		foreignTypes:     map[*shimchecker.Type]bool{},
-		occurring:        map[typePair]bool{},
-		fitting:          map[typePair]bool{},
-		conditions:       map[*shape]bool{},
-		analysed:         map[*shape]bool{},
-		underKeys:        map[*shape]bool{},
-		reported:         map[string]bool{},
-		forms:            nil,
-		implicit:         nil,
-		effects:          newEffectsInference(),
-		identifiers:      map[*shimast.SourceFile]map[string][]*shimast.Node{},
-		mentions:         map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
-		namedVariables:   map[askedVariable]namedVariable{},
-		nameUses:         map[*shimast.SourceFile]*nameUses{},
-		symbols:          map[*shimast.Node]*shimast.Symbol{},
-		noVariables:      newSharedMap[*shimast.Symbol, bool](),
-		objectNames:      map[objectName]bool{},
-		leavingBlocks:    map[*shimast.Node]bool{},
-		trusted:          map[*shimast.Symbol]bool{},
-		constants:        nil,
-		unchanged:        map[*shimast.Symbol]bool{},
-		reportedPlaces:   map[*shimast.Node]map[*shimast.Node]bool{},
-		ownership:        true,
-		runtimeChecks:    true,
-		library:          nil,
-		diagnostics:      nil,
-		proved:           noneProved,
+		strangerAnswers:   newStrangerAnswers(),
+		objectAnswers:     newObjectAnswers(),
+		concealedAnswers:  newConcealedAnswers(),
+		occurrenceAnswers: newOccurrenceAnswers(),
+		program:           program,
+		checker:           program.Checker,
+		workingDirectory:  workingDirectory,
+		options:           options,
+		solver:            solver,
+		libraryFiles:      map[*shimast.SourceFile]bool{},
+		projectFiles:      findProjectFiles(program, options),
+		contracts:         map[*shimast.Node]*Contract{},
+		shapes:            map[*shimast.Node]*shape{},
+		declaredShapes:    map[*shimast.Node]*shape{},
+		openShapes:        &openShapes{waiting: map[*shape][]*filledShape{}, filled: nil},
+		scalarShapes:      map[string]*shape{},
+		classShapes:       map[*shimast.Node]*shape{},
+		writtenTypes:      newTypeAnswers(),
+		madeShapes:        map[*shimast.Node]*shape{},
+		typeTrusts:        map[*shimast.Symbol]typeTrust{},
+		eitherShapes:      map[*shape][]*shape{},
+		readonlyTypes:     map[*shimchecker.Type]bool{},
+		conditions:        map[*shape]bool{},
+		analysed:          map[*shape]bool{},
+		underKeys:         map[*shape]bool{},
+		reported:          map[string]bool{},
+		forms:             nil,
+		implicit:          nil,
+		effects:           newEffectsInference(),
+		identifiers:       map[*shimast.SourceFile]map[string][]*shimast.Node{},
+		mentions:          map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
+		namedVariables:    map[askedVariable]namedVariable{},
+		nameUses:          map[*shimast.SourceFile]*nameUses{},
+		symbols:           map[*shimast.Node]*shimast.Symbol{},
+		noVariables:       newSharedMap[*shimast.Symbol, bool](),
+		changeOwners:      newChangeOwners(),
+		objectNames:       map[objectName]bool{},
+		leavingBlocks:     map[*shimast.Node]bool{},
+		trusted:           map[*shimast.Symbol]bool{},
+		constants:         nil,
+		unchanged:         map[*shimast.Symbol]bool{},
+		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
+		ownership:         true,
+		runtimeChecks:     true,
+		library:           nil,
+		diagnostics:       nil,
+		proved:            noneProved,
+		detachedReceivers: nil,
+		everyValue:        anythingShape(),
+		plainValue:        anythingShape(),
+		assignedIn:        map[*shimast.Node]map[string]bool{},
+	}
+}
+
+func newStrangerAnswers() strangerAnswers {
+	return strangerAnswers{
+		strangeParameters: nil,
+		strangeWrites:     map[strangeWrite]bool{},
+		libraryStores:     map[foreignKey]bool{},
+		refused:           map[refusedOwner]bool{},
+	}
+}
+
+func newObjectAnswers() objectAnswers {
+	return objectAnswers{
+		madeObjects:    nil,
+		madeWritten:    map[string]bool{},
+		waitingObjects: nil,
+		waitingTypes:   nil,
+		typeObjects:    map[*shape][]*shape{},
+		objectPairs:    newObjectPairs(),
+		preserved:      map[shapePair]bool{},
+		openBreaks:     map[objectPair]bool{},
+	}
+}
+
+func newConcealedAnswers() concealedAnswers {
+	return concealedAnswers{
+		conditionBound:  map[*shimast.Symbol]bool{},
+		concealed:       map[*shape]bool{},
+		annotations:     map[*shape]*annotatedNames{},
+		referred:        map[*shape]*shimast.Symbol{},
+		unseen:          map[*shape]*unseenMembers{},
+		completedShapes: map[*shape]*shape{},
+	}
+}
+
+func newOccurrenceAnswers() occurrenceAnswers {
+	return occurrenceAnswers{
+		foreignTypes: map[*shimchecker.Type]bool{},
+		occurring:    map[typePair]bool{},
+		fitting:      map[typePair]bool{},
 	}
 }
 

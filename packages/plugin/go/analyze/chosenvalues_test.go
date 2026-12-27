@@ -264,6 +264,13 @@ func TestFieldsBehindASpread(test *testing.T) {
 	expectPrograms(test, "fields-behind-a-spread.txt")
 }
 
+// TestFieldsOfConditionalTypes verifies that a type which is not written out until somebody
+// asks for its fields hides none of them.
+func TestFieldsOfConditionalTypes(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "fields-of-conditional-types.txt")
+}
+
 // TestMembersOfPackages verifies that only a type that can stand for an object of a package
 // with a value among its members has a getter of the package.
 func TestMembersOfPackages(test *testing.T) {

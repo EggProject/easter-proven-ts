@@ -109,7 +109,7 @@ func joinVariables(component []*writtenVariables, none *sharedMap[*shimast.Symbo
 
 // unionOf is the larger set with what it lacks of the smaller one. Both share
 // most of their parts when the code of one runs that of the other.
-func unionOf(first, second *sharedMap[*shimast.Symbol, bool]) *sharedMap[*shimast.Symbol, bool] {
+func unionOf[Key comparable](first, second *sharedMap[Key, bool]) *sharedMap[Key, bool] {
 	if second == nil {
 		// Code of the same circle, which has no set yet.
 		return first
@@ -146,13 +146,47 @@ func (effects *functionEffects) addWritten(symbol *shimast.Symbol) {
 	}
 }
 
-// allWritten are the variables declared outside the function that a call can
-// write.
-func (analyzer *Analyzer) allWritten(effects *functionEffects) *sharedMap[*shimast.Symbol, bool] {
-	result := effects.variables.all(analyzer.noVariables).copied()
-	for symbol := range effects.written {
-		result.set(symbol, true)
+// writtenHere are the variables that a call can write and that the code walked names:
+// the value of any other one stands in no place that the walk knows. A project can have
+// thousands of variables, and each call would ask for all of them.
+func (walker *ownershipWalker) writtenHere(effects *functionEffects) []*shimast.Symbol {
+	inModules := effects.variables.all(walker.analyzer.noVariables)
+	written := maps.Clone(effects.written)
+
+	for _, symbol := range walker.moduleVariables() {
+		if inModules.has(symbol) {
+			written[symbol] = true
+		}
 	}
 
-	return result
+	return inDeclarationOrder(maps.All(written))
+}
+
+// moduleVariables are the variables of the modules that the code walked names.
+func (walker *ownershipWalker) moduleVariables() []*shimast.Symbol {
+	if walker.namedOutside != nil {
+		return walker.namedOutside
+	}
+
+	walked := walker.function
+	if walked == nil {
+		walked = walker.file.AsNode()
+	}
+
+	named := map[*shimast.Symbol]bool{}
+
+	visitAll(walked, func(node *shimast.Node) {
+		if node.Kind != shimast.KindIdentifier {
+			return
+		}
+
+		if symbol := walker.symbolOf(node); isModuleVariable(symbol) {
+			named[symbol] = true
+		}
+	})
+
+	// An empty answer is one, too.
+	walker.namedOutside = append([]*shimast.Symbol{}, inDeclarationOrder(maps.All(named))...)
+
+	return walker.namedOutside
 }

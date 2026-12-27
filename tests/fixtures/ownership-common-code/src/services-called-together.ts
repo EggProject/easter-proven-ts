@@ -223,7 +223,7 @@ interface Weighing {
   weigh(first: { readonly price: number }, second: { readonly price: number }): number;
 }
 
-// CP403: the function that a name in a variable stands for is not searched.
+// CP403: a function of the project that writes its argument can stand under a name in brackets.
 export function weighed(weighing: Weighing, item: { readonly price: number }): number {
   return weighing[0](item, item);
 }

@@ -73,35 +73,35 @@ want: item is used after it was moved into parameter item of r.gox
 class B { gox(item: Item): unknown { return item.price; } }
 declare class Far { gox(item: Item): unknown }
 const r: B = new Far();
-export function f(): Item { const item: Item = { price: 1 }; r.gox(item); item.price = 2; return item; }
+export function f(): Good { const item: Good = { price: 1 }; r.gox(item); return item; }
 
 === what a declared function returns
 want: item is used after it was moved into parameter item of r.gox
 class B { gox(item: Item): unknown { return item.price; } }
 declare function other(): { gox(item: Item): unknown };
 const r: B = other();
-export function f(): Item { const item: Item = { price: 1 }; r.gox(item); item.price = 2; return item; }
+export function f(): Good { const item: Good = { price: 1 }; r.gox(item); return item; }
 
 === a value of the type any under a private field
 want: item is used after it was moved into parameter item of r.add
 class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return item.price; } }
 function g(other: any): B { return other; }
 const r: B = g(new Set<Item>());
-export function f(): Item { const item: Item = { price: 1 }; r.add(item); item.price = 2; return item; }
+export function f(): Good { const item: Good = { price: 1 }; r.add(item); return item; }
 
 === an array of any
 want: item is used after it was moved into parameter item of one.add
 class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return item.price; } }
 const all: any[] = [new Set<Item>()];
 const r: B[] = all;
-export function f(): Item { const item: Item = { price: 1 }; const one = r[0]; if (one !== undefined) { one.add(item); } item.price = 2; return item; }
+export function f(): Good { const item: Good = { price: 1 }; const one = r[0]; if (one !== undefined) { one.add(item); } return item; }
 
 === an assertion from unknown
 want: item is used after it was moved into parameter item of r.add
 class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return item.price; } }
 function g(other: unknown): B { return other as B; }
 const r: B = g(new Set<Item>());
-export function f(): Item { const item: Item = { price: 1 }; r.add(item); item.price = 2; return item; }
+export function f(): Good { const item: Good = { price: 1 }; r.add(item); return item; }
 
 === an assertion from an interface
 want: item is used after it was moved into parameter item of r.add
@@ -109,13 +109,13 @@ class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return i
 interface Has { add(item: Item): unknown }
 function g(other: Has): B { return other as B; }
 const r: B = g(new Set<Item>());
-export function f(): Item { const item: Item = { price: 1 }; r.add(item); item.price = 2; return item; }
+export function f(): Good { const item: Good = { price: 1 }; r.add(item); return item; }
 
 === a type predicate
 want: item is used after it was moved into parameter item of r.add
 class B { private n: number = 0; add(item: Item): unknown { this.n = 1; return item.price; } }
 function g(other: unknown): other is B { return other !== null; }
-export function f(): Item { const item: Item = { price: 1 }; const r: unknown = new Set<Item>(); if (g(r)) { r.add(item); } item.price = 2; return item; }
+export function f(): Good { const item: Good = { price: 1 }; const r: unknown = new Set<Item>(); if (g(r)) { r.add(item); } return item; }
 
 === an object of the class
 class Cart { total: number = 0; add(item: Item): void { this.total += item.price; } }

@@ -23,6 +23,8 @@ const (
 	memberValue
 	// constantElements are the elements of the array literal of a constant.
 	constantElements
+	// constantSteps are what a loop gets from the list of a constant.
+	constantSteps
 )
 
 // typeAnswer is the type found for a question, or nil.

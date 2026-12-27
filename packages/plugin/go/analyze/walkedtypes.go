@@ -23,11 +23,42 @@ func (analyzer *Analyzer) walkedType(expression *shimast.Node) *shape {
 		return element
 	}
 
-	if types := analyzer.typesPutTogether(skipOuter(expression)); len(types) > settings.EmptyLength {
+	named := skipOuter(expression)
+
+	list := analyzer.copyNamed(named)
+	if list == named {
+		return analyzer.typePutTogether(list)
+	}
+
+	// Two lists can each be made of the two before, so the ways to the first one double.
+	question := typeQuestion{symbol: analyzer.valueSymbol(named), about: constantSteps}
+
+	return analyzer.writtenTypes.answer(question, func() *shape { return analyzer.typePutTogether(list) })
+}
+
+// typePutTogether is the type of the elements of a list that is made of others, or nil.
+func (analyzer *Analyzer) typePutTogether(list *shimast.Node) *shape {
+	if types := analyzer.typesPutTogether(list); len(types) > settings.EmptyLength {
 		return analyzer.eitherShape(types, sameShape)
 	}
 
 	return nil
+}
+
+// copyNamed is the list that a constant without a type of its own names, such as
+// const copy = [...items], and every other expression itself. Only a list that is written
+// before counts, so the search ends for const list = [...list], too.
+func (analyzer *Analyzer) copyNamed(list *shimast.Node) *shimast.Node {
+	if list.Kind != shimast.KindIdentifier {
+		return list
+	}
+
+	initializer := constantInitializer(analyzer.valueSymbol(list))
+	if initializer != nil && sourceFileOf(initializer) == sourceFileOf(list) && initializer.End() < list.Pos() {
+		return skipOuter(initializer)
+	}
+
+	return list
 }
 
 func sameShape(declared *shape) *shape { return declared }

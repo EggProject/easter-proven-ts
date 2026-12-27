@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -26,6 +27,12 @@ type placedValue struct {
 	// one that is put into the place.
 	from *shimast.Node
 	into string
+	// written are the places inside the value that the function which gets it can write, or
+	// none when it is not only lent.
+	written writtenPlaces
+	// lent is set when a function that nobody can name can hold the value there, and the
+	// function walked goes on using it.
+	lent bool
 }
 
 // places records that a place holds the value of some holders from now on, and
@@ -99,11 +106,7 @@ func (walker *ownershipWalker) reportSecondPlace(current *holder, place placedVa
 // shownType is the type that shows where the value of a holder fits: the
 // declared one, or the type that shows nothing.
 func (current *holder) shownType() *shape {
-	if current.ofBinding().retyped {
-		return newShape(shapeAnything, "unknown")
-	}
-
-	return current.declared
+	return cmp.Or(current.ofBinding().retyped, current.declared)
 }
 
 // canStandAt reports whether the value of a holder can be in two places, which
@@ -160,6 +163,7 @@ func (walker *ownershipWalker) returnsValue(value *shimast.Node, holders []*hold
 
 	walker.places(holders, placedValue{
 		declared: walker.resultShape(), at: value, from: value, into: "the result of " + walker.name,
+		lent: false, written: "",
 	})
 }
 
@@ -199,6 +203,7 @@ func (walker *ownershipWalker) throwsValue(value *shimast.Node, holders []*holde
 	walker.places(holders, placedValue{
 		declared: walker.analyzer.writtenType(value), at: value, from: value,
 		into: "the error " + walker.name + " throws",
+		lent: false, written: "",
 	})
 }
 
@@ -290,7 +295,7 @@ func (walker *ownershipWalker) sharedPart(pattern *shimast.Node) *holder {
 		shared = &holder{
 			symbol: walker.unnamedValue(), declared: nil, name: nodeText(walker.file, pattern), kind: holderLocal,
 			position: receiverPosition, iterated: nil, mutable: true, origin: nil, apart: nil,
-			shared: true, declaration: false, retyped: false,
+			shared: true, declaration: false, retyped: nil,
 		}
 		walker.sharedParts[pattern] = shared
 
@@ -319,6 +324,36 @@ func (analyzer *Analyzer) repeats(change, known looseChange) bool {
 	return change.declared.name == known.declared.name &&
 		analyzer.keepsConditionsOf(known.declared, change.declared, known.declared) &&
 		analyzer.keepsConditionsOf(known.declared, known.declared, change.declared)
+}
+
+// breaksLent reports a change of a value that a function which nobody can name can still
+// hold, through a type that does not keep the conditions this function relies on.
+func (walker *ownershipWalker) breaksLent(node *shimast.Node, holders []*holder, declared *shape) {
+	if walker.summary != nil || walker.reported[node] {
+		return
+	}
+
+	for _, current := range holders {
+		places := walker.state.placed.at(current).elements
+
+		index := slices.IndexFunc(places, func(place placedValue) bool {
+			return place.lent && !walker.analyzer.keepsConditionsOf(current.shownType(), declared, place.declared)
+		})
+		if index < settings.FirstElement {
+			continue
+		}
+
+		place := places[index]
+
+		walker.reported[node] = true
+		walker.report(node, diagnostic.SecondHolder,
+			nodeText(walker.file, node)+" changes the object that went into "+place.into+" at "+
+				walker.analyzer.location(walker.file, place.at)+
+				", which can still hold it, through a type that allows a write that breaks a condition of it",
+			"make the change through a type with the same conditions, or pass a new object with the same fields")
+
+		return
+	}
 }
 
 // loosens records such a change of a value that the names of a pattern share.

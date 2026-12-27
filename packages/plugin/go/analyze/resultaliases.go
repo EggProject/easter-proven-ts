@@ -5,6 +5,8 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // resultAlias is the result of a call that can be, hold or be a part of an
@@ -209,7 +211,7 @@ func (analyzer *Analyzer) canBreak(held, relied *shape) bool {
 		return false
 	}
 
-	targets, sources := objectsIn(held), objectsIn(relied)
+	targets, sources := analyzer.objectsIn(held), analyzer.objectsIn(relied)
 
 	return slices.ContainsFunc(targets, func(target *shape) bool {
 		return slices.ContainsFunc(sources, func(source *shape) bool {
@@ -232,28 +234,22 @@ func (analyzer *Analyzer) canBreakAs(held, relied *shape) bool {
 }
 
 // objectsIn are the types of the objects a value of a type can hold, itself
-// first, and of every value whose type does not show what it holds.
-func objectsIn(declared *shape) []*shape {
-	return objectsInside(declared, map[*shape]bool{})
-}
+// first, and of every value whose type does not show what it holds. The caller
+// does not change the list.
+func (analyzer *Analyzer) objectsIn(declared *shape) []*shape {
+	known, found := analyzer.typeObjects[declared]
+	if !found {
+		numbers := analyzer.objectPairs.valued.in(declared)
+		known = make([]*shape, settings.EmptyLength, len(numbers))
 
-func objectsInside(declared *shape, seen map[*shape]bool) []*shape {
-	if seen[declared] || holdsNoObject(declared) {
-		return nil
+		for _, number := range numbers {
+			known = append(known, analyzer.objectPairs.valued.shapes[number])
+		}
+
+		analyzer.typeObjects[declared] = known
 	}
 
-	seen[declared] = true
-
-	var found []*shape
-	if declared.kind != shapeUnion && declared.kind != shapeIntersection {
-		found = append(found, declared)
-	}
-
-	for _, inner := range partsOfShape(declared) {
-		found = append(found, objectsInside(inner, seen)...)
-	}
-
-	return found
+	return known
 }
 
 // holdsNoObject reports whether a value of the type is never an object.

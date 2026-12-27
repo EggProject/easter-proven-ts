@@ -73,6 +73,53 @@ func namesakePrograms() []growingProgram {
 	}
 }
 
+// lendingPrograms give an object to a function that nobody can name, whose type is compared
+// with the types of the project.
+func lendingPrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "interfaces that hold the one before", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "interface Part0 { price: PositiveOrZeroNumber }\n",
+			step: "interface Part# { name#: string; next: Part#- }\n" +
+				"export function call#(look: (part: Part#) => void, part: Part#): void { look(part); }\n",
+			end: "",
+		},
+		{
+			name: "interfaces that promise the one before", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "interface Part0 { price: number }\n",
+			step: "interface Part# { name#: string; next: Promise<Part#-> }\n" +
+				"export function call#(look: (part: Promise<Part#>) => void, part: Promise<Part#>): void {\n" +
+				"  look(part);\n}\n",
+			end: "",
+		},
+		{
+			name: "callbacks for a generic type", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "interface Box<Value> { value: Value }\n",
+			step: "interface Good# { price: PositiveOrZeroNumber; name#: string }\n" +
+				"export function call#(look: (box: Box<Good#>) => void, box: Box<Good#>): void { look(box); }\n",
+			end: "",
+		},
+		{
+			name: "classes that store what they get", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "interface Good { price: PositiveOrZeroNumber }\n",
+			step: "class Shelf# { kept#: Good[] = []; take(good: Good): void { this.kept#.push(good); } }\n" +
+				"export function use#(shelf: Shelf#, own: Good): void { shelf.take(own); }\n",
+			end: "",
+		},
+		{
+			name: "members of a union that a conditional type writes out", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "interface Good { price: PositiveOrZeroNumber; size: string }\n" +
+				"export function change(other: { price: number; weight: number }): void { other.price = 2; }\n" +
+				"export function call(look: (good: Good) => void, good: Good): void { look(good); }\n" +
+				"type Pair<First, Last> = First extends string ? Last extends string ? " +
+				"{ readonly first: First; readonly last: Last } : never : never;\n" +
+				"export interface Held<First extends Name, Last extends Name> { readonly pair: Pair<First, Last> }\n" +
+				"type Name = \"name0\"\n",
+			step: "  | \"name#\"\n", end: ";\n",
+		},
+	}
+}
+
 // repeatingPrograms have a step that is written many times.
 func repeatingPrograms() []growingProgram {
 	return []growingProgram{
@@ -133,7 +180,7 @@ func repeatingPrograms() []growingProgram {
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
-	programs := slices.Concat(repeatingPrograms(), chainedPrograms(), namesakePrograms())
+	programs := slices.Concat(repeatingPrograms(), chainedPrograms(), namesakePrograms(), lendingPrograms())
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 
 	empty := allocated(test, "")

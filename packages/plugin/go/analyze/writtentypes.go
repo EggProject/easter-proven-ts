@@ -58,8 +58,15 @@ func (analyzer *Analyzer) computedType(expression *shimast.Node) *shape {
 
 // typeOfMember is the type of a field, or of a value under the name of a key.
 func (analyzer *Analyzer) typeOfMember(access *shimast.Node) *shape {
-	if declared := analyzer.memberType(analyzer.valueSymbol(access.Name())); declared != nil {
+	symbol := analyzer.valueSymbol(access.Name())
+	if declared := analyzer.memberType(symbol); declared != nil {
 		return declared
+	}
+
+	if symbol != nil && len(symbol.Declarations()) == singleArgument {
+		if only := symbol.Declarations()[settings.FirstElement]; only.Kind == shimast.KindSetAccessor {
+			return analyzer.argumentShape(only.Parameters()[settings.FirstElement])
+		}
 	}
 
 	return indexedType(analyzer.writtenType(access.Expression()))
@@ -519,14 +526,20 @@ func (analyzer *Analyzer) unionOf(parts []*shape) *shape {
 	return either
 }
 
-// receiverType is the type of this in a member of a class.
+// receiverType is the type of this in a member of a class or of an object literal, or nil.
 func (analyzer *Analyzer) receiverType(this *shimast.Node) *shape {
 	owner := thisOwner(this)
-	if owner == nil || owner.Parent == nil || !isClass(owner.Parent) {
+	if owner == nil {
 		return nil
 	}
 
-	return analyzer.classShape(owner.Parent)
+	if shimast.IsFunctionLike(owner) {
+		if stated := thisParameterOf(owner); stated != nil {
+			return analyzer.shapeOf(stated.Type())
+		}
+	}
+
+	return analyzer.memberOwnerType(owner.Parent)
 }
 
 // extendedType is the type of super in a class that extends a collection of the
@@ -576,6 +589,7 @@ func (analyzer *Analyzer) classShape(class *shimast.Node) *shape {
 	}
 
 	resolved := newShape(shapeObject, thisKeyword)
+	resolved.declaration = class
 	analyzer.classShapes[class] = resolved
 	resolved.fields = analyzer.declarationFields([]*shimast.Node{class})
 
@@ -596,12 +610,14 @@ func (analyzer *Analyzer) classShape(class *shimast.Node) *shape {
 // can hold a part of the other. A type that is not known can break it.
 func (analyzer *Analyzer) keepsConditions(held, relied *shape) bool {
 	if relied != nil && !analyzer.hasConditions(relied) &&
-		!slices.ContainsFunc(objectsIn(relied), analyzer.hasConditions) {
+		!slices.ContainsFunc(analyzer.objectsIn(relied), analyzer.hasConditions) {
 		return true
 	}
 
 	return held != nil && relied != nil &&
-		!slices.ContainsFunc(objectsIn(held), func(target *shape) bool { return analyzer.writeBreaks(target, relied) })
+		!slices.ContainsFunc(analyzer.objectsIn(held), func(target *shape) bool {
+			return analyzer.writeBreaks(target, relied)
+		})
 }
 
 // keepsConditionsOf is keepsConditions for two references that reach a value of
@@ -615,9 +631,16 @@ func (analyzer *Analyzer) keepsConditionsOf(value, held, relied *shape) bool {
 	}
 
 	value, _ = optionalInner(value)
+	sources := slices.DeleteFunc(slices.Clone(analyzer.objectsIn(relied)), func(source *shape) bool {
+		return !analyzer.hasConditions(source)
+	})
 
-	return !slices.ContainsFunc(objectsIn(held), func(target *shape) bool {
-		return slices.ContainsFunc(objectsIn(relied), func(source *shape) bool {
+	if len(sources) == settings.EmptyLength {
+		return true
+	}
+
+	return !slices.ContainsFunc(analyzer.objectsIn(held), func(target *shape) bool {
+		return slices.ContainsFunc(sources, func(source *shape) bool {
 			return analyzer.breaksAs(value, target, source)
 		})
 	})
@@ -626,15 +649,20 @@ func (analyzer *Analyzer) keepsConditionsOf(value, held, relied *shape) bool {
 // breaksAs reports whether a write to an object of type target can break a
 // condition of one of type source when a value can be, or have in it, both.
 func (analyzer *Analyzer) breaksAs(value, target, source *shape) bool {
-	if !isPlainObject(target) || !isPlainObject(source) {
+	return analyzer.breaksTogether(isPlainObject(target) && isPlainObject(source) &&
+		fits(value, target) && fits(value, source), target, source)
+}
+
+// breaksTogether is breaksAs, where fitting says that the value has the fields of both.
+func (analyzer *Analyzer) breaksTogether(fitting bool, target, source *shape) bool {
+	switch {
+	case !isPlainObject(target) || !isPlainObject(source):
 		return analyzer.hasConditions(source) && analyzer.writeBreaks(target, source)
-	}
-
-	if fits(value, target) && fits(value, source) {
+	case fitting:
 		return !analyzer.preservesShown(target, source)
+	default:
+		return !areUnrelated(target, source) && analyzer.weakerName(target, source)
 	}
-
-	return !areUnrelated(target, source) && analyzer.weakerName(target, source)
 }
 
 // fits reports whether a value of a type can stand where an object with some
@@ -681,7 +709,7 @@ func isWeakType(declared *shape) bool {
 // outside the project is no object of the project.
 func (analyzer *Analyzer) writeBreaks(target, relied *shape) bool {
 	if target.indexed != nil {
-		return slices.ContainsFunc(objectsIn(relied), func(source *shape) bool {
+		return slices.ContainsFunc(analyzer.objectsIn(relied), func(source *shape) bool {
 			return analyzer.weakerIndexed(target, source)
 		})
 	}
@@ -690,7 +718,7 @@ func (analyzer *Analyzer) writeBreaks(target, relied *shape) bool {
 	case shapeFunction:
 		return false
 	case shapeObject, shapeArray, shapeMap, shapeSet, shapeTuple:
-		return slices.ContainsFunc(objectsIn(relied), func(source *shape) bool {
+		return slices.ContainsFunc(analyzer.objectsIn(relied), func(source *shape) bool {
 			return analyzer.weakerIndexed(target, source)
 		})
 	default:
@@ -769,6 +797,34 @@ func isStructural(declared *shape) bool {
 	return declared.kind == shapeScalar || declared.kind == shapeObject || declared.isList()
 }
 
+// writesReadonlyPart is writesReadonly for a place that holds a value or a part of it:
+// an element of a list, or an object that a union can be.
+func (analyzer *Analyzer) writesReadonlyPart(held, given *shape) bool {
+	if writesReadonly(held, given, map[shapePair]bool{}) {
+		return true
+	}
+
+	if held == nil || given == nil {
+		return false
+	}
+
+	return slices.ContainsFunc(analyzer.heldParts(held, given), func(target *shape) bool {
+		return slices.ContainsFunc(analyzer.objectsIn(given), func(source *shape) bool {
+			return canBeOneObject(target, source) && writesReadonly(target, source, map[shapePair]bool{})
+		})
+	})
+}
+
+// heldParts are the types in a place that can hold a value or a part of it. In a place of
+// the same type each part of the value stands at the place of that part.
+func (analyzer *Analyzer) heldParts(held, given *shape) []*shape {
+	if held == given || held.declaration != nil && held.declaration == given.declaration && held.name == given.name {
+		return []*shape{held}
+	}
+
+	return analyzer.objectsIn(held)
+}
+
 // writesReadonly reports whether a place of type held allows a write that a
 // parameter of type given does not: a readonly field or element of the one can
 // be written in the other. The parameter type does not show the conditions the
@@ -791,23 +847,82 @@ func writesReadonly(held, given *shape, seen map[shapePair]bool) bool {
 		return !heldInner.outside && !heldInner.fixed
 	}
 
-	return heldInner.kind == givenInner.kind && writesReadonlyParts(heldInner, givenInner, seen)
+	return writesReadonlyInner(heldInner, givenInner, seen)
 }
 
-func writesReadonlyParts(held, given *shape, seen map[shapePair]bool) bool {
-	switch held.kind {
-	case shapeArray:
-		return given.readonly && !held.readonly || writesReadonly(held.element(), given.element(), seen)
-	case shapeObject:
-		return slices.ContainsFunc(given.fields, func(givenField *field) bool {
-			heldField, found := held.field(givenField.name)
-
-			return found && (givenField.readonly && !heldField.readonly ||
-				writesReadonly(heldField.shape, givenField.shape, seen))
-		})
+// writesReadonlyInner is writesReadonly for two types that are not optional.
+func writesReadonlyInner(held, given *shape, seen map[shapePair]bool) bool {
+	switch {
+	case held.kind == shapeUnion || given.kind == shapeUnion:
+		return writesReadonlyAlternative(held, given, seen)
+	case held.kind != given.kind:
+		return isObjectType(held) && isObjectType(given) && !areDistinct(held, given)
 	default:
+		return writesReadonlyParts(held, given, seen)
+	}
+}
+
+// writesReadonlyAlternative is writesReadonly for two types of which one is a union: some
+// object that both can be is written.
+func writesReadonlyAlternative(held, given *shape, seen map[shapePair]bool) bool {
+	return slices.ContainsFunc(alternativesOf(held), func(target *shape) bool {
+		return slices.ContainsFunc(alternativesOf(given), func(source *shape) bool {
+			return canBeOneObject(target, source) && writesReadonly(target, source, seen)
+		})
+	})
+}
+
+// isObjectType reports whether a type has the parts of an object: its fields, its elements
+// or its entries. Two such types of different kinds are not compared part by part.
+func isObjectType(declared *shape) bool {
+	return declared.kind == shapeObject || declared.isList() || declared.kind == shapeMap || declared.kind == shapeSet
+}
+
+// alternativesOf are the members of a union, or the type itself.
+func alternativesOf(declared *shape) []*shape {
+	if declared.kind == shapeUnion {
+		return declared.members
+	}
+
+	return []*shape{declared}
+}
+
+// writesReadonlyParts is writesReadonly for the parts of two types of one kind.
+func writesReadonlyParts(held, given *shape, seen map[shapePair]bool) bool {
+	if held.kind == shapeObject {
+		return writesReadonlyField(held, given, seen)
+	}
+
+	if !isObjectType(held) {
 		return false
 	}
+
+	if given.readonly && !held.readonly {
+		return true
+	}
+
+	for index := range min(len(held.members), len(given.members)) {
+		if writesReadonly(held.members[index], given.members[index], seen) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// writesReadonlyField is writesReadonlyParts for two object types.
+func writesReadonlyField(held, given *shape, seen map[shapePair]bool) bool {
+	if held.indexed != nil && given.indexed != nil &&
+		(held.writableKeys && !given.writableKeys || writesReadonly(held.indexed, given.indexed, seen)) {
+		return true
+	}
+
+	return slices.ContainsFunc(given.fields, func(givenField *field) bool {
+		heldField, found := held.field(givenField.name)
+
+		return found && (givenField.readonly && !heldField.readonly ||
+			writesReadonly(heldField.shape, givenField.shape, seen))
+	})
 }
 
 // placedType is the type of the elements an array method or a method of a

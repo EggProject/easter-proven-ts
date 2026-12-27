@@ -15,6 +15,7 @@ import (
 const (
 	promiseTypeName  = "Promise"
 	resolveMethod    = "resolve"
+	resolversMethod  = "withResolvers"
 	allMethod        = "all"
 	thenMethod       = "then"
 	settledByUnknown = " (the value a promise the prover does not analyse resolves to)"

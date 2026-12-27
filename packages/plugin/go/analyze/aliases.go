@@ -732,7 +732,7 @@ func (prover *prover) writtenBehind(declared *shape, written *shimast.Node, name
 		names = inner.members
 	}
 
-	relied := objectsIn(own)
+	relied := prover.analyzer.objectsIn(own)
 
 	return slices.ContainsFunc(names, func(weaker *shape) bool {
 		return slices.ContainsFunc(relied, func(part *shape) bool {
@@ -976,7 +976,23 @@ func (analyzer *Analyzer) preserves(target, source *shape) bool {
 // preservesShown is preserves without the values under the keys of a Record or
 // an index signature.
 func (analyzer *Analyzer) preservesShown(target, source *shape) bool {
-	return analyzer.preservesSeen(target, source, map[shapePair]bool{})
+	if target == source || !analyzer.hasConditions(source) {
+		return true
+	}
+
+	if known, found := analyzer.preserved[shapePair{target: target, source: source}]; found {
+		return known
+	}
+
+	seen := map[shapePair]bool{}
+
+	preserved := analyzer.preservesSeen(target, source, seen)
+	if preserved {
+		// No pair that the comparison met loses a condition, also not one it met twice.
+		maps.Copy(analyzer.preserved, seen)
+	}
+
+	return preserved
 }
 
 // shapePair is a target and a source shape preserves compares; seen pairs end
@@ -986,13 +1002,28 @@ type shapePair struct {
 	source *shape
 }
 
+// preservesSeen is preservesShown inside of one comparison. What loses a condition does so
+// in every comparison, and what loses none here can rest on a pair whose answer is open.
 func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePair]bool) bool {
 	pair := shapePair{target: target, source: source}
 	if target == source || !analyzer.hasConditions(source) || seen[pair] {
 		return true
 	}
 
-	seen[pair] = true
+	known, found := analyzer.preserved[pair]
+	if !found {
+		seen[pair] = true
+
+		known = analyzer.preservesPair(target, source, seen)
+		if !known {
+			analyzer.preserved[pair] = false
+		}
+	}
+
+	return known
+}
+
+func (analyzer *Analyzer) preservesPair(target, source *shape, seen map[shapePair]bool) bool {
 	targetInner, _ := optionalInner(target)
 	sourceInner, _ := optionalInner(source)
 
