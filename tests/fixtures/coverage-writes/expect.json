@@ -1060,6 +1060,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 66,
+        "contains": ["Contract not proven for variable held.price of lower when it returns"]
+      },
+      {
+        "code": "CP200",
         "file": "src/weaker-write-in-a-field.ts",
         "line": 9,
         "contains": ["Contract not proven for variable item.price of field written when it returns"]

@@ -814,6 +814,33 @@ func TestFieldsOfAClassThatIsNotNamedCount(test *testing.T) {
 	})
 }
 
+// TestCapturedVariableThatGetsAnotherObject verifies that a variable which a function
+// captured can hold another object than the literal it is declared with, when the
+// function around it, or another one there, assigns it.
+func TestCapturedVariableThatGetsAnotherObject(test *testing.T) {
+	test.Parallel()
+
+	const (
+		lowering = "((held as { price: number }).price = -1)"
+		declared = "function helper(item: Priced): void { let held: Priced = { price: 1 }; "
+		uses     = " }\nexport function use(item: Item): PositiveOrZeroNumber { helper(item); return item.price; }\n"
+	)
+
+	lost := "[CP200] Contract not proven for variable held.price of "
+
+	expectCases(test, []effectCase{
+		{name: "in a function", want: []string{lost + "lower when it returns"}, source: declared +
+			"held = item; const lower = (): number => " + lowering + "; lower();" + uses},
+		{name: "in a field", want: []string{lost + "field lowered when it returns"}, source: declared +
+			"class Step { public readonly lowered: number = " + lowering + "; } held = item; new Step();" + uses},
+		{name: "assigned by another function", want: []string{lost + "lower when it returns"}, source: declared +
+			"const lower = (): number => " + lowering + "; const set = (): void => { held = item; }; set(); lower();" +
+			uses},
+		{name: "never assigned", want: nil, source: declared +
+			"const read = (): number => held.price; if (read() > item.price) { throw new Error(\"low\"); }" + uses},
+	})
+}
+
 // TestConstantsThatNameEachOtherEndTheAnalysis verifies that the analysis of code that
 // TypeScript rejects ends, because its errors are shown after it.
 func TestConstantsThatNameEachOtherEndTheAnalysis(test *testing.T) {

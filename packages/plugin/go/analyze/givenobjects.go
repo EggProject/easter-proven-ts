@@ -43,8 +43,21 @@ func (prover *prover) holdsLiteral(symbol *shimast.Symbol) bool {
 	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
 		declaration.Initializer() != nil &&
 		skipOuter(declaration.Initializer()).Kind == shimast.KindObjectLiteralExpression &&
-		(isConstant(symbol) || !prover.volatile[symbol.Name()] &&
-			!prover.analyzer.assignedNames(prover.scope)[symbol.Name()])
+		(isConstant(symbol) || !prover.isAssigned(symbol))
+}
+
+// isAssigned reports whether something assigns a variable after its declaration. One
+// that the function captured can also be assigned by the function around it, or by
+// another one there.
+func (prover *prover) isAssigned(symbol *shimast.Symbol) bool {
+	name, declaration := symbol.Name(), symbol.ValueDeclaration()
+
+	around := functionAround(declaration)
+	if around != nil && !within(declaration, prover.scope) {
+		return prover.analyzer.assignedAnywhere(around)[name]
+	}
+
+	return prover.volatile[name] || prover.analyzer.assignedNames(prover.scope)[name]
 }
 
 func isParameter(symbol *shimast.Symbol) bool {
