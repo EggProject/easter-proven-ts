@@ -169,6 +169,8 @@ func (flow *programFlow) spread() {
 
 // member is the cell of a named member of an entity.
 func (flow *programFlow) member(owner *entity, name string) *valueCell {
+	owner = flow.writtenOwner(owner)
+
 	if cell, found := owner.members[name]; found {
 		return cell
 	}

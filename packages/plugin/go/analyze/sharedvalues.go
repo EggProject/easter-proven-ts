@@ -268,6 +268,16 @@ func (flow *programFlow) newGiven(origin *givenOrigin) *entity {
 	return made
 }
 
+// writtenOwner is the entity that keeps what is written to a member. A value that is not known
+// can be each object that other code has got, so a write to it counts as one to an answer.
+func (flow *programFlow) writtenOwner(owner *entity) *entity {
+	if flow.given != nil && owner.kind == unknownEntity {
+		return flow.given.answers
+	}
+
+	return owner
+}
+
 // noteWritten lets the answers of other code give everything that is written to a member
 // of a value from outside.
 func (flow *programFlow) noteWritten(owner *entity, name string, cell *valueCell) {
@@ -283,10 +293,10 @@ func (flow *programFlow) noteWritten(owner *entity, name string, cell *valueCell
 // object on from every place where one arrives takes time and memory without a limit.
 func (flow *programFlow) readable(owner *entity, name string) *valueCell {
 	switch {
+	case flow.isBack(owner):
+		return flow.handedBack(flow.member(flow.outside, name))
 	case owner.origin == nil:
 		return flow.member(owner, name)
-	case owner.origin.isBack():
-		return flow.handedBack(flow.member(flow.outside, name))
 	default:
 		return flow.viewOf(owner, name, func(other *entity) *valueCell { return flow.member(other, name) })
 	}
@@ -295,13 +305,20 @@ func (flow *programFlow) readable(owner *entity, name string) *valueCell {
 // everyReadable is readable for a name that is not known.
 func (flow *programFlow) everyReadable(owner *entity) *valueCell {
 	switch {
+	case flow.isBack(owner):
+		return flow.handedBack(flow.outside.every)
 	case owner.origin == nil:
 		return owner.every
-	case owner.origin.isBack():
-		return flow.handedBack(flow.outside.every)
 	default:
 		return flow.viewOf(owner, "", func(other *entity) *valueCell { return other.every })
 	}
+}
+
+// isBack reports whether an entity stands for values that other code can have got from the
+// program before: an answer, whatever such code throws, or a value that is not known.
+func (flow *programFlow) isBack(held *entity) bool {
+	return flow.given != nil && (held == flow.outside || held.kind == unknownEntity ||
+		held.origin != nil && held.origin.isBack())
 }
 
 // handedBack holds returned as soon as a cell of values that other code has holds one.
@@ -417,15 +434,28 @@ func (flow *programFlow) writeAnywhere(call *callFlow, contents *valueCell) {
 	}
 
 	for _, written := range call.arguments {
-		flow.each(written, func(held *entity) { flow.move(contents, flow.member(held, anyMember)) })
+		flow.each(written, func(held *entity) { flow.writeEverywhere(call, held, contents) })
 	}
 
 	// Object itself, whose function it is, keeps nothing.
 	flow.each(call.receiver, func(held *entity) {
 		if flow.keepsArguments(held) {
-			flow.move(contents, flow.member(held, anyMember))
+			flow.writeEverywhere(call, held, contents)
 		}
 	})
+}
+
+// writeEverywhere writes to every member of an entity. A read gets an unknown value, which can
+// be each object of the program, and other code counts as holding the contents. To pass each of
+// them on to every such member takes time and memory without a limit.
+func (flow *programFlow) writeEverywhere(call *callFlow, held *entity, contents *valueCell) {
+	if held.kind != unknownEntity {
+		flow.put(flow.member(held, anyMember), flow.unknown)
+	}
+
+	passing := *call
+	passing.arguments = []*valueCell{contents}
+	flow.giveAway(&passing)
 }
 
 // runsLibrary follows a function of the library that runs without a call in the source: a
@@ -439,7 +469,7 @@ func (flow *programFlow) runsLibrary(call *callFlow, target *entity) bool {
 	flow.put(call.result, flow.unknown)
 	flow.each(call.receiver, func(held *entity) {
 		for _, argument := range call.arguments {
-			flow.move(argument, flow.member(held, anyMember))
+			flow.writeEverywhere(call, held, argument)
 		}
 	})
 
@@ -513,7 +543,7 @@ func (flow *programFlow) runBound(call *callFlow, bound *entity) {
 		flow.membersOf(held, contents)
 
 		if flow.keepsArguments(held) {
-			flow.move(contents, flow.member(held, anyMember))
+			flow.writeEverywhere(call, held, contents)
 		}
 	})
 

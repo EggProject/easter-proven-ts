@@ -260,6 +260,33 @@
         ]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/a-promise-gives-the-list.ts",
+        "line": 3,
+        "contains": ["Not proven that run goes on after this await"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/a-promise-gives-the-list.ts",
+        "line": 4,
+        "contains": ["names cannot be moved into parameter list of resolve"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-promise-gives-the-list.ts",
+        "line": 6,
+        "contains": ["End not proven for the for...of over names in run"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-promise-gives-the-list.ts",
+        "line": 6,
+        "contains": [
+          "names is used after it was captured by the function at src/a-promise-gives-the-list.ts:3, which can run after run returns"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/a-replaced-method.ts",
         "line": 8,
@@ -352,6 +379,20 @@
       },
       {
         "code": "CP200",
+        "file": "src/a-write-behind-a-bound-get.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over names in run"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/a-write-behind-a-bound-get.ts",
+        "line": 14,
+        "contains": [
+          "box is used after it was moved into parameter argument 1 of all.get.bind at src/a-write-behind-a-bound-get.ts:8"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/a-write-behind-a-parameter.ts",
         "line": 8,
         "contains": [
@@ -387,6 +428,26 @@
           "box.numbers.push(2) at src/an-empty-list-of-two-types.ts:9 can add an element to box.pairs during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-error-gets-the-list.ts",
+        "line": 7,
+        "contains": ["End not proven for the for...of over names in run"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/an-error-gets-the-list.ts",
+        "line": 7,
+        "contains": [
+          "names is used after it was moved into new Error(\"a\") at src/an-error-gets-the-list.ts:4"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-error-gets-the-list.ts",
+        "line": 8,
+        "contains": ["End not proven for held.names.push(name) in run"]
       },
       {
         "code": "CP200",

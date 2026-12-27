@@ -135,8 +135,8 @@ const (
 	// element of a list: each further one multiplies the values by the names of the program.
 	GivenNameLimit = 2
 	// GivenWorkLimit is how many inclusions between the values of a program this search
-	// follows before it tells no two values apart any more. A project of 243 files with loops
-	// needs 60 thousand.
+	// follows before it tells no two values apart any more. A project of 116 files with loops
+	// needs 80 thousand.
 	GivenWorkLimit = 2_000_000
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the

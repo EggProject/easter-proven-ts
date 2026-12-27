@@ -140,7 +140,7 @@ flowchart TD
 
 **What is left is code of another program,** which can put one list at two such ways: `addAll(store.all)` for a `private` field, or `copy(list, { prices: list })`. The program contains no such code, and the emitted code stops the loop, as for [every other thing that only such code can do](#code-that-the-program-does-not-show). Where a loop has no place for a check, it stays `CP200`.
 
-**The ways have limits.** After four steps, after the second step by a name, and when a name comes back, as in `node.next.next`, one value stands for everything behind it. After 2,000,000 steps of the search every two expressions can be one object; a project of 243 files with loops needed 60,000. All three limits only add `CP200`, and they are numbers of steps and not of seconds, so that the answer is the same on every computer.
+**The ways have limits.** After four steps, after the second step by a name, and when a name comes back, as in `node.next.next`, one value stands for everything behind it. After 2,000,000 steps of the search every two expressions can be one object; a project of 116 files with loops needed 79,810. All three limits only add `CP200`, and they are numbers of steps and not of seconds, so that the answer is the same on every computer.
 
 ### Which code `new` and an async function run
 

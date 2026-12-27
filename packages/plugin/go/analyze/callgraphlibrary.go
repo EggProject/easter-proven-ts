@@ -61,9 +61,20 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 
 	flow.writeUnlisted(run, owner)
 
-	if !givesPrimitive(target.node) {
+	switch {
+	case givesPrimitive(target.node):
+	case flow.givesNewError(owner):
+		flow.put(call.result, flow.madeBy(call.site))
+	default:
 		flow.move(run.contents, call.result)
 	}
+}
+
+// givesNewError reports whether a call makes an error. It gives nothing but the new object,
+// which holds what the call gathers, and never what a conversion of its text gives. For any
+// other object the contents count as given too: await reads those of a Promise.
+func (flow *programFlow) givesNewError(owner string) bool {
+	return flow.given != nil && strings.HasSuffix(owner, errorConstructorName)
 }
 
 // writeUnlisted is what a function that is not in the list of those that end can write, and
@@ -135,13 +146,7 @@ func (flow *programFlow) giveCallbacks(run *libraryRun) {
 func (flow *programFlow) gatherValues(run *libraryRun) {
 	call, contents := run.call, run.contents
 
-	flow.gather(call.receiver, contents, run.behaviour)
-	flow.each(call.receiver, func(held *entity) {
-		// Object.keys and Array.from give nothing that is Object or Array.
-		if held.kind != libraryEntity || !shimast.IsFunctionLike(held.node) {
-			flow.put(contents, held)
-		}
-	})
+	flow.each(call.receiver, func(held *entity) { flow.gatherReceiver(run, held) })
 
 	for _, argument := range call.arguments {
 		flow.gatherArgument(call, run.behaviour, argument, contents)
@@ -153,6 +158,19 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 
 	if run.name == resolversFunction {
 		flow.put(contents, flow.resolver(call.site, contents))
+	}
+}
+
+// gatherReceiver adds the object of the call. Object.keys and Array.from give nothing that is
+// Object or Array, nor what the program wrote to one of its members.
+func (flow *programFlow) gatherReceiver(run *libraryRun, held *entity) {
+	isFunction := held.kind == libraryEntity && shimast.IsFunctionLike(held.node)
+	if !isFunction || flow.given == nil {
+		flow.gather(flow.only(held), run.contents, run.behaviour)
+	}
+
+	if !isFunction {
+		flow.put(run.contents, held)
 	}
 }
 
