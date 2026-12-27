@@ -28,10 +28,11 @@ func (evaluator *packageEvaluator) run(declaration *shimast.Node, types *Analyze
 
 // bindParameters gives every parameter a value of its declared type: the calls of the
 // project are checked against it. A parameter that the types do not show is unknown.
+// TypeScript also makes a parameter from the comment @this, which gets no argument.
 func (evaluator *packageEvaluator) bindParameters(declaration *shimast.Node, types *Analyzer) {
 	declared := argumentParameters(declaration)
 
-	for index, parameter := range evaluator.function.Parameters() {
+	for index, parameter := range argumentParameters(evaluator.function) {
 		given := evaluator.unknown(parameter)
 		if index < len(declared) {
 			given = evaluator.parameterValue(parameter.Name(), declared[index], types)

@@ -23,7 +23,7 @@ func TestFunctionThatNeverReturnsProvesNothing(test *testing.T) {
 
 	for name, script := range map[string]string{
 		"an error":           "export function priceOf(amount) { throw new Error(\"old\"); }\n",
-		"a loop":             "export function priceOf(amount) { for (;;) { console.log(amount); } }\n",
+		"an endless loop":    "export function priceOf(amount) { for (;;) { console.log(amount); } }\n",
 		"an impossible path": "export function priceOf(amount) { if (amount > 0 && amount < 0) return 1; throw 1; }\n",
 	} {
 		test.Run(name, func(test *testing.T) {

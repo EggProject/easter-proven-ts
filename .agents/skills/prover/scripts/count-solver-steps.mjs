@@ -2,7 +2,7 @@
 // Counts the steps (rlimit) z3 takes for the queries of the fixtures, at two commits, and compares them. Each commit is unpacked into a folder of its own, outside of the checkout, and runs in the container that its own scripts/container.mjs makes. Only that copy records: a Go file written beside solver.go asks z3 for the steps after each query and keeps the answer, so no query is asked a second time. The container and the copies are removed at the end, also after a failure, a signal or a closed output.
 //
 // The same file runs in the container with --in-container: there it checks the fixtures side by side, which changes the time and never the steps, and prints what was recorded.
-import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs, stripVTControlCharacters } from "node:util";
@@ -188,18 +188,23 @@ const writeMarkedBytes = async (directory) => {
 };
 
 /**
- * Writes the packages that the expect.json of a fixture holds into its folder, where an import of the fixture finds them, as tests/fixtures.test.mjs does beside its copy. The fixture is the one of the disposable copy.
+ * Copies a fixture whose expect.json holds packages into a folder of its own, inside of the disposable copy of the repository, and writes the packages beside the copy, as tests/fixtures.test.mjs does. So the diagnostics name the same paths, and the plugin is still found in the folders above.
  * @param {string} directory - The folder of the fixture.
  * @param {Record<string, Record<string, string>>} packages - The files of each package and their texts.
+ * @returns {Promise<string>} The folder of the copy.
  */
-const writePackages = async (directory, packages) => {
+const copyBesidePackages = async (directory, packages) => {
+  const parent = `${directory}.packages`;
+  const copy = path.join(parent, path.basename(directory));
+  await cp(directory, copy, { recursive: true });
   for (const [name, files] of Object.entries(packages)) {
-    const installed = path.join(directory, "node_modules", name);
-    await mkdir(installed, { recursive: true });
     for (const [file, text] of Object.entries(files)) {
-      await writeFile(path.join(installed, file), text);
+      const installed = path.join(parent, "node_modules", name, file);
+      await mkdir(path.dirname(installed), { recursive: true });
+      await writeFile(installed, text);
     }
   }
+  return copy;
 };
 
 /**
@@ -224,12 +229,12 @@ const checkFixture = async (fixture, recordings, parseDiagnostics) => {
   const directory = path.join(recordings, fixture);
   await mkdir(directory, { recursive: true });
   const source = path.join(FIXTURES, fixture);
-  const { check, hasByteMarkers, packages = {} } = JSON.parse(await readFile(path.join(source, "expect.json"), "utf8"));
+  const { check, hasByteMarkers, packages } = JSON.parse(await readFile(path.join(source, "expect.json"), "utf8"));
   if (hasByteMarkers) {
     await writeMarkedBytes(source);
   }
-  await writePackages(source, packages);
-  const { printed, status } = await run([process.execPath, TTSC, "check", "--cwd", source], {
+  const checked = packages ? await copyBesidePackages(source, packages) : source;
+  const { printed, status } = await run([process.execPath, TTSC, "check", "--cwd", checked], {
     environment: { [RECORDING_VARIABLE]: directory },
   });
   // A check that ends in another way than the tests expect may have asked only a part of the queries. The status alone does not show it: a crash of the plugin and a program with errors both end with 2.

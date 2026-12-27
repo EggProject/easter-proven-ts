@@ -387,8 +387,10 @@ func (analyzer *Analyzer) wayOutOfModule(file *shimast.SourceFile) *shimast.Node
 		return named[argumentsName][found]
 	}
 
+	uses := &usesOfModule{analyzer: analyzer, seen: map[*shimast.Node]bool{}}
+
 	for _, use := range slices.Concat(named[moduleName], named[requireName]) {
-		if !isNameOfMember(use) && !analyzer.reachesNoFile(use) {
+		if !isNameOfMember(use) && !uses.reachesNoFile(use) {
 			return use
 		}
 	}
@@ -399,10 +401,18 @@ func (analyzer *Analyzer) wayOutOfModule(file *shimast.SourceFile) *shimast.Node
 // isOfFile reports whether this or arguments belongs to the file, and to no function.
 func isOfFile(node *shimast.Node) bool { return ownerOfThis(node) == nil && !isNameOfMember(node) }
 
+// usesOfModule follows the uses of module and require.
+type usesOfModule struct {
+	analyzer *Analyzer
+	// seen are the variables whose uses are followed, because the value of one can name
+	// itself, as in var module = module || {}.
+	seen map[*shimast.Node]bool
+}
+
 // reachesNoFile reports whether a use of module or require, or of a variable with one of
 // them, leads to the exports of no other file of the package, but for a call such as
 // require("./price"), which readRequiredExports reads.
-func (analyzer *Analyzer) reachesNoFile(use *shimast.Node) bool {
+func (uses *usesOfModule) reachesNoFile(use *shimast.Node) bool {
 	placed := outerParent(use)
 
 	switch parent := placed.parent; parent.Kind {
@@ -410,26 +420,37 @@ func (analyzer *Analyzer) reachesNoFile(use *shimast.Node) bool {
 		shimast.KindIfStatement:
 		return true
 	case shimast.KindPropertyAccessExpression:
-		return analyzer.memberReachesNoFile(parent)
+		return uses.memberReachesNoFile(parent)
 	case shimast.KindBinaryExpression:
-		return analyzer.operandReachesNoFile(parent, placed.child)
+		return uses.operandReachesNoFile(parent, placed.child)
 	case shimast.KindVariableDeclaration:
-		return parent.Name().Kind == shimast.KindIdentifier && analyzer.everyUse(parent, analyzer.reachesNoFile)
+		return parent.Name().Kind == shimast.KindIdentifier && uses.variableReachesNoFile(parent)
 	case shimast.KindCallExpression:
-		return parent.Expression() == placed.child && analyzer.loadsNoFile(parent)
+		return parent.Expression() == placed.child && uses.analyzer.loadsNoFile(parent)
 	default:
 		return false
 	}
 }
 
+// variableReachesNoFile reports whether every use of a variable leads to no other file.
+func (uses *usesOfModule) variableReachesNoFile(declaration *shimast.Node) bool {
+	if uses.seen[declaration] {
+		return true
+	}
+
+	uses.seen[declaration] = true
+
+	return uses.analyzer.everyUse(declaration, uses.reachesNoFile)
+}
+
 // memberReachesNoFile reports whether a member of module or require leads to no other
 // file.
-func (analyzer *Analyzer) memberReachesNoFile(member *shimast.Node) bool {
+func (uses *usesOfModule) memberReachesNoFile(member *shimast.Node) bool {
 	switch member.Name().Text() {
 	case exportsName, "id", "filename", "nodeType", "loaded", "hot", "path", "resolve":
 		return true
 	case requireName:
-		return analyzer.reachesNoFile(member)
+		return uses.reachesNoFile(member)
 	case "main":
 		return member.Parent.Kind == shimast.KindBinaryExpression &&
 			isComparison(member.Parent.AsBinaryExpression().OperatorToken.Kind)
@@ -440,16 +461,16 @@ func (analyzer *Analyzer) memberReachesNoFile(member *shimast.Node) bool {
 
 // operandReachesNoFile reports whether an operation gives a boolean, or a value that
 // leads to no other file.
-func (analyzer *Analyzer) operandReachesNoFile(operation, operand *shimast.Node) bool {
+func (uses *usesOfModule) operandReachesNoFile(operation, operand *shimast.Node) bool {
 	expression := operation.AsBinaryExpression()
 
 	switch operator := expression.OperatorToken.Kind; {
 	case isComparison(operator):
 		return true
 	case operator == shimast.KindAmpersandAmpersandToken:
-		return expression.Left == operand || analyzer.reachesNoFile(operation)
+		return expression.Left == operand || uses.reachesNoFile(operation)
 	case operator == shimast.KindBarBarToken:
-		return analyzer.reachesNoFile(operation)
+		return uses.reachesNoFile(operation)
 	default:
 		return false
 	}

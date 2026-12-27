@@ -57,7 +57,10 @@ type commonResolver struct {
 	analyzer *Analyzer
 	// seen are the names on the way, because modules can import each other.
 	seen map[moduleMember]bool
-	code exportedCode
+	// followed are the declarations that were read, because the value of a variable can
+	// name itself.
+	followed map[*shimast.Node]bool
+	code     exportedCode
 	// isFound says that a value is assigned, also one that nobody can call.
 	isFound bool
 }
@@ -99,7 +102,7 @@ func (analyzer *Analyzer) commonFunctions(file *shimast.SourceFile, name, member
 
 func (analyzer *Analyzer) newCommonResolver() *commonResolver {
 	return &commonResolver{
-		analyzer: analyzer, seen: map[moduleMember]bool{}, isFound: false,
+		analyzer: analyzer, seen: map[moduleMember]bool{}, followed: map[*shimast.Node]bool{}, isFound: false,
 		code: exportedCode{functions: nil, unread: packageDoubt{location: "", reason: ""}},
 	}
 }
@@ -346,6 +349,16 @@ func (resolver *commonResolver) symbol(use *shimast.Node, symbol *shimast.Symbol
 	switch {
 	case declaration == nil:
 		resolver.doubt(use, "the name has no single declaration in the file")
+	case resolver.followed[declaration]:
+	default:
+		resolver.followed[declaration] = true
+		resolver.declaration(declaration)
+	}
+}
+
+// declaration adds the function that a declaration of a file gives its name.
+func (resolver *commonResolver) declaration(declaration *shimast.Node) {
+	switch {
 	case declaration.Kind == shimast.KindFunctionDeclaration:
 		resolver.function(declaration)
 	case resolver.analyzer.common.isAssignedAgain(declaration):

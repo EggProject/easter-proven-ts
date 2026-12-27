@@ -160,11 +160,30 @@ func (evaluator *packageEvaluator) skip(node *shimast.Node) packageValue {
 	return evaluator.unknown(node)
 }
 
-// forget makes every variable that a node assigns unknown.
+// forget makes every variable that a node assigns or declares unknown.
 func (evaluator *packageEvaluator) forget(node *shimast.Node) {
 	assigned := evaluator.analyzer.assignedNames(node)
 	maps.DeleteFunc(evaluator.state, func(symbol *shimast.Symbol, _ packageValue) bool {
 		return assigned[symbol.Name()]
+	})
+	evaluator.forgetDeclared(node)
+}
+
+// forgetDeclared makes the variables that a node declares unknown. JavaScript can use a
+// variable of var in front of its only declaration, which then writes it again.
+func (evaluator *packageEvaluator) forgetDeclared(node *shimast.Node) {
+	switch node.Kind {
+	case shimast.KindVariableDeclaration, shimast.KindBindingElement:
+		if name := node.Name(); name != nil && name.Kind == shimast.KindIdentifier {
+			delete(evaluator.state, evaluator.analyzer.checker.GetSymbolAtLocation(name))
+		}
+	default:
+	}
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		evaluator.forgetDeclared(child)
+
+		return false
 	})
 }
 

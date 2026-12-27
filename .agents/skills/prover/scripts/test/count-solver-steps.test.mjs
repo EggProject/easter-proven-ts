@@ -325,7 +325,7 @@ const fixture = process.argv.at(-1);
 const { answers, output, status } = JSON.parse(readFileSync(fixture + "/fake.json", "utf8"));
 for (const [digest, answer] of Object.entries(answers)) writeFileSync(process.env.SOLVER_STEPS_DIRECTORY + "/" + digest, answer);
 console.log(output);
-if (fixture.endsWith("installed")) console.log(readFileSync(require("node:path").join(fixture, "node_modules", "price-tools", "index.js"), "utf8"));
+if (fixture.endsWith("installed")) console.log(readFileSync(require("node:path").join(fixture, "..", "node_modules", "price-tools", "index.js"), "utf8"));
 if (fixture.endsWith("markers")) console.log(readFileSync(fixture + "/marked.txt").toString("hex"));
 process.exitCode = status;
 `,
@@ -345,7 +345,11 @@ process.exitCode = status;
   fixture("crashing", {}, { check: { crashes: "panic: nil", exit: 2 }, output: "panic: nil" });
   write("tests/fixtures/markers/marked.txt", "a{{ED A0 80}}b");
   fixture("markers", {}, { check: { crashes: "61eda08062", exit: 0 }, hasByteMarkers: true });
-  fixture("installed", {}, { check: { crashes: "the code of the package", exit: 0 }, packages: { "price-tools": { "index.js": "// the code of the package" } } });
+  fixture("installed", {}, {
+    check: { crashes: "the code of the package", diagnostics: [{ code: "CP100", file: "../node_modules/price-tools/index.js", line: 4 }], exit: 2 },
+    output: reported.replace("src/a.ts", "../node_modules/price-tools/index.js"),
+    packages: { "price-tools": { "index.js": "// the code of the package" } },
+  });
   const done = call();
   assert.equal(done.status, 0, done.stderr);
   const counted = JSON.parse(done.stdout.split(MARK)[1]);
