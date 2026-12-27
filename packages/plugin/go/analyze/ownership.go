@@ -505,9 +505,7 @@ type ownershipWalker struct {
 	laterFunctions map[*shimast.Node]*laterCode
 	// stores are the places a summary has recorded as storing an argument.
 	stores map[*shimast.Node]bool
-	// initialized are the classes whose field values are being walked.
-	initialized []*shimast.Node
-	name        string
+	name   string
 	// leaving are the paths that left the code walked early, and collecting is
 	// how many statements and functions around it need to know them.
 	leaving    leavingPaths
@@ -547,7 +545,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		thrown: nil, unnamed: map[*shimast.Symbol]bool{}, finishing: settings.EmptyLength, moves: settings.EmptyLength,
 		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{}, abandoned: map[startedKey]startedUse{},
 		capturedNames: map[*shimast.Node][]capturedName{}, laterFunctions: map[*shimast.Node]*laterCode{},
-		initialized: nil, functionNames: map[*shimast.Node]*functionNames{}, sharedParts: map[*shimast.Node]*holder{},
+		functionNames: map[*shimast.Node]*functionNames{}, sharedParts: map[*shimast.Node]*holder{},
 	}
 	walker.thrown = walker.unnamedValue()
 	walker.receiver = walker.receiverHolder()

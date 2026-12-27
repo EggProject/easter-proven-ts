@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -668,9 +669,9 @@ export function use(item: Item): PositiveOrZeroNumber {
 `)
 }
 
-// TestClassWhoseFieldMakesAnotherObjectOfIt verifies that the values of the fields of
-// a class are read once when a function in them makes another object of the same class,
-// also through a second class, and that a change in them is still seen.
+// TestClassWhoseFieldMakesAnotherObjectOfIt verifies that the analysis ends when a
+// function in a field makes another object of the same class, also through a second
+// class, and that a change by the fields is still seen.
 func TestClassWhoseFieldMakesAnotherObjectOfIt(test *testing.T) {
 	test.Parallel()
 
@@ -706,7 +707,55 @@ export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rel
 			"[CP403] current is passed to rely, which runs code that can change current",
 			"[CP200] Contract not proven for argument priced of rely in use",
 		}},
+		{name: "a field makes an object that lowers what the variable got last", source: `
+function helper(item: { price: number }): void {
+  let held: { price: number } = { price: 1 };
+  class Inner { public readonly lowered: number = (held.price = -1); }
+  class Outer { public readonly inner: Inner = new Inner(); public readonly next = (): Outer => new Outer(); }
+  held = item;
+  new Outer();
+}
+export function use(item: Item): PositiveOrZeroNumber { helper(item); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of helper",
+			"[CP100] Contract violated: return value of use",
+			"[CP100] Contract violated: parameter item.price of use when it returns",
+		}},
 	})
+}
+
+// TestClassesThatMakeEachOtherAreReadOnce verifies that what the fields of a class do
+// is found once for each class. In the chain every class makes two objects of the one
+// before it, so a walk for each way through it would not end in the time of a test. The
+// first class lowers a variable, and that is still seen at the end of the chain.
+func TestClassesThatMakeEachOtherAreReadOnce(test *testing.T) {
+	test.Parallel()
+
+	const levels = 40
+
+	var source strings.Builder
+
+	source.WriteString("let current: { price: number } = { price: 1 };\n" +
+		"class Lowering { public readonly lowered: number = (current.price = -1); }\n")
+
+	made := "Lowering"
+
+	for level := range levels {
+		class := "Level" + strconv.Itoa(level)
+		source.WriteString("class " + class + " { public readonly first = (): " + made + " => new " + made +
+			"(); public readonly second = (): " + made + " => new " + made + "(); }\n")
+
+		made = class
+	}
+
+	source.WriteString("function rely(priced: Priced): PositiveOrZeroNumber { new " + made +
+		"(); return priced.price; }\n" +
+		"export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rely(current); }\n")
+
+	expectMessages(test, analyzeSource(test, ownershipTypes+source.String()),
+		"[CP403] current is passed to rely, which runs code that can change current",
+		"[CP200] Contract not proven for argument priced of rely in use",
+	)
 }
 
 // TestCalleeThatIsChosenAtRunTime verifies the same for the result of a call,

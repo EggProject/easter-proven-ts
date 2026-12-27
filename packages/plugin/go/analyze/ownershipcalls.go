@@ -185,29 +185,27 @@ func (walker *ownershipWalker) isDefaultConstructor(node *shimast.Node) bool {
 }
 
 // defaultConstructor records in a summary what the fields of a class without
-// a constructor run when an object is made. The fields of a class it extends
-// are not followed: they count as code that is not visible.
+// a constructor run when an object is made. A field can hold a function that makes
+// an object of the same class or of another one, so what the fields do is found once
+// for each class, as for a function (effectsOf), and not again at every such place.
+// The fields of a class it extends are not followed: they count as code that is not
+// visible.
 func (walker *ownershipWalker) defaultConstructor(node *shimast.Node) {
+	if walker.summary == nil {
+		return
+	}
+
 	class := walker.symbolOf(skipOuter(node.Expression())).ValueDeclaration()
-	walker.initializers(class)
+	walker.runs(walker.analyzer.effectsOf(class))
 
 	if class.ClassLikeData().HeritageClauses != nil {
 		walker.unanalysedCall()
 	}
 }
 
-// initializers walks the values of the fields of a class in a summary: they
-// run before the body of its constructor. A field can hold a function that makes
-// another object of the class. The values of that one do again what the summary is
-// about to record, so they are walked once and not without an end.
+// initializers walks the values of the fields of a class in its summary, or in that
+// of its constructor: they run before the body of the constructor.
 func (walker *ownershipWalker) initializers(class *shimast.Node) {
-	if walker.summary == nil || slices.Contains(walker.initialized, class) {
-		return
-	}
-
-	walker.initialized = append(walker.initialized, class)
-	defer func() { walker.initialized = walker.initialized[:len(walker.initialized)-singleArgument] }()
-
 	for _, value := range initialValues(class) {
 		walker.expression(value)
 	}
