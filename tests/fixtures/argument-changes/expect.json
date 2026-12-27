@@ -3149,6 +3149,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/prototype-member.ts",
+        "line": 28,
+        "contains": [
+          "item is used after it was moved into parameter item of Lower at src/prototype-member.ts:27, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/prototype-member.ts",
         "line": 28,
@@ -3999,6 +4007,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/super-constructor.ts",
+        "line": 28,
+        "contains": [
+          "item is used after it was moved into parameter item of Lower at src/super-constructor.ts:27, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/super-constructor.ts",
         "line": 28,
@@ -4009,6 +4025,14 @@
         "file": "src/super-implicit.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/super-implicit.ts",
+        "line": 24,
+        "contains": [
+          "item is used after it was moved into parameter item of Lower at src/super-implicit.ts:23, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
