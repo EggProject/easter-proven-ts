@@ -56,3 +56,22 @@ want: i is used after it was moved into parameter w of low
 type P = { price: PositiveOrZeroNumber };
 function lower(w: P): void; function lower(w: { price: number }): void { w.price = -1; } const low = lower;
 export function use(i: P): PositiveOrZeroNumber { low(i); return i.price; }
+
+=== a body that takes any of the overloaded types
+type P = { price: PositiveOrZeroNumber };
+function add(p: P): void; function add(p: P[]): void;
+function add(p: P | P[]): void { if (Array.isArray(p)) { for (const one of p) { one.price = 1; } } else { p.price = 1; } }
+export function f(p: P): PositiveOrZeroNumber { add(p); return p.price; }
+
+=== a body that takes another object too
+type P = { price: PositiveOrZeroNumber };
+function add(p: P): void; function add(p: { size: number }): void;
+function add(p: P | { size: number }): void { if ("size" in p) { p.size = 1; } else { p.price = 1; } }
+export function f(p: P): PositiveOrZeroNumber { add(p); return p.price; }
+
+=== a body that takes a weaker object among others
+want: Contract not proven for return value of f
+type P = { price: PositiveOrZeroNumber };
+function add(p: P): void; function add(p: P[]): void;
+function add(p: { price: number } | P[]): void { if (!Array.isArray(p)) { p.price = -1; } }
+export function f(p: P): PositiveOrZeroNumber { add(p); return p.price; }

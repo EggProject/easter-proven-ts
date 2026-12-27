@@ -256,3 +256,82 @@ export function f(cb: (a: A) => void, a: A): PositiveOrZeroNumber { cb(a); retur
 interface A { price: PositiveOrZeroNumber; name: string } interface B { cost: number; weight: number }
 export function low(b: B): void { b.weight = -1; b.cost = 0; }
 export function f(cb: (a: A) => void, a: A): PositiveOrZeroNumber { cb(a); return a.price; }
+
+=== a callback beside a list read by a number
+type P = { price: PositiveOrZeroNumber };
+export function at(list: number[], index: number): number { return list[index] ?? 0; }
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a callback beside a list read by a text
+want: p is used after it was moved into parameter p of look
+type P = { price: PositiveOrZeroNumber };
+export function at(list: { price: number }[], key: "push"): unknown { return list[key]; }
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a callback beside a promise of another type
+type P = { price: PositiveOrZeroNumber };
+export function at(): Promise<{ size: number }> {
+  return new Promise((resolve: (value: { size: number }) => void): void => { resolve({ size: 1 }); });
+}
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a callback beside a promise whose executor asks for less
+want: p is used after it was moved into parameter p of look
+type P = { price: PositiveOrZeroNumber };
+export function at(take: (resolve: (value: { price: number }) => void) => void): Promise<{ price: number }> {
+  return new Promise((resolve: (value: { price: number }) => void): void => { take(resolve); });
+}
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a callback beside the methods of collections without objects
+type P = { price: PositiveOrZeroNumber };
+export function size(map: Map<string, number>): number { const { size, set } = map; return size; }
+export function bound(names: string[]): (name: string) => number { return names.push.bind(names); }
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a callback beside a method of a list of other objects
+type P = { price: PositiveOrZeroNumber };
+export function bound(sizes: { size: number }[]): (size: { size: number }) => number { return sizes.push.bind(sizes); }
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a callback beside a method of a list of weaker objects
+want: p is used after it was moved into parameter p of look
+type P = { price: PositiveOrZeroNumber };
+export function bound(all: { price: number }[]): (one: { price: number }) => number { return all.push.bind(all); }
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a method that a class behind the type inherits
+want: p is used after it was moved into parameter p of sink.add
+type P = { price: PositiveOrZeroNumber };
+interface Sink { add(p: P): void; extra(): number }
+const kept: P[] = [];
+class Base { add(p: P): void { kept.push(p); } }
+class Sub extends Base { extra(): number { return 1; } }
+export function f(sink: Sink, p: P): number { sink.add(p); return p.price; }
+export function g(): number { return f(new Sub(), { price: 1 }); }
+
+=== a callback beside the resolvers of a promise of another type
+type P = { price: PositiveOrZeroNumber };
+export function at(): Promise<{ size: number }> {
+  const { promise, resolve } = Promise.withResolvers<{ size: number }>();
+  setTimeout((): void => { resolve({ size: 1 }); }, 1);
+  return promise;
+}
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a callback beside the resolvers of a promise of a weaker type
+want: p is used after it was moved into parameter p of look
+type P = { price: PositiveOrZeroNumber };
+export function at(): Promise<{ price: number }> {
+  const deferred = Promise.withResolvers<{ price: number }>();
+  const { resolve } = deferred;
+  setTimeout((): void => { resolve({ price: 1 }); }, 1);
+  return deferred.promise;
+}
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }
+
+=== a callback beside a promise with an executor that has a name
+type P = { price: PositiveOrZeroNumber };
+function run(resolve: (value: { size: number }) => void): void { resolve({ size: 1 }); }
+export function at(): Promise<{ size: number }> { return new Promise(run); }
+export function f(look: (p: P) => boolean, p: P): PositiveOrZeroNumber { look(p); return p.price; }

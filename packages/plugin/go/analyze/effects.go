@@ -51,6 +51,9 @@ type parameterEffect struct {
 	changed bool
 	unseen  bool
 	written bool
+	// inner is set when the write can reach an object that the value holds, and not only a
+	// field of the value itself.
+	inner bool
 	// guessed is set when a function that nobody can name can write the value: the
 	// functions that can stand there decide (canStrangerWrite).
 	guessed bool
@@ -74,7 +77,7 @@ func invisiblePlace() *keptPlace {
 func noEffect() parameterEffect {
 	return parameterEffect{
 		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, unseen: false, written: false,
-		guessed: false, returned: false,
+		inner: false, guessed: false, returned: false,
 		escaped: nil, thrown: false, enclosed: false, abandoned: false,
 	}
 }
@@ -83,7 +86,7 @@ func noEffect() parameterEffect {
 func anyEffect() parameterEffect {
 	return parameterEffect{
 		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, loosened: false,
-		changed: true, unseen: true, written: false, guessed: false,
+		changed: true, unseen: true, written: false, inner: true, guessed: false,
 		returned: true, thrown: true, enclosed: true, abandoned: false,
 	}
 }
@@ -221,6 +224,7 @@ func (effect parameterEffect) changing(other parameterEffect) parameterEffect {
 	effect.changed = effect.changed || other.changed
 	effect.unseen = effect.unseen || other.unseen
 	effect.written = effect.written || other.written
+	effect.inner = effect.inner || other.inner
 	effect.guessed = effect.guessed || other.guessed
 
 	return effect

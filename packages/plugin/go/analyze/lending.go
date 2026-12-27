@@ -228,8 +228,24 @@ func (prover *prover) changedLent(place *lentPlace, argument value) lentValue {
 func (analyzer *Analyzer) changesUnderWeakerType(place *lentPlace) bool {
 	return analyzer.canCall(place.call, func(function *shimast.Node) bool {
 		return analyzer.effectsOf(function).disturbed.at(place.index).changed &&
-			!analyzer.keepsParameter(parameterAt(argumentParameters(function), place.index), place.parameter)
+			!analyzer.keepsParameter(parameterAt(argumentParameters(function), place.index), place.parameter) &&
+			!analyzer.keepsBehindOverload(place, function)
 	})
+}
+
+// keepsBehindOverload reports whether the body behind an overload keeps the conditions of
+// an argument that the overload asks for. The other types that the body takes are not asked:
+// the argument is none of them.
+func (analyzer *Analyzer) keepsBehindOverload(place *lentPlace, function *shimast.Node) bool {
+	parameter := parameterAt(argumentParameters(function), place.index)
+	if isMemberAccess(calleeOf(place.call)) || parameter == nil || parameter.Type() == nil ||
+		place.parameter.Type() == nil {
+		return false
+	}
+
+	resolved := analyzer.argumentShape(place.parameter)
+
+	return analyzer.keepsConditionsOf(resolved, analyzer.argumentShape(parameter), resolved)
 }
 
 // canCall reports whether a function that can be in the place of the member a

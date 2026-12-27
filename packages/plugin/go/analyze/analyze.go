@@ -114,6 +114,8 @@ type Analyzer struct {
 	// until they are asked for, and commonObjects remembers which types one of them has.
 	madeFields    []map[string]bool
 	commonObjects map[shapePair]bool
+	// assignedIn are the names that a function assigns, as far as they were asked for.
+	assignedIn map[*shimast.Node]map[string]bool
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -188,6 +190,7 @@ func New(
 		refused:           map[refusedOwner]bool{},
 		madeFields:        nil,
 		commonObjects:     map[shapePair]bool{},
+		assignedIn:        map[*shimast.Node]map[string]bool{},
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},

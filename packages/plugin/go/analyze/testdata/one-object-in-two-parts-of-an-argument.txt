@@ -43,3 +43,40 @@ export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i 
 type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: P };
 function t(o: O): PositiveOrZeroNumber { o.b.price = 4; return o.a.price; }
 export function go(): PositiveOrZeroNumber { const i: P = { price: 1 }; return t({ a: i, b: i }); }
+
+=== a function that writes only another field
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }; count: number };
+function t(o: O): number { o.count = 1; return o.b.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i, count: 0 }); }
+
+=== a function that gives it to one that writes only another field
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }; count: number };
+function count(o: O): void { o.count = 1; }
+function t(o: O): number { count(o); return o.b.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i, count: 0 }); }
+
+=== a function that writes a part under another name
+want: holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }; count: number };
+function t(o: O): number { const part = o.b; part.price = -1; return o.a.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i, count: 0 }); }
+
+=== a function that gives a part to one that writes it
+want: holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }; count: number };
+function lower(b: { price: number }): void { b.price = -1; }
+function t(o: O): number { lower(o.b); return o.a.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i, count: 0 }); }
+
+=== a function that writes a part through the name of its parameter
+want: holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type L = { price: number; next: L | null; exact: P };
+type E = { price: PositiveOrZeroNumber; next: L | null; exact: P };
+function t(o: L): PositiveOrZeroNumber { const exact = o.exact; if (o.next !== null) { o = o.next; o.price = -1; } return exact.price; }
+export function go(p: P): PositiveOrZeroNumber { const i: E = { price: 1, next: null, exact: p }; return t({ price: 1, next: i, exact: i }); }
+
+=== a function whose callback writes the elements of a part
+want: holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number }[] };
+function t(o: O): number { o.b.forEach((b: { price: number }): void => { b.price = -1; }); return o.a.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: [i] }); }

@@ -65,7 +65,9 @@ func (analyzer *Analyzer) strangers() map[lentParameter]bool {
 func (analyzer *Analyzer) addStrangers(node *shimast.Node, add func(parameter lentParameter)) {
 	switch {
 	case analyzer.readsLibraryStore(node):
-		add(lentParameter{entry: nil, declared: nil, written: true})
+		for _, stored := range analyzer.storedThere(node) {
+			add(lentParameter{entry: stored, declared: stored, written: true})
+		}
 	case node.Kind == shimast.KindNewExpression:
 		analyzer.addSettledStranger(node, add)
 	case !shimast.IsFunctionLike(node):
@@ -85,12 +87,45 @@ func (analyzer *Analyzer) addSettledStranger(creation *shimast.Node, add func(pa
 		return
 	}
 
-	var settled *shape
 	if written := creation.TypeArguments(); len(written) > settings.EmptyLength {
-		settled = analyzer.shapeOf(written[settings.FirstElement])
+		settled := analyzer.shapeOf(written[settings.FirstElement])
+		add(lentParameter{entry: settled, declared: settled, written: true})
+
+		return
 	}
 
-	add(lentParameter{entry: settled, declared: settled, written: true})
+	// TypeScript infers the type of the promise, so only what goes in is shown.
+	add(lentParameter{entry: analyzer.settledWith(creation), declared: nil, written: true})
+}
+
+// settledWith is the type that the function which settles a new Promise asks for, when the
+// code shows the executor and the type of that function in it, or nil.
+func (analyzer *Analyzer) settledWith(creation *shimast.Node) *shape {
+	if len(creation.Arguments()) == settings.EmptyLength {
+		return nil
+	}
+
+	settle := firstParameter(analyzer.functionValue(creation.Arguments()[settings.FirstElement]))
+	if settle == nil || settle.Type() == nil || settle.Type().Kind != shimast.KindFunctionType {
+		return nil
+	}
+
+	value := firstParameter(settle.Type())
+	if value == nil {
+		return nil
+	}
+
+	return analyzer.argumentShape(value)
+}
+
+// firstParameter is the first parameter of a function or of a type of functions, or nil.
+func firstParameter(function *shimast.Node) *shimast.Node {
+	if function == nil || !shimast.IsFunctionLike(function) ||
+		len(argumentParameters(function)) == settings.EmptyLength {
+		return nil
+	}
+
+	return argumentParameters(function)[settings.FirstElement]
 }
 
 // addDeclaredStranger adds the parameters of a function without a visible body: it can do
@@ -273,7 +308,7 @@ func canBeOneObject(target, source *shape) bool {
 // areDistinct reports whether the kinds of two types show that no object has both. An
 // object type that a list or a collection fits as well shows nothing.
 func areDistinct(first, second *shape) bool {
-	collections := []shapeKind{shapeArray, shapeTuple, shapeMap, shapeSet}
+	collections := collectionKinds()
 
 	switch {
 	case first.kind == shapeObject:
@@ -285,6 +320,8 @@ func areDistinct(first, second *shape) bool {
 			placesOf(first) != placesOf(second)
 	}
 }
+
+func collectionKinds() []shapeKind { return []shapeKind{shapeArray, shapeTuple, shapeMap, shapeSet} }
 
 // placesOf is the kind of a collection, where a tuple is an array.
 func placesOf(collection *shape) shapeKind {
@@ -372,7 +409,7 @@ func (analyzer *Analyzer) effectsOfOther(member memberFunction, receiver *shimch
 }
 
 // isRefusedAs reports whether TypeScript refuses the object that a function is written
-// in where the receiver stands.
+// in where the receiver stands, and each object of a class that inherits the function.
 func (analyzer *Analyzer) isRefusedAs(member memberFunction, receiver *shimchecker.Type) bool {
 	owner := ownerOf(member)
 	if owner == nil || !isClass(owner) || receiver == nil || member.into != nil {
@@ -383,7 +420,10 @@ func (analyzer *Analyzer) isRefusedAs(member memberFunction, receiver *shimcheck
 
 	known, found := analyzer.refused[asked]
 	if !found {
-		known = !analyzer.checker.IsTypeAssignableTo(analyzer.typeOfOwner(owner), receiver)
+		owners := append([]*shimast.Node{owner}, analyzer.memberIndex().subclasses[owner]...)
+		known = !slices.ContainsFunc(owners, func(class *shimast.Node) bool {
+			return analyzer.checker.IsTypeAssignableTo(analyzer.typeOfOwner(class), receiver)
+		})
 		analyzer.refused[asked] = known
 	}
 

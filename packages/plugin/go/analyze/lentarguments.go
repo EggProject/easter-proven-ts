@@ -60,6 +60,7 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 
 	for symbol := range effects.written {
 		walker.changedHolders(walker.symbolHolders(symbol), true)
+		walker.changedInside(walker.symbolHolders(symbol))
 	}
 }
 
@@ -88,6 +89,10 @@ func (walker *ownershipWalker) changesLent(node *shimast.Node, holders []*holder
 func (walker *ownershipWalker) changeLent(node *shimast.Node, lent *lentArgument) {
 	walker.changedHolders(lent.holders, lent.isSeenWriting())
 	walker.guessesWrite(lent)
+
+	if lent.effect.changed && (lent.effect.inner || !walker.isParameterItself(lent.node)) {
+		walker.changedInside(lent.holders)
+	}
 
 	if walker.changes(lent) && !walker.isStartedElement(node) {
 		walker.disturbsStarted(node, lent.holders)
@@ -146,14 +151,25 @@ func (walker *ownershipWalker) moveLent(lent *lentArgument, record *moveRecord) 
 	walker.moveInto(lent.node, given, record, "pass a new object with the same fields")
 }
 
-// holdsRepeated reports an argument that a callee can change when it holds one object
-// in two parts whose types do not fit each other. into names where it goes.
-func (walker *ownershipWalker) holdsRepeated(lent *lentArgument, into string) {
+// changedParts are the values an argument holds, when a callee can change one of them.
+func (walker *ownershipWalker) changedParts(lent *lentArgument) []heldPart {
 	if !lent.effect.changed || walker.summary != nil {
-		return
+		return nil
 	}
 
 	parts := walker.partsOf(lent.node)
+	if lent.effect.inner || slices.ContainsFunc(parts, isWhole) {
+		return parts
+	}
+
+	return nil
+}
+
+// holdsRepeated reports an argument that a callee can change when it holds one object
+// in two parts whose types do not fit each other. into names where it goes. A callee that
+// only writes a field of the argument itself leaves both parts as they are.
+func (walker *ownershipWalker) holdsRepeated(lent *lentArgument, into string) {
+	parts := walker.changedParts(lent)
 	if len(parts) <= singleArgument {
 		return
 	}

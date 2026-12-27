@@ -1051,7 +1051,16 @@ func (analyzer *Analyzer) isPosition(target *shimast.Node) bool {
 		return false
 	}
 
-	key := analyzer.checker.GetTypeAtLocation(target.AsElementAccessExpression().ArgumentExpression)
+	return analyzer.isNumberKey(target)
+}
+
+// isNumberKey reports whether a member is accessed by a number, which names no method.
+func (analyzer *Analyzer) isNumberKey(access *shimast.Node) bool {
+	if access.Kind != shimast.KindElementAccessExpression {
+		return false
+	}
+
+	key := analyzer.checker.GetTypeAtLocation(access.AsElementAccessExpression().ArgumentExpression)
 
 	return key != nil && key.Flags()&shimchecker.TypeFlagsNumberLike != noFlags
 }

@@ -353,7 +353,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 
 		if walker.analyzer.getsNoObject(argument) {
 			effect := noEffect()
-			effect.changed, effect.written = true, true
+			effect.changed, effect.written, effect.inner = true, true, true
 
 			return effect
 		}

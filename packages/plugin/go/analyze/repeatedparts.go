@@ -146,6 +146,8 @@ func (walker *ownershipWalker) partsOfSpread(spread *shimast.Node, left []*holde
 	})
 }
 
+func isWhole(part heldPart) bool { return part.path == wholeValue }
+
 func partsUnder(step string, parts []heldPart) []heldPart {
 	for index := range parts {
 		parts[index].path = parts[index].path.under(step)

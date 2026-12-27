@@ -785,7 +785,37 @@ func (walker *ownershipWalker) writtenThrough(container *shimast.Node) {
 		return
 	}
 
-	walker.changedHolders(walker.containerHolders(container), true)
+	holders := walker.containerHolders(container)
+	walker.changedHolders(holders, true)
+
+	if !walker.isParameterItself(container) {
+		walker.changedInside(holders)
+	}
+}
+
+// isParameterItself reports whether an expression names a parameter of the function that
+// always stands for the argument, so that a write through it is one to a field of the argument itself.
+func (walker *ownershipWalker) isParameterItself(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+	if expression.Kind != shimast.KindIdentifier || walker.symbolOf(expression) == nil {
+		return false
+	}
+
+	declaration := walker.symbolOf(expression).ValueDeclaration()
+
+	return declaration != nil && declaration.Kind == shimast.KindParameter && !isRest(declaration) &&
+		declaration.Parent == walker.function &&
+		!walker.analyzer.assignedAnywhere(declaration.Parent)[expression.Text()]
+}
+
+// changedInside records in a summary that a change can reach an object that the values of
+// holders hold.
+func (walker *ownershipWalker) changedInside(holders []*holder) {
+	for _, current := range holders {
+		if effect := walker.effectOn(current); effect != nil {
+			effect.inner = true
+		}
+	}
 }
 
 // changedHolders records in a summary that the values of holders are changed:

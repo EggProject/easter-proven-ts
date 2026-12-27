@@ -30,11 +30,112 @@ func (analyzer *Analyzer) readsLibraryStore(node *shimast.Node) bool {
 	}
 
 	name, known := analyzer.accessedName(node)
-	if !known {
+
+	switch {
+	case known:
+	case analyzer.isNumberKey(node):
+		// A number names no method.
+		return false
+	default:
 		name = anyName
 	}
 
 	return callOf(node) == nil && analyzer.givesLibraryStore(node.Expression(), name)
+}
+
+// storedThere are the types of the objects that a method of the library stores when it is
+// read as a value: those of the collection it is read from, or nil alone when that is not
+// shown.
+func (analyzer *Analyzer) storedThere(node *shimast.Node) []*shape {
+	object := objectReadFrom(node)
+	if object == nil {
+		return []*shape{nil}
+	}
+
+	stored := analyzer.typeArguments(analyzer.checker.GetTypeAtLocation(object))
+	if len(stored) > settings.EmptyLength && !slices.ContainsFunc(stored, analyzer.isReferenceType) {
+		return nil
+	}
+
+	if settled := analyzer.settledBy(object); settled != nil {
+		return []*shape{settled}
+	}
+
+	declared := analyzer.typeReadFrom(object)
+	if declared == nil || !slices.Contains(collectionKinds(), declared.kind) {
+		return []*shape{nil}
+	}
+
+	return slices.DeleteFunc(slices.Clone(declared.members), holdsNoObject)
+}
+
+// settledBy is the type that the code gives Promise.withResolvers, when an object is what
+// this call gives, or a constant with it; and nil for every other object.
+func (analyzer *Analyzer) settledBy(object *shimast.Node) *shape {
+	made := analyzer.madeBy(object)
+	if made == nil || made.Kind != shimast.KindCallExpression || len(made.TypeArguments()) == settings.EmptyLength {
+		return nil
+	}
+
+	declaration := analyzer.checker.GetResolvedSignature(made).Declaration()
+	if declaration == nil || !isStandardLibraryFile(sourceFileOf(declaration)) ||
+		nameOfMember(declaration) != resolversMethod {
+		return nil
+	}
+
+	return analyzer.shapeOf(made.TypeArguments()[settings.FirstElement])
+}
+
+// madeBy is the expression that gives an object: what a pattern takes apart, and what a
+// constant is declared with; or nil.
+func (analyzer *Analyzer) madeBy(object *shimast.Node) *shimast.Node {
+	if object.Kind == shimast.KindObjectBindingPattern {
+		if object.Parent.Kind != shimast.KindVariableDeclaration || object.Parent.Initializer() == nil {
+			return nil
+		}
+
+		object = object.Parent.Initializer()
+	}
+
+	if object.Kind == shimast.KindIdentifier {
+		return constantInitializer(analyzer.checker.GetSymbolAtLocation(object))
+	}
+
+	return object
+}
+
+// objectReadFrom is what a method is read from: the object of a member access, or the
+// pattern around a name, and nil for the pattern of an assignment.
+func objectReadFrom(node *shimast.Node) *shimast.Node {
+	switch {
+	case isMemberAccess(node):
+		return node.Expression()
+	case node.Kind == shimast.KindBindingElement:
+		return node.Parent
+	default:
+		return nil
+	}
+}
+
+// typeReadFrom is the written type of an expression, or of the value that a pattern
+// takes apart.
+func (analyzer *Analyzer) typeReadFrom(object *shimast.Node) *shape {
+	if object.Kind != shimast.KindObjectBindingPattern {
+		return analyzer.writtenType(object)
+	}
+
+	declaration := object.Parent
+
+	switch {
+	case declaration.Kind == shimast.KindBindingElement:
+		return nil
+	case declaration.Type() != nil:
+		return analyzer.shapeOf(declaration.Type())
+	case declaration.Initializer() != nil:
+		return analyzer.writtenType(declaration.Initializer())
+	default:
+		return nil
+	}
 }
 
 // patternReadsStore is readsLibraryStore for a part of a pattern.

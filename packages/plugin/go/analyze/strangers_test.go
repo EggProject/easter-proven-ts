@@ -1,7 +1,6 @@
 package analyze_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -62,28 +61,38 @@ func TestCallbackThatLoosensItsArgument(test *testing.T) {
 func TestMethodThatHidesAFieldOfAPackageType(test *testing.T) {
 	test.Parallel()
 
-	const program = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
-		"import type { Heavy } from \"shop\";\n" +
-		"interface Goods { price: PositiveOrZeroNumber }\n" +
-		"const kept: { weight: number }[] = [];\n" +
-		"export function put(goods: { readonly weight: number }): void { kept.push(goods); }\n" +
-		"interface Rule { take(goods: Goods): void }\n" +
-		"interface HeavyRule { take(goods: Heavy): void }\n" +
-		"export function read(rule: Rule, goods: Goods): PositiveOrZeroNumber {\n" +
-		"  rule.take(goods); return goods.price;\n}\n" +
-		"export function start(): Rule { const rule: HeavyRule = { take: put }; return rule; }\n"
+	const (
+		moved = "goods is used after it was moved into parameter goods of rule.take"
+		types = "export class Heavy { price: number; weight: number; label: string }\n" +
+			"export interface HeavyRule { take(goods: Heavy): void }\n" +
+			"export const heavy: Heavy;\n" +
+			"export function later(): Promise<Heavy>;\n"
+		program = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
+			"import { Heavy, heavy, later } from \"shop\";\nimport type { HeavyRule } from \"shop\";\n" +
+			"interface Goods { price: PositiveOrZeroNumber; label: string }\n" +
+			"interface Rule { take(goods: Goods): void }\n" +
+			"function put(goods: { price: number; weight: number }): void { goods.price = -1; }\n" +
+			"export function start(): Rule { const rule: HeavyRule = { take: put }; return rule; }\n" +
+			"export function read(rule: Rule, goods: Goods): number { rule.take(goods); return goods.price; }\n"
+	)
 
-	messages := analyzeProject(test, temporaryProject{
-		files: map[string]string{
-			"src/node_modules/shop/index.d.ts": "export interface Heavy { price: number; weight: number }\n",
-			mainFile:                           program,
-		},
-		links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
-	})
+	for name, use := range map[string]string{
+		"a type":             "export function use(value: Heavy): number { return value.price; }\n",
+		"a new object":       "export function use(): number { return new Heavy().price; }\n",
+		"a constant":         "export function use(): number { return heavy.price; }\n",
+		"an awaited promise": "export async function use(): Promise<number> { return (await later()).price; }\n",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
 
-	if !slices.ContainsFunc(messages, func(message string) bool {
-		return strings.Contains(message, "goods is used after it was moved into parameter goods of rule.take")
-	}) {
-		test.Errorf("the hidden field of the package type was not seen: %q", messages)
+			messages := analyzeProject(test, temporaryProject{
+				files: map[string]string{"src/node_modules/shop/index.d.ts": types, mainFile: program + use},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+			})
+
+			if !strings.Contains(strings.Join(messages, "\n"), moved) {
+				test.Errorf("the hidden field of the package type was not seen: %q", messages)
+			}
+		})
 	}
 }
