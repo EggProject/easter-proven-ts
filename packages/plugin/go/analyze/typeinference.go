@@ -17,6 +17,7 @@ func (prover *prover) inferredArguments(
 ) map[*shimast.Symbol]*shape {
 	inference := typeInference{
 		analyzer: prover.analyzer, candidates: map[*shimast.Symbol][]*shape{}, unknown: map[*shimast.Symbol]bool{},
+		unsaid: map[*shimast.Symbol]bool{},
 	}
 	for _, parameter := range parameters {
 		inference.candidates[parameter.Symbol()] = nil
@@ -47,6 +48,10 @@ func (prover *prover) infersFrom(inference *typeInference, parameter, passed *sh
 	switch {
 	case isSpread(passed):
 		return false
+	case prover.analyzer.isNewEmpty(passed) || mayBeLeftOut(parameter) && prover.isUndefined(passed):
+		inference.addNothing(written)
+
+		return true
 	case isRestParameter(parameter):
 		element := prover.analyzer.writtenArrayOf(written).element
 
@@ -54,6 +59,18 @@ func (prover *prover) infersFrom(inference *typeInference, parameter, passed *sh
 	default:
 		return inference.from(written, prover.partType(passed))
 	}
+}
+
+func mayBeLeftOut(parameter *shimast.Node) bool {
+	return parameter.QuestionToken() != nil || parameter.Initializer() != nil
+}
+
+// isUndefined reports whether an argument is always undefined: an optional parameter gets
+// nothing then.
+func (prover *prover) isUndefined(argument *shimast.Node) bool {
+	found := prover.partType(argument)
+
+	return found != nil && found.kind == shapeLiteral && found.literal == undefinedText
 }
 
 // passedFor are the arguments of a call that a parameter can get: those from a spread on
@@ -81,6 +98,9 @@ type typeInference struct {
 	candidates map[*shimast.Symbol][]*shape
 	// unknown are the type parameters that something passed says that is not followed.
 	unknown map[*shimast.Symbol]bool
+	// unsaid are the type parameters of which something passed says nothing: null for
+	// Item | null, and [].
+	unsaid map[*shimast.Symbol]bool
 }
 
 // from compares the annotation of a parameter with the type of what is passed, which is
@@ -96,6 +116,12 @@ func (inference *typeInference) from(written *shimast.Node, passed *shape) bool 
 
 	if symbol := inference.parameterNamed(written); symbol != nil {
 		inference.add(symbol, passed)
+
+		return true
+	}
+
+	if inference.isTakenByOthers(written, passed) {
+		inference.addNothing(written)
 
 		return true
 	}
@@ -138,6 +164,30 @@ func (inference *typeInference) addFree(written *shimast.Node) {
 	}
 }
 
+// addNothing notes a value that has no part for a type parameter in an annotation.
+func (inference *typeInference) addNothing(written *shimast.Node) {
+	for symbol := range inference.candidates {
+		if mentionsTypeParameter(inference.analyzer, written, symbol) {
+			inference.unsaid[symbol] = true
+		}
+	}
+}
+
+// isTakenByOthers reports whether what is passed is only null or undefined, for which a
+// written union has a member of its own.
+func (inference *typeInference) isTakenByOthers(written *shimast.Node, passed *shape) bool {
+	return written.Kind == shimast.KindUnionType && all(flattened(passed), func(member *shape) bool {
+		return inference.isWrittenNullish(written.AsUnionTypeNode().Types.Nodes, member)
+	})
+}
+
+// isWrittenNullish reports whether a type is null or undefined and a written member is, too.
+func (inference *typeInference) isWrittenNullish(written []*shimast.Node, member *shape) bool {
+	return isNullish(member) && slices.ContainsFunc(written, func(other *shimast.Node) bool {
+		return isSameLiteral(inference.analyzer.shapeOf(other), member)
+	})
+}
+
 func (inference *typeInference) add(symbol *shimast.Symbol, passed *shape) {
 	inference.candidates[symbol] = inference.analyzer.appendAlike(inference.candidates[symbol], passed)
 }
@@ -158,9 +208,7 @@ func (inference *typeInference) fromUnion(written []*shimast.Node, passed *shape
 	}
 
 	left := inference.analyzer.withoutMembers(passed, func(member *shape) bool {
-		return isNullish(member) && slices.ContainsFunc(written, func(other *shimast.Node) bool {
-			return isSameLiteral(inference.analyzer.shapeOf(other), member)
-		})
+		return inference.isWrittenNullish(written, member)
 	})
 
 	return inference.fromAny(others, passed) || inference.fromAny(itself, left)
@@ -269,8 +317,13 @@ func (inference *typeInference) arguments() map[*shimast.Symbol]*shape {
 	inferred := map[*shimast.Symbol]*shape{}
 
 	for symbol, passed := range inference.candidates {
-		if len(passed) > settings.EmptyLength && !inference.unknown[symbol] {
+		switch {
+		case inference.unknown[symbol]:
+		case len(passed) > settings.EmptyLength:
 			inferred[symbol] = inference.analyzer.unionOf(passed)
+		case inference.unsaid[symbol]:
+			inferred[symbol] = freeShape()
+		default:
 		}
 	}
 

@@ -653,7 +653,7 @@ func (prover *prover) obligateArgument(
 		target:    target(argumentPrefix+name, ofCallee+calleeName, passesPrefix+name, equalsText),
 		path:      "",
 		condition: nil,
-		optional:  parameter.QuestionToken() != nil || parameter.Initializer() != nil,
+		optional:  mayBeLeftOut(parameter),
 		written:   false,
 	}
 

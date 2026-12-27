@@ -143,7 +143,9 @@ func (prover *prover) declarationsOf(
 	name *shimast.Node, symbol *shimast.Symbol, accessor shimast.Kind,
 ) ([]*shimast.Node, bool) {
 	if symbol == nil {
-		return nil, true
+		// TypeScript shows Map<string, Item> | Map<any, any> as Map<any, any>.
+		return nil, !isMemberAccess(name.Parent) ||
+			prover.memberOf(prover.objectType(name.Parent.Expression()), name.Text()) == nil
 	}
 
 	if prover.isMappedField(name, symbol) {
@@ -575,12 +577,18 @@ func (prover *prover) typeOfReadField(name *shimast.Node) *shape {
 
 // eitherType is the type of one of two expressions.
 func (prover *prover) eitherType(first, second *shimast.Node) *shape {
-	firstType, secondType := prover.partType(first), prover.partType(second)
-	if firstType == nil || secondType == nil {
-		return nil
+	var parts []*shape
+
+	for _, expression := range prover.analyzer.withoutNewEmpty([]*shimast.Node{first, second}) {
+		found := prover.partType(expression)
+		if found == nil {
+			return nil
+		}
+
+		parts = append(parts, found)
 	}
 
-	return prover.analyzer.unionOf([]*shape{firstType, secondType})
+	return prover.analyzer.unionOf(parts)
 }
 
 // fallbackType is the type of first ?? second and of first || second.
@@ -739,7 +747,7 @@ func (prover *prover) takenType(element *shimast.Node) *shape {
 		return nil
 	}
 
-	if element.Initializer() == nil {
+	if element.Initializer() == nil || prover.analyzer.isNewEmpty(element.Initializer()) {
 		return taken
 	}
 
@@ -992,7 +1000,18 @@ func (prover *prover) genericTypeAtCall(call, callee, annotation *shimast.Node) 
 		scopes = prover.analyzer.withInferredArguments(callee, scopes, inferred)
 	}
 
-	return prover.analyzer.unionOf(prover.analyzer.shapesWithin(scopes, annotation))
+	return prover.analyzer.givenByCallee(
+		prover.analyzer.unionOf(prover.analyzer.shapesWithin(scopes, annotation)), annotation)
+}
+
+// givenByCallee is the type of a result: a list that a function of the standard library
+// returns is a new one, as in Array.from(prices).
+func (analyzer *Analyzer) givenByCallee(found *shape, annotation *shimast.Node) *shape {
+	if found.kind == shapeArray && isStandardLibraryFile(sourceFileOf(annotation)) {
+		return analyzer.newList(found.element())
+	}
+
+	return found
 }
 
 // takenByMethod is the type of what a method takes out of an array, a Set or a

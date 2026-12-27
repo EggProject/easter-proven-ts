@@ -182,6 +182,8 @@ func (prover *prover) addValue(known *variableTypes, declaration *shimast.Node, 
 	var added *shape
 
 	switch {
+	case prover.storesNewEmpty(declaration, stored):
+		return
 	case stored.isInitial:
 		added = prover.initialType(declaration)
 	case stored.expression != nil:
@@ -198,6 +200,17 @@ func (prover *prover) addValue(known *variableTypes, declaration *shimast.Node, 
 		known.unknown = true
 	default:
 	}
+}
+
+// storesNewEmpty reports whether a value is a new empty list or collection, of which the
+// other values of the variable say what it holds.
+func (prover *prover) storesNewEmpty(declaration *shimast.Node, stored storedValue) bool {
+	value := stored.expression
+	if stored.isInitial && declaration.Kind == shimast.KindVariableDeclaration && declaration.Type() == nil {
+		value = declaration.Initializer()
+	}
+
+	return value != nil && prover.analyzer.isNewEmpty(value)
 }
 
 // countOfValues is the number of all values of the variables that are being

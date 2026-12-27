@@ -20,14 +20,16 @@ func (prover *prover) takenFromArray(call *shimast.Node, container *shape, metho
 	switch {
 	case slices.Contains(takingMethods(), method):
 		return prover.chosenElement(call, container)
+	case slices.Contains(sameListMethods(), method):
+		return container
 	case slices.Contains(partMethods(), method):
-		return arrayShape(prover.chosenElement(call, container))
+		return prover.analyzer.newList(prover.chosenElement(call, container))
 	case method == mapMethod:
-		return arrayOrNil(prover.resultOfCallback(call))
+		return prover.newListOrNil(prover.resultOfCallback(call))
 	case method == flatMapMethod:
-		return arrayOrNil(prover.flatElement(prover.resultOfCallback(call)))
+		return prover.newListOrNil(prover.flatElement(prover.resultOfCallback(call)))
 	case method == flatMethod && len(call.Arguments()) == settings.EmptyLength:
-		return arrayOrNil(prover.flatElement(container.element()))
+		return prover.newListOrNil(prover.flatElement(container.element()))
 	default:
 		return prover.joinedList(call, container, method)
 	}
@@ -83,12 +85,38 @@ func (prover *prover) resultOfCallback(call *shimast.Node) *shape {
 	return result
 }
 
-func arrayOrNil(element *shape) *shape {
+func (prover *prover) newListOrNil(element *shape) *shape {
 	if element == nil {
 		return nil
 	}
 
-	return arrayShape(element)
+	return prover.analyzer.newList(element)
+}
+
+// newList is the type of a new array that no annotation describes. TypeScript drops the
+// conditions of its numbers and texts: [...prices] is a number[], and no other name of it
+// relies on them. An object in it is still the one of the list that it comes from.
+func (analyzer *Analyzer) newList(element *shape) *shape {
+	members := flattened(element)
+	for index, member := range members {
+		if member.kind == shapeScalar && member.contract.Predicate != nil {
+			members[index] = analyzer.primitiveShape(member.contract.Primitive)
+		}
+	}
+
+	return arrayShape(analyzer.unionOf(members))
+}
+
+// primitiveShape is number, string or boolean.
+func (analyzer *Analyzer) primitiveShape(name string) *shape {
+	switch name {
+	case settings.NumberName:
+		return analyzer.keywordShape(shimast.KindNumberKeyword)
+	case settings.StringName:
+		return analyzer.keywordShape(shimast.KindStringKeyword)
+	default:
+		return analyzer.keywordShape(shimast.KindBooleanKeyword)
+	}
 }
 
 // flatElement is what an array method that joins arrays puts into its result for a value:
@@ -127,11 +155,7 @@ func (prover *prover) joinedList(call *shimast.Node, container *shape, method st
 	elements := []*shape{container.element()}
 
 	for _, argument := range call.Arguments()[min(skipped, len(call.Arguments())):] {
-		added := prover.partType(argument)
-		if method == concatMethod {
-			added = prover.flatElement(added)
-		}
-
+		added := prover.addedElement(argument, method)
 		if added == nil {
 			return nil
 		}
@@ -139,7 +163,19 @@ func (prover *prover) joinedList(call *shimast.Node, container *shape, method st
 		elements = prover.analyzer.appendAlike(elements, added)
 	}
 
-	return arrayShape(prover.analyzer.unionOf(elements))
+	return prover.analyzer.newList(prover.analyzer.unionOf(elements))
+}
+
+// addedElement is the type of what an argument of such a method adds to the elements.
+func (prover *prover) addedElement(argument *shimast.Node, method string) *shape {
+	switch {
+	case method != concatMethod:
+		return prover.partType(argument)
+	case prover.analyzer.isNewEmpty(argument):
+		return prover.analyzer.unionOf(nil)
+	default:
+		return prover.flatElement(prover.partType(argument))
+	}
 }
 
 // takingMethods are the methods of an array that return one of its elements.
@@ -151,6 +187,11 @@ func takingMethods() []string {
 // of its elements.
 func partMethods() []string {
 	return []string{
-		filterMethod, reverseMethod, sliceMethod, sortMethod, spliceMethod, "toReversed", toSortedMethod, valuesMethod,
+		filterMethod, sliceMethod, spliceMethod, "toReversed", toSortedMethod, valuesMethod,
 	}
+}
+
+// sameListMethods are the methods of an array that return the array itself.
+func sameListMethods() []string {
+	return []string{reverseMethod, sortMethod, fillMethod, copyWithinMethod}
 }

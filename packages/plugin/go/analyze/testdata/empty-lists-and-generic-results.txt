@@ -1,0 +1,265 @@
+=== push into a list or an empty one
+want: Contract violated: argument items[0] of (items ?? []).push in f
+export function f(items: PositiveOrZeroNumber[] | undefined): void { (items ?? []).push(-1); }
+
+=== push into a list or an empty one, correct
+export function f(items: PositiveOrZeroNumber[] | undefined): void { (items ?? []).push(1); }
+
+=== unshift into a list or an empty one
+want: Contract violated: argument items[0] of (items || []).unshift in f
+export function f(items: PositiveOrZeroNumber[] | undefined): void { (items || []).unshift(-1); }
+
+=== unshift into a list or an empty one, correct
+export function f(items: PositiveOrZeroNumber[] | undefined): void { (items || []).unshift(1); }
+
+=== fill of a list or an empty one
+want: Contract violated: argument items[0] of (items ?? []).fill in f
+export function f(items: PositiveOrZeroNumber[] | undefined): void { (items ?? []).fill(-1); }
+
+=== fill of a list or an empty one, correct
+export function f(items: PositiveOrZeroNumber[] | undefined): void { (items ?? []).fill(1); }
+
+=== splice of a list or an empty one
+want: Contract violated: argument items[0] of (items ?? []).splice in f
+export function f(items: PositiveOrZeroNumber[] | undefined): void { (items ?? []).splice(0, 0, -1); }
+
+=== splice of a list or an empty one, correct
+export function f(items: PositiveOrZeroNumber[] | undefined): void { (items ?? []).splice(0, 0, 1); }
+
+=== push through a name of a list or an empty one
+want: Contract violated: argument items[0] of list.push in f
+export function f(items: PositiveOrZeroNumber[] | undefined): void { const list = items ?? []; list.push(-1); }
+
+=== push through a name of a list or an empty one, correct
+export function f(items: PositiveOrZeroNumber[] | undefined): void { const list = items ?? []; list.push(1); }
+
+=== push into a chosen list
+want: Contract violated: argument items[0] of (flag ? items : []).push in f
+export function f(items: PositiveOrZeroNumber[], flag: boolean): void { (flag ? items : []).push(-1); }
+
+=== push into a chosen list, correct
+export function f(items: PositiveOrZeroNumber[], flag: boolean): void { (flag ? items : []).push(1); }
+
+=== push into a list of a Map or an empty one
+want: Contract violated: argument items[0] of (all.get("a") ?? []).push in f
+export function f(all: Map<string, PositiveOrZeroNumber[]>): void { (all.get("a") ?? []).push(-1); }
+
+=== push into a list of a Map or an empty one, correct
+export function f(all: Map<string, PositiveOrZeroNumber[]>): void { (all.get("a") ?? []).push(1); }
+
+=== push into a list of a field or a default
+want: Contract violated: argument items[0].price of list.push in f
+export function f(h: { list?: Good[] }): void { const { list = [] } = h; list.push({ price: -1 }); }
+
+=== push into a list of a field or a default, correct
+export function f(h: { list?: Good[] }): void { const { list = [] } = h; list.push({ price: 5 }); }
+
+=== push into a list that a variable gets later
+want: Contract violated: argument items[0].price of list.push in f
+export function f(items: Good[]): void { let list = [] as Good[]; list = []; list = items; list.push({ price: -1 }); }
+
+=== push into a list that a variable gets later, correct
+export function f(items: Good[]): void { let list = [] as Good[]; list = []; list = items; list.push({ price: 5 }); }
+
+=== element of a list or an empty one
+want: Contract violated: value assigned to one.price in f
+export function f(items: Good[] | undefined): void { for (const one of items ?? []) { one.price = -1; } }
+
+=== element of a list or an empty one, correct
+export function f(items: Good[] | undefined): void { for (const one of items ?? []) { one.price = 5; } }
+
+=== element of a Set or an empty one
+want: Contract violated: value assigned to one.price in f
+export function f(items: Set<Good> | undefined): void { for (const one of items ?? new Set()) { one.price = -1; } }
+
+=== element of a Set or an empty one, correct
+export function f(items: Set<Good> | undefined): void { for (const one of items ?? new Set()) { one.price = 5; } }
+
+=== value of a Map or an empty one
+want: Contract violated: value assigned to (items ?? new Map()).get("a")!.price in f
+export function f(items: Map<string, Good> | undefined): void { (items ?? new Map()).get("a")!.price = -1; }
+
+=== value of a Map or an empty one, correct
+export function f(items: Map<string, Good> | undefined): void { (items ?? new Map()).get("a")!.price = 5; }
+
+=== element of a joined empty list
+want: Contract violated: value assigned to items.concat([])[0]!.price in f
+export function f(items: Good[]): void { items.concat([])[0]!.price = -1; }
+
+=== element of a joined empty list, correct
+export function f(items: Good[]): void { items.concat([])[0]!.price = 5; }
+
+=== push into a list beside an empty one
+want: Contract violated: argument items[0].price of all[1]!.push in f
+export function f(items: Good[]): void { const all = [[], items]; all[1]!.push({ price: -1 }); }
+
+=== push into a list beside an empty one, correct
+export function f(items: Good[]): void { const all = [[], items]; all[1]!.push({ price: 5 }); }
+
+=== reversed tuple or an empty list
+want: Contract not proven for positions of the elements of (pair ?? []) after (pair ?? []).reverse in f
+export function f(pair: [PositiveOrZeroNumber, string] | undefined): void { (pair ?? []).reverse(); }
+
+=== push into the list that sort returns
+want: Contract violated: argument items[0] of items.sort().push in f
+export function f(items: PositiveOrZeroNumber[]): void { items.sort().push(-1); }
+
+=== push into the list that sort returns, correct
+export function f(items: PositiveOrZeroNumber[]): void { items.sort().push(1); }
+
+=== push into a list or its copy
+want: Contract violated: argument items[0] of (flag ? items : [...items]).push in f
+export function f(items: PositiveOrZeroNumber[], flag: boolean): void { (flag ? items : [...items]).push(-1); }
+
+=== push into a list or its copy, correct
+export function f(items: PositiveOrZeroNumber[], flag: boolean): void { (flag ? items : [...items]).push(1); }
+
+=== changed copy kept as the list
+want: Contract not proven for value assigned to h.list[] in f
+export function f(items: PositiveOrZeroNumber[], h: { list: PositiveOrZeroNumber[] }): void { const copy = [...items]; copy.push(-1); h.list = copy; }
+
+=== changed copy kept as the list, correct
+export function f(items: PositiveOrZeroNumber[], h: { list: PositiveOrZeroNumber[] }): void { const copy: PositiveOrZeroNumber[] = [...items]; copy.push(1); h.list = copy; }
+
+=== push into a copy
+export function f(items: PositiveOrZeroNumber[]): void { const copy = [...items]; copy.push(-1); }
+
+=== push into a slice
+export function f(items: PositiveOrZeroNumber[]): void { items.slice().push(-1); }
+
+=== push into a filtered list
+export function f(items: PositiveOrZeroNumber[]): void { const copy = items.filter((one: PositiveOrZeroNumber): boolean => one > 1); copy.push(-1); }
+
+=== write into a copy
+export function f(items: PositiveOrZeroNumber[]): void { const copy = [...items]; copy[0] = -1; }
+
+=== push into a mapped list
+export function f(items: PositiveOrZeroNumber[]): void { const copy = items.map((one: PositiveOrZeroNumber): PositiveOrZeroNumber => one); copy.push(-1); }
+
+=== push into a list from a Set
+export function f(items: Set<PositiveOrZeroNumber>): void { const copy = Array.from(items); copy.push(-1); }
+
+=== push into a list in a literal
+export function f(items: PositiveOrZeroNumber[]): void { const held = { list: [...items] }; held.list.push(-1); }
+
+=== undefined for one member of a union
+want: Contract violated: value assigned to either(undefined, item).price in f
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { either(undefined, item).price = -1; }
+
+=== undefined for one member of a union, correct
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { either(undefined, item).price = 5; }
+
+=== an empty list for the elements
+want: Contract violated: value assigned to last([], item).price in f
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { last([], item).price = -1; }
+
+=== an empty list for the elements, correct
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { last([], item).price = 5; }
+
+=== undefined for an optional parameter
+want: Contract violated: value assigned to maybe(item, undefined).price in f
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { maybe(item, undefined).price = -1; }
+
+=== undefined for an optional parameter, correct
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { maybe(item, undefined).price = 5; }
+
+=== null for one member in a constructor
+want: Contract violated: value assigned to new Link(item, null).value.price in f
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { new Link(item, null).value.price = -1; }
+
+=== null for one member in a constructor, correct
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { new Link(item, null).value.price = 5; }
+
+=== an empty list in a constructor
+want: Contract violated: value assigned to new Kept([], item).value.price in f
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { new Kept([], item).value.price = -1; }
+
+=== an empty list in a constructor, correct
+function either<T>(value: T | undefined, other: T): T { return value ?? other; }
+function last<T>(list: T[], other: T): T { return list.at(-1) ?? other; }
+function maybe<T>(value: T, other?: T): T { return other ?? value; }
+class Link<T> { constructor(public value: T, public next: Link<T> | null) {} }
+class Kept<T> { constructor(public list: T[], public value: T) {} }
+export function f(item: Good): void { new Kept([], item).value.price = 5; }
+
+=== generic result with a weaker condition
+want: Contract not proven for return value of f
+interface Box<T> { value: T }
+function weaker(box: Box<PositiveOrZeroNumber>): Box<number> { return box; }
+export function f(box: Box<PositiveOrZeroNumber>): PositiveOrZeroNumber { weaker(box).value = -1; return box.value; }
+
+=== generic result with the same condition
+interface Box<T> { value: T }
+function same(box: Box<PositiveOrZeroNumber>): Box<PositiveOrZeroNumber> { return box; }
+export function f(box: Box<PositiveOrZeroNumber>): PositiveOrZeroNumber { same(box).value = 1; return box.value; }
+
+=== generic result of a method
+want: Contract not proven for return value of f
+interface Box<T> { value: T }
+class Shelf { box: Box<PositiveOrZeroNumber> = { value: 1 }; weaker(): Box<number> { return this.box; } }
+export function f(shelf: Shelf): PositiveOrZeroNumber { shelf.weaker().value = -1; return shelf.box.value; }
+
+=== generic result of a callback
+want: Contract not proven for return value[] of f
+interface Box<T> { value: T }
+export function f(all: Box<PositiveOrZeroNumber>[]): Box<PositiveOrZeroNumber>[] { for (const one of all.map((box: Box<PositiveOrZeroNumber>): Box<number> => box)) { one.value = -1; } return all; }
+
+=== generic result that is another part
+want: Contract not proven for return value of f
+interface Box<T> { value: T }
+function weaker(pair: { first: Box<PositiveOrZeroNumber>; second: Box<number> }): Box<number> { return pair.first; }
+export function f(pair: { first: Box<PositiveOrZeroNumber>; second: Box<number> }): PositiveOrZeroNumber { weaker(pair).value = -1; return pair.first.value; }
+
+=== list result with a weaker condition
+want: Contract not proven for return value[] of f
+function weaker(list: PositiveOrZeroNumber[]): number[] { return list; }
+export function f(list: PositiveOrZeroNumber[]): PositiveOrZeroNumber[] { weaker(list).push(-1); return list; }
+
+=== list result with the same condition
+function same(list: PositiveOrZeroNumber[]): PositiveOrZeroNumber[] { return list; }
+export function f(list: PositiveOrZeroNumber[]): PositiveOrZeroNumber[] { same(list).push(1); return list; }

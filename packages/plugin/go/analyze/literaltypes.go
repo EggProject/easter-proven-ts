@@ -110,7 +110,7 @@ func (prover *prover) listType(literal *shimast.Node) *shape {
 
 	elements := make([]*shape, settings.EmptyLength, len(literal.Elements()))
 
-	for _, element := range literal.Elements() {
+	for _, element := range prover.analyzer.withoutNewEmpty(literal.Elements()) {
 		found := prover.typeOfElement(element)
 		if found == nil {
 			return nil
@@ -129,7 +129,7 @@ func (prover *prover) listType(literal *shimast.Node) *shape {
 		different = prover.analyzer.appendAlike(different, element)
 	}
 
-	return arrayShape(prover.analyzer.unionOf(different))
+	return prover.analyzer.newList(prover.analyzer.unionOf(different))
 }
 
 // typeOfElement is the type of what stands at one place of an array literal. A long list of

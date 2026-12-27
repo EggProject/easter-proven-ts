@@ -149,13 +149,7 @@ func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHand
 		return handle.element
 	}
 
-	inner, _ := optionalInner(declared)
-	if inner.kind == shapeUnsupported {
-		// The object that has the array is not followed.
-		return inner
-	}
-
-	return prover.analyzer.elementWritten(inner)
+	return prover.analyzer.elementWritten(declared)
 }
 
 // declaredTypeOf is the declared type of an expression that names a binding

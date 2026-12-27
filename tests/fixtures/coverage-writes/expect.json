@@ -1199,6 +1199,12 @@
         "contains": [
           "Contract violated: value assigned to plain.price in inTheDefaultOfAParameter can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/list-or-empty.ts",
+        "line": 14,
+        "contains": ["Contract violated: argument items[0] of (prices ?? []).push in addedWrong"]
       }
     ]
   }

@@ -224,6 +224,9 @@ func (analyzer *Analyzer) elementsWritten(list *shape, names []string) []*shape 
 		return analyzer.elementsOfAll(slices.DeleteFunc(slices.Clone(inner.members), func(member *shape) bool {
 			return analyzer.elementsWritten(member, names) == nil
 		}), names)
+	case shapeUnsupported:
+		// What the list holds has a condition, but not which one.
+		return []*shape{inner}
 	default:
 		return nil
 	}

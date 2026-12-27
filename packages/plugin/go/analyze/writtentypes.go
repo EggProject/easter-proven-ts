@@ -151,8 +151,38 @@ func (analyzer *Analyzer) objectPart(declared *shape) *shape {
 func (analyzer *Analyzer) holdsNothing(expression *shimast.Node) bool {
 	expression = skipOuter(expression)
 
-	return !analyzer.isReference(expression) || expression.Kind == shimast.KindArrayLiteralExpression &&
-		len(expression.Elements()) == settings.EmptyLength
+	return !analyzer.isReference(expression) || analyzer.isNewEmpty(expression)
+}
+
+// isNewEmpty reports whether an expression makes a list or a collection that is empty and
+// names no type. It has no value that a condition speaks of: in items ?? [] only the
+// other operand says what the elements are.
+func (analyzer *Analyzer) isNewEmpty(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	switch expression.Kind {
+	case shimast.KindArrayLiteralExpression:
+		return len(expression.Elements()) == settings.EmptyLength
+	case shimast.KindNewExpression:
+		class := skipOuter(expression.Expression())
+
+		return len(expression.Arguments()) == settings.EmptyLength &&
+			len(expression.TypeArguments()) == settings.EmptyLength && class.Kind == shimast.KindIdentifier &&
+			slices.Contains([]string{arrayTypeName, setTypeName, mapTypeName}, class.Text()) &&
+			analyzer.callsStandardLibrary(expression)
+	default:
+		return false
+	}
+}
+
+// withoutNewEmpty leaves out what is new and empty, unless nothing else is there.
+func (analyzer *Analyzer) withoutNewEmpty(expressions []*shimast.Node) []*shimast.Node {
+	others := slices.DeleteFunc(slices.Clone(expressions), analyzer.isNewEmpty)
+	if len(others) == settings.EmptyLength {
+		return expressions
+	}
+
+	return others
 }
 
 // indexedType is the type of the values under the keys of a Record or an index

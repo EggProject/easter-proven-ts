@@ -110,6 +110,8 @@ func (prover *prover) aliasResult(alias *resultAlias) {
 		return
 	}
 
+	alias.sameType = prover.analyzer.sharesType(alias, own)
+
 	if !alias.sameType || alias.asserted {
 		prover.exposeAlias(alias, own)
 	}
@@ -186,20 +188,26 @@ func (prover *prover) aliasLiteral(alias *resultAlias) {
 // of its name shows what can be written through it, and without one the result
 // is known for as long as this function changes no object the argument shares.
 func (prover *prover) aliasUnknown(alias *resultAlias) {
-	if alias.node == nil || alias.sameType || alias.argument.isScalar() || !prover.analyzer.isReference(alias.node) {
+	if alias.node == nil || alias.argument.isScalar() || !prover.analyzer.isReference(alias.node) {
 		return
 	}
 
-	breaks := false
-	if own := prover.declaredTypeOf(alias.node); own != nil && own.kind != shapeAnything {
-		breaks = prover.analyzer.breaksInside(own, alias.declared)
-	} else if group := prover.valueGroups().groupOf(alias.node); group != nil {
-		breaks = group.root().changed && prover.analyzer.hasConditions(alias.declared)
-	}
-
-	if breaks {
+	if prover.breaksResult(alias) {
 		prover.exposeValue(alias.result)
 	}
+}
+
+// breaksResult reports whether a write through the name of an argument can break a
+// condition of the result.
+func (prover *prover) breaksResult(alias *resultAlias) bool {
+	if own := prover.declaredTypeOf(alias.node); own != nil && own.kind != shapeAnything {
+		return !prover.analyzer.sharesType(alias, own) && prover.analyzer.breaksInside(own, alias.declared)
+	}
+
+	group := prover.valueGroups().groupOf(alias.node)
+
+	return !alias.sameType && group != nil && group.root().changed &&
+		prover.analyzer.hasConditions(alias.declared)
 }
 
 func (prover *prover) aliasPart(alias *resultAlias, part value) {
@@ -361,6 +369,33 @@ func (analyzer *Analyzer) typeOccursIn(result, container *shimast.Node) bool {
 
 	return analyzer.typeHolds(analyzer.checker.GetTypeAtLocation(container),
 		func(part *shimchecker.Type) bool { return part == wanted }, map[*shimchecker.Type]bool{})
+}
+
+// sharesType reports whether the type of the result is that of the argument, or of a part
+// of it, for TypeScript and with its conditions.
+func (analyzer *Analyzer) sharesType(alias *resultAlias, own *shape) bool {
+	return alias.sameType && analyzer.hasTypeInside(own, alias.declared)
+}
+
+// hasTypeInside reports whether a type, or a part of it, has the conditions of another
+// type. TypeScript does not show them: for it Box<PositiveNumber> is Box<number>. A generic
+// type can stand in it more than once, so that each of them has to have them.
+func (analyzer *Analyzer) hasTypeInside(container, wanted *shape) bool {
+	return all(objectsOf(wanted), func(object *shape) bool {
+		alike := slices.DeleteFunc(objectsIn(container), func(part *shape) bool {
+			return part.kind != object.kind || part.declaration != object.declaration
+		})
+		isKept := func(part *shape) bool {
+			return analyzer.preserves(part, object) && analyzer.preserves(object, part)
+		}
+
+		return slices.ContainsFunc(alike, isKept) && (object.use == nil || all(alike, isKept))
+	})
+}
+
+// objectsOf are the members of a type that can be an object.
+func objectsOf(declared *shape) []*shape {
+	return slices.DeleteFunc(flattened(declared), holdsNoObject)
 }
 
 // typeHolds searches a type for a wanted one. A type can refer to itself, and
