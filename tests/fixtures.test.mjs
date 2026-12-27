@@ -284,8 +284,8 @@ const checkFixture = async (name) => {
   const expectation = /** @type {Expectation} */ (
     JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
   );
-  const check =
-    (expectation.hasByteMarkers ?? "packages" in expectation) ? checkCopy : checkDirectory;
+  const isCopied = (expectation.hasByteMarkers ?? false) || "packages" in expectation;
+  const check = isCopied ? checkCopy : checkDirectory;
   await check(expectation, name, directory);
 };
 

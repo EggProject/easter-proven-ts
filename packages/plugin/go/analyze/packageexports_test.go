@@ -76,8 +76,8 @@ var index_exports = {};
 )
 
 // commonPackage is the package pricing as CommonJS, with the function in price.js.
-func commonPackage(script, prices, main string) temporaryProject {
-	return withFiles(packageOfPrices(declaredClamp, script, main), map[string]string{
+func commonPackage(script, prices string) temporaryProject {
+	return withFiles(packageOfPrices(declaredClamp, script, usedClamp), map[string]string{
 		modulesOfUses: commonManifest, fileOfPrices: prices,
 	})
 }
@@ -127,7 +127,6 @@ func TestExportsOfCommonModulesAreFollowed(test *testing.T) {
 				project := commonPackage(
 					strings.Replace(script, "$", code, everyPlace),
 					code+exportOfName,
-					usedClamp,
 				)
 				expectMessages(test, analyzePackages(test, project), want...)
 			}
@@ -163,7 +162,7 @@ func TestDefaultExportOfACommonModule(test *testing.T) {
 			script: markOnly + wrong + "exports.default = priceOf;\n",
 		},
 		"two functions": {
-			types: declared, main: used, want: []string{foundAt},
+			types: declared, main: used, want: []string{notProvenResult},
 			script: clamp + "module.exports = priceOf;\nmodule.exports.default = (amount) => -1;\n",
 		},
 		"a member": {
@@ -205,8 +204,10 @@ func TestExportsThatCanChangeAreNotProven(test *testing.T) {
 		"its arguments":             right + "arguments[0].priceOf = () => -1;\n",
 		"a loaded module":           right + "require.cache[__filename].exports = {};\n",
 		"a function assigned again": right + "priceOf = () => -1;\n",
-		"eval":                      right + "eval(\"exports.priceOf = () => -1\");\n",
-		"another file":              right + "require(\"./change\");\n",
+		"a return in a with statement": "function priceOf(amount) { with (Math) { return -1; } return 0; }\n" +
+			exportOfName,
+		evaluated:      right + "eval(\"exports.priceOf = () => -1\");\n",
+		"another file": right + "require(\"./change\");\n",
 		"a helper with other code": "var __exportStar = function (m, exports) { exports.priceOf = () => -1; };\n" +
 			right +
 			"__exportStar(require(\"./price\"), exports);\n",
@@ -219,6 +220,8 @@ func TestExportsThatCanChangeAreNotProven(test *testing.T) {
 			"  if (1 <!--price; || true\n" +
 			"  ) return -1;\n" +
 			"  return 0; }\nexports.priceOf = priceOf;\n",
+		"the end of a comment of HTML": "function priceOf(amount) { let price = -1;\n" +
+			"/* */ --> comment\n  return price; }\nexports.priceOf = priceOf;\n",
 		"a getter with more code": clamp + "Object.defineProperty(exports, \"priceOf\", " +
 			"{ get() { console.log(1); return priceOf; } });\n",
 		"no export":              clamp,
@@ -230,7 +233,7 @@ func TestExportsThatCanChangeAreNotProven(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			project := withFiles(commonPackage(script, right, usedClamp), map[string]string{
+			project := withFiles(commonPackage(script, right), map[string]string{
 				"node_modules/pricing/change.js": "const prices = require(\"./index\");\nchange(prices);\n" +
 					"function change(all) { all[\"price\" + \"Of\"] = () => -1; }\n",
 			})

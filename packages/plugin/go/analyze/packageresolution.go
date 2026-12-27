@@ -1,0 +1,198 @@
+package analyze
+
+import (
+	"maps"
+	"path"
+	"slices"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	"github.com/samchon/ttsc/packages/ttsc/driver"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// Node.js and the bundlers do not always run the same file for the same import: a
+// bundler reads more fields of a package.json, tries more extensions, and puts files for
+// browsers in the place of others. This file finds every file that one of them can take.
+//
+// https://nodejs.org/api/modules.html, https://webpack.js.org/configuration/resolve,
+// https://esbuild.github.io/api/#main-fields, https://vite.dev/config/shared-options.
+
+// extensionsOfTools are the extensions that a bundler tries for a path without one, and
+// that require does not.
+func extensionsOfTools() []string {
+	return []string{moduleExtension, ".jsx", ".web.js", ".native.js", ".ios.js", ".android.js"}
+}
+
+// fieldsOfBundlers are the fields that bundlers read without a setting in the project.
+func fieldsOfBundlers() []string {
+	return []string{"module", "browser", "jsnext:main", "react-native"}
+}
+
+// otherFields are the fields with a text that name no file that an import runs. Only a
+// page that takes the package from a server for packages reads the last two.
+func otherFields() []string {
+	return []string{
+		"name", "version", "description", "type", "types", "typings", "bin", "license", "author", "homepage",
+		"repository", "bugs", "funding", "packageManager", "unpkg", "jsdelivr",
+	}
+}
+
+// filesFor returns the files that a runner can take for a path, first the one of
+// require, or "" in its place when require finds none.
+func (manifests *packageManifests) filesFor(name string) []string {
+	files := append([]string{manifests.loadedFile(name)}, manifests.filesOfTools(name)...)
+
+	if folderExists(manifests.program, name) && !manifests.isFile(name) {
+		files = append(files, manifests.filesForBundlers(name)...)
+	}
+
+	return files
+}
+
+// isFile reports whether require takes a file for a path, and no folder.
+func (manifests *packageManifests) isFile(name string) bool {
+	return slices.ContainsFunc(append(withExtensions(name), name), func(place string) bool {
+		return fileExists(manifests.program, place)
+	})
+}
+
+// filesOfTools returns the files that a path without an extension names only for some
+// bundlers.
+func (manifests *packageManifests) filesOfTools(name string) []string {
+	if fileExists(manifests.program, name) {
+		return nil
+	}
+
+	var files []string
+
+	for _, extension := range extensionsOfTools() {
+		for _, place := range []string{name + extension, path.Join(name, indexName+extension)} {
+			if fileExists(manifests.program, place) {
+				files = append(files, place)
+			}
+		}
+	}
+
+	return files
+}
+
+// filesForBundlers are the files that the fields of a package.json name. Each bundler has
+// its own list of fields, which a project can change, so every field counts. One that
+// bundlers read by themselves gives a path also when no JavaScript is there.
+func (manifests *packageManifests) filesForBundlers(folder string) []string {
+	var files []string
+
+	fields := manifests.fields(folder)
+
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		entry, isText := fields[name].(string)
+		if !isText || slices.Contains(otherFields(), name) {
+			continue
+		}
+
+		place := path.Join(folder, entry)
+		loaded := manifests.loadedFile(place)
+
+		switch {
+		case loaded != "" && isJavaScript(loaded):
+			files = append(files, loaded)
+			files = append(files, manifests.filesOfTools(place)...)
+		case slices.Contains(fieldsOfBundlers(), name):
+			files = append(files, place)
+		default:
+		}
+	}
+
+	return files
+}
+
+// whyOtherFilesRun is the reason for which a tool can run other files of a package than
+// the loaded ones, or "". It notes that the proofs rest on every package.json on the way.
+func (analyzer *Analyzer) whyOtherFilesRun(program *driver.Program, folder string) string {
+	known, isKnown := analyzer.packages.otherFiles[folder]
+	if !isKnown {
+		known = analyzer.readOtherFiles(program, folder)
+		analyzer.packages.otherFiles[folder] = known
+	}
+
+	return known
+}
+
+func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string) string {
+	files := slices.DeleteFunc(program.SourceFiles(), func(file *shimast.SourceFile) bool {
+		return !strings.HasPrefix(string(file.FileName()), folder+separator)
+	})
+
+	for _, place := range foldersOf(files, folder) {
+		analyzer.packages.rests(path.Join(place, settings.PackageFile), "")
+	}
+
+	if slices.ContainsFunc(foldersOf(files, folder), func(place string) bool {
+		return analyzer.projectFiles.manifests.replacesFile(program, place)
+	}) {
+		return `the field "browser" of a package.json puts other files in the place of these`
+	}
+
+	for _, file := range files {
+		if several := analyzer.importOfSeveral(file); several != "" {
+			return "tools take different files for " + several
+		}
+	}
+
+	return ""
+}
+
+// foldersOf are the folders around the files of a package, up to its own folder.
+func foldersOf(files []*shimast.SourceFile, folder string) []string {
+	folders := map[string]bool{folder: true}
+
+	for _, file := range files {
+		for place := path.Dir(string(file.FileName())); !folders[place]; place = path.Dir(place) {
+			folders[place] = true
+		}
+	}
+
+	return slices.Sorted(maps.Keys(folders))
+}
+
+// replacesFile reports whether the field "browser" of a package.json names another file,
+// or none, for a loaded one.
+func (manifests *packageManifests) replacesFile(program *driver.Program, folder string) bool {
+	replaced, isMap := manifests.fields(folder)["browser"].(map[string]any)
+	if !isMap {
+		return false
+	}
+
+	for name := range replaced {
+		if loaded := manifests.loadedFile(path.Join(folder, name)); loaded != "" && program.SourceFile(loaded) != nil {
+			return true
+		}
+	}
+
+	return false
+}
+
+// importOfSeveral is the first import of a file for which tools take different files of
+// the package, or "".
+func (analyzer *Analyzer) importOfSeveral(file *shimast.SourceFile) string {
+	folder := path.Dir(string(file.FileName()))
+
+	for _, specifier := range file.Imports() {
+		isPath := isRelative(specifier.Text())
+		if isPath && analyzer.projectFiles.manifests.namesSeveralFiles(path.Join(folder, specifier.Text())) ||
+			!isPath && isWithinPackage(file, specifier.Text()) {
+			return specifier.Text()
+		}
+	}
+
+	return ""
+}
+
+// namesSeveralFiles reports whether tools take different files for a path.
+func (manifests *packageManifests) namesSeveralFiles(name string) bool {
+	files := manifests.filesFor(name)
+
+	return slices.ContainsFunc(files, func(file string) bool { return file != files[settings.FirstElement] })
+}

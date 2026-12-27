@@ -244,7 +244,7 @@ func New(
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:         true,
 		library:           nil,
-		packages:          &packageCode{called: nil, functions: nil, digests: nil, unproven: nil},
+		packages:          &packageCode{called: nil, functions: nil, digests: nil, otherFiles: nil, unproven: nil},
 		diagnostics:       nil,
 		proved:            noneProved,
 	}

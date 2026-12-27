@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -39,8 +40,9 @@ type packageFunction struct {
 	// member is the name in the default export, as in prices.priceOf after import prices
 	// from "prices", or "".
 	member string
-	// packageName is the package that the import names.
+	// packageName is the package that the import names, and folder the one it is in.
 	packageName string
+	folder      string
 	// unread says why nobody can tell which files run, or is "".
 	unread string
 	// running are the paths of the files that can run, one for each condition of
@@ -58,6 +60,8 @@ type packageCode struct {
 	// digests are the SHA-256 digests of the files of the packages that the proofs rest
 	// on, by their paths.
 	digests map[string]string
+	// otherFiles are the results of whyOtherFilesRun by the folder of the package.
+	otherFiles map[string]string
 	// unproven are the notes of noteUnproven.
 	unproven []string
 	// functions are the functions in the order of their first call.
@@ -76,8 +80,13 @@ func (analyzer *Analyzer) provePackageCode() {
 		defer analyzer.closePackageCode(program)
 	}
 
+	var packaged *Analyzer
+	if program != nil {
+		packaged = New(program, analyzer.workingDirectory, analyzer.options, analyzer.solver)
+	}
+
 	for _, function := range analyzer.packages.functions {
-		analyzer.provePackageFunction(program, function)
+		analyzer.provePackageFunction(program, packaged, function)
 	}
 }
 
@@ -101,6 +110,7 @@ func (code *packageCode) runningFiles() []string {
 func (analyzer *Analyzer) calledPackageCode() *packageCode {
 	code := &packageCode{
 		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, unproven: nil,
+		otherFiles: map[string]string{},
 	}
 	known := map[packageImport]*packageFunction{}
 
@@ -329,7 +339,7 @@ func (analyzer *Analyzer) newPackageFunction(
 	module := newImportedModule(imported.folder, imported.specifier)
 	function := &packageFunction{
 		call: call, declaration: declaration, returns: returns,
-		name: imported.exported, member: imported.member, packageName: module.packageName,
+		name: imported.exported, member: imported.member, packageName: module.packageName, folder: "",
 		unread: "", running: nil, conditions: nil,
 	}
 
@@ -350,8 +360,9 @@ func (analyzer *Analyzer) newPackageFunction(
 	}
 
 	folder := folders[settings.FirstElement]
+	function.folder = folder
 	function.running = manifests.runningFiles(folder, module)
-	function.unread = manifests.unreadable(folder, function.running)
+	function.unread = manifests.unreadable(function.running)
 
 	if !code.rests(path.Join(folder, settings.PackageFile), "") && function.unread == "" {
 		function.unread = "its package.json cannot be read"
@@ -386,10 +397,7 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 			files = append(files, path.Join(folder, target))
 		}
 	} else {
-		files = append(files, manifests.loadedFile(path.Join(folder, module.inPackage)))
-		if module.inPackage == "" {
-			files = append(files, manifests.filesForBundlers(folder)...)
-		}
+		files = manifests.filesFor(path.Join(folder, module.inPackage))
 	}
 
 	slices.Sort(files)
@@ -398,14 +406,8 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 }
 
 // unreadable says why the files that can run for a package do not show what it does, or
-// returns "": its package.json puts others in their place, or one of them is not there or
-// is no JavaScript.
-func (manifests *packageManifests) unreadable(folder string, files []string) string {
-	fields := manifests.fields(folder)
-	if _, replaces := fields["browser"].(map[string]any); replaces && !hasExports(fields) {
-		return `the field "browser" of its package.json puts other files in the place of these`
-	}
-
+// returns "": one of them is not there or is no JavaScript.
+func (manifests *packageManifests) unreadable(files []string) string {
 	if len(files) == settings.EmptyLength {
 		return "its package.json names no file that runs"
 	}
@@ -427,28 +429,6 @@ func (manifests *packageManifests) unreadable(folder string, files []string) str
 // JavaScript.
 func isJavaScript(name string) bool {
 	return slices.Contains([]string{javaScriptExtension, moduleExtension, commonExtension}, path.Ext(name))
-}
-
-// filesForBundlers are the files that the fields of a package.json without "exports"
-// name. Each bundler has its own list of fields, such as "module", which a project can
-// change, so every field counts. Only a page that takes the package from a server for
-// packages reads the fields that name a file for such servers.
-func (manifests *packageManifests) filesForBundlers(folder string) []string {
-	var files []string
-
-	for name, field := range manifests.fields(folder) {
-		entry, isText := field.(string)
-		if !isText || name == "unpkg" || name == "jsdelivr" {
-			continue
-		}
-
-		file := path.Join(folder, entry)
-		if isJavaScript(file) && fileExists(manifests.program, file) {
-			files = append(files, file)
-		}
-	}
-
-	return files
 }
 
 // packageCodeFiles is a file system without the TypeScript files outside of the
@@ -511,7 +491,9 @@ func (analyzer *Analyzer) loadPackageCode(running []string) *driver.Program {
 	// The arguments and the plugins of the command are for the project.
 	loadOptions.FS, loadOptions.TsgoArgs, loadOptions.LinkedPlugins = overlay, []string{}, &[]driver.PluginEntry{}
 
-	program, problems, loadError := driver.LoadProgram(analyzer.workingDirectory, place, loadOptions)
+	program, problems, loadError := withoutSnapshot(func() (*driver.Program, []driver.Diagnostic, error) {
+		return driver.LoadProgram(analyzer.workingDirectory, place, loadOptions)
+	})
 
 	switch {
 	case loadError != nil:
@@ -523,6 +505,30 @@ func (analyzer *Analyzer) loadPackageCode(running []string) *driver.Program {
 	default:
 		return program
 	}
+}
+
+// snapshotOfCompilation is the environment variable with the document in which ttsc keeps
+// what one build read of the files, for its later steps.
+const snapshotOfCompilation = "TTSC_COMPILATION_SNAPSHOT"
+
+// withoutSnapshot loads a program that neither reads that document nor writes into it:
+// there the TypeScript files exist that packageCodeFiles hides.
+func withoutSnapshot(
+	load func() (*driver.Program, []driver.Diagnostic, error),
+) (*driver.Program, []driver.Diagnostic, error) {
+	document := os.Getenv(snapshotOfCompilation)
+	if document == "" {
+		return load()
+	}
+
+	unsetError := os.Unsetenv(snapshotOfCompilation)
+	if unsetError != nil {
+		return nil, nil, fmt.Errorf("the environment variable cannot be removed: %w", unsetError)
+	}
+
+	program, problems, loadError := load()
+
+	return program, problems, errors.Join(loadError, os.Setenv(snapshotOfCompilation, document))
 }
 
 // restsOn notes the digests of all files of a program of packages, and reports whether

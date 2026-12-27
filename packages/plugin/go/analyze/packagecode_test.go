@@ -179,7 +179,7 @@ func TestLyingTypesOfPackagesAreNotProven(test *testing.T) {
 		"a type in a comment": "export function lie(/** @type {number} */ text) { return text; }",
 		"a cast in a comment": "export function lie(text) {" +
 			" return /** @type {number} */ (/** @type {any} */ (text)); }",
-		"a class": "export function lie(text) { return new Box(text).size; }\n" +
+		aClass: "export function lie(text) { return new Box(text).size; }\n" +
 			"class Box { size = 1; constructor(text) { fill(this, text); } }\n" +
 			"function fill(box, text) { box.size = text; }",
 		"a sum": "export function lie(text) { return text + 1; }",
@@ -202,7 +202,7 @@ func TestLyingTypesOfPackagesAreNotProven(test *testing.T) {
 		"an async function":      "export async function lie(text) { return 1; }",
 		"a generator":            "export function* lie(text) { return 1; }",
 		"another function later": "export let lie = (text) => 1;\nlie = (text) => text;",
-		"eval":                   "export let lie = (text) => 1;\neval(\"lie = (text) => text\");",
+		evaluated:                "export let lie = (text) => 1;\neval(\"lie = (text) => text\");",
 		"a finally clause":       "export function lie(text) { try { return 1; } finally { return text; } }",
 		"a logical assignment":   "export function lie(text) { let size = 0; size ||= text; return size; }",
 		"a comma":                "export function lie(text) { return (1, text); }",
@@ -211,17 +211,54 @@ func TestLyingTypesOfPackagesAreNotProven(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			messages := analyzePackages(test, packageOfPrices(
-				"export declare function lie(text: string): number;\n", script+"\n",
-				"import { lie } from \"pricing\";\nexport function size(text: string): number { return lie(text); }\n"))
-			if len(messages) != singleMessage ||
-				!strings.HasPrefix(messages[settings.FirstElement], notProvenResult) &&
-					!strings.HasPrefix(messages[settings.FirstElement], "[CP100]") {
-				test.Errorf("the function counts as proven:\n%s", strings.Join(messages, "\n"))
-			}
+			expectLieNotProven(test, script)
 		})
 	}
 }
+
+// expectLieNotProven analyses a package with the function lie, which its types say gives a
+// number.
+func expectLieNotProven(test *testing.T, script string) {
+	test.Helper()
+
+	messages := analyzePackages(test, packageOfPrices(
+		"export declare function lie(text: string): number;\n", script+"\n",
+		"import { lie } from \"pricing\";\nexport function size(text: string): number { return lie(text); }\n"))
+	if len(messages) != singleMessage ||
+		!strings.HasPrefix(messages[settings.FirstElement], notProvenResult) &&
+			!strings.HasPrefix(messages[settings.FirstElement], "[CP100]") {
+		test.Errorf("the function counts as proven:\n%s", strings.Join(messages, "\n"))
+	}
+}
+
+// TestAssignmentsInAClassAreNotProven holds that the code of a class body can change a
+// variable of the function around it.
+func TestAssignmentsInAClassAreNotProven(test *testing.T) {
+	test.Parallel()
+
+	for name, script := range map[string]string{
+		"a field of a class": "export function lie(text) { let size = 0; class Box { field = (size = text); }" +
+			" size = 0; new Box(); return size; }",
+		"a computed name in a class": "export function lie(text) { let size = 0; class Box { [size = text] = 1; }" +
+			" return size; }",
+		"a static field of a class": "export function lie(text) { let size = 0;" +
+			" class Box { static field = (size = text); } return size; }",
+		"a static block of a class": "export function lie(text) { let size = 0;" +
+			" class Box { static { size = text; } } return size; }",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectLieNotProven(test, script)
+		})
+	}
+}
+
+// The names of cases of several tables.
+const (
+	aClass    = "a class"
+	evaluated = "eval"
+)
 
 // singleMessage is the number of messages about one function.
 const singleMessage = 1

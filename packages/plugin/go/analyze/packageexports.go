@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"path"
 	"slices"
 	"strings"
 
@@ -24,7 +23,7 @@ const (
 	moduleName        = "module"
 	requireName       = "require"
 	markOfModule      = "__esModule"
-	objectName        = "Object"
+	globalObjectName  = "Object"
 	definePropertyKey = "defineProperty"
 	// argumentsOfDefine is the number of arguments of Object.defineProperty.
 	argumentsOfDefine = 3
@@ -437,14 +436,7 @@ func (analyzer *Analyzer) loadedByRequire(call *shimast.Node) *shimast.SourceFil
 		return nil
 	}
 
-	folder := path.Dir(string(sourceFileOf(call).FileName()))
-
-	name := analyzer.projectFiles.manifests.loadedFile(path.Join(folder, specifier))
-	if name == "" {
-		return nil
-	}
-
-	return analyzer.program.SourceFile(name)
+	return analyzer.fileAt(sourceFileOf(call), specifier)
 }
 
 // requiredName is the name in a call such as require("./price"), or "".

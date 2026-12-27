@@ -17,16 +17,14 @@ type commonFiles struct {
 	required map[*shimast.Node]*shimast.SourceFile
 	// assigned are the names that each file assigns after their declaration.
 	assigned map[*shimast.SourceFile]map[string]bool
-	// written is a write of a member with each name, and changes a use of the exports of
-	// each file that can change them; nil until they are read.
-	written map[string]*shimast.Node
-	changes map[*shimast.SourceFile]*shimast.Node
+	// changes are the places that can change the exports, or nil until they are read.
+	changes *changesOfExports
 }
 
 func newCommonFiles() *commonFiles {
 	return &commonFiles{
 		exports: map[*shimast.SourceFile]*commonExports{}, required: map[*shimast.Node]*shimast.SourceFile{},
-		assigned: map[*shimast.SourceFile]map[string]bool{}, written: nil, changes: nil,
+		assigned: map[*shimast.SourceFile]map[string]bool{}, changes: nil,
 	}
 }
 
@@ -465,7 +463,7 @@ func (exported *commonExports) isKnownWhole(object *shimast.Node) bool {
 // a getter that only returns one.
 func (exported *commonExports) isDefinition(call, object *shimast.Node) bool {
 	callee, arguments := call.Expression(), call.Arguments()
-	if callee.Kind != shimast.KindPropertyAccessExpression || !isNamed(callee.Expression(), objectName) ||
+	if callee.Kind != shimast.KindPropertyAccessExpression || !isNamed(callee.Expression(), globalObjectName) ||
 		callee.Name().Text() != definePropertyKey || len(arguments) != argumentsOfDefine ||
 		arguments[settings.FirstElement] != object ||
 		arguments[settings.SecondArgument].Kind != shimast.KindStringLiteral {
@@ -496,6 +494,10 @@ func definedValue(descriptor *shimast.Node) *shimast.Node {
 		switch nameOfMember(property) {
 		case "enumerable", "configurable", "writable":
 		case valueName:
+			if property.Kind != shimast.KindPropertyAssignment {
+				return nil
+			}
+
 			value = property.Initializer()
 		case readingTrap:
 			value = gottenValue(property)
@@ -545,170 +547,9 @@ func ownerOfThis(node *shimast.Node) *shimast.Node {
 	return nil
 }
 
-// isReadOfOuterThis reports whether this is no way to change the exports: it belongs to
-// a function, or it is only read, as in this && this.__exportStar.
+// isReadOfOuterThis reports whether this is no way to change the exports at the top level
+// of a file: it belongs to a function, or it is only read, as in this && this.__exportStar.
+// What a function does with its own this is asked by methodThatChanges.
 func isReadOfOuterThis(node *shimast.Node) bool {
-	parent := node.Parent
-
-	switch {
-	case ownerOfThis(node) != nil:
-		return parent.Kind != shimast.KindElementAccessExpression || parent.Expression() != node || !isWritten(parent)
-	case parent.Kind == shimast.KindPropertyAccessExpression:
-		return !isWritten(parent)
-	case parent.Kind == shimast.KindBinaryExpression:
-		return parent.AsBinaryExpression().OperatorToken.Kind == shimast.KindAmpersandAmpersandToken &&
-			parent.AsBinaryExpression().Left == node
-	default:
-		return false
-	}
-}
-
-// changeOfExports is a place outside of the known forms that can give a name of the
-// exports of a file another value, or nil: a write of a member with the same name of any
-// object, or a use of the exports in another file that does more than read a name.
-func (analyzer *Analyzer) changeOfExports(file *shimast.SourceFile, name string) *shimast.Node {
-	common := analyzer.common
-	if common.changes == nil {
-		analyzer.readChangesOfExports()
-	}
-
-	if member := common.written[name]; member != nil {
-		return member
-	}
-
-	return common.changes[file]
-}
-
-// readChangesOfExports finds the first write of every member that belongs to no exports
-// of its own file, and for every file the first use of its exports in another file that
-// does more than read a name.
-func (analyzer *Analyzer) readChangesOfExports() {
-	common := analyzer.common
-	common.written, common.changes = map[string]*shimast.Node{}, map[*shimast.SourceFile]*shimast.Node{}
-
-	for _, file := range analyzer.program.SourceFiles() {
-		if !isStandardLibraryFile(file) {
-			analyzer.readWrittenMembers(file)
-			analyzer.readOtherUsesOfExports(file)
-		}
-	}
-}
-
-func (analyzer *Analyzer) readWrittenMembers(file *shimast.SourceFile) {
-	written := analyzer.common.written
-
-	for name, identifiers := range analyzer.identifiersOf(file) {
-		if written[name] == nil {
-			written[name] = firstWritten(identifiers)
-		}
-	}
-}
-
-func (analyzer *Analyzer) readOtherUsesOfExports(file *shimast.SourceFile) {
-	changes := analyzer.common.changes
-
-	for _, identifier := range analyzer.identifiersOf(file)[requireName] {
-		call := identifier.Parent
-
-		required := analyzer.requiredFile(call)
-		if required != nil && changes[required] == nil && !analyzer.readsExports(call) {
-			changes[required] = call
-		}
-	}
-}
-
-// firstWritten is the first member that one of some names writes, or nil.
-func firstWritten(names []*shimast.Node) *shimast.Node {
-	for _, name := range names {
-		if isWrittenMember(name.Parent, name) {
-			return name.Parent
-		}
-	}
-
-	return nil
-}
-
-func isWrittenMember(member, name *shimast.Node) bool {
-	return member.Kind == shimast.KindPropertyAccessExpression && member.Name() == name && isWritten(member) &&
-		!isExportsObject(member.Expression())
-}
-
-func isExportsObject(node *shimast.Node) bool {
-	return isNamed(node, exportsName) || node.Kind == shimast.KindPropertyAccessExpression &&
-		isNamed(node.Expression(), moduleName) && isNamed(node.Name(), exportsName)
-}
-
-// readsExports reports whether the exports that a call of require gives are only read.
-func (analyzer *Analyzer) readsExports(call *shimast.Node) bool {
-	placed := outerParent(call)
-
-	switch parent := placed.parent; parent.Kind {
-	case shimast.KindPropertyAccessExpression:
-		return !isWritten(parent)
-	case shimast.KindExpressionStatement:
-		return true
-	case shimast.KindBinaryExpression:
-		return isAssignedWhole(parent, placed.child)
-	case shimast.KindCallExpression:
-		return parent.Parent.Kind == shimast.KindExpressionStatement && againOf(parent.Parent) == placed.child
-	case shimast.KindVariableDeclaration:
-		return parent.Name().Kind != shimast.KindIdentifier || analyzer.nameOnlyReads(parent)
-	default:
-		return false
-	}
-}
-
-// isAssignedWhole reports whether a value becomes module.exports of a file that adds
-// nothing to it.
-func isAssignedWhole(assignment, value *shimast.Node) bool {
-	expression := assignment.AsBinaryExpression()
-
-	return expression.Right == value && expression.OperatorToken.Kind == shimast.KindEqualsToken &&
-		isExportsObject(expression.Left) && !namesItself(sourceFileOf(assignment).AsNode(), definePropertyKey)
-}
-
-// nameOnlyReads reports whether every use of a variable with the exports of a file reads
-// a name of them.
-func (analyzer *Analyzer) nameOnlyReads(declaration *shimast.Node) bool {
-	symbol := analyzer.checker.GetSymbolAtLocation(declaration.Name())
-
-	for _, use := range analyzer.identifiersOf(sourceFileOf(declaration))[declaration.Name().Text()] {
-		if use == declaration.Name() || isNameOfMember(use) || analyzer.checker.GetSymbolAtLocation(use) != symbol {
-			continue
-		}
-
-		if !isReadOfExports(use) {
-			return false
-		}
-	}
-
-	return true
-}
-
-// isReadOfExports reports whether a use of the exports of another file reads a name, or
-// calls the exports.
-func isReadOfExports(use *shimast.Node) bool {
-	placed := outerParent(use)
-
-	switch parent := placed.parent; parent.Kind {
-	case shimast.KindPropertyAccessExpression:
-		return !isWritten(parent)
-	case shimast.KindCallExpression, shimast.KindNewExpression:
-		return parent.Expression() == placed.child || isInStarOfBabel(use)
-	default:
-		return isInStarOfBabel(use)
-	}
-}
-
-// isInStarOfBabel reports whether a node stands in the statement that Babel writes for
-// export * from.
-func isInStarOfBabel(node *shimast.Node) bool {
-	for current := node; current != nil; current = current.Parent {
-		if current.Kind == shimast.KindExpressionStatement && current.Expression().Kind == shimast.KindCallExpression &&
-			againOfBabel(current) != nil {
-			return true
-		}
-	}
-
-	return false
+	return ownerOfThis(node) != nil || !handsOn(node)
 }

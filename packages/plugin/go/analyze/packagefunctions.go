@@ -33,15 +33,24 @@ type packageDoubt struct{ location, reason string }
 // result that breaks the declared type is CP100 at the place in the package. One that
 // stays undecided is noted, and the declared type stays believed. A proven one also
 // gets the conditions of the library that its type does not state.
-func (analyzer *Analyzer) provePackageFunction(program *driver.Program, function *packageFunction) {
-	if function.unread != "" || program == nil {
-		analyzer.noteUnproven(function, function.packageName,
-			cmp.Or(function.unread, "TypeScript cannot load the code"))
+func (analyzer *Analyzer) provePackageFunction(program *driver.Program, packaged *Analyzer, function *packageFunction) {
+	unread := function.unread
+
+	switch {
+	case unread != "":
+	case program == nil:
+		unread = "TypeScript cannot load the code"
+	default:
+		unread = analyzer.whyOtherFilesRun(program, function.folder)
+	}
+
+	if unread != "" {
+		analyzer.noteUnproven(function, function.packageName, unread)
 
 		return
 	}
 
-	packaged := New(program, analyzer.workingDirectory, analyzer.options, analyzer.solver)
+	packaged.diagnostics = nil
 	evaluators, undecided := analyzer.proveRunningFiles(packaged, function)
 
 	analyzer.diagnostics = append(analyzer.diagnostics, packaged.diagnostics...)
@@ -60,7 +69,7 @@ func (analyzer *Analyzer) provePackageFunction(program *driver.Program, function
 func (analyzer *Analyzer) proveRunningFiles(
 	packaged *Analyzer, function *packageFunction,
 ) ([]*packageEvaluator, packageDoubt) {
-	var bodies []*shimast.Node
+	codes := make([]exportedCode, settings.EmptyLength, len(function.running))
 
 	for _, file := range function.running {
 		code := analyzer.packageBodies(packaged, function, file)
@@ -68,12 +77,32 @@ func (analyzer *Analyzer) proveRunningFiles(
 			return nil, code.unread
 		}
 
-		bodies = append(bodies, code.functions...)
+		codes = append(codes, code)
 	}
 
 	var evaluators []*packageEvaluator
 
 	undecided := packageDoubt{location: "", reason: ""}
+
+	for _, code := range codes {
+		ofFile, doubt := analyzer.proveFunctions(packaged, function, code.functions)
+		undecided.location, undecided.reason = cmp.Or(undecided.location, doubt.location),
+			cmp.Or(undecided.reason, doubt.reason)
+
+		evaluators = append(evaluators, ofFile...)
+	}
+
+	return evaluators, undecided
+}
+
+// proveFunctions proves the result of every function that an exported name of a file can
+// stand for. One that breaks the declared type is a violation only when all of them do,
+// because a later assignment or the environment can put another one in its place.
+func (analyzer *Analyzer) proveFunctions(
+	packaged *Analyzer, function *packageFunction, bodies []*shimast.Node,
+) ([]*packageEvaluator, packageDoubt) {
+	evaluators := make([]*packageEvaluator, settings.EmptyLength, len(bodies))
+	undecided, before := packageDoubt{location: "", reason: ""}, len(packaged.diagnostics)
 
 	for _, body := range bodies {
 		evaluator := newPackageEvaluator(packaged, body, function)
@@ -84,6 +113,14 @@ func (analyzer *Analyzer) proveRunningFiles(
 		}
 
 		evaluators = append(evaluators, evaluator)
+	}
+
+	if found := len(packaged.diagnostics) - before; found > settings.EmptyLength && found < len(bodies) {
+		packaged.diagnostics = packaged.diagnostics[:before]
+		undecided = packageDoubt{
+			location: packaged.relativeName(sourceFileOf(bodies[settings.FirstElement])),
+			reason:   "the export has several values, and not all of them break the declared type",
+		}
 	}
 
 	return evaluators, undecided
@@ -187,9 +224,7 @@ func (analyzer *Analyzer) whyFileIsNotRead(file *shimast.SourceFile) string {
 		return "the file has a syntax error"
 	}
 
-	// Outside of an ES module these texts start a comment, which TypeScript does not know.
-	if !isEcmaScriptModule(file) &&
-		(strings.Contains(file.Text(), "<!--") || strings.Contains(file.Text(), "-->")) {
+	if !isEcmaScriptModule(file) && hasCommentOfHTML(file.Text()) {
 		return "the file has the mark of an HTML comment"
 	}
 
@@ -198,6 +233,26 @@ func (analyzer *Analyzer) whyFileIsNotRead(file *shimast.SourceFile) string {
 	}
 
 	return ""
+}
+
+// hasCommentOfHTML reports whether a text can have a comment that TypeScript does not know
+// and that starts outside of an ES module with <!--, or with --> where only white space
+// and comments stand before it in the line (ECMAScript, HTML-like Comments).
+func hasCommentOfHTML(text string) bool {
+	const end = "-->"
+
+	if strings.Contains(text, "<!--") {
+		return true
+	}
+
+	isLineTerminator := func(character rune) bool { return strings.ContainsRune("\n\r\u2028\u2029", character) }
+
+	return slices.ContainsFunc(strings.FieldsFunc(text, isLineTerminator), func(line string) bool {
+		last := strings.LastIndex(line, end)
+
+		return last != notFound &&
+			(strings.HasPrefix(strings.TrimSpace(line), end) || strings.Contains(line[:last], "*/"))
+	})
 }
 
 // whyFunctionIsNotRead is the reason for which a declaration does not show the code of a
@@ -210,9 +265,11 @@ func (analyzer *Analyzer) whyFunctionIsNotRead(function, declaration *shimast.No
 		return "the export is no function that is written there"
 	case !isPlainFunction(function):
 		return "the function is async or a generator"
+	case usesWith(function):
+		return "the function uses with"
 	case name != nil && analyzer.common.assignedIn(sourceFileOf(declaration))[name.Text()]:
 		return "the file assigns " + name.Text() + " again"
-	case namesItself(function, "arguments"):
+	case namesItself(function, argumentsName):
 		return "the function uses arguments"
 	default:
 		return ""
@@ -224,6 +281,12 @@ func (analyzer *Analyzer) whyFunctionIsNotRead(function, declaration *shimast.No
 func isWrittenFunction(node *shimast.Node) bool {
 	return node.Kind == shimast.KindFunctionDeclaration || node.Kind == shimast.KindFunctionExpression ||
 		node.Kind == shimast.KindArrowFunction
+}
+
+// usesWith reports whether code has a with statement, in which every name can be another
+// variable.
+func usesWith(node *shimast.Node) bool {
+	return node.Kind == shimast.KindWithStatement || node.ForEachChild(usesWith)
 }
 
 // namesItself reports whether a node contains an identifier with a text.

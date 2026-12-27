@@ -103,7 +103,7 @@ func newPackageEvaluator(packaged *Analyzer, code *shimast.Node, function *packa
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if shimast.IsFunctionLike(node) {
+		if shimast.IsFunctionLike(node) || isClass(node) {
 			maps.Copy(evaluator.nested, namesAssignedAnywhere([]*shimast.Node{node}))
 		} else {
 			node.ForEachChild(visit)

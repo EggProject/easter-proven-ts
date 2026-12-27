@@ -305,7 +305,7 @@ func TestCodeOfAnotherKindOfFileIsNotProven(test *testing.T) {
 		"a method":                      "export const shop: { lowest(): number };\n",
 		"a function in an extended type": "interface Base { readonly lowest: () => number }\n" +
 			"interface Shop extends Base {}\nexport const shop: readonly Shop[];\n",
-		"a class":                   "export class shop { readonly name: string; }\n",
+		aClass:                      "export class shop { readonly name: string; }\n",
 		"any":                       "export const shop: any;\n",
 		"a type with methods":       "export const shop: Date;\n",
 		"a value beside plain data": "export const shop: string;\nexport function lowest(): number;\n",

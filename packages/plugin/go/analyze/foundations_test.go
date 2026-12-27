@@ -60,7 +60,14 @@ func analyzeWithArguments(test *testing.T, project temporaryProject, arguments .
 func runProject(test *testing.T, project temporaryProject, arguments ...string) ([]string, *analyze.Result) {
 	test.Helper()
 
-	directory := writeProject(test, project)
+	return runFolder(test, writeProject(test, project), project.exclude, arguments...)
+}
+
+// runFolder is runProject for a project that is written already.
+func runFolder(
+	test *testing.T, directory string, exclude []string, arguments ...string,
+) ([]string, *analyze.Result) {
+	test.Helper()
 
 	var loadOptions driver.LoadProgramOptions
 
@@ -80,7 +87,7 @@ func runProject(test *testing.T, project temporaryProject, arguments ...string) 
 		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
 	}
 
-	options := configuration.Options{Exclude: project.exclude}
+	options := configuration.Options{Exclude: exclude}
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
 	analyzer := analyze.New(program, directory, options, solver)
 	reported := analyzer.TypeScriptDiagnostics()
