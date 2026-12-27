@@ -1015,7 +1015,8 @@ func (analyzer *Analyzer) preservesFields(target, source *shape, seen map[shapeP
 // condition of what it holds in source. A readonly slot keeps a number,
 // string or boolean, which a reference cannot replace; an object or array in
 // a readonly slot can still be changed. A slot that can be written keeps nothing
-// when it takes undefined and the one in source, does not.
+// when it takes undefined and the one in source does not, because undefined can then be
+// written into the object through it.
 func (analyzer *Analyzer) preservesSlot(target, source *field, seen map[shapePair]bool) bool {
 	if inner, _ := optionalInner(source.shape); target.readonly && inner.kind == shapeScalar {
 		return true

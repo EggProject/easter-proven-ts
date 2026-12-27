@@ -29,7 +29,7 @@ func (prover *prover) partType(expression *shimast.Node) *shape {
 	}
 
 	if declared := prover.objectType(expression); declared != nil {
-		return declared
+		return prover.withMissing(declared, expression)
 	}
 
 	if prover.mayPassConditions(expression) {
@@ -37,6 +37,33 @@ func (prover *prover) partType(expression *shimast.Node) *shape {
 	}
 
 	return freeShape()
+}
+
+// withMissing adds undefined and null to a type where TypeScript has them and no annotation
+// says so: items.pop() and an optional parameter can be undefined.
+func (prover *prover) withMissing(declared *shape, expression *shimast.Node) *shape {
+	if declared.unresolved || declared.kind == shapeAnything {
+		return declared
+	}
+
+	members := flattened(declared)
+	missing := slices.DeleteFunc(
+		slices.Clone(typeParts(prover.analyzer.checker.GetTypeAtLocation(expression))),
+		func(one *shimchecker.Type) bool {
+			return one.Flags()&shimchecker.TypeFlagsNullable == noFlags ||
+				slices.ContainsFunc(members, isAmong([]*shape{prover.analyzer.primitiveType(one)}))
+		},
+	)
+
+	if len(missing) == settings.EmptyLength {
+		return declared
+	}
+
+	for _, one := range missing {
+		members = append(members, prover.analyzer.primitiveType(one))
+	}
+
+	return prover.analyzer.unionOf(members)
 }
 
 // primitiveType is what TypeScript infers for a value that is no object: a number and a

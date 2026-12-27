@@ -394,6 +394,11 @@
       "expression": "module.item(undefined)",
       "throws": "ContractViolation",
       "message": "item-"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.rightsOf(0)",
+      "returns": 0
     }
   ]
 }

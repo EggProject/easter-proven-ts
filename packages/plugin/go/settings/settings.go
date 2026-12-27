@@ -49,8 +49,8 @@ const (
 	// less than 0.1 s of processor time and 12 take 2 s (docs/performance.md).
 	TypeRecursionLimit = 8
 	// TypeMemberLimit is how many texts a template literal type, or how many
-	// members a union inside of an intersection, can stand for. More of them are
-	// not listed. A check with 1000 members of a union takes 4.2 s (docs/performance.md).
+	// members the unions inside of an intersection together, can stand for. More of
+	// them are not listed. A check with 1000 members of a union takes 4.2 s (docs/performance.md).
 	TypeMemberLimit = 1000
 	// MemoryLimit is the most memory of z3 per query, in megabytes. z3 counts
 	// the resources of ResourceLimit only in some places, so a query can take

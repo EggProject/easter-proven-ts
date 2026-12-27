@@ -238,8 +238,12 @@ func (analyzer *Analyzer) distributedIntersection(parts []*shape) *shape {
 		return whole
 	}
 
+	if narrower := analyzer.withCommonLiterals(parts); len(narrower) < len(parts) {
+		return analyzer.intersectionOf(narrower)
+	}
+
 	members := distributed(parts[index])
-	if len(members) > settings.TypeMemberLimit {
+	if combinations(parts) > settings.TypeMemberLimit {
 		return whole
 	}
 
@@ -252,6 +256,46 @@ func (analyzer *Analyzer) distributedIntersection(parts []*shape) *shape {
 	}
 
 	return analyzer.unionOf(either)
+}
+
+// combinations is how many members an intersection of unions has before it is known which
+// of them no value can be, or one more than the limit.
+func combinations(parts []*shape) int {
+	count := singleMember
+	for _, part := range parts {
+		count = min(count*max(len(distributed(part)), singleMember), settings.TypeMemberLimit+singleMember)
+	}
+
+	return count
+}
+
+// withCommonLiterals puts the literals that two unions of literals have in common in place of
+// the two, because each pair of "a" | "b" and "b" | "c" would be compared otherwise. A member
+// of an enum is not the same type as its value and is left to that.
+func (analyzer *Analyzer) withCommonLiterals(parts []*shape) []*shape {
+	first := slices.IndexFunc(parts, isUnionOfLiterals)
+	if first == notFound {
+		return parts
+	}
+
+	second := slices.IndexFunc(parts[first+singleMember:], isUnionOfLiterals)
+	if second == notFound {
+		return parts
+	}
+
+	second += first + singleMember
+	isCommon := isAmong(flattened(parts[second]))
+	common := slices.DeleteFunc(flattened(parts[first]), func(member *shape) bool { return !isCommon(member) })
+	narrower := slices.Delete(slices.Clone(parts), second, second+singleMember)
+	narrower[first] = analyzer.unionOf(common)
+
+	return narrower
+}
+
+func isUnionOfLiterals(current *shape) bool {
+	return current.kind == shapeUnion && all(flattened(current), func(member *shape) bool {
+		return isLiteralShape(member) && !member.enumerated && !member.void
+	})
 }
 
 // isEmptyIntersection reports whether no value can be of all types: null and
@@ -273,25 +317,80 @@ func (analyzer *Analyzer) excludes(first, second *shape) bool {
 	case isPrimitiveShape(first) && isPrimitiveShape(second):
 		return primitiveOf(first) != primitiveOf(second) ||
 			first.kind == shapeLiteral && second.kind == shapeLiteral && first.literal != second.literal
-	case isNonNullish(first) || isNonNullish(second):
-		return isNullish(first) || isNullish(second)
+	case isNullish(first) || isNullish(second):
+		return excludesNullish(first) || excludesNullish(second)
 	default:
 		return analyzer.excludesByField(first, second)
 	}
 }
 
-// excludesByField reports whether two object types have a field whose literal
-// types exclude each other, such as { kind: "a" } and { kind: "b" }.
+// excludesNullish reports whether null and undefined are no values of a type that is no
+// primitive one. A union is taken apart before it is asked.
+func excludesNullish(current *shape) bool {
+	return current.kind != shapeUnion && current.kind != shapeAnything && !isPrimitiveShape(current)
+}
+
+// excludesByField reports whether two object types have a field whose types exclude each
+// other, and one of them has only literals: { kind: "a" | "b" } and { kind: "c" }.
+// TypeScript leaves such a member out, and keeps one with a field that is a string and a
+// number, although no value can have it either.
 func (analyzer *Analyzer) excludesByField(first, second *shape) bool {
 	firstFields, firstKnown := analyzer.objectFields(first)
 	secondFields, secondKnown := analyzer.objectFields(second)
 
 	return firstKnown && secondKnown && slices.ContainsFunc(firstFields, func(one *field) bool {
 		other := fieldNamed(secondFields, one.name)
+		if other == nil {
+			return false
+		}
 
-		return other != nil && !one.optional && !other.optional && one.shape.kind == shapeLiteral &&
-			other.shape.kind == shapeLiteral && analyzer.excludes(one.shape, other.shape)
+		firstValues, secondValues := valuesOfField(one), valuesOfField(other)
+
+		return (areLiterals(firstValues) || areLiterals(secondValues)) &&
+			analyzer.areDisjoint(firstValues, secondValues)
 	})
+}
+
+// valuesOfField are the types that the value of a field can have, one by one.
+func valuesOfField(declared *field) []*shape {
+	values := distributed(declared.shape)
+	if declared.optional {
+		values = append(slices.Clone(values), literalShape(undefinedText))
+	}
+
+	return values
+}
+
+func areLiterals(members []*shape) bool {
+	return len(members) > settings.EmptyLength && all(members, isLiteralShape)
+}
+
+func isLiteralShape(current *shape) bool { return current.kind == shapeLiteral }
+
+// areDisjoint reports whether no value is of a type of both unions. Two unions of literals
+// are compared by a table, because each can have many.
+func (analyzer *Analyzer) areDisjoint(first, second []*shape) bool {
+	if len(first) == settings.EmptyLength || len(second) == settings.EmptyLength {
+		return false
+	}
+
+	if areLiterals(first) && areLiterals(second) {
+		return !slices.ContainsFunc(first, isAmong(second))
+	}
+
+	return all(first, func(one *shape) bool {
+		return all(second, func(other *shape) bool { return analyzer.excludes(one, other) })
+	})
+}
+
+// isAmong reports for a literal whether one with the same value is in a list.
+func isAmong(literals []*shape) func(one *shape) bool {
+	values := make(map[string]bool, len(literals))
+	for _, literal := range literals {
+		values[literal.literal] = true
+	}
+
+	return func(one *shape) bool { return values[one.literal] }
 }
 
 // absorbsIntersection reports whether an intersection with this member is the
@@ -299,8 +398,6 @@ func (analyzer *Analyzer) excludesByField(first, second *shape) bool {
 func absorbsIntersection(member *shape) bool {
 	return member.kind == shapeNever || member.kind == shapeUnsupported
 }
-
-func isNonNullish(current *shape) bool { return current.kind == shapeNonNullish }
 
 func isNullish(current *shape) bool {
 	return current.kind == shapeLiteral && (current.literal == undefinedText || current.literal == "null")

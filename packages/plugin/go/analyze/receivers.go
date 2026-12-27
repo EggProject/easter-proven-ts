@@ -935,6 +935,7 @@ func (prover *prover) takenByMethod(call *shimast.Node) *shape {
 		return nil
 	}
 
+	container = prover.analyzer.withoutMembers(container, isNullish)
 	method := accessed.Name().Text()
 
 	switch container.kind {

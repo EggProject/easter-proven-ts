@@ -65,3 +65,12 @@ export function impossible(value: never): string {
 export function dateOrText(value: Date | string): string {
   return typeof value;
 }
+
+enum Access {
+  Read = 1,
+}
+type Rights = Access;
+
+export function rightsOf(rights: Rights): number {
+  return rights;
+}

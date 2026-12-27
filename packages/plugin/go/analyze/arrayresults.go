@@ -19,9 +19,9 @@ const (
 func (prover *prover) takenFromArray(call *shimast.Node, container *shape, method string) *shape {
 	switch {
 	case slices.Contains(takingMethods(), method):
-		return container.element()
+		return prover.chosenElement(call, container)
 	case slices.Contains(partMethods(), method):
-		return arrayShape(container.element())
+		return arrayShape(prover.chosenElement(call, container))
 	case method == mapMethod:
 		return arrayOrNil(prover.resultOfCallback(call))
 	case method == flatMapMethod:
@@ -33,8 +33,28 @@ func (prover *prover) takenFromArray(call *shimast.Node, container *shape, metho
 	}
 }
 
-// resultOfCallback is what the function that a method such as map gets returns, or nil.
-func (prover *prover) resultOfCallback(call *shimast.Node) *shape {
+// chosenElement is the type of an element that a method of an array returns. A callback such
+// as (row): row is Loose also says that it is a Loose.
+func (prover *prover) chosenElement(call *shimast.Node, container *shape) *shape {
+	guard := prover.callbackOf(call)
+	if guard == nil {
+		return container.element()
+	}
+
+	predicate := predicateOf(guard.signature)
+	if predicate == nil || predicate.AsTypePredicateNode().Type == nil {
+		return container.element()
+	}
+
+	return prover.analyzer.whole(func() *shape {
+		return prover.analyzer.intersectionOf([]*shape{
+			container.element(), prover.analyzer.shapeWithin(guard.scope, predicate.AsTypePredicateNode().Type),
+		})
+	})
+}
+
+// callbackOf is the function that a method such as map gets, or nil.
+func (prover *prover) callbackOf(call *shimast.Node) *shape {
 	if len(call.Arguments()) == settings.EmptyLength {
 		return nil
 	}
@@ -42,6 +62,16 @@ func (prover *prover) resultOfCallback(call *shimast.Node) *shape {
 	callback := prover.objectType(call.Arguments()[settings.FirstElement])
 	if callback == nil || callback.kind != shapeFunction || len(callback.members) > settings.EmptyLength ||
 		callback.signature == nil || isClassLike(callback.signature) {
+		return nil
+	}
+
+	return callback
+}
+
+// resultOfCallback is what the function that a method such as map gets returns, or nil.
+func (prover *prover) resultOfCallback(call *shimast.Node) *shape {
+	callback := prover.callbackOf(call)
+	if callback == nil {
 		return nil
 	}
 

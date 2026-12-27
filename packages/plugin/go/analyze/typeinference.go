@@ -106,6 +106,10 @@ func (inference *typeInference) from(written *shimast.Node, passed *shape) bool 
 
 // fromParts compares the parts of an annotation with those of what is passed.
 func (inference *typeInference) fromParts(written *shimast.Node, passed *shape) bool {
+	if written.Kind != shimast.KindUnionType && !isNullish(passed) {
+		passed = inference.analyzer.withoutMembers(passed, isNullish)
+	}
+
 	switch written.Kind {
 	case shimast.KindParenthesizedType:
 		return inference.from(written.AsParenthesizedTypeNode().Type, passed)
@@ -148,7 +152,13 @@ func (inference *typeInference) fromUnion(written []*shimast.Node, passed *shape
 		}
 	}
 
-	return inference.fromAny(others, passed) || inference.fromAny(itself, passed)
+	left := inference.analyzer.withoutMembers(passed, func(member *shape) bool {
+		return isNullish(member) && slices.ContainsFunc(written, func(other *shimast.Node) bool {
+			return isSameLiteral(inference.analyzer.shapeOf(other), member)
+		})
+	})
+
+	return inference.fromAny(others, passed) || inference.fromAny(itself, left)
 }
 
 // fromAny compares every member, and reports whether one of them takes what is passed.

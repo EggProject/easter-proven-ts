@@ -703,9 +703,19 @@ func (analyzer *Analyzer) aliasShape(resolved *shape, declaration *shimast.Node)
 		case shapeScalar, shapeAnything, shapeNever, shapeNonNullish:
 		default:
 			resolved.name = name
-			resolved.declaration = declaration
+			resolved.declaration = declarationUnder(declaration, body)
 		}
 	})
+}
+
+// declarationUnder is the declaration of a type under an alias: the alias, or the enum that
+// it names, because the check of an enum with one member asks for the enum.
+func declarationUnder(alias *shimast.Node, body *shape) *shimast.Node {
+	if body.declaration != nil && body.declaration.Kind == shimast.KindEnumDeclaration {
+		return body.declaration
+	}
+
+	return alias
 }
 
 // standardLibraryShape resolves Array, ReadonlyArray, Map, ReadonlyMap, Set

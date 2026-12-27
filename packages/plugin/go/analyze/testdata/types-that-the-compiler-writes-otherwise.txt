@@ -73,3 +73,41 @@ interface Tag<Type> { tag: Type }
 type Chosen<First, Second> = Tag<First> extends Tag<Second> ? number : PositiveOrZeroNumber;
 export function right(): Chosen<URL, URL> { return -1; }
 export function wrong(): Chosen<URL, Headers> { return -1; }
+
+=== null or undefined beside an object in an intersection
+want: Contract violated: value assigned to value.child.price in wrong
+interface Item { price: PositiveOrZeroNumber }
+export function right(value: { child?: Item } & { child: Item }): void { value.child.price = 1; }
+export function either(value: (Item | null) & { label: string }): void { value.price = 1; }
+export function link(value: { at?: URL } & { at: URL; price: PositiveOrZeroNumber }): string { return value.at.href; }
+export function wrong(value: { child?: Item } & { child: Item }): void { value.child.price = -1; }
+
+=== several literals that choose the members of a union
+want: Contract violated: value assigned to value.size in wrong
+type Form = { kind: "a"; size: PositiveOrZeroNumber } | { kind: "b"; size: PositiveOrZeroNumber } | { kind?: "c"; text: string };
+export function right(value: Form & { kind: "a" | "b" }): void { value.size = 1; }
+export function wrong(value: Form & { kind: "a" | "b" }): void { value.size = -1; }
+
+=== null that chooses the member of a union
+want: Contract violated: value assigned to value.error.code in wrong
+type Answer = { value: string; error: null } | { value: null; error: { code: PositiveOrZeroNumber } };
+export function right(value: Answer & { value: null }): void { value.error.code = 1; }
+export function wrong(value: Answer & { value: null }): void { value.error.code = -1; }
+
+=== undefined in a list that is made of what a method takes out
+want: Contract violated: argument items[0].price of found.push in wrong
+interface Item { price: PositiveOrZeroNumber }
+class Box<Type> { constructor(public value: Type) {} }
+export function right(items: Item[], one?: Item): void {
+  const found = [items.pop()]; found.push(undefined);
+  const passed = [one]; passed.push(undefined);
+  const box = new Box(items.shift()); box.value = undefined;
+}
+export function wrong(items: Item[]): void { const found = [items.pop()]; found.push({ price: -1 }); }
+
+=== an argument that can be undefined for a type parameter
+want: Contract violated: argument items[0].price of many(items.pop()).push in wrong
+interface Item { price: PositiveOrZeroNumber }
+function many<Type>(value: Type | undefined): Type[] { return value === undefined ? [] : [value]; }
+export function right(items: Item[]): void { many(items.pop()).push({ price: 1 }); }
+export function wrong(items: Item[]): void { many(items.pop()).push({ price: -1 }); }
