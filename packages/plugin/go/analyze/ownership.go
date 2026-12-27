@@ -662,7 +662,7 @@ func (walker *ownershipWalker) keepsProperties(function *shimast.Node) {
 		if isParameterProperty(parameter) {
 			holders, declared := walker.symbolHolders(walker.symbolOf(parameter.Name())),
 				walker.analyzer.shapeOf(parameter.Type())
-			walker.keep(holders, walker.placeOf(parameter), declared)
+			walker.keep(holders, parameter.Name(), walker.placeOf(parameter), declared)
 			walker.places(holders, placedValue{
 				declared: declared, at: parameter.Name(), from: parameter.Name(),
 				into: "the field " + declarationName(parameter),
@@ -1194,15 +1194,17 @@ func (walker *ownershipWalker) usesArguments(identifier *shimast.Node) {
 }
 
 // keep records in a summary that the arguments among holders are stored at a
-// place of a declared type that outlives the call.
-func (walker *ownershipWalker) keep(holders []*holder, place *keptPlace, declared *shape) {
+// place of a declared type that outlives the call. value is the expression stored.
+func (walker *ownershipWalker) keep(
+	holders []*holder, value *shimast.Node, place *keptPlace, declared *shape,
+) {
 	for _, current := range holders {
 		effect := walker.effectOn(current)
 		if effect == nil {
 			continue
 		}
 
-		effect.loosened = effect.loosened || walker.isLoosened(current, declared)
+		effect.loosened = effect.loosened || walker.isLoosened(current, value, declared)
 
 		walker.stores[place.node] = true
 
@@ -1213,14 +1215,42 @@ func (walker *ownershipWalker) keep(holders []*holder, place *keptPlace, declare
 }
 
 // isLoosened reports whether a place of a declared type allows a write that
-// the type of a value does not.
-func (walker *ownershipWalker) isLoosened(value *holder, declared *shape) bool {
-	return !walker.analyzer.keepsConditionsOf(value.declared, declared, value.declared) ||
-		writesReadonly(declared, value.declared, map[shapePair]bool{})
+// the type of the holder of a value does not.
+func (walker *ownershipWalker) isLoosened(current *holder, value *shimast.Node, declared *shape) bool {
+	if !walker.analyzer.keepsConditionsOf(current.declared, declared, current.declared) {
+		return true
+	}
+
+	if given := walker.partRead(current, value); given != nil {
+		return writesReadonly(declared, given, map[shapePair]bool{})
+	}
+
+	return writesReadonlyPart(declared, current.declared)
+}
+
+// partRead is the type of a part of a holder that an expression such as
+// parameters.targets reads, or of all of it, and nil for any other expression.
+func (walker *ownershipWalker) partRead(current *holder, value *shimast.Node) *shape {
+	if value == nil {
+		return nil
+	}
+
+	read := skipOuter(value)
+
+	object := read
+	for object.Kind == shimast.KindPropertyAccessExpression {
+		object = skipOuter(object.Expression())
+	}
+
+	if object.Kind != shimast.KindIdentifier || current.symbol == nil || walker.symbolOf(object) != current.symbol {
+		return nil
+	}
+
+	return walker.analyzer.writtenType(read)
 }
 
 func (walker *ownershipWalker) placeOf(node *shimast.Node) *keptPlace {
-	return &keptPlace{file: walker.file, node: node, unproven: false}
+	return &keptPlace{file: walker.file, node: node, unproven: false, elsewhere: false}
 }
 
 // reasonSeparator separates what happened from why it is not allowed.
@@ -1294,7 +1324,7 @@ func (walker *ownershipWalker) ending() string {
 // the function owns moves there, any other value gets a second holder.
 func (walker *ownershipWalker) storedOutside(value *shimast.Node, place string, declared *shape) {
 	holders := walker.holdersOf(value)
-	walker.keep(holders, walker.placeOf(value), declared)
+	walker.keep(holders, value, walker.placeOf(value), declared)
 
 	for _, current := range holders {
 		if current.owned() && current.mutable {

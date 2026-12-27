@@ -14,9 +14,9 @@ function make(item: Item): Held {
   }
   return { inner };
 }
-export function use(): number {
+export function use(): PositiveOrZeroNumber {
   const item: Item = { price: 5 };
   const held = make(item);
   held.inner();
-  return item.price;
+  return item.price - 5;
 }

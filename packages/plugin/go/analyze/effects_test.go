@@ -152,13 +152,19 @@ export function use(): number { const item: Item = { price: 1 }; later(item); re
 			"[CP401] item is used after it was moved into parameter item of later at src/main.ts:9, " +
 				storedAtLineEight,
 		}},
-		{name: "a returned function captures a parameter", source: `
+		{name: "a returned function captures a parameter", want: nil, source: `
 function reader(item: Item): () => number { return (): number => item.price; }
 export function use(): number {
   const item: Item = { price: 1 }; const read = reader(item); item.price = 2; return read();
 }
+`},
+		{name: "a returned function captures a parameter with a weaker type", source: `
+function writer(item: { price: number }): () => void { return (): void => { item.price = 0; }; }
+export function use(): number {
+  const item: Item = { price: 1 }; const write = writer(item); write(); return item.price;
+}
 `, want: []string{
-			"[CP401] item is used after it was moved into parameter item of reader at src/main.ts:10, " +
+			"[CP401] item is used after it was moved into parameter item of writer at src/main.ts:10, " +
 				storedAtLineEight,
 		}},
 		{name: "stored in a field by a constructor", source: `
@@ -281,8 +287,12 @@ func TestInvisibleBodyMayDoEverything(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "interface method", source: `
+		{name: "interface method with the type of the holder", want: nil, source: `
 interface Sink { take(item: Item): void }
+export function use(sink: Sink): number { const item: Item = { price: 1 }; sink.take(item); return item.price; }
+`},
+		{name: "interface method with a weaker type", source: `
+interface Sink { take(item: { price: number }): void }
 export function use(sink: Sink): number { const item: Item = { price: 1 }; sink.take(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of sink.take at src/main.ts:9, " +
@@ -294,8 +304,13 @@ export function use(sink: Sink): PositiveOrZeroNumber {
   const item: Item = { price: 1 }; sink.look(item); return item.price;
 }
 `},
-		{name: "callback parameter", source: `
+		{name: "callback parameter with the type of the holder", want: nil, source: `
 export function use(take: (item: Item) => void): number {
+  const item: Item = { price: 1 }; take(item); return item.price;
+}
+`},
+		{name: "callback parameter with a weaker type", source: `
+export function use(take: (item: { price: number }) => void): number {
   const item: Item = { price: 1 }; take(item); return item.price;
 }
 `, want: []string{
@@ -609,6 +624,10 @@ declare class Comparing { compare(first: Item, second: Item): number }
 ` + compared
 
 	expectMessages(test, analyzeSource(test, source))
+	source += `
+export function spoil(first: { price: number }, second: Item): number { first.price = -1; return second.price; }
+`
+	expectMessages(test, analyzeSource(test, source))
 	expectMessages(test, analyzeSource(test, source+`
 export function make(use: Use): Comparing { return { compare: use }; }
 `), "[CP403] item and item are passed to comparing.compare together")
@@ -664,9 +683,14 @@ export function use(): PositiveOrZeroNumber {
   const item: Product = { price: 1 }; const shelf = wrapped(item); item.price = -1; return shelf.item.price;
 }
 `, want: []string{"[CP200] Contract not proven for return value of use"}},
-		{name: "a variable that holds a function", source: `
+		{name: "a variable that holds a function with the type of the holder", want: nil, source: `
 let handler = (item: Item): void => { };
 export function replace(other: (item: Item) => void): void { handler = other; }
+export function use(): number { const item: Item = { price: 5 }; handler(item); return item.price; }
+`},
+		{name: "a variable that holds a function with a weaker type", source: `
+let handler = (item: { price: number }): void => { };
+export function replace(other: (item: { price: number }) => void): void { handler = other; }
 export function use(): number { const item: Item = { price: 5 }; handler(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of handler at src/main.ts:10, " +

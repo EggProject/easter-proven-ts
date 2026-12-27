@@ -23,11 +23,24 @@ func (analyzer *Analyzer) walkedType(expression *shimast.Node) *shape {
 		return element
 	}
 
-	if types := analyzer.typesPutTogether(skipOuter(expression)); len(types) > settings.EmptyLength {
+	list := analyzer.copyNamed(skipOuter(expression))
+	if types := analyzer.typesPutTogether(list); len(types) > settings.EmptyLength {
 		return analyzer.eitherShape(types, sameShape)
 	}
 
 	return nil
+}
+
+// copyNamed is the list that a constant without a type of its own names, such as
+// const copy = [...items], and every other expression itself.
+func (analyzer *Analyzer) copyNamed(list *shimast.Node) *shimast.Node {
+	if list.Kind == shimast.KindIdentifier {
+		if initializer := constantInitializer(analyzer.valueSymbol(list)); initializer != nil {
+			return skipOuter(initializer)
+		}
+	}
+
+	return list
 }
 
 func sameShape(declared *shape) *shape { return declared }

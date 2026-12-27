@@ -1,0 +1,43 @@
+=== a loop over a copy
+type Plain = { v: number };
+const kept: Plain[] = [];
+function store(i: Plain): void { kept.push(i); }
+export function all(l: Plain[]): void { const c = [...l]; for (const i of c) { store(i); } }
+
+=== a loop over a copy of objects with a condition
+type P = { price: PositiveOrZeroNumber };
+const kept: P[] = [];
+function store(i: P): void { kept.push(i); }
+export function all(l: P[]): void { const c = [...l]; for (const i of c) { store(i); } }
+
+=== a loop over a filtered list
+type P = { price: PositiveOrZeroNumber };
+const kept: P[] = [];
+function store(i: P): void { kept.push(i); }
+export function all(l: P[]): void { const c = l.filter((i: P): boolean => i.price > 1); for (const i of c) { store(i); } }
+
+=== the objects of a copy are stored under a weaker type
+want: i is used after it was moved into parameter i of store
+type P = { price: PositiveOrZeroNumber };
+const kept: { price: number }[] = [];
+function store(i: P): void { kept.push(i); }
+export function all(l: P[]): PositiveOrZeroNumber { const c = [...l]; for (const i of c) { store(i); } for (const k of kept) { k.price = -1; } const q = l[0]; return q === undefined ? 0 : q.price; }
+
+=== a parameter stands in the copy
+want: i is used after it was moved into parameter i of store
+type P = { price: PositiveOrZeroNumber };
+const kept: { price: number }[] = [];
+function store(i: P): void { kept.push(i); }
+export function all(l: P[], m: P): PositiveOrZeroNumber { const c = [...l, m]; for (const i of c) { store(i); } for (const k of kept) { k.price = -1; } return m.price; }
+
+=== the list has a weaker type
+want: Contract violated: argument i.price of store in all
+type P = { price: PositiveOrZeroNumber }; const kept: P[] = [];
+function store(i: P): void { kept.push(i); }
+export function all(l: { price: number }[]): PositiveOrZeroNumber { const c = [...l]; for (const i of c) { store(i); } const q = kept[0]; return q === undefined ? 0 : q.price; }
+
+=== a stored object is changed in a second loop
+want: c is used after it was moved into parameter i of store
+type P = { price: PositiveOrZeroNumber }; const kept: P[] = [];
+function store(i: P): void { kept.push(i); }
+export function all(l: P[]): PositiveOrZeroNumber { const c = [...l]; for (const i of c) { store(i); } for (const i of c) { i.price = 5; const k = kept[0]; if (k !== undefined) { k.price = 0; } if (i.price < 5) { return -1; } } return 0; }

@@ -20,6 +20,9 @@ type keptPlace struct {
 	// unproven is set when the place does not store the value: it is where the
 	// analysis can no longer follow it.
 	unproven bool
+	// elsewhere is set when another function stores the value than those that the
+	// type of the receiver shows: it only has the name of the member.
+	elsewhere bool
 }
 
 // parameterEffect is what a call of a function does with the argument of one
@@ -44,11 +47,13 @@ type parameterEffect struct {
 	loosened bool
 	// changed is set when the value, or a part of it, can be written, unseen
 	// when a method without a visible body can do it through the type of the
-	// parameter, and written when a body of the project was seen to do it or a
-	// function that nobody knows can do it whatever the type says.
+	// parameter, and written when a body of the project was seen to do it.
 	changed bool
 	unseen  bool
 	written bool
+	// guessed is set when a function that nobody can name can write the value: the
+	// functions that can stand there decide (canStrangerWrite).
+	guessed bool
 	// returned is set when the result of the call can be the value, hold it or
 	// be a part of it.
 	returned bool
@@ -61,14 +66,16 @@ type parameterEffect struct {
 }
 
 // invisiblePlace is the place of a value given to a body that is not visible.
-func invisiblePlace() *keptPlace { return &keptPlace{file: nil, node: nil, unproven: false} }
+func invisiblePlace() *keptPlace {
+	return &keptPlace{file: nil, node: nil, unproven: false, elsewhere: false}
+}
 
 // noEffect is the effect on an argument that is only read.
 func noEffect() parameterEffect {
 	return parameterEffect{
 		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, unseen: false, written: false,
-		returned: false,
-		escaped:  nil, thrown: false, enclosed: false, abandoned: false,
+		guessed: false, returned: false,
+		escaped: nil, thrown: false, enclosed: false, abandoned: false,
 	}
 }
 
@@ -76,7 +83,8 @@ func noEffect() parameterEffect {
 func anyEffect() parameterEffect {
 	return parameterEffect{
 		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, loosened: false,
-		changed: true, unseen: true, written: false, returned: true, thrown: true, enclosed: true, abandoned: false,
+		changed: true, unseen: true, written: false, guessed: false,
+		returned: true, thrown: true, enclosed: true, abandoned: false,
 	}
 }
 
@@ -213,31 +221,52 @@ func (effect parameterEffect) changing(other parameterEffect) parameterEffect {
 	effect.changed = effect.changed || other.changed
 	effect.unseen = effect.unseen || other.unseen
 	effect.written = effect.written || other.written
+	effect.guessed = effect.guessed || other.guessed
 
 	return effect
 }
 
-// firstPlace is the place that comes first by the path of its file and its
-// position in it. A place that stores the value comes before one where the
-// analysis loses sight of it, and that before a body that is not visible.
+// firstPlace is the place that comes first: by its rank, then by the path of its file
+// and its position in it.
 func firstPlace(first, second *keptPlace) *keptPlace {
 	switch {
 	case first == nil:
 		return second
-	case second == nil || second.node == nil:
+	case second == nil:
 		return first
-	case first.node == nil:
-		return second
-	case first.unproven != second.unproven:
-		if first.unproven {
+	case first.rank() != second.rank():
+		if first.rank() > second.rank() {
 			return second
 		}
 
 		return first
-	case comesBefore(second.node, first.node):
+	case first.node != nil && comesBefore(second.node, first.node):
 		return second
 	default:
 		return first
+	}
+}
+
+// The ranks of a place: one that stores the value, one where the analysis loses sight
+// of it, one of another function that only has the name of the member, and a body that
+// is not visible.
+const (
+	storingPlace = iota
+	unprovenPlace
+	otherPlace
+	hiddenPlace
+)
+
+func (place *keptPlace) rank() int {
+	switch {
+	case place.node == nil:
+		return hiddenPlace
+	case place.elsewhere:
+		return otherPlace
+	case place.unproven:
+		return unprovenPlace
+	default:
+		return storingPlace
 	}
 }
 
@@ -729,8 +758,9 @@ func (walker *ownershipWalker) meets(effect *parameterEffect, fate valueFate) {
 	effect.awaited = cmp.Or(effect.awaited, fate.awaited)
 
 	for _, place := range fate.keepers {
-		// The walk knows the type of the places it saw.
-		effect.loosened = effect.loosened || place.node != nil && !walker.stores[place.node]
+		// The walk knows the type of the places it saw, and a function that only has
+		// the name of the member counts with its own parameter (strangers).
+		effect.loosened = effect.loosened || !place.isGuessed() && !walker.stores[place.node]
 		effect.kept = firstPlace(effect.kept, place)
 		effect.escaped = firstPlace(effect.escaped, place)
 	}
@@ -770,10 +800,19 @@ func isGenerator(function *shimast.Node) bool {
 func invisibleEffects(declaration *shimast.Node) *functionEffects {
 	effects := anyEffects()
 	if !isDeclaredMethod(declaration) || declaration.Body() != nil {
-		effects.further.written, effects.receiver.written = true, true
+		effects.guesses()
 	}
 
 	return effects.withParameters(singleParameters(declaration))
+}
+
+// guesses records that a function which nobody can name can run.
+func (effects *functionEffects) guesses() {
+	effects.further.guessed, effects.receiver.guessed = true, true
+
+	for index := range effects.parameters {
+		effects.parameters[index].guessed = true
+	}
 }
 
 // anyEffects are the effects of a function nobody knows.

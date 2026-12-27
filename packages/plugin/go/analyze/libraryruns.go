@@ -40,6 +40,7 @@ const (
 	hasInstanceSymbol   = symbolNameSign + "hasInstance"
 	spreadableSymbol    = symbolNameSign + "isConcatSpreadable"
 	lengthName          = "length"
+	sizeName            = "size"
 	thenName            = "then"
 	constructorMember   = "constructor"
 	// toTextMethod is the method JSON.stringify runs of an object.
@@ -78,7 +79,7 @@ func nextNames() []string { return []string{"next", "return", "throw"} }
 
 func stepGetters() []string { return []string{"done", "value", lengthName} }
 
-func setNames() []string { return []string{"has", "keys", "size"} }
+func setNames() []string { return []string{"has", "keys", sizeName} }
 
 func promiseNames() []string { return []string{thenName, "catch", "finally"} }
 

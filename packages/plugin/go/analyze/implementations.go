@@ -270,7 +270,7 @@ func (analyzer *Analyzer) calledEffects(node, declaration *shimast.Node) *functi
 		return analyzer.effectsOf(function)
 	}
 
-	return invisibleEffects(declaration)
+	return valueEffects(declaration)
 }
 
 // namesClass reports whether an expression is the name of a class
@@ -298,7 +298,7 @@ func (analyzer *Analyzer) memberEffects(callee, declaration *shimast.Node) *func
 	}
 
 	if analyzer.namesVariable(callee) {
-		return invisibleEffects(declaration)
+		return valueEffects(declaration)
 	}
 
 	key := memberKey{name: name, kind: calledMember}
@@ -310,6 +310,15 @@ func (analyzer *Analyzer) memberEffects(callee, declaration *shimast.Node) *func
 	}
 
 	return analyzer.effectsOfMember(key, declaration, receiver, analyzer.foreignMembers(name, receiver))
+}
+
+// valueEffects are the effects of a function value: a method that is read from its
+// object is one, too, and then its name shows none of the functions it can be.
+func valueEffects(declaration *shimast.Node) *functionEffects {
+	effects := invisibleEffects(declaration)
+	effects.guesses()
+
+	return effects
 }
 
 // namesVariable reports whether a member is a variable of a namespace or of an
@@ -358,7 +367,7 @@ func (analyzer *Analyzer) effectsOfMember(
 				return member.declaration != nil && member.declaration == declaration
 			})
 		for _, member := range others {
-			result.include(analyzer.effectsBehind(member))
+			result.include(analyzer.effectsOfOther(member, receiver))
 		}
 
 		analyzer.includeForeign(result, foreign)
@@ -379,6 +388,10 @@ func (analyzer *Analyzer) includeResolved(result *functionEffects, key memberKey
 
 	result.include(analyzer.effectsOf(declaration))
 
+	if analyzer.isExported(key.name) {
+		result.guesses()
+	}
+
 	class := classOfMember(declaration)
 	if class == nil {
 		return
@@ -390,6 +403,16 @@ func (analyzer *Analyzer) includeResolved(result *functionEffects, key memberKey
 			result.include(analyzer.effectsOf(override))
 		}
 	}
+}
+
+// isExported reports whether a module or a namespace of the project gives something
+// under a name: as an object it can stand behind a type with that member, and its
+// variable shows only the type of the function.
+func (analyzer *Analyzer) isExported(name string) bool {
+	return slices.ContainsFunc(analyzer.memberIndex().foreign()[name], func(declaration *shimast.Node) bool {
+		return (declaration.Kind == shimast.KindSourceFile || declaration.Kind == shimast.KindModuleDeclaration) &&
+			analyzer.isProjectFile(sourceFileOf(declaration))
+	})
 }
 
 // isNumbered reports whether a name is that of an element of an array.

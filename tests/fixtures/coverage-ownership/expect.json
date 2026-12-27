@@ -17,6 +17,14 @@
         "contains": ["Contract not proven for return value of storedWrong."]
       },
       {
+        "code": "CP401",
+        "file": "src/argument-of-a-function-value.ts",
+        "line": 22,
+        "contains": [
+          "coin is used after it was moved into parameter coin of store at src/argument-of-a-function-value.ts:20, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/borrowed-in-callback.ts",
         "line": 13,

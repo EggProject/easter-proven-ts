@@ -377,7 +377,7 @@ func (walker *ownershipWalker) element(node *shimast.Node) {
 			later: false, declared: nil, element: nil, by: nil,
 		}
 		holders := walker.holdersOf(value)
-		walker.keep(holders, walker.placeOf(value), nil)
+		walker.keep(holders, value, walker.placeOf(value), nil)
 
 		mutable := slices.DeleteFunc(holders, func(current *holder) bool { return !current.mutable })
 		walker.moveInto(value, mutable, &record, "pass a new object with the same fields")
@@ -852,8 +852,8 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 // keptInside records that a container that lives on holds a value.
 func (walker *ownershipWalker) keptInside(containers, added []*holder, place placedValue) {
 	walker.keep(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
-		return slices.Contains(containers, current) && !walker.isLoosened(current, place.declared)
-	}), walker.placeOf(place.at), place.declared)
+		return slices.Contains(containers, current) && !walker.isLoosened(current, place.at, place.declared)
+	}), place.at, walker.placeOf(place.at), place.declared)
 	walker.places(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
 		return slices.Contains(containers, current)
 	}), place)
@@ -864,7 +864,7 @@ func (walker *ownershipWalker) keptInside(containers, added []*holder, place pla
 // could write through that place. A method that does so gives this away.
 func (walker *ownershipWalker) namesItself(added []*holder, declared *shape) bool {
 	return walker.receiver.kind == holderConstructed && slices.Contains(added, walker.receiver) &&
-		walker.isLoosened(walker.receiver, declared)
+		walker.isLoosened(walker.receiver, nil, declared)
 }
 
 // mayHold reports whether a container with these holders may also hold a
@@ -1049,7 +1049,8 @@ func (walker *ownershipWalker) capturedByLaterFunction(function, place *shimast.
 	})
 
 	for _, current := range mutable {
-		walker.keepCaptured(walker.capturedHolders(current.name), walker.placeOf(function))
+		walker.keep(walker.capturedHolders(current.name), current.name, walker.placeOf(function),
+			walker.analyzer.writtenType(current.name))
 
 		holders := walker.newlyCaptured(current.name, function, handled)
 		record := moveRecord{
@@ -1075,14 +1076,6 @@ func (walker *ownershipWalker) capturedByLaterFunction(function, place *shimast.
 // captured it: a constant only has one to come where it is not declared yet.
 func (walker *ownershipWalker) isWritable(symbol *shimast.Symbol) bool {
 	return !walker.isLocal(symbol) || !isConstantDeclaration(symbol.ValueDeclaration())
-}
-
-// keepCaptured records in a summary that a function that can run later holds
-// arguments: it writes them through the types they have here.
-func (walker *ownershipWalker) keepCaptured(holders []*holder, place *keptPlace) {
-	for _, current := range holders {
-		walker.keep([]*holder{current}, place, current.declared)
-	}
 }
 
 // newlyCaptured are the holders of the mutable values a captured identifier

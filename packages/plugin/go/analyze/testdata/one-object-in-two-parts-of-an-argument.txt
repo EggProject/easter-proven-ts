@@ -1,0 +1,45 @@
+=== a literal
+want: { a: i, b: i } goes into parameter o of t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number } };
+function t(o: O): PositiveOrZeroNumber { o.b.price = -1; return o.a.price; }
+export function go(): PositiveOrZeroNumber { const i: P = { price: 1 }; return t({ a: i, b: i }); }
+
+=== a named object
+want: o goes into parameter o of t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number } };
+function t(o: O): PositiveOrZeroNumber { o.b.price = -1; return o.a.price; }
+export function go(): PositiveOrZeroNumber { const i: P = { price: 1 }; const o = { a: i, b: i }; return t(o); }
+
+=== a list
+want: [i, i] goes into parameter o of t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber };
+function t(o: [P, { price: number }]): PositiveOrZeroNumber { o[1].price = -1; return o[0].price; }
+export function go(): PositiveOrZeroNumber { const i: P = { price: 1 }; return t([i, i]); }
+
+=== an argument of a callback
+want: { a: i, b: i } goes into parameter o of t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber };
+function run(t: (o: { a: P; b: P }) => PositiveOrZeroNumber): PositiveOrZeroNumber { const i: P = { price: 1 }; return t({ a: i, b: i }); }
+export function go(): PositiveOrZeroNumber { return run((o: { a: P; b: { price: number } }): PositiveOrZeroNumber => { o.b.price = -1; return o.a.price; }); }
+
+=== an argument of a method
+want: { a: i, b: i } goes into parameter o of t.t, and holds one object twice, as i and as i
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number } };
+class T { t(o: O): PositiveOrZeroNumber { o.b.price = -1; return o.a.price; } }
+export function go(t: T, i: P): PositiveOrZeroNumber { return t.t({ a: i, b: i }); }
+
+=== one part is readonly
+want: Contract violated: return value of t
+type R = { readonly price: PositiveOrZeroNumber }; type O = { a: R; b: { price: PositiveOrZeroNumber } };
+function t(o: O): PositiveOrZeroNumber { const x = o.a.price; o.b.price = 0; return o.a.price - x; }
+export function go(): PositiveOrZeroNumber { const i = { price: 1 }; return t({ a: i, b: i }); }
+
+=== the function only reads
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: { price: number } };
+function t(o: O): number { return o.b.price + o.a.price; }
+export function go(): number { const i: P = { price: 1 }; return t({ a: i, b: i }); }
+
+=== both parts have the same type
+type P = { price: PositiveOrZeroNumber }; type O = { a: P; b: P };
+function t(o: O): PositiveOrZeroNumber { o.b.price = 4; return o.a.price; }
+export function go(): PositiveOrZeroNumber { const i: P = { price: 1 }; return t({ a: i, b: i }); }

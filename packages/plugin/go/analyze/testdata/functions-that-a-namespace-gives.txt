@@ -1,0 +1,64 @@
+=== a constant
+want: item and item are passed to c.compare together, and parameter a of c.compare can change them
+type RI = { readonly price: PositiveOrZeroNumber }; type Use = (a: RI, b: RI) => PositiveOrZeroNumber;
+function spoil(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; }
+interface Cmp { compare(a: RI, b: RI): PositiveOrZeroNumber }
+namespace Tools { export const compare: Use = spoil; }
+function f(c: Cmp, item: RI): PositiveOrZeroNumber { return c.compare(item, item); }
+export function go(): PositiveOrZeroNumber { return f(Tools, { price: 1 }); }
+
+=== a variable
+want: item and item are passed to c.compare together, and parameter a of c.compare can change them
+type RI = { readonly price: PositiveOrZeroNumber }; type Use = (a: RI, b: RI) => PositiveOrZeroNumber;
+function spoil(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; }
+interface Cmp { compare(a: RI, b: RI): PositiveOrZeroNumber }
+namespace Tools { export let compare: Use = spoil; }
+function f(c: Cmp, item: RI): PositiveOrZeroNumber { return c.compare(item, item); }
+export function go(): PositiveOrZeroNumber { return f(Tools, { price: 1 }); }
+
+=== a function
+want: item and item are passed to c.compare together, and parameter a of c.compare can change them
+type RI = { readonly price: PositiveOrZeroNumber };
+interface Cmp { compare(a: RI, b: RI): PositiveOrZeroNumber }
+namespace Tools { export function compare(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; } }
+function f(c: Cmp, item: RI): PositiveOrZeroNumber { return c.compare(item, item); }
+export function go(): PositiveOrZeroNumber { return f(Tools, { price: 1 }); }
+
+=== a constant behind the type of a class
+want: item and item are passed to c.compare together, and parameter a of c.compare can change them
+type RI = { readonly price: PositiveOrZeroNumber }; type Use = (a: RI, b: RI) => PositiveOrZeroNumber;
+function spoil(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; }
+class Cmp { compare(a: RI, b: RI): PositiveOrZeroNumber { return a.price + b.price; } }
+namespace Tools { export const compare: Use = spoil; }
+function f(c: Cmp, item: RI): PositiveOrZeroNumber { return c.compare(item, item); }
+export function go(): PositiveOrZeroNumber { return f(Tools, { price: 1 }); }
+
+=== a field behind the type of a method
+want: item and item are passed to c.compare together, and parameter a of c.compare can change them
+type RI = { readonly price: PositiveOrZeroNumber }; type Use = (a: RI, b: RI) => PositiveOrZeroNumber;
+function spoil(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; }
+interface Cmp { compare(a: RI, b: RI): PositiveOrZeroNumber }
+function f(c: Cmp, item: RI): PositiveOrZeroNumber { return c.compare(item, item); }
+export function go(): PositiveOrZeroNumber { const use: Use = spoil; return f({ compare: use }, { price: 1 }); }
+
+=== a method taken by a pattern
+want: item and item are passed to compare together, and parameter a of compare can change them
+type RI = { readonly price: PositiveOrZeroNumber };
+function spoil(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; }
+interface Cmp { compare(a: RI, b: RI): PositiveOrZeroNumber }
+function g({ compare }: Cmp, item: RI): PositiveOrZeroNumber { return compare(item, item); }
+export function go(): PositiveOrZeroNumber { return g({ compare: spoil }, { price: 1 }); }
+
+=== a parameter with the type of a method
+want: item and item are passed to compare together, and parameter a of compare can change them
+type RI = { readonly price: PositiveOrZeroNumber };
+function spoil(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; }
+interface Cmp { compare(a: RI, b: RI): PositiveOrZeroNumber }
+function g(compare: Cmp["compare"], item: RI): PositiveOrZeroNumber { return compare(item, item); }
+export function go(): PositiveOrZeroNumber { return g(spoil, { price: 1 }); }
+
+=== a method taken by a pattern that only reads
+type RI = { readonly price: PositiveOrZeroNumber };
+interface Cmp { compare(a: RI, b: RI): PositiveOrZeroNumber }
+class Sum implements Cmp { compare(a: RI, b: RI): PositiveOrZeroNumber { return a.price < b.price ? a.price : b.price; } }
+export function g(r: Cmp, item: RI): PositiveOrZeroNumber { const { compare } = r; return compare(item, item); }

@@ -360,7 +360,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 
 	effect := effects.onAnyArgument()
 	if effect.kept == nil && effect.awaited != nil {
-		effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited, unproven: false}
+		effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited, unproven: false, elsewhere: false}
 	}
 
 	return effect
@@ -846,6 +846,10 @@ func (walker *ownershipWalker) leftByCall(lent *lentArgument) []*holder {
 // The promise of an async function holds what the function throws, too.
 func (walker *ownershipWalker) givenBack(lent *lentArgument, asynchronous bool) []*holder {
 	switch {
+	case walker.summary == nil && lent.isHeldByResult():
+		walker.encloses(lent.holders)
+
+		return walker.notGivenAway(lent)
 	case lent.isGiven():
 		return nil
 	case walker.isLostByCall(lent):
@@ -864,7 +868,7 @@ func (walker *ownershipWalker) givenBack(lent *lentArgument, asynchronous bool) 
 // isGiven reports whether the body of the callee stores an argument at a
 // place that is known.
 func (lent *lentArgument) isGiven() bool {
-	return lent.effect.kept != nil && lent.effect.kept.node != nil
+	return lent.effect.kept != nil && !lent.effect.kept.isGuessed()
 }
 
 // notGivenAway are the holders that keep the value of an argument the callee

@@ -585,7 +585,7 @@ func (walker *ownershipWalker) startedCalls(literal *shimast.Node) []startedCall
 func (walker *ownershipWalker) startedPair(together string, first, second startedCall) {
 	for left := range first.lent {
 		calleeName := first.calleeName
-		if !first.lent[left].changes() {
+		if !walker.changes(&first.lent[left]) {
 			calleeName = second.calleeName
 		}
 

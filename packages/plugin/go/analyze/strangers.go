@@ -1,0 +1,359 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// A call of a function value runs a function that the analysis cannot name. It
+// borrows its arguments, as every parameter does, unless a function that can
+// stand there does more. TypeScript accepts a function with a weaker parameter
+// type in the place of another one, and the type of the value does not show it:
+// so every function counts that the project writes, declares or gets from outside.
+// Which of them reaches the call is not asked, because an assertion, any and a
+// method parameter hide it.
+
+// lentParameter is a parameter that a function nobody can name can have.
+type lentParameter struct {
+	// entry is the type of the parameter, which an argument has to fit, or nil when
+	// it does not show that.
+	entry *shape
+	// declared is the type through which the function reaches the argument, or nil
+	// when it is not known.
+	declared *shape
+	// written is set when the function can write the argument.
+	written bool
+}
+
+// strangeWrite is a question about a value of a type: whether a function nobody can name
+// can write it at all, or can break a condition of it.
+type strangeWrite struct {
+	value *shape
+	atAll bool
+}
+
+// strangers are the parameters of every function that can be a function value,
+// each with a body only when that body itself writes or keeps the argument: what the
+// function gives to another one that nobody can name is asked of that one.
+func (analyzer *Analyzer) strangers() map[lentParameter]bool {
+	if analyzer.strangeParameters == nil {
+		analyzer.strangeParameters = map[lentParameter]bool{}
+		add := func(parameter lentParameter) { analyzer.strangeParameters[parameter] = true }
+
+		for _, file := range slices.DeleteFunc(slices.Clone(analyzer.program.SourceFiles()), analyzer.isOutside) {
+			visitAll(file.AsNode(), func(node *shimast.Node) { analyzer.addStrangers(node, add) })
+		}
+
+		analyzer.addBrought(add)
+	}
+
+	return analyzer.strangeParameters
+}
+
+// addStrangers adds the parameters of a function or of a type of functions, and
+// what a function of the library that is read as a value can write.
+func (analyzer *Analyzer) addStrangers(node *shimast.Node, add func(parameter lentParameter)) {
+	switch {
+	case isMemberAccess(node):
+		if callOf(node) == nil && analyzer.isLibraryWriter(node) {
+			add(lentParameter{entry: nil, declared: nil, written: true})
+		}
+	case !shimast.IsFunctionLike(node):
+	case node.Body() == nil:
+		analyzer.addDeclaredStranger(node, add)
+	default:
+		analyzer.addSeenStranger(node, add)
+	}
+}
+
+// isLibraryWriter reports whether a member of the standard library stores what
+// it gets: kept.push, which bind makes a function of its own.
+func (analyzer *Analyzer) isLibraryWriter(access *shimast.Node) bool {
+	name, known := analyzer.accessedName(access)
+	symbol := analyzer.checker.GetSymbolAtLocation(memberNameOf(access))
+
+	return (!known || slices.Contains(slices.Concat(arrayWriters(), collectionStores(), memberWriters(),
+		[]string{assignMethod, setPrototypeMethod}), name)) &&
+		symbol != nil && symbol.ValueDeclaration() != nil &&
+		isStandardLibraryFile(sourceFileOf(symbol.ValueDeclaration()))
+}
+
+// addDeclaredStranger adds the parameters of a function without a visible body: it can do
+// everything that their types allow.
+func (analyzer *Analyzer) addDeclaredStranger(declaration *shimast.Node, add func(parameter lentParameter)) {
+	for _, parameter := range argumentParameters(declaration) {
+		if parameter.Type() == nil {
+			continue
+		}
+
+		if declared := analyzer.argumentShape(parameter); !holdsNoObject(declared) {
+			add(lentParameter{entry: declared, declared: declared, written: !analyzer.isReadonlyShape(declared)})
+		}
+	}
+}
+
+// addSeenStranger adds the parameters that a visible body writes or keeps.
+func (analyzer *Analyzer) addSeenStranger(function *shimast.Node, add func(parameter lentParameter)) {
+	effects := analyzer.effectsOf(function)
+
+	for index, parameter := range argumentParameters(function) {
+		if lent := analyzer.seenLent(parameter, effects.at(index)); lent != nil {
+			add(*lent)
+		}
+	}
+
+	if effects.further.outlives() && singleParameters(function) == len(argumentParameters(function)) {
+		// The object arguments reaches every argument.
+		add(lentParameter{entry: nil, declared: nil, written: true})
+	}
+}
+
+// seenLent is a parameter that a visible body writes or keeps, or nil for one that
+// it only reads.
+func (analyzer *Analyzer) seenLent(parameter *shimast.Node, effect parameterEffect) *lentParameter {
+	var declared *shape
+	if parameter.Type() != nil {
+		declared = analyzer.argumentShape(parameter)
+	}
+
+	writes := effect.written || effect.unseen && !analyzer.isReadonlyShape(declared)
+	if !writes && !effect.outlives() {
+		return nil
+	}
+
+	entry := declared
+	if effect.loosened || effect.asserted {
+		declared = nil
+	}
+
+	return &lentParameter{entry: entry, declared: declared, written: writes}
+}
+
+// outlives reports whether a visible body still reaches an argument after the call.
+func (effect parameterEffect) outlives() bool {
+	return effect.kept != nil && !effect.kept.isGuessed() || effect.awaited != nil
+}
+
+func (analyzer *Analyzer) isOutside(file *shimast.SourceFile) bool {
+	return !analyzer.isProjectFile(file)
+}
+
+func (analyzer *Analyzer) isReadonlyShape(declared *shape) bool {
+	return declared != nil && analyzer.deeplyReadonly(declared, map[*shape]bool{})
+}
+
+// addBrought adds the parameters of the functions that the project gets from
+// outside, alone or as members of an object.
+func (analyzer *Analyzer) addBrought(add func(parameter lentParameter)) {
+	index := analyzer.memberIndex()
+	if index.bringsAll {
+		add(lentParameter{entry: nil, declared: nil, written: true})
+
+		return
+	}
+
+	for current := range index.searched {
+		analyzer.addSignatures(current, add)
+
+		for _, member := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, current) {
+			analyzer.addSignatures(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, member), add)
+		}
+	}
+}
+
+func (analyzer *Analyzer) addSignatures(current *shimchecker.Type, add func(parameter lentParameter)) {
+	for _, signature := range analyzer.callSignatures(current) {
+		declaration := signature.Declaration()
+		if declaration != nil && !isStandardLibraryFile(sourceFileOf(declaration)) {
+			analyzer.addDeclaredStranger(declaration, add)
+		}
+	}
+}
+
+// canStrangerWrite reports whether a function that nobody can name can write a value
+// of a type, whatever the type it is called through says; and canStrangerBreak
+// whether one of them can break a condition of it, now or later.
+func (analyzer *Analyzer) canStrangerWrite(value *shape) bool {
+	return analyzer.asksStrangers(strangeWrite{value: value, atAll: true})
+}
+
+func (analyzer *Analyzer) canStrangerBreak(value *shape) bool {
+	return analyzer.asksStrangers(strangeWrite{value: value, atAll: false})
+}
+
+func (analyzer *Analyzer) asksStrangers(asked strangeWrite) bool {
+	if known, found := analyzer.strangeWrites[asked]; found {
+		return known
+	}
+
+	answer := false
+	for parameter := range analyzer.strangers() {
+		answer = answer || analyzer.canDo(parameter, asked)
+	}
+
+	analyzer.strangeWrites[asked] = answer
+
+	return answer
+}
+
+// canDo reports whether a function does through one parameter what is asked.
+func (analyzer *Analyzer) canDo(parameter lentParameter, asked strangeWrite) bool {
+	if !canReach(parameter.entry, asked.value) {
+		return false
+	}
+
+	if asked.atAll {
+		return parameter.written && canReach(parameter.declared, asked.value)
+	}
+
+	return !analyzer.canShare(parameter.declared, asked.value, asked.value)
+}
+
+// canReach reports whether an object that a value of a type is, or holds, can be one
+// that a function reaches through another type.
+func canReach(through, value *shape) bool {
+	return through == nil || value == nil || slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
+		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool { return canBeOneObject(target, source) })
+	})
+}
+
+// canBeOneObject reports whether an object of one type can be one of another, where a
+// function is none.
+func canBeOneObject(target, source *shape) bool {
+	if target.kind == shapeFunction || source.kind == shapeFunction || areDistinct(target, source) {
+		return false
+	}
+
+	return !isPlainObject(target) || !isPlainObject(source) ||
+		(fits(source, target) || fits(target, source)) && !areUnrelated(source, target)
+}
+
+// areDistinct reports whether the kinds of two types show that no object has both. An
+// object type that a list or a collection fits as well shows nothing.
+func areDistinct(first, second *shape) bool {
+	collections := []shapeKind{shapeArray, shapeTuple, shapeMap, shapeSet}
+
+	switch {
+	case first.kind == shapeObject:
+		return slices.Contains(collections, second.kind) && hasOwnField(first)
+	case second.kind == shapeObject:
+		return slices.Contains(collections, first.kind) && hasOwnField(second)
+	default:
+		return slices.Contains(collections, first.kind) && slices.Contains(collections, second.kind) &&
+			placesOf(first) != placesOf(second)
+	}
+}
+
+// placesOf is the kind of a collection, where a tuple is an array.
+func placesOf(collection *shape) shapeKind {
+	if collection.kind == shapeTuple {
+		return shapeArray
+	}
+
+	return collection.kind
+}
+
+// hasOwnField reports whether an object type asks for a field that no list and no
+// collection has.
+func hasOwnField(declared *shape) bool {
+	return declared.kind == shapeObject && slices.ContainsFunc(declared.fields, func(current *field) bool {
+		return !current.optional && !current.method && !isNumbered(current.name) &&
+			!slices.Contains([]string{lengthName, sizeName}, current.name)
+	})
+}
+
+// isGuessed reports whether a place is one of a function that nobody can name.
+func (place *keptPlace) isGuessed() bool { return place.node == nil || place.elsewhere }
+
+// isLentOnly reports whether an argument stays with the caller although something can
+// hold it after the call: whoever does keeps every condition of the holder.
+func (walker *ownershipWalker) isLentOnly(lent *lentArgument, current *holder) bool {
+	shown := current.shownType()
+	if walker.summary != nil || lent.effect.loosened || shown == nil {
+		return false
+	}
+
+	held := walker.heldAs(lent)
+
+	return held != nil && walker.analyzer.canShare(held, shown, shown) &&
+		(lent.isHeldByResult() || lent.effect.kept.isGuessed() && !walker.analyzer.canStrangerBreak(shown))
+}
+
+// heldAs is the type under which a callee holds an argument, or nil when it is not
+// known.
+func (walker *ownershipWalker) heldAs(lent *lentArgument) *shape {
+	if lent.declared == nil && lent.parameter == thisKeyword && lent.isHeldByResult() {
+		return walker.analyzer.receiverType(lent.effect.kept.node)
+	}
+
+	return lent.declared
+}
+
+// isHeldByResult reports whether only the result of the call holds an argument
+// afterwards: a function that captured it.
+func (lent *lentArgument) isHeldByResult() bool {
+	return lent.effect.kept != nil && lent.effect.kept.node != nil && lent.effect.escaped == nil &&
+		lent.effect.returned && lent.effect.enclosed
+}
+
+// lentToStranger records the place that an argument can have after such a call, so
+// that a later one with a weaker type is reported.
+func (walker *ownershipWalker) lentToStranger(record *moveRecord, given []*holder, lent *lentArgument) {
+	stays := slices.DeleteFunc(slices.Clone(lent.holders), func(current *holder) bool {
+		return slices.Contains(given, current) || !walker.isLentOnly(lent, current)
+	})
+
+	if len(stays) > settings.EmptyLength {
+		walker.places(stays, placedValue{
+			declared: record.declared, at: record.at, from: record.at, into: record.into,
+		})
+	}
+}
+
+// effectsOfOther are the effects of a function that only has the name of the member
+// that is called. Where TypeScript refuses its object as the receiver, it is one of the
+// functions that nobody can name.
+func (analyzer *Analyzer) effectsOfOther(member memberFunction, receiver *shimchecker.Type) *functionEffects {
+	effects := analyzer.effectsBehind(member)
+	if !analyzer.isRefusedAs(member, receiver) {
+		return effects
+	}
+
+	result := effects.copied()
+	result.further = result.further.storedElsewhere()
+
+	for index := range result.parameters {
+		result.parameters[index] = result.parameters[index].storedElsewhere()
+	}
+
+	return result
+}
+
+// isRefusedAs reports whether TypeScript refuses the object that a function is written
+// in where the receiver stands.
+func (analyzer *Analyzer) isRefusedAs(member memberFunction, receiver *shimchecker.Type) bool {
+	owner := ownerOf(member)
+
+	return owner != nil && isClass(owner) && receiver != nil && member.into == nil &&
+		!analyzer.checker.IsTypeAssignableTo(analyzer.typeOfOwner(owner), receiver)
+}
+
+// storedElsewhere is an effect whose place is one of a function that the type of the
+// receiver does not show.
+func (effect parameterEffect) storedElsewhere() parameterEffect {
+	effect.kept, effect.escaped = effect.kept.outOfSight(), effect.escaped.outOfSight()
+
+	return effect
+}
+
+func (place *keptPlace) outOfSight() *keptPlace {
+	if place == nil || place.node == nil {
+		return place
+	}
+
+	return &keptPlace{file: place.file, node: place.node, unproven: place.unproven, elsewhere: true}
+}

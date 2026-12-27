@@ -1,0 +1,288 @@
+=== a callback with a wider union entry
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g: { readonly price: number } | string): void { if (typeof g !== "string") { kept.push(g); } }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback with an optional entry
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g?: { readonly price: number }): void { if (g !== undefined) { kept.push(g); } }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback with a generic entry
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put<T extends { readonly price: number }>(g: T): void { kept.push(g); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback with an empty entry
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g: object): void { if ("price" in g) { kept.push(g as { price: number }); } }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback with a list entry
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(gs: readonly { readonly price: number }[]): void { for (const g of gs) { kept.push(g); } }
+export function f(cb: (g: G[]) => void, g: G): PositiveOrZeroNumber { cb([g]); run(); return g.price; }
+
+=== a callback with an entry of optional fields
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price?: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g: { readonly price?: number }): void { kept.push(g); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback with a record entry
+want: g is used after it was moved into parameter g of cb
+interface G { [name: string]: PositiveOrZeroNumber }
+const kept: { [name: string]: number }[] = [];
+export function run(): void { for (const l of kept) { l["a"] = -1; } }
+export function put(g: Readonly<Record<string, number>>): void { kept.push(g); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g["a"] ?? 1; }
+
+=== a callback with a rest entry
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(...gs: readonly { readonly price: number }[]): void { for (const g of gs) { kept.push(g); } }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback with an entry of a class with a method
+want: g is used after it was moved into parameter g of cb
+class G { price: PositiveOrZeroNumber = 1; name(): string { return "a"; } }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g: { name(): string }): void { if (g instanceof G) { kept.push(g); } }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback whose entry has another field
+interface G { price: PositiveOrZeroNumber }
+const kept: { weight: number }[] = [];
+export function run(): void { for (const l of kept) { l.weight = -1; } }
+export function put(g: { readonly weight: number }): void { kept.push(g); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback that stores a field of its argument
+want: b is used after it was moved into parameter b of cb
+interface G { price: PositiveOrZeroNumber } interface B { good: G }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(b: { readonly good: { readonly price: number } }): void { kept.push(b.good); }
+export function f(cb: (b: B) => void, b: B): PositiveOrZeroNumber { cb(b); run(); return b.good.price; }
+
+=== a callback that stores a pattern
+want: b is used after it was moved into parameter b of cb
+interface G { price: PositiveOrZeroNumber } interface B { good: G }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put({ good }: { readonly good: { readonly price: number } }): void { kept.push(good); }
+export function f(cb: (b: B) => void, b: B): PositiveOrZeroNumber { cb(b); run(); return b.good.price; }
+
+=== a callback that stores a map value
+want: g is used after it was moved into parameter m of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(m: ReadonlyMap<string, { readonly price: number }>): void { for (const g of m.values()) { kept.push(g); } }
+export function f(cb: (m: Map<string, G>) => void, g: G): PositiveOrZeroNumber { cb(new Map([["a", g]])); run(); return g.price; }
+
+=== a callback that stores the argument inside an object
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { good: { price: number } }[] = [];
+export function run(): void { for (const l of kept) { l.good.price = -1; } }
+export function put(g: { readonly price: number }): void { kept.push({ good: g }); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback with a default
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g: { readonly price: number } = { price: 1 }): void { kept.push(g); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback without type
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g: any): void { kept.push(g); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback with an intersection
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber; name: string }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g: { readonly price: number } & { readonly name: string }): void { kept.push(g); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback that gives it to a field write
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { last: { price: number } } = { last: { price: 1 } };
+export function run(): void { kept.last.price = -1; }
+export function put(gs: readonly [{ readonly price: number }]): void { kept.last = gs[0]; }
+export function f(cb: (g: [G]) => void, g: G): PositiveOrZeroNumber { cb([g]); run(); return g.price; }
+
+=== a callback that writes the element of a list
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+export function put(gs: { price: number }[]): void { for (const g of gs) { g.price = -1; } }
+export function f(cb: (g: G[]) => void, g: G): PositiveOrZeroNumber { cb([g]); return g.price; }
+
+=== a callback that returns a loose name of it
+want: Contract not proven for return value of f
+interface G { price: PositiveOrZeroNumber }
+export function put(g: { readonly price: number }): { price: number } { return g; }
+export function f(cb: (g: G) => { price: number }, g: G): PositiveOrZeroNumber { const l = cb(g); l.price = -1; return g.price; }
+
+=== a callback that awaits then writes loose
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+export async function put(gs: readonly { price: number }[]): Promise<void> { await Promise.resolve(1); for (const g of gs) { g.price = -1; } }
+export function f(cb: (g: G[]) => Promise<void>, g: G): PositiveOrZeroNumber { void cb([g]); return g.price; }
+
+=== an alias of a weaker type is captured by a stored function
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber } interface I { price: number }
+const later: (() => void)[] = [];
+export function run(): void { for (const l of later) { l(); } }
+export function put(g: G): void { const w: I = g; later.push((): void => { w.price = -1; }); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== an alias of a weaker type is captured by the result of a callback
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber } interface I { price: number }
+export function on(g: G): () => void { const w: I = g; return (): void => { w.price = -1; }; }
+export function f(cb: (g: G) => () => void, g: G): PositiveOrZeroNumber { const o = cb(g); o(); return g.price; }
+
+=== an alias of a weaker type is stored
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber } interface I { price: number }
+const kept: I[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g: G): void { const w: I = g; kept.push(w); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback that stores the readonly part next to a mutable one
+want: b is used after it was moved into parameter b of cb
+interface G { price: PositiveOrZeroNumber } interface B { one: G; two: G }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(b: { one: { price: number }; two: { readonly price: number } }): void { kept.push(b.two); }
+export function f(cb: (b: B) => void, b: B): PositiveOrZeroNumber { cb(b); run(); return b.two.price; }
+
+=== a callback that stores the readonly part through an assertion
+want: b is used after it was moved into parameter b of cb
+interface G { price: PositiveOrZeroNumber } interface B { two: G }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(b: { readonly two: { readonly price: number } }): void { kept.push(b.two as { price: number }); }
+export function f(cb: (b: B) => void, b: B): PositiveOrZeroNumber { cb(b); run(); return b.two.price; }
+
+=== a callback that stores the readonly part through a variable
+want: b is used after it was moved into parameter b of cb
+interface G { price: PositiveOrZeroNumber } interface B { two: G }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(b: { readonly two: { readonly price: number } }): void { const t: { price: number } = b.two; kept.push(t); }
+export function f(cb: (b: B) => void, b: B): PositiveOrZeroNumber { cb(b); run(); return b.two.price; }
+
+=== a callback that passes the readonly part to a visible function
+want: b is used after it was moved into parameter b of cb
+interface G { price: PositiveOrZeroNumber } interface B { two: G }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+function store(g: { price: number }): void { kept.push(g); }
+export function put(b: { readonly two: { readonly price: number } }): void { store(b.two); }
+export function f(cb: (b: B) => void, b: B): PositiveOrZeroNumber { cb(b); run(); return b.two.price; }
+
+=== a callback that passes the whole to a visible function that that stores the part
+want: b is used after it was moved into parameter b of cb
+interface G { price: PositiveOrZeroNumber } interface B { two: G }
+const kept: { price: number }[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+function store(b: { readonly two: { readonly price: number } }): void { kept.push(b.two); }
+export function put(b: { readonly two: { readonly price: number } }): void { store(b); }
+export function f(cb: (b: B) => void, b: B): PositiveOrZeroNumber { cb(b); run(); return b.two.price; }
+
+=== a callback that stores a nested part of a part
+want: b is used after it was moved into parameter b of cb
+interface G { price: PositiveOrZeroNumber } interface C { g: G } interface B { two: C }
+const kept: C2[] = []; interface C2 { g: { price: number } }
+export function run(): void { for (const l of kept) { l.g.price = -1; } }
+export function put(b: { two: { g: { readonly price: number } } }): void { kept.push(b.two); }
+export function f(cb: (b: B) => void, b: B): PositiveOrZeroNumber { cb(b); run(); return b.two.g.price; }
+
+=== a callback that keeps the whole union
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: ({ price: number } | string)[] = [];
+export function run(): void { for (const l of kept) { if (typeof l !== "string") { l.price = -1; } } }
+export function put(g: { readonly price: number } | string): void { kept.push(g); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback that keeps the whole tuple
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: [{ price: number }, number][] = [];
+export function run(): void { for (const l of kept) { l[0].price = -1; } }
+export function put(g: [{ readonly price: number }, number]): void { kept.push(g); }
+export function f(cb: (g: [G, number]) => void, g: G): PositiveOrZeroNumber { cb([g, 1]); run(); return g.price; }
+
+=== a callback that keeps the whole map
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: Map<string, { price: number }>[] = [];
+export function run(): void { for (const l of kept) { for (const g of l.values()) { g.price = -1; } } }
+export function put(g: Map<string, { readonly price: number }>): void { kept.push(g); }
+export function f(cb: (g: Map<string, G>) => void, g: G): PositiveOrZeroNumber { cb(new Map([["a", g]])); run(); return g.price; }
+
+=== a callback that keeps the whole intersection
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber; name: string }
+const kept: ({ price: number } & { name: string })[] = [];
+export function run(): void { for (const l of kept) { l.price = -1; } }
+export function put(g: { readonly price: number } & { readonly name: string }): void { kept.push(g); }
+export function f(cb: (g: G) => void, g: G): PositiveOrZeroNumber { cb(g); run(); return g.price; }
+
+=== a callback that keeps a list as an object
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: { [index: number]: { price: number } }[] = [];
+export function run(): void { for (const l of kept) { const x = l[0]; if (x !== undefined) { x.price = -1; } } }
+export function put(g: readonly { readonly price: number }[]): void { kept.push(g); }
+export function f(cb: (g: G[]) => void, g: G): PositiveOrZeroNumber { cb([g]); run(); return g.price; }
+
+=== a callback that keeps a record
+want: g is used after it was moved into parameter g of cb
+interface G { price: PositiveOrZeroNumber }
+const kept: Record<string, { price: number }>[] = [];
+export function run(): void { for (const l of kept) { const x = l["a"]; if (x !== undefined) { x.price = -1; } } }
+export function put(g: Record<string, { readonly price: number }>): void { kept.push(g); }
+export function f(cb: (g: Record<string, G>) => void, g: G): PositiveOrZeroNumber { cb({ a: g }); run(); return g.price; }
+
+=== a callback that keeps a tuple as a list
+want: Contract not proven for return value of f
+interface G { price: PositiveOrZeroNumber }
+const kept: (readonly { price: number }[])[] = [];
+export function run(): void { for (const l of kept) { for (const x of l) { x.price = -1; } } }
+export function put(g: readonly [{ readonly price: number }]): void { kept.push(g); }
+export function f(cb: (g: [G]) => void, g: G): PositiveOrZeroNumber { cb([g]); run(); return g.price; }

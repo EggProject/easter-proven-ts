@@ -233,11 +233,14 @@ func (analyzer *Analyzer) changesUnderWeakerType(place *lentPlace) bool {
 }
 
 // canCall reports whether a function that can be in the place of the member a
-// call names has a property.
+// call names has a property, or the one with the body behind the overloads of a
+// function or of a constructor.
 func (analyzer *Analyzer) canCall(call *shimast.Node, holds func(function *shimast.Node) bool) bool {
 	callee := calleeOf(call)
 	if !isMemberAccess(callee) {
-		return false
+		function := analyzer.bodyRun(call)
+
+		return function != nil && holds(function)
 	}
 
 	name, known := analyzer.accessedName(callee)
@@ -245,6 +248,22 @@ func (analyzer *Analyzer) canCall(call *shimast.Node, holds func(function *shima
 	return known && slices.ContainsFunc(
 		analyzer.calledUnder(name, callee),
 		func(member memberFunction) bool { return member.declaration != nil && holds(member.declaration) })
+}
+
+// bodyRun is the function or the constructor whose body a call runs when its callee
+// always stands for one, or nil. TypeScript resolves the call to an overload, which
+// can ask for more than the body does.
+func (analyzer *Analyzer) bodyRun(call *shimast.Node) *shimast.Node {
+	made := analyzer.constructionOf(call)
+	if made == nil {
+		return analyzer.functionValue(calleeOf(call))
+	}
+
+	if last := len(made.runs) - singleArgument; len(made.runs) >= singleArgument && !isClass(made.runs[last]) {
+		return made.runs[last]
+	}
+
+	return nil
 }
 
 // exposeReceiver exposes, before a call, an object whose method can change it

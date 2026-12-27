@@ -765,6 +765,20 @@ func isStructural(declared *shape) bool {
 	return declared.kind == shapeScalar || declared.kind == shapeObject || declared.isList()
 }
 
+// writesReadonlyPart is writesReadonly for a place that holds a value or a part of it:
+// an element of a list, or an object that a union can be.
+func writesReadonlyPart(held, given *shape) bool {
+	if writesReadonly(held, given, map[shapePair]bool{}) {
+		return true
+	}
+
+	return held != nil && given != nil && slices.ContainsFunc(objectsIn(held), func(target *shape) bool {
+		return slices.ContainsFunc(objectsIn(given), func(source *shape) bool {
+			return canBeOneObject(target, source) && writesReadonly(target, source, map[shapePair]bool{})
+		})
+	})
+}
+
 // writesReadonly reports whether a place of type held allows a write that a
 // parameter of type given does not: a readonly field or element of the one can
 // be written in the other. The parameter type does not show the conditions the
@@ -787,23 +801,77 @@ func writesReadonly(held, given *shape, seen map[shapePair]bool) bool {
 		return !heldInner.outside && !heldInner.fixed
 	}
 
-	return heldInner.kind == givenInner.kind && writesReadonlyParts(heldInner, givenInner, seen)
+	return writesReadonlyInner(heldInner, givenInner, seen)
 }
 
-func writesReadonlyParts(held, given *shape, seen map[shapePair]bool) bool {
-	switch held.kind {
-	case shapeArray:
-		return given.readonly && !held.readonly || writesReadonly(held.element(), given.element(), seen)
-	case shapeObject:
-		return slices.ContainsFunc(given.fields, func(givenField *field) bool {
-			heldField, found := held.field(givenField.name)
-
-			return found && (givenField.readonly && !heldField.readonly ||
-				writesReadonly(heldField.shape, givenField.shape, seen))
-		})
+// writesReadonlyInner is writesReadonly for two types that are not optional.
+func writesReadonlyInner(held, given *shape, seen map[shapePair]bool) bool {
+	switch {
+	case held.kind == shapeUnion || given.kind == shapeUnion:
+		return writesReadonlyAlternative(held, given, seen)
+	case held.kind != given.kind:
+		return isObjectType(held) && isObjectType(given) && !areDistinct(held, given)
 	default:
+		return writesReadonlyParts(held, given, seen)
+	}
+}
+
+// writesReadonlyAlternative is writesReadonly for two types of which one is a union: some
+// object that both can be is written.
+func writesReadonlyAlternative(held, given *shape, seen map[shapePair]bool) bool {
+	return slices.ContainsFunc(alternativesOf(held), func(target *shape) bool {
+		return slices.ContainsFunc(alternativesOf(given), func(source *shape) bool {
+			return canBeOneObject(target, source) && writesReadonly(target, source, seen)
+		})
+	})
+}
+
+// isObjectType reports whether a type has the parts of an object: its fields, its elements
+// or its entries. Two such types of different kinds are not compared part by part.
+func isObjectType(declared *shape) bool {
+	return declared.kind == shapeObject || declared.isList() || declared.kind == shapeMap || declared.kind == shapeSet
+}
+
+// alternativesOf are the members of a union, or the type itself.
+func alternativesOf(declared *shape) []*shape {
+	if declared.kind == shapeUnion {
+		return declared.members
+	}
+
+	return []*shape{declared}
+}
+
+// writesReadonlyParts is writesReadonly for the parts of two types of one kind.
+func writesReadonlyParts(held, given *shape, seen map[shapePair]bool) bool {
+	if held.kind == shapeObject {
+		return writesReadonlyField(held, given, seen)
+	}
+
+	if !isObjectType(held) {
 		return false
 	}
+
+	if given.readonly && !held.readonly {
+		return true
+	}
+
+	for index := range min(len(held.members), len(given.members)) {
+		if writesReadonly(held.members[index], given.members[index], seen) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// writesReadonlyField is writesReadonlyParts for two object types.
+func writesReadonlyField(held, given *shape, seen map[shapePair]bool) bool {
+	return slices.ContainsFunc(given.fields, func(givenField *field) bool {
+		heldField, found := held.field(givenField.name)
+
+		return found && (givenField.readonly && !heldField.readonly ||
+			writesReadonly(heldField.shape, givenField.shape, seen))
+	})
 }
 
 // placedType is the type of the elements an array method or a method of a

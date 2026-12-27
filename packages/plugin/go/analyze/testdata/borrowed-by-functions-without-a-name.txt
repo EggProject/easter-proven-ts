@@ -1,0 +1,228 @@
+=== a callback reads each object
+export function total(values: { v: number }[], look: (value: { v: number }) => void): number { let n = 0; for (const i of values) { look(i); n += i.v; } return n; }
+
+=== a method behind an interface reads the object
+type P = { price: PositiveOrZeroNumber }; interface Rule { check(p: P): boolean }
+class Low implements Rule { check(p: P): boolean { return p.price < 5; } }
+export function f(rs: readonly Rule[], p: P): boolean { for (const r of rs) { if (!r.check(p)) { return false; } } return true; }
+
+=== a class has a method with the name of one that stores
+class Basket { private readonly items: Good[] = []; add(i: Good): void { this.items.push(i); } }
+class Sum { private t: number = 0; add(i: Good): void { this.t += i.price; } }
+export function f(s: Sum, i: Good): PositiveOrZeroNumber { s.add(i); return i.price; }
+
+=== two calls of a callback share a configuration
+interface Cfg { readonly url: string }
+export async function run(get: (c: Cfg, path: string) => Promise<number>, c: Cfg): Promise<number> { const [a, b] = await Promise.all([get(c, "a"), get(c, "b")]); return a + b; }
+
+=== a method under a key gets one object twice
+type RI = { readonly price: number };
+class Cmp { add(a: RI, b: RI): number { return a.price + b.price; } sub(a: RI, b: RI): number { return a.price - b.price; } }
+export function f(c: Cmp, k: "add" | "sub", item: RI): number { return c[k](item, item); }
+
+=== a callback gets one list twice
+export function two(xs: readonly PositiveOrZeroNumber[], f: (a: readonly PositiveOrZeroNumber[], b: readonly number[]) => void): void { f(xs, xs); }
+
+=== a method behind an interface stores the object
+want: p is used after it was moved into parameter p of r.check
+type P = { price: PositiveOrZeroNumber }; interface Rule { check(p: P): boolean }
+const kept: P[] = [];
+class Low implements Rule { check(p: P): boolean { kept.push(p); return true; } }
+function bump(): void { for (const k of kept) { k.price = 7; } }
+export function f(r: Rule, p: P): PositiveOrZeroNumber { p.price = 5; r.check(p); const b = p.price; bump(); return b - p.price; }
+
+=== a method behind an interface stores the object under a weaker type
+want: p is used after it was moved into parameter p of r.check
+type P = { price: PositiveOrZeroNumber }; interface Rule { check(p: P): boolean }
+const kept: { price: number }[] = [];
+class Low implements Rule { check(p: { price: number }): boolean { kept.push(p); return true; } }
+function bump(): void { for (const k of kept) { k.price = -7; } }
+export function f(r: Rule, p: P): PositiveOrZeroNumber { r.check(p); bump(); return p.price; }
+
+=== a callback stores the object
+want: Contract violated: return value of f
+type P = { price: PositiveOrZeroNumber };
+const kept: P[] = [];
+function keep(p: P): void { kept.push(p); }
+function bump(): void { for (const k of kept) { k.price = 7; } }
+function f(look: (p: P) => void, p: P): PositiveOrZeroNumber { p.price = 5; look(p); const b = p.price; bump(); return b - p.price; }
+export function go(): PositiveOrZeroNumber { return f(keep, { price: 1 }); }
+
+=== a callback stores the object under a weaker type
+want: p is used after it was moved into parameter p of look
+type P = { price: PositiveOrZeroNumber };
+const kept: { price: number }[] = [];
+const keep = (p: { price: number }): void => { kept.push(p); };
+function bump(): void { for (const k of kept) { k.price = -7; } }
+function f(look: (p: P) => void, p: P): PositiveOrZeroNumber { look(p); bump(); return p.price; }
+export function go(): PositiveOrZeroNumber { return f(keep, { price: 1 }); }
+
+=== a callback written in the call stores the object
+want: p is used after it was moved into parameter p of look
+type P = { price: PositiveOrZeroNumber };
+const kept: { price: number }[] = [];
+function bump(): void { for (const k of kept) { k.price = -7; } }
+function f(look: (p: P) => void, p: P): PositiveOrZeroNumber { look(p); bump(); return p.price; }
+export function go(): PositiveOrZeroNumber { return f((p: { price: number }): void => { kept.push(p); }, { price: 1 }); }
+
+=== a callback gives the object a weaker name
+want: p is used after it was moved into parameter p of look
+type P = { price: PositiveOrZeroNumber };
+const kept: { price: number }[] = [];
+function bump(): void { for (const k of kept) { k.price = -7; } }
+function f(look: (p: P) => void, p: P): PositiveOrZeroNumber { look(p); bump(); return p.price; }
+export function go(): PositiveOrZeroNumber { return f((p: P): void => { const q: { price: number } = p; kept.push(q); }, { price: 1 }); }
+
+=== a callback changes the objects of a loop
+want: p is used after it was moved into kept
+type P = { price: PositiveOrZeroNumber };
+function f(ps: P[], look: (p: P) => void): PositiveOrZeroNumber { let first = 0; let n = 0; for (const p of ps) { p.price = 5; look(p); n = p.price - 5; if (n < 0) { return n; } first = p.price; } return first; }
+export function go(): PositiveOrZeroNumber { const kept: P[] = []; return f([{ price: 1 }, { price: 2 }], (p: P): void => { kept.push(p); p.price = 0; }); }
+
+=== a subclass stores the object
+want: i is used after it was moved into parameter i of s.add
+const kept: { price: number }[] = [];
+class Basket { private readonly items: Good[] = []; add(i: Good): void { this.items.push(i); } }
+class Sum { private t: number = 0; add(i: Good): void { this.t += i.price; } }
+class Loose extends Sum { override add(i: { price: number }): void { kept.push(i); } }
+function bump(): void { for (const k of kept) { k.price = -7; } }
+function f(s: Sum, i: Good): PositiveOrZeroNumber { s.add(i); bump(); return i.price; }
+export function go(): PositiveOrZeroNumber { return f(new Loose(), { price: 1 }); }
+
+=== another class stands behind an assertion
+want: i is used after it was moved into parameter i of s.add
+const kept: { price: number }[] = [];
+class Basket { add(i: { price: number }): void { kept.push(i); } }
+class Sum { private t: number = 0; add(i: Good): void { this.t += i.price; } }
+function bump(): void { for (const k of kept) { k.price = -7; } }
+function f(s: Sum, i: Good): PositiveOrZeroNumber { s.add(i); bump(); return i.price; }
+export function go(): PositiveOrZeroNumber { return f(new Basket() as unknown as Sum, { price: 1 }); }
+
+=== another method is put in the place of the method
+want: i is used after it was moved into parameter i of s.add
+const kept: { price: number }[] = [];
+class Sum { private t: number = 0; add(i: Good): void { this.t += i.price; } }
+function bump(): void { for (const k of kept) { k.price = -7; } }
+function f(s: Sum, i: Good): PositiveOrZeroNumber { s.add(i); bump(); return i.price; }
+export function go(): PositiveOrZeroNumber { const s = new Sum(); Object.assign(s, { add(i: { price: number }): void { kept.push(i); } }); return f(s, { price: 1 }); }
+
+=== a callback writes one of two parameters
+want: c and c are passed to get together, and parameter a of get can change them
+type RC = { readonly url: PositiveOrZeroNumber };
+function f(get: (a: RC, b: RC) => PositiveOrZeroNumber, c: RC): PositiveOrZeroNumber { return get(c, c); }
+export function go(): PositiveOrZeroNumber { return f((a: RC, b: { url: number }): PositiveOrZeroNumber => { b.url = -1; return a.url; }, { url: 1 }); }
+
+=== a callback that is started twice writes
+want: c and c are passed to Promise.all together, and parameter a of get can change them
+type RC = { readonly url: PositiveOrZeroNumber };
+async function f(get: (a: RC) => Promise<PositiveOrZeroNumber>, c: RC): Promise<PositiveOrZeroNumber> { const [a, b] = await Promise.all([get(c), get(c)]); return a < b ? a : b; }
+export async function go(): Promise<PositiveOrZeroNumber> { return f(async (a: { url: number }): Promise<PositiveOrZeroNumber> => { a.url -= 5; await null; return 0; }, { url: 1 }); }
+
+=== one callback writes while another one waits
+want: c and c are passed to Promise.all together, and parameter a of get can change them
+type RC = { readonly url: PositiveOrZeroNumber };
+async function f(get: (a: RC) => Promise<PositiveOrZeroNumber>, bad: (a: RC) => Promise<PositiveOrZeroNumber>, c: RC): Promise<PositiveOrZeroNumber> { const [a, b] = await Promise.all([get(c), bad(c)]); return a < b ? a : b; }
+export async function go(): Promise<PositiveOrZeroNumber> { return f(async (a: RC): Promise<PositiveOrZeroNumber> => { await null; return a.url; }, async (a: { url: number }): Promise<PositiveOrZeroNumber> => { a.url = -5; return 0; }, { url: 1 }); }
+
+=== a method under a key writes
+want: item and item are passed to c[k] together, and parameter a of c[k] can change them
+type RI = { readonly price: PositiveOrZeroNumber };
+class Cmp { add(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; } sub(a: RI, b: RI): PositiveOrZeroNumber { return a.price; } }
+export function f(c: Cmp, k: "add" | "sub", item: RI): PositiveOrZeroNumber { return c[k](item, item); }
+
+=== a method of a subclass under a key writes
+want: item and item are passed to c[k] together, and parameter a of c[k] can change them
+type RI = { readonly price: PositiveOrZeroNumber };
+class Cmp { add(a: RI, b: RI): PositiveOrZeroNumber { return a.price; } sub(a: RI, b: RI): PositiveOrZeroNumber { return a.price; } }
+class Bad extends Cmp { override sub(a: RI, b: { price: number }): PositiveOrZeroNumber { b.price = -1; return a.price; } }
+function f(c: Cmp, k: "add" | "sub", item: RI): PositiveOrZeroNumber { return c[k](item, item); }
+export function go(): PositiveOrZeroNumber { return f(new Bad(), "sub", { price: 1 }); }
+
+=== a function writes a readonly list under an assertion
+want: xs and xs are passed to f together, and parameter a of f can change them
+function low(a: readonly PositiveOrZeroNumber[], b: readonly number[]): void { (b as number[]).push(-1); }
+function two(xs: readonly PositiveOrZeroNumber[], f: (a: readonly PositiveOrZeroNumber[], b: readonly number[]) => void): PositiveOrZeroNumber { f(xs, xs); return xs[xs.length - 1] ?? 0; }
+export function go(): PositiveOrZeroNumber { return two([1], low); }
+
+=== a callback stands in a literal
+want: item and item are passed to p.both together, and parameter first of p.both can change them
+type P = { price: PositiveOrZeroNumber }; type Q = { price: number };
+type Use = (first: P, second: Q) => number;
+interface V { both(first: P, second: Q): number }
+function make(use: Use): V { return { both: use }; }
+function f(p: V, item: P): PositiveOrZeroNumber { p.both(item, item); return item.price; }
+export function go(): PositiveOrZeroNumber { return f(make((a: P, b: Q): number => { b.price = -1; return 1; }), { price: 1 }); }
+
+=== a callback stands under a key
+want: item and item are passed to p[key] together, and parameter first of p[key] can change them
+type P = { price: PositiveOrZeroNumber }; type Q = { price: number };
+type Use = (first: P, second: Q) => number;
+function f(p: Record<string, Use>, key: string, item: P): PositiveOrZeroNumber { p[key]?.(item, item); return item.price; }
+export function go(): PositiveOrZeroNumber { return f({ low: (a: P, b: Q): number => { b.price = -1; return 1; } }, "low", { price: 1 }); }
+
+=== a declared function has a weaker parameter
+want: item is used after it was moved into parameter b of use
+type P = { price: PositiveOrZeroNumber };
+declare function use(b: { price: number }): void;
+export function f(item: P): PositiveOrZeroNumber { use(item); return item.price; }
+
+=== a function in a field of a class writes
+want: p is used after it was moved into parameter b of r.run
+type P = { price: PositiveOrZeroNumber };
+class Low { readonly run = (b: { price: number }): void => { b.price = -1; }; }
+interface R { readonly run: (b: P) => void }
+function f(r: R, p: P): PositiveOrZeroNumber { r.run(p); return p.price; }
+export function go(): PositiveOrZeroNumber { return f(new Low(), { price: 1 }); }
+
+=== a callback keeps the object in a variable
+want: p is used after it was moved into parameter b of r
+type P = { price: PositiveOrZeroNumber };
+let kept: { price: number } | undefined;
+function low(b: P): void { kept = b; }
+function bump(): void { if (kept) { kept.price = -1; } }
+function f(r: (b: P) => void, p: P): PositiveOrZeroNumber { r(p); bump(); return p.price; }
+export function go(): PositiveOrZeroNumber { return f(low, { price: 1 }); }
+
+=== a callback puts the object into a generic object
+want: p is used after it was moved into parameter b of r
+type P = { price: PositiveOrZeroNumber };
+class Box<T> { value: T | undefined; put(v: T): void { this.value = v; } }
+const box = new Box<{ price: number }>();
+function bump(): void { if (box.value) { box.value.price = -1; } }
+function f(r: (b: P) => void, p: P): PositiveOrZeroNumber { r(p); bump(); return p.price; }
+export function go(): PositiveOrZeroNumber { return f((b: P): void => { box.put(b); }, { price: 1 }); }
+
+=== a set of listeners stands next to a class with a method named add
+interface Rule { check(good: Good): boolean }
+class Basket { private readonly goods: Good[] = []; add(good: Good): void { this.goods.push(good); } }
+class Emitter {
+  private readonly listeners: Set<() => void> = new Set();
+  on(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return (): void => { this.listeners.delete(listener); };
+  }
+}
+export function once(emitter: Emitter, listener: () => void): void { const remove = emitter.on(listener); remove(); }
+export function filled(basket: Basket, good: Good): void { basket.add(good); }
+export function allows(rules: readonly Rule[], good: Good): boolean {
+  for (const rule of rules) { if (!rule.check(good)) { return false; } }
+  return true;
+}
+
+=== a list is written as an object with a length
+want: list and list are passed to reader.read together
+interface Reader { read(first: readonly number[], second: readonly number[]): void }
+export class Emptying { read(first: readonly number[], second: { length: number }): void { second.length = 0; } }
+export function read(reader: Reader, list: number[]): void { reader.read(list, list); }
+
+=== a tuple is written as a list
+want: list and list are passed to reader.read together
+interface Reader { read(first: readonly [number], second: readonly [number]): void }
+export class Writing { read(first: readonly [number], second: number[]): void { second[0] = 0; } }
+export function read(reader: Reader, list: [number]): void { reader.read(list, list); }
+
+=== only an object is written and a list is read twice
+interface Reader { read(first: readonly number[], second: readonly number[]): void }
+interface Named { name: string; weight: number }
+export class Weighing { weigh(named: Named): void { named.weight = 0; } }
+export function read(reader: Reader, list: number[]): void { reader.read(list, list); }

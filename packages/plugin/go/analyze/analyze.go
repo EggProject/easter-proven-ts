@@ -101,6 +101,11 @@ type Analyzer struct {
 	madeShapes map[*shimast.Node]*shape
 	// resolvingTypes are the expressions whose writtenType is being found.
 	resolvingTypes map[*shimast.Node]bool
+	// strangeParameters are the parameters of the functions that a function value
+	// can be, nil until they are asked for, and strangeWrites remembers what they
+	// can do to a value (strangers).
+	strangeParameters map[lentParameter]bool
+	strangeWrites     map[strangeWrite]bool
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -169,6 +174,8 @@ func New(
 		bindingTypes:      map[*shimast.Symbol]*shape{},
 		madeShapes:        map[*shimast.Node]*shape{},
 		resolvingTypes:    map[*shimast.Node]bool{},
+		strangeParameters: nil,
+		strangeWrites:     map[strangeWrite]bool{},
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
