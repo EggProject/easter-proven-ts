@@ -1825,6 +1825,36 @@
         "file": "src/weak-reference-target.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of referenced"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-beside-another-type.ts",
+        "line": 10,
+        "contains": ["Contract not proven for argument items[0] of prices.push in ofANullableArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-beside-another-type.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for argument items[0] of basket.prices.push in ofANullableField"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-beside-another-type.ts",
+        "line": 20,
+        "contains": [
+          "Contract not proven for argument items[0] of prices.push in ofAnArrayOrAString"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-beside-another-type.ts",
+        "line": 25,
+        "contains": [
+          "Contract not proven for argument items[0] of prices.push in ofAnArrayOrANumber"
+        ]
       }
     ]
   }

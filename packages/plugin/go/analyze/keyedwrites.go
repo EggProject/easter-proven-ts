@@ -202,8 +202,13 @@ func (analyzer *Analyzer) elementsWritten(list *shape, names []string) []*shape 
 		return []*shape{inner.element()}
 	case shapeTuple:
 		return positionsNamed(inner, names)
-	case shapeUnion, shapeIntersection:
+	case shapeUnion:
 		return analyzer.elementsOfAll(inner.members, names)
+	case shapeIntersection:
+		// number[] & { label: string } is a list with one more field.
+		return analyzer.elementsOfAll(slices.DeleteFunc(slices.Clone(inner.members), func(member *shape) bool {
+			return analyzer.elementsWritten(member, names) == nil
+		}), names)
 	default:
 		return nil
 	}

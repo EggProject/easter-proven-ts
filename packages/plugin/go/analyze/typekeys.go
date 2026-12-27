@@ -84,11 +84,24 @@ func (analyzer *Analyzer) mergedField(earlier, next *field) *field {
 	}
 
 	merged := *next
-	merged.shape = analyzer.intersectionOf([]*shape{earlier.shape, next.shape})
+	merged.shape = analyzer.intersectionOf([]*shape{
+		analyzer.undefinedIfOnly(earlier, next), analyzer.undefinedIfOnly(next, earlier),
+	})
 	merged.optional = earlier.optional && next.optional
 	merged.readonly = earlier.readonly && next.readonly
 
 	return &merged
+}
+
+// undefinedIfOnly is the type of a field that another one is merged with. When only this
+// one is optional, the merged field is not, and what is left of it is that the value can be
+// undefined.
+func (analyzer *Analyzer) undefinedIfOnly(one, other *field) *shape {
+	if !one.optional || other.optional {
+		return one.shape
+	}
+
+	return analyzer.unionOf([]*shape{one.shape, literalShape(undefinedText)})
 }
 
 // keysOf is keyof a type: the union of the names of its public fields.

@@ -416,12 +416,42 @@ func (analyzer *Analyzer) identityOf(current *shape) string {
 			strconv.FormatBool(current.enumerated) + strconv.FormatBool(current.void) + current.literal +
 			"(" + strings.Join(parts, argumentSeparator) + ")"
 	case shapeNever, shapeNonNullish, shapeNonPrimitive, shapeAnything:
-		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.unresolved) +
-			strconv.FormatBool(current.contractFree) + strconv.FormatBool(current.outside) +
-			strconv.FormatBool(current.fixed)
+		return analyzer.identityOfKeyword(current)
 	default:
+		return analyzer.identityOfDeclared(current)
+	}
+}
+
+// identityOfKeyword is identityOf for a type without a structure. Two promises are the same
+// type only when they give the same.
+func (analyzer *Analyzer) identityOfKeyword(current *shape) string {
+	identity := strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.unresolved) +
+		strconv.FormatBool(current.contractFree) + strconv.FormatBool(current.outside) +
+		strconv.FormatBool(current.fixed)
+	if current.promised != nil {
+		identity += "(" + analyzer.identityOf(current.promised) + ")"
+	}
+
+	return identity
+}
+
+// identityOfDeclared is identityOf for a type that its declaration identifies. Nothing
+// declares that of an object literal, and it is made anew each time it is asked for.
+func (analyzer *Analyzer) identityOfDeclared(current *shape) string {
+	if !current.inferred {
 		return analyzer.numberOf(current)
 	}
+
+	parts := make([]string, settings.EmptyLength, len(current.fields))
+
+	for _, one := range current.fields {
+		parts = append(parts, strconv.Quote(one.name)+strconv.FormatBool(one.optional)+
+			strconv.FormatBool(one.readonly)+strconv.FormatBool(one.method)+analyzer.identityOf(one.shape))
+	}
+
+	slices.Sort(parts)
+
+	return strconv.Itoa(int(current.kind)) + "{" + strings.Join(parts, argumentSeparator) + "}"
 }
 
 // numberOf identifies a shape by itself, and not by what it is built of.

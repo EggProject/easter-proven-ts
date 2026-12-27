@@ -73,26 +73,6 @@
       "returns": "1 -1"
     },
     {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofANullableArray(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofANullableField({ prices }); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofAnArrayOrAString(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofAnArrayOrANumber(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
       "module": "absent-value.js",
       "expression": "((item) => { module.ofARecord(item, {}); return item.price; })({ price: 1 })",
       "returns": -1

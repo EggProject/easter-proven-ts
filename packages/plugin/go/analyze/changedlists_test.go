@@ -40,6 +40,12 @@ export function wrong(items: [PositiveNumber, number]): void { same(items).fill(
 		"a value under a key": `
 export function wrong(prices: Record<"tea", PositiveNumber>): void { const list = same(prices); list["tea"] = -1; }
 `,
+		"a list with one more field": `
+export function wrong(items: PositiveNumber[] & { readonly label: string }): void { items.push(-1); }
+`,
+		"a list after an object in an intersection": `
+export function wrong(items: { readonly label: string } & PositiveNumber[]): void { items.fill(-1); }
+`,
 		"one of two lists": `
 export function wrong(items: PositiveNumber[] | number[]): void { items.push(-1); }
 `,
@@ -111,6 +117,26 @@ export function changed(items: PositiveNumber[]): void { same(items).push(1); ho
 		"the last of a tuple without a condition": listHolders + `
 export function changed(items: [PositiveNumber, number]): void { same(items)[1] = -1; }
 `,
+		"an object literal in a variable": listHolders + `
+interface Box<Type> { value: Type; set(value: Type): void }
+export function changed(held: Box<number>): void { let pair = { held }; pair.held.set(-1); pair.held.value = -1; }
+`,
+		"an object literal in a variable that gets another one": `
+export function changed(items: PositiveNumber[]): void {
+  let state = { items, index: 0 };
+  while (state.index < 3) { state = { items: state.items, index: state.index + 1 }; }
+  state.items[0] = 1;
+}
+`,
+		"what two promises give": `
+type Settled<Type> = { value: Awaited<Type> };
+export function first(item: Settled<Promise<string>>): string { return item.value; }
+export function second(item: Settled<Promise<boolean>>): boolean { return item.value; }
+`,
+		"a field that is optional in one of two types": `
+type Merged = { price?: PositiveNumber } & { price: PositiveNumber | undefined };
+export function changed(item: Merged): void { item.price = 1; item.price = undefined; }
+`,
 		"the member of an enum as a key": `
 enum Slot { Last = 1 }
 interface Row { 0: PositiveNumber; 1: number }
@@ -137,6 +163,9 @@ export function wrong(): Chosen<Promise<string>, Promise<number>> { return -1; }
 `},
 		"two types of the standard library in an array": {want: isUndecided(), source: declarations + `
 export function wrong(): Chosen<Promise<string>[], Promise<number>[]> { return -1; }
+`},
+		"two types of the standard library in an object": {want: isUndecided(), source: declarations + `
+export function wrong(): Chosen<{ tag: URL }, { tag: Headers }> { return -1; }
 `},
 		"two interfaces": {want: isUndecided(), source: declarations + `
 export function wrong(): Chosen<Left, Right> { return -1; }

@@ -189,16 +189,18 @@ func (analyzer *Analyzer) isSameType(first, second *shape) bool {
 		!hidesType(first, map[*shape]bool{})
 }
 
-// hidesType reports whether a type that the plugin does not read stands in a shape. An
-// object is identified by its declaration, so what stands in it does not count.
+// hidesType reports whether a type that the plugin does not read stands in a shape. A
+// declared object is identified by its declaration, so what stands in it does not count.
 func hidesType(current *shape, seen map[*shape]bool) bool {
-	if current.kind == shapeObject || seen[current] {
+	if current.kind == shapeObject && !current.inferred || seen[current] {
 		return false
 	}
 
 	seen[current] = true
 
-	return current.unresolved || slices.ContainsFunc(current.members, func(member *shape) bool {
+	return current.unresolved || slices.ContainsFunc(current.fields, func(one *field) bool {
+		return hidesType(one.shape, seen)
+	}) || slices.ContainsFunc(current.members, func(member *shape) bool {
 		return hidesType(member, seen)
 	})
 }
