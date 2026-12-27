@@ -30,19 +30,43 @@ func noChange(argument value) lentValue {
 // passing them to the callee does not expose them.
 type lending struct {
 	identities map[*identity]bool
+	// sources are the arguments whose values are not known and that the callee
+	// does not change.
+	sources map[*shimast.Node]bool
 	// call names the call in messages: "breakPrice(...)".
 	call   string
 	values []lentValue
 	// before is the epoch before the call.
 	before int
+	// replaced is set when code of the project can stand under the name of the
+	// function that the library declares.
+	replaced bool
+}
+
+// lendsNothing is a call after which the caller knows nothing of the arguments.
+func (prover *prover) lendsNothing(callee *shimast.Node, call string) lending {
+	return lending{
+		identities: map[*identity]bool{}, sources: map[*shimast.Node]bool{}, call: call, values: nil,
+		before:   prover.epoch,
+		replaced: callee.Kind == shimast.KindIdentifier && !prover.analyzer.namesLibrary(callee),
+	}
 }
 
 // add records what a call does to one argument.
 func (lent *lending) add(current *lentValue) {
+	if current.readonly && current.value.source != nil {
+		lent.sources[current.value.source] = true
+	}
+
 	if current.readonly || current.contract != nil {
 		lent.values = append(lent.values, *current)
 	}
 
+	lent.keep(current)
+}
+
+// keep records an argument whose facts the caller has after the call.
+func (lent *lending) keep(current *lentValue) {
 	// The contract says nothing about the objects that a literal written in the
 	// call holds: they have a type of their own.
 	keeps := current.contract != nil && ownShapeOf(current.value) != nil
@@ -62,14 +86,14 @@ func (lent *lending) add(current *lentValue) {
 func (prover *prover) lendingOf(
 	node, declaration *shimast.Node, effects *functionEffects, arguments []value,
 ) lending {
-	call := nodeText(prover.file, calleeOf(node)) + "(...)"
-	none := lending{identities: nil, call: call, values: nil, before: prover.epoch}
+	callee := calleeOf(node)
+	call := nodeText(prover.file, callee) + "(...)"
 
 	if effects == nil {
-		return none
+		return prover.lendsNothing(callee, call)
 	}
 
-	result := lending{identities: map[*identity]bool{}, call: none.call, values: nil, before: prover.epoch}
+	result := prover.lendsNothing(callee, call)
 	parameters := argumentParameters(declaration)
 
 	for index, argumentNode := range node.Arguments()[:min(len(arguments), len(node.Arguments()))] {
@@ -84,7 +108,7 @@ func (prover *prover) lendingOf(
 			disturbed: prover.disturbedAt(node, effects, position.index), index: position.index, call: node,
 		}, arguments[index], effects)
 		if position.open || !modelled {
-			return none
+			return prover.lendsNothing(callee, call)
 		}
 
 		result.add(&lent)
@@ -112,6 +136,16 @@ type lentPlace struct {
 	index     int
 }
 
+// unknownLent is what a call does to an argument it cannot lend: nothing, as far as is
+// known, when the call leaves a value that the prover does not know as it is.
+func (prover *prover) unknownLent(place *lentPlace, argument value, effects *functionEffects) lentValue {
+	unchanged := noChange(argument)
+	unchanged.readonly = !argument.isKnown() && !place.disturbed.changed && !isSpread(place.node) &&
+		prover.untouched(place, argument, &effects.disturbed)
+
+	return unchanged
+}
+
 // lentAt is what a call does to one argument, and false when the call cannot
 // be modelled: a parameter the callee changes gets a value the prover does not
 // know.
@@ -128,7 +162,7 @@ func (prover *prover) lentAt(place *lentPlace, argument value, effects *function
 	case !lendable(argument, place.node, place.parameter):
 		prover.obligateUnknownLent(place, argument)
 
-		return noChange(argument), !disturbed.changed
+		return prover.unknownLent(place, argument, effects), !disturbed.changed
 	case disturbed.changed && disturbed.held && !effects.at(place.index).changed:
 		return noChange(argument), true
 	case disturbed.changed:
@@ -209,7 +243,7 @@ func (analyzer *Analyzer) canCall(call *shimast.Node, holds func(function *shima
 	name, known := analyzer.accessedName(callee)
 
 	return known && slices.ContainsFunc(
-		analyzer.memberIndex().functions[memberKey{name: name, kind: calledMember}],
+		analyzer.calledUnder(name, callee),
 		func(member memberFunction) bool { return member.declaration != nil && holds(member.declaration) })
 }
 
@@ -402,6 +436,7 @@ func (prover *prover) exposeLentParts(lent lending) {
 			}
 
 			prover.exposeObjectOrArrayParts(current.value)
+			prover.exposeHeld(current.contract, identityOf(current.value))
 		}
 	}
 }

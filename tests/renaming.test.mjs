@@ -1,5 +1,11 @@
 // A proof must not depend on the names in the source: z3 can answer differently for the same formula under other symbol names, so the plugin never puts a source name in a query. Each fixture below is checked with one identifier renamed (a parameter, a field of an object type), and every diagnostic (code, file, line, condition, reason, counterexample) must be the same, apart from the name itself.
-import { FIXTURES_PATH, NODE_MODULES_PATH, PROJECT_NAME, TTSC_PATH } from "#scripts/settings.mjs";
+import {
+  EMPTY_LENGTH,
+  FIXTURES_PATH,
+  NODE_MODULES_PATH,
+  PROJECT_NAME,
+  TTSC_PATH,
+} from "#scripts/settings.mjs";
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
@@ -90,7 +96,10 @@ const testRenaming = async (renaming) => {
   });
 };
 
-for (const renaming of renamingCases) {
+// Started in the folder of a fixture, by the task check:renaming of its package.json.
+const cases = renamingCases.filter(({ fixture }) => fixture === path.basename(process.cwd()));
+assert.notEqual(cases.length, EMPTY_LENGTH, "the folder is a fixture of the cases");
+for (const renaming of cases) {
   // oxlint-disable-next-line eslint/no-await-in-loop -- the renaming tests run one after the other, each with its copies in parallel
   await testRenaming(renaming);
 }

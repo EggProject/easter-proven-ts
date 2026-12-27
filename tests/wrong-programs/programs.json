@@ -608,6 +608,10 @@
       },
       "refused": [
         {
+          "position": "forInObject",
+          "value": "element"
+        },
+        {
           "position": "loopPatternDefault"
         },
         {
@@ -1285,6 +1289,26 @@
         }
       },
       "refused": [
+        {
+          "result": "whole",
+          "spoils": "change",
+          "from": "call"
+        },
+        {
+          "result": "whole",
+          "spoils": "change",
+          "from": "method"
+        },
+        {
+          "result": "whole",
+          "spoils": "change",
+          "from": "given"
+        },
+        {
+          "result": "whole",
+          "spoils": "change",
+          "from": "asserted"
+        },
         {
           "from": "generator"
         },

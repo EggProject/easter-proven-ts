@@ -80,6 +80,11 @@ func (reader *groupReader) called(call *groupCall) {
 		reader.standardCall(call)
 	default:
 		reader.unseenCall(call)
+
+		if analyzer.declaredInStandardLibrary(call.node) {
+			// It can still be the function that the library declares.
+			reader.standardCall(call)
+		}
 	}
 }
 
@@ -358,6 +363,7 @@ func (reader *groupReader) standardCall(call *groupCall) {
 
 	if effect == standardUnseen {
 		reader.unseenCall(call)
+		reader.givesBack(call, reader.givenToStandard(call, effect))
 
 		return
 	}
@@ -370,10 +376,7 @@ func (reader *groupReader) standardCall(call *groupCall) {
 	reader.overriddenStandard(call, function)
 
 	given := reader.givenToStandard(call, effect)
-	if reader.analyzer.isReference(call.node) && !reader.analyzer.copiesArgument(call.node) {
-		joinGroups(call.result, given)
-		reader.copied(given, call.result)
-	}
+	reader.givesBack(call, given)
 
 	if effect == standardChanges {
 		reader.storedByStandard(call, function)
@@ -383,6 +386,15 @@ func (reader *groupReader) standardCall(call *groupCall) {
 
 	if runsLater(function) {
 		reader.holdCallbacks(call)
+	}
+}
+
+// givesBack records that the result of a function of the standard library can be, or
+// hold, what it gets: steps.next() gives an element of the list that steps came from.
+func (reader *groupReader) givesBack(call *groupCall, given *valueGroup) {
+	if reader.analyzer.isReference(call.node) && !reader.analyzer.copiesArgument(call.node) {
+		joinGroups(call.result, given)
+		reader.copied(given, call.result)
 	}
 }
 
@@ -457,7 +469,7 @@ func reflectReaders() []string {
 // runningOwners are the iterators: going on with one runs the code that
 // makes its values.
 func runningOwners() []string {
-	return []string{"AsyncGenerator", "AsyncIterator", "Generator", "Iterator", "IteratorObject"}
+	return []string{asyncGeneratorTypeName, "AsyncIterator", generatorTypeName, "Iterator", iteratorTypeName}
 }
 
 // runsLater reports whether a function runs its callbacks after it returned.
@@ -664,7 +676,7 @@ func isWrittenLiteral(node *shimast.Node) bool {
 // the conversions and the accessors.
 func runKinds(function standardFunction) []memberKind {
 	switch {
-	case isArrayOwner(function.owner) && function.name == "concat":
+	case isArrayOwner(function.owner) && function.name == concatMethod:
 		return []memberKind{elementsMember, speciesMember, spreadableMember}
 	case slices.Contains(setMethods(), function.name) && slices.Contains(setOwners(), function.owner):
 		return []memberKind{setMember, iteratorMember, nextMember}
@@ -732,7 +744,8 @@ func (reader *groupReader) argumentGroups(call *groupCall) []*valueGroup {
 // convertsNothing reports whether a function of the standard library
 // converts none of its arguments to a number or a text.
 func convertsNothing(function standardFunction) bool {
-	return function.owner == "Console" || function.owner == promiseTypeName || function.owner == promiseConstructor ||
+	return function.owner == consoleTypeName || function.owner == promiseTypeName ||
+		function.owner == promiseConstructor ||
 		slices.Contains(collections(), function.owner)
 }
 
@@ -753,7 +766,7 @@ func (reader *groupReader) convertedPositions(call *groupCall) {
 func iterates(node *shimast.Node, function standardFunction) bool {
 	return node.Kind == shimast.KindNewExpression ||
 		slices.Contains([]string{
-			"from", fromAsyncMethod, fromEntriesMethod, groupByMethod, "all", "allSettled", "any", "race",
+			fromMethod, fromAsyncMethod, fromEntriesMethod, groupByMethod, "all", "allSettled", "any", "race",
 		}, function.name) ||
 		calleeOf(node).Kind == shimast.KindSuperKeyword
 }
@@ -846,6 +859,7 @@ func (reader *groupReader) ranByLibraryUnder(call *groupCall, kind memberKind, n
 // disturbedByMethod is what the functions of the project do that can be in the
 // place of a method of the library. A method of a global object of the
 // library, or of a text or a number, is replaced only by a function put there.
+// toLocaleString of a text runs its toString (ECMAScript, Object.prototype.toLocaleString).
 func (analyzer *Analyzer) disturbedByMethod(callee *shimast.Node, name string) disturbance {
 	kind := libraryMember
 	if !isMemberAccess(callee) || analyzer.isNamespace(callee) || !analyzer.canBeObject(callee.Expression()) {
@@ -853,6 +867,11 @@ func (analyzer *Analyzer) disturbedByMethod(callee *shimast.Node, name string) d
 	}
 
 	disturbed := analyzer.disturbanceByName(memberKey{name: name, kind: kind})
+	if name == localeTextMethod {
+		converted := analyzer.disturbanceByName(memberKey{name: convertMethod, kind: kind})
+		disturbed = disturbed.joined(&converted)
+	}
+
 	disturbed.others = disturbed.others ||
 		disturbed.closes && (!isMemberAccess(callee) || analyzer.holdsMembers(callee.Expression()))
 

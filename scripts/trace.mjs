@@ -1,60 +1,58 @@
-// Runs a step under strace and compares the files of the repository and the npm packages that it read with what scripts/steps.mjs states. A file that it reads and does not state would let a change pass without its test; one that it states and does not read would run the test for nothing. Both fail the step.
-import { EMPTY_LENGTH, PROJECT_NAME, REPOSITORY_ROOT, SUCCESS } from "./settings.mjs";
+// Runs the command of a task of Turborepo under strace and compares the files of the repository that it read with what turbo.json states. A file that it reads and does not state would bring back an old result after a change of that file; one that it states and does not read would run the task for nothing. Both fail the task. The npm packages of the root need no statement: Turborepo counts their entries in the lock file for every task.
+import {
+  EMPTY_LENGTH,
+  PROJECT_NAME,
+  REPOSITORY_ROOT,
+  SUCCESS,
+  TOOLS_DIRECTORY,
+} from "./settings.mjs";
+import { LITERAL_START, askTurborepo, isStated } from "./statement.mjs";
 import { READ_WITHOUT_EFFECT, STATED_WITHOUT_USE } from "./trace-exceptions.mjs";
-import { doesRead, isKnown, labelOf, needsOf } from "./affected.mjs";
-import { installedFor, lockedPackages, repositoryFiles } from "./changes.mjs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { readTrace, runUnderStrace } from "./system-calls.mjs";
+import { foreignFiles } from "./surroundings.mjs";
 import os from "node:os";
 import path from "node:path";
+import { repositoryFiles } from "./repository-files.mjs";
 
 /**
- * A step.
- * @typedef {import("./step-inputs.mjs").Step} Step
+ * Links that npm made to our own packages: the folder of the link, and the folder of the package, both from the root of the repository.
+ * @typedef {Pick<ReadonlyMap<string, string>, "get">} Links
  */
 
 /**
- * The entries of the lock file.
- * @typedef {import("./changes.mjs").LockedPackages} LockedPackages
+ * What a task states.
+ * @typedef {import("./statement.mjs").Statement} Statement
  */
 
 /**
- * What a step used of the repository: files by their path from its root, the folders that it listed, those that it listed or asked for, paths where it looked for a file and found none, and the folders of npm packages, each with a file of it that was read.
- * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly reached: ReadonlySet<string>, readonly missing: ReadonlySet<string>, readonly packages: ReadonlyMap<string, string> }} Used
- */
-
-/**
- * What a step is compared with: every step, the entries of the lock file and the files of the repository.
- * @typedef {{ readonly steps: readonly Step[], readonly locked: LockedPackages, readonly files: readonly string[] }} Repository
+ * What a task used of the repository: files by their path from its root, the folders that it listed, those that it listed or asked for, and paths where it looked for a file and found none.
+ * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly reached: ReadonlySet<string>, readonly missing: ReadonlySet<string> }} Used
  */
 
 const FAILURE = 1;
-// A path of the repository that no change can touch: what npm, Git and our own builds put there.
-const NOT_IN_A_CHANGE =
-  /^(?:\.cache|\.tools|go\.work(?:\.sum)?|packages\/z3-[^/]+\/bin)(?:\/|$)|(?:^|\/)(?:\.git|node_modules)(?:\/|$)/u;
-// A file that nobody has. A step that lists a folder and reads some of its files would also read a new one that is named like those.
+// The folder of an npm package of the root, at the start of a path.
+const PACKAGE_FOLDER = /^node_modules\/(?:@[^/]+\/)?[^/]+/u;
+// A path of the repository that no change can touch: what npm, Git, Turborepo, Next.js and our own builds put there.
+const NOT_IN_A_CHANGE = new RegExp(
+  String.raw`^(?:\.cache|${RegExp.escape(TOOLS_DIRECTORY)}|packages/(?:plugin|types)/LICENSE|packages/z3-[^/]+/bin|turbo-cache-key\.json)(?:/|$)|(?:^|/)(?:\.git|\.next|\.turbo|dist|go\.work(?:\.\w+)?|next-env\.d\.ts|node_modules)(?:/|$)`,
+  "u",
+);
+// A file that nobody has. A task that lists a folder and reads some of its files would also read a new one that is named like those.
 const ADDED_FILE = "a-new-file";
-// Of a file with one of these endings every program here asks by its full name.
-const NAMED_FILES = new Set([".cjs", ".json", ".mod"]);
-// The part of a path that names a package: node_modules/name or node_modules/@scope/name, the last one in it.
-const PACKAGE_PATH = /^(?<location>(?:.*\/)?node_modules\/(?:@[^/]+\/)?[^/]+)\/(?<file>.+)$/u;
-const MANIFEST = "package.json";
+// Of a file with one of these endings, or without one, every program here asks by its full name.
+const NAMED_FILES = new Set(["", ".cjs", ".json", ".mod"]);
 
 /**
  * The path of a file or folder from the root of the repository, with a package that is a link to our own source as that source.
  * @param {string} location - The absolute path.
- * @param {LockedPackages} locked - The entries of the lock file.
+ * @param {Links} links - The links.
  * @returns {string} The path; one that begins with ".." is outside of the repository.
  */
-const repositoryPath = (location, locked) => {
+const repositoryPath = (location, links) => {
   const relative = path.relative(REPOSITORY_ROOT, location);
-  const links = Object.entries(locked).filter(
-    ([name, { link = false }]) => link && `${relative}/`.startsWith(`${name}/`),
-  );
-  const [source = relative] = links.map(([name, { resolved = "" }]) =>
-    path.join(resolved, relative.slice(name.length)),
-  );
-  return source;
+  const link = PACKAGE_FOLDER.exec(relative)?.[EMPTY_LENGTH] ?? "";
+  return `${links.get(link) ?? link}${relative.slice(link.length)}`;
 };
 
 /**
@@ -68,40 +66,19 @@ const ancestorsOf = (file) => {
 };
 
 /**
- * The npm packages that a step read. A file that it only asks for does not count, because its content can then have no effect: TypeScript does that for a package without types. TypeScript also looks into the package.json of every dependency of the root, whether a program imports it or not, so that file alone is no use of a package. One that is a link to our own source counts by the files of that source.
- * @param {ReadonlySet<string>} opened - The absolute paths that it opened.
- * @param {LockedPackages} locked - The entries of the lock file.
- * @returns {ReadonlyMap<string, string>} The folder of each package, with a file of it that was read.
- */
-const packagesIn = (opened, locked) => {
-  const files = [...opened].map((location) => path.relative(REPOSITORY_ROOT, location));
-  const uses = files
-    .filter((file) => PACKAGE_PATH.test(file))
-    .map((file) => PACKAGE_PATH.exec(file)?.groups ?? {});
-  return new Map(
-    uses
-      .filter(({ file, location = "" }) => {
-        const isInstalled = Object.hasOwn(locked, location) && !(locked[location].link ?? false);
-        return isInstalled && file !== MANIFEST;
-      })
-      .map(({ file, location }) => [location, file]),
-  );
-};
-
-/**
  * Sorts the accesses of a step by what they mean for the repository.
  * @param {import("./system-calls.mjs").Accesses} accesses - The accesses.
- * @param {Pick<Repository, "files" | "locked">} repository - The entries of the lock file and the files.
+ * @param {{ readonly files: readonly string[], readonly links: Links }} repository - The files of the repository and the links to our own packages.
  * @returns {Used} What the step used.
  */
-const usedBy = ({ found, listed, missing, opened }, { files, locked }) => {
+const usedBy = ({ found, listed, missing }, { files, links }) => {
   /**
    * Turns absolute paths into paths of the repository.
    * @param {ReadonlySet<string>} locations - The absolute paths.
    * @returns {string[]} The paths, without those that no change can touch.
    */
   const inRepository = (locations) => {
-    const paths = [...locations].map((location) => repositoryPath(location, locked));
+    const paths = [...locations].map((location) => repositoryPath(location, links));
     return paths.filter((file) => !file.startsWith("..") && !NOT_IN_A_CHANGE.test(file));
   };
   const known = new Set(files);
@@ -116,7 +93,6 @@ const usedBy = ({ found, listed, missing, opened }, { files, locked }) => {
     files: new Set(asked.filter((file) => known.has(file))),
     folders: listedFolders,
     missing: new Set(possible),
-    packages: packagesIn(opened, locked),
     reached: listedFolders.union(new Set(asked.filter((folder) => folders.has(folder)))),
   };
 };
@@ -146,103 +122,114 @@ const foldersNotStated = ({ folders, reached }, files, isUnnoticed) => {
 };
 
 /**
- * What a step read although a change of it would not select the step. A file that no step knows selects every one, so it is none of these.
- * @param {Step} step - The step.
+ * What a task read although a change of it would not run the task again.
+ * @param {Statement} statement - What the task states.
  * @param {Used} used - What it used.
- * @param {Repository} repository - What it is compared with.
- * @returns {string[]} The files, the folders and the packages.
+ * @param {readonly string[]} known - The files of the repository.
+ * @returns {string[]} The files and the folders.
  */
-const notStated = (step, used, { files: known, locked, steps }) => {
-  const needs = needsOf(step);
-  const label = labelOf(step);
-  const exceptions = READ_WITHOUT_EFFECT.filter((one) => one.step?.test(label) ?? true);
-  /**
-   * Whether a change of a file can change the result of the step.
-   * @param {string} file - The file.
-   * @returns {boolean} False when an exception says so.
-   */
-  const hasEffect = (file) => exceptions.every((exception) => !exception.file.test(file));
+const notStated = ({ files: stated, name, patterns }, used, known) => {
+  const exceptions = READ_WITHOUT_EFFECT.filter((one) => one.task?.test(name) ?? true);
   const possible = [...used.files]
     .filter((file) => !NAMED_FILES.has(path.extname(file)) && isListed(file, used.folders))
     .map((file) => path.join(path.dirname(file), `${ADDED_FILE}${path.extname(file)}`));
-  const files = used.files.union(used.missing).union(new Set(possible));
+  const absent = used.missing.union(new Set(possible));
+  const starts = patterns
+    .flat()
+    .map((pattern) => LITERAL_START.exec(pattern)?.[EMPTY_LENGTH] ?? "");
   /**
-   * Whether the step does not run for a change of a file that can change its result.
+   * Whether a path is a folder on the way to a stated one, with which it counts.
+   * @param {string} folder - The path, with a slash at its end.
+   * @returns {boolean} True when it is.
+   */
+  const isOnTheWay = (folder) => starts.some((start) => start.startsWith(folder));
+  /**
+   * Whether the task does not run for a change of a file that can change its result.
    * @param {string} file - The file.
-   * @returns {boolean} True when nothing selects it.
+   * @returns {boolean} True when it does not.
    */
   const isUnnoticed = (file) => {
-    const isStated = needs.files.some((input) => doesRead(input, file));
-    return hasEffect(file) && !isStated && isKnown(steps, file);
+    const isCounted = absent.has(file)
+      ? isStated(file, patterns) || isOnTheWay(`${file}/`)
+      : stated.has(file);
+    return !isCounted && exceptions.every((exception) => !exception.file.test(file));
   };
-  const installed = new Set(needs.packages.values().flatMap((name) => installedFor(locked, name)));
   return [
-    ...[...files].filter((file) => isUnnoticed(file)),
-    // A folder on the way to a stated path counts with that path.
-    ...foldersNotStated(used, known, isUnnoticed).filter((folder) =>
-      needs.files.every((input) => typeof input !== "string" || !input.startsWith(folder)),
-    ),
-    ...[...used.packages]
-      .filter(([location]) => !installed.has(location))
-      .map(([location, file]) => `${location}/${file}`)
-      .filter((file) => hasEffect(file)),
+    ...[...used.files.union(absent)].filter((file) => isUnnoticed(file)),
+    ...foldersNotStated(used, known, isUnnoticed).filter((folder) => !isOnTheWay(folder)),
   ];
 };
 
 /**
- * What selects a step although the step does not read it.
- * @param {Step} step - The step.
+ * What runs a task again although the task does not read it.
+ * @param {Statement} statement - What the task states.
  * @param {Used} used - What it used.
- * @param {Pick<Repository, "files" | "locked">} repository - The entries of the lock file and the files.
- * @returns {string[]} The files and the packages.
+ * @returns {string[]} The files.
  */
-const notRead = (step, used, { files, locked }) => {
-  const label = labelOf(step);
-  const exceptions = STATED_WITHOUT_USE.filter((exception) => exception.step.test(label));
-  const stated = files.filter((file) => step.inputs.files.some((input) => doesRead(input, file)));
-  const unread = stated.filter((file) => !used.files.has(file) && !isListed(file, used.folders));
-  const packages = new Set(used.packages.keys());
-  const unused = step.inputs.packages.filter((name) =>
-    packages.isDisjointFrom(installedFor(locked, name)),
-  );
-  return [...unread, ...unused].filter((name) =>
-    exceptions.every((exception) => !exception.used.test(name)),
-  );
+const notRead = ({ name, own }, used) => {
+  const exceptions = STATED_WITHOUT_USE.filter((exception) => exception.task.test(name));
+  const unread = own.filter((file) => !used.files.has(file) && !isListed(file, used.folders));
+  return unread.filter((file) => exceptions.every((exception) => !exception.used.test(file)));
 };
 
 /**
- * Compares what a step used with what it states.
- * @param {Step} step - The step.
+ * Compares what a task used with what it states.
+ * @param {Statement} statement - What it states.
  * @param {Used} used - What it used.
- * @param {Repository} repository - What it is compared with.
+ * @param {{ readonly isComplete: boolean, readonly known: readonly string[] }} repository - Whether every program is there, because a test that skips itself without one does not read its files, and the files of the repository.
  * @returns {string[]} One line for each difference.
  */
-const compare = (step, used, repository) => {
-  const label = labelOf(step);
+const compare = (statement, used, { isComplete, known }) => {
+  const unread = isComplete ? notRead(statement, used) : [];
   return [
-    ...notStated(step, used, repository).map(
-      (name) => `✖ ${label} reads ${name}, but scripts/steps.mjs does not state it`,
+    ...notStated(statement, used, known).map(
+      (file) => `✖ ${statement.name} reads ${file}, but turbo.json does not state it`,
     ),
-    ...notRead(step, used, repository).map(
-      (name) => `✖ ${label} does not read ${name}, but scripts/steps.mjs states it`,
-    ),
+    ...unread.map((file) => `✖ ${statement.name} does not read ${file}, but turbo.json states it`),
   ];
 };
 
 /**
- * Adds to the run of a step what differs from its statement. What a failed step read says nothing: it may have ended early.
+ * The links of npm to our own packages.
+ * @returns {Promise<Links>} The links.
+ */
+const ownLinks = async () => {
+  const text = await readFile(path.join(REPOSITORY_ROOT, "package-lock.json"), "utf8");
+  const { packages } =
+    /** @type {{ packages: Readonly<Record<string, { link?: boolean, resolved?: string }>> }} */ (
+      JSON.parse(text)
+    );
+  const links = Object.entries(packages).filter(([, { link = false }]) => link);
+  return new Map(links.map(([location, { resolved = "" }]) => [location, resolved]));
+};
+
+/**
+ * Adds to the run of a task what differs from its statement. What a failed task read says nothing: it may have ended early.
  * @param {import("./child-process.mjs").CapturedRun} run - The run.
  * @param {import("./system-calls.mjs").Accesses} accesses - What its processes accessed.
- * @param {{ readonly step: Step, readonly steps: readonly Step[] }} traced - The step, and every step of the repository.
+ * @param {{ readonly ask: () => Promise<Statement>, readonly hash: string, readonly isComplete: boolean }} started - Asks what the task states, the hash under which Turborepo is going to store the result, and whether every program is there without which a test skips itself.
  * @returns {Promise<import("./child-process.mjs").CapturedRun>} The run; a failed one when something differs.
  */
-const judge = async (run, accesses, { step, steps }) => {
+const judge = async (run, accesses, { ask, hash, isComplete }) => {
   if (run.status !== SUCCESS) {
     return run;
   }
-  const [locked, files] = await Promise.all([lockedPackages(), repositoryFiles()]);
-  const repository = { files, locked, steps };
-  const differences = compare(step, usedBy(accesses, repository), repository);
+  const [statement, files, links] = await Promise.all([ask(), repositoryFiles(), ownLinks()]);
+  const known = new Set(files);
+  const foreign = await foreignFiles(
+    accesses.found,
+    (file) => known.has(file) || NOT_IN_A_CHANGE.test(file),
+  );
+  const differences = [
+    ...foreign.map(
+      (file) => `✖ ${statement.name} reads ${file}, which no commit has: move or delete it`,
+    ),
+    // Turborepo computed the hash before the run. The result belongs to other files when somebody has changed one since then.
+    ...(statement.hash === hash
+      ? []
+      : [`✖ a file that ${statement.name} states changed in the run`]),
+    ...compare(statement, usedBy(accesses, { files, links }), { isComplete, known: files }),
+  ];
   return {
     output: [run.output.trimEnd(), ...differences].join("\n"),
     status: differences.length === EMPTY_LENGTH ? SUCCESS : FAILURE,
@@ -250,18 +237,22 @@ const judge = async (run, accesses, { step, steps }) => {
 };
 
 /**
- * Runs the command of a step under strace. It fails also when the step reads something else than scripts/steps.mjs states.
+ * Runs the command of a task under strace. It fails also when the task reads something else than turbo.json states.
  * @param {readonly string[]} command - The program and its arguments.
  * @param {{ readonly directory: string, readonly environment: Readonly<Record<string, string | undefined>> }} options - Where and how it runs.
- * @param {{ readonly step: Step, readonly steps: readonly Step[] }} traced - The step, and every step of the repository.
+ * @param {{ readonly hash: string, readonly isComplete: boolean, readonly packageName: string, readonly task: string }} traced - The hash of the task, whether every program is there without which a test skips itself, the package of the task and the task.
  * @returns {Promise<import("./child-process.mjs").CapturedRun>} The exit status and the output, with what differs at its end.
  */
-const runTraced = async (command, options, { step, steps }) => {
+const runTraced = async (command, options, { hash, isComplete, packageName, task }) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-trace-`));
   try {
     const run = await runUnderStrace(command, options, directory);
     const accesses = await readTrace(directory, options.directory);
-    return await judge(run, accesses, { step, steps });
+    return await judge(run, accesses, {
+      ask: async () => askTurborepo(packageName, task, options.environment),
+      hash,
+      isComplete,
+    });
   } finally {
     await rm(directory, { force: true, recursive: true });
   }

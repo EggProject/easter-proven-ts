@@ -109,12 +109,20 @@ func (analyzer *Analyzer) collectFromAny() map[string][]*shimchecker.Type {
 	owners := map[string][]*shimchecker.Type{}
 	types := analyzer.newTypeSearch()
 
+	analyzer.eachUntyped(func(expected *shimchecker.Type) { analyzer.addExpected(owners, types, expected) })
+
+	return owners
+}
+
+// eachUntyped visits the type that the code around each value of the type any asks
+// for.
+func (analyzer *Analyzer) eachUntyped(visit func(expected *shimchecker.Type)) {
 	var search func(node *shimast.Node) bool
 
 	search = func(node *shimast.Node) bool {
 		if shimast.IsExpressionNode(node) && !isTypeNode(node) && analyzer.holdsAny(node) &&
 			!analyzer.parsesText(node) {
-			analyzer.addExpected(owners, types, analyzer.checker.GetContextualType(node, wholeContext))
+			visit(analyzer.checker.GetContextualType(node, wholeContext))
 		}
 
 		return node.ForEachChild(search)
@@ -125,8 +133,6 @@ func (analyzer *Analyzer) collectFromAny() map[string][]*shimchecker.Type {
 			search(file.AsNode())
 		}
 	}
-
-	return owners
 }
 
 // holdsAny reports whether an expression has the type any, or one such as any[]
@@ -287,7 +293,7 @@ func (analyzer *Analyzer) foreignMember(
 // they run count by their names.
 func objectMethods() []string {
 	return []string{
-		convertMethod, localeTextMethod, "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable",
+		convertMethod, localeTextMethod, valueOfMethod, "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable",
 	}
 }
 

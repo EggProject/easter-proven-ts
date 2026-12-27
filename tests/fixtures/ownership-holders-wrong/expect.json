@@ -187,6 +187,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/later-above-variable.ts",
+        "line": 20,
+        "contains": [
+          "Contract not proven for variable item.price of (anonymous function) when it returns."
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/later-above-variable.ts",
         "line": 27,
@@ -201,6 +209,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/later-async-through-inner.ts",
+        "line": 14,
+        "contains": ["Contract not proven for variable item.price of lower when it returns."]
+      },
+      {
         "code": "CP401",
         "file": "src/later-async-through-inner.ts",
         "line": 22,
@@ -213,6 +227,12 @@
         "file": "src/later-declared-after-return.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-declared-after-return.ts",
+        "line": 22,
+        "contains": ["Contract not proven for variable item.price of lower when it returns."]
       },
       {
         "code": "CP401",
@@ -243,10 +263,24 @@
         "contains": ["Contract not proven for return value.price of made"]
       },
       {
+        "code": "CP200",
+        "file": "src/later-in-function-below.ts",
+        "line": 24,
+        "contains": [
+          "Contract not proven for variable item.price of (anonymous function) when it returns."
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/later-through-inner-function.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-through-inner-function.ts",
+        "line": 20,
+        "contains": ["Contract not proven for variable item.price of lower when it returns."]
       },
       {
         "code": "CP401",
@@ -387,6 +421,12 @@
         "file": "src/static-field-given-away.ts",
         "line": 17,
         "contains": ["Shop.kept is returned: Shop is declared outside this function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/static-field-given-away.ts",
+        "line": 29,
+        "contains": ["Store.kept is returned: Store is declared outside this function"]
       },
       {
         "code": "CP100",

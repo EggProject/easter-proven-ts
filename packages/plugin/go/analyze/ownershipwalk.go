@@ -337,8 +337,8 @@ func (walker *ownershipWalker) awaits(node *shimast.Node) {
 
 // expression walks an expression in evaluation order.
 func (walker *ownershipWalker) expression(node *shimast.Node) {
-	if walker.summary != nil && assertedType(node) != nil {
-		walker.assertedHolders(walker.holdersOf(node.Expression()))
+	if assertedType(node) != nil {
+		walker.retypes(walker.holdersOf(node.Expression()))
 	}
 
 	if _, visited := walker.visited[node]; !visited {
@@ -447,8 +447,14 @@ func (walker *ownershipWalker) binary(node *shimast.Node) {
 		walker.expression(expression.Left)
 		walker.expression(expression.Right)
 
-		if isAssignmentOperator(operator) {
+		switch {
+		case isAssignmentOperator(operator):
 			walker.changedMember(expression.Left)
+		case operator == shimast.KindInstanceOfKeyword:
+			walker.retypes(walker.holdersOf(expression.Left))
+		case operator == shimast.KindInKeyword:
+			walker.retypes(walker.holdersOf(expression.Right))
+		default:
 		}
 	}
 }
@@ -786,18 +792,19 @@ func (walker *ownershipWalker) writtenThrough(container *shimast.Node) {
 	}
 
 	if skipOuter(container).Kind == shimast.KindSuperKeyword {
-		walker.changedHolders([]*holder{walker.receiver})
+		walker.changedHolders([]*holder{walker.receiver}, true)
 
 		return
 	}
 
-	walker.changedHolders(walker.containerHolders(container))
+	walker.changedHolders(walker.containerHolders(container), true)
 }
 
 // changedHolders records in a summary that the values of holders are changed:
 // an argument, a variable declared outside the function, or an object of
-// which nobody knows whose it is.
-func (walker *ownershipWalker) changedHolders(holders []*holder) {
+// which nobody knows whose it is. written is false when only a method without a
+// visible body can do it, and a readonly type stands before it.
+func (walker *ownershipWalker) changedHolders(holders []*holder, written bool) {
 	if walker.summary == nil {
 		return
 	}
@@ -811,7 +818,7 @@ func (walker *ownershipWalker) changedHolders(holders []*holder) {
 		case holderLocal, holderConstructed:
 		case holderParameter:
 			effect := walker.effectOn(current)
-			effect.changed, effect.written = true, true
+			effect.changed, effect.written = true, effect.written || written
 		case holderOuter, holderCaptured:
 			walker.summary.addWritten(current.symbol)
 		default:
@@ -842,7 +849,7 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 
 	own := walker.ownHolders(container, containers)
 	if slices.ContainsFunc(containers, func(current *holder) bool { return current.kind != holderLocal }) {
-		walker.keptInside(containers, own, added, placedValue{declared: declared, at: value, into: place})
+		walker.keptInside(containers, own, added, placedValue{declared: declared, at: value, from: value, into: place})
 	}
 
 	if skipOuter(container).Kind == shimast.KindIdentifier {

@@ -9,6 +9,7 @@ import {
 } from "#scripts/settings.mjs";
 import { access, cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { after, suite, test } from "node:test";
+import { areInstalled } from "#scripts/current-packages.mjs";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -145,7 +146,7 @@ const runSteps = async (steps, name, directory) => {
 };
 
 /**
- * Installs the dependencies of the directories of an example: always in continuous integration, otherwise only where there are none.
+ * Installs the dependencies of the directories of an example: always where CI is set, as it is in the CI and in a traced run on a computer that has every program, otherwise only where they are not those of the lock file.
  * @param {readonly string[]} directories - The directories still to install.
  * @param {string} name - The example.
  * @returns {Promise<void>} When every directory is installed.
@@ -156,7 +157,7 @@ const install = async (directories, name) => {
   }
   const [directory, ...rest] = directories;
   const isContinuousIntegration = (process.env.CI ?? "") !== "";
-  if (isContinuousIntegration || !(await exists(path.join(directory, "node_modules")))) {
+  if (isContinuousIntegration || !(await areInstalled(directory))) {
     const result = await execute(["npm", "ci", "--no-audit", "--no-fund"], directory);
     expectStep({ command: ["npm", "ci"], exit: 0 }, result, `${name}: npm ci in ${directory}`);
   }

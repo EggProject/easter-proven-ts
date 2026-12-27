@@ -123,7 +123,10 @@ func (analyzer *Analyzer) collectWritten(name string, node *shimast.Node, argume
 		analyzer.effects.members.add(superName, calledMember, unknownMember())
 	case name == fromEntriesMethod:
 		if analyzer.holdsCallable(node) {
-			analyzer.effects.members.add(anyName, calledMember, unknownMember())
+			member := unknownMember()
+			member.into, member.unnamed = analyzer.checker.GetTypeAtLocation(node), true
+			member.text = analyzer.keysAreTexts(arguments)
+			analyzer.effects.members.add(anyName, calledMember, member)
 		}
 	case name == createMethod && len(arguments) <= singleArgument:
 	case name == definePropertiesMethod, name == createMethod:

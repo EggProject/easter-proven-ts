@@ -662,7 +662,9 @@ func (reader *groupReader) newGroupOf(node *shimast.Node) *valueGroup {
 		return reader.thisGroup(node)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		return reader.partGroup(node)
-	case shimast.KindNonNullExpression, shimast.KindSatisfiesExpression, shimast.KindAwaitExpression:
+	case shimast.KindNonNullExpression, shimast.KindSatisfiesExpression, shimast.KindAwaitExpression,
+		shimast.KindAsExpression, shimast.KindTypeAssertionExpression:
+		// An assertion comes here only as const, which gives no other type.
 		return reader.groupOf(node.Expression())
 	case shimast.KindConditionalExpression:
 		conditional := node.AsConditionalExpression()

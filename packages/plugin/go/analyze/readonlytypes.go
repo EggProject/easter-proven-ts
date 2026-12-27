@@ -97,6 +97,39 @@ func (analyzer *Analyzer) readonlyMembers(
 		})
 }
 
+// hasReadonlyFields reports whether a method without a visible body cannot
+// change the object it is called on through the type of that object. Another
+// function in the place of a method is no matter here: what it does is part of
+// the effects of the call.
+func (analyzer *Analyzer) hasReadonlyFields(current *shimchecker.Type) bool {
+	if constraint := analyzer.checker.GetBaseConstraintOfType(current); constraint != nil {
+		current = constraint
+	}
+
+	objects := shimchecker.TypeFlagsObject | shimchecker.TypeFlagsIntersection
+	if current.Flags()&objects == noFlags || shimchecker.IsTupleType(current) ||
+		shimchecker.Checker_isArrayType(analyzer.checker, current) || analyzer.namedOutside(current) {
+		return analyzer.readonlyThroughout(current)
+	}
+
+	properties := shimchecker.Checker_getPropertiesOfType(analyzer.checker, current)
+
+	return len(properties) > settings.EmptyLength &&
+		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) == settings.EmptyLength &&
+		all(properties, func(property *shimast.Symbol) bool {
+			return isMethodSymbol(property) ||
+				analyzer.checker.IsReadonlySymbol(property) &&
+					analyzer.readonlyThroughout(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
+		})
+}
+
+// isMethodSymbol reports whether a member is a method, also in a mapped type
+// such as Pick, which makes a property of every member.
+func isMethodSymbol(member *shimast.Symbol) bool {
+	return member.Flags()&shimast.SymbolFlagsMethod != noFlags ||
+		slices.ContainsFunc(member.Declarations(), isDeclaredMethod)
+}
+
 // isMethodReplaced reports whether the project writes a member under a name,
 // or under one that is not known.
 func (analyzer *Analyzer) isMethodReplaced(name string) bool {

@@ -42,9 +42,12 @@ type parameterEffect struct {
 	// allows a write the declared type of the parameter does not, or a type that
 	// is not known.
 	loosened bool
-	// changed is set when the value, or a part of it, can be written, and
-	// written when a body of the project was seen to do it.
+	// changed is set when the value, or a part of it, can be written, unseen
+	// when a method without a visible body can do it through the type of the
+	// parameter, and written when a body of the project was seen to do it or a
+	// function that nobody knows can do it whatever the type says.
 	changed bool
+	unseen  bool
 	written bool
 	// returned is set when the result of the call can be the value, hold it or
 	// be a part of it.
@@ -63,8 +66,9 @@ func invisiblePlace() *keptPlace { return &keptPlace{file: nil, node: nil, unpro
 // noEffect is the effect on an argument that is only read.
 func noEffect() parameterEffect {
 	return parameterEffect{
-		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, written: false, returned: false,
-		escaped: nil, thrown: false, enclosed: false, abandoned: false,
+		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, unseen: false, written: false,
+		returned: false,
+		escaped:  nil, thrown: false, enclosed: false, abandoned: false,
 	}
 }
 
@@ -72,7 +76,7 @@ func noEffect() parameterEffect {
 func anyEffect() parameterEffect {
 	return parameterEffect{
 		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, loosened: false,
-		changed: true, written: false, returned: true, thrown: true, enclosed: true, abandoned: false,
+		changed: true, unseen: true, written: false, returned: true, thrown: true, enclosed: true, abandoned: false,
 	}
 }
 
@@ -211,6 +215,7 @@ func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
 func (effect parameterEffect) changing(other parameterEffect) parameterEffect {
 	effect.abandoned = effect.abandoned || other.abandoned
 	effect.changed = effect.changed || other.changed
+	effect.unseen = effect.unseen || other.unseen
 	effect.written = effect.written || other.written
 
 	return effect
@@ -802,9 +807,17 @@ func isGenerator(function *shimast.Node) bool {
 // an interface method, an abstract method, a function type, a declaration of
 // a package. It may change, store and return what it gets, and runs unknown
 // code. A readonly parameter is no exception: TypeScript accepts a function
-// with a mutable parameter in the place of one with a readonly parameter.
+// with a mutable parameter in the place of one with a readonly parameter. The
+// bodies in the project that a declared method can run are known by its name,
+// and the function behind any other declaration is not, nor what a decorator
+// makes of a body.
 func invisibleEffects(declaration *shimast.Node) *functionEffects {
-	return anyEffects().withParameters(singleParameters(declaration))
+	effects := anyEffects()
+	if !isDeclaredMethod(declaration) || declaration.Body() != nil {
+		effects.further.written, effects.receiver.written = true, true
+	}
+
+	return effects.withParameters(singleParameters(declaration))
 }
 
 // anyEffects are the effects of a function nobody knows.
@@ -814,7 +827,7 @@ func anyEffects() *functionEffects {
 		further: anyEffect(), parameters: nil, disturbed: anyDisturbance(), byLibrary: anyDisturbance(),
 		unknown: true, callsBack: true, surrounding: noEffect(),
 	}
-	effects.receiver.changed, effects.receiver.written = true, true
+	effects.receiver.changed, effects.receiver.unseen = true, true
 
 	return effects
 }

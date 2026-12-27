@@ -75,6 +75,96 @@
         "file": "src/results-of-unseen-functions.ts",
         "line": 47,
         "contains": ["Contract violated: return value of resultRead can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 51,
+        "contains": [
+          "counting and counting are passed to Promise.all together, and parameter this of counting.next can change them"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 83,
+        "contains": [
+          "view and view are passed to Promise.all together, and parameter this of view.lower can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 93,
+        "contains": [
+          "names and names are passed to use together, and parameter first of use can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 141,
+        "contains": [
+          "view and view are passed to Promise.all together, and parameter view of lowered can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 164,
+        "contains": [
+          "item and item are passed to uses[0] together, and parameter first of uses[0] can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 179,
+        "contains": [
+          "item and item are passed to throughArguments together, and parameter first of throughArguments can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 207,
+        "contains": [
+          "item and item are passed to comparing.compare together, and parameter first of comparing.compare can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 228,
+        "contains": [
+          "item and item are passed to weighing[0] together, and parameter first of weighing[0] can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 235,
+        "contains": [
+          "item and item are passed to methods[0] together, and parameter first of methods[0] can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 45,
+        "contains": ["Contract not proven for value assigned to last in lastPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50,
+        "contains": ["Contract not proven for parameter item.price of lastPrice when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50,
+        "contains": ["Contract not proven for return value of lastPrice"]
       }
     ]
   }

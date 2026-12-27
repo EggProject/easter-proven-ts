@@ -4,13 +4,12 @@ import { REPOSITORY_ROOT } from "#scripts/settings.mjs";
 import assert from "node:assert/strict";
 import { isUtf8 } from "node:buffer";
 import path from "node:path";
-import { runCaptured } from "#scripts/child-process.mjs";
+import { repositoryFiles } from "#scripts/repository-files.mjs";
 import { test } from "node:test";
 
 // The CodeQL extractor of JavaScript and TypeScript, a required check, crashed on a file with bytes that are not valid UTF-8. A fixture that needs them names them with markers (tests/fixtures.test.mjs).
 await test("every file of the repository is valid UTF-8", async () => {
-  const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: REPOSITORY_ROOT });
-  const files = output.split("\0").filter((file) => file !== "");
+  const files = await repositoryFiles();
   const invalid = await Promise.all(
     files.map(async (file) => {
       const location = path.join(REPOSITORY_ROOT, file);

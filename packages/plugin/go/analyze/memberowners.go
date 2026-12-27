@@ -12,8 +12,18 @@ import (
 
 // askedMember is a member of a value that is an array, or of another one.
 type askedMember struct {
-	key     memberKey
-	ofArray bool
+	// receiver is the type of the value, where it makes one of the functions count.
+	receiver *shimchecker.Type
+	key      memberKey
+	ofArray  bool
+}
+
+// namedFunctions are the functions that a member with a name can run: in every
+// object, and only in one of a type that fits (fittingMembers). Most names have none of
+// the second kind, and then all receivers share the answer.
+type namedFunctions struct {
+	always []memberFunction
+	byType []memberFunction
 }
 
 // named are the functions of the project that a member with a name can run.
@@ -22,44 +32,127 @@ type askedMember struct {
 // predicate, an overload, the bivariant parameter of a method or a function of
 // the library that puts members into an object (Object.assign, Object.create)
 // gives an object a type that does not show what it has. An array is the
-// exception (canStandForArray): a loop over one would else run every iterator.
+// exception (placeInArray): a loop over one would else run every iterator.
 func (analyzer *Analyzer) named(key memberKey, receiver *shimchecker.Type) []memberFunction {
-	index := analyzer.memberIndex()
-	asked := askedMember{key: key, ofArray: receiver != nil && analyzer.isArrayLike(receiver)}
+	behind := analyzer.candidatesFor(key, receiver)
+	if len(behind.byType) == settings.EmptyLength {
+		return behind.always
+	}
 
+	index := analyzer.memberIndex()
+
+	asked := askedMember{key: key, ofArray: receiver != nil && analyzer.isArrayLike(receiver), receiver: receiver}
 	if known, found := index.named[asked]; found {
 		return known
 	}
 
-	functions := slices.DeleteFunc(
-		slices.Concat(index.functions[key], index.functions[memberKey{name: anyName, kind: key.kind}]),
-		func(member memberFunction) bool {
-			return member.given || asked.ofArray && !analyzer.canStandForArray(member)
-		})
+	functions := slices.Concat(behind.always, analyzer.fittingMembers(behind.byType, receiver))
 	index.named[asked] = functions
 
 	return functions
 }
 
-// canStandForArray reports whether a function can belong to a value that has
-// the type of an array: the project puts it into an object of the library, or
-// an assertion or a copy hides the object it is written in.
-func (analyzer *Analyzer) canStandForArray(member memberFunction) bool {
+// candidatesFor finds the functions of named, once for all receivers.
+func (analyzer *Analyzer) candidatesFor(key memberKey, receiver *shimchecker.Type) *namedFunctions {
 	index := analyzer.memberIndex()
-	if index.standsInArray(member) {
-		return true
+
+	asked := askedMember{key: key, ofArray: receiver != nil && analyzer.isArrayLike(receiver), receiver: nil}
+	if known, found := index.behind[asked]; found {
+		return known
 	}
 
-	owner := member.declaration.Parent
-	if owner.Kind == shimast.KindPropertyDeclaration || owner.Kind == shimast.KindPropertyAssignment {
+	behind := &namedFunctions{always: nil, byType: nil}
+
+	for _, member := range index.under(key) {
+		if member.given || !member.fitsName(key.name) {
+			continue
+		}
+
+		always, byType := !member.unnamed || member.into == nil, true
+		if asked.ofArray {
+			always, byType = analyzer.placeInArray(member)
+		}
+
+		switch {
+		case always:
+			behind.always = append(behind.always, member)
+		case byType:
+			behind.byType = append(behind.byType, member)
+		default:
+		}
+	}
+
+	behind.always = slices.Clip(behind.always)
+	index.behind[asked] = behind
+
+	return behind
+}
+
+// fittingMembers are the functions that an object of the type of the receiver can have.
+func (analyzer *Analyzer) fittingMembers(functions []memberFunction, receiver *shimchecker.Type) []memberFunction {
+	return slices.DeleteFunc(slices.Clone(functions), func(member memberFunction) bool {
+		made := member.into
+		if made == nil {
+			made = analyzer.typeOfOwner(ownerOf(member))
+		}
+
+		return !analyzer.canBeUnderType(made, receiver)
+	})
+}
+
+// placeInArray reports whether a function can belong to every value that has the
+// type of an array, or else to one of a type that fits: the project puts it into an
+// object of the library, or an assertion or a copy hides the object it is written
+// in.
+func (analyzer *Analyzer) placeInArray(member memberFunction) (bool, bool) {
+	index := analyzer.memberIndex()
+
+	switch {
+	case member.into != nil:
+		return false, true
+	case member.trap || member.inherits || index.reachesLibrary(member):
+		return true, false
+	}
+
+	owner := ownerOf(member)
+	if owner == nil {
+		return true, false
+	}
+
+	return analyzer.isGivenToAny(owner), index.loose[owner.Symbol()]
+}
+
+// typeOfOwner is the type of the objects that a class or an object literal makes.
+func (analyzer *Analyzer) typeOfOwner(owner *shimast.Node) *shimchecker.Type {
+	if isClass(owner) {
+		return analyzer.checker.GetDeclaredTypeOfSymbol(owner.Symbol())
+	}
+
+	return analyzer.checker.GetTypeAtLocation(owner)
+}
+
+// ownerOf is the class or the object literal that a member is written in, or nil.
+func ownerOf(member memberFunction) *shimast.Node {
+	owner := member.owner
+	if owner == nil && member.declaration != nil {
+		owner = member.declaration.Parent
+	}
+
+	if owner == nil {
+		return nil
+	}
+
+	switch owner.Kind {
+	case shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment, shimast.KindConstructor:
 		owner = owner.Parent
+	default:
 	}
 
 	if !isClass(owner) && owner.Kind != shimast.KindObjectLiteralExpression {
-		return true
+		return nil
 	}
 
-	return index.loose[owner.Symbol()] || analyzer.isGivenToAny(owner)
+	return owner
 }
 
 // isGivenToAny reports whether an object literal is written where a value of
@@ -139,7 +232,7 @@ func isHiddenMember(declaration *shimast.Node) bool {
 func (analyzer *Analyzer) collectLoose(node *shimast.Node) {
 	switch node.Kind {
 	case shimast.KindSpreadAssignment:
-		analyzer.loosen(analyzer.checker.GetTypeAtLocation(node.Expression()))
+		analyzer.collectCopied(node.Expression(), node.Parent)
 	case shimast.KindCallExpression:
 		analyzer.collectAssigned(node)
 	case shimast.KindAsExpression, shimast.KindTypeAssertionExpression:
@@ -157,14 +250,24 @@ func (analyzer *Analyzer) collectAssigned(call *shimast.Node) {
 	}
 
 	for _, source := range call.Arguments()[min(singleArgument, len(call.Arguments())):] {
-		analyzer.loosen(analyzer.checker.GetTypeAtLocation(source))
+		analyzer.collectCopied(source, call.Arguments()[settings.FirstElement])
 	}
+}
+
+// collectCopied records that an object gets the members of another one.
+func (analyzer *Analyzer) collectCopied(source, target *shimast.Node) {
+	given := analyzer.checker.GetTypeAtLocation(source)
+
+	analyzer.loosen(given)
+	analyzer.collectRetyped(retyping{from: given, to: analyzer.checker.GetTypeAtLocation(target), literal: false})
 }
 
 // collectPromised records the type that a predicate without a proof gives.
 func (analyzer *Analyzer) collectPromised(predicate *shimast.Node) {
 	promised := predicate.AsTypePredicateNode().Type
 	if promised != nil && !analyzer.provesPredicate(predicate.Parent) {
+		analyzer.effects.members.promised = append(
+			analyzer.effects.members.promised, analyzer.checker.GetTypeAtLocation(promised))
 		analyzer.collectUnseen(analyzer.checker.GetTypeAtLocation(promised))
 	}
 }
@@ -180,7 +283,26 @@ func (analyzer *Analyzer) collectAsserted(node *shimast.Node) {
 	if target.Flags()&shimchecker.TypeFlagsAny != noFlags || !analyzer.checker.IsTypeAssignableTo(source, target) {
 		analyzer.loosen(source)
 		analyzer.collectClaimed(source, target)
+		analyzer.collectRetyped(retyping{
+			from: source, to: target, literal: skipOuter(node).Kind == shimast.KindObjectLiteralExpression,
+		})
 	}
+}
+
+// collectRetyped records an assertion between types that an object can have.
+func (analyzer *Analyzer) collectRetyped(assertion retyping) {
+	index := analyzer.memberIndex()
+	if analyzer.isObjectType(assertion.from) && analyzer.isObjectType(assertion.to) &&
+		!slices.Contains(index.retyped, assertion) {
+		index.retyped = append(index.retyped, assertion)
+	}
+}
+
+// isObjectType reports whether a type can be the one of an object.
+func (analyzer *Analyzer) isObjectType(current *shimchecker.Type) bool {
+	shown := analyzer.shownType(current)
+
+	return shown == nil || analyzer.isReferenceType(shown)
 }
 
 func (analyzer *Analyzer) loosen(current *shimchecker.Type) {
@@ -237,18 +359,61 @@ func (analyzer *Analyzer) conversionsOf(current *shimchecker.Type) []memberFunct
 		})
 }
 
-func iterationMethods() []string { return append(iteratorNames(), nextNames()...) }
+// iterationMembers are the functions that iterating a value of a type can run. The
+// iterator of the library steps through an array, and it is another object.
+func (analyzer *Analyzer) iterationMembers(current *shimchecker.Type) []memberFunction {
+	functions := analyzer.implicitMembers(current, calledMember, iteratorNames()...)
+	steps := analyzer.implicitMembers(current, calledMember, nextNames()...)
+
+	steps = slices.DeleteFunc(steps, func(step memberFunction) bool {
+		if step.trap || step.inherits {
+			// A class that extends Iterator steps through itself.
+			return false
+		}
+
+		// What is put into an object of a known type can only be a step of that object.
+		return (step.into != nil || !analyzer.memberIndex().reachesLibrary(step)) &&
+			!slices.ContainsFunc(functions, func(iterator memberFunction) bool {
+				return analyzer.canGive(iterator, step)
+			})
+	})
+
+	return append(functions, steps...)
+}
+
+// canGive reports whether an iterator function of the project can return the object
+// that a step nobody knows belongs to.
+func (analyzer *Analyzer) canGive(iterator, step memberFunction) bool {
+	object := step.into
+	if step.owner != nil {
+		object = analyzer.typeOfOwner(step.owner)
+	}
+
+	if object == nil || iterator.declaration == nil {
+		return true
+	}
+
+	signature := analyzer.checker.GetSignatureFromDeclaration(iterator.declaration)
+
+	return signature == nil || analyzer.canBeUnderType(object,
+		shimchecker.Checker_getReturnTypeOfSignature(analyzer.checker, signature))
+}
 
 // iterationFunctions are the functions that iterating a value can run. What a
 // generator of the project returns is an object of the library.
 func (analyzer *Analyzer) iterationFunctions(value *shimast.Node) []memberFunction {
-	functions := analyzer.implicitMembers(
-		analyzer.checker.GetTypeAtLocation(value), calledMember, iterationMethods()...)
+	current := analyzer.checker.GetTypeAtLocation(value)
+
+	functions := analyzer.iterationMembers(current)
 	if !analyzer.isGeneratorCall(value) {
 		return functions
 	}
 
-	return slices.DeleteFunc(functions, func(member memberFunction) bool { return !analyzer.canStandForArray(member) })
+	return slices.DeleteFunc(functions, func(member memberFunction) bool {
+		always, byType := analyzer.placeInArray(member)
+
+		return !always && !byType
+	})
 }
 
 func (analyzer *Analyzer) isGeneratorCall(value *shimast.Node) bool {
@@ -316,12 +481,12 @@ func (analyzer *Analyzer) copiedAccessors(current *shimchecker.Type) []memberFun
 	return analyzer.memberIndex().copied()
 }
 
-// collectCopied finds the getters that copying the fields of an object runs: a
+// collectCopiedGetters finds the getters that copying the fields of an object runs: a
 // spread, a rest element, Object.assign, Object.entries, Object.values and
 // JSON.stringify read only the own members that are enumerable (ECMAScript,
 // CopyDataProperties, EnumerableOwnProperties). An accessor of a class is
 // neither of the two, unless its property descriptor was read.
-func (analyzer *Analyzer) collectCopied() []memberFunction {
+func (analyzer *Analyzer) collectCopiedGetters() []memberFunction {
 	index := analyzer.memberIndex()
 	described := slices.DeleteFunc(slices.Collect(maps.Keys(index.taken)),
 		func(taken takenMember) bool { return !taken.described })
@@ -348,7 +513,7 @@ func (analyzer *Analyzer) patternMembers(pattern *shimast.Node) []memberFunction
 
 	switch pattern.Kind {
 	case shimast.KindArrayBindingPattern, shimast.KindArrayLiteralExpression:
-		return analyzer.implicitMembers(current, calledMember, iterationMethods()...)
+		return analyzer.iterationMembers(current)
 	case shimast.KindObjectLiteralExpression:
 		for _, property := range pattern.AsObjectLiteralExpression().Properties.Nodes {
 			functions = append(functions, analyzer.targetMembers(current, property)...)

@@ -76,14 +76,17 @@ func (analyzer *Analyzer) hasConditions(declared *shape) bool {
 		return known
 	}
 
+	// Of types that name each other the search has an answer only at its end: until
+	// then a type that was met before says nothing about the others.
 	seen := map[*shape]bool{}
-	found := anyPart(declared, seen, func(part *shape) bool {
+	found := findPart(declared, func(part *shape) bool {
 		return analyzer.conditions[part] || part.kind == shapeUnsupported ||
 			part.kind == shapeScalar && part.contract.Predicate != nil
-	})
+	}, seen) != nil
 	analyzer.conditions[declared] = found
 
 	if !found {
+		// It went through every part, and none of them has a condition.
 		for part := range seen {
 			analyzer.conditions[part] = false
 		}
@@ -100,32 +103,15 @@ func (analyzer *Analyzer) isAnalysed(declared *shape) bool {
 		return known
 	}
 
-	known := !anyPart(declared, map[*shape]bool{}, func(part *shape) bool {
+	known := findPart(declared, func(part *shape) bool {
 		inner, _ := optionalInner(part)
 
 		return inner.kind != shapeScalar && inner.kind != shapeObject && inner.kind != shapeArray &&
 			analyzer.hasConditions(inner)
-	})
+	}, map[*shape]bool{}) == nil
 	analyzer.analysed[declared] = known
 
 	return known
-}
-
-// anyPart reports whether a shape, or a part anywhere in it, is one that is
-// looked for. A type can lead back to itself, so the parts are a graph: seen
-// holds those of the whole search, and each is visited once. The answer is
-// only for the shape the search starts with: a part that leads back to one
-// that is not decided yet has no answer of its own.
-func anyPart(declared *shape, seen map[*shape]bool, isSought func(part *shape) bool) bool {
-	if seen[declared] {
-		return false
-	}
-
-	seen[declared] = true
-	inside := func(part *shape) bool { return anyPart(part, seen, isSought) }
-
-	return isSought(declared) || slices.ContainsFunc(declared.members, inside) ||
-		slices.ContainsFunc(declared.fields, func(current *field) bool { return inside(current.shape) })
 }
 
 // obligateShape records that a value stored in a place satisfies the shape

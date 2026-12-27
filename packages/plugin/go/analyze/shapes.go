@@ -70,6 +70,8 @@ type shape struct {
 	fixed bool
 	// partlyIndexed is set when indexed is only for the names of signatures.
 	partlyIndexed bool
+	// writableKeys is set when an index signature lets code write under a key.
+	writableKeys bool
 }
 
 // field is one field of an object shape.
@@ -113,7 +115,8 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
-		fields: nil, indexed: nil, signatures: nil, partlyIndexed: false, readonly: false, outside: false, fixed: false,
+		fields: nil, indexed: nil, signatures: nil, partlyIndexed: false, writableKeys: false,
+		readonly: false, outside: false, fixed: false,
 	}
 }
 
@@ -399,7 +402,7 @@ func (analyzer *Analyzer) withIndex(current, indexed *shape) *shape {
 		analyzer.waitsFor(current)
 
 		*copied = *current
-		copied.indexed = indexed
+		copied.indexed, copied.writableKeys = indexed, true
 	})
 
 	return copied
@@ -768,7 +771,7 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 	if isStandardLibraryFile(sourceFileOf(declaration)) && symbol.Name() == recordTypeName &&
 		len(base.TypeArguments()) > valueMember {
 		resolved := newShape(shapeObject, symbol.Name())
-		resolved.indexed = analyzer.shapeOf(base.TypeArguments()[valueMember])
+		resolved.indexed, resolved.writableKeys = analyzer.shapeOf(base.TypeArguments()[valueMember]), true
 
 		return resolved
 	}
@@ -830,28 +833,36 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 // among the members of an object type state.
 func (analyzer *Analyzer) addIndexes(resolved *shape, members []*shimast.Node) {
 	for _, member := range members {
-		if member.Kind != shimast.KindIndexSignature {
-			continue
-		}
-
-		key := member.Parameters()[settings.FirstElement].Type()
-		if key.Kind == shimast.KindStringKeyword {
-			resolved.indexed, resolved.partlyIndexed = analyzer.shapeOf(member.Type()), false
-		} else {
-			resolved.signatures = append(resolved.signatures,
-				&signatureShape{key: key, shape: analyzer.shapeOf(member.Type())})
+		if member.Kind == shimast.KindIndexSignature {
+			analyzer.addIndex(resolved, member)
 		}
 	}
 
 	if resolved.indexed == nil || resolved.partlyIndexed {
-		resolved.indexed = resolved.underSignatures()
+		resolved.indexed = analyzer.oneOf(resolved.underSignatures())
 		resolved.partlyIndexed = resolved.indexed != nil
 	}
 }
 
-// underSignatures is the type of a value under a key that is not known, when no
+func (analyzer *Analyzer) addIndex(resolved *shape, signature *shimast.Node) {
+	resolved.writableKeys = resolved.writableKeys || !isReadonlyMember(signature)
+
+	key := signature.Parameters()[settings.FirstElement].Type()
+	if key.Kind == shimast.KindStringKeyword {
+		resolved.indexed, resolved.partlyIndexed = analyzer.shapeOf(signature.Type()), false
+	} else {
+		resolved.signatures = append(resolved.signatures,
+			&signatureShape{key: key, shape: analyzer.shapeOf(signature.Type())})
+	}
+}
+
+func isReadonlyMember(member *shimast.Node) bool {
+	return member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags
+}
+
+// underSignatures are the types of a value under a key that is not known, when no
 // signature is for every name: that of one of the others.
-func (current *shape) underSignatures() *shape {
+func (current *shape) underSignatures() []*shape {
 	values := make([]*shape, settings.EmptyLength, len(current.signatures))
 
 	for _, signature := range current.signatures {
@@ -860,7 +871,7 @@ func (current *shape) underSignatures() *shape {
 		}
 	}
 
-	return eitherShape(values)
+	return values
 }
 
 // addDeclaredIndexes does it for an interface or a class with all its
@@ -880,6 +891,7 @@ func (analyzer *Analyzer) addDeclaredIndexes(resolved *shape, declarations []*sh
 }
 
 func (current *shape) inheritIndexes(base *shape) {
+	current.writableKeys = current.writableKeys || base.writableKeys
 	current.signatures = append(current.signatures, base.signatures...)
 
 	if current.indexed == nil && !base.partlyIndexed {
@@ -916,7 +928,7 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 		name:     name,
 		shape:    memberShape,
 		optional: member.QuestionToken() != nil,
-		readonly: member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags,
+		readonly: isReadonlyMember(member),
 		method:   member.Kind == shimast.KindMethodSignature || member.Kind == shimast.KindMethodDeclaration,
 	}, true
 }

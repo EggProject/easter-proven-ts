@@ -4,7 +4,7 @@ import { REPOSITORY_ROOT, WORKFLOWS_PATH } from "#scripts/settings.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
-import { runCaptured } from "#scripts/child-process.mjs";
+import { repositoryFiles } from "#scripts/repository-files.mjs";
 import { test } from "node:test";
 
 const ONE = 1;
@@ -74,8 +74,8 @@ await test("every other place that states the version of a package of this repos
 });
 
 await test("every place that states the version of the packages states the placeholder", async () => {
-  const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: REPOSITORY_ROOT });
-  const files = output.split("\0").filter((file) => /\.(?:json|md|mjs|cjs|go|yml)$/u.test(file));
+  const everyFile = await repositoryFiles();
+  const files = everyFile.filter((file) => /\.(?:json|md|mjs|cjs|go|yml)$/u.test(file));
   const stated = await Promise.all(
     files.map(async (file) => {
       const text = await readFile(path.join(REPOSITORY_ROOT, file), "utf8");

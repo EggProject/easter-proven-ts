@@ -66,6 +66,9 @@ type holder struct {
 	// The prover knows only the types of these values, so a second holder with
 	// the same conditions breaks nothing.
 	declaration bool
+	// retyped marks a value that an assertion or a check gives another type than
+	// the declared one, so that the declared type does not show where it fits.
+	retyped bool
 }
 
 // ofBinding is the holder of the binding that the value came through.
@@ -728,7 +731,8 @@ func (walker *ownershipWalker) keepsProperties(function *shimast.Node) {
 				walker.analyzer.shapeOf(parameter.Type())
 			walker.keep(holders, walker.placeOf(parameter), declared)
 			walker.places(holders, placedValue{
-				declared: declared, at: parameter.Name(), into: "the field " + declarationName(parameter),
+				declared: declared, at: parameter.Name(), from: parameter.Name(),
+				into: "the field " + declarationName(parameter),
 			})
 		}
 	}
@@ -844,7 +848,7 @@ func (walker *ownershipWalker) newHolder(symbol *shimast.Symbol, declaration *sh
 	created := &holder{
 		symbol: symbol, declared: nil, name: symbol.Name(), kind: holderOuter, position: receiverPosition,
 		iterated: nil, mutable: mutable, origin: nil, apart: nil,
-		shared: false, declaration: false,
+		shared: false, declaration: false, retyped: false,
 	}
 
 	created.declared = walker.analyzer.bindingType(symbol)
@@ -929,7 +933,7 @@ func (walker *ownershipWalker) capturedByMove(owner *shimast.Node) bool {
 func (walker *ownershipWalker) receiverHolder() *holder {
 	receiver := &holder{
 		symbol: nil, declared: nil, name: thisKeyword, kind: holderUnknown, position: receiverPosition, mutable: false,
-		iterated: nil, origin: nil, apart: nil, shared: false, declaration: false,
+		iterated: nil, origin: nil, apart: nil, shared: false, declaration: false, retyped: false,
 	}
 	if walker.function == nil {
 		return receiver
@@ -1015,10 +1019,10 @@ func (analyzer *Analyzer) mutableType(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return true
+	case !analyzer.isReferenceType(current):
+		return false
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(current.Types(), analyzer.mutableType)
-	case current.Flags()&referenceFlags == noFlags:
-		return false
 	default:
 		return len(shimchecker.Checker_getSignaturesOfType(analyzer.checker, current, shimchecker.SignatureKindCall)) ==
 			settings.EmptyLength && len(shimchecker.Checker_getSignaturesOfType(
@@ -1254,6 +1258,7 @@ func (walker *ownershipWalker) usesArguments(identifier *shimast.Node) {
 	}
 
 	effect := anyEffect()
+	effect.written = true
 	effect.kept = walker.placeOf(identifier)
 	walker.summary.onEveryArgument(effect)
 }
@@ -1280,7 +1285,7 @@ func (walker *ownershipWalker) keep(holders []*holder, place *keptPlace, declare
 // isLoosened reports whether a place of a declared type allows a write that
 // the type of a value does not.
 func (walker *ownershipWalker) isLoosened(value *holder, declared *shape) bool {
-	return !walker.analyzer.keepsConditions(declared, value.declared) ||
+	return !walker.analyzer.keepsConditionsOf(value.declared, declared, value.declared) ||
 		writesReadonly(declared, value.declared, map[shapePair]bool{})
 }
 
@@ -1462,7 +1467,9 @@ func (walker *ownershipWalker) markMoved(current *holder, holders []*holder, rec
 		moved.element = holders[index]
 	}
 
-	walker.places([]*holder{current}, placedValue{declared: record.declared, at: record.at, into: record.into})
+	walker.places([]*holder{current}, placedValue{
+		declared: record.declared, at: record.at, from: record.at, into: record.into,
+	})
 	walker.state.moved.set(current, moved)
 	walker.moves++
 	walker.disturbsStarted(record.at, []*holder{current})

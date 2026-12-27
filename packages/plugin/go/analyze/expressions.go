@@ -80,23 +80,45 @@ func (prover *prover) value(node *shimast.Node) value {
 
 	node = skipOuter(node)
 	if evaluate, found := prover.expressions[node.Kind]; found {
-		var result value
-		if isWholeChain(node) {
-			result = prover.chain(node, evaluate)
-		} else {
-			result = evaluate(node)
-		}
-
-		prover.implicitRun(node)
-
-		if !result.isKnown() {
-			result.source = node
-		}
-
-		return result
+		return prover.evaluated(node, evaluate)
 	}
 
 	return prover.unmodelledValue(node)
+}
+
+func (prover *prover) evaluated(node *shimast.Node, evaluate func(node *shimast.Node) value) value {
+	var result value
+	if isWholeChain(node) {
+		result = prover.chain(node, evaluate)
+	} else {
+		result = evaluate(node)
+	}
+
+	prover.implicitRun(node)
+
+	if !result.isKnown() || result.source == nil && prover.isGivenByCall(node, result) {
+		result.source = node
+	}
+
+	return result
+}
+
+// isGivenByCall reports whether a value is an object that a call gives, or a part of
+// one. The declared type of the result does not show which object it is: the function
+// can give back what it got, or a part of it.
+func (prover *prover) isGivenByCall(node *shimast.Node, result value) bool {
+	if result.object == nil && result.array == nil {
+		return false
+	}
+
+	switch read := containerRead(node); read.Kind {
+	case shimast.KindCallExpression, shimast.KindTaggedTemplateExpression:
+		return true
+	case shimast.KindIdentifier:
+		return read != node && prover.state.at(prover.symbolOf(read)).source != nil
+	default:
+		return false
+	}
 }
 
 // unmodelledValue is the value of an expression that the prover knows nothing
@@ -227,6 +249,8 @@ func (prover *prover) readShorthand(property *shimast.Node) value {
 
 // readSymbol reads the binding symbol an identifier refers to.
 func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbol) value {
+	prover.followCaptured(symbol)
+
 	name := identifier.Text()
 	if prover.volatile[name] {
 		return prover.opaqueOf(identifier, name+" (assigned in a nested function)")

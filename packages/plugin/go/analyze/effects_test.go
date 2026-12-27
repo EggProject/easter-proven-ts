@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -395,7 +396,7 @@ export function use(item: Item): void { const product = same<Product>(item); pro
 		{name: "a callback changes a captured one", source: `
 function lower(item: { price: number }): void { item.price = -1; }
 export function use(item: Item): void { [0].map((step: number): number => { lower(item); return step; }); }
-`, want: []string{itemAfterLower}},
+`, want: []string{itemAfterLower, "[CP200] Contract not proven for variable item.price of (anonymous function)"}},
 		{name: "a callback gives a captured one another name", source: `
 function lower(item: { price: number }): void { item.price = -1; }
 export function use(item: Item): void {
@@ -409,8 +410,11 @@ export function each(items: Item[]): void {
 }
 `, want: []string{
 			"[CP200] Contract not proven for argument held after lower",
+			"[CP200] Contract not proven for variable item.price of (anonymous function)",
 			itemAfterLower,
+			"[CP200] Contract not proven for variable box.item.price of (anonymous function)",
 			itemAfterLower,
+			"[CP200] Contract not proven for variable items of (anonymous function)",
 		}},
 		{name: "a callback changes one it made", want: nil, source: `
 function raise(item: { price: number }): void { item.price = 2; }
@@ -571,6 +575,46 @@ export function use(box: { readonly price: number } | undefined): PositiveOrZero
 	expectCases(test, cases)
 }
 
+// TestServiceIsSharedBesideFunctionsWithoutAName verifies that a function that
+// the project stores under a name nobody knows does not end the two calls of a
+// service that has only methods.
+func TestServiceIsSharedBesideFunctionsWithoutAName(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, analyzeSource(test, `
+export class Emitter {
+  private readonly listeners: Record<string, () => void> = {};
+  on(name: string, listener: () => void): void { this.listeners[name] = listener; }
+}
+interface Service { users(): Promise<number>; items(): Promise<number> }
+export async function both(service: Service): Promise<number> {
+  const [users, items] = await Promise.all([service.users(), service.items()]);
+  return users + items;
+}
+`))
+}
+
+// TestCallbackBehindAMethodWritesItsArgument verifies that the readonly
+// parameters of a method say nothing about a function that the project puts in
+// its place, and enough about the method of a declared class.
+func TestCallbackBehindAMethodWritesItsArgument(test *testing.T) {
+	test.Parallel()
+
+	compared := `
+export function compared(comparing: Comparing, item: Item): number { return comparing.compare(item, item); }
+`
+	source := `
+type Item = { readonly price: number };
+type Use = (first: Item, second: Item) => number;
+declare class Comparing { compare(first: Item, second: Item): number }
+` + compared
+
+	expectMessages(test, analyzeSource(test, source))
+	expectMessages(test, analyzeSource(test, source+`
+export function make(use: Use): Comparing { return { compare: use }; }
+`), "[CP403] item and item are passed to comparing.compare together")
+}
+
 // TestMethodReplacedUnderAKeyInBrackets verifies that a method counts with the
 // function a property descriptor puts in its place, however the descriptor
 // writes the key.
@@ -662,4 +706,27 @@ export function use(): number { return lowered(shared); }
 				"and parameter product of lowered has a readonly field: shared is declared outside this function",
 		}},
 	})
+}
+
+// TestIteratorHiddenBehindOneTypeOfList verifies that a class behind the type of
+// one list is found, also when a loop over a list of another type comes first.
+func TestIteratorHiddenBehindOneTypeOfList(test *testing.T) {
+	test.Parallel()
+
+	source := `
+type Item = { price: number };
+const kept: Item[] = [];
+class Hidden {
+  constructor(private readonly item: Item) {}
+  [Symbol.iterator](): Iterator<Item> { kept.push(this.item); return [][Symbol.iterator](); }
+}
+export function read(items: Item[], names: string[]): void {
+%s  for (const one of items) { void one; }
+}
+export function given(item: Item): void { read(new Hidden(item) as unknown as Item[], []); }
+`
+	for _, before := range []string{"", "  for (const name of names) { void name; }\n"} {
+		expectMessages(test, analyzeSource(test, fmt.Sprintf(source, before)),
+			"[CP401] one is used after it was moved into parameter this of the iterator of items")
+	}
 }

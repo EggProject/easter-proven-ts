@@ -1,0 +1,277 @@
+=== optional
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item?: Good): void { const w: Item | undefined = item; if (w) { w.price = -1; } }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== optional call
+want: Contract not proven for parameter item.price of f when it returns
+function lower(i: Item): void { i.price = -1; }
+export function f(item?: Good): void { if (item) { lower(item); } }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== destructured
+want: Contract not proven for parameter item.price of f when it returns
+export function f({ item }: { item: Good }): void { const w: Item = item; w.price = -1; }
+export function g(item: Good): PositiveOrZeroNumber { f({ item }); return item.price; }
+
+=== destructured call
+want: Contract not proven for parameter item.price of f when it returns
+function lower(i: Item): void { i.price = -1; }
+export function f({ item }: { item: Good }): void { lower(item); }
+export function g(item: Good): PositiveOrZeroNumber { f({ item }); return item.price; }
+
+=== destructured array
+want: Contract not proven for parameter item.price of f when it returns
+export function f([item]: Good[]): void { const w: Item | undefined = item; if (w) { w.price = -1; } }
+export function g(item: Good): PositiveOrZeroNumber { f([item]); return item.price; }
+
+=== union
+want: Contract not proven for parameter item of f when it returns
+want: Contract not proven for argument item of f in g
+want: Contract not proven for return value of g
+want: Contract not proven for parameter item.price of g when it returns
+export function f(item: Good | { price: PositiveOrZeroNumber; b: string }): void { const w: Item = item; w.price = -1; }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== pattern rest
+want: Contract not proven for parameter rest.item.price of f when it returns
+export function f({ a, ...rest }: { a: number; item: Good }): void { const w: Item = rest.item; w.price = -1; }
+export function g(item: Good): PositiveOrZeroNumber { f({ a: 1, item }); return item.price; }
+
+=== pattern default
+want: Contract not proven for parameter item.price of f when it returns
+export function f({ item = { price: 1 } }: { item?: Good }): void { const w: Item = item; w.price = -1; }
+export function g(item: Good): PositiveOrZeroNumber { f({ item }); return item.price; }
+
+=== pattern nested
+want: Contract not proven for parameter item.price of f when it returns
+export function f({ box: { item } }: { box: { item: Good } }): void { const w: Item = item; w.price = -1; }
+export function g(item: Good): PositiveOrZeroNumber { f({ box: { item } }); return item.price; }
+
+=== reassigned
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item?: Good): void { item = { price: 1 }; const w: Item = item; w.price = -1; }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== ok weak reader
+function read(i: Item): number { return i.price; }
+export function f({ item }: { item: Good }): number { return read(item); }
+
+=== ok weak reader optional
+function read(i: Item): number { return i.price; }
+export function f(item?: Good): number { return item ? read(item) : 0; }
+
+=== ok good write
+export function f({ item }: { item: Good }): void { item.price = 3; }
+
+=== ok read name
+export function f({ item, name }: { item: Good; name: string }): string { return name + String(item.price); }
+
+=== closure volatile
+want: Contract not proven for variable x.price of low when it calls other
+want: Contract not proven for variable x.price of low when it returns
+export function f(item: Good): void { let x: Good = item; const low = (): void => { const w: Item = x; w.price = -1; const other = (): void => { x = { price: 2 }; }; other(); }; low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure nested twice
+want: Contract not proven for variable item.price of lower when it returns
+export function f(item: Good): void { const low = (): void => { const lower = (): void => { const w: Item = item; w.price = -1; }; lower(); }; low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure alias variable
+want: Contract not proven for variable same.price of low when it returns
+export function f(item: Good): void { const same: Good = item; const low = (): void => { const w: Item = same; w.price = -1; }; low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure weak variable
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { const same: Item = item; const low = (): void => { same.price = -1; }; low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure weak untyped alias
+want: Contract not proven for variable same.price of low when it returns
+export function f(item: Good): void { const same = item; const low = (): void => { const w: Item = same; w.price = -1; }; low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure delete
+want: Contract not proven for variable item.price of low when it returns
+export function f(item: Good): void { const low = (): void => { Object.defineProperty(item, "price", { value: -1 }); }; low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure key
+want: Contract not proven for variable item.price of low when it returns
+export function f(item: { price: PositiveOrZeroNumber }, key: string): void { const low = (): void => { const w: Record<string, number> = item; w[key] = -1; }; low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item, "price"); return item.price; }
+
+=== closure class
+want: Contract not proven for variable item.price of Low.run when it returns
+want: item
+export function f(item: Good): void { class Low { run(): void { const w: Item = item; w.price = -1; } } new Low().run(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure class field
+want: Contract not proven for variable item.price of run when it returns
+want: item
+export function f(item: Good): void { class Low { run: () => void = (): void => { const w: Item = item; w.price = -1; }; } new Low().run(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== generator
+want: Contract not proven for variable item.price of low when it yields
+want: Contract not proven for variable item.price of low when it returns
+export function f(item: Good): void { function* low(): Generator<number, void, unknown> { const w: Item = item; w.price = -1; yield 1; } for (const n of low()) { String(n); } }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== ok reader
+function read(i: Item): number { return i.price; }
+export function f(item: Good): number { const low = (): number => read(item); return low(); }
+
+=== ok map
+export function f(items: Good[], factor: Good): number[] { return items.map((i: Good): number => i.price * factor.price); }
+
+=== ok push literal
+export function f(items: Good[]): void { const low = (): void => { items.push({ price: 3 }); }; low(); }
+
+=== ok json
+export function f(item: Good): string { const low = (): string => JSON.stringify(item); return low(); }
+
+=== ok map set
+export function f(all: Map<string, Good>): void { const low = (): void => { all.set("a", { price: 1 }); }; low(); }
+
+=== ok weak copy
+export function f(item: Good): number { const low = (): number => { const w: Item = { ...item }; w.price = -1; return w.price; }; return low(); }
+
+=== closure function declaration
+want: Contract not proven for variable item.price of low when it returns
+export function f(item: Good): void { function low(): void { const w: Item = item; w.price = -1; } low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure callback map
+want: Contract not proven for variable item.price of (anonymous function) when it returns
+export function f(item: Good): void { [1].map((n: number): number => { const w: Item = item; w.price = -1; return n; }); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure callee
+want: Contract not proven for argument item after set in low
+want: Contract not proven for variable item.price of low when it returns
+function set(i: Item): void { i.price = -1; }
+export function f(item: Good): void { const low = (): void => { set(item); }; low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure array
+want: Contract not proven for variable items of low when it returns
+export function f(items: Good[]): void { const low = (): void => { const w: Item[] = items; w.push({ price: -1 }); }; low(); }
+export function g(): Good[] { const items: Good[] = []; f(items); return items; }
+
+=== closure destructured property
+want: Contract not proven for variable box.item.price of low when it returns
+export function f(box: { item: Good }): void { const low = (): void => { const w: Item = box.item; w.price = -1; }; low(); }
+export function g(box: { item: Good }): PositiveOrZeroNumber { f(box); return box.item.price; }
+
+=== closure assign
+want: Contract not proven for variable item.price of low when it returns
+export function f(item: Good): void { const low = (): void => { Object.assign(item, { price: -1 }); }; low(); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== closure foreach
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { [1].forEach((n: number): void => { const w: Item = item; w.price = -n; }); }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== map untyped step
+want: Contract not proven for parameter items of f when it returns
+want: Contract not proven for argument items of f in g
+want: Contract not proven for return value of g
+want: Contract not proven for parameter items of g when it returns
+export function f(items: Map<string, Good>): void { const g = items.get("a")!; const w: Item = g; w.price = -1; }
+export function g(items: Map<string, Good>): Map<string, Good> { f(items); return items; }
+
+=== map for each entry
+want: Contract not proven for parameter items of f when it returns
+export function f(items: Map<string, Good>): void { for (const [, g] of items) { const w: Item = g; w.price = -1; } }
+
+=== map values
+want: Contract not proven for parameter items of f when it returns
+export function f(items: Map<string, Good>): void { for (const g of items.values()) { const w: Item = g; w.price = -1; } }
+
+=== set
+want: Contract not proven for parameter items of f when it returns
+export function f(items: Set<Good>): void { for (const g of items) { const w: Item = g; w.price = -1; } }
+
+=== nested map
+want: Contract not proven for parameter box.all of f when it returns
+export function f(box: { all: Map<string, Good> }): void { const w: Item = box.all.get("a")!; w.price = -1; }
+
+=== map in weak callee
+want: Contract not proven for parameter items of f when it returns
+function set(i: Item): void { i.price = -1; }
+export function f(items: Map<string, Good>): void { set(items.get("a")!); }
+
+=== map in closure
+want: Contract not proven for variable items of low when it returns
+export function f(items: Map<string, Good>): void { const low = (): void => { const w: Item = items.get("a")!; w.price = -1; }; low(); }
+
+=== array at
+want: Contract not proven for parameter items[] of f when it returns
+export function f(items: Good[]): void { const w: Item | undefined = items.at(0); if (w) { w.price = -1; } }
+
+=== tuple
+want: Contract not proven for parameter pair of f when it returns
+export function f(pair: [Good, number]): void { const w: Item = pair[0]; w.price = -1; }
+
+=== record
+want: Contract not proven for parameter all of f when it returns
+export function f(all: Record<string, Good>): void { const w: Item = all["a"]!; w.price = -1; }
+
+=== constructor destructured
+want: Contract not proven for parameter item.price of Low.constructor when it returns
+class Low { constructor({ item }: { item: Good }) { const w: Item = item; w.price = -1; } }
+export function g(item: Good): PositiveOrZeroNumber { new Low({ item }); return item.price; }
+
+=== arguments
+want: Contract not proven for parameter item.price of f when it returns
+want: item
+want: Contract not proven for return value of g
+want: Contract not proven for parameter item.price of g when it returns
+export function f(item: Good): void { const w: Item = arguments[0] as Item; w.price = -1; }
+export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
+
+=== ok write to one that can be absent
+export function f(item: Good, absent: Good | undefined): PositiveOrZeroNumber { (absent ?? item).price = 1; return item.price; }
+
+=== ok write to one that can be null
+export function f(item: Good, absent: Good | null | undefined): PositiveOrZeroNumber { const one = absent ?? item; one.price = 1; return item.price; }
+
+=== ok element of a list that can be absent
+export function f(list: Good[], absent: Good[] | undefined): void { (absent ?? list)[0] = { price: 1 }; }
+
+=== weaker one that can be null
+want: Contract not proven for parameter item.price of f when it returns
+function lower(i: Item | null): void { if (i) { i.price = -1; } }
+export function f(item: Good, absent: Item | null): PositiveOrZeroNumber { lower(absent ?? item); return item.price; }
+
+=== a right number in a tuple
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { pair[0] = 1; }
+
+=== a right number in a tuple of a list
+export function f(pairs: [string, PositiveOrZeroNumber][]): void { for (const pair of pairs) { pair[1] = 2; } }
+
+=== a tuple under the type of a list
+want: Contract not proven for parameter pair of f when it returns
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { const w: number[] = pair; w[0] = -1; }
+
+=== a tuple that a function gets as a list
+want: Contract not proven for parameter pair of f when it returns
+function lower(all: number[]): void { all.fill(-1); }
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { lower(pair); }
+
+=== a tuple under the type of an object with a number as a name
+want: Contract not proven for parameter pair of f when it returns
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { const w: { 0: number } = pair; w[0] = -1; }
+
+=== a tuple under an assertion with another length
+want: Contract not proven for parameter pair of f when it returns
+export function f(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { const w = pair as unknown as [number]; w[0] = -1; }
+
+=== a list of a map under the type of a list without the condition
+want: Contract not proven for parameter all of f when it returns
+export function f(all: Map<string, [PositiveOrZeroNumber]>): void { const w: number[] | undefined = all.get("a"); if (w) { w[0] = -1; } }

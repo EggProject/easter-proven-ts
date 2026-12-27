@@ -89,11 +89,14 @@ func (analyzer *Analyzer) lengthOfSpread(node *shimast.Node) (int, bool) {
 
 	if node.Kind == shimast.KindIdentifier {
 		symbol := analyzer.checker.GetSymbolAtLocation(node)
-		if symbol == nil || !isConstant(symbol) || !analyzer.isOnlySpread(symbol) {
+
+		// declare const values: [number, number] has no value.
+		value := constantInitializer(symbol)
+		if value == nil || !analyzer.isOnlySpread(symbol) {
 			return settings.EmptyLength, false
 		}
 
-		node = skipOuter(symbol.ValueDeclaration().Initializer())
+		node = skipOuter(value)
 	}
 
 	if node.Kind != shimast.KindArrayLiteralExpression || slices.ContainsFunc(node.Elements(), isSpread) {
@@ -111,7 +114,7 @@ func (analyzer *Analyzer) isOnlySpread(symbol *shimast.Symbol) bool {
 
 	statement := declaration.Parent.Parent
 	if statement.Kind != shimast.KindVariableStatement ||
-		statement.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
+		isNamedElsewhere(statement, sourceFileOf(statement).AsNode()) {
 		return false
 	}
 
@@ -129,9 +132,7 @@ func isMeasured(name *shimast.Node) bool {
 		return false
 	}
 
-	_, written := writtenValue(access)
-
-	return !written
+	return !isWritten(access)
 }
 
 // lengthOfTuple is the number of the elements of a tuple without an optional or

@@ -98,6 +98,8 @@ type Analyzer struct {
 	// written.
 	classShapes  map[*shimast.Node]*shape
 	writtenTypes *typeAnswers
+	// madeShapes are the types of the expressions that no annotation shows.
+	madeShapes map[*shimast.Node]*shape
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -139,6 +141,8 @@ type Analyzer struct {
 	constants *constantUses
 	// reportedPlaces remembers for a function what placesReported found.
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
+	// identifiers are the identifiers of each file by their text.
+	identifiers map[*shimast.SourceFile]map[string][]*shimast.Node
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
@@ -176,6 +180,7 @@ func New(
 		scalarShapes:     map[string]*shape{},
 		classShapes:      map[*shimast.Node]*shape{},
 		writtenTypes:     newTypeAnswers(),
+		madeShapes:       map[*shimast.Node]*shape{},
 		typeTrusts:       map[*shimast.Symbol]typeTrust{},
 		eitherShapes:     map[*shape][]*shape{},
 		readonlyTypes:    map[*shimchecker.Type]bool{},
@@ -189,6 +194,7 @@ func New(
 		forms:            nil,
 		implicit:         nil,
 		effects:          newEffectsInference(),
+		identifiers:      map[*shimast.SourceFile]map[string][]*shimast.Node{},
 		nameUses:         map[*shimast.SourceFile]*nameUses{},
 		symbols:          map[*shimast.Node]*shimast.Symbol{},
 		noVariables:      newSharedMap[*shimast.Symbol, bool](),

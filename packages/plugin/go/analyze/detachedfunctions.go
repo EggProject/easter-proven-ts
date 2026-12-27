@@ -206,8 +206,23 @@ func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 func (analyzer *Analyzer) unknownEffects() *functionEffects {
 	effects := anyEffects()
 	effects.receiver = effects.receiver.joined(analyzer.detachedReceiver())
+	effects.further.written = true
 
 	return effects
+}
+
+// includeForeign adds what the members of objects do that no class of the
+// project made. One that is not found is a method of a declared type, so the
+// types of its parameters say what it writes.
+func (analyzer *Analyzer) includeForeign(result *functionEffects, foreign []memberFunction) {
+	for _, member := range foreign {
+		effects := analyzer.effectsBehind(member)
+		if member.declaration == nil {
+			effects.further.written = false
+		}
+
+		result.include(effects)
+	}
 }
 
 // effectsBehind are the effects of a function that a member can run.

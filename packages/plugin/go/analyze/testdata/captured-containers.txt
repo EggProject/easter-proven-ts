@@ -28,14 +28,14 @@ const saved: Good[] = [];
 export function run(late: boolean): () => void { const cart: Cart = {}; return (): void => { const item: Good = { price: 1 }; if (late) { cart.first = item; } saved.push(item); if (cart.first !== undefined) { cart.first.price = 4; } }; }
 
 === the captured variable gets a new object
-interface Cart { first?: Good }
-const saved: Good[] = [];
-export function run(): () => void { let cart: Cart = {}; return (): void => { const item: Good = { price: 1 }; cart.first = item; cart = {}; saved.push(item); cart.first = { price: 4 }; }; }
+interface Cart { first?: Item }
+const saved: Item[] = [];
+export function run(): () => void { let cart: Cart = {}; return (): void => { const item: Item = { price: 1 }; cart.first = item; cart = {}; saved.push(item); cart.first = { price: 4 }; }; }
 
 === another object is moved on
-interface Cart { first?: Good }
-const saved: Good[] = [];
-export function run(): () => void { const cart: Cart = {}; return (): void => { const item: Good = { price: 1 }; const other: Good = { price: 2 }; cart.first = item; saved.push(other); if (cart.first !== undefined) { cart.first.price = 4; } }; }
+interface Cart { first?: Item }
+const saved: Item[] = [];
+export function run(): () => void { const cart: Cart = {}; return (): void => { const item: Item = { price: 1 }; const other: Item = { price: 2 }; cart.first = item; saved.push(other); if (cart.first !== undefined) { cart.first.price = 4; } }; }
 
 === the captured list keeps several values
 export function run(): () => void { const items: Good[] = []; return (): void => { const item: Good = { price: 1 }; items.push(item); items.push({ price: 2 }); item.price = 3; }; }
@@ -50,9 +50,9 @@ interface Cart { first?: Good; second?: Good }
 export function run(item: Good): Cart { const cart: Cart = {}; cart.first = item; cart.second = item; return cart; }
 
 === the old object of a captured variable under another name
-interface Cart { first?: Good }
-const saved: Good[] = [];
-export function run(): () => void { let cart: Cart = {}; return (): void => { const alias = cart; cart = {}; const item: Good = { price: 1 }; alias.first = item; saved.push(item); if (cart.first !== undefined) { cart.first.price = 4; } }; }
+interface Cart { first?: Item }
+const saved: Item[] = [];
+export function run(): () => void { let cart: Cart = {}; return (): void => { const alias = cart; cart = {}; const item: Item = { price: 1 }; alias.first = item; saved.push(item); if (cart.first !== undefined) { cart.first.price = 4; } }; }
 
 === the old object of a captured variable changed through its other name
 want: alias is used after it was moved

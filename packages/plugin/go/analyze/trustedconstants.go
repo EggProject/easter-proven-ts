@@ -340,14 +340,18 @@ func (analyzer *Analyzer) standardCallKeeps(call, given *shimast.Node) bool {
 
 	switch standardEffectOf(function, call) {
 	case standardReads:
-		// What the function gives back can hold a part of the object.
-		return !analyzer.keepsResult(call) || isCalledOn(call, given) && !analyzer.holdsReferences(given)
+		// What the function gives back can hold a part of the object, or be the object.
+		return !analyzer.keepsResult(call) ||
+			isCalledOn(call, given) && function.name != valueOfMethod && !analyzer.holdsReferences(given)
 	case standardChanges:
 		return !analyzer.keepsResult(call) && analyzer.changeKeeps(call, given)
 	default:
 		return false
 	}
 }
+
+// valueOfMethod gives back the object it is called on.
+const valueOfMethod = "valueOf"
 
 // changeKeeps reports whether a function of the standard library that changes
 // its receiver keeps an object: the receiver itself, or a value put into it.
