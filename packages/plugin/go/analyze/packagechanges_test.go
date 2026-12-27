@@ -217,3 +217,23 @@ func TestUnreadablePackageLeavesTheOthers(test *testing.T) {
 
 const usedTextOfNames = "import { textOf } from \"names\";\n" +
 	"export function text(name: string): string { return textOf(name); }\n"
+
+// TestFilesOutsideOfAPackageAreNotRead holds that a file outside of the folder of a
+// package proves nothing, by an import or as the entry, because the checks of the files
+// of a package do not reach it.
+func TestFilesOutsideOfAPackageAreNotRead(test *testing.T) {
+	test.Parallel()
+
+	const (
+		outside = "node_modules/shared/price.js"
+		target  = "../shared/price.js"
+	)
+
+	imported := packageOfPrices(declaredClamp, "export { priceOf } from \""+target+"\";\n", usedClamp)
+	expectUndecided(test, withFiles(imported, map[string]string{outside: rightClamp}))
+
+	entry := packageOfPrices(declaredClamp, rightClamp, usedClamp)
+	expectUndecided(test, withFiles(entry, map[string]string{
+		outside: rightClamp, modulesOfUses: strings.ReplaceAll(esModule, "./index.js", target),
+	}))
+}

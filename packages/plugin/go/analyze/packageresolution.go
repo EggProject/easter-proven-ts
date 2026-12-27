@@ -136,7 +136,7 @@ func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string)
 	}
 
 	for _, file := range files {
-		if reason := analyzer.whyOneFileIsNotKnown(file); reason != "" {
+		if reason := analyzer.whyOneFileIsNotKnown(file, folder); reason != "" {
 			return reason
 		}
 	}
@@ -145,8 +145,8 @@ func (analyzer *Analyzer) readOtherFiles(program *driver.Program, folder string)
 }
 
 // whyOneFileIsNotKnown is the reason for which the text of a file, or a file that it
-// imports, is not the one that runs, or "".
-func (analyzer *Analyzer) whyOneFileIsNotKnown(file *shimast.SourceFile) string {
+// imports, is not the one that runs, or lies outside of the folder of its package, or "".
+func (analyzer *Analyzer) whyOneFileIsNotKnown(file *shimast.SourceFile, folder string) string {
 	if analyzer.packages.misread[string(file.FileName())] {
 		return "the text of " + path.Base(string(file.FileName())) + " cannot be read"
 	}
@@ -155,7 +155,19 @@ func (analyzer *Analyzer) whyOneFileIsNotKnown(file *shimast.SourceFile) string 
 		return "tools take different files for " + several
 	}
 
+	if slices.ContainsFunc(file.Imports(), func(specifier *shimast.Node) bool {
+		return isRelative(specifier.Text()) &&
+			!isInFolder(path.Join(path.Dir(string(file.FileName())), specifier.Text()), folder)
+	}) {
+		return path.Base(string(file.FileName())) + " imports a file outside of the package"
+	}
+
 	return ""
+}
+
+// isInFolder reports whether a path is a folder or lies in it.
+func isInFolder(name, folder string) bool {
+	return name == folder || strings.HasPrefix(name, folder+separator)
 }
 
 // foldersOf are the folders around the files of a package, up to its own folder.

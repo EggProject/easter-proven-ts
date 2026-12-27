@@ -420,7 +420,7 @@ func (analyzer *Analyzer) newPackageFunction(
 	folder := folders[settings.FirstElement]
 	function.folder = folder
 	function.running = manifests.runningFiles(folder, module)
-	function.unread = manifests.unreadable(function.running)
+	function.unread = manifests.unreadable(function.running, function.folder)
 
 	if !code.rests(path.Join(folder, settings.PackageFile), "") && function.unread == "" {
 		function.unread = "its package.json cannot be read"
@@ -464,8 +464,8 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 }
 
 // unreadable says why the files that can run for a package do not show what it does, or
-// returns "": one of them is not there or is no JavaScript.
-func (manifests *packageManifests) unreadable(files []string) string {
+// returns "": one of them is not there, is no JavaScript or lies outside of the package.
+func (manifests *packageManifests) unreadable(files []string, folder string) string {
 	if len(files) == settings.EmptyLength {
 		return "its package.json names no file that runs"
 	}
@@ -476,6 +476,8 @@ func (manifests *packageManifests) unreadable(files []string) string {
 			return "a file that its package.json names is not there"
 		case !isJavaScript(file):
 			return path.Base(file) + " is no JavaScript"
+		case !isInFolder(file, folder):
+			return path.Base(file) + " lies outside of the package"
 		default:
 		}
 	}
