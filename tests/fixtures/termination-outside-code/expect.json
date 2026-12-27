@@ -416,6 +416,144 @@
       "expression": "(() => { const all = new Set([{ index: 1 }]); module.placesOf({ matchAll: () => all }, { get count() { return 0; }, set count(value) { all.add({ index: all.size + 1 }); } }); })()",
       "throws": "ContractViolation",
       "message": "the loop that reads text (src/untrue-texts.ts:75) was stopped: the value is not what its type says"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeAll(module.lists.held.stored)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/module-lists.ts:10) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeByIndex(module.lists.held.stored)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values.length (src/module-lists.ts:16) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeNext(module.lists.held.seen)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/module-lists.ts:22) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeEach(module.lists.held.seen)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/module-lists.ts:28) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeKeys(module.lists.held.priced)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/module-lists.ts:34) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.fill(module.lists.held.stored)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads stored (src/module-lists.ts:40) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByAssertion()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByAssertion (src/hidden-conversions.ts:19) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByConstant()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByConstant (src/hidden-conversions.ts:39) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByField()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByField (src/hidden-conversions.ts:59) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByAny()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByAny (src/hidden-conversions.ts:80) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByComparison()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByComparison.length (src/hidden-conversions.ts:100) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByMinus()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByMinus.length (src/hidden-conversions.ts:120) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByNumber()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByNumber.length (src/hidden-conversions.ts:140) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByEquality()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByEquality.length (src/hidden-conversions.ts:160) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByKey()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByKey.length (src/hidden-conversions.ts:181) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByPublicField()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/hidden-conversions.ts:202) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByPrivateField()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/hidden-conversions.ts:232) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByVariable()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/hidden-conversions.ts:261) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByPattern()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/hidden-conversions.ts:287) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByCaughtError()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByCaughtError (src/hidden-conversions.ts:317) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readBySet()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads setBySet (src/hidden-conversions.ts:335) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.describeByParameter()",
+      "throws": "ContractViolation",
+      "message": "contract string violated at describe parameter name (src/hidden-conversions.ts:348): got object"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.describeIndexByParameter()",
+      "throws": "ContractViolation",
+      "message": "contract string violated at describeByIndex parameter name (src/hidden-conversions.ts:355): got object"
     }
   ]
 }

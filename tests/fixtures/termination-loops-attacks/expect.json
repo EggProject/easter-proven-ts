@@ -345,12 +345,6 @@
       {
         "code": "CP200",
         "file": "src/parameters.ts",
-        "line": 34,
-        "contains": ["End not proven for the for...of over values in parameterOfShared"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/parameters.ts",
         "line": 45,
         "contains": [
           "End not proven for the for...of over values in fieldHoldsParameter",

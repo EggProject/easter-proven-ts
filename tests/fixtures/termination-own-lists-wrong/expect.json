@@ -165,6 +165,161 @@
         "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
       },
       {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 17,
+        "contains": ["held is returned: held is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 22,
+        "contains": [
+          "End not proven for the for...of over values in storePassed",
+          "passed.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:23 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 32,
+        "contains": [
+          "passed is passed to pass, which runs code that can change passed, and parameter values of pass has a readonly field: passed is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 36,
+        "contains": [
+          "End not proven for the for...of over values in storeRenamed",
+          "renamed.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:37 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 46,
+        "contains": [
+          "End not proven for the for...of over values in storeGiven",
+          "given.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:47 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 56,
+        "contains": [
+          "End not proven for the for...of over values in storeCalled",
+          "called.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:57 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 62,
+        "contains": [
+          "called cannot be moved into parameter argument 2 of storeCalled.call, which can store it, because its body is not visible: called is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 66,
+        "contains": [
+          "End not proven for the for...of over values in storeChosen",
+          "chosen.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:67 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 72,
+        "contains": [
+          "isOther ? other : chosen is passed to storeChosen, which runs code that can change chosen, and parameter values of storeChosen has a readonly field: chosen is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 76,
+        "contains": [
+          "End not proven for the for...of over values in storeMissing",
+          "missing.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:77 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 87,
+        "contains": [
+          "End not proven for the for...of over values in storeAssigned",
+          "assigned.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:88 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 93,
+        "contains": [
+          "Contract not proven for end of the for loop in storeByIndex",
+          "values can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 99,
+        "contains": [
+          "indexed is passed to storeByIndex, which runs code that can change indexed, and parameter values of storeByIndex has a readonly field: indexed is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 103,
+        "contains": [
+          "Contract not proven for end of the for loop in fill",
+          "read can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 113,
+        "contains": [
+          "End not proven for the for...of over values in storeHeld",
+          "held.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:114 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in storeAll",
+          "stored.push(value) at src/a-list-of-the-module-that-is-exported.ts:10 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over values in storeRenamed",
+          "renamed.push(value) at src/a-list-of-the-module-that-is-exported.ts:16 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 21,
+        "contains": [
+          "End not proven for the for...of over values in storeOnly",
+          "only.push(value) at src/a-list-of-the-module-that-is-exported.ts:22 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/a-list-that-can-be-undefined.ts",
         "line": 3,

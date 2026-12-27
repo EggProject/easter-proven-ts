@@ -1301,7 +1301,8 @@ func (found *growth) isInNoField(symbol *shimast.Symbol) bool {
 // holdsAnother reports whether an enlarged variable holds another list than a variable
 // that the loop reads.
 func (found *growth) holdsAnother(enlarged, read *shimast.Symbol) bool {
-	if found.holdsMadeAfter(enlarged, read) {
+	if found.holdsMadeAfter(enlarged, read) ||
+		found.analyzer.isNeverGiven(enlarged, read) || found.analyzer.isNeverGiven(read, enlarged) {
 		return true
 	}
 

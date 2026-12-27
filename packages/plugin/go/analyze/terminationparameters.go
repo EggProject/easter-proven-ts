@@ -28,6 +28,51 @@ func (analyzer *Analyzer) areTwoParameters(one, other holderRoot) bool {
 		analyzer.areTwoLists(one.symbol, other.symbol)
 }
 
+// isNeverGiven reports whether no call in the program gives a parameter the list of a
+// constant that its module keeps for itself: every call makes another one, or names a
+// variable that holds another one. An exported constant stands in every program that
+// imports it, so nothing shows this about it. Where the module hands the list out in
+// another way, the emitted code stops the loop, as it does for areTwoLists.
+func (analyzer *Analyzer) isNeverGiven(constant, parameter *shimast.Symbol) bool {
+	function := functionOfParameter(parameter)
+
+	return function != nil && isConstant(constant) && analyzer.holdsNewValue(constant) &&
+		analyzer.isKeptByModule(constant.ValueDeclaration()) && !analyzer.isAssignedIn(parameter, function) &&
+		!mentionsArguments(function) && analyzer.isOnlyCalled(function, func(call *shimast.Node) bool {
+		argument := argumentFor(call, parameter)
+
+		return argument != nil && (analyzer.makesValue(argument) || analyzer.namesAnotherList(argument, constant))
+	})
+}
+
+// isKeptByModule reports whether a variable stands at the top of a module that does not
+// export it under any name.
+func (analyzer *Analyzer) isKeptByModule(declaration *shimast.Node) bool {
+	return outerFunction(declaration) == nil && !isGlobalName(declaration) &&
+		!slices.ContainsFunc(analyzer.exportedValues(sourceFileOf(declaration)), func(value *shimast.Symbol) bool {
+			return value.ValueDeclaration() == declaration
+		})
+}
+
+// namesAnotherList reports whether an expression is a variable whose declaration makes
+// its list, and is not the one of a constant.
+func (analyzer *Analyzer) namesAnotherList(expression *shimast.Node, constant *shimast.Symbol) bool {
+	root := analyzer.rootOf(expression)
+
+	return root.isMade() && root.symbol != constant
+}
+
+// areNeverGiven is isNeverGiven for the values that two expressions start with, in
+// either order.
+func (analyzer *Analyzer) areNeverGiven(one, other holderRoot) bool {
+	if other.origin == parameterOrigin {
+		one, other = other, one
+	}
+
+	return one.origin == parameterOrigin && other.origin == moduleOrigin && !one.isPath && !other.isPath &&
+		analyzer.isNeverGiven(other.symbol, one.symbol)
+}
+
 // getsOwnLists reports whether every call gives a parameter a list that the call
 // makes, or that only one variable of the caller holds.
 func (analyzer *Analyzer) getsOwnLists(parameter *shimast.Symbol) bool {

@@ -91,6 +91,8 @@ So **the upper bound of a length is no hypothesis of the check when the repetiti
 
 **Two names can mean one list.** A loop that reads `from` and fills `to` never ends when both are the same list, and no type says that they differ. Every call in the program has to show that the two are different: the call makes one of them, as in `copy(values, [])`, or one of them is a new list that a single variable of the caller holds. A call that does not show it, or a function that is given away as a value, makes the loop `CP200`. A call of another program is not known. The emitted code stops the loop then, as [the section about it](#code-that-the-program-does-not-show) says.
 
+The same holds for a parameter and a list of a module, as in `for (const entry of entries) { stored.push(entry); }` with `const stored: Entry[] = [];` outside of the function. Every call in the program has to give the function a list that it makes, or name a constant that makes another list. `storeAll(stored)` makes the loop `CP200`, also through a second function, a second name, `.call`, a callback or a default. When the module gives the list to other code in another way, the emitted code stops a loop that gets it back. It is not proven for a list that is exported, because another program can write `storeAll(stored)`, for a list in a field that is not hidden, such as `this.all`, or under a key, such as `groups[key]`.
+
 **A list that the same call has made is another one than a parameter,** because the function got the parameter before its code began. A variable holds such a list when its declaration and every assignment give it a new one: `[]`, `new Map()`, `{ ... }` or a copy. The same holds for `groups.get(key)`, where `groups` is a constant with `new Map()` of the same call and every use of it reads it or is the statement `groups.set(key, value)` with a value that the call has made. So the usual grouping is proven:
 
 ```typescript
@@ -210,6 +212,8 @@ flowchart TD
   F -->|no| C
   F -->|yes| G(["Proven, and the emitted code counts"])
 ```
+
+**An assertion, `any` or a field can hide such code inside the program too.** In `const name = loud as unknown as string`, nothing in `${name}${value}` shows the `toString` that adds to the list. There is no message, and the emitted code stops the loop: the check of the type does it where `name` goes through a parameter, and the count of the rounds does it everywhere else. [These programs](../tests/fixtures/termination-outside-code/src/hidden-conversions.ts) run in the tests.
 
 **The steps themselves are code of the other program.** A list is read through the function that its `Symbol.iterator` gives, so even `for (const value of values) { last = value; }`, whose round runs nothing, reads for ever when an object behind `value as readonly number[]` never says that it is done. A `Proxy` around an array passes `Array.isArray` and every check at the entry. So the content of the round decides nothing: a value whose maker is not visible is always counted.
 

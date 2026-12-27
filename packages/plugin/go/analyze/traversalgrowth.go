@@ -918,8 +918,8 @@ func (analyzer *Analyzer) isOnlyInField(expression, other *shimast.Node) bool {
 // areApart reports whether what two expressions start with never leads to the same
 // value: one of them is held by its variable alone, both are made by code of their
 // own, or one was made before the other. Two parameters are apart when every call in
-// the program shows it; a call of another program that gives one value twice is
-// stopped by the check of guardGrowth.
+// the program shows it, and so are a parameter and a list of a module; a call of
+// another program that gives one value twice is stopped by the check of guardGrowth.
 func (growth *growthSearch) areApart(one, other holderRoot) bool {
 	if one.symbol == other.symbol {
 		return false
@@ -927,6 +927,7 @@ func (growth *growthSearch) areApart(one, other holderRoot) bool {
 
 	return growth.isHeldOnce(one) || growth.isHeldOnce(other) || one.isMade() && other.isMade() ||
 		growth.isOlder(one, other) || growth.isOlder(other, one) ||
+		growth.analyzer.areNeverGiven(one, other) ||
 		!growth.isOfEarlierCall(one, other) && growth.analyzer.areTwoParameters(one, other)
 }
 
