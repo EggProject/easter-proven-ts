@@ -379,8 +379,8 @@ func emit(commandFlags flags, result *analyze.Result) int {
 type hostInput struct{ digest, realPath string }
 
 // hostInputs returns the files that a result rests on: those of the solver binary and
-// those of the installed packages whose code was read. A file without a real path is
-// gone, which ttsc takes for a change.
+// those of the installed packages whose code was read. An empty digest or real path is
+// that of a file that is not there.
 func hostInputs(result *analyze.Result, binary *solvers.Binary) map[string]hostInput {
 	inputs := map[string]hostInput{}
 	for name, digest := range binary.Digests {
@@ -401,6 +401,16 @@ func hostInputs(result *analyze.Result, binary *solvers.Binary) map[string]hostI
 	return inputs
 }
 
+// textOrNull is the witness of ttsc for a host input, which is null for a file that is
+// not there.
+func textOrNull(text string) *string {
+	if text == "" {
+		return nil
+	}
+
+	return &text
+}
+
 // transform prints the source-to-source envelope used by bundler adapters. It
 // declares the files of the solver binary and those of the installed packages whose
 // code was read as host inputs with their digests and real paths, the proof ttsc
@@ -409,19 +419,20 @@ func hostInputs(result *analyze.Result, binary *solvers.Binary) map[string]hostI
 func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary) int {
 	inputs := hostInputs(result, binary)
 	envelope := struct {
-		TypeScript         map[string]string `json:"typescript"`
-		HostInputHashes    map[string]string `json:"hostInputHashes"`
-		HostInputRealpaths map[string]string `json:"hostInputRealpaths"`
-		HostInputs         []string          `json:"hostInputs"`
+		TypeScript         map[string]string  `json:"typescript"`
+		HostInputHashes    map[string]*string `json:"hostInputHashes"`
+		HostInputRealpaths map[string]*string `json:"hostInputRealpaths"`
+		HostInputs         []string           `json:"hostInputs"`
 	}{
 		TypeScript:         map[string]string{},
-		HostInputHashes:    map[string]string{},
-		HostInputRealpaths: map[string]string{},
+		HostInputHashes:    map[string]*string{},
+		HostInputRealpaths: map[string]*string{},
 		HostInputs:         slices.Sorted(maps.Keys(inputs)),
 	}
 
 	for name, input := range inputs {
-		envelope.HostInputHashes[name], envelope.HostInputRealpaths[name] = input.digest, input.realPath
+		envelope.HostInputHashes[name] = textOrNull(input.digest)
+		envelope.HostInputRealpaths[name] = textOrNull(input.realPath)
 	}
 
 	// Every analysed file is listed, unchanged ones with their own text:

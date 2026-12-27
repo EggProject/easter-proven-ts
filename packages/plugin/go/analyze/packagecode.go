@@ -176,38 +176,31 @@ func newPackageCode() *packageCode {
 	}
 }
 
-// calledPackageCode finds the functions of installed packages that the project
-// calls by the name of an import.
+// calledPackageCode finds the functions of installed packages that the project calls, also
+// under another name (importOf).
 func (analyzer *Analyzer) calledPackageCode() *packageCode {
 	code := newPackageCode()
-	known := map[packageImport]*packageFunction{}
+	known := map[calledName]*packageFunction{}
+
+	var visit func(node *shimast.Node) bool
+
+	visit = func(node *shimast.Node) bool {
+		if node.Kind == shimast.KindCallExpression {
+			analyzer.addCall(code, known, node)
+		}
+
+		node.ForEachChild(visit)
+
+		return false
+	}
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if analyzer.isProjectFile(file) {
-			for _, specifier := range file.Imports() {
-				analyzer.addImport(code, known, file, specifier)
-			}
+			visit(file.AsNode())
 		}
 	}
 
 	return code
-}
-
-// addImport adds the calls of the names that an import of a package gives that is not
-// excluded.
-func (analyzer *Analyzer) addImport(
-	code *packageCode,
-	known map[packageImport]*packageFunction,
-	file *shimast.SourceFile,
-	specifier *shimast.Node,
-) {
-	if analyzer.options.Excluded(newImportedModule("", specifier.Text()).packageName) {
-		return
-	}
-
-	for _, name := range importedNames(specifier) {
-		analyzer.addCalls(code, known, file, specifier, name)
-	}
 }
 
 // defaultExport is the name of the default export of a module.
@@ -260,14 +253,6 @@ func namesInBraces(elements []*shimast.Node) []importedName {
 	return names
 }
 
-// packageImport is a name that the files of a folder import with a specifier.
-type packageImport struct {
-	folder    string
-	specifier string
-	exported  string
-	member    string
-}
-
 // add adds a function, or returns the same one that files of another folder import.
 func (code *packageCode) add(function *packageFunction) *packageFunction {
 	same := slices.IndexFunc(code.functions, func(known *packageFunction) bool {
@@ -285,79 +270,33 @@ func (code *packageCode) add(function *packageFunction) *packageFunction {
 	return function
 }
 
-// addCalls adds the calls of an imported name.
-func (analyzer *Analyzer) addCalls(
-	code *packageCode,
-	known map[packageImport]*packageFunction,
-	file *shimast.SourceFile,
-	specifier *shimast.Node,
-	name importedName,
-) {
-	imported := analyzer.checker.GetSymbolAtLocation(name.identifier)
-
-	for _, identifier := range analyzer.identifiersOf(file)[name.identifier.Text()] {
-		called := calledThrough(identifier, name.exported)
-		if called.call == nil || analyzer.checker.GetSymbolAtLocation(identifier) != imported {
-			continue
-		}
-
-		key := packageImport{
-			folder: path.Dir(string(file.FileName())), specifier: specifier.Text(), exported: called.exported,
-			member: called.member,
-		}
-		analyzer.addCall(code, known, key, called.call)
-	}
+// calledName is a name of a package that a call calls, and the signature that it has there.
+type calledName struct {
+	declaration *shimast.Node
+	imported    packageImport
 }
 
-// addCall adds one call, when the types of the package say that it gives a number, text
-// or boolean.
+// addCall adds a call of a name of a package that is not excluded, when the types of the
+// package say that it gives a number, text or boolean.
 func (analyzer *Analyzer) addCall(
-	code *packageCode, known map[packageImport]*packageFunction, key packageImport, call *shimast.Node,
+	code *packageCode, known map[calledName]*packageFunction, call *shimast.Node,
 ) {
+	imported, isImported := analyzer.importOf(call.Expression())
+	if !isImported || analyzer.options.Excluded(newImportedModule("", imported.specifier).packageName) {
+		return
+	}
+
 	declaration, returns := analyzer.packageSignature(call)
 	if declaration == nil {
 		return
 	}
 
-	if known[key] == nil {
-		known[key] = code.add(analyzer.newPackageFunction(code, key, call, declaration, returns))
+	name := calledName{imported: imported, declaration: declaration}
+	if known[name] == nil {
+		known[name] = code.add(analyzer.newPackageFunction(code, imported, call, declaration, returns))
 	}
 
-	code.called[call] = known[key]
-}
-
-// importedCall is a call of an exported name, or of a member of the default export.
-type importedCall struct {
-	call     *shimast.Node
-	exported string
-	member   string
-}
-
-// calledThrough returns the call whose callee is an imported name, or a member of
-// the object with all names or of the default export, and the exported name; nil for
-// every other use.
-func calledThrough(identifier *shimast.Node, exported string) importedCall {
-	callee, member := identifier, ""
-
-	if parent := identifier.Parent; (exported == "" || exported == defaultExport) &&
-		parent.Kind == shimast.KindPropertyAccessExpression && parent.Expression() == identifier &&
-		parent.Name().Kind == shimast.KindIdentifier {
-		callee, member = parent, parent.Name().Text()
-	}
-
-	if exported == "" {
-		exported, member = member, ""
-	}
-
-	for callee.Parent.Kind == shimast.KindParenthesizedExpression {
-		callee = callee.Parent
-	}
-
-	if parent := callee.Parent; parent.Kind == shimast.KindCallExpression && parent.Expression() == callee {
-		return importedCall{call: parent, exported: exported, member: member}
-	}
-
-	return importedCall{call: nil, exported: "", member: ""}
+	code.called[call] = known[name]
 }
 
 // packageSignature returns the declaration of the function of an installed package
@@ -440,11 +379,14 @@ func (analyzer *Analyzer) newPackageFunction(
 }
 
 // rests notes the digest of a file that the proofs rest on, so that a bundler that keeps
-// results runs the plugin again when the file changes. It reports whether the file is
+// results runs the plugin again when the file changes. A file that is not there gets an
+// empty digest, because the proofs rest on its absence. It reports whether the file is
 // there and still ends with the text that TypeScript read, which has no byte order mark.
 func (code *packageCode) rests(name, text string) bool {
 	content, readError := os.ReadFile(filepath.FromSlash(name))
 	if readError != nil {
+		code.digests[name] = ""
+
 		return false
 	}
 

@@ -42,7 +42,7 @@ func TestCodeOfPackagesIsAnInputOfTheBundler(test *testing.T) {
 
 	var result analyze.Result
 
-	result.PackageFiles = map[string]string{linked: "digest of the code", missing: "digest of a file that is gone"}
+	result.PackageFiles = map[string]string{linked: "digest of the code", missing: ""}
 
 	var binary solvers.Binary
 
@@ -54,10 +54,20 @@ func TestCodeOfPackagesIsAnInputOfTheBundler(test *testing.T) {
 	for name, expected := range map[string]hostInput{
 		solverFile: {digest: "digest of the solver", realPath: solverFile},
 		linked:     {digest: "digest of the code", realPath: stored},
-		missing:    {digest: "digest of a file that is gone", realPath: ""},
+		missing:    {digest: "", realPath: ""},
 	} {
 		if inputs[name] != expected {
 			test.Errorf("%s: got %v, want %v", name, inputs[name], expected)
 		}
+	}
+}
+
+// TestAbsentFileIsNull holds that ttsc gets null for the digest of a file that is not
+// there: it takes an empty text for a change, and runs the plugin on every build.
+func TestAbsentFileIsNull(test *testing.T) {
+	test.Parallel()
+
+	if textOrNull("") != nil || *textOrNull(solverFile) != solverFile {
+		test.Error("only the empty text is null")
 	}
 }

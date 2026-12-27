@@ -309,6 +309,24 @@ func TestFolderOfAPackageWithItsOwnManifest(test *testing.T) {
 	test.Errorf("the proof does not rest on the package.json of the folder: %v", result.PackageFiles)
 }
 
+// TestProofRestsOnAnAbsentManifest holds that a folder without a package.json is noted,
+// because one that comes later can put other files in the place of the proven ones.
+func TestProofRestsOnAnAbsentManifest(test *testing.T) {
+	test.Parallel()
+
+	project := withFiles(packageOfPrices(declaredClamp, "export { priceOf } from \"./source/one.js\";\n", usedClamp),
+		map[string]string{"node_modules/pricing/source/one.js": rightClamp})
+	_, result := runProject(test, project)
+
+	for name, digest := range result.PackageFiles {
+		if strings.HasSuffix(name, "pricing/source"+manifestOfOther) && digest == "" {
+			return
+		}
+	}
+
+	test.Errorf("the absence of the package.json is not noted: %v", result.PackageFiles)
+}
+
 // TestOverwrittenExportIsNoViolation holds that a wrong function that a right one
 // replaces is no violation, and that two wrong ones are.
 func TestOverwrittenExportIsNoViolation(test *testing.T) {

@@ -29,6 +29,7 @@ const (
 
 // commonExports is what a CommonJS file can export.
 type commonExports struct {
+	common *commonFiles
 	// members are the values that each name of the exports can get.
 	members map[string][]*shimast.Node
 	// unread is the place and the reason of a form that is not read, or empty.
@@ -204,7 +205,7 @@ func (resolver *commonResolver) member(file *shimast.SourceFile, name string) {
 // exports.
 func (resolver *commonResolver) memberOfWhole(value *shimast.Node, name string) {
 	value = assignedLast(value)
-	if copied := copiedExports(value); copied != nil {
+	if copied := resolver.analyzer.common.copiedExports(value); copied != nil {
 		value = copied
 	}
 
@@ -288,7 +289,7 @@ func (resolver *commonResolver) value(value *shimast.Node) {
 
 // called adds the function that a call of require gives.
 func (resolver *commonResolver) called(call *shimast.Node) {
-	if copiedExports(call) != nil {
+	if resolver.analyzer.common.copiedExports(call) != nil {
 		return
 	}
 

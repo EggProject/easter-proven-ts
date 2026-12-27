@@ -244,11 +244,11 @@ const writePackages = async (packages, parent) => {
   await Promise.all(
     Object.entries(packages).map(async ([packageName, files]) => {
       const directory = path.join(installed, packageName);
-      await mkdir(directory, { recursive: true });
       await Promise.all(
-        Object.entries(files).map(async ([file, text]) =>
-          writeFile(path.join(directory, file), text),
-        ),
+        Object.entries(files).map(async ([file, text]) => {
+          await mkdir(path.dirname(path.join(directory, file)), { recursive: true });
+          await writeFile(path.join(directory, file), text);
+        }),
       );
     }),
   );

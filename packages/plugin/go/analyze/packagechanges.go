@@ -192,7 +192,8 @@ func (analyzer *Analyzer) readsExports(call *shimast.Node) bool {
 	case shimast.KindExpressionStatement:
 		return true
 	case shimast.KindCallExpression:
-		return parent.Parent.Kind == shimast.KindExpressionStatement && againOf(parent.Parent) == placed.child
+		return parent.Parent.Kind == shimast.KindExpressionStatement &&
+			analyzer.common.againOf(parent.Parent) == placed.child
 	case shimast.KindVariableDeclaration:
 		return parent.Name().Kind != shimast.KindIdentifier || analyzer.nameOnlyReads(parent)
 	default:

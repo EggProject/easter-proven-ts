@@ -45,7 +45,9 @@ Of an installed package the plugin reads the types, and the JavaScript of [some 
 
 ### The JavaScript of a package
 
-When the project calls a function of a package by the name of an import, and its types give it one signature whose result is a number, a text or a boolean, also one that can be `undefined`, the plugin reads the JavaScript that runs for the import. It runs nothing of it, and it does not believe a type that a comment there states.
+When the project calls a function of a package, and its types give it one signature whose result is a number, a text or a boolean, also one that can be `undefined`, the plugin reads the JavaScript that runs for the import. It runs nothing of it, and it does not believe a type that a comment there states.
+
+The plugin follows the called name back to the package: through `priceOf!`, `prices["priceOf"]`, a `const` that holds the function, and files of the project that export it again with `export { priceOf } from` or `export * from`. It does not follow a `let`, or an object that the project makes, such as `{ ...prices }` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageimports_test.go)).
 
 ```ts
 import { lengthOf, named, priceOf } from "price-tools";

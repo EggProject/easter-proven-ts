@@ -73,7 +73,7 @@ const moduleTopLevel = "module top level"
 type Result struct {
 	Rewritten map[string]string
 	// PackageFiles are the SHA-256 digests of the files of installed packages that the
-	// proofs rest on, by their paths.
+	// proofs rest on, by their paths. A file that must stay absent has an empty digest.
 	PackageFiles map[string]string
 	// UnprovenPackages say for each function of an installed package that the project
 	// calls why its code does not prove the declared result, which stays believed.

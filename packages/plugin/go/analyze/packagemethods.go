@@ -133,7 +133,7 @@ func (reader *methodReader) module(expression *shimast.Node) {
 
 // whole takes in the object or the function that stands in the place of all exports.
 func (reader *methodReader) whole(value *shimast.Node) {
-	if copied := copiedExports(value); copied != nil {
+	if copied := reader.analyzer.common.copiedExports(value); copied != nil {
 		value = copied
 	}
 

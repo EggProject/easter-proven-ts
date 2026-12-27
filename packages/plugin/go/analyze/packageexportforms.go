@@ -17,6 +17,8 @@ type commonFiles struct {
 	required map[*shimast.Node]*shimast.SourceFile
 	// assigned are the names that each file assigns after their declaration.
 	assigned map[*shimast.SourceFile]map[string]bool
+	// helpers are the declarations of helpers that countHelpers counted in each file.
+	helpers map[*shimast.SourceFile]map[string]int
 	// changes are the places that can change the exports, or nil until they are read.
 	changes *changesOfExports
 }
@@ -24,7 +26,8 @@ type commonFiles struct {
 func newCommonFiles() *commonFiles {
 	return &commonFiles{
 		exports: map[*shimast.SourceFile]*commonExports{}, required: map[*shimast.Node]*shimast.SourceFile{},
-		assigned: map[*shimast.SourceFile]map[string]bool{}, changes: nil,
+		assigned: map[*shimast.SourceFile]map[string]bool{}, helpers: map[*shimast.SourceFile]map[string]int{},
+		changes: nil,
 	}
 }
 
@@ -102,14 +105,18 @@ func knownHelpers() map[string][]string {
 
 // hasHelpers reports whether the statements of a file declare helpers once, with a text
 // that the tool writes, and nothing assigns them again.
-func hasHelpers(file *shimast.SourceFile, names ...string) bool {
-	declared := map[string]int{}
+func (common *commonFiles) hasHelpers(file *shimast.SourceFile, names ...string) bool {
+	declared, isKnown := common.helpers[file]
+	if !isKnown {
+		declared = map[string]int{}
+		for _, statement := range file.Statements.Nodes {
+			countHelpers(declared, statement)
+		}
 
-	for _, statement := range file.Statements.Nodes {
-		countHelpers(declared, statement)
+		common.helpers[file] = declared
 	}
 
-	assigned := namesAssignedAnywhere(file.Statements.Nodes)
+	assigned := common.assignedIn(file)
 
 	return !slices.ContainsFunc(names, func(name string) bool {
 		return declared[name] != singleDeclaration || assigned[name]
@@ -165,15 +172,15 @@ const (
 	copyOfESBuild   = "__toCommonJS"
 )
 
-func hasHelpersOfESBuild(file *shimast.SourceFile, name string) bool {
-	return hasHelpers(file, name, "__defProp", "__getOwnPropDesc", "__getOwnPropNames", "__hasOwnProp", "__copyProps",
-		exportOfESBuild)
+func (common *commonFiles) hasHelpersOfESBuild(file *shimast.SourceFile, name string) bool {
+	return common.hasHelpers(file, name, "__defProp", "__getOwnPropDesc", "__getOwnPropNames", "__hasOwnProp",
+		"__copyProps", exportOfESBuild)
 }
 
 // copiedExports is the object with the names of the exports in what esbuild writes for
 // an ES module: __export(names, { priceOf: () => priceOf }) and
 // module.exports = __toCommonJS(names); nil for any other value.
-func copiedExports(value *shimast.Node) *shimast.Node {
+func (common *commonFiles) copiedExports(value *shimast.Node) *shimast.Node {
 	if value.Kind != shimast.KindCallExpression || !isNamed(value.Expression(), copyOfESBuild) ||
 		len(value.Arguments()) != singleArgument ||
 		value.Arguments()[settings.FirstElement].Kind != shimast.KindIdentifier {
@@ -183,7 +190,7 @@ func copiedExports(value *shimast.Node) *shimast.Node {
 	file, names := sourceFileOf(value), value.Arguments()[settings.FirstElement].Text()
 
 	object := namedExports(file, names)
-	if object == nil || !hasHelpersOfESBuild(file, copyOfESBuild) || !onlyExports(file.AsNode(), names) {
+	if object == nil || !common.hasHelpersOfESBuild(file, copyOfESBuild) || !onlyExports(file.AsNode(), names) {
 		return nil
 	}
 
@@ -262,7 +269,8 @@ func (analyzer *Analyzer) commonExportsOf(file *shimast.SourceFile) *commonExpor
 	}
 
 	exported := &commonExports{
-		members: map[string][]*shimast.Node{}, wholes: nil, stars: nil, unread: packageDoubt{location: "", reason: ""},
+		common: analyzer.common, members: map[string][]*shimast.Node{}, wholes: nil, stars: nil,
+		unread: packageDoubt{location: "", reason: ""},
 	}
 	analyzer.common.exports[file] = exported
 
@@ -312,7 +320,7 @@ func (*commonExports) isHelper(node *shimast.Node) bool {
 
 // isStar takes in a statement that exports all names of a module again.
 func (exported *commonExports) isStar(node *shimast.Node) bool {
-	again := againOf(node)
+	again := exported.common.againOf(node)
 	if again == nil {
 		return false
 	}
@@ -323,7 +331,7 @@ func (exported *commonExports) isStar(node *shimast.Node) bool {
 }
 
 // againOf is the module whose names a statement all exports again, or nil.
-func againOf(statement *shimast.Node) *shimast.Node {
+func (common *commonFiles) againOf(statement *shimast.Node) *shimast.Node {
 	if statement.Kind != shimast.KindExpressionStatement || statement.Expression().Kind != shimast.KindCallExpression {
 		return nil
 	}
@@ -332,10 +340,10 @@ func againOf(statement *shimast.Node) *shimast.Node {
 	case len(arguments) < argumentsOfStar:
 		return againOfBabel(statement)
 	case calledIn(statement, exportStarName) != nil && isNamed(arguments[settings.SecondArgument], exportsName) &&
-		hasHelpers(sourceFileOf(statement), exportStarName, "__createBinding"):
+		common.hasHelpers(sourceFileOf(statement), exportStarName, "__createBinding"):
 		return arguments[settings.FirstElement]
 	case calledIn(statement, starOfESBuild) != nil &&
-		hasHelpersOfESBuild(sourceFileOf(statement), starOfESBuild):
+		common.hasHelpersOfESBuild(sourceFileOf(statement), starOfESBuild):
 		return arguments[settings.SecondArgument]
 	default:
 		return nil
