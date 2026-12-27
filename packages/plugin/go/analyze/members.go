@@ -431,6 +431,10 @@ const (
 	// toReversedMethod gives a new array.
 	toReversedMethod = "toReversed"
 	concatMethod     = "concat"
+	flatMethod       = "flat"
+	flatMapMethod    = "flatMap"
+	withMethod       = "with"
+	toSplicedMethod  = "toSpliced"
 	fromMethod       = "from"
 	shiftMethod      = "shift"
 	fillMethod       = "fill"

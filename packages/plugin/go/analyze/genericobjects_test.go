@@ -86,7 +86,7 @@ export function wrong(): void { made<PositiveNumber>("tea").set(-1); }
 `},
 		"an argument of a method of an object that a generic function returns again": {
 			// A function without a body can also change the object it gets.
-			want: append(isUndecided(), unprovenCode), source: box + `
+			want: []string{unprovenCode, violatedCode, unprovenCode}, source: box + `
 declare function same<Type>(box: Box<Type>): Box<Type>;
 export function wrong(box: Box<PositiveNumber>): void { same(box).set(-1); }
 `,

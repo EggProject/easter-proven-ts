@@ -37,12 +37,7 @@ type resultAlias struct {
 func (prover *prover) aliasResults(
 	node, declaration *shimast.Node, effects *functionEffects, result, receiver value, arguments []value,
 ) {
-	declared := anythingShape()
-	if stepped := prover.analyzer.steppedType(node); stepped != nil {
-		declared = arrayShape(stepped)
-	} else if returned := prover.analyzer.returnedType(declaration); returned != nil {
-		declared = prover.analyzer.shapeOf(returned)
-	}
+	declared := prover.typeOfResult(node, declaration)
 
 	callee := calleeOf(node)
 	if disturbed := effects.disturbed.receiver; disturbed.returned && isMemberAccess(callee) {
@@ -63,6 +58,27 @@ func (prover *prover) aliasResults(
 			})
 		}
 	}
+}
+
+// typeOfResult is the type of the result of a call. What the arguments say of a generic
+// one shows the conditions that it keeps.
+func (prover *prover) typeOfResult(call, declaration *shimast.Node) *shape {
+	if stepped := prover.analyzer.steppedType(call); stepped != nil {
+		return arrayShape(stepped)
+	}
+
+	returned := prover.analyzer.returnedType(declaration)
+	if returned == nil {
+		return anythingShape()
+	}
+
+	if prover.analyzer.isOpen(returned) {
+		if inferred := prover.typeAtCall(call, declaration, returned); inferred != nil {
+			return inferred
+		}
+	}
+
+	return prover.analyzer.shapeOf(returned)
 }
 
 // returnedType is the declared type of what a function returns, or resolves

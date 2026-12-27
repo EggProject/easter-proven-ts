@@ -42,7 +42,7 @@ func expectCorrectPrograms(test *testing.T, programs map[string]string) {
 }
 
 // isViolated is the report of a value that breaks its condition.
-func isViolated() []string { return []string{"[CP100]"} }
+func isViolated() []string { return []string{violatedCode} }
 
 // isUndecided are the reports of a returned value whose type the plugin cannot
 // work out: one for the type and one for the value.
@@ -50,6 +50,9 @@ func isUndecided() []string { return []string{unprovenCode, unprovenCode} }
 
 // unprovenCode begins the report of something that is not proven.
 const unprovenCode = "[CP200]"
+
+// violatedCode begins the report of something that can be wrong.
+const violatedCode = "[CP100]"
 
 // The declaration of a field or a method names a type parameter, and only the
 // type of the object says what it stands for.

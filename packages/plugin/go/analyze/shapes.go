@@ -61,6 +61,10 @@ type shape struct {
 	// scope what the type parameters in it stand for.
 	signature *shimast.Node
 	scope     *typeScope
+	// use is what the type parameters of a generic declaration stand for in a use of it.
+	use *typeScope
+	// promised is the type argument of a Promise of the standard library.
+	promised *shape
 	// reference is a generic type with its type arguments whose structure is not read:
 	// Promise<Item>, Box<Item>.
 	reference *shimast.Node
@@ -81,6 +85,8 @@ type shape struct {
 	// dependent is set when a type parameter in written stands for a type argument, which
 	// the annotation does not show.
 	dependent bool
+	// inferred marks the type of an object literal, which nothing written declares.
+	inferred bool
 	// readonly marks readonly T[], ReadonlyArray<T> and readonly tuples.
 	readonly bool
 	// unresolved marks a shapeAnything for a type the plugin does not know,
@@ -158,7 +164,8 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, reference: nil, written: nil,
-		dependent: false, literal: "", fields: nil, signature: nil, scope: nil, readonly: false, unresolved: false,
+		dependent: false, literal: "", fields: nil, signature: nil, scope: nil, use: nil, promised: nil,
+		inferred: false, readonly: false, unresolved: false,
 		open: false, contractFree: false, enumerated: false, void: false, indexed: nil, signatures: nil,
 		partlyIndexed: false, writableKeys: false, outside: false, fixed: false,
 		unfollowed: false,
@@ -685,8 +692,12 @@ func (analyzer *Analyzer) aliasShape(resolved *shape, declaration *shimast.Node)
 	}
 
 	analyzer.fillAfter(resolved, []*shape{body}, func() {
-		name := resolved.name
+		name, use := resolved.name, resolved.use
 		*resolved = *body
+
+		if body.use == nil {
+			resolved.use = use
+		}
 
 		switch body.kind {
 		case shapeScalar, shapeAnything, shapeNever, shapeNonNullish:
@@ -705,12 +716,51 @@ func (analyzer *Analyzer) standardLibraryShape(
 	symbol *shimast.Symbol,
 	declaration *shimast.Node,
 ) *shape {
+	if symbol.Name() == awaitedTypeName && len(typeNode.TypeArguments()) == singleMember {
+		return analyzer.awaitedReference(typeNode)
+	}
+
 	if isTypeAlias(declaration) &&
 		len(declaration.TypeParameters()) > settings.EmptyLength {
 		return analyzer.withRecordIndex(typeNode, symbol, analyzer.usedShape(typeNode, symbol, declaration))
 	}
 
 	return analyzer.collectionShape(typeNode, symbol.Name())
+}
+
+// awaitedReference resolves Awaited<Type>.
+func (analyzer *Analyzer) awaitedReference(typeNode *shimast.Node) *shape {
+	awaiting := typeNode.TypeArguments()[elementMember]
+	if awaited, known := analyzer.awaitedAnnotation(awaiting); known && !analyzer.isOpen(awaiting) {
+		return awaited
+	}
+
+	return analyzer.notStructural(typeNode)
+}
+
+// awaitedAnnotation is awaitedShape for a written type. A union is taken apart here: as
+// one shape it does not say what its Promise resolves to.
+func (analyzer *Analyzer) awaitedAnnotation(typeNode *shimast.Node) (*shape, bool) {
+	switch typeNode.Kind {
+	case shimast.KindParenthesizedType:
+		return analyzer.awaitedAnnotation(typeNode.AsParenthesizedTypeNode().Type)
+	case shimast.KindUnionType:
+		members := typeNode.AsUnionTypeNode().Types.Nodes
+		awaited := make([]*shape, settings.EmptyLength, len(members))
+
+		for _, member := range members {
+			resolved, known := analyzer.awaitedAnnotation(member)
+			if !known {
+				return nil, false
+			}
+
+			awaited = append(awaited, resolved)
+		}
+
+		return analyzer.unionOf(awaited), true
+	default:
+		return analyzer.awaitedShape(analyzer.shapeOf(typeNode))
+	}
 }
 
 // collectionShape resolves the types of the standard library that are no alias.
@@ -728,7 +778,12 @@ func (analyzer *Analyzer) collectionShape(typeNode *shimast.Node, name string) *
 
 	build, found := standardLibraryShapes()[name]
 	if !found || len(members) != build.arguments {
-		return analyzer.outsideShape(typeNode)
+		resolved := analyzer.outsideShape(typeNode)
+		if analyzer.promisedType(typeNode) != nil {
+			resolved.promised = members[elementMember]
+		}
+
+		return resolved
 	}
 
 	return build.shape(nodeText(sourceFileOf(typeNode), typeNode), members)

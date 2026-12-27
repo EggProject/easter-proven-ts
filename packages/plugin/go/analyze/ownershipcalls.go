@@ -758,8 +758,8 @@ func sameArrayMethods() []string {
 // elements.
 func elementMethods() []string {
 	return []string{
-		filterMethod, sliceMethod, concatMethod, toSortedMethod, toReversedMethod, "toSpliced", "with", findMethod,
-		findLastMethod, "at", "flat", popMethod, shiftMethod, spliceMethod, valuesMethod,
+		filterMethod, sliceMethod, concatMethod, toSortedMethod, toReversedMethod, toSplicedMethod, withMethod,
+		findMethod, findLastMethod, "at", flatMethod, popMethod, shiftMethod, spliceMethod, valuesMethod,
 	}
 }
 
@@ -917,7 +917,7 @@ func (walker *ownershipWalker) arrayResultHolders(node, callee *shimast.Node) []
 
 // callbackResultMethods return what their callback returns, or hold it.
 func callbackResultMethods() []string {
-	return []string{mapMethod, "flatMap", reduceMethod, reduceRightMethod}
+	return []string{mapMethod, flatMapMethod, reduceMethod, reduceRightMethod}
 }
 
 // callbackResultHolders are the holders of what a callback returns: the

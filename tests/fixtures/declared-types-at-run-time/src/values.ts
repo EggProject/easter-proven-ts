@@ -40,3 +40,11 @@ export enum Mixed {
 export function isNamed(value: Mixed): boolean {
   return value === Mixed.Name;
 }
+
+export enum Flag {
+  Only = 4,
+}
+
+export function hasFlag(flag: Flag): boolean {
+  return flag === Flag.Only;
+}

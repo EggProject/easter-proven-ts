@@ -470,6 +470,41 @@ Keep each number the loop changes inside a condition of the library after every 
 
 Source: [loops that are not proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-unproven/src/main.ts), [a result tested after the loop](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/paired-counts.ts), [loops that are proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-proven/src/main.ts), [the search](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/invariants.go).
 
+### The reason is `the prover does not know the type of ...`
+
+A value is stored in an object, and nothing written says which type this object has. TypeScript infers `Box<number>` for the field `box`, and drops from it whether `number` was a condition type:
+
+```ts
+export class Shelf {
+  box = emptyBox();
+}
+
+export function lower(shelf: Shelf): void {
+  shelf.box.value = -1;
+}
+```
+
+```text
+[CP200] Contract not proven for value assigned to shelf.box.value in lower.
+  at:          src/unknown-object.ts:16
+  function:    lower
+  obligation:  value assigned to shelf.box.value
+  condition:   the type of shelf.box.value
+  hypotheses:  (none)
+  reason:      the proof depends on values the prover does not analyse: value assigned to shelf.box.value (the prover does not know the type of shelf.box.value; write the type of the variable that holds the object)
+  suggestion:  guard the value before using it, for example with a comparison that throws or falls back
+```
+
+Correct: write the type at the field or the variable that holds the object, with the condition when the object has one:
+
+```ts
+export class Shelf {
+  box: Box<number> = emptyBox();
+}
+```
+
+Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/unknown-object.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/unknown-object.ts).
+
 ### The reason is `z3 answered unknown`
 
 The solver did not decide the query within its fixed limit. Give a partial result a name and a guard, or move it into a function with a condition as its return type. See [Speed](https://github.com/EggProject/easter-proven-ts/wiki/Speed).

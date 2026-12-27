@@ -564,11 +564,30 @@ func (prover *prover) exposeWrittenUnknown(written *shimast.Node) {
 		declared = anythingShape()
 	}
 
+	checked := prover.checkedTypes(declared, written)
+
 	prover.eachName(func(name *followedName) {
-		if prover.writtenBehind(declared, written, name) && !prover.allowsTheSame(declared, written, name) {
+		if prover.writtenBehind(declared, written, name) && !prover.allowsTheSame(declared, written, name) &&
+			all(checked, func(one *shape) bool { return prover.writtenBehind(one, written, name) }) {
 			prover.exposeValue(name.value)
 		}
 	})
+}
+
+// checkedTypes are the types that a value has to fit each of, when it is written through an
+// expression whose annotations do not show its type: the members of the type that
+// the plugin infers.
+func (prover *prover) checkedTypes(declared *shape, written *shimast.Node) []*shape {
+	if declared.kind != shapeAnything {
+		return nil
+	}
+
+	inferred := prover.objectType(written)
+	if inferred == nil {
+		return nil
+	}
+
+	return flattened(inferred)
 }
 
 // allowsTheSame reports whether the annotations do not show what can be written

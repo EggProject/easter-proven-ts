@@ -64,7 +64,7 @@ func TestVariablesWhoseValuesAreNotFollowed(test *testing.T) {
 export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body.source + endOfFunction}
 	}
 
-	programs["an object that is not followed"] = reportedProgram{want: isUnfollowed(), source: boxedValue + `
+	programs["a field of an object literal"] = reportedProgram{want: isViolated(), source: boxedValue + `
 export function wrong(first: Box<number>, second: Box<PositiveNumber>): void {
   let { box } = { box: second };
   box = first;

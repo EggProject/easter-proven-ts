@@ -1099,22 +1099,36 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/write-into-a-generic-object.ts",
-        "line": 8,
-        "contains": ["Contract not proven for value assigned to one.value in inAnArray"]
+        "line": 17,
+        "contains": [
+          "Contract violated: value assigned to one.value in inAnArrayWrong can break PositiveOrZeroNumber"
+        ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/write-into-a-generic-object.ts",
-        "line": 14,
-        "contains": ["Contract not proven for value assigned to made.box.value in inAnObject"]
+        "line": 28,
+        "contains": [
+          "Contract violated: value assigned to made.box.value in inAnObjectWrong can break PositiveOrZeroNumber"
+        ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/write-into-a-generic-object.ts",
-        "line": 19,
-        "contains": ["Contract not proven for value assigned to copy.value in fromTheLibrary"]
+        "line": 38,
+        "contains": [
+          "Contract violated: value assigned to copy.value in fromTheLibraryWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/write-into-a-generic-object.ts",
+        "line": 51,
+        "contains": [
+          "Contract violated: value assigned to one.value in replacedWrong can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

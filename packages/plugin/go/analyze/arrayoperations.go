@@ -45,7 +45,7 @@ func arrayOperations() map[string]arrayOperationKind {
 	return map[string]arrayOperationKind{
 		mapMethod:      (*prover).arrayMap,
 		filterMethod:   (*prover).arrayFilter,
-		"flatMap":      (*prover).arrayFlatMap,
+		flatMapMethod:  (*prover).arrayFlatMap,
 		"every":        (*prover).arrayEvery,
 		"some":         (*prover).arraySome,
 		findMethod:     (*prover).arrayFind,

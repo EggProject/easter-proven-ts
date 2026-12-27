@@ -195,11 +195,27 @@ func (prover *prover) argumentShape(parameter, call *shimast.Node) *shape {
 // only certain values at a call ("up" | "down", true, null). Such a type has no
 // condition that TypeScript does not show, as number and string can have.
 func (prover *prover) asksForLiteral(parameter, call *shimast.Node) bool {
+	if prover.analyzer.takesArgumentType(parameter.Parent, parameter.Type()) {
+		return false
+	}
+
 	index := slices.Index(argumentParameters(parameter.Parent), parameter)
 	taken := prover.analyzer.checker.GetResolvedSignature(call).Parameters()
 
 	return index != notFound && index < len(taken) &&
 		onlyLiterals(shimchecker.Checker_getTypeOfSymbol(prover.analyzer.checker, taken[index]))
+}
+
+// takesArgumentType reports whether an annotation names a type parameter of its callee
+// that is inferred from the argument, so that a literal there says nothing of what is
+// asked for. A key of an object has no condition.
+func (analyzer *Analyzer) takesArgumentType(callee, annotation *shimast.Node) bool {
+	return slices.ContainsFunc(callee.TypeParameters(), func(parameter *shimast.Node) bool {
+		constraint := parameter.AsTypeParameterDeclaration().Constraint
+
+		return constraint != nil && !isKeyof(constraint) &&
+			mentionsTypeParameter(analyzer, annotation, parameter.Symbol())
+	})
 }
 
 func onlyLiterals(current *shimchecker.Type) bool {
@@ -241,7 +257,37 @@ func (prover *prover) callScopes(call, callee *shimast.Node) ([]*typeScope, bool
 		scopes = []*typeScope{nil}
 	}
 
-	return prover.withWrittenArguments(call, callee, scopes), known
+	return prover.analyzer.withCalleeConstraints(callee, prover.withWrittenArguments(call, callee, scopes)), known
+}
+
+// withCalleeConstraints are the scopes in which a type parameter of a callee that stands
+// for no written type has what its constraint allows there: put<Kind extends Type>
+// of a Box<PositiveNumber> takes a PositiveNumber.
+func (analyzer *Analyzer) withCalleeConstraints(callee *shimast.Node, scopes []*typeScope) []*typeScope {
+	for _, parameter := range callee.TypeParameters() {
+		constraint := parameter.AsTypeParameterDeclaration().Constraint
+		if constraint == nil || !analyzer.isOpen(constraint) {
+			continue
+		}
+
+		for index := range scopes {
+			scopes[index] = analyzer.withConstraintOf(scopes[index], parameter.Symbol(), constraint)
+		}
+	}
+
+	return scopes
+}
+
+// withConstraintOf is a scope in which a type parameter that has no type yet stands for
+// what its constraint allows.
+func (analyzer *Analyzer) withConstraintOf(
+	scope *typeScope, symbol *shimast.Symbol, constraint *shimast.Node,
+) *typeScope {
+	if scope == nil || scope.parameters[symbol] != nil {
+		return scope
+	}
+
+	return scope.inner(symbol, analyzer.shapeWithin(scope, constraint))
 }
 
 // withWrittenArguments are the scopes with the type arguments that are written
@@ -307,6 +353,12 @@ func (analyzer *Analyzer) scopeOfClass(use, wanted *shimast.Node, outer *typeSco
 // of something around the callee, or the type this, and nothing at the call says
 // what it stands for. Inside of its own declaration it stands for itself.
 func (prover *prover) isUnexplained(call, callee, annotation *shimast.Node) bool {
+	return prover.namesUnexplained(call, callee, annotation) ||
+		len(call.TypeArguments()) == settings.EmptyLength && prover.hasUnexplainedConstraint(call, callee, annotation)
+}
+
+// namesUnexplained is isUnexplained for what the annotation itself names.
+func (prover *prover) namesUnexplained(call, callee, annotation *shimast.Node) bool {
 	accessed := calleeOf(call)
 	isOfAnotherObject := isMemberAccess(accessed) && skipOuter(accessed.Expression()).Kind != shimast.KindThisKeyword
 
@@ -317,5 +369,18 @@ func (prover *prover) isUnexplained(call, callee, annotation *shimast.Node) bool
 
 	return prover.analyzer.namesOpen(annotation, func(declaration *shimast.Node) bool {
 		return !isInside(declaration, callee) && (isOfAnotherObject || !isInside(call, declaration.Parent))
+	})
+}
+
+// hasUnexplainedConstraint is isUnexplained for the constraints of the type parameters of
+// the callee itself, which stand for no more than that. A constraint can name only a
+// type parameter before its own here, so that this ends.
+func (prover *prover) hasUnexplainedConstraint(call, callee, annotation *shimast.Node) bool {
+	return slices.ContainsFunc(callee.TypeParameters(), func(parameter *shimast.Node) bool {
+		constraint := parameter.AsTypeParameterDeclaration().Constraint
+
+		return constraint != nil && !isInside(annotation, parameter) &&
+			mentionsTypeParameter(prover.analyzer, annotation, parameter.Symbol()) &&
+			prover.isUnexplained(call, callee, constraint)
 	})
 }

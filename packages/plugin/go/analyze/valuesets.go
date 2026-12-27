@@ -131,6 +131,20 @@ func combinedValues(members []*shape) string {
 		"((checked & " + others + ") === 0 || (checked & " + others + ") === " + others + ")"
 }
 
+// orCombined accepts the same for an enum that has only one member, which is the type
+// of that member. The type of one member of several is only its value.
+func orCombined(current *shape) string {
+	if current.declaration == nil || current.declaration.Kind != shimast.KindEnumDeclaration {
+		return ""
+	}
+
+	if combined := combinedValues([]*shape{current}); combined != "" {
+		return orElse + combined
+	}
+
+	return ""
+}
+
 // bitsOf are the bits that the operators of JavaScript take from a number: its
 // integer part modulo 2^32, from -2^31 to 2^31 - 1 (ECMAScript, ToInt32). It
 // reports false for a text.

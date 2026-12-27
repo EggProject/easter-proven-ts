@@ -121,8 +121,82 @@ func (analyzer *Analyzer) relatesTo(
 		return analyzer.fieldsRelateTo(source, target, inferred)
 	case shimast.KindFunctionType, shimast.KindConstructorType:
 		return analyzer.functionRelatesTo(source, target, inferred)
+	case shimast.KindTypeReference:
+		if arguments, known := analyzer.argumentsLike(target, source); known {
+			return analyzer.argumentsRelateTo(arguments, target.TypeArguments(), inferred)
+		}
 	default:
-		return analyzer.elementRelatesTo(source, analyzer.writtenArrayOf(target), inferred)
+	}
+
+	return analyzer.elementRelatesTo(source, analyzer.writtenArrayOf(target), inferred)
+}
+
+// argumentsLike are the type arguments of a type when it is a use of the generic
+// declaration that a written type names: those of Wrapper<Item> for Wrapper<infer Value>.
+func (analyzer *Analyzer) argumentsLike(written *shimast.Node, current *shape) ([]*shape, bool) {
+	if written.Kind != shimast.KindTypeReference || analyzer.incomplete[current] {
+		return nil, false
+	}
+
+	count := len(written.TypeArguments())
+	if current.promised != nil {
+		return []*shape{current.promised}, analyzer.promisedType(written) != nil
+	}
+
+	symbol := resolveTypeSymbol(analyzer.checker, written.AsTypeReferenceNode().TypeName)
+	if symbol == nil || current.use == nil || !slices.Contains(symbol.Declarations(), current.use.declaration) {
+		return nil, false
+	}
+
+	parameters := current.use.declaration.TypeParameters()
+	if len(parameters) < count {
+		return nil, false
+	}
+
+	arguments := make([]*shape, settings.EmptyLength, count)
+	for _, parameter := range parameters[:count] {
+		arguments = append(arguments, current.use.parameters[parameter.Symbol()])
+	}
+
+	return arguments, true
+}
+
+// argumentsRelateTo compares the type arguments of two uses of one generic declaration,
+// as TypeScript infers from them. How a declaration uses a type parameter is not looked
+// at, so an argument that is written out has to be the same type.
+func (analyzer *Analyzer) argumentsRelateTo(
+	sources []*shape,
+	targets []*shimast.Node,
+	inferred map[*shimast.Symbol]*shape,
+) relation {
+	for index, target := range targets {
+		if !hasInferredPlace(target) {
+			if analyzer.identityOf(sources[index]) != analyzer.identityOf(analyzer.shapeOf(target)) {
+				return undecidedRelation
+			}
+		} else if analyzer.relatesTo(sources[index], target, inferred) != related {
+			return undecidedRelation
+		}
+	}
+
+	return related
+}
+
+// awaitedShape is what await gives for a value of a type: Awaited of the standard
+// library. It reports false when the object can have a then that is not followed.
+func (analyzer *Analyzer) awaitedShape(current *shape) (*shape, bool) {
+	switch {
+	case current.promised != nil:
+		return analyzer.awaitedShape(current.promised)
+	case current.kind == shapeUnion:
+		return analyzer.eachMember(current.members, analyzer.awaitedShape)
+	case isPrimitiveShape(current) || current.kind == shapeArray || current.kind == shapeTuple ||
+		analyzer.isContractFree(current, map[*shape]bool{}):
+		return current, true
+	default:
+		fields, known := analyzer.objectFields(current)
+
+		return current, known && fieldNamed(fields, thenMethod) == nil
 	}
 }
 

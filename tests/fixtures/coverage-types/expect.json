@@ -196,18 +196,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/awaited-type.ts",
-        "line": 3,
-        "contains": ["Contract not proven for return value of price"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/awaited-type.ts",
-        "line": 4,
-        "contains": ["Contract not proven for return value of price"]
-      },
-      {
-        "code": "CP200",
         "file": "src/bigint-type.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of counted"]
@@ -957,18 +945,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/awaited-object-type.ts",
-        "line": 5,
-        "contains": ["Contract not proven for return value of awaited"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/awaited-object-type.ts",
-        "line": 6,
-        "contains": ["Contract not proven for return value of awaited"]
-      },
-      {
         "code": "CP100",
         "file": "src/own-intrinsic-type.ts",
         "line": 14,
@@ -1291,6 +1267,28 @@
         "file": "src/typeof-copied-field.ts",
         "line": 25,
         "contains": ["Contract not proven for initial value of variable value in Holder.read"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/awaited-object-type.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: return value.price of awaitedWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/awaited-type.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/infer-type.ts",
+        "line": 23,
+        "contains": [
+          "Contract violated: return value of unwrappedWrong can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

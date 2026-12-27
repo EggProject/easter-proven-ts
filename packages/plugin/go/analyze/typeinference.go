@@ -1,0 +1,352 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// inferredArguments are the type parameters of a callee that the arguments of a call
+// say, as TypeScript infers them, but with the conditions that it drops. The union
+// of all that is passed for a type parameter stands for it. One that is passed in a
+// way that is not followed is left out.
+func (prover *prover) inferredArguments(
+	call, callee *shimast.Node, parameters []*shimast.Node,
+) map[*shimast.Symbol]*shape {
+	inference := typeInference{
+		analyzer: prover.analyzer, candidates: map[*shimast.Symbol][]*shape{}, unknown: map[*shimast.Symbol]bool{},
+	}
+	for _, parameter := range parameters {
+		inference.candidates[parameter.Symbol()] = nil
+	}
+
+	for index, parameter := range argumentParameters(callee) {
+		if parameter.Type() != nil && inference.namesAny(parameter.Type()) {
+			prover.inferFrom(&inference, parameter, passedFor(call, parameter, index))
+		}
+	}
+
+	return inference.arguments()
+}
+
+// inferFrom compares all that a parameter gets with its annotation.
+func (prover *prover) inferFrom(inference *typeInference, parameter *shimast.Node, passed []*shimast.Node) {
+	if !all(passed, func(argument *shimast.Node) bool {
+		return prover.infersFrom(inference, parameter, argument)
+	}) {
+		inference.giveUp(parameter.Type())
+	}
+}
+
+// infersFrom compares one argument with the annotation of the parameter that gets it.
+func (prover *prover) infersFrom(inference *typeInference, parameter, passed *shimast.Node) bool {
+	written := parameter.Type()
+
+	switch {
+	case isSpread(passed):
+		return false
+	case isRestParameter(parameter):
+		element := prover.analyzer.writtenArrayOf(written).element
+
+		return element != nil && inference.from(element, prover.partType(passed))
+	default:
+		return inference.from(written, prover.partType(passed))
+	}
+}
+
+// passedFor are the arguments of a call that a parameter gets.
+func passedFor(call, parameter *shimast.Node, index int) []*shimast.Node {
+	arguments := call.Arguments()
+	if index >= len(arguments) {
+		return nil
+	}
+
+	if isRestParameter(parameter) || slices.ContainsFunc(arguments[:index+singleArgument], isSpread) {
+		return arguments[index:]
+	}
+
+	return arguments[index : index+singleArgument]
+}
+
+// typeInference collects what is passed for the type parameters of a callee.
+type typeInference struct {
+	analyzer   *Analyzer
+	candidates map[*shimast.Symbol][]*shape
+	// unknown are the type parameters that something passed says that is not followed.
+	unknown map[*shimast.Symbol]bool
+}
+
+// from compares the annotation of a parameter with the type of what is passed, which is
+// nil when that is not known. It reports whether the plugin follows how they compare.
+func (inference *typeInference) from(written *shimast.Node, passed *shape) bool {
+	if !inference.namesAny(written) {
+		return true
+	}
+
+	if passed == nil {
+		return false
+	}
+
+	if symbol := inference.parameterNamed(written); symbol != nil {
+		inference.add(symbol, passed)
+
+		return true
+	}
+
+	if inference.analyzer.isContractFree(passed, map[*shape]bool{}) {
+		inference.addFree(written)
+
+		return true
+	}
+
+	return inference.fromParts(written, passed)
+}
+
+// fromParts compares the parts of an annotation with those of what is passed.
+func (inference *typeInference) fromParts(written *shimast.Node, passed *shape) bool {
+	switch written.Kind {
+	case shimast.KindParenthesizedType:
+		return inference.from(written.AsParenthesizedTypeNode().Type, passed)
+	case shimast.KindUnionType:
+		return inference.fromUnion(written.AsUnionTypeNode().Types.Nodes, passed)
+	case shimast.KindFunctionType:
+		return inference.fromFunction(written, passed)
+	case shimast.KindTypeReference, shimast.KindArrayType, shimast.KindTypeOperator:
+		return inference.fromReference(written, passed)
+	default:
+		return false
+	}
+}
+
+// addFree adds what is passed when nothing in it has a condition.
+func (inference *typeInference) addFree(written *shimast.Node) {
+	for symbol := range inference.candidates {
+		if mentionsTypeParameter(inference.analyzer, written, symbol) {
+			inference.add(symbol, freeShape())
+		}
+	}
+}
+
+func (inference *typeInference) add(symbol *shimast.Symbol, passed *shape) {
+	inference.candidates[symbol] = inference.analyzer.appendAlike(inference.candidates[symbol], passed)
+}
+
+// fromUnion compares each member of a written union. TypeScript infers a type parameter
+// that is a member itself only from what no other member takes.
+func (inference *typeInference) fromUnion(written []*shimast.Node, passed *shape) bool {
+	var itself, others []*shimast.Node
+
+	for _, member := range written {
+		switch {
+		case inference.parameterNamed(member) != nil:
+			itself = append(itself, member)
+		case inference.namesAny(member):
+			others = append(others, member)
+		default:
+		}
+	}
+
+	return inference.fromAny(others, passed) || inference.fromAny(itself, passed)
+}
+
+// fromAny compares every member, and reports whether one of them takes what is passed.
+func (inference *typeInference) fromAny(members []*shimast.Node, passed *shape) bool {
+	matches := false
+	for _, member := range members {
+		matches = inference.from(member, passed) || matches
+	}
+
+	return matches
+}
+
+// fromReference compares an array, a Promise, a Map or another generic type.
+func (inference *typeInference) fromReference(written *shimast.Node, passed *shape) bool {
+	analyzer := inference.analyzer
+	if element := analyzer.writtenArrayOf(written).element; element != nil {
+		return inference.from(element, analyzer.elementType(passed))
+	}
+
+	arguments, known := analyzer.argumentsLike(written, passed)
+	if !known {
+		arguments, known = analyzer.collectedLike(written, passed)
+	}
+
+	if !known || len(arguments) < len(written.TypeArguments()) {
+		return false
+	}
+
+	return all(written.TypeArguments(), func(argument *shimast.Node) bool {
+		return inference.from(argument, arguments[slices.Index(written.TypeArguments(), argument)])
+	})
+}
+
+// collectedLike are the type arguments of a collection of the standard library: those of
+// a Set or a Map, and the element of what is an Iterable or an ArrayLike.
+func (analyzer *Analyzer) collectedLike(written *shimast.Node, passed *shape) ([]*shape, bool) {
+	if written.Kind != shimast.KindTypeReference {
+		return nil, false
+	}
+
+	symbol := resolveTypeSymbol(analyzer.checker, written.AsTypeReferenceNode().TypeName)
+	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
+		!isStandardLibraryFile(sourceFileOf(symbol.Declarations()[settings.FirstElement])) {
+		return nil, false
+	}
+
+	switch symbol.Name() {
+	case "Iterable", "ArrayLike":
+		element := analyzer.elementOf(passed)
+
+		return []*shape{element}, element != nil
+	case setTypeName, readonlySetTypeName:
+		return passed.members, passed.kind == shapeSet
+	case mapTypeName, readonlyMapTypeName:
+		return passed.members, passed.kind == shapeMap
+	default:
+		return nil, false
+	}
+}
+
+// fromFunction compares what a function returns. What it takes is no source of a value.
+func (inference *typeInference) fromFunction(written *shimast.Node, passed *shape) bool {
+	return passed.kind == shapeFunction && all(functionsIn(passed), func(function *shape) bool {
+		result, known := inference.analyzer.functionResult(function)
+
+		return known && inference.from(written.Type(), result)
+	})
+}
+
+func (inference *typeInference) giveUp(written *shimast.Node) {
+	for symbol := range inference.candidates {
+		if mentionsTypeParameter(inference.analyzer, written, symbol) {
+			inference.unknown[symbol] = true
+		}
+	}
+}
+
+func (inference *typeInference) namesAny(written *shimast.Node) bool {
+	for symbol := range inference.candidates {
+		if mentionsTypeParameter(inference.analyzer, written, symbol) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// parameterNamed is the type parameter of the callee that an annotation is, or nil.
+func (inference *typeInference) parameterNamed(written *shimast.Node) *shimast.Symbol {
+	if written.Kind != shimast.KindTypeReference {
+		return nil
+	}
+
+	symbol := inference.analyzer.checker.GetSymbolAtLocation(written.AsTypeReferenceNode().TypeName)
+	if _, found := inference.candidates[symbol]; found {
+		return symbol
+	}
+
+	return nil
+}
+
+func (inference *typeInference) arguments() map[*shimast.Symbol]*shape {
+	inferred := map[*shimast.Symbol]*shape{}
+
+	for symbol, passed := range inference.candidates {
+		if len(passed) > settings.EmptyLength && !inference.unknown[symbol] {
+			inferred[symbol] = inference.analyzer.unionOf(passed)
+		}
+	}
+
+	return inferred
+}
+
+// saysTypeArguments reports whether the arguments of a call say every type parameter of
+// the callee that an annotation names.
+func (prover *prover) saysTypeArguments(
+	callee, annotation *shimast.Node, inferred map[*shimast.Symbol]*shape,
+) bool {
+	return all(callee.TypeParameters(), func(parameter *shimast.Node) bool {
+		return inferred[parameter.Symbol()] != nil ||
+			!mentionsTypeParameter(prover.analyzer, annotation, parameter.Symbol())
+	})
+}
+
+// withInferredArguments are the scopes in which the type parameters of a callee stand for
+// what a call passes for them. TypeScript knows no conditions, so that of a constraint
+// counts as well. One that nothing says and that has no constraint has no condition.
+func (analyzer *Analyzer) withInferredArguments(
+	callee *shimast.Node, scopes []*typeScope, inferred map[*shimast.Symbol]*shape,
+) []*typeScope {
+	for _, parameter := range callee.TypeParameters() {
+		stands := argumentFor(parameter, inferred)
+		if stands == nil {
+			continue
+		}
+
+		for index, scope := range scopes {
+			scopes[index] = scope.inner(parameter.Symbol(), analyzer.allowedArgument(scope, parameter, stands))
+		}
+	}
+
+	return scopes
+}
+
+// argumentFor is what a type parameter stands for, or nil for its constraint.
+func argumentFor(parameter *shimast.Node, inferred map[*shimast.Symbol]*shape) *shape {
+	stands := inferred[parameter.Symbol()]
+	if stands == nil && parameter.AsTypeParameterDeclaration().Constraint == nil {
+		return freeShape()
+	}
+
+	return stands
+}
+
+// allowedArgument is an inferred type argument with the condition of its constraint.
+func (analyzer *Analyzer) allowedArgument(scope *typeScope, parameter *shimast.Node, stands *shape) *shape {
+	constraint := parameter.AsTypeParameterDeclaration().Constraint
+	if constraint == nil || !analyzer.containsContract(constraint) && !analyzer.isOpen(constraint) {
+		return stands
+	}
+
+	return analyzer.intersectionOf([]*shape{stands, analyzer.shapeWithin(scope, constraint)})
+}
+
+// inferredInstance is the type of what new Box(item) makes: the arguments of the
+// constructor say the type arguments of the class.
+func (prover *prover) inferredInstance(call, class *shimast.Node) *shape {
+	inferred := map[*shimast.Symbol]*shape{}
+	if constructor := constructorOf(class); constructor != nil {
+		inferred = prover.inferredArguments(call, constructor, class.TypeParameters())
+	}
+
+	if len(inferred) < len(class.TypeParameters()) && !prover.tellsTypeArguments(call, class) {
+		return nil
+	}
+
+	return prover.analyzer.whole(func() *shape {
+		return prover.analyzer.shapeInScope(
+			class.Symbol(), class, prover.analyzer.scopeWithInferred(call, class, inferred),
+		)
+	})
+}
+
+// scopeWithInferred is scopeOfUse with what the arguments of a call say.
+func (analyzer *Analyzer) scopeWithInferred(
+	call, class *shimast.Node, inferred map[*shimast.Symbol]*shape,
+) *typeScope {
+	scope := analyzer.scopeOfUse(call, class)
+
+	for _, parameter := range class.TypeParameters() {
+		symbol := parameter.Symbol()
+		if stands := inferred[symbol]; stands != nil {
+			scope.parameters[symbol] = analyzer.allowedArgument(scope, parameter, stands)
+			delete(scope.open, symbol)
+		}
+	}
+
+	scope.shapes = map[*shimast.Node]*shape{}
+
+	return scope
+}

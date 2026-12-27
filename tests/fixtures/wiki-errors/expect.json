@@ -391,6 +391,14 @@
         "contains": [
           "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:13, which stores it at src/used-after-move.ts:7.\n  at:          src/used-after-move.ts:14\n  function:    priceAfterAdding\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/unknown-object.ts",
+        "line": 16,
+        "contains": [
+          "[CP200] Contract not proven for value assigned to shelf.box.value in lower.\n  at:          src/unknown-object.ts:16\n  function:    lower\n  obligation:  value assigned to shelf.box.value\n  condition:   the type of shelf.box.value\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: value assigned to shelf.box.value (the prover does not know the type of shelf.box.value; write the type of the variable that holds the object)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
       }
     ]
   }

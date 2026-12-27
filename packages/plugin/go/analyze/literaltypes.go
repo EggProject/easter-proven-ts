@@ -1,0 +1,289 @@
+package analyze
+
+import (
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// TypeScript infers the type of an object or array literal without the conditions of
+// what is put into it: [item] is an Item[], and { item } has an Item, also where no
+// annotation says so. A part without an object in it has no condition.
+
+// freeShape is a type that has no condition, whatever its structure is.
+func freeShape() *shape {
+	free := unresolvedShape()
+	free.contractFree = true
+
+	return free
+}
+
+// partType is the type of a value that is put into a literal or passed to a call, or
+// nil when it can have a condition that nothing written says.
+func (prover *prover) partType(expression *shimast.Node) *shape {
+	if found := prover.analyzer.checker.GetTypeAtLocation(expression); !mayBeObject(found) {
+		return prover.analyzer.primitiveType(found)
+	}
+
+	if declared := prover.objectType(expression); declared != nil {
+		return declared
+	}
+
+	if prover.mayPassConditions(expression) {
+		return nil
+	}
+
+	return freeShape()
+}
+
+// primitiveType is what TypeScript infers for a value that is no object: a number and a
+// string lose their condition.
+func (analyzer *Analyzer) primitiveType(current *shimchecker.Type) *shape {
+	if current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
+		members := make([]*shape, settings.EmptyLength, len(current.Types()))
+		for _, member := range current.Types() {
+			members = append(members, analyzer.primitiveType(member))
+		}
+
+		return analyzer.unionOf(members)
+	}
+
+	switch {
+	case current.Flags()&shimchecker.TypeFlagsNumberLike != noFlags:
+		return analyzer.keywordShape(shimast.KindNumberKeyword)
+	case current.Flags()&shimchecker.TypeFlagsStringLike != noFlags:
+		return analyzer.keywordShape(shimast.KindStringKeyword)
+	case current.Flags()&shimchecker.TypeFlagsBooleanLike != noFlags:
+		return analyzer.keywordShape(shimast.KindBooleanKeyword)
+	case current.Flags()&shimchecker.TypeFlagsNull != noFlags:
+		return literalShape("null")
+	case current.Flags()&(shimchecker.TypeFlagsUndefined|shimchecker.TypeFlagsVoid) != noFlags:
+		return literalShape(undefinedText)
+	default:
+		return freeShape()
+	}
+}
+
+func (analyzer *Analyzer) keywordShape(keyword shimast.Kind) *shape {
+	contract, _ := primitiveCondition(keyword)
+
+	return analyzer.scalarShape(contract)
+}
+
+// listType is the type of an array literal, or nil when one of its elements is not
+// known. What an empty one gets later is not known either.
+func (prover *prover) listType(literal *shimast.Node) *shape {
+	if len(literal.Elements()) == settings.EmptyLength {
+		return nil
+	}
+
+	var elements []*shape
+
+	for _, element := range literal.Elements() {
+		found := prover.typeOfElement(element)
+		if found == nil {
+			return nil
+		}
+
+		elements = prover.analyzer.appendAlike(elements, found)
+	}
+
+	return arrayShape(prover.analyzer.unionOf(elements))
+}
+
+// typeOfElement is the type of what stands at one place of an array literal. A long list of
+// objects without a condition has one element type.
+func (prover *prover) typeOfElement(element *shimast.Node) *shape {
+	found := prover.partType(spreadOr(element))
+	if isSpread(element) {
+		found = prover.elementTypeOf(found)
+	}
+
+	if found != nil && prover.analyzer.isContractFree(found, map[*shape]bool{}) && !isPrimitiveShape(found) {
+		return freeShape()
+	}
+
+	return found
+}
+
+// literalType is the type of an object literal, or nil when one of its fields is not
+// known.
+func (prover *prover) literalType(literal *shimast.Node) *shape {
+	made := newShape(shapeObject, nodeText(sourceFileOf(literal), literal))
+	made.inferred = true
+
+	for _, property := range literal.Properties() {
+		added := prover.fieldsOfProperty(property)
+		if added == nil {
+			return nil
+		}
+
+		for index, next := range added {
+			added[index] = prover.writtenOver(fieldNamed(made.fields, next.name), next)
+		}
+
+		made.fields = replaceFields(made.fields, added)
+	}
+
+	return made
+}
+
+// fieldsOfProperty are the fields that one property of an object literal writes, or nil
+// when they are not known.
+func (prover *prover) fieldsOfProperty(property *shimast.Node) []*field {
+	if property.Kind == shimast.KindSpreadAssignment {
+		return prover.fieldsOfSpread(property.Expression())
+	}
+
+	name, known := literalPropertyName(property.Name())
+	value := prover.typeOfProperty(property)
+
+	if !known || value == nil {
+		return nil
+	}
+
+	return []*field{{
+		shape: value, name: name, optional: false, readonly: false, private: false,
+		numeric: property.Name().Kind == shimast.KindNumericLiteral,
+		method:  property.Kind == shimast.KindMethodDeclaration,
+	}}
+}
+
+// fieldsOfSpread are copies of the fields of what is spread, or nil when the object can
+// have others.
+func (prover *prover) fieldsOfSpread(copied *shimast.Node) []*field {
+	spread := prover.objectType(copied)
+	if spread == nil {
+		return nil
+	}
+
+	fields, known := prover.analyzer.objectFields(spread)
+	if !known {
+		return nil
+	}
+
+	copies := make([]*field, settings.EmptyLength, len(fields))
+
+	for _, original := range fields {
+		next := *original
+		next.readonly = false
+		copies = append(copies, &next)
+	}
+
+	return copies
+}
+
+// typeOfProperty is the type of what a property writes. A get and a set are told apart
+// where the field is accessed.
+func (prover *prover) typeOfProperty(property *shimast.Node) *shape {
+	switch property.Kind {
+	case shimast.KindPropertyAssignment:
+		return prover.partType(property.Initializer())
+	case shimast.KindShorthandPropertyAssignment:
+		if found := prover.analyzer.checker.GetTypeAtLocation(property.Name()); !mayBeObject(found) {
+			return prover.analyzer.primitiveType(found)
+		}
+
+		symbol := prover.assignedSymbol(property.Name())
+		if declared := prover.variableType(symbol); declared != nil || prover.mayHoldConditions(symbol) {
+			return declared
+		}
+
+		return freeShape()
+	case shimast.KindMethodDeclaration:
+		return prover.analyzer.signatureShape(property, property)
+	default:
+		return nil
+	}
+}
+
+// writtenOver is a field of an object literal that has been written before. One that a
+// spread can lack leaves what was there, so a new value has to fit both.
+func (prover *prover) writtenOver(earlier, next *field) *field {
+	if earlier == nil || !next.optional {
+		return next
+	}
+
+	either := *next
+	either.shape = prover.analyzer.intersectionOf([]*shape{earlier.shape, next.shape})
+	either.optional = earlier.optional
+
+	return &either
+}
+
+// collectionType is the type of a new Set or Map of the standard library that is made from
+// a list, or nil.
+func (prover *prover) collectionType(call *shimast.Node) *shape {
+	class := skipOuter(call.Expression())
+	if len(call.TypeArguments()) > settings.EmptyLength || len(call.Arguments()) != singleArgument ||
+		class.Kind != shimast.KindIdentifier || !prover.analyzer.callsStandardLibrary(call) {
+		return nil
+	}
+
+	list := call.Arguments()[settings.FirstElement]
+
+	switch class.Text() {
+	case setTypeName:
+		if element := prover.elementTypeOf(prover.partType(list)); element != nil {
+			return newShape(shapeSet, setTypeName, element)
+		}
+	case mapTypeName:
+		if entry := prover.entryType(skipOuter(list)); entry != nil {
+			return newShape(shapeMap, mapTypeName, entry.members...)
+		}
+	default:
+	}
+
+	return nil
+}
+
+// entryType is the tuple of the key and the value in the list that a Map is made from, or
+// nil. TypeScript infers a tuple for [key, value] only there.
+func (prover *prover) entryType(list *shimast.Node) *shape {
+	if list.Kind != shimast.KindArrayLiteralExpression {
+		entry := prover.elementTypeOf(prover.partType(list))
+		if entry == nil || entry.kind != shapeTuple || len(entry.members) != mapMembers {
+			return nil
+		}
+
+		return entry
+	}
+
+	return prover.writtenEntries(list.Elements())
+}
+
+// writtenEntries is entryType for the elements of a written list.
+func (prover *prover) writtenEntries(elements []*shimast.Node) *shape {
+	var keys, stored []*shape
+
+	for _, element := range elements {
+		entry := prover.writtenEntry(skipOuter(element))
+		if entry == nil {
+			return nil
+		}
+
+		keys = prover.analyzer.appendAlike(keys, entry.members[keyMember])
+		stored = prover.analyzer.appendAlike(stored, entry.members[valueMember])
+	}
+
+	if len(keys) == settings.EmptyLength {
+		return nil
+	}
+
+	return newShape(shapeTuple, mapTypeName, prover.analyzer.unionOf(keys), prover.analyzer.unionOf(stored))
+}
+
+// writtenEntry is entryType for one written [key, value].
+func (prover *prover) writtenEntry(entry *shimast.Node) *shape {
+	if entry.Kind != shimast.KindArrayLiteralExpression || len(entry.Elements()) != mapMembers {
+		return nil
+	}
+
+	key, value := prover.partType(entry.Elements()[keyMember]), prover.partType(entry.Elements()[valueMember])
+	if key == nil || value == nil {
+		return nil
+	}
+
+	return newShape(shapeTuple, mapTypeName, key, value)
+}

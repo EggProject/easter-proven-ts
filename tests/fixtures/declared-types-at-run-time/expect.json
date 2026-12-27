@@ -171,6 +171,27 @@
     },
     {
       "module": "values.js",
+      "expression": "module.hasFlag(4)",
+      "returns": true
+    },
+    {
+      "module": "values.js",
+      "expression": "module.hasFlag(0)",
+      "returns": false
+    },
+    {
+      "module": "values.js",
+      "expression": "module.hasFlag(~4)",
+      "returns": false
+    },
+    {
+      "module": "values.js",
+      "expression": "module.hasFlag(5)",
+      "throws": "ContractViolation",
+      "message": "violated at hasFlag parameter flag"
+    },
+    {
+      "module": "values.js",
       "expression": "module.isAllowed(4)",
       "throws": "ContractViolation",
       "message": "violated at isAllowed parameter access"

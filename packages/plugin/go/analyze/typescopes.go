@@ -282,6 +282,11 @@ func (analyzer *Analyzer) usedShape(
 		return analyzer.notStructural(typeNode)
 	}
 
+	return analyzer.shapeInScope(symbol, declaration, scope)
+}
+
+// shapeInScope is the shape of a generic declaration, once for the same type arguments.
+func (analyzer *Analyzer) shapeInScope(symbol *shimast.Symbol, declaration *shimast.Node, scope *typeScope) *shape {
 	key := analyzer.useOf(declaration, scope)
 	if known, found := analyzer.usedShapes[key]; found {
 		return known
@@ -289,6 +294,7 @@ func (analyzer *Analyzer) usedShape(
 
 	resolved := newShape(shapeObject, nameOfUse(symbol, declaration, scope))
 	resolved.declaration = declaration
+	resolved.use = scope
 	analyzer.usedShapes[key] = resolved
 	scope.self = resolved
 

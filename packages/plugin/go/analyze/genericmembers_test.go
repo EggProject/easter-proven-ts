@@ -225,14 +225,15 @@ export function wrong(items: Item[], more: Item[], key: keyof Item): void {
 }
 `},
 		"a field under a computed key of what a WeakMap returns": {
-			want: []string{unprovenCode, "[CP100]", unprovenCode}, source: `
+			want: []string{unprovenCode, violatedCode, unprovenCode}, source: `
 interface Item { price: PositiveNumber; size: number }
 export function wrong(items: WeakMap<object, Item>, owner: object, key: keyof Item): void {
   items.get(owner)![key] = -1;
 }
 `,
 		},
-		"a field of an object made from what concat returns": {want: append(isUndecided(), unprovenCode), source: `
+		"a field of an object made from what concat returns": {
+			want: append(isViolated(), isUndecided()...), source: `
 interface Item { price: PositiveNumber }
 interface Box<Type> { value: Type }
 declare function boxed<Type>(value: Type): Box<Type>;
@@ -240,7 +241,8 @@ export function wrong(items: Item[], more: Item[]): void {
   const box = boxed(items.concat(more));
   box.value = [{ price: -1 }];
 }
-`},
+`,
+		},
 		"a field that a mapped type of a narrowed union has": {want: isUnfollowed(), source: `
 type Shape<Size> = { kind: "circle"; size: Size } | { kind: "point"; size: number };
 export function wrong(shape: Shape<PositiveNumber>): void { if (shape.kind === "circle") { shape.size = -1; } }

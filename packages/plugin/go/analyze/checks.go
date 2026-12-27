@@ -309,7 +309,7 @@ func (edits *fileEdits) checkBodies() map[shapeKind]func(current *shape) string 
 	return map[shapeKind]func(current *shape) string{
 		shapeScalar: condition(scalarCondition),
 		shapeLiteral: condition(func(current *shape) string {
-			return "checked === " + current.literal
+			return "checked === " + current.literal + orCombined(current)
 		}),
 		shapeTypeof: condition(func(current *shape) string {
 			return "typeof checked === " + javaScriptString(current.literal)
