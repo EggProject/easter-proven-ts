@@ -26,20 +26,23 @@ const LISTING_CALL = "getdents64";
 const MOVING_CALLS = new Set(["chdir", "fchdir"]);
 // It sets up a ring, through which a program can read files without a call that strace sees. It fails here, as it does in a container of Docker, and programs then use the ordinary calls.
 const UNSEEN_CALL = "io_uring_setup";
-// One file for each process, so that no other process splits a line, and the folder of each relative path resolved.
+// One file for each process, so that no other process splits a line, and the folder of each relative path resolved. Its name is the number of the process, which Linux gives to a new process again after /proc/sys/kernel/pid_max others (https://man7.org/linux/man-pages/man5/proc_sys_kernel.5.html): without the append mode, that one would delete what the first one read (https://man7.org/linux/man-pages/man1/strace.1.html). The line about the end of each process stays, because it shows where the next one begins.
 const STRACE = [
   "--follow-forks",
   "--output-separately",
+  "--output-append-mode",
   "--seccomp-bpf",
   "--decode-fds=path",
   "--signal=none",
-  "--quiet=all",
+  "--quiet=attach,path-resolution,personality,thread-execve",
   `--trace=%file,fchdir,${LISTING_CALL},${UNSEEN_CALL}`,
   `--inject=${UNSEEN_CALL}:error=EPERM`,
 ];
 // A line is, for example, openat(AT_FDCWD</folder>, "file", O_RDONLY) = 3</folder/file>, access("/folder/file", F_OK) = -1 ENOENT (...) or getdents64(3</folder>, ...) = 48.
 const CALL =
   /^(?<name>\w+)\((?:(?:AT_FDCWD|\d+)<(?<folder>[^>]*)>)?(?:, )?(?:"(?<file>(?:[^"\\]|\\.)*)")?.* = -?\d+(?:<(?<opened>[^>]*)>)?(?: (?<error>E[A-Z]+) .*)?$/u;
+// What a process that has ended has as its last line, such as +++ exited with 0 +++ or +++ killed by SIGKILL +++.
+const PROCESS_END = /^\+\+\+ .* \+\+\+$/u;
 const CURRENT_FOLDER = "(AT_FDCWD<";
 // The program strace writes a byte outside ASCII as its octal number.
 const OCTAL_BYTE = /\\(?<digits>[0-7]{1,3})/gu;
@@ -132,7 +135,7 @@ const addCall = (line, current, accesses) => {
 
 /**
  * Reads what strace wrote about a command.
- * @param {string} directory - The folder with one file for each process.
+ * @param {string} directory - The folder with one file for each number of a process.
  * @param {string} started - The folder where the command started.
  * @returns {Promise<Accesses>} What its processes accessed.
  */
@@ -148,7 +151,7 @@ const readTrace = async (directory, started) => {
     let current = started;
     const lines = createInterface({ input: createReadStream(path.join(directory, name)) });
     for await (const line of lines) {
-      current = addCall(line, current, accesses);
+      current = PROCESS_END.test(line) ? started : addCall(line, current, accesses);
     }
   }
   return accesses;
