@@ -1,14 +1,10 @@
 package analyze
 
 import (
-	"cmp"
 	"path"
 	"slices"
-	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // This file finds what can give a name of the exports of a CommonJS file another value
@@ -135,14 +131,13 @@ func (analyzer *Analyzer) readRequiredExports(file *shimast.SourceFile) {
 		call := identifier.Parent
 
 		required := analyzer.requiredFile(call)
-		if required == nil {
-			continue
-		}
-
-		if isGivenWhole(call) {
+		switch {
+		case required == nil || isNeverRun(call):
+		case isGivenWhole(call):
 			changes.given[file] = append(changes.given[file], required)
-		} else if changes.ofFile[required] == nil && !analyzer.readsExports(call) {
+		case changes.ofFile[required] == nil && !analyzer.readsExports(call):
 			changes.ofFile[required] = call
+		default:
 		}
 	}
 }
@@ -165,14 +160,17 @@ func (analyzer *Analyzer) readImportedExports(file *shimast.SourceFile) {
 }
 
 // givesObject reports whether an import gives the object with the exports of a CommonJS
-// file: the default import, the one with all names, import() and export from do.
+// file: the default import, the one with all names, import() and export from do. A name
+// that is written as a text is not looked for among the names of a file.
 func givesObject(specifier *shimast.Node) bool {
 	if specifier.Parent.Kind != shimast.KindImportDeclaration {
 		return true
 	}
 
 	return slices.ContainsFunc(importedNames(specifier), func(name importedName) bool {
-		return name.exported == "" || name.exported == defaultExport
+		return name.exported == "" || name.exported == defaultExport ||
+			name.identifier.Parent.PropertyName() != nil &&
+				name.identifier.Parent.PropertyName().Kind != shimast.KindIdentifier
 	})
 }
 
@@ -199,10 +197,21 @@ func (analyzer *Analyzer) readsExports(call *shimast.Node) bool {
 		return parent.Parent.Kind == shimast.KindExpressionStatement &&
 			analyzer.common.againOf(parent.Parent) == placed.child
 	case shimast.KindVariableDeclaration:
-		return parent.Name().Kind != shimast.KindIdentifier || analyzer.nameOnlyReads(parent)
+		return takesNames(parent.Name()) ||
+			parent.Name().Kind == shimast.KindIdentifier && analyzer.nameOnlyReads(parent)
 	default:
 		return false
 	}
+}
+
+// takesNames reports whether a pattern takes only names that stand there, as in
+// { compare, price: priceOf }.
+func takesNames(pattern *shimast.Node) bool {
+	return pattern.Kind == shimast.KindObjectBindingPattern &&
+		!slices.ContainsFunc(pattern.Elements(), func(element *shimast.Node) bool {
+			return element.AsBindingElement().DotDotDotToken != nil ||
+				element.PropertyName() != nil && element.PropertyName().Kind != shimast.KindIdentifier
+		})
 }
 
 // isGivenWhole reports whether a value becomes the exports of a file that does nothing
@@ -280,237 +289,4 @@ func isInStarOfBabel(node *shimast.Node) bool {
 	}
 
 	return false
-}
-
-// wayToEveryFile is the first place of a file from which code can reach the exports of
-// any other file, or nil: the list of the loaded files, a file with a computed name, and
-// the methods that define a getter on the object before the point.
-func (analyzer *Analyzer) wayToEveryFile(file *shimast.SourceFile) *shimast.Node {
-	way := cmp.Or(
-		analyzer.firstUse(file, "__defineGetter__", isQuestionAboutType),
-		analyzer.firstUse(file, "__defineSetter__", isQuestionAboutType),
-		analyzer.firstUse(file, functionObject, isQuestionAboutType),
-		analyzer.firstUse(file, "process", readsHarmlessMember),
-	)
-	if way != nil || isEcmaScriptModule(file) {
-		return cmp.Or(way, importOfModules(file))
-	}
-
-	return cmp.Or(importOfModules(file), analyzer.wayOutOfModule(file))
-}
-
-// importOfModules is the first import of the module of Node.js that loads files, or nil.
-func importOfModules(file *shimast.SourceFile) *shimast.Node {
-	for _, specifier := range file.Imports() {
-		if strings.TrimPrefix(specifier.Text(), "node:") == moduleName {
-			return specifier
-		}
-	}
-
-	return nil
-}
-
-// firstUse is the first place of a file that names a value, or a member with its name, in
-// another way than a harmless one, or nil.
-func (analyzer *Analyzer) firstUse(
-	file *shimast.SourceFile, name string, isHarmless func(use *shimast.Node) bool,
-) *shimast.Node {
-	uses := analyzer.identifiersOf(file)[name]
-
-	found := slices.IndexFunc(uses, func(use *shimast.Node) bool {
-		if !isNameOfMember(use) {
-			return !isHarmless(use)
-		}
-
-		return use.Parent.Kind == shimast.KindPropertyAccessExpression && !isHarmless(use.Parent)
-	})
-	if found == notFound {
-		return nil
-	}
-
-	return uses[found]
-}
-
-// isQuestionAboutType reports whether an operation only asks what a value is.
-func isQuestionAboutType(use *shimast.Node) bool {
-	parent := outerParent(use).parent
-
-	switch parent.Kind {
-	case shimast.KindTypeOfExpression, shimast.KindExpressionStatement, shimast.KindIfStatement:
-		return true
-	case shimast.KindBinaryExpression:
-		operator := parent.AsBinaryExpression().OperatorToken.Kind
-
-		return isComparison(operator) || operator == shimast.KindInstanceOfKeyword
-	case shimast.KindPropertyAccessExpression:
-		return slices.Contains([]string{nameMember, prototypeMember, lengthProperty}, parent.Name().Text())
-	default:
-		return false
-	}
-}
-
-// readsHarmlessMember reports whether a use of the global object process reads a member
-// that leads to no loaded file. The other members of Node.js, such as mainModule and
-// getBuiltinModule, do.
-func readsHarmlessMember(use *shimast.Node) bool {
-	placed := outerParent(use)
-
-	switch parent := placed.parent; parent.Kind {
-	case shimast.KindPropertyAccessExpression:
-		return slices.Contains(harmlessMembersOfProcess(), parent.Name().Text())
-	case shimast.KindBinaryExpression:
-		return parent.AsBinaryExpression().Left == placed.child &&
-			parent.AsBinaryExpression().OperatorToken.Kind == shimast.KindAmpersandAmpersandToken ||
-			isQuestionAboutType(use)
-	case shimast.KindPrefixUnaryExpression:
-		return true
-	default:
-		return isQuestionAboutType(use)
-	}
-}
-
-// harmlessMembersOfProcess are members of the global object process of Node.js that give
-// texts, numbers, streams and events (https://nodejs.org/api/process.html).
-func harmlessMembersOfProcess() []string {
-	return []string{
-		"abort", "arch", "argv", "browser", "cpuUsage", "cwd", "emit", "emitWarning", "env", "execArgv", "execPath",
-		"exit", "exitCode", "hrtime", "listeners", "memoryUsage", "nextTick", "off", "on", "once", "pid", "platform",
-		"release", "removeListener", "stderr", "stdin", "stdout", "title", "type", "uptime", "version", "versions",
-	}
-}
-
-// wayOutOfModule is the first place of a CommonJS file that uses what its runner gives
-// it, or code in a text, to reach another file, or nil.
-func (analyzer *Analyzer) wayOutOfModule(file *shimast.SourceFile) *shimast.Node {
-	named := analyzer.identifiersOf(file)
-
-	if len(named[evalFunction]) > settings.EmptyLength {
-		return named[evalFunction][settings.FirstElement]
-	}
-
-	if found := slices.IndexFunc(named[argumentsName], isOfFile); found != notFound {
-		return named[argumentsName][found]
-	}
-
-	uses := &usesOfModule{analyzer: analyzer, seen: map[*shimast.Node]bool{}}
-
-	for _, use := range slices.Concat(named[moduleName], named[requireName]) {
-		if !isNameOfMember(use) && !uses.reachesNoFile(use) {
-			return use
-		}
-	}
-
-	return nil
-}
-
-// isOfFile reports whether this or arguments belongs to the file, and to no function.
-func isOfFile(node *shimast.Node) bool { return ownerOfThis(node) == nil && !isNameOfMember(node) }
-
-// usesOfModule follows the uses of module and require.
-type usesOfModule struct {
-	analyzer *Analyzer
-	// seen are the variables whose uses are followed, because the value of one can name
-	// itself, as in var module = module || {}.
-	seen map[*shimast.Node]bool
-}
-
-// reachesNoFile reports whether a use of module or require, or of a variable with one of
-// them, leads to the exports of no other file of the package, but for a call such as
-// require("./price"), which readRequiredExports reads.
-func (uses *usesOfModule) reachesNoFile(use *shimast.Node) bool {
-	placed := outerParent(use)
-
-	switch parent := placed.parent; parent.Kind {
-	case shimast.KindTypeOfExpression, shimast.KindExpressionStatement, shimast.KindPrefixUnaryExpression,
-		shimast.KindIfStatement:
-		return true
-	case shimast.KindPropertyAccessExpression:
-		return uses.memberReachesNoFile(parent)
-	case shimast.KindBinaryExpression:
-		return uses.operandReachesNoFile(parent, placed.child)
-	case shimast.KindVariableDeclaration:
-		return parent.Name().Kind == shimast.KindIdentifier && uses.variableReachesNoFile(parent)
-	case shimast.KindCallExpression:
-		return parent.Expression() == placed.child && uses.analyzer.loadsNoFile(parent)
-	default:
-		return false
-	}
-}
-
-// variableReachesNoFile reports whether every use of a variable leads to no other file.
-func (uses *usesOfModule) variableReachesNoFile(declaration *shimast.Node) bool {
-	if uses.seen[declaration] {
-		return true
-	}
-
-	uses.seen[declaration] = true
-
-	return uses.analyzer.everyUse(declaration, uses.reachesNoFile)
-}
-
-// memberReachesNoFile reports whether a member of module or require leads to no other
-// file.
-func (uses *usesOfModule) memberReachesNoFile(member *shimast.Node) bool {
-	switch member.Name().Text() {
-	case exportsName, "id", "filename", "nodeType", "loaded", "hot", "path", "resolve":
-		return true
-	case requireName:
-		return uses.reachesNoFile(member)
-	case "main":
-		return member.Parent.Kind == shimast.KindBinaryExpression &&
-			isComparison(member.Parent.AsBinaryExpression().OperatorToken.Kind)
-	default:
-		return false
-	}
-}
-
-// operandReachesNoFile reports whether an operation gives a boolean, or a value that
-// leads to no other file.
-func (uses *usesOfModule) operandReachesNoFile(operation, operand *shimast.Node) bool {
-	expression := operation.AsBinaryExpression()
-
-	switch operator := expression.OperatorToken.Kind; {
-	case isComparison(operator):
-		return true
-	case operator == shimast.KindAmpersandAmpersandToken:
-		return expression.Left == operand || uses.reachesNoFile(operation)
-	case operator == shimast.KindBarBarToken:
-		return uses.reachesNoFile(operation)
-	default:
-		return false
-	}
-}
-
-// isComparison reports whether an operator asks whether two values are the same, also
-// after a conversion.
-func isComparison(operator shimast.Kind) bool {
-	return isEquality(operator) || operator == shimast.KindEqualsEqualsToken ||
-		operator == shimast.KindExclamationEqualsToken
-}
-
-// loadsNoFile reports whether a call of require, or of another name of it, gives the
-// exports of no file of this package, or only reads them.
-func (analyzer *Analyzer) loadsNoFile(call *shimast.Node) bool {
-	name := requiredName(call)
-
-	switch arguments := call.Arguments(); {
-	case isRelative(name):
-		return true
-	case len(arguments) == singleArgument && arguments[settings.FirstElement].Kind == shimast.KindStringLiteral &&
-		!isWithinPackage(sourceFileOf(call), arguments[settings.FirstElement].Text()):
-		return true
-	default:
-		return analyzer.readsExports(call)
-	}
-}
-
-func isRelative(specifier string) bool { return strings.HasPrefix(specifier, ".") }
-
-// isWithinPackage reports whether a specifier names a file of the package in which it
-// stands: a path, a name of "imports" in the package.json, or the package itself.
-func isWithinPackage(file *shimast.SourceFile, specifier string) bool {
-	own, _ := installedPackage(string(file.FileName()))
-
-	return isRelative(specifier) || strings.HasPrefix(specifier, "/") ||
-		strings.HasPrefix(specifier, "#") || specifier == own || strings.HasPrefix(specifier, own+"/")
 }

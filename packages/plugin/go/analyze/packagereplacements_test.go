@@ -138,9 +138,8 @@ func TestHarmlessUsesOfThisStayProven(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			const look = "const own = typeof module === \"object\" && module && !module.nodeType && module;\n" +
-				"const types = own && own.require && own.require(\"util\").types;\n" +
-				"if (require.main === module) { console.log(types); }\n"
+			const look = "const { types } = require(\"util\");\n" +
+				"if (require.main === module && typeof module === \"object\") { console.log(types); }\n"
 
 			project := commonPackage(clamp+exportOfName+script+"require(\"./look\");\n", clamp+exportOfName)
 			expectMessages(test, analyzePackages(test, withFiles(project, map[string]string{
@@ -315,19 +314,17 @@ func TestFolderOfAPackageWithItsOwnManifest(test *testing.T) {
 func TestProofRestsOnAbsentFiles(test *testing.T) {
 	test.Parallel()
 
-	const folder = "node_modules/pricing/"
-
 	project := withFiles(packageOfPrices(declaredClamp, "export { priceOf } from \"./source/one\";\n", usedClamp),
 		map[string]string{
-			folder + "package.json": `{ "name": "pricing", "type": "module", "main": "./index.js", ` +
+			modulesOfUses: `{ "name": "pricing", "type": "module", "main": "./index.js", ` +
 				`"module": "./module.js", "types": "./index.d.ts" }`,
-			folder + "source/one/index.js": rightClamp,
+			inPackage + "source/one/index.js": rightClamp,
 		})
 	_, result := runProject(test, project)
 
 	for _, absent := range []string{"source/package.json", "module.js", "index.native.js", "source/one.js"} {
 		if !slices.ContainsFunc(slices.Collect(maps.Keys(result.PackageFiles)), func(name string) bool {
-			return strings.HasSuffix(name, folder+absent) && result.PackageFiles[name] == ""
+			return strings.HasSuffix(name, inPackage+absent) && result.PackageFiles[name] == ""
 		}) {
 			test.Errorf("the absence of %s is not noted: %v", absent, result.PackageFiles)
 		}

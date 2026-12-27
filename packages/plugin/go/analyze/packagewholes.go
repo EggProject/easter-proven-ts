@@ -17,7 +17,7 @@ func (analyzer *Analyzer) changeOfFunction(value *shimast.Node) *shimast.Node {
 	names := map[string]bool{}
 
 	for _, use := range analyzer.usesOfFunction(value) {
-		if !isHarmlessUseOfFunction(use, names) {
+		if !isHarmlessUseOfFunction(use) && !isGivenToExports(use, names) {
 			return use
 		}
 	}
@@ -25,10 +25,10 @@ func (analyzer *Analyzer) changeOfFunction(value *shimast.Node) *shimast.Node {
 	return analyzer.changeOfMembers(names)
 }
 
-// usesOfFunction are the uses of the name of a function, behind its declaration. value is
-// the function itself, or its name.
+// usesOfFunction are the uses of the names of a function, behind their declarations. value
+// is the function itself, or its name. In const price = function own() {} it has two.
 func (analyzer *Analyzer) usesOfFunction(value *shimast.Node) []*shimast.Node {
-	name := value.Name()
+	uses := analyzer.usesOfName(value.Name())
 
 	if value.Kind == shimast.KindIdentifier {
 		declaration := onlyDeclarationIn(sourceFileOf(value), analyzer.checker.GetSymbolAtLocation(value))
@@ -36,16 +36,24 @@ func (analyzer *Analyzer) usesOfFunction(value *shimast.Node) []*shimast.Node {
 			return nil
 		}
 
-		name = declaration.Name()
+		uses = analyzer.usesOfName(declaration.Name())
+		if declaration.Kind == shimast.KindVariableDeclaration && declaration.Initializer() != nil {
+			uses = append(uses, analyzer.usesOfName(skipOuter(declaration.Initializer()).Name())...)
+		}
 	}
 
+	return uses
+}
+
+// usesOfName are the uses of a name behind its declaration.
+func (analyzer *Analyzer) usesOfName(name *shimast.Node) []*shimast.Node {
 	if name == nil || name.Kind != shimast.KindIdentifier {
 		return nil
 	}
 
 	symbol := analyzer.checker.GetSymbolAtLocation(name)
 
-	return slices.DeleteFunc(slices.Clone(analyzer.identifiersOf(sourceFileOf(value))[name.Text()]),
+	return slices.DeleteFunc(slices.Clone(analyzer.identifiersOf(sourceFileOf(name))[name.Text()]),
 		func(use *shimast.Node) bool {
 			return use == name || isNameOfMember(use) || analyzer.checker.GetSymbolAtLocation(use) != symbol &&
 				use.Parent.Kind != shimast.KindShorthandPropertyAssignment
@@ -73,8 +81,7 @@ func changeOfMember(names []*shimast.Node) *shimast.Node {
 	found := slices.IndexFunc(names, func(name *shimast.Node) bool {
 		switch parent := name.Parent; parent.Kind {
 		case shimast.KindPropertyAccessExpression:
-			return parent.Name() == name && !isAssignedTarget(parent) &&
-				!isHarmlessUseOfFunction(parent, map[string]bool{})
+			return parent.Name() == name && !isAssignedTarget(parent) && !isHarmlessUseOfFunction(parent)
 		case shimast.KindBindingElement:
 			return true
 		default:
@@ -89,8 +96,8 @@ func changeOfMember(names []*shimast.Node) *shimast.Node {
 }
 
 // isHarmlessUseOfFunction reports whether a use of a function calls it, names a member of
-// it, asks what it is, or gives it to a member of the exports, whose name it adds.
-func isHarmlessUseOfFunction(use *shimast.Node, names map[string]bool) bool {
+// it, or asks what it is.
+func isHarmlessUseOfFunction(use *shimast.Node) bool {
 	placed := outerParent(use)
 
 	switch parent := placed.parent; parent.Kind {
@@ -98,46 +105,62 @@ func isHarmlessUseOfFunction(use *shimast.Node, names map[string]bool) bool {
 		return true
 	case shimast.KindCallExpression, shimast.KindNewExpression:
 		return parent.Expression() == placed.child
-	case shimast.KindBinaryExpression:
-		return isQuestionAboutType(use) || isGivenToExports(parent.AsBinaryExpression(), placed.child, names)
 	default:
 		return isQuestionAboutType(use)
 	}
 }
 
-// isGivenToExports reports whether an assignment gives a value to module.exports, to
-// exports, or to a member, whose name it adds, and hands it on to nothing else.
-func isGivenToExports(assignment *shimast.BinaryExpression, value *shimast.Node, names map[string]bool) bool {
-	if assignment.Right != value || assignment.OperatorToken.Kind != shimast.KindEqualsToken {
-		return false
-	}
+// isGivenToExports reports whether a statement such as module.exports = api, or
+// api.default = api, gives the function with a name to the exports, or to a member of them,
+// whose name it adds, and to nothing else.
+func isGivenToExports(use *shimast.Node, names map[string]bool) bool {
+	placed := outerParent(use)
 
-	switch target := skipOuter(assignment.Left); {
-	case isExportsObject(target):
-	case target.Kind == shimast.KindPropertyAccessExpression:
-		names[target.Name().Text()] = true
-	default:
-		return false
-	}
-
-	return losesValue(assignment.AsNode(), names)
-}
-
-// losesValue reports whether the value of an assignment of a function goes nowhere else
-// than to another name of the exports.
-func losesValue(assignment *shimast.Node, names map[string]bool) bool {
-	placed := outerParent(assignment)
-
-	switch placed.parent.Kind {
-	case shimast.KindExpressionStatement:
-		return true
-	case shimast.KindBinaryExpression:
-		around := placed.parent.AsBinaryExpression()
-		if around.OperatorToken.Kind == shimast.KindCommaToken {
-			return around.Left == placed.child || losesValue(placed.parent, names)
+	for placed.parent.Kind == shimast.KindBinaryExpression {
+		assignment := placed.parent.AsBinaryExpression()
+		if assignment.Right != placed.child || assignment.OperatorToken.Kind != shimast.KindEqualsToken {
+			return false
 		}
 
-		return isGivenToExports(around, placed.child, names)
+		switch {
+		case isExportsObject(assignment.Left):
+		case isMemberOfExports(assignment.Left, use.Text()):
+			names[assignment.Left.Name().Text()] = true
+		default:
+			return false
+		}
+
+		placed = outerParent(placed.parent)
+	}
+
+	return placed.parent.Kind == shimast.KindExpressionStatement
+}
+
+// isMemberOfExports reports whether an expression names a member of the exports, or of the
+// function with a name that is the exports.
+func isMemberOfExports(member *shimast.Node, function string) bool {
+	return member.Kind == shimast.KindPropertyAccessExpression &&
+		(isExportsObject(member.Expression()) || isNamed(member.Expression(), function))
+}
+
+// losesValue reports whether the value of an assignment to the exports goes nowhere else
+// than to another name of them, as in exports = module.exports = value.
+func losesValue(assignment *shimast.Node) bool {
+	placed := outerParent(assignment)
+
+	if placed.parent.Kind != shimast.KindBinaryExpression {
+		return placed.parent.Kind == shimast.KindExpressionStatement
+	}
+
+	around := placed.parent.AsBinaryExpression()
+
+	switch around.OperatorToken.Kind {
+	case shimast.KindCommaToken:
+		return around.Left == placed.child || losesValue(placed.parent)
+	case shimast.KindEqualsToken:
+		return around.Right == placed.child && isExportsObject(around.Left) && losesValue(placed.parent)
+	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken:
+		return losesValue(placed.parent)
 	default:
 		return false
 	}

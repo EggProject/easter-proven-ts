@@ -194,7 +194,7 @@ func New(
 	options configuration.Options,
 	solver *smt.Solver,
 ) *Analyzer {
-	return &Analyzer{
+	analyzer := &Analyzer{
 		program:           program,
 		checker:           program.Checker,
 		workingDirectory:  workingDirectory,
@@ -221,25 +221,23 @@ func New(
 		openBreaks:        map[shapePair]bool{},
 		conditionFree:     map[*shimast.Symbol]bool{},
 		detachedReceivers: nil,
-		everyValue:        anythingShape(),
-		plainValue:        anythingShape(),
-		unseen:            map[*shape]*unseenMembers{},
-		completedShapes:   map[*shape]*shape{},
-		assignedIn:        map[*shimast.Node]map[string]bool{},
-		typeTrusts:        map[*shimast.Symbol]typeTrust{},
-		eitherShapes:      map[*shape][]*shape{},
-		readonlyTypes:     map[*shimchecker.Type]bool{},
-		conditions:        map[*shape]bool{},
-		underKeys:         map[*shape]bool{},
-		reported:          map[string]bool{},
-		forms:             nil,
-		implicit:          nil,
+		everyValue:        anythingShape(), plainValue: anythingShape(),
+		unseen:          map[*shape]*unseenMembers{},
+		completedShapes: map[*shape]*shape{},
+		assignedIn:      map[*shimast.Node]map[string]bool{},
+		typeTrusts:      map[*shimast.Symbol]typeTrust{},
+		eitherShapes:    map[*shape][]*shape{},
+		readonlyTypes:   map[*shimchecker.Type]bool{},
+		conditions:      map[*shape]bool{},
+		underKeys:       map[*shape]bool{},
+		reported:        map[string]bool{},
+		forms:           nil, implicit: nil,
 		effects:           newEffectsInference(),
 		escapingFunctions: map[*shimast.Node]map[*shimast.Symbol]bool{},
 		trusted:           map[*shimast.Symbol]bool{},
 		constants:         nil,
 		identifiers:       map[*shimast.SourceFile]map[string][]*shimast.Node{},
-		common:            newCommonFiles(),
+		common:            nil,
 		unchanged:         map[*shimast.Symbol]bool{},
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:         true,
@@ -248,6 +246,9 @@ func New(
 		diagnostics:       nil,
 		proved:            noneProved,
 	}
+	analyzer.common = newCommonFiles(analyzer)
+
+	return analyzer
 }
 
 // WithoutOwnership turns the ownership rules off: no CP401, CP402 or CP403,

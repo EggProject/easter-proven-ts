@@ -95,7 +95,7 @@ func readingOwners() []string {
 // read what they get; structuredClone copies it.
 func readingFunctions() []string {
 	return []string{
-		cloneFunction, "isNaN", "isFinite", "parseInt", "parseFloat", stringTypeName, "Number", booleanObject,
+		cloneFunction, isNaNName, isFiniteName, "parseInt", "parseFloat", stringTypeName, "Number", booleanObject,
 	}
 }
 

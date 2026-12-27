@@ -225,7 +225,7 @@ func (resolver *commonResolver) memberOfWhole(value *shimast.Node, name string) 
 func (resolver *commonResolver) memberOfObject(value *shimast.Node, name string) {
 	for _, property := range value.Properties() {
 		switch {
-		case nameOfMember(property) == "":
+		case nameOfMember(property) == "" || nameOfMember(property) == "__proto__":
 			resolver.doubt(property, "the names of this object are not known")
 		case nameOfMember(property) != name:
 		case property.Kind == shimast.KindShorthandPropertyAssignment:
@@ -494,7 +494,9 @@ func startsStrict(statements []*shimast.Node) bool {
 			return false
 		}
 
-		if statement.AsExpressionStatement().Expression.Text() == "use strict" {
+		// An escape sequence in the text makes it another directive.
+		written := nodeText(sourceFileOf(statement), statement.AsExpressionStatement().Expression)
+		if strings.Trim(written, "'\"") == "use strict" {
 			return true
 		}
 	}

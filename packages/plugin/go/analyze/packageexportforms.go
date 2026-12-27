@@ -1,7 +1,9 @@
 package analyze
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -12,7 +14,8 @@ import (
 
 // commonFiles is what was read of the CommonJS files of a program.
 type commonFiles struct {
-	exports map[*shimast.SourceFile]*commonExports
+	analyzer *Analyzer
+	exports  map[*shimast.SourceFile]*commonExports
 	// required are the files that the calls of require give, or nil.
 	required map[*shimast.Node]*shimast.SourceFile
 	// assigned are the names that each file assigns after their declaration.
@@ -23,9 +26,10 @@ type commonFiles struct {
 	changes *changesOfExports
 }
 
-func newCommonFiles() *commonFiles {
+func newCommonFiles(analyzer *Analyzer) *commonFiles {
 	return &commonFiles{
-		exports: map[*shimast.SourceFile]*commonExports{}, required: map[*shimast.Node]*shimast.SourceFile{},
+		analyzer: analyzer,
+		exports:  map[*shimast.SourceFile]*commonExports{}, required: map[*shimast.Node]*shimast.SourceFile{},
 		assigned: map[*shimast.SourceFile]map[string]bool{}, helpers: map[*shimast.SourceFile]map[string]int{},
 		changes: nil,
 	}
@@ -36,10 +40,40 @@ func (common *commonFiles) assignedIn(file *shimast.SourceFile) map[string]bool 
 	known, isKnown := common.assigned[file]
 	if !isKnown {
 		known = namesAssignedAnywhere(file.Statements.Nodes)
+		for name, identifiers := range common.analyzer.identifiersOf(file) {
+			known[name] = known[name] || declareTwice(identifiers)
+		}
+
 		common.assigned[file] = known
 	}
 
 	return known
+}
+
+// declareTwice reports whether some uses of one name declare a function and, in the same
+// function around it, a second function or a variable of var. JavaScript makes one variable
+// of the two, and TypeScript two symbols.
+func declareTwice(identifiers []*shimast.Node) bool {
+	kinds := map[*shimast.Node][]shimast.Kind{}
+
+	for _, name := range identifiers {
+		if declaration := name.Parent; declaration.Name() == name && isHoisted(declaration) {
+			around := enclosingFunction(declaration)
+			kinds[around] = append(kinds[around], declaration.Kind)
+		}
+	}
+
+	return slices.ContainsFunc(slices.Collect(maps.Values(kinds)), func(declared []shimast.Kind) bool {
+		return len(declared) > singleDeclaration && slices.Contains(declared, shimast.KindFunctionDeclaration)
+	})
+}
+
+// isHoisted reports whether a declaration gives a variable of the whole function around it,
+// also a function in a block, which does so without "use strict".
+func isHoisted(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindFunctionDeclaration ||
+		declaration.Kind == shimast.KindVariableDeclaration && declaration.Parent != nil &&
+			declaration.Parent.Flags&shimast.NodeFlagsBlockScoped == noFlags
 }
 
 // The forms in which a CommonJS file uses exports, module and require. The texts of
@@ -119,8 +153,21 @@ func (common *commonFiles) hasHelpers(file *shimast.SourceFile, names ...string)
 	assigned := common.assignedIn(file)
 
 	return !slices.ContainsFunc(names, func(name string) bool {
-		return declared[name] != singleDeclaration || assigned[name]
+		return declared[name] != singleDeclaration || assigned[name] ||
+			slices.ContainsFunc(common.analyzer.identifiersOf(file)[name], isAnotherOfHelper)
 	})
+}
+
+// isAnotherOfHelper reports whether a name with the text of a helper is another variable
+// than that of the file, or a member that this.__exportStar in the helper would take.
+func isAnotherOfHelper(name *shimast.Node) bool {
+	parent := name.Parent
+	if parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == name {
+		return parent.Expression().Kind != shimast.KindThisKeyword
+	}
+
+	return parent.Kind != shimast.KindVariableDeclaration && parent.Name() == name ||
+		parent.Kind == shimast.KindVariableDeclaration && enclosingFunction(parent) != nil
 }
 
 // countHelpers counts what a statement declares. A function of the same name replaces a
@@ -280,7 +327,7 @@ func (analyzer *Analyzer) commonExportsOf(file *shimast.SourceFile) *commonExpor
 		return exported
 	}
 
-	if unread := exported.read(file.AsNode()); unread != nil {
+	if unread := cmp.Or(analyzer.ownObject(file), exported.read(file.AsNode())); unread != nil {
 		exported.unread = packageDoubt{
 			location: analyzer.location(file, unread),
 			reason:   "the use of " + nodeText(file, unread) + " is not known",
@@ -290,10 +337,22 @@ func (analyzer *Analyzer) commonExportsOf(file *shimast.SourceFile) *commonExpor
 	return exported
 }
 
+// ownObject is the first declaration of a file that has the name Object, which the helpers
+// and the definitions of exports mean as the one of JavaScript, or nil.
+func (analyzer *Analyzer) ownObject(file *shimast.SourceFile) *shimast.Node {
+	for _, name := range analyzer.identifiersOf(file)[objectTypeName] {
+		if !isNameOfMember(name) && !analyzer.isGlobalLibrary(name) {
+			return name
+		}
+	}
+
+	return nil
+}
+
 // read takes in every use of the exports in a node, and returns the first one whose
 // form is not known.
 func (exported *commonExports) read(node *shimast.Node) *shimast.Node {
-	if exported.isHelper(node) || exported.isStar(node) {
+	if exported.isHelper(node) || exported.isStar(node) || isNeverRun(node) {
 		return nil
 	}
 
@@ -312,7 +371,25 @@ func (exported *commonExports) read(node *shimast.Node) *shimast.Node {
 	return unread
 }
 
-// isHelper reports whether a node declares a helper of TypeScript for export * from.
+// isNeverRun reports whether code stands behind 0 &&, as in the statement that esbuild
+// writes for Node.js, which finds the names of the exports in it without running it.
+func isNeverRun(node *shimast.Node) bool {
+	for ; node.Parent != nil; node = node.Parent {
+		if node.Parent.Kind != shimast.KindBinaryExpression {
+			continue
+		}
+
+		operation := node.Parent.AsBinaryExpression()
+		if operation.OperatorToken.Kind == shimast.KindAmpersandAmpersandToken && operation.Right == node &&
+			operation.Left.Kind == shimast.KindNumericLiteral && operation.Left.Text() == "0" {
+			return true
+		}
+	}
+
+	return false
+}
+
+// isHelper reports whether a node declares a helper of TypeScript or esbuild.
 func (*commonExports) isHelper(node *shimast.Node) bool {
 	return node.Kind == shimast.KindVariableDeclaration && node.Name().Kind == shimast.KindIdentifier &&
 		hasTextOfHelper(node)
@@ -339,15 +416,38 @@ func (common *commonFiles) againOf(statement *shimast.Node) *shimast.Node {
 	switch arguments := statement.Expression().Arguments(); {
 	case len(arguments) < argumentsOfStar:
 		return againOfBabel(statement)
-	case calledIn(statement, exportStarName) != nil && isNamed(arguments[settings.SecondArgument], exportsName) &&
-		common.hasHelpers(sourceFileOf(statement), exportStarName, "__createBinding"):
-		return arguments[settings.FirstElement]
-	case calledIn(statement, starOfESBuild) != nil &&
+	case calledIn(statement, exportStarName) != nil:
+		return common.againOfTypeScript(statement)
+	case calledIn(statement, starOfESBuild) != nil && isCallOfStar(arguments) &&
 		common.hasHelpersOfESBuild(sourceFileOf(statement), starOfESBuild):
 		return arguments[settings.SecondArgument]
 	default:
 		return nil
 	}
+}
+
+// againOfTypeScript is the module in a call such as __exportStar(require("./price"), exports),
+// or nil.
+func (common *commonFiles) againOfTypeScript(statement *shimast.Node) *shimast.Node {
+	arguments := statement.Expression().Arguments()
+	if !isNamed(arguments[settings.SecondArgument], exportsName) ||
+		!common.hasHelpers(sourceFileOf(statement), exportStarName, "__createBinding") {
+		return nil
+	}
+
+	return arguments[settings.FirstElement]
+}
+
+// isCallOfStar reports whether the arguments are those that esbuild writes for __reExport:
+// an object of the file, the module, and module.exports.
+func isCallOfStar(arguments []*shimast.Node) bool {
+	module := arguments[settings.SecondArgument]
+
+	return arguments[settings.FirstElement].Kind == shimast.KindIdentifier &&
+		(module.Kind == shimast.KindIdentifier || requiredName(module) != "") &&
+		!slices.ContainsFunc(arguments[argumentsOfStar:], func(other *shimast.Node) bool {
+			return !isExportsObject(other)
+		})
 }
 
 // againOfBabel is the name of the module in the statement that Babel writes for
@@ -443,9 +543,10 @@ func (exported *commonExports) isKnownObject(object *shimast.Node) bool {
 	}
 }
 
-// isKnownMember takes in exports.name: a read, or an assignment.
+// isKnownMember takes in exports.name: a read, or an assignment that is no default value
+// of a pattern.
 func (exported *commonExports) isKnownMember(member *shimast.Node) bool {
-	if isAssignedTarget(member) {
+	if isAssignedTarget(member) && !inAssignmentPattern(member) {
 		name := member.Name().Text()
 		exported.members[name] = append(exported.members[name], member.Parent.AsBinaryExpression().Right)
 
@@ -456,9 +557,10 @@ func (exported *commonExports) isKnownMember(member *shimast.Node) bool {
 }
 
 // isKnownWhole takes in module.exports = value, or exports in a chain such as
-// exports = module.exports = value.
+// exports = module.exports = value. What the assignment gives is another name of the
+// exports, so nothing else gets it.
 func (exported *commonExports) isKnownWhole(object *shimast.Node) bool {
-	if !isAssignedTarget(object) {
+	if !isAssignedTarget(object) || !losesValue(object.Parent) {
 		return false
 	}
 
@@ -471,7 +573,8 @@ func (exported *commonExports) isKnownWhole(object *shimast.Node) bool {
 // a getter that only returns one.
 func (exported *commonExports) isDefinition(call, object *shimast.Node) bool {
 	callee, arguments := call.Expression(), call.Arguments()
-	if callee.Kind != shimast.KindPropertyAccessExpression || !isNamed(callee.Expression(), objectTypeName) ||
+	if call.Parent.Kind != shimast.KindExpressionStatement ||
+		callee.Kind != shimast.KindPropertyAccessExpression || !isNamed(callee.Expression(), objectTypeName) ||
 		callee.Name().Text() != definePropertyMethod || len(arguments) != argumentsOfDefine ||
 		arguments[settings.FirstElement] != object ||
 		arguments[settings.SecondArgument].Kind != shimast.KindStringLiteral {
@@ -527,7 +630,7 @@ func gottenValue(property *shimast.Node) *shimast.Node {
 	body := getter.Body()
 
 	switch {
-	case body == nil || !isPlainFunction(getter):
+	case body == nil || !isPlainFunction(getter) || namesThis(body):
 		return nil
 	case body.Kind != shimast.KindBlock:
 		return body
@@ -544,10 +647,13 @@ func gottenValue(property *shimast.Node) *shimast.Node {
 }
 
 // ownerOfThis is the function or the class that gives this and arguments their value at
-// a node, or nil at the top level of the file, where this is the exports.
+// a node, or nil at the top level of the file, where this is the exports. A name in
+// brackets and a decorator of a member run outside of it.
 func ownerOfThis(node *shimast.Node) *shimast.Node {
-	for owner := enclosingFunction(node); owner != nil; owner = enclosingFunction(owner) {
-		if owner.Kind != shimast.KindArrowFunction {
+	for child, owner := node, node.Parent; owner != nil; child, owner = owner, owner.Parent {
+		if child.Kind == shimast.KindComputedPropertyName || child.Kind == shimast.KindDecorator {
+			owner = owner.Parent
+		} else if givesThis(owner) {
 			return owner
 		}
 	}
@@ -555,9 +661,24 @@ func ownerOfThis(node *shimast.Node) *shimast.Node {
 	return nil
 }
 
+func givesThis(owner *shimast.Node) bool {
+	return shimast.IsFunctionLike(owner) && owner.Kind != shimast.KindArrowFunction ||
+		owner.Kind == shimast.KindClassStaticBlockDeclaration || owner.Kind == shimast.KindPropertyDeclaration
+}
+
+func namesThis(node *shimast.Node) bool {
+	return node.Kind == shimast.KindThisKeyword || node.ForEachChild(namesThis)
+}
+
 // isReadOfOuterThis reports whether this is no way to change the exports at the top level
 // of a file: it belongs to a function, or it is only read, as in this && this.__exportStar.
 // What a function does with its own this is asked by methodThatChanges.
 func isReadOfOuterThis(node *shimast.Node) bool {
-	return ownerOfThis(node) != nil || !handsOn(node)
+	if ownerOfThis(node) != nil {
+		return true
+	}
+
+	member := outerParent(node).parent
+
+	return !handsOn(node) && (member.Kind != shimast.KindPropertyAccessExpression || !isWritten(member))
 }

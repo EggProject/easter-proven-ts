@@ -375,14 +375,18 @@ func handsOn(node *shimast.Node) bool {
 	case shimast.KindTypeOfExpression, shimast.KindExpressionStatement:
 		return false
 	case shimast.KindElementAccessExpression:
-		return parent.Expression() != placed.child || isWritten(parent)
+		return parent.Expression() != placed.child || isWritten(parent) || isCallee(parent)
 	case shimast.KindBinaryExpression:
-		expression := parent.AsBinaryExpression()
-
-		return !isComparison(expression.OperatorToken.Kind) &&
-			expression.OperatorToken.Kind != shimast.KindInstanceOfKeyword &&
-			(expression.OperatorToken.Kind != shimast.KindAmpersandAmpersandToken || expression.Left != placed.child)
+		return !isAsked(parent.AsBinaryExpression(), placed.child)
 	default:
 		return node.Kind == shimast.KindThisKeyword
 	}
+}
+
+// isAsked reports whether an operator only asks what a part of it is.
+func isAsked(expression *shimast.BinaryExpression, part *shimast.Node) bool {
+	operator := expression.OperatorToken.Kind
+
+	return isComparison(operator) || operator == shimast.KindInstanceOfKeyword ||
+		operator == shimast.KindAmpersandAmpersandToken && expression.Left == part
 }
