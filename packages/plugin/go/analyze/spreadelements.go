@@ -39,15 +39,16 @@ type spreadSource struct {
 	epoch int
 }
 
-// candidateElement is a value that the element can be. For one of a spread array,
-// chosen has the condition under which the element comes from there.
+// candidateElement is a value that the element can be. For one of a spread array, and
+// for one that a spread literal lists, chosen has the condition under which the element
+// comes from there.
 type candidateElement struct {
 	value  value
 	chosen []smt.Term
 }
 
 // innerLiteral is an array literal that another one spreads, with the condition under
-// which the element comes from an array that it spreads.
+// which the element is one of its values or comes from an array that it spreads.
 type innerLiteral struct {
 	snapshot *arraySnapshot
 	chosen   smt.Term
@@ -70,7 +71,7 @@ func (prover *prover) literalElement(
 		node: node, exists: exists, chosen: map[spreadSource]smt.Term{}, label: label,
 		candidates: nil, inner: nil, facts: nil,
 	}
-	prover.searchLiteral(snapshot, search)
+	prover.searchLiteral(snapshot, search, nil)
 
 	if len(search.candidates) == settings.EmptyLength {
 		return prover.opaqueOf(node, label+" (an element of an empty array)"), []smt.Term{smt.BooleanLiteral(false)}
@@ -89,13 +90,14 @@ func (prover *prover) literalElement(
 }
 
 // searchLiteral adds what an element of an array literal can be, and gives the
-// condition under which it comes from one of the arrays that the literal spreads.
-func (prover *prover) searchLiteral(snapshot *arraySnapshot, search *spreadSearch) smt.Term {
-	chosen := make([]smt.Term, settings.EmptyLength, len(snapshot.parts))
+// condition under which it is one of them. listed is the condition under which it is one
+// of the values that the literal lists; the first literal needs none.
+func (prover *prover) searchLiteral(snapshot *arraySnapshot, search *spreadSearch, listed []smt.Term) smt.Term {
+	chosen := slices.Clone(listed)
 
 	for _, part := range snapshot.parts {
 		if part.spread == nil {
-			search.candidates = append(search.candidates, candidateElement{value: part.value, chosen: nil})
+			search.candidates = append(search.candidates, candidateElement{value: part.value, chosen: listed})
 		} else {
 			chosen = append(chosen, prover.searchSpread(spreadSource{array: part.spread, epoch: part.epoch}, search))
 		}
@@ -114,7 +116,7 @@ func (prover *prover) searchSpread(source spreadSource, search *spreadSearch) sm
 
 	prover.copied(source.epoch, source.array, func(snapshot *arraySnapshot) {
 		if snapshot.literal {
-			chosen = prover.searchLiteral(snapshot, search)
+			chosen = prover.searchLiteral(snapshot, search, prover.listedCondition(snapshot))
 			search.inner = append(search.inner, innerLiteral{snapshot: snapshot, chosen: chosen})
 
 			return
@@ -129,6 +131,17 @@ func (prover *prover) searchSpread(source spreadSource, search *spreadSearch) sm
 	search.chosen[source] = chosen
 
 	return chosen
+}
+
+// listedCondition is the condition under which the element is one of the values that a
+// literal lists: without it, a fact about every element of the literal would say nothing
+// about them.
+func (prover *prover) listedCondition(snapshot *arraySnapshot) []smt.Term {
+	if !slices.ContainsFunc(snapshot.parts, func(part arrayPart) bool { return part.spread == nil }) {
+		return nil
+	}
+
+	return []smt.Term{prover.freshVariable(smt.Boolean)}
 }
 
 // oneOf is a value that is one of candidates: for numbers, strings and
