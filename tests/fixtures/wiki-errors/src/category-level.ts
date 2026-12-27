@@ -1,6 +1,10 @@
 interface Category {
   readonly name: string;
-  readonly parent: Category | undefined;
+  parent: Category | undefined;
+}
+
+export function moveUp(category: Category): void {
+  category.parent = category.parent?.parent;
 }
 
 export function levelOf(category: Category): number {

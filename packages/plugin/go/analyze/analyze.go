@@ -163,7 +163,9 @@ type Analyzer struct {
 	// mentions are the functions that code can run without naming them.
 	mentions *functionMentions
 	// recursion proves that the calls of the project end.
-	recursion        *recursionProof
+	recursion *recursionProof
+	// structures proves that a walk along the parts of a value ends.
+	structures       *structures
 	workingDirectory string
 	options          configuration.Options
 	// library is every contract of the library, ordered by name, once read.
@@ -229,6 +231,7 @@ func New(
 		diagnostics:       nil,
 		proved:            noneProved,
 		recursion:         nil,
+		structures:        nil,
 	}
 }
 
@@ -255,6 +258,7 @@ func (analyzer *Analyzer) Run() *Result {
 	analyzer.checkFieldNames()
 
 	analyzer.recursion = newRecursionProof(analyzer)
+	analyzer.structures = newStructures(analyzer)
 
 	// The proof of the loops says which checks the emitted code needs, so it is written
 	// when every loop has been judged.
@@ -284,6 +288,12 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.checkTraversals(file)
 	}
 
+	// Which functions check that a value has no cycle depends on the proofs of the
+	// recursions too.
+	analyzer.recursion.prove()
+	analyzer.structures.settle()
+	analyzer.structures.writeChecks(changes)
+
 	for _, edits := range changes {
 		analyzer.guardSizes(edits, edits.file.AsNode())
 
@@ -291,8 +301,6 @@ func (analyzer *Analyzer) Run() *Result {
 			result.Rewritten[string(edits.file.FileName())] = edits.render()
 		}
 	}
-
-	analyzer.recursion.prove()
 
 	result.Diagnostics = analyzer.diagnostics
 	result.Proved = analyzer.proved

@@ -164,6 +164,8 @@
     "tests/fixtures/termination-calls-reflect-correct",
     "tests/fixtures/termination-calls-reflect-unknown",
     "tests/fixtures/termination-calls-reflect-wrong",
+    "tests/fixtures/termination-cycles-correct",
+    "tests/fixtures/termination-cycles-wrong",
     "tests/fixtures/termination-decorator-elsewhere",
     "tests/fixtures/termination-decorator-replaced-math",
     "tests/fixtures/termination-generators-proven",

@@ -21,8 +21,8 @@ const (
 // Constructor and The Reflect Object).
 func firstArgumentWriters() map[string][]string {
 	return map[string][]string{
-		objectConstructor: {assignMethod, definePropertyMethod, definePropertiesMethod, "setPrototypeOf"},
-		reflectNamespace:  {setMethod, definePropertyMethod, "deleteProperty", "setPrototypeOf"},
+		objectConstructor: {assignMethod, definePropertyMethod, definePropertiesMethod, setterOfPrototype},
+		reflectNamespace:  {setMethod, definePropertyMethod, "deleteProperty", setterOfPrototype},
 	}
 }
 
@@ -412,7 +412,7 @@ func immediateCallers() map[string][]string {
 		objectConstructor:   {groupByMethod},
 		mapConstructor:      {groupByMethod},
 		stringTypeName:      {replaceMethod, replaceAllMethod},
-		jsonObject:          {"parse", "stringify"},
+		jsonObject:          {"parse", stringifyMethod},
 	}
 }
 

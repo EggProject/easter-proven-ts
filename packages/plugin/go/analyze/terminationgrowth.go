@@ -784,7 +784,7 @@ func (found *growth) inListMethod(call, list *shimast.Node, method string) {
 		found.shorten(list)
 	case popMethod, shiftMethod:
 		found.shorten(list)
-	case "join", toStringMember, toLocaleStringMember, sortMethod, toSortedMethod:
+	case joinMethod, toStringMember, toLocaleStringMember, sortMethod, toSortedMethod:
 		found.unknown = found.unknown || len(call.Arguments()) == settings.EmptyLength &&
 			!analyzer.holdsPrimitives(list)
 	case "at",
@@ -795,9 +795,9 @@ func (found *growth) inListMethod(call, list *shimast.Node, method string) {
 		fillMethod,
 		filterMethod,
 		findMethod,
-		"findIndex",
+		findIndexMethod,
 		findLastMethod,
-		"findLastIndex",
+		findLastIndexMethod,
 		flatMethod,
 		flatMapMethod,
 		forEachMethod,
@@ -863,7 +863,7 @@ func (analyzer *Analyzer) isPlainFunctionOf(object, call *shimast.Node) bool {
 	case objectTypeName:
 		return slices.Contains([]string{keysMethod, "freeze", "isFrozen", "is", "hasOwn"}, name)
 	case arrayTypeName:
-		return name == "isArray" || name == "of" || name == fromMethod &&
+		return name == isArrayMethod || name == "of" || name == fromMethod &&
 			analyzer.iteratesPlainly(call.Arguments()[settings.FirstArgument])
 	default:
 		return false
@@ -1104,7 +1104,7 @@ func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess)
 // gives members code whose names stand nowhere.
 func definesEveryMember(name *shimast.Node) bool {
 	return slices.Contains([]string{
-		"Proxy", definePropertyMethod, definePropertiesMethod, "__defineGetter__", "__defineSetter__",
+		proxyClass, definePropertyMethod, definePropertiesMethod, "__defineGetter__", "__defineSetter__",
 	}, name.Text()) || name.Text() == "create" && definesMembers(name)
 }
 

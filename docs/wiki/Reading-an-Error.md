@@ -516,10 +516,20 @@ The plugin proves that every loop, every recursion and every reading of a list, 
 | `no variable of the loop changes in a way that brings its end closer: it only waits until something else changes`   | a limit for the rounds. In a loop without an `await` no other code runs, so nothing else changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `... can add an element to ... during the traversal, and every added element is read too`                           | [a loop over an index with a limit](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/growing-set.ts) in place of [the loop over the `Set` that it fills](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/growing-set.ts), or a copy such as `[...names]` when the added elements do not have to be read. A function that you get as a parameter counts as code that can add, so a loop that calls it needs the copy too, and so does a loop that reads one parameter and fills another |
 | `other code runs at each await of the traversal, and it can add an element to ...`                                  | a copy, made in front of the loop: `for (const name of [...names])`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls` | a parameter with the number of calls that are left, as below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls` | a value whose parts nothing changes, when the message has a line `structure`, or a parameter with the number of calls that are left: both below                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `the loop walks along the parts of a value, but ...`                                                                | the same as for the line `structure`, below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `the code that gives its elements is not known, so it may never say that it is done`                                | a list: `readonly string[]` in place of `Iterable<string>`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ```ts
+interface Category {
+  readonly name: string;
+  parent: Category | undefined;
+}
+
+export function moveUp(category: Category): void {
+  category.parent = category.parent?.parent;
+}
+
 export function levelOf(category: Category): number {
   return category.parent === undefined ? 0 : levelOf(category.parent) + 1;
 }
@@ -527,13 +537,32 @@ export function levelOf(category: Category): number {
 
 ```text
 [CP200] End not proven for the recursion levelOf -> levelOf.
-  at:          src/category-level.ts:7
+  at:          src/category-level.ts:11
   function:    levelOf
   reason:      no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls
+  structure:   the calls walk along the parts of a value, but category.parent at src/category-level.ts:7 writes a part of an object that was already made
   suggestion:  let a parameter fall in every call and stop below a limit, for example count - 1 with count: PositiveOrZeroInteger; work that is endless on purpose is written with runForever of @easter-proven-ts/types
 ```
 
-The type does not say that the row of parents ends: a category can stand below itself. Correct:
+The row of parents ends only when no category stands below itself. The plugin proves this from the places that make the objects, and one place that writes `parent` of a finished category can close a circle. The line `structure` names it. A walk over the parts of a value is proven to end when nothing in the program changes these parts, so make a new object in place of the write. This passes:
+
+```ts
+interface Category {
+  readonly name: string;
+  readonly parent: Category | undefined;
+}
+
+export function levelOf(category: Category): number {
+  return category.parent === undefined ? 0 : levelOf(category.parent) + 1;
+}
+
+export function levelOfBread(): number {
+  const food: Category = { name: "food", parent: undefined };
+  return levelOf({ name: "bread", parent: food });
+}
+```
+
+`readonly` alone proves nothing: what counts is that no place of the program writes the field, also through another type. Where the parts have to change, hand down the number of calls that are left:
 
 ```ts
 export function levelOf(category: Category, limit: PositiveOrZeroInteger): number {
@@ -547,9 +576,11 @@ export function levelOf(category: Category, limit: PositiveOrZeroInteger): numbe
 }
 ```
 
+The message can also stand at the caller of such a function: `Contract not proven for argument tree of countNodes`, with the condition `the value has no cycle over children`. The function is right then, and the reason names what can close a circle in the value of this caller: a list that gets an element after an object has it, a `JSON.parse` with a second argument, `this` that is given away in a constructor, or a value that comes from a place the plugin does not follow. Make every object with all of its parts at once, from parts that are complete. [Which values are proven](https://github.com/EggProject/easter-proven-ts/blob/main/docs/termination.md#a-walk-along-the-parts-of-a-value).
+
 When the reason is `... is not in the list of the functions that end` or `no analysis of the package shows that ... ends`, the call leads to a function of the platform or of a package whose code the plugin does not read ([#47](https://github.com/EggProject/easter-proven-ts/issues/47)). No other form of the same call passes: leave the build red and report the function.
 
-Source: failing [service](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/endless-service.ts), [recursion](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/category-level.ts) and [`Set`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/growing-set.ts), correct [service](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/endless-service.ts), [recursion](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/category-level.ts) and [list](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/growing-set.ts), [the loops](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/termination.go), [the recursion](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/recursion.go), [the iterables](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/traversal.go), [the method](https://github.com/EggProject/easter-proven-ts/blob/main/docs/termination.md).
+Source: failing [service](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/endless-service.ts), [recursion](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/category-level.ts) and [`Set`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/growing-set.ts), correct [service](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/endless-service.ts), [recursion](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/category-level.ts), [recursion over the parts](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/category-parents.ts), [callers that close a circle](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-cycles-wrong/src/callers.ts) and [list](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/growing-set.ts), [the loops](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/termination.go), [the recursion](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/recursion.go), [the iterables](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/traversal.go), [the method](https://github.com/EggProject/easter-proven-ts/blob/main/docs/termination.md).
 
 ### A round of `runForever` waits for nothing
 

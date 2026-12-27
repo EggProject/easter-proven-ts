@@ -1,0 +1,439 @@
+package analyze
+
+import (
+	"maps"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// The helpers of the check that a value has no cycle. walked checks a value. passes notes
+// that the next call gets a part of a value that was already checked, passing makes a
+// callback that notes this for each of its calls, and taken reads the note and deletes it.
+// The other three are what the module captures when it loads.
+const (
+	walkedHelper     = "_walked"
+	passesHelper     = "_passes"
+	passingHelper    = "_passing"
+	takenHelper      = "_taken"
+	passedNote       = "_passed"
+	descriptorHelper = "_descriptorOf"
+	prototypeHelper  = "_prototypeOf"
+)
+
+// structureChecks are the obligations that a function checks when it starts.
+type structureChecks struct {
+	function    *shimast.Node
+	obligations []*structureObligation
+	// takesNote says that a call of the function can come with a checked value.
+	takesNote bool
+}
+
+// writeChecks writes the checks of all functions and loops that walk a structure.
+func (found *structures) writeChecks(changes []*fileEdits) {
+	byFile := map[*shimast.SourceFile]*fileEdits{}
+	for _, edits := range changes {
+		byFile[edits.file] = edits
+	}
+
+	checks := found.entryChecks()
+
+	// The order of a Go map differs from run to run, and the emitted code may not.
+	for _, part := range found.proven {
+		found.writeNotes(byFile, part, checks)
+	}
+
+	for _, function := range found.inOrder(slices.Collect(maps.Keys(checks))) {
+		found.writeEntry(byFile[sourceFileOf(function)], checks[function])
+	}
+
+	for _, loop := range found.inOrder(slices.Collect(maps.Keys(found.loops))) {
+		if walked := found.loops[loop]; walked.isEnded {
+			found.writeLoopCheck(byFile[sourceFileOf(loop)], loop, walked)
+		}
+	}
+}
+
+// inOrder sorts places by their order in the program.
+func (found *structures) inOrder(places []*shimast.Node) []*shimast.Node {
+	slices.SortFunc(places, found.analyzer.recursion.graph.order)
+
+	return places
+}
+
+// entryChecks are the obligations by function, for the functions that code outside of the
+// program can call.
+func (found *structures) entryChecks() map[*shimast.Node]*structureChecks {
+	checks := map[*shimast.Node]*structureChecks{}
+
+	for _, obligation := range found.asked {
+		function := obligation.parameter.Parent
+		if !found.isVisible(function) {
+			continue
+		}
+
+		if checks[function] == nil {
+			checks[function] = &structureChecks{function: function, obligations: nil, takesNote: false}
+		}
+
+		checks[function].obligations = append(checks[function].obligations, obligation)
+	}
+
+	return checks
+}
+
+// isVisible reports whether something else than the calls that the program shows can run a
+// function.
+func (found *structures) isVisible(function *shimast.Node) bool {
+	if isFunctionExpression(function) {
+		if given := found.callbackCall(withOuter(function).Parent); given != nil {
+			return skipOuter(given.callback) != function
+		}
+	}
+
+	symbol := onlyNameOf(function)
+
+	return symbol == nil || !found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+		return mention.Parent.Name() == mention || found.isPlainUse(mention)
+	})
+}
+
+// onlyNameOf is the only name that a function has when its module does not export it, or nil.
+func onlyNameOf(function *shimast.Node) *shimast.Symbol {
+	if isFunctionExpression(function) {
+		declaration := withOuter(function).Parent
+		if declaration.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(declaration) ||
+			isExportedVariable(declaration) {
+			return nil
+		}
+
+		return declaration.Symbol()
+	}
+
+	if function.Kind != shimast.KindFunctionDeclaration ||
+		function.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
+		return nil
+	}
+
+	return function.Symbol()
+}
+
+// isPlainUse reports whether a mention of a function calls it, or gives it to a method of
+// an array.
+func (found *structures) isPlainUse(mention *shimast.Node) bool {
+	if call := callOf(mention); call != nil {
+		return call.Kind == shimast.KindCallExpression && len(found.sites[call]) > settings.EmptyLength
+	}
+
+	given := found.callbackCall(withOuter(mention).Parent)
+
+	return given != nil && skipOuter(given.callback) == mention
+}
+
+// writeEntry writes the check of a function in front of all others: those that follow the
+// type go down along every cycle.
+func (found *structures) writeEntry(edits *fileEdits, check *structureChecks) {
+	calls := make([]string, settings.EmptyLength, len(check.obligations))
+	for _, obligation := range check.obligations {
+		calls = append(calls, found.walkedCall(edits, obligation.names, walkedPlace{
+			value: obligation.parameter.Name().Text(),
+			path:  functionName(check.function) + " parameter " + parameterText(obligation.parameter),
+			node:  obligation.parameter,
+		}))
+	}
+
+	text := strings.Join(calls, argumentSeparator)
+	if check.takesNote {
+		text = edits.prefix + takenHelper + "() || (" + text + settings.CloseParenthesis
+	}
+
+	body := check.function.Body()
+	if body.Kind != shimast.KindBlock {
+		edits.insertFirst(edits.startOf(body), "(("+text+callEnd+settings.OpenParenthesis)
+		edits.closeLast(body, "))")
+
+		return
+	}
+
+	position := edits.startOf(body) + len("{")
+
+	statements := body.AsBlock().Statements.Nodes
+	if check.function.Kind == shimast.KindConstructor && len(statements) > settings.EmptyLength &&
+		isSuperCall(statements[settings.FirstElement]) {
+		position = statements[settings.FirstElement].End()
+	}
+
+	edits.insertFirst(position, " "+text+";")
+}
+
+// walkedPlace names a checked value and the place in a violation.
+type walkedPlace struct {
+	node        *shimast.Node
+	value, path string
+}
+
+// walkedCall renders the call that checks a value.
+func (found *structures) walkedCall(edits *fileEdits, names []string, place walkedPlace) string {
+	edits.checksCycles = true
+	edits.checksArrays = true
+
+	return edits.prefix + walkedHelper + settings.OpenParenthesis + place.value + argumentSeparator +
+		namesText(names) + argumentSeparator + javaScriptString(place.path) + argumentSeparator +
+		javaScriptString(found.analyzer.location(edits.file, place.node)) + settings.CloseParenthesis
+}
+
+func namesText(names []string) string {
+	quoted := make([]string, settings.EmptyLength, len(names))
+	for _, name := range names {
+		quoted = append(quoted, javaScriptString(name))
+	}
+
+	return "[" + strings.Join(quoted, argumentSeparator) + "]"
+}
+
+// writeLoopCheck counts the rounds of a loop. A variable goes down one way, which has no
+// more objects than can be checked. A list visits every way to an object, so the emitted code
+// counts the ways in front of the loop.
+func (found *structures) writeLoopCheck(edits *fileEdits, loop *shimast.Node, walked loopStructure) {
+	name, rounds := walked.value.Text(), edits.stateName()
+	edits.countsWalks = true
+
+	if walked.repeats == settings.EmptyLength {
+		edits.wrapLoop(loop, rounds+assignment+strconv.Itoa(settings.StructureSizeLimit))
+	} else {
+		found.countWays(edits, loop, walked, rounds)
+	}
+
+	check := "if (--" + rounds + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis +
+		javaScriptString(name) + argumentSeparator + javaScriptString(found.analyzer.location(edits.file, loop)) +
+		argumentSeparator + "\"the walk goes on for longer than the value was large\"); } "
+
+	body := loop.Statement()
+	if body.Kind == shimast.KindBlock {
+		edits.insert(edits.startOf(body)+len("{"), settings.Space+check)
+	} else {
+		edits.wrap(body, "{ "+check, blockEnd)
+	}
+}
+
+// countWays counts the ways to the parts of a list when the loop starts.
+func (found *structures) countWays(edits *fileEdits, loop *shimast.Node, walked loopStructure, rounds string) {
+	name := walked.value.Text()
+	call := strings.TrimSuffix(
+		found.walkedCall(edits, walked.names, walkedPlace{value: name, path: name, node: loop}),
+		settings.CloseParenthesis,
+	) + argumentSeparator + strconv.Itoa(walked.repeats) + argumentSeparator +
+		"(ways: number): void => { " + rounds + " = ways; })"
+	declaration := found.analyzer.valueSymbol(walked.value).ValueDeclaration()
+	start := declaration.Initializer()
+
+	if start == nil || !isInside(declaration, loop) {
+		edits.wrapLoop(loop, rounds+assignment+strconv.Itoa(settings.Zero)+statementEnd+call)
+
+		return
+	}
+
+	edits.wrapLoop(loop, rounds+assignment+strconv.Itoa(settings.Zero))
+
+	before := edits.prefix + walkedHelper + settings.OpenParenthesis
+	edits.wrap(start, before, strings.TrimPrefix(call, before+name))
+}
+
+// writeNotes writes at the calls of a recursion that they give a part of a checked value,
+// so that no level of it checks the same objects again.
+func (found *structures) writeNotes(
+	byFile map[*shimast.SourceFile]*fileEdits,
+	part *recursivePart,
+	checks map[*shimast.Node]*structureChecks,
+) {
+	covered := &coverage{found: found, checks: checks, seen: map[*shimast.Node]bool{}}
+
+	for _, run := range found.runsOf(part) {
+		check := checks[bodyOwner(run.code)]
+		if check == nil || sourceFileOf(run.site) != sourceFileOf(run.code) || !hasPlainParameters(check.function) ||
+			!covered.givesParts(run, check.obligations) || len(found.sites[run.site]) != singleMember {
+			continue
+		}
+
+		if noteCall(byFile[sourceFileOf(run.site)], run) {
+			check.takesNote = true
+		}
+	}
+}
+
+// bodyOwner is the function with the body that a code runs, or nil.
+func bodyOwner(code *shimast.Node) *shimast.Node {
+	if isClass(code) {
+		return constructorOf(code)
+	}
+
+	return code
+}
+
+// hasPlainParameters reports whether no code runs between a call and the body.
+func hasPlainParameters(function *shimast.Node) bool {
+	return !slices.ContainsFunc(function.Parameters(), func(parameter *shimast.Node) bool {
+		return parameter.Name().Kind != shimast.KindIdentifier || parameter.Initializer() != nil
+	})
+}
+
+// noteCall wraps the last argument of a call, which is the last code that runs in front of
+// the function, or the callback of a method.
+func noteCall(edits *fileEdits, run codeRun) bool {
+	arguments := run.site.Arguments()
+	if len(arguments) == settings.EmptyLength {
+		return false
+	}
+
+	last, helper := arguments[len(arguments)-singleArgument], passesHelper
+	if !run.direct {
+		last, helper = arguments[settings.FirstArgument], passingHelper
+	}
+
+	if isSpread(last) {
+		return false
+	}
+
+	edits.notesParts = true
+	edits.wrap(last, edits.prefix+helper+settings.OpenParenthesis, settings.CloseParenthesis)
+
+	return true
+}
+
+// coverage decides which calls give only parts of values that a function has checked.
+type coverage struct {
+	found  *structures
+	checks map[*shimast.Node]*structureChecks
+	seen   map[*shimast.Node]bool
+}
+
+func (covered *coverage) givesParts(run codeRun, obligations []*structureObligation) bool {
+	return !slices.ContainsFunc(obligations, func(obligation *structureObligation) bool {
+		arc := covered.found.arcInto(run, obligation.parameter)
+
+		return arc == nil || !covered.isChecked(arc.from, obligation.names) ||
+			slices.ContainsFunc(arc.names, func(name string) bool { return !slices.Contains(obligation.names, name) })
+	})
+}
+
+// isChecked reports whether the value of a parameter was checked over some fields: when its
+// function started, or, for a callback, in the function around it.
+func (covered *coverage) isChecked(parameter *shimast.Node, names []string) bool {
+	if check := covered.checks[parameter.Parent]; check != nil {
+		return slices.ContainsFunc(check.obligations, func(obligation *structureObligation) bool {
+			return obligation.parameter == parameter && slices.Equal(obligation.names, names)
+		})
+	}
+
+	if !isFunctionExpression(parameter.Parent) || covered.seen[parameter] {
+		return covered.seen[parameter]
+	}
+
+	covered.seen[parameter] = true
+
+	callers := covered.found.callers[parameter.Parent]
+	isCovered := len(callers) > settings.EmptyLength && !slices.ContainsFunc(callers, func(run codeRun) bool {
+		return !covered.givesParts(run, []*structureObligation{{parameter: parameter, names: names}})
+	})
+	covered.seen[parameter] = isCovered
+
+	return isCovered
+}
+
+// insertFirst inserts text in front of every other text at a position.
+func (edits *fileEdits) insertFirst(position int, text string) {
+	edits.insert(position, text)
+	edits.edits[len(edits.edits)-singleMember].start = -singleMember
+}
+
+// closeLast closes a check around a node behind every other one that starts and ends with
+// the node.
+func (edits *fileEdits) closeLast(node *shimast.Node, text string) {
+	edits.closeAt(node, text)
+	edits.edits[len(edits.edits)-singleMember].sequence = math.MaxInt
+}
+
+// cycleHelpersSource generates the helpers of the check that a value has no cycle.
+func (edits *fileEdits) cycleHelpersSource() string {
+	if !edits.checksCycles {
+		return ""
+	}
+
+	source := edits.walkedSource()
+	if !edits.notesParts {
+		return source
+	}
+
+	note := edits.prefix + passedNote
+
+	return source + functionKeyword + edits.prefix + takenHelper + "(): boolean { const passed = " + note + "; " +
+		note + " = false; return passed; } " +
+		functionKeyword + edits.prefix + passesHelper + "(held: any): any { " + note + " = true; return held; } " +
+		functionKeyword + edits.prefix + passingHelper + "(callback: any): any { return function (this: any, " +
+		"...given: any[]): any { " + note + " = true; return callback.apply(this, given); }; } "
+}
+
+// capturedByCycles declares what the helpers need when the module loads.
+func (edits *fileEdits) capturedByCycles() string {
+	captured := "const " + edits.prefix + descriptorHelper + " = Object.getOwnPropertyDescriptor, " +
+		edits.prefix + prototypeHelper + " = Object.getPrototypeOf; "
+	if edits.notesParts {
+		captured += "let " + edits.prefix + passedNote + " = false; "
+	}
+
+	return captured
+}
+
+// walkedSource is the helper that looks for a cycle. It goes down with a list of its own
+// and not with calls, so a deep value does not fill the stack. It visits every object once,
+// however many others hold it, and an object that it finds again below itself closes a
+// cycle: its number of ways is still 0. repeats is how often a walk takes each way. It reads
+// descriptors: an accessor is never called. A Proxy can give new objects without an end, so
+// the number of objects has a limit.
+func (edits *fileEdits) walkedSource() string {
+	limit := strconv.Itoa(settings.StructureSizeLimit)
+
+	return functionKeyword + edits.prefix + walkedHelper +
+		"(value: any, names: readonly string[], path: string, location: string, " +
+		"repeats = 1, tell: (ways: number) => void = () => {}): any { " +
+		"const isObject = (held: any): boolean => " +
+		"(typeof held === \"object\" && held !== null) || typeof held === \"function\"; " +
+		"if (!isObject(value)) { tell(1); return value; } " +
+		"const seen = new Map<any, number>([[value, 0]]), nodes: any[] = [value], next: number[] = [0], " +
+		"sizes: number[] = [], ways: number[] = [1]; " +
+		"const stop = (reason: string): never => { let place = path; " +
+		"for (let level = 0; level < nodes.length; level++) { " +
+		"if (level === " + strconv.Itoa(settings.StructurePathLimit) + ") { place += \"...\"; break; } " +
+		"const part = next[level]! - 1; " +
+		"if (part >= 0) { place += part < sizes[level]! ? \"[\" + part + \"]\" : " +
+		"\".\" + names[part - sizes[level]!]; } } " +
+		"const violation = new RangeError(\"" + settings.ViolationPrefix +
+		"contract value without a cycle violated at \" + " +
+		"place + \" (\" + location + \"): got \" + reason); " +
+		"violation.name = \"ContractViolation\"; throw violation; }; " +
+		"const read = (node: any, name: string | number): any => { let steps = 0; " +
+		"for (let holder = node; holder !== null; holder = " + edits.prefix + prototypeHelper + "(holder)) { " +
+		"const found = " + edits.prefix + descriptorHelper + "(holder, name); " +
+		"if (found !== undefined) { if (!(\"value\" in found)) { " +
+		"stop(\"an accessor, which can give a new value at every read\"); } return found.value; } " +
+		"if (++steps > " + limit + ") { stop(\"more prototypes than can be checked\"); } } return undefined; }; " +
+		"const sizeOf = (node: any): number => " + edits.prefix + isArrayHelper + "(node) ? node.length : 0; " +
+		"sizes.push(sizeOf(value)); " +
+		"while (true) { const level = nodes.length - 1, node = nodes[level], part = next[level]!, " +
+		"size = sizes[level]!; " +
+		"if (part === size + names.length) { const total = ways[level]!; seen.set(node, total); " +
+		"nodes.pop(); next.pop(); sizes.pop(); ways.pop(); " +
+		"if (level === 0) { tell(total); return value; } " +
+		"ways[level - 1] = ways[level - 1]! + repeats * total; continue; } " +
+		"next[level] = part + 1; const held = read(node, part < size ? part : names[part - size]!); " +
+		"if (!isObject(held)) { ways[level] = ways[level]! + repeats; continue; } const known = seen.get(held); " +
+		"if (known === 0) { stop(\"an object that contains itself\"); } " +
+		"if (known !== undefined) { ways[level] = ways[level]! + repeats * known; continue; } " +
+		"if (seen.size >= " + limit + ") { stop(\"more objects than can be checked\"); } " +
+		"seen.set(held, 0); nodes.push(held); next.push(0); sizes.push(sizeOf(held)); ways.push(1); } } "
+}

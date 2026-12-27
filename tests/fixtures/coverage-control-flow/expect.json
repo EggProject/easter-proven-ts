@@ -593,6 +593,15 @@
         "contains": ["Contract not proven for return value of hoistedWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/walk-along-parts.ts",
+        "line": 21,
+        "contains": [
+          "Contract not proven for argument branch of countBranches in countedWrong",
+          "twigs.push(branch) at src/walk-along-parts.ts:20 changes a list that already is a part of an object"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/while-loop.ts",
         "line": 15,

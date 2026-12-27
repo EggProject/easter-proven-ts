@@ -15,7 +15,7 @@ func memberReaders() map[string]takenMember {
 
 	return map[string]takenMember{
 		valuesMethod: enumerable, entriesMethod: enumerable,
-		"getOwnPropertyDescriptor": described, "getOwnPropertyDescriptors": described,
+		descriptorMethod: described, "getOwnPropertyDescriptors": described,
 		readingTrap: {name: anyName, described: false, enumerable: false},
 	}
 }

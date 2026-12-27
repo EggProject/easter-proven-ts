@@ -641,7 +641,8 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 // standing for the arguments. A second call can get others, so it is not known.
 func (growth *growthSearch) inFunction(call, function *shimast.Node) {
 	if !growth.enters(function) {
-		if slices.ContainsFunc(call.Arguments(), growth.gives) {
+		if slices.ContainsFunc(call.Arguments(), growth.gives) &&
+			!growth.analyzer.structures.keepsList(growth.held) {
 			growth.adds(call)
 		}
 
@@ -752,7 +753,7 @@ func (analyzer *Analyzer) runsProjectCode(call, callee *shimast.Node) bool {
 
 	receiver := callee.Expression()
 	isConverting := slices.Contains([]string{
-		"join", toStringMember, toLocaleStringMember, sortMethod, toSortedMethod, concatMethod,
+		joinMethod, toStringMember, toLocaleStringMember, sortMethod, toSortedMethod, concatMethod,
 	}, accessedName(callee).Text())
 
 	switch {
@@ -785,8 +786,8 @@ func keptByFunctions() []string {
 	return []string{
 		fromMethod,
 		"fromEntries",
-		"isArray",
-		"stringify",
+		isArrayMethod,
+		stringifyMethod,
 		"log",
 		"info",
 		"warn",
@@ -881,7 +882,8 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	analyzer := growth.analyzer
 
 	if !analyzer.canBeSame(expression, growth.held) || analyzer.makesCollection(expression) ||
-		analyzer.isOnlyInField(expression, growth.held) || analyzer.isOnlyInField(growth.held, expression) {
+		analyzer.isOnlyInField(expression, growth.held) || analyzer.isOnlyInField(growth.held, expression) ||
+		analyzer.structures.isOtherList(expression, growth.held) {
 		return false
 	}
 

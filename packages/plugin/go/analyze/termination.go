@@ -109,6 +109,8 @@ func (prover *prover) endOf(current *loop, node *shimast.Node) loopEnd {
 		prover.analyzer.noteLimits(node)
 
 		return provenEnd()
+	case prover.analyzer.structures.ofLoop(node).isEnded:
+		return provenEnd()
 	default:
 		return prover.unprovenEnd(current, node)
 	}
@@ -149,6 +151,10 @@ func (prover *prover) endsInGenerator(node *shimast.Node) bool {
 // openEndOf says why no measure is found for a loop: a list in its condition can
 // grow, or it waits for something that none of its own variables brings closer.
 func (prover *prover) openEndOf(node *shimast.Node) loopEnd {
+	if missing := prover.analyzer.structures.ofLoop(node).missing; missing != nil {
+		return openEnd("the loop walks along the parts of a value, but " + prover.analyzer.structures.describe(missing))
+	}
+
 	if list := prover.analyzer.growthIn(node).growingLimit(goesOnWhile(node)); list != nil {
 		return openEnd(prover.growingList(list))
 	}

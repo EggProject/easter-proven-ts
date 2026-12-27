@@ -316,6 +316,17 @@ const (
 	// RunForever is the function of the library for work that is endless on
 	// purpose: every message about a loop that is not proven to end names it.
 	RunForever = "runForever"
+	// StructureNameLimit is the largest number of fields over which one proof follows the
+	// parts of a value. Every further field makes the proof look at more of the program,
+	// and a walk over more fields stays undecided.
+	StructureNameLimit = 32
+	// StructureSizeLimit is the largest number of objects that the emitted check for a
+	// cycle visits, one less than what a Map of V8 can hold. Only a Proxy that makes new
+	// objects without an end comes near to it.
+	StructureSizeLimit = 1<<24 - 1
+	// StructurePathLimit is the number of steps that the message of this check shows of the
+	// way to the cycle.
+	StructurePathLimit = 16
 	// NodeModules is the directory npm installs packages in, and PackageFile the
 	// file that describes a package.
 	NodeModules = "node_modules"

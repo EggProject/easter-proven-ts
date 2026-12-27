@@ -60,9 +60,9 @@
       {
         "code": "CP200",
         "file": "src/category-level.ts",
-        "line": 7,
+        "line": 11,
         "contains": [
-          "[CP200] End not proven for the recursion levelOf -> levelOf.\n  at:          src/category-level.ts:7\n  function:    levelOf\n  reason:      no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls\n  suggestion:  let a parameter fall in every call and stop below a limit, for example count - 1 with count: PositiveOrZeroInteger; work that is endless on purpose is written with runForever of @easter-proven-ts/types"
+          "[CP200] End not proven for the recursion levelOf -> levelOf.\n  at:          src/category-level.ts:11\n  function:    levelOf\n  reason:      no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls\n  structure:   the calls walk along the parts of a value, but category.parent at src/category-level.ts:7 writes a part of an object that was already made\n  suggestion:  let a parameter fall in every call and stop below a limit, for example count - 1 with count: PositiveOrZeroInteger; work that is endless on purpose is written with runForever of @easter-proven-ts/types"
         ]
       },
       {

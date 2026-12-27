@@ -140,7 +140,7 @@ func (analyzer *Analyzer) makesOwnList(node *shimast.Node) *shimchecker.Type {
 	case shimast.KindHeritageClause:
 		return analyzer.extendedList(node)
 	case shimast.KindIdentifier:
-		if node.Text() == "Proxy" {
+		if node.Text() == proxyClass {
 			return analyzer.madeByProxy(node)
 		}
 	case shimast.KindAsExpression, shimast.KindTypeAssertionExpression:
@@ -207,7 +207,7 @@ func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
 	}
 
 	if !slices.Contains([]string{
-		definePropertyMethod, definePropertiesMethod, setterOfPrototype, "__defineGetter__",
+		definePropertyMethod, definePropertiesMethod, setterOfPrototype, getterDefiner,
 	}, name.Text()) {
 		return false
 	}
@@ -225,7 +225,7 @@ func (analyzer *Analyzer) reachesTexts(node *shimast.Node) bool {
 	switch node.Kind {
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
 		switch node.Text() {
-		case "getPrototypeOf":
+		case prototypeMethod:
 			return true
 		case prototypeMember:
 			return !analyzer.isPrototypeOfAnotherClass(node)

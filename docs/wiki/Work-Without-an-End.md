@@ -10,7 +10,7 @@ flowchart TD
   B -->|"yes: the main loop of a server or a worker"| C["runForever"]
   B -->|no| D{"Does each round wait for something from outside?"}
   D -->|"yes: a stream, a queue, another try"| E["A for loop with a limit, and an Error behind it"]
-  D -->|no| F{"Does a number, a text or a list get nearer to a limit in each round?"}
+  D -->|no| F{"Does a number, a text or a list get nearer to a limit in each round, or does the round go on to a part of a value?"}
   F -->|yes| G["Test this value in the condition of the loop"]
   F -->|no| H["The loop is wrong: find the round that changes nothing, and repair it"]
   B -->|"the task does not say it"| I["Leave the build red and ask"]

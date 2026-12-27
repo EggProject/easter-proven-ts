@@ -21,7 +21,8 @@ const givesMissing = "if (held === undefined || held === null) { return read(hel
 // guardHelpersSource generates the helpers of the checks that keep a loop from being
 // endless.
 func (edits *fileEdits) guardHelpersSource() string {
-	if !edits.asksSizes() && !edits.checksLimits && !edits.checksTypes && !edits.checksPlaces {
+	if !edits.asksSizes() && !edits.checksLimits && !edits.checksTypes && !edits.checksPlaces &&
+		!edits.countsWalks {
 		return ""
 	}
 

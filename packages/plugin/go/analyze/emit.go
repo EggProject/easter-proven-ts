@@ -72,6 +72,12 @@ type fileEdits struct {
 	checksTargets     bool
 	checksMapped      bool
 	checksComparisons bool
+	// checksCycles is set for the check that a value has no cycle, and notesParts when a
+	// call can say that it gives a part of a checked value.
+	checksCycles bool
+	notesParts   bool
+	// countsWalks is set when a loop counts the objects that it walks.
+	countsWalks bool
 	// states is the number of variables that these checks declare.
 	states int
 }
@@ -98,6 +104,9 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		checksTargets:     false,
 		checksMapped:      false,
 		checksComparisons: false,
+		checksCycles:      false,
+		notesParts:        false,
+		countsWalks:       false,
 		states:            settings.EmptyLength,
 	}
 }
@@ -429,16 +438,9 @@ func (edits *fileEdits) render() string {
 	}
 
 	helpers.WriteString(edits.guardHelpersSource())
+	helpers.WriteString(edits.cycleHelpersSource())
 
-	if edits.checksArrays || edits.asksSizes() {
-		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
-	}
-
-	if edits.copiesSteps {
-		edits.insert(edits.firstStatementPosition(),
-			"const "+edits.prefix+listIterator+" = Array.prototype[Symbol.iterator]; ")
-	}
-
+	edits.captureLibrary()
 	edits.sortEdits()
 
 	rendered := edits.renderBetween(settings.EmptyLength, len(edits.file.Text()), func(edit) bool { return true })
@@ -448,6 +450,23 @@ func (edits *fileEdits) render() string {
 	}
 
 	return rendered
+}
+
+// captureLibrary keeps the functions of the library that the helpers call, in front of the
+// first statement: a global that is replaced later cannot weaken a check.
+func (edits *fileEdits) captureLibrary() {
+	if edits.checksArrays || edits.asksSizes() {
+		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
+	}
+
+	if edits.checksCycles {
+		edits.insert(edits.firstStatementPosition(), edits.capturedByCycles())
+	}
+
+	if edits.copiesSteps {
+		edits.insert(edits.firstStatementPosition(),
+			"const "+edits.prefix+listIterator+" = Array.prototype[Symbol.iterator]; ")
+	}
 }
 
 // renderNode renders a node with the edits in it, and nothing without a node.

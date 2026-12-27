@@ -18,6 +18,9 @@ type RecursionReport struct {
 	// Repeated are the arguments with which every call of the chain is made again,
 	// or empty when the end is only not proven.
 	Repeated string
+	// Structure is what keeps a walk along the parts of a value from being proven, or ""
+	// when the recursion is none.
+	Structure string
 	// Chain are the functions from the first one back to itself.
 	Chain []string
 }
@@ -49,6 +52,11 @@ func (right *RecursionReport) Format() string {
 		"  reason:      no parameter that is a number or a list is proven to fall, or to rise to a limit, " +
 			"over every chain of these calls\n",
 	)
+
+	if right.Structure != "" {
+		fmt.Fprintf(&builder, "  structure:   the calls walk along the parts of a value, but %s\n", right.Structure)
+	}
+
 	fmt.Fprintf(
 		&builder,
 		"  suggestion:  let a parameter fall in every call and stop below a limit, for example count - 1 with "+

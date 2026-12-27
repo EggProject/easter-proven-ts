@@ -1,0 +1,215 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/callers.ts",
+        "line": 9,
+        "contains": [
+          "not proven for argument one of countLate",
+          "later.push(one) at src/callers.ts:8 changes a list that already is a part of an object"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callers.ts",
+        "line": 18,
+        "contains": [
+          "not proven for argument one of countInner",
+          "inside.push(cyclic) at src/callers.ts:17 changes a list that already is a part of an object"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callers.ts",
+        "line": 25,
+        "contains": [
+          "not proven for argument one of countRevived",
+          "changes the parsed value with a function, which can close a cycle"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callers.ts",
+        "line": 35,
+        "contains": [
+          "not proven for argument one of countTaken",
+          "taken.push(one) at src/callers.ts:33 changes a list that already is a part of an object"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callers.ts",
+        "line": 44,
+        "contains": [
+          "not proven for argument one of walkItself",
+          "this at src/callers.ts:40 gives an object whose construction may not have ended"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callers.ts",
+        "line": 52,
+        "contains": [
+          "not proven for argument one of walkField",
+          "this at src/callers.ts:48 gives an object whose construction may not have ended"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callers.ts",
+        "line": 58,
+        "contains": [
+          "not proven for argument one of same",
+          "this at src/callers.ts:58 gives an object whose construction may not have ended"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callers.ts",
+        "line": 70,
+        "contains": [
+          "not proven for argument one of startAt",
+          "usual.push(ring) at src/callers.ts:69 changes a list that already is a part of an object"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callers.ts",
+        "line": 80,
+        "contains": [
+          "not proven for argument one of countSpread",
+          "countSpread(...all) at src/callers.ts:80 gives a value that is not proven to have no cycle"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 4,
+        "contains": [
+          "recursion walkLinked",
+          "structure:   the calls walk along the parts of a value, but one.linked at src/walks.ts:7 writes a part of an object that was already made"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 12,
+        "contains": [
+          "recursion countGrown",
+          "structure:   the calls walk along the parts of a value, but other.push(one) at src/walks.ts:16 can put something into a list that is a part of an object"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 21,
+        "contains": [
+          "recursion countIndexed",
+          "structure:   the calls walk along the parts of a value, but one.indexed[0] at src/walks.ts:24 can put something into a list that is a part of an object"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 29,
+        "contains": [
+          "recursion walkPattern",
+          "structure:   the calls walk along the parts of a value, but one.pattern at src/walks.ts:32 writes a part of an object that was already made"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 38,
+        "contains": ["recursion walkRead"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 44,
+        "contains": [
+          "for...of over one.during",
+          "can add an element to one.during during the traversal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 46,
+        "contains": [
+          "recursion growDuring",
+          "structure:   the calls walk along the parts of a value, but each.during.push({ during: [] }) at src/walks.ts:45 can put something into a list that is a part of an object"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 54,
+        "contains": ["recursion countWrapped"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 62,
+        "contains": ["end of the while loop in putsBack"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 74,
+        "contains": ["end of the while loop in takesFromAVariable"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 87,
+        "contains": ["end of the while loop in makesTheListLonger"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 99,
+        "contains": ["end of the while loop in keepsAnEarlierRound"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 110,
+        "contains": ["end of the while loop in skipsTheStep"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/walks.ts",
+        "line": 120,
+        "contains": ["walksWithoutAStack goes on after this await"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walks.ts",
+        "line": 121,
+        "contains": ["recursion walksWithoutAStack"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cyclic-parameters.ts",
+        "line": 10,
+        "contains": [
+          "not proven for argument first of walkRow in walkLoop",
+          "this at src/cyclic-parameters.ts:8 gives an object whose construction may not have ended"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cyclic-parameters.ts",
+        "line": 20,
+        "contains": [
+          "not proven for argument plant of countPlant in countRing",
+          "shoots.push(ring) at src/cyclic-parameters.ts:19 changes a list that already is a part of an object"
+        ]
+      }
+    ]
+  }
+}

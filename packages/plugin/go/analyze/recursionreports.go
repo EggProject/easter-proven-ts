@@ -92,10 +92,21 @@ func (proof *recursionProof) provePart(part *recursivePart) {
 		return
 	}
 
+	isProven, missing := proof.analyzer.structures.provesPart(part)
+	if isProven {
+		return
+	}
+
 	first := part.runs[settings.FirstElement]
 	report := diagnostic.RecursionReport{
 		Location: "", Function: codeName(first.from), Chain: part.chain(), Repeated: "",
+		Structure: "",
 	}
+
+	if missing != nil {
+		report.Structure = proof.analyzer.structures.describe(missing)
+	}
+
 	site, code := first.site, diagnostic.Unproven
 
 	if repeated := proof.repeated(part); repeated != nil {

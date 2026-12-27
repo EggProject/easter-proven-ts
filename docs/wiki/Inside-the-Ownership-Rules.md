@@ -18,6 +18,8 @@ flowchart TD
   E -->|"passed twice to one call that can change it"| J["CP403"]
 ```
 
+Whether a value contains itself is no question of these rules: a value with one holder can hold itself. [Inside the prover](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#the-end-of-code) names the search for it.
+
 The same walker does both walks. In the first one it records into `functionEffects` in place of reporting.
 
 **Unknown counts as the worst case, for both questions.** The walker names the line of an error, and it knows only the forms it has a rule for. `groupReader` reads every form. What it does not know changes everything it gets (`disturbance`), and an argument it loses sight of counts as kept (`fateOf` in [valueflows.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/valueflows.go)): an argument is let go only when this is proven. The message of such a `CP401` names the place where the way of the value is lost (`unproven`).
