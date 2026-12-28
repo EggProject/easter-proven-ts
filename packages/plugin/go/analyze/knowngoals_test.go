@@ -47,8 +47,6 @@ const (
 	singleRow = 1
 	// commonQuery is the number of queries for all rows of a table.
 	commonQuery = 1
-	fewRows     = 4
-	manyRows    = 40
 )
 
 // expectQueries fails the test unless an analysis asked z3 a number of times.
@@ -72,7 +70,7 @@ func rateTable(rows ...string) string {
 func TestATableOfLiteralsIsOneQuery(test *testing.T) {
 	test.Parallel()
 
-	for _, count := range []int{singleRow, fewRows, manyRows} {
+	for _, count := range []int{singleRow, settings.FewTestRows, settings.ManyTestRows} {
 		rows := make([]string, count)
 		for index := range rows {
 			rows[index] = `{ code: "C` + strings.Repeat("1", index) + `", rate: 1` + strings.Repeat("0", index) + ` }`

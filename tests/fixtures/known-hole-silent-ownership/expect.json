@@ -16,6 +16,11 @@
       "module": "callback-of-a-hidden-object.js",
       "expression": "(module.keep(), module.priceAfterTheCallback())",
       "returns": -1
+    },
+    {
+      "module": "use-in-a-further-function.js",
+      "expression": "(module.keeper()(), module.priceAfterTheFurtherFunction())",
+      "returns": 4
     }
   ]
 }

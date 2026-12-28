@@ -237,6 +237,10 @@ const (
 	// LongestTestText ends a round with random terms whose text without names grew
 	// too long to be compared.
 	LongestTestText = 50_000
+	// FewTestRows and ManyTestRows are the numbers of rows of a table for which
+	// the number of queries must be the same.
+	FewTestRows  = 4
+	ManyTestRows = 40
 	// MostMemoryOfOneEndlessType is how many bytes the analysis of a program with
 	// a type that has no end can allocate, and MostMemoryOfEndlessTypeCalls is
 	// that of 100 calls with such a type.

@@ -115,7 +115,7 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 
 			return false
 		},
-		iterationLength: nil, iterated: nil, node: node, guard: nil, kind: method + " loop", unrollReason: "",
+		iterationLength: nil, node: node, guard: nil, kind: method + " loop", unrollReason: "",
 		carried: []*shimast.Symbol{symbol}, guardAfterBody: false, changes: false,
 	}
 
@@ -256,7 +256,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 
 				return prover.unordered(element, elementLabel), facts
 			},
-			indexed: map[int]value{}, parts: nil, quantified: nil, source: copied, instantiating: false, read: nil,
+			indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil,
 			at: nil, literal: false,
 		},
 	}

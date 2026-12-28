@@ -10,6 +10,18 @@
       },
       {
         "code": "CP100",
+        "file": "src/element-of-an-iteration.ts",
+        "line": 12,
+        "contains": ["Contract violated: return value of lastByALoop"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-of-an-iteration.ts",
+        "line": 19,
+        "contains": ["Contract violated: initial value of variable sum in sums"]
+      },
+      {
+        "code": "CP100",
         "file": "src/else-if-chain.ts",
         "line": 9,
         "contains": ["Contract violated: return value of absolute"]

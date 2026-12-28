@@ -224,7 +224,7 @@ func TestFactsOfEveryElement(test *testing.T) {
 }
 
 // TestCounterexamplesOfLoops verifies that a disproof of a loop names a run that
-// exists: with the elements of a literal, and with every iteration it takes.
+// exists: with every iteration it takes, and with no state of another loop.
 func TestCounterexamplesOfLoops(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "counterexamples-of-loops.txt")

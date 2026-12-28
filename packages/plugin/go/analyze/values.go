@@ -285,9 +285,6 @@ type arrayHandle struct {
 
 // arraySnapshot is what the prover knows about an array at one epoch.
 type arraySnapshot struct {
-	// source is the array whose elements map, filter or sort chose from without
-	// their positions, or nil.
-	source *arraySnapshot
 	// element returns an arbitrary element, labelled label, and the facts it
 	// satisfies; node, when not nil, has the type of an element. exists is the
 	// condition under which the element is one of the array.
@@ -370,8 +367,7 @@ func (prover *prover) unknownSnapshotBecause(label, lengthReason, elementReason 
 		element: func(node *shimast.Node, elementLabel string, _ smt.Term) (value, []smt.Term) {
 			return prover.opaqueOf(node, elementLabel+elementReason), nil
 		},
-		indexed: map[int]value{}, parts: nil, quantified: nil, source: nil,
-		instantiating: false, read: nil, at: nil, literal: false,
+		indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil, at: nil, literal: false,
 	}
 }
 

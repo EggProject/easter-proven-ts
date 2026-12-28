@@ -11,7 +11,6 @@ import (
 const (
 	iteratesUnknown = "the loop iterates a value the prover does not analyse"
 	iteratesMutable = "the loop iterates an array that can change while it runs"
-	iteratesChosen  = "the prover does not know which element of another array an iteration gets"
 	readsByIndex    = "the loop reads elements by index, which unrolling would read independently"
 )
 
@@ -107,7 +106,7 @@ func (prover *prover) statementLoop(
 ) *loopSpecification {
 	return &loopSpecification{
 		iteration:       func() bool { return prover.executeStatement(body) },
-		iterationLength: nil, iterated: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
+		iterationLength: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
 		carried: prover.carriedBy(statement), guardAfterBody: false, changes: false,
 	}
 }
@@ -212,8 +211,8 @@ func (prover *prover) iterate(specification *loopSpecification, iterable value) 
 	case iterable.array.mutable:
 		specification.unrollReason = iteratesMutable
 	default:
-		snapshot := prover.snapshotOf(iterable.array)
-		specification.iterationLength, specification.iterated = &snapshot.length, snapshot
+		length := prover.snapshotOf(iterable.array).length
+		specification.iterationLength = &length
 	}
 }
 
@@ -333,7 +332,7 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 
 	specification := &loopSpecification{
 		iteration:       func() bool { return prover.forEachIteration(callback, receiver, label) },
-		iterationLength: nil, iterated: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
+		iterationLength: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
 		carried: prover.carriedBy(callback), guardAfterBody: false, changes: false,
 	}
 	prover.iterate(specification, receiver)

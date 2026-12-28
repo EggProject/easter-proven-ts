@@ -46,8 +46,7 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 
 			return element, facts
 		},
-		indexed: map[int]value{}, parts: nil, quantified: nil, source: nil,
-		instantiating: false, read: nil, at: nil, literal: false,
+		indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil, at: nil, literal: false,
 	}
 }
 
@@ -334,20 +333,6 @@ func anyMayBeAbsent(values []value) bool {
 	return false
 }
 
-// losesPositions reports whether an element read at a position can be the one of
-// another position: the array was made of one with an element that is known by its
-// position, and every read chooses any element of that one. The elements of an array
-// that is only known by its type can be in any order, so there a read is a real one.
-func (snapshot *arraySnapshot) losesPositions() bool {
-	for source := snapshot.source; source != nil; source = source.source {
-		if source.literal || source.at != nil || len(source.indexed) > settings.EmptyLength {
-			return true
-		}
-	}
-
-	return false
-}
-
 // indexRead reads values[index] for a literal index. For an array literal
 // without spread elements it is the listed value; otherwise the element
 // satisfies the facts of the elements when the index is in bounds, and is
@@ -471,7 +456,7 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		identity: newIdentity(), split: spreadSplit(parts),
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: literalLength(parts), element: nil, indexed: map[int]value{},
-			quantified: nil, source: nil, instantiating: false, read: nil, at: nil,
+			quantified: nil, instantiating: false, read: nil, at: nil,
 		},
 	})
 }

@@ -40,22 +40,7 @@ func (prover *prover) unrolledCounterexample(current *loop, obligation *obligati
 // counterexampleAfter is the counterexample after a number of iterations, or "", and
 // whether this number is left out (triedIterations).
 func (prover *prover) counterexampleAfter(current *loop, obligation *obligation, iterations int) (string, bool) {
-	// A loop over an array ends after exactly this many iterations, and an iteration
-	// that gets to an obligation in the body is one more.
-	inBody, lengthIs := prover.isInBody(current, obligation), "==="
-	if inBody {
-		run := prover.obligationOfRun(current, obligation, iterations)
-		if run == nil {
-			// This iteration does not get to the obligation.
-			return "", false
-		}
-
-		obligation, lengthIs = run, settings.GreaterThan
-	}
-
 	asked := prover.questionAfter(current, obligation, iterations)
-	asked.path = append(asked.path, current.lengthFacts(lengthIs, iterations)...)
-
 	if prover.dependsOnOther(current, asked) {
 		return "", true
 	}
@@ -65,7 +50,7 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 		return "", false
 	}
 
-	if current.guardAfterBody && !inBody {
+	if current.guardAfterBody && !prover.isInBody(current, obligation) {
 		// The iteration that ends at the condition has run, too.
 		iterations++
 	}
@@ -74,21 +59,11 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 		" at " + current.location + ": " + found, false
 }
 
-// lengthFacts tie the length of an iterated array to the iterations.
-func (current *loop) lengthFacts(operator string, iterations int) []smt.Term {
-	if current.iterationLength == nil {
-		return nil
-	}
-
-	return []smt.Term{smt.Compare(operator, *current.iterationLength, smt.Number(float64(iterations)))}
-}
-
 // triedIterations says what the unrolling of a loop tried without a counterexample.
 // Some numbers of iterations are left out, because their state depends on another
 // loop.
 func (current *loop) triedIterations(left int) string {
 	const reason = "a value at the start of the loop comes from another loop"
-
 	if left > len(current.unrolled) {
 		return "bounded unrolling is not used: " + reason
 	}
@@ -154,6 +129,7 @@ func (prover *prover) questionAfter(current *loop, obligation *obligation, itera
 		assumed = append(assumed, smt.Substitute(condition, replacements))
 	}
 
+	assumed = append(assumed, prover.iterationFacts(current, obligation, iterations)...)
 	goal := smt.Substitute(obligation.goal, replacements)
 
 	shown := obligation.term
@@ -183,53 +159,27 @@ func (prover *prover) counterexampleOf(asked *question, obligation *obligation) 
 	return renderModel(model, obligation.shows)
 }
 
+// iterationFacts tie the length of an iterated array to the iterations: the
+// loop ends after exactly that many, or for an obligation in the body runs
+// at least one more.
+func (prover *prover) iterationFacts(current *loop, obligation *obligation, iterations int) []smt.Term {
+	if current.iterationLength == nil {
+		return nil
+	}
+
+	count := smt.Number(float64(iterations))
+	if !prover.isInBody(current, obligation) {
+		return []smt.Term{smt.Compare("===", *current.iterationLength, count)}
+	}
+
+	return []smt.Term{smt.Compare(settings.GreaterThan, *current.iterationLength, count)}
+}
+
 // isInBody reports whether an obligation stands in the body of a loop.
 func (prover *prover) isInBody(current *loop, obligation *obligation) bool {
 	position := prover.obligationIndex(obligation)
 
 	return position >= current.obligations.start && position < current.obligations.end
-}
-
-// obligationOfRun is an obligation in the body of a loop as the iteration that
-// follows a number of iterations from the start has it, or nil when that iteration
-// has none. The one of the main iteration is about an arbitrary element, which can be
-// another one than the element at this position, so that its counterexample would be
-// no real run. An obligation can be there several times with the same texts, for
-// example for the callers of a helper, so they are counted.
-func (prover *prover) obligationOfRun(current *loop, wanted *obligation, iterations int) *obligation {
-	if iterations >= len(current.runs) {
-		return nil
-	}
-
-	inBody := prover.obligations[current.obligations.start:current.obligations.end]
-	number := slices.Index(ofSamePlace(inBody, wanted), wanted)
-	found := ofSamePlace(current.runs[iterations], wanted)
-
-	if number >= len(found) {
-		return nil
-	}
-
-	return found[number]
-}
-
-// ofSamePlace are the obligations of a list about the place of another one.
-func ofSamePlace(list []obligation, wanted *obligation) []*obligation {
-	var found []*obligation
-
-	for index := range list {
-		if list[index].isSamePlace(wanted) {
-			found = append(found, &list[index])
-		}
-	}
-
-	return found
-}
-
-// isSamePlace reports whether two obligations are about the same place of the
-// program and the same condition.
-func (obligation *obligation) isSamePlace(other *obligation) bool {
-	return obligation.node == other.node && obligation.what == other.what && obligation.shows == other.shows &&
-		obligation.condition == other.condition
 }
 
 // obligationIndex is the position of an obligation in the list.
