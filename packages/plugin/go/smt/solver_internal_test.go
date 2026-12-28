@@ -98,6 +98,50 @@ func TestSolverRunsWithAnEmptyEnvironment(test *testing.T) {
 	}
 }
 
+// TestTheSameQuestionRunsTheSolverOnce verifies that the solver keeps its answers: the
+// functions of a program that have the same shape ask the same questions. Another question
+// gets an answer of its own.
+func TestTheSameQuestionRunsTheSolverOnce(test *testing.T) {
+	test.Parallel()
+
+	if runtime.GOOS == "windows" {
+		test.Skip("the probe is a shell script")
+	}
+
+	probe := filepath.Join(test.TempDir(), "z3")
+
+	//nolint:gosec // the probe stands in for z3, so it must be executable
+	writeError := os.WriteFile(
+		probe, []byte("#!/bin/sh\necho run >> \"$0.runs\"\necho unsat\n"), settings.PrivateExecutableMode,
+	)
+	if writeError != nil {
+		test.Fatal(writeError)
+	}
+
+	solver := &Solver{open: nil, answers: nil, Path: probe, Rlimit: settings.TestResourceLimit}
+
+	for _, question := range []struct {
+		goal bool
+		runs int
+	}{{goal: true, runs: 1}, {goal: true, runs: 1}, {goal: false, runs: 2}, {goal: true, runs: 2}} {
+		result, checkError := solver.Check(&Query{
+			Declarations: nil, Hypotheses: nil, Observe: nil, Goal: BooleanLiteral(question.goal),
+		})
+		if checkError != nil || result.Status != Proved {
+			test.Fatalf("got %v and %v, want an answer", result, checkError)
+		}
+
+		text, readError := os.ReadFile(probe + ".runs")
+		if readError != nil {
+			test.Fatal(readError)
+		}
+
+		if runs := strings.Count(string(text), "run"); runs != question.runs {
+			test.Fatalf("the solver ran %d times, want %d", runs, question.runs)
+		}
+	}
+}
+
 // TestMemoryLimitYieldsUnknown verifies that a query that needs more memory than
 // its limit is undecided with a reason, and no error. z3 needs more than one
 // megabyte for every query.
@@ -106,7 +150,9 @@ func TestMemoryLimitYieldsUnknown(test *testing.T) {
 
 	const limit, exhausted = "(set-option :memory_max_size %d)", 1
 
-	solver := Solver{open: nil, Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit}
+	solver := Solver{
+		open: nil, answers: nil, Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit,
+	}
 	left := Variable("left", Float)
 	query := &Query{
 		Declarations: []Declaration{{Name: left.Text, Sort: Float}},

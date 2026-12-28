@@ -3,6 +3,7 @@ package smt
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"math"
@@ -68,10 +69,18 @@ const memoryReason = "memory limit exhausted"
 // nothing and answers every query with an UnavailableError.
 type Solver struct {
 	// open gives the path at the first query, or is nil (OpenAtFirstQuery).
-	open   func() (string, error)
-	Path   string
-	Rlimit uint64
+	open func() (string, error)
+	// answers are the outputs of z3 by the scripts that it got. A script names neither a
+	// place of the source nor a variable of it, so functions of the same shape ask the same.
+	// z3 is a new process for each script, with a limit of steps and not of time, so it
+	// would give the same answer again.
+	answers map[scriptDigest]string
+	Path    string
+	Rlimit  uint64
 }
+
+// scriptDigest stands for the text of a script, which can have megabytes.
+type scriptDigest = [sha256.Size]byte
 
 // OpenAtFirstQuery makes the solver ask for its path when it gets its first
 // query, once: a program without a question needs no copy of z3.
@@ -167,7 +176,7 @@ func (solver *Solver) Check(query *Query) (Result, error) {
 	return parseOutput(output, query)
 }
 
-// run runs z3 on a script.
+// run gives the output of z3 for a script. It asks z3 about each script once.
 func (solver *Solver) run(script string) (string, error) {
 	if open := solver.open; open != nil {
 		solver.open = nil
@@ -180,7 +189,23 @@ func (solver *Solver) run(script string) (string, error) {
 		solver.Path = path
 	}
 
-	return runScript(solver.Path, script)
+	digest := sha256.Sum256([]byte(script))
+	if known, found := solver.answers[digest]; found {
+		return known, nil
+	}
+
+	output, runError := runScript(solver.Path, script)
+	if runError != nil {
+		return "", runError
+	}
+
+	if solver.answers == nil {
+		solver.answers = map[scriptDigest]string{}
+	}
+
+	solver.answers[digest] = output
+
+	return output, nil
 }
 
 // limits are the options that bound the work and the memory of z3.
