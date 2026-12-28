@@ -192,3 +192,17 @@ func TestArrayCheckCapturesIsArrayAfterTheDirectives(test *testing.T) {
 		test.Errorf("the capture of Array.isArray does not start the first statement:\n%s", text)
 	}
 }
+
+// The places of a pattern are matched with it, so no helper stands in the output for one alone.
+func TestAPatternHasOneHelper(test *testing.T) {
+	test.Parallel()
+
+	result := analyzeModule(test, "export function shout(name: `${Uppercase<string>}-1`): number { return name.length; }\n",
+		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit})
+
+	for _, rewritten := range result.Rewritten {
+		if strings.Contains(rewritten, "_Pattern2") {
+			test.Errorf("a place of the pattern has a helper of its own:\n%s", rewritten)
+		}
+	}
+}

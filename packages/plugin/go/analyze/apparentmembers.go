@@ -2,9 +2,9 @@ package analyze
 
 import (
 	"cmp"
-	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -25,24 +25,26 @@ func wrappers() []wrapper {
 	}
 }
 
-// iteratorName is how a type names the member that makes a value iterable.
-const iteratorName = "Symbol.iterator"
+// askedMembers are the members that a value of an object type has.
+type askedMembers struct {
+	names map[string]bool
+	// isIndexed is set for a type with elements under numbers.
+	isIndexed bool
+}
 
 // primitivesWith are the primitive types that TypeScript accepts for an object type, by their
 // typeof: a string has the members of the interface String, so it fits { length: number }.
 func (analyzer *Analyzer) primitivesWith(current *shape) []string {
-	unnamed, known := unnamedMembers(current)
-	if !known {
+	asked := analyzer.membersAskedBy(current)
+	if asked == nil {
 		return nil
 	}
 
 	var fitting []string
 
 	for _, one := range wrappers() {
-		// Of the primitive types, only a string has elements and an iterator.
-		isElement := one.primitive == settings.StringName && slices.ContainsFunc(unnamed, isMemberOfText)
-		if all(unnamed, func(member *shimast.Node) bool { return isElement && isMemberOfText(member) }) &&
-			analyzer.hasMembers(one.global, current.fields, isElement) {
+		// Of the primitive types, only a string has elements under numbers.
+		if (!asked.isIndexed || one.primitive == settings.StringName) && analyzer.hasMembers(one.global, asked) {
 			fitting = append(fitting, one.primitive)
 		}
 	}
@@ -50,19 +52,20 @@ func (analyzer *Analyzer) primitivesWith(current *shape) []string {
 	return fitting
 }
 
-// hasMembers reports whether a global interface has every required field, and at least one of
+// hasMembers reports whether a global interface has every required member, and at least one of
 // them when none is required: TypeScript refuses a value that shares nothing with the type.
-func (analyzer *Analyzer) hasMembers(global string, fields []*field, isShared bool) bool {
+func (analyzer *Analyzer) hasMembers(global string, asked *askedMembers) bool {
 	symbol := analyzer.checker.GetGlobalSymbol(global, shimast.SymbolFlagsInterface, nil)
 	if symbol == nil {
 		return false
 	}
 
 	declared := analyzer.checker.GetDeclaredTypeOfSymbol(symbol)
+	isShared := asked.isIndexed
 
-	for _, asked := range fields {
-		isMember := !asked.private && analyzer.checker.GetPropertyOfType(declared, asked.name) != nil
-		if !isMember && !asked.optional {
+	for name, isRequired := range asked.names {
+		isMember := analyzer.checker.GetPropertyOfType(declared, name) != nil
+		if !isMember && isRequired {
 			return false
 		}
 
@@ -72,40 +75,61 @@ func (analyzer *Analyzer) hasMembers(global string, fields []*field, isShared bo
 	return isShared
 }
 
-// unnamedMembers are the members of an object type that its fields do not show, and whether
-// all of them are known.
-func unnamedMembers(current *shape) ([]*shimast.Node, bool) {
-	if !current.open && current.indexed == nil {
-		return nil, true
+// membersAskedBy are the members of an object type, or nil when no primitive value can have
+// them. The compiler knows those that the fields of the shape do not show, such as an iterator
+// or an index signature, also when they are inherited, merged or in an intersection.
+func (analyzer *Analyzer) membersAskedBy(current *shape) *askedMembers {
+	if current.open || current.indexed != nil {
+		return analyzer.membersOfType(analyzer.typeOfShape(current))
 	}
 
-	declaration := cmp.Or(current.declaration, current.written)
-	if declaration != nil && isTypeAlias(declaration) {
-		declaration = declaration.Type()
+	asked := &askedMembers{names: map[string]bool{}, isIndexed: false}
+
+	for _, one := range current.fields {
+		if one.private {
+			return nil
+		}
+
+		asked.names[one.name] = !one.optional
 	}
 
-	if !hasTypeMembers(declaration) {
-		return nil, false
-	}
-
-	unnamed := slices.DeleteFunc(slices.Clone(declaration.Members()), func(member *shimast.Node) bool {
-		return member.Name() != nil && member.Name().Kind != shimast.KindComputedPropertyName
-	})
-
-	return unnamed, len(unnamed) > settings.EmptyLength
+	return asked
 }
 
-func hasTypeMembers(declaration *shimast.Node) bool {
-	return declaration != nil &&
-		(declaration.Kind == shimast.KindInterfaceDeclaration || declaration.Kind == shimast.KindTypeLiteral)
+func (analyzer *Analyzer) typeOfShape(current *shape) *shimchecker.Type {
+	node := cmp.Or(current.declaration, current.written)
+
+	switch {
+	case node == nil || isClass(node):
+		return nil
+	case node.Kind == shimast.KindInterfaceDeclaration:
+		return analyzer.checker.GetDeclaredTypeOfSymbol(node.Symbol())
+	case isTypeAlias(node):
+		return analyzer.checker.GetTypeAtLocation(node.Type())
+	default:
+		return analyzer.checker.GetTypeAtLocation(node)
+	}
 }
 
-// isMemberOfText reports whether every string has a member that is no named field: its
-// characters under numbers, and its iterator.
-func isMemberOfText(member *shimast.Node) bool {
-	if member.Kind == shimast.KindIndexSignature {
-		return member.Parameters()[settings.FirstElement].Type().Kind == shimast.KindNumberKeyword
+func (analyzer *Analyzer) membersOfType(current *shimchecker.Type) *askedMembers {
+	if current == nil || current.Flags()&shimchecker.TypeFlagsAny != noFlags ||
+		len(analyzer.signaturesOf(current)) > settings.EmptyLength {
+		return nil
 	}
 
-	return member.Name() != nil && nodeText(sourceFileOf(member), member.Name().Expression()) == iteratorName
+	asked := &askedMembers{names: map[string]bool{}, isIndexed: false}
+
+	for _, indexed := range shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current) {
+		if indexed.KeyType().Flags()&shimchecker.TypeFlagsNumber == noFlags {
+			return nil
+		}
+
+		asked.isIndexed = true
+	}
+
+	for _, member := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, current) {
+		asked.names[member.Name()] = member.Flags()&shimast.SymbolFlagsOptional == noFlags
+	}
+
+	return asked
 }

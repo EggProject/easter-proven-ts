@@ -322,6 +322,51 @@
       "expression": "module.sizeOf(\"tea\")",
       "throws": "ContractViolation",
       "message": "violated at sizeOf parameter sized (src/members-of-primitives.ts:29): got \"tea\""
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOfInherited(\"tea\")",
+      "returns": 3
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOfInherited(5)",
+      "throws": "ContractViolation",
+      "message": "violated at lengthOfInherited parameter text (src/members-of-primitives.ts:35): got 5"
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOfMerged(\"tea\")",
+      "returns": 3
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOfMerged(5)",
+      "throws": "ContractViolation",
+      "message": "violated at lengthOfMerged parameter text (src/members-of-primitives.ts:47): got 5"
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOfBoth(\"tea\")",
+      "returns": 3
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOfBoth(\"\")",
+      "throws": "ContractViolation",
+      "message": "violated at lengthOfBoth parameter text.length (src/members-of-primitives.ts:51): got 0"
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.priceOf(\"tea\")",
+      "throws": "ContractViolation",
+      "message": "violated at priceOf parameter priced (src/members-of-primitives.ts:59): got \"tea\""
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.callOf(\"tea\")",
+      "throws": "ContractViolation",
+      "message": "violated at callOf parameter called (src/members-of-primitives.ts:67): got \"tea\""
     }
   ]
 }

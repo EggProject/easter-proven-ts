@@ -76,6 +76,11 @@ func (edits *fileEdits) checkerName(current *shape) string {
 	edits.names[current] = name
 	edits.helpers[name] = current
 
+	// A pattern is matched as a whole, so its places need no helper.
+	if current.kind == shapePattern {
+		return name
+	}
+
 	for _, member := range current.members {
 		edits.checkerName(member)
 	}

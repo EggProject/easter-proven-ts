@@ -29,3 +29,41 @@ export function optionalLength(measured: { readonly length?: number; readonly si
 export function sizeOf(sized: { readonly length: number; readonly size: number }): number {
   return sized.size;
 }
+
+interface Characters extends ArrayLike<string> {}
+
+export function lengthOfInherited<Text extends Characters>(text: Text): number {
+  return text.length;
+}
+
+interface Merged {
+  readonly length: number;
+}
+
+interface Merged {
+  readonly [place: number]: string;
+}
+
+export function lengthOfMerged(text: Merged): number {
+  return text.length;
+}
+
+export function lengthOfBoth(text: { readonly length: PositiveInteger } & ArrayLike<string>): number {
+  return text.length;
+}
+
+interface Priced extends ArrayLike<string> {
+  readonly price: PositiveInteger;
+}
+
+export function priceOf(priced: Priced): number {
+  return priced.price;
+}
+
+interface Called extends ArrayLike<string> {
+  (): string;
+}
+
+export function callOf(called: Called): string {
+  return called();
+}
