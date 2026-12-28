@@ -278,7 +278,12 @@ func (prover *prover) slice(call *textCallee) value {
 	}
 
 	if startKnown && endKnown {
-		return scalarValue(smt.Slice(prover.named(call.text), start, end))
+		result := scalarValue(smt.Slice(prover.named(call.text), start, end))
+		if bounds, known := call.bounds(); known {
+			prover.noteSlice(call, bounds, result)
+		}
+
+		return result
 	}
 
 	return prover.sliceBetween(call)
@@ -316,6 +321,10 @@ func (prover *prover) sliceBetween(call *textCallee) value {
 	}
 
 	prover.assume(facts, label+": a part of a text")
+
+	if bounds, known := call.bounds(); known {
+		prover.noteSlice(call, bounds, result)
+	}
 
 	return result
 }

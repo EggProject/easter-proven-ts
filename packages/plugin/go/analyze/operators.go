@@ -25,9 +25,27 @@ func (prover *prover) prefixUnary(node *shimast.Node) value {
 		if result, found := unaryOperation(unary.Operator, operandOf(operand)); found {
 			return scalarValue(result)
 		}
+
+		if unary.Operator == shimast.KindExclamationToken {
+			return scalarValue(smt.Or(absentTerm(operand), isEmptyValue(operand.term)))
+		}
+	}
+
+	if there, isTaken := prover.isThere(unary.Operand); isTaken && unary.Operator == shimast.KindExclamationToken {
+		return scalarValue(smt.Not(there))
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// isEmptyValue says that a number or a text converts to false: 0, NaN and the empty text
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toboolean).
+func isEmptyValue(term smt.Term) smt.Term {
+	if term.Sort == smt.String {
+		return smt.Not(smt.IsNotEmpty(term))
+	}
+
+	return smt.Or(smt.Compare("===", term, smt.Number(0)), smt.Not(smt.Compare("===", term, term)))
 }
 
 // unaryOperation encodes unary -, unary +, ~ and ! on a known operand.
@@ -257,6 +275,10 @@ func (prover *prover) operation(node *shimast.Node) value {
 
 	right := prover.value(expression.Right)
 	if comparison, found := undefinedComparison(operator, left, right); found {
+		return scalarValue(comparison)
+	}
+
+	if comparison, found := prover.comparedWithUndefined(node, left, right); found {
 		return scalarValue(comparison)
 	}
 

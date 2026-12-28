@@ -52,14 +52,21 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 // lengthFact is what every array length satisfies: an integer from +0 to
 // 2^32 - 1.
 func lengthFact(length smt.Term) smt.Term {
-	return smt.And(
+	return smt.And(append(leastLengthFacts(length),
+		smt.Compare(settings.LessOrEqual, length, smt.Number(longestLength)))...)
+}
+
+// unboundedLengthFact is lengthFact without the largest length.
+func unboundedLengthFact(length smt.Term) smt.Term { return smt.And(leastLengthFacts(length)...) }
+
+func leastLengthFacts(length smt.Term) []smt.Term {
+	return []smt.Term{
 		smt.IsInteger(length),
 		// A length is ToUint32 of a mathematical value, never -0
 		// (TestArrayLengthIsNeverNegativeZero).
 		smt.Not(smt.IsNegative(length)),
 		smt.Compare(settings.GreaterOrEqual, length, smt.Number(shortestLength)),
-		smt.Compare(settings.LessOrEqual, length, smt.Number(longestLength)),
-	)
+	}
 }
 
 // unknownArray is an array whose length and elements are not known.
