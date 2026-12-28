@@ -44,6 +44,8 @@ type endAnswers struct {
 	// declaredMembers are the names that a proof asked for, and whether the program declares a
 	// member with them.
 	declaredMembers map[string]bool
+	// assigned says whether code assigns a variable after its declaration (isAssignedAnywhere).
+	assigned map[*shimast.Symbol]bool
 }
 
 // newEndAnswers are the answers before the first question.
@@ -65,5 +67,6 @@ func newEndAnswers() endAnswers {
 		recursion:        nil,
 		structures:       nil,
 		declaredMembers:  map[string]bool{},
+		assigned:         map[*shimast.Symbol]bool{},
 	}
 }

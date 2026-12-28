@@ -315,12 +315,18 @@ func (analyzer *Analyzer) onlyReadsArguments(call, callee *shimast.Node) bool {
 }
 
 // isAssignedAnywhere reports whether code assigns a variable after its
-// declaration.
+// declaration. A recursion is judged again for every report beside it, so the answer is kept.
 func (analyzer *Analyzer) isAssignedAnywhere(symbol *shimast.Symbol) bool {
-	return !analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		return mention.Parent.Name() == mention && len(symbol.Declarations()) == singleDeclaration ||
-			!isWriteTarget(mention)
-	})
+	assigned, isKnown := analyzer.assigned[symbol]
+	if !isKnown {
+		assigned = !analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+			return mention.Parent.Name() == mention && len(symbol.Declarations()) == singleDeclaration ||
+				!isWriteTarget(mention)
+		})
+		analyzer.assigned[symbol] = assigned
+	}
+
+	return assigned
 }
 
 // presentKeys are the variables of a for...of or of a callback that hold a key
