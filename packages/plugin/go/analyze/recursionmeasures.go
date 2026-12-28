@@ -313,7 +313,7 @@ func (call *recordedCall) lengthRelation(numbers measuredNumbers) sizeRelation {
 	}
 
 	falls := smt.Compare(settings.LessThan, numbers.after, numbers.before)
-	near := without.near(falls)
+	near := without.near(numbers)
 
 	switch {
 	case near.proves(falls, near.known) || without.proves(falls, without.known):
@@ -325,19 +325,52 @@ func (call *recordedCall) lengthRelation(numbers measuredNumbers) sizeRelation {
 	}
 }
 
-// near is the call with only those conditions that name nothing but the constants of a goal.
+// near is the call with only those conditions that say what a part is: they lead from its size
+// to other constants, such as the place where it starts, and stop at the size of the whole.
 // They are enough for most parts, and the results of other calls do not make the question
 // longer.
-func (call *recordedCall) near(goal smt.Term) *recordedCall {
-	named := map[string]bool{}
-	addConstants(named, goal)
+func (call *recordedCall) near(numbers measuredNumbers) *recordedCall {
+	whole, named := map[string]bool{}, map[string]bool{}
+	addConstants(whole, numbers.before)
+	addConstants(named, numbers.after)
 
-	return &recordedCall{
-		prover: call.prover, arguments: call.arguments, answers: call.answers,
-		path: slices.DeleteFunc(slices.Clone(call.path), func(condition smt.Term) bool {
-			return !namesOnly(condition, named)
-		}),
-		known: call.positionsAbout(named),
+	conditions := slices.Clone(call.path)
+	for _, position := range call.known {
+		conditions = append(conditions, call.prover.hypotheses[position])
+	}
+
+	for count := settings.EmptyLength; count != len(named); {
+		count = len(named)
+
+		for _, condition := range conditions {
+			addConnected(named, whole, condition)
+		}
+	}
+
+	maps.Copy(named, whole)
+
+	result := *call
+	result.known = call.positionsAbout(named)
+	result.path = slices.DeleteFunc(slices.Clone(call.path), func(condition smt.Term) bool {
+		return !namesOnly(condition, named)
+	})
+
+	return &result
+}
+
+// addConnected adds the constants of a condition that names one of them, except for those of
+// the whole.
+func addConnected(named, whole map[string]bool, condition smt.Term) {
+	constants := map[string]bool{}
+	addConstants(constants, condition)
+	maps.DeleteFunc(constants, func(constant string, _ bool) bool { return whole[constant] })
+
+	for constant := range constants {
+		if named[constant] {
+			maps.Copy(named, constants)
+
+			return
+		}
 	}
 }
 
@@ -379,7 +412,9 @@ func (call *recordedCall) textRelation(before, after partSize, size int, kept ma
 	texts, numbers := bounded.withoutDefinitions(), call.about(smt.String).withoutDefinitions()
 
 	if lengths, areKnown := call.lengthsOfTexts(before, after); areKnown && size != risingSize {
-		if texts.proves(before.isFilled(), texts.known) {
+		alone := measuredNumbers{before: before.term, after: before.term, areLengths: false}
+		if near := texts.near(alone); near.proves(before.isFilled(), near.known) ||
+			texts.proves(before.isFilled(), texts.known) {
 			numbers.path = append(numbers.path, partSize{term: lengths.before}.isFilled())
 		}
 

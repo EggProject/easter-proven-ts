@@ -51,8 +51,12 @@ func longestQuestion(test *testing.T, count int) int {
 	}
 
 	longest := settings.EmptyLength
-	for script := range strings.SplitSeq(string(recorded), "(check-sat") {
-		longest = max(longest, strings.Count(script, "(assert "))
+
+	for rest, isLeft := string(recorded), true; isLeft; {
+		var question string
+
+		question, rest, isLeft = strings.Cut(rest, "(check-sat")
+		longest = max(longest, strings.Count(question, "(assert "))
 	}
 
 	return longest
