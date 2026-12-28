@@ -44,7 +44,7 @@
         "line": 20,
         "contains": [
           "End not proven for the for...of over list in f.",
-          "reader.read(shadow) at src/a-method.ts:21 can add an element to list during the traversal, and every added element is read too"
+          "list.push(1) at src/a-method.ts:8 can add an element to list during the traversal"
         ]
       },
       {
@@ -62,7 +62,7 @@
         "line": 24,
         "contains": [
           "End not proven for the for...of over list in g.",
-          "boxes.map(read) at src/a-named-callback.ts:25 can add an element to list during the traversal, and every added element is read too"
+          "list.push(1) at src/a-named-callback.ts:9 can add an element to list during the traversal"
         ]
       },
       {

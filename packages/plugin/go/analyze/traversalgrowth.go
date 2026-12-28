@@ -782,9 +782,10 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 	}
 
 	// A variable with a method of the library in it, such as all.add.bind(all), says
-	// nothing about the object that the method changes.
+	// nothing about the object that the method changes, and neither does tools[0].
 	switch {
-	case !growth.analyzer.callsPlatform(call):
+	case !growth.analyzer.callsPlatform(call),
+		callee.Kind == shimast.KindElementAccessExpression && accessedName(callee) == nil:
 		growth.inOtherCall(call)
 	case callee.Kind == shimast.KindIdentifier && !growth.analyzer.isPlatformName(callee):
 		growth.inUnknown(call)

@@ -609,7 +609,7 @@
         "line": 14,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "new made() at src/the-class-is-a-parameter.ts:15 can add an element to prices during the traversal",
+          "kept.push(1) at src/the-class-is-a-parameter.ts:9 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -645,7 +645,7 @@
         "line": 16,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "this.start() at src/the-constructor-calls-a-method-that-a-subclass-replaces.ts:5 can add an element to prices during the traversal",
+          "kept.push(1) at src/the-constructor-calls-a-method-that-a-subclass-replaces.ts:11 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },

@@ -211,8 +211,14 @@
       {
         "code": "CP200",
         "file": "src/package-function.ts",
-        "line": 5,
-        "contains": ["Contract not proven for return value of element"]
+        "line": 8,
+        "contains": ["End not proven for createElement(\"span\", null, \"text\") in elementWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-function.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of elementWrong."]
       },
       {
         "code": "CP200",

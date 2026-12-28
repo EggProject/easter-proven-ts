@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -101,7 +102,20 @@ func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
 
 	found.library = slices.Sorted(maps.Keys(calls.library))
 
+	found.runs = analyzer.withoutElements(site, found.runs)
+
 	return found, !analyzer.callsUnknown(site, calls)
+}
+
+// withoutElements leaves out what a method of a list cannot run. The call graph keeps all
+// values that stand behind one name of a collection together, so it can take a value in the
+// list for the method. What the method itself calls back is not direct.
+func (analyzer *Analyzer) withoutElements(site *shimast.Node, runs []codeRun) []codeRun {
+	if !analyzer.callsMethodOfList(site) {
+		return runs
+	}
+
+	return slices.DeleteFunc(slices.Clone(runs), func(run codeRun) bool { return run.direct })
 }
 
 // callsUnknown reports whether a place can run a function that the program does not show.
@@ -250,11 +264,32 @@ func (analyzer *Analyzer) libraryCall(call *shimast.Node) string {
 	}
 
 	name := listedName(libraryName(declaration))
-	if _, isListed := analyzer.recursion.graph.ending()[name]; !isListed {
+	if _, isListed := analyzer.recursion.graph.ending()[name]; !isListed ||
+		!analyzer.recursion.graph.onlyReads(name) && !analyzer.belongsToOwner(calleeOf(call), name) {
 		return ""
 	}
 
 	return name
+}
+
+// belongsToOwner reports whether a member of the library that changes its object stands on an
+// object of the type that has it. In tools.add(1) with { add: all.add.bind(all) } the checker
+// finds Set.add too, and it changes another object than tools.
+func (analyzer *Analyzer) belongsToOwner(callee *shimast.Node, name string) bool {
+	callee = skipOuter(callee)
+	if !isMemberAccess(callee) {
+		return true
+	}
+
+	owner, method, _ := strings.Cut(name, memberSeparator)
+	object := analyzer.checker.GetTypeAtLocation(callee.Expression())
+
+	return accessedName(callee) != nil && accessedName(callee).Text() == method && analyzer.isCollectionType(object) ||
+		!slices.ContainsFunc(presentMembers(object), func(member *shimchecker.Type) bool {
+			symbol := member.Symbol()
+
+			return symbol == nil || !isPlatformSymbol(symbol) || symbol.Name() != owner
+		})
 }
 
 // isReplacedCallee reports whether the program can give the function that a call names,

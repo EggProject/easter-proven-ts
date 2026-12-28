@@ -1,6 +1,5 @@
-// These functions end, and the plugin does not prove it yet: while a list from outside
-// is read, a call on every object that the function did not make counts as code that can
-// add an element. The rules for loops prove the same functions written with an index.
+// Two functions that add to another list than the one that they read, through a function and
+// through a method of the class.
 
 // Every call shows that the two lists are different ones.
 function copy(values: readonly number[], target: number[]): void {

@@ -899,22 +899,22 @@ func (found *growth) inMethod(call, object *shimast.Node, method string) {
 	case analyzer.replacedOperationOf(object) != "":
 		found.unknown = true
 		found.changes(object)
+
+		return
 	case analyzer.isArrayLike(analyzer.presentType(object)):
 		if slices.Contains(movingMethods(), method) {
 			found.moved = append(found.moved, object)
 		}
 
 		found.inListMethod(call, object, method)
-	case analyzer.isPrimitive(object):
-		if !analyzer.arePrimitive(call.Arguments()) {
-			found.inLibrary(call, skipOuter(call.Expression()))
-		}
-	default:
+	case !analyzer.isPrimitive(object):
 		found.replaced = true
+	default:
+	}
 
-		if !analyzer.arePrimitive(call.Arguments()) {
-			found.inOperation(call)
-		}
+	// Such as a function with a name, or an object whose toString runs.
+	if !analyzer.arePrimitive(call.Arguments()) {
+		found.inOperation(call)
 	}
 }
 

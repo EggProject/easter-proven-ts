@@ -554,6 +554,40 @@
       "expression": "module.describeIndexByParameter()",
       "throws": "ContractViolation",
       "message": "contract string violated at describeByIndex parameter name (src/hidden-conversions.ts:355): got object"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const all = [1]; const basket = new module.Basket(); basket['add'] = (value) => { all.push(value); }; basket.addAll(all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/private-methods.ts:11) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const all = [1]; class Own extends module.Basket { add(value) { all.push(value); } } new Own().addAll(all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/private-methods.ts:11) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const basket = new module.Basket(); basket.addAll([1, 2]); return basket.list(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const all = [1]; const basket = new module.Basket(); basket['add'] = (value) => { all.push(value); }; basket.addByIndex(all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values.length (src/private-methods.ts:17) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const all = [1]; class Own extends module.Basket { add(value) { all.push(value); } } new Own().addByIndex(all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values.length (src/private-methods.ts:17) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const basket = new module.Basket(); basket.addByIndex([1, 2]); return basket.list(); })()",
+      "returns": "1,2"
     }
   ]
 }
