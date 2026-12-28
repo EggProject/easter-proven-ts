@@ -106,7 +106,8 @@ func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
 
 // callsUnknown reports whether a place can run a function that the program does not show.
 func (analyzer *Analyzer) callsUnknown(site *shimast.Node, calls *placeCalls) bool {
-	return calls.isOpen && !analyzer.callsMethodOfClass(site) && !analyzer.callsMethodOfList(site) ||
+	return calls.isOpen && !analyzer.callsMethodOfClass(site) && !analyzer.callsMethodOfList(site) &&
+		!analyzer.callsMethodOfNew(site) ||
 		calls.onLibraryObject && analyzer.namesLibraryMethod(site)
 }
 
@@ -122,6 +123,45 @@ func (analyzer *Analyzer) callsMethodOfList(call *shimast.Node) bool {
 
 	return analyzer.isMethodOfCollection(callee) && !analyzer.runsReplacedOperation(callee) &&
 		analyzer.libraryCall(call) != "" && analyzer.takesKnownArguments(call)
+}
+
+// callsMethodOfNew reports whether a call runs a method of the library on an object that new
+// makes there, or that a constant holds which stands only in front of a member. No other code
+// has this object, so none has given it another method, and the program gives none this name.
+func (analyzer *Analyzer) callsMethodOfNew(call *shimast.Node) bool {
+	if call.Kind != shimast.KindCallExpression || !isMemberAccess(skipOuter(call.Expression())) {
+		return false
+	}
+
+	object := analyzer.ownObject(skipOuter(skipOuter(call.Expression()).Expression()))
+	if object.Kind != shimast.KindNewExpression || !analyzer.takesKnownArguments(call) {
+		return false
+	}
+
+	// new Proxy and new Object give the methods of their argument.
+	maker, isMade := strings.CutSuffix(analyzer.libraryCall(object), "Constructor.new")
+
+	return isMade && maker != "Object" && strings.HasPrefix(analyzer.libraryCall(call), maker+".")
+}
+
+// ownObject is the value of a constant that stands only in front of a member, or the
+// expression itself.
+func (analyzer *Analyzer) ownObject(expression *shimast.Node) *shimast.Node {
+	symbol := analyzer.variableOf(expression)
+	if symbol == nil || !isNamedConstant(symbol.ValueDeclaration()) {
+		return expression
+	}
+
+	if !analyzer.everyUse(symbol, func(use *shimast.Node) bool {
+		parent := withOuter(use).Parent
+
+		return use == symbol.ValueDeclaration().Name() ||
+			isMemberAccess(parent) && parent.Expression() == withOuter(use)
+	}) {
+		return expression
+	}
+
+	return skipOuter(symbol.ValueDeclaration().Initializer())
 }
 
 // conversionPlaces are the other places at which the graph has the conversions of a node: the

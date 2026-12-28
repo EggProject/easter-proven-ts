@@ -319,6 +319,8 @@ func (found *growth) runsUnseenCode(node *shimast.Node) bool {
 		return !callsBaseClass(node.Parent)
 	case shimast.KindAwaitExpression:
 		return !found.waitsLater(node)
+	case shimast.KindYieldExpression:
+		return !found.yieldsInside(node)
 	case shimast.KindClassDeclaration, shimast.KindClassExpression, shimast.KindDecorator, shimast.KindImportKeyword,
 		shimast.KindWithStatement:
 		return true
@@ -341,6 +343,16 @@ func (analyzer *Analyzer) runsForeignIterator(node *shimast.Node) bool {
 	// The search reads the code of a generator at its call.
 	return !analyzer.stepsPlainly(node.Expression()) && !analyzer.givesListIterator(node.Expression()) &&
 		analyzer.calledGenerator(skipOuter(node.Expression())) == nil
+}
+
+// yieldsInside reports whether a yield gives an element to code that the search knows: it
+// stands in a generator that the loop calls, and not in the function around the loop, whose
+// reader is other code. yield* reads another value, whose steps are not known here.
+func (found *growth) yieldsInside(node *shimast.Node) bool {
+	function := outerFunction(node)
+
+	return node.AsYieldExpression().AsteriskToken == nil && found.isSearched(function) &&
+		!isInside(found.loop, function) && !isInside(function, found.loop)
 }
 
 // waitsLater reports whether an await stands in an async function that the loop calls,
@@ -440,17 +452,19 @@ func (found *growth) inMembers(node, object *shimast.Node) {
 	found.inHidden(accessors)
 
 	current := found.analyzer.checker.GetTypeAtLocation(object)
-	if !found.analyzer.isArrayLike(current) && !found.analyzer.namesElementOfBytes(node) &&
+	if !found.analyzer.isArrayLike(current) && !found.analyzer.namesPlainElement(node) &&
 		slices.ContainsFunc(found.analyzer.checker.GetPropertiesOfType(current), isDeclaredOutside) {
 		found.unknown = true
 	}
 }
 
-// namesElementOfBytes reports whether a node is bytes[index] with a number for a typed array
+// namesPlainElement reports whether a node is bytes[index] with a number for a typed array
 // of the library: such an element is no field, so no accessor runs, and a write never makes
 // the array longer
 // (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-typedarray-get).
-func (analyzer *Analyzer) namesElementOfBytes(node *shimast.Node) bool {
+// The same holds for reading match[0] of a list behind an interface of the library: the
+// fields that the library adds to such a list have names, and no getters.
+func (analyzer *Analyzer) namesPlainElement(node *shimast.Node) bool {
 	if node.Kind != shimast.KindElementAccessExpression {
 		return false
 	}
@@ -458,7 +472,8 @@ func (analyzer *Analyzer) namesElementOfBytes(node *shimast.Node) bool {
 	symbol := analyzer.checker.GetTypeAtLocation(node.Expression()).Symbol()
 
 	return analyzer.isNumberType(node.AsElementAccessExpression().ArgumentExpression) && symbol != nil &&
-		slices.Contains(typedArrays(), symbol.Name()) && isPlatformSymbol(symbol)
+		isPlatformSymbol(symbol) && (slices.Contains(typedArrays(), symbol.Name()) ||
+		!isWriteTarget(node) && collectionOfLibrary(symbol) == listCollection)
 }
 
 // isDeclaredOutside reports whether a member is one of the platform or of a package.

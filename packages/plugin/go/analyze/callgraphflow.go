@@ -239,7 +239,9 @@ func (flow *programFlow) of(node *shimast.Node) *valueCell {
 
 // pattern is the object of a regular expression, to which the program can give an exec or a
 // lastIndex of its own.
-func (flow *programFlow) pattern(node *shimast.Node, into *valueCell) { flow.put(into, flow.madeBy(node)) }
+func (flow *programFlow) pattern(node *shimast.Node, into *valueCell) {
+	flow.put(into, flow.madeBy(node))
+}
 
 // identifier is a use of a variable, a function, a class or an import.
 func (flow *programFlow) identifier(node *shimast.Node, into *valueCell) {

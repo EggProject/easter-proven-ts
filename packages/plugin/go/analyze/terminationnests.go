@@ -137,10 +137,12 @@ const notAsked = -1
 
 // factsOfNest are the largest sets of the predicates of startCandidates that hold in all
 // rounds of all loops of a nest: Houdini over the whole nest
-// (https://doi.org/10.1007/3-540-45251-6_29). Each round of the search drops what does not
-// hold when a loop starts, by the facts of the loops that started before it, and what one
-// round of the loop does not keep, by these, its own facts and those of the loops in it.
-// What is left when nothing is dropped any more holds by induction over the run.
+// (https://ftp.mirrorservice.org/sites/www.bitsavers.org/pdf/dec/tech_reports/SRC-TN-2000-003.pdf,
+// https://fastpl.doc.ic.ac.uk/SoftwareReliability/2016-2017/notes/08-Houdini.pdf). Each round
+// of the search drops what does not hold when a loop starts, by the facts of the loops that
+// started before it, and what one round of the loop does not keep, by these, its own facts
+// and those of the loops in it. What is left when nothing is dropped any more holds by
+// induction over the run.
 func (prover *prover) factsOfNest(nest []*loop) *nestFacts {
 	facts := &nestFacts{nest: nest, rounds: map[*loop]*nestRound{}, drops: settings.EmptyLength}
 	prover.addRounds(facts, nest[settings.FirstElement], nil)

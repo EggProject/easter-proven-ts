@@ -307,12 +307,10 @@ func named(names, added string) string {
 // text call the ones with a well-known symbol
 // (https://tc39.es/ecma262/multipage/text-processing.html#sec-regexpexec).
 func matching() string {
-	names := []string{execMethod}
-	for _, method := range []string{matchMethod, matchAllMethod, replaceMethod, searchMethod, splitMethod} {
-		names = append(names, symbolMember(method))
-	}
-
-	return strings.Join(names, nameSeparator)
+	return strings.Join([]string{
+		execMethod, symbolMember(matchMethod), symbolMember(matchAllMethod), symbolMember(replaceMethod),
+		symbolMember(searchMethod), symbolMember(splitMethod),
+	}, nameSeparator)
 }
 
 func textFunctions() []endingGroup {
@@ -323,8 +321,12 @@ func textFunctions() []endingGroup {
 			"isWellFormed lastIndexOf localeCompare normalize padEnd padStart repeat " +
 			"slice startsWith substr substring toLocaleLowerCase toLocaleUpperCase " +
 			"toLowerCase toString toUpperCase toWellFormed trim trimEnd trimStart valueOf", converting.runningOwn()},
-		{stringObject, "sec-string.prototype.", "match matchAll replace replaceAll search split",
-			converting.runningOwn().calling(matching())},
+		{
+			stringObject,
+			"sec-string.prototype.",
+			"match matchAll replace replaceAll search split",
+			converting.runningOwn().calling(matching()),
+		},
 		{stringConstructorName, "sec-string.", "fromCharCode fromCodePoint raw", converting},
 		{"NumberConstructor", "sec-number.", "isFinite isInteger isNaN isSafeInteger parseFloat parseInt", converting},
 		{
@@ -344,7 +346,12 @@ func textFunctions() []endingGroup {
 		{"BigIntConstructor", "sec-bigint.", "asIntN asUintN", converting},
 		{symbolConstructorName, "sec-symbol.", "for keyFor", converting},
 		{symbolTypeName, "sec-symbol.prototype.", "toString valueOf", converting},
-		{regularExpressionName, "sec-regexp.prototype.", "exec test toString", converting.runningOwn().calling(matching())},
+		{
+			regularExpressionName,
+			"sec-regexp.prototype.",
+			"exec test toString",
+			converting.runningOwn().calling(matching()),
+		},
 		{"DateConstructor", "sec-date.", "now parse UTC", converting},
 		{dateObject, "sec-date.prototype.", "getDate getDay getFullYear getHours getMilliseconds getMinutes getMonth " +
 			"getSeconds getTime getTimezoneOffset getUTCDate getUTCDay getUTCFullYear getUTCHours getUTCMilliseconds " +
