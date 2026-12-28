@@ -24,9 +24,11 @@ func TestTypesOfAReceiverHaveOneOrder(test *testing.T) {
 			FileName: "/main.ts", PathKey: "", ExternalModuleIndicatorOptions: options,
 		}, source, shimcore.ScriptKindTS)
 
-	types := ownedBy(nil)
-	for _, declaration := range parsed.Statements.Nodes {
-		types.owners[declaration] = true
+	owners := newChangeOwners()
+
+	types := owners.of(nil)
+	for _, declaration := range slices.Backward(parsed.Statements.Nodes) {
+		types = types.joined(owners.of(declaration))
 	}
 
 	want := append([]*shimast.Node{nil}, parsed.Statements.Nodes...)

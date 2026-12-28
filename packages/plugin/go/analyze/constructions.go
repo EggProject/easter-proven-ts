@@ -159,7 +159,7 @@ func hasDecorator(class *shimast.Node) bool {
 // in the place of an inherited one when the prototype of a class is changed.
 func (analyzer *Analyzer) constructionEffects(made *construction, declaration *shimast.Node) *functionEffects {
 	if made.unseen {
-		return invisibleEffects(declaration)
+		return analyzer.invisibleEffects(declaration)
 	}
 
 	// Without a constructor the only effects are those of the fields.

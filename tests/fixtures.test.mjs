@@ -148,6 +148,8 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
     ["build", "--emit", "--cwd", directory, "--outDir", outputDirectory],
     directory,
   );
+  // Only the build writes the runtime checks, and writing them reports nothing.
+  assertDiagnostics(parseDiagnostics(build.output), expectation.check.diagnostics, build.output);
   assert.equal(build.status, expectation.build?.exit, `ttsc build exit code\n${build.output}`);
   if (expectation.build?.notWritten) {
     const written = new Set(await readdir(outputDirectory, { recursive: true }));

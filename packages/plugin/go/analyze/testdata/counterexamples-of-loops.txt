@@ -1,0 +1,12 @@
+=== a do loop has run once when its condition is false for the first time
+want: after 1 iteration of the do...while loop
+export function f(): PositiveOrZeroNumber { let i = 0; do { i = i - 1; } while (i > 5); return i; }
+
+=== the first run of a do loop breaks it
+want: after 0 iterations of the do...while loop
+export function f(): PositiveOrZeroNumber { let i = 0; do { i = i - 1; const n: PositiveOrZeroNumber = i; void n; } while (i > -3); return 1; }
+
+=== the value at the start comes from another loop, and the result is computed from it
+want: [CP200] Contract not proven for return value of f
+want: a value at the start of the loop comes from another loop
+export function f(values: readonly number[]): PositiveOrZeroNumber { let count = 0; for (const value of values) { count = 1 - count; } let total = count; for (const value of values) { total = total * 1; } return total % 2; }

@@ -28,7 +28,7 @@ func (prover *prover) followParameter(parameter *shimast.Node) {
 	for _, name := range boundNames(parameter.Name()) {
 		symbol := prover.symbolOf(name)
 
-		current := prover.state[symbol]
+		current := prover.state.at(symbol)
 		if symbol == nil || current.isKnown() {
 			continue
 		}
@@ -138,7 +138,7 @@ func thisInside(node *shimast.Node) *shimast.Node {
 
 // eachName visits every name of an object that the function knows or follows.
 func (prover *prover) eachName(visit func(name *followedName)) {
-	for symbol, current := range prover.state {
+	for symbol, current := range prover.state.entries() {
 		visit(&followedName{symbol: symbol, field: nil, value: current})
 	}
 

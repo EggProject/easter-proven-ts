@@ -107,9 +107,9 @@ func addCallable(analyzer *Analyzer, owners map[string][]*shimchecker.Type, curr
 // stands, by the names of their members.
 func (analyzer *Analyzer) collectFromAny() map[string][]*shimchecker.Type {
 	owners := map[string][]*shimchecker.Type{}
-	seen := map[*shimchecker.Type]bool{}
+	types := analyzer.newTypeSearch()
 
-	analyzer.eachUntyped(func(expected *shimchecker.Type) { analyzer.addExpected(owners, seen, expected) })
+	analyzer.eachUntyped(func(expected *shimchecker.Type) { analyzer.addExpected(owners, types, expected) })
 
 	return owners
 }
@@ -148,22 +148,21 @@ func (analyzer *Analyzer) holdsAny(node *shimast.Node) bool {
 
 // addExpected adds the members of a type and of the types it holds.
 func (analyzer *Analyzer) addExpected(
-	owners map[string][]*shimchecker.Type, seen map[*shimchecker.Type]bool, expected *shimchecker.Type,
+	owners map[string][]*shimchecker.Type, types *typeSearch, expected *shimchecker.Type,
 ) {
 	for open := []*shimchecker.Type{expected}; len(open) > settings.EmptyLength; open = open[singleArgument:] {
 		current := open[settings.FirstElement]
-		if hidesObject(current) || seen[current] || !analyzer.isReferenceType(current) {
+		if hidesObject(current) || types.leaves(current) {
 			continue
 		}
 
-		if len(seen) >= settings.MaximumSearchedTypes {
+		if types.isEndless() {
 			owners[anyName] = append(owners[anyName], nil)
 
 			return
 		}
 
-		seen[current] = true
-
+		types.enter(current)
 		addCallable(analyzer, owners, current)
 
 		open = append(open, analyzer.broughtParts(current)...)

@@ -78,8 +78,69 @@ type Result struct {
 	Proved      int
 }
 
+// strangerAnswers is what is known about functions that nobody can name.
+type strangerAnswers struct {
+	// strangeParameters are the parameters of the functions that a function value
+	// can be, nil until they are asked for, and strangeWrites remembers what they
+	// can do to a value (strangers).
+	strangeParameters map[lentParameter]bool
+	strangeWrites     map[strangeWrite]bool
+	// libraryStores remembers which types an object of the library can stand behind
+	// (isLibraryStore), and refused which objects TypeScript refuses as a receiver.
+	libraryStores map[foreignKey]bool
+	refused       map[refusedOwner]bool
+}
+
+// objectAnswers is what is known about the objects of the project, and about each two of
+// their types.
+type objectAnswers struct {
+	// madeObjects has the fields of every object that the project shows, nil until they are
+	// asked for, and madeWritten the lists of names in it. waitingObjects has the fields that
+	// the types can have which are not read yet, and waitingTypes these types, nil after that.
+	madeObjects    *namedObjects
+	madeWritten    map[string]bool
+	waitingObjects *namedObjects
+	// typeObjects remembers objectsIn, and objectPairs what two object types have to do with
+	// each other.
+	typeObjects map[*shape][]*shape
+	objectPairs *objectPairs
+	// preserved remembers the answers of preservesShown.
+	preserved map[shapePair]bool
+	// openBreaks are the questions of the breaksUnseen that is being answered.
+	openBreaks   map[objectPair]bool
+	waitingTypes []*shimchecker.Type
+}
+
+// concealedAnswers is what is known about the members that the shape of a type leaves out.
+type concealedAnswers struct {
+	// conditionBound says which declarations a condition is reached from, concealed which
+	// types hide one (concealsCondition), annotations has the names in the annotation of a
+	// type, and referred the symbol that its reference names.
+	conditionBound map[*shimast.Symbol]bool
+	concealed      map[*shape]bool
+	annotations    map[*shape]*annotatedNames
+	referred       map[*shape]*shimast.Symbol
+	// unseen are the members that the shape of a type leaves out, and completedShapes the
+	// types with them, as far as they were asked for.
+	unseen          map[*shape]*unseenMembers
+	completedShapes map[*shape]*shape
+}
+
+// occurrenceAnswers is what is known about where types come from and which ones hold others.
+type occurrenceAnswers struct {
+	// foreignTypes remembers foreignType, occurring typeOccursIn, and fitting
+	// holdsFitting.
+	foreignTypes       map[*shimchecker.Type]bool
+	occurring, fitting map[typePair]bool
+}
+
 // Analyzer holds per-run state.
 type Analyzer struct {
+	strangerAnswers
+	objectAnswers
+	concealedAnswers
+	occurrenceAnswers
+
 	program *driver.Program
 	checker *shimchecker.Checker
 	solver  *smt.Solver
@@ -94,42 +155,18 @@ type Analyzer struct {
 	openShapes     *openShapes
 	scalarShapes   map[string]*shape
 	// classShapes are the types of this in the classes of the project, and
-	// bindingTypes those through which variables and parameters are written.
+	// writtenTypes those through which variables, parameters and fields are
+	// written.
 	classShapes  map[*shimast.Node]*shape
-	bindingTypes map[*shimast.Symbol]*shape
+	writtenTypes *typeAnswers
 	// madeShapes are the types of the expressions that no annotation shows.
 	madeShapes map[*shimast.Node]*shape
-	// resolvingTypes are the expressions whose writtenType is being found.
-	resolvingTypes map[*shimast.Node]bool
-	// strangeParameters are the parameters of the functions that a function value
-	// can be, nil until they are asked for, and strangeWrites remembers what they
-	// can do to a value (strangers).
-	strangeParameters map[lentParameter]bool
-	strangeWrites     map[strangeWrite]bool
-	// libraryStores remembers which types an object of the library can stand behind
-	// (isLibraryStore), and refused which objects TypeScript refuses as a receiver.
-	libraryStores map[foreignKey]bool
-	refused       map[refusedOwner]bool
-	// madeFields are the names of the fields of every object that the project shows, nil
-	// until they are asked for, and commonObjects remembers which types one of them has.
-	madeFields    []map[string]bool
-	commonObjects map[shapePair]bool
-	// unseenBreaks remembers the answers of breaksUnseen, openBreaks the questions of the
-	// one that is being answered, and conditionFree the
-	// declarations from which no condition is reached.
-	unseenBreaks  map[shapePair]bool
-	openBreaks    map[shapePair]bool
-	conditionFree map[*shimast.Symbol]bool
 	// detachedReceivers is the answer of detachedOwners.
 	detachedReceivers *receiverTypes
 	// everyValue is the type of a value whose declared type shows nothing (holder.retyped),
 	// and plainValue the one of such a value that no condition can stand on.
 	everyValue *shape
 	plainValue *shape
-	// unseen are the members that the shape of a type leaves out, and completedShapes the
-	// types with them, as far as they were asked for.
-	unseen          map[*shape]*unseenMembers
-	completedShapes map[*shape]*shape
 	// assignedIn are the names that a function assigns, as far as they were asked for.
 	assignedIn map[*shimast.Node]map[string]bool
 	// typeTrusts are what is known of the values of names without an assertion.
@@ -142,17 +179,27 @@ type Analyzer struct {
 	// implicit are the forms that run code without a call (implicitForms).
 	implicit   map[shimast.Kind]func(node *shimast.Node) []implicitRun
 	conditions map[*shape]bool
+	// analysed holds the answers of isAnalysed.
+	analysed map[*shape]bool
 	// underKeys is asksUnderKeys for the shapes asked about so far.
 	underKeys map[*shape]bool
 	reported  map[string]bool
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
 	forms   map[shimast.Kind]bool
-	// escapingFunctions remembers for each function walked the bindings that are
-	// used in it other than by calling them. A function is walked again in every
-	// round of effectsInference and to report, and the answer is the same each
-	// time.
-	escapingFunctions map[*shimast.Node]map[*shimast.Symbol]bool
+	// nameUses remembers for each file what its names are used for (usesIn), and
+	// objectNames the answers of givesObject.
+	nameUses map[*shimast.SourceFile]*nameUses
+	// symbols are the answers of valueSymbol.
+	symbols map[*shimast.Node]*shimast.Symbol
+	// noVariables is the empty set that the sets of written variables come from
+	// (writtenVariables).
+	noVariables *sharedMap[*shimast.Symbol, bool]
+	// changeOwners are the types through which methods change their receiver.
+	changeOwners *changeOwners
+	objectNames  map[objectName]bool
+	// leavingBlocks are the answers of leavesEarly for the blocks behind a try.
+	leavingBlocks map[*shimast.Node]bool
 	// trusted remembers for each constant of a module whether its declared type
 	// always holds (trustedConstant).
 	trusted map[*shimast.Symbol]bool
@@ -161,8 +208,10 @@ type Analyzer struct {
 	constants *constantUses
 	// reportedPlaces remembers for a function what placesReported found.
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
-	// identifiers are the identifiers of each file by their text.
-	identifiers map[*shimast.SourceFile]map[string][]*shimast.Node
+	// mentions are the places of a file that write a name, by the variable it names.
+	mentions map[writtenName]map[*shimast.Symbol][]*shimast.Node
+	// namedVariables is what is known about the variables that keys come from.
+	namedVariables map[askedVariable]namedVariable
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
@@ -174,6 +223,8 @@ type Analyzer struct {
 	proved           int
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
+	// runtimeChecks makes the run return the files with the runtime checks inserted.
+	runtimeChecks bool
 }
 
 // New creates an analyzer for program.
@@ -184,6 +235,10 @@ func New(
 	solver *smt.Solver,
 ) *Analyzer {
 	return &Analyzer{
+		strangerAnswers:   newStrangerAnswers(),
+		objectAnswers:     newObjectAnswers(),
+		concealedAnswers:  newConcealedAnswers(),
+		occurrenceAnswers: newOccurrenceAnswers(),
 		program:           program,
 		checker:           program.Checker,
 		workingDirectory:  workingDirectory,
@@ -197,43 +252,80 @@ func New(
 		openShapes:        &openShapes{waiting: map[*shape][]*filledShape{}, filled: nil},
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
-		bindingTypes:      map[*shimast.Symbol]*shape{},
+		writtenTypes:      newTypeAnswers(),
 		madeShapes:        map[*shimast.Node]*shape{},
-		resolvingTypes:    map[*shimast.Node]bool{},
-		strangeParameters: nil,
-		strangeWrites:     map[strangeWrite]bool{},
-		libraryStores:     map[foreignKey]bool{},
-		refused:           map[refusedOwner]bool{},
-		madeFields:        nil,
-		commonObjects:     map[shapePair]bool{},
-		unseenBreaks:      map[shapePair]bool{},
-		openBreaks:        map[shapePair]bool{},
-		conditionFree:     map[*shimast.Symbol]bool{},
-		detachedReceivers: nil,
-		everyValue:        anythingShape(),
-		plainValue:        anythingShape(),
-		unseen:            map[*shape]*unseenMembers{},
-		completedShapes:   map[*shape]*shape{},
-		assignedIn:        map[*shimast.Node]map[string]bool{},
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
 		conditions:        map[*shape]bool{},
+		analysed:          map[*shape]bool{},
 		underKeys:         map[*shape]bool{},
 		reported:          map[string]bool{},
 		forms:             nil,
 		implicit:          nil,
 		effects:           newEffectsInference(),
-		escapingFunctions: map[*shimast.Node]map[*shimast.Symbol]bool{},
+		mentions:          map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
+		namedVariables:    map[askedVariable]namedVariable{},
+		nameUses:          map[*shimast.SourceFile]*nameUses{},
+		symbols:           map[*shimast.Node]*shimast.Symbol{},
+		noVariables:       newSharedMap[*shimast.Symbol, bool](),
+		changeOwners:      newChangeOwners(),
+		objectNames:       map[objectName]bool{},
+		leavingBlocks:     map[*shimast.Node]bool{},
 		trusted:           map[*shimast.Symbol]bool{},
 		constants:         nil,
-		identifiers:       map[*shimast.SourceFile]map[string][]*shimast.Node{},
 		unchanged:         map[*shimast.Symbol]bool{},
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:         true,
+		runtimeChecks:     true,
 		library:           nil,
 		diagnostics:       nil,
 		proved:            noneProved,
+		detachedReceivers: nil,
+		everyValue:        anythingShape(),
+		plainValue:        anythingShape(),
+		assignedIn:        map[*shimast.Node]map[string]bool{},
+	}
+}
+
+func newStrangerAnswers() strangerAnswers {
+	return strangerAnswers{
+		strangeParameters: nil,
+		strangeWrites:     map[strangeWrite]bool{},
+		libraryStores:     map[foreignKey]bool{},
+		refused:           map[refusedOwner]bool{},
+	}
+}
+
+func newObjectAnswers() objectAnswers {
+	return objectAnswers{
+		madeObjects:    nil,
+		madeWritten:    map[string]bool{},
+		waitingObjects: nil,
+		waitingTypes:   nil,
+		typeObjects:    map[*shape][]*shape{},
+		objectPairs:    newObjectPairs(),
+		preserved:      map[shapePair]bool{},
+		openBreaks:     map[objectPair]bool{},
+	}
+}
+
+func newConcealedAnswers() concealedAnswers {
+	return concealedAnswers{
+		conditionBound:  map[*shimast.Symbol]bool{},
+		concealed:       map[*shape]bool{},
+		annotations:     map[*shape]*annotatedNames{},
+		referred:        map[*shape]*shimast.Symbol{},
+		unseen:          map[*shape]*unseenMembers{},
+		completedShapes: map[*shape]*shape{},
+	}
+}
+
+func newOccurrenceAnswers() occurrenceAnswers {
+	return occurrenceAnswers{
+		foreignTypes: map[*shimchecker.Type]bool{},
+		occurring:    map[typePair]bool{},
+		fitting:      map[typePair]bool{},
 	}
 }
 
@@ -242,6 +334,14 @@ func New(
 // ownership.
 func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
 	analyzer.ownership = false
+
+	return analyzer
+}
+
+// WithoutRuntimeChecks makes the run return no rewritten files, for a command that
+// writes nothing: the text of the runtime checks would only be thrown away.
+func (analyzer *Analyzer) WithoutRuntimeChecks() *Analyzer {
+	analyzer.runtimeChecks = false
 
 	return analyzer
 }
@@ -451,7 +551,9 @@ func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, f
 		analyzer.proveFunction(file, functionNode, returns)
 	}
 
-	analyzer.instrument(edits, functionNode, returns)
+	if analyzer.runtimeChecks {
+		analyzer.instrument(edits, functionNode, returns)
+	}
 }
 
 // checkedReturns is what the returns of a function are proven and checked

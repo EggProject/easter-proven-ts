@@ -216,16 +216,3 @@ func (analyzer *Analyzer) includeLibraryStore(result *functionEffects, name stri
 		result.include(effects)
 	}
 }
-
-// dependsOnReceiver reports whether effects of a call depend on the type of its receiver: an
-// object of another kind can stand behind it, or TypeScript refuses the object of a method
-// with the name.
-func (analyzer *Analyzer) dependsOnReceiver(
-	key memberKey, receiver *shimchecker.Type, foreign []memberFunction,
-) bool {
-	return len(foreign) > settings.EmptyLength || analyzer.memberIndex().hasUnnamed(key.kind) ||
-		slices.Contains(libraryStores(), key.name) || analyzer.isExported(key.name) ||
-		slices.ContainsFunc(analyzer.named(key, receiver), func(member memberFunction) bool {
-			return analyzer.isRefusedAs(member, receiver)
-		})
-}

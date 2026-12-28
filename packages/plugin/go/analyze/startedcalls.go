@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -35,9 +34,9 @@ func (walker *ownershipWalker) starts(node *shimast.Node, lent *lentArgument) {
 
 	for _, current := range lent.holders {
 		if current.mutable {
-			walker.state.started[startedKey{holder: current, call: node}] = startedUse{
+			walker.state.started.set(startedKey{holder: current, call: node}, startedUse{
 				callee: nodeText(walker.file, calleeOf(node)), awaited: lent.effect.awaited, lasts: false,
-			}
+			})
 		}
 	}
 }
@@ -53,7 +52,7 @@ func (walker *ownershipWalker) startsStrangely(node *shimast.Node, holders []*ho
 		}
 
 		use := startedUse{callee: callee, awaited: lent.effect.awaited, lasts: lasts}
-		walker.state.started[startedKey{holder: current, call: node}] = use
+		walker.state.started.set(startedKey{holder: current, call: node}, use)
 
 		if canAbandon(node, lent.effect.abandoned) {
 			walker.abandoned[startedKey{holder: current, call: node}] = use
@@ -77,17 +76,21 @@ func (walker *ownershipWalker) startedCallee(node *shimast.Node, lent *lentArgum
 // stillStarted are the calls that still use a value when a promise is settled: those of before
 // but the one that the promise belongs to, and what a function that was waited for left behind.
 func (walker *ownershipWalker) stillStarted(
-	promise *shimast.Node, before map[startedKey]startedUse,
-) map[startedKey]startedUse {
-	for key, use := range walker.state.started {
+	promise *shimast.Node, before *sharedMap[startedKey, startedUse],
+) *sharedMap[startedKey, startedUse] {
+	for key, use := range walker.state.started.entries() {
 		if use.lasts {
-			before[key] = use
+			before.set(key, use)
 		}
 	}
 
 	settled := walker.keptCall(promise)
 
-	maps.DeleteFunc(before, func(key startedKey, use startedUse) bool { return !use.lasts && key.call == settled })
+	for key, use := range before.entries() {
+		if !use.lasts && key.call == settled {
+			before.remove(key)
+		}
+	}
 
 	return before
 }
@@ -131,6 +134,15 @@ func (walker *ownershipWalker) abandons(node *shimast.Node, lent *lentArgument) 
 	}
 }
 
+// goesOnInto adds what the abandoned calls still use to the state behind an error.
+func (walker *ownershipWalker) goesOnInto(thrown *ownershipState) {
+	for current, use := range walker.abandoned {
+		if !thrown.started.has(current) {
+			thrown.started.set(current, use)
+		}
+	}
+}
+
 // canAbandon reports whether a call that is awaited where it is written can
 // still run after that await failed. Promise.all is rejected with the first
 // error and does not wait for the other promises, and when an element behind
@@ -157,15 +169,21 @@ func isFailureSeen(node *shimast.Node) bool {
 
 // isFailureIgnored reports whether the function around a node can end without
 // an error after the node failed.
-func isFailureIgnored(node *shimast.Node) bool {
+func (analyzer *Analyzer) isFailureIgnored(node *shimast.Node) bool {
 	return afterFailure(node, func(block *shimast.Node) bool {
+		leaves, known := analyzer.leavingBlocks[block]
+		if !known {
+			leaves = leavesEarly(block)
+			analyzer.leavingBlocks[block] = leaves
+		}
+
 		if block.Parent.Kind == shimast.KindTryStatement {
-			return leavesEarly(block)
+			return leaves
 		}
 
 		statements := block.Statements()
 
-		return leavesEarly(block) || len(statements) == settings.EmptyLength ||
+		return leaves || len(statements) == settings.EmptyLength ||
 			statements[len(statements)-singleArgument].Kind != shimast.KindThrowStatement
 	})
 }
@@ -221,7 +239,7 @@ func (walker *ownershipWalker) firstStarted(current *holder) *startedUse {
 
 	var call *shimast.Node
 
-	for key, use := range walker.state.started {
+	for key, use := range walker.state.started.entries() {
 		if key.holder == current && (call == nil || comesBefore(key.call, call)) {
 			first, call = &use, key.call
 		}
@@ -243,7 +261,7 @@ func (walker *ownershipWalker) goesOn(use *startedUse) string {
 // that was started still uses it. Two such calls are compared as a pair
 // (settledTogether).
 func (walker *ownershipWalker) disturbsStarted(node *shimast.Node, holders []*holder) {
-	if walker.summary != nil || len(walker.state.started) == settings.EmptyLength || walker.reported[node] {
+	if walker.summary != nil || walker.state.started.length == settings.EmptyLength || walker.reported[node] {
 		return
 	}
 
