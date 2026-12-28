@@ -149,7 +149,7 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 		},
 		shapeLiteral: func(current *shape) string { return literalHelperName(current.literal) },
 		shapeTypeof: func(current *shape) string {
-			return map[string]string{"bigint": "BigInt", "symbol": "Symbol"}[current.literal]
+			return map[string]string{"bigint": bigIntegerTypeName, "symbol": symbolTypeName}[current.literal]
 		},
 		shapeArray:        func(current *shape) string { return "ArrayOf" + helperBaseName(current.element()) },
 		shapeTuple:        fixed("Tuple"),
@@ -290,6 +290,25 @@ func (edits *fileEdits) part(current *shape, valueText, pathText string) string 
 // isObjectCondition accepts an object or a function, which can carry fields.
 const isObjectCondition = "((typeof checked === \"object\" && checked !== null) || typeof checked === \"function\")"
 
+// typeOfChecked starts a condition on the typeof of the checked value.
+const typeOfChecked = "typeof checked === "
+
+// hasMembersCondition accepts a value that can have the members of an object type: an object, a
+// function, and a primitive that has them all, such as a string for { length: number }.
+func (edits *fileEdits) hasMembersCondition(current *shape) string {
+	primitives := edits.analyzer.primitivesWith(current)
+	if len(primitives) == settings.EmptyLength {
+		return isObjectCondition
+	}
+
+	conditions := []string{isObjectCondition}
+	for _, primitive := range primitives {
+		conditions = append(conditions, typeOfChecked+javaScriptString(primitive))
+	}
+
+	return settings.OpenParenthesis + strings.Join(conditions, orElse) + settings.CloseParenthesis
+}
+
 // isArrayCondition accepts an array: Array.isArray as the module captured it
 // when it loaded, so a global patched later cannot weaken it. An object that
 // only has a length, such as { length: 0 }, is not an array.
@@ -327,7 +346,7 @@ func (edits *fileEdits) checkBodies() map[shapeKind]func(current *shape) string 
 			return "checked === " + current.literal + orCombined(current)
 		}),
 		shapeTypeof: condition(func(current *shape) string {
-			return "typeof checked === " + javaScriptString(current.literal)
+			return typeOfChecked + javaScriptString(current.literal)
 		}),
 		shapeFunction:     condition(func(*shape) string { return "typeof checked === \"function\"" }),
 		shapeNonPrimitive: condition(func(*shape) string { return isObjectCondition }),
@@ -348,7 +367,7 @@ func (edits *fileEdits) checkBodies() map[shapeKind]func(current *shape) string 
 // scalarCondition is the typeof of the base type and the condition of a
 // library contract, generated from its parsed syntax tree.
 func scalarCondition(current *shape) string {
-	condition := "typeof checked === " + javaScriptString(current.contract.Primitive)
+	condition := typeOfChecked + javaScriptString(current.contract.Primitive)
 	if current.contract.Predicate != nil {
 		condition += " && " + current.contract.Predicate.JavaScript(checkedValue)
 	}
@@ -467,7 +486,7 @@ func (edits *fileEdits) objectStructure(current *shape) structure {
 		checks = append(checks, check)
 	}
 
-	return structure{condition: isObjectCondition, loop: "", checks: checks}
+	return structure{condition: edits.hasMembersCondition(current), loop: "", checks: checks}
 }
 
 func (edits *fileEdits) arrayStructure(current *shape) structure {

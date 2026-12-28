@@ -27,9 +27,10 @@ type edit struct {
 
 // fileEdits collects the runtime checks for one source file.
 type fileEdits struct {
-	file    *shimast.SourceFile
-	helpers map[string]*shape
-	names   map[*shape]string
+	analyzer *Analyzer
+	file     *shimast.SourceFile
+	helpers  map[string]*shape
+	names    map[*shape]string
 	// recursions tell which shapes are recursive.
 	recursions map[*shape]recursion
 	// classes are the classes of the standard library the helpers check.
@@ -50,15 +51,16 @@ type fileEdits struct {
 	visits bool
 }
 
-func newFileEdits(file *shimast.SourceFile) *fileEdits {
+func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 	sum := sha256.Sum256([]byte(file.FileName()))
 
 	return &fileEdits{
-		file:    file,
-		prefix:  settings.GeneratedNamePrefix + hex.EncodeToString(sum[:settings.GeneratedNameHashBytes]) + "_",
-		helpers: map[string]*shape{},
-		names:   map[*shape]string{},
-		edits:   nil,
+		analyzer: analyzer,
+		file:     file,
+		prefix:   settings.GeneratedNamePrefix + hex.EncodeToString(sum[:settings.GeneratedNameHashBytes]) + "_",
+		helpers:  map[string]*shape{},
+		names:    map[*shape]string{},
+		edits:    nil,
 
 		checksArrays:   false,
 		checksResolved: false,
@@ -460,11 +462,13 @@ func boundMethod(method string) string {
 
 // firstStatementPosition is where the first statement after the directive
 // prologue ("use strict", "use client") starts: code inserted there runs
-// before every other statement of the module and keeps the directives first.
+// before every other statement of the module and keeps the directives first. The
+// compiler puts a statement of its own before the one behind a comment with
+// @typedef or @import, and the place of that one is in the comment.
 func (edits *fileEdits) firstStatementPosition() int {
 	statements := edits.file.Statements.Nodes
 	for _, statement := range statements {
-		if !isDirective(statement) {
+		if !isDirective(statement) && statement.Flags&shimast.NodeFlagsReparsed == noFlags {
 			return skipTrivia(edits.file.Text(), statement.Pos())
 		}
 	}

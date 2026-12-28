@@ -151,6 +151,7 @@
     "tests/fixtures/rule2-foreign-contract",
     "tests/fixtures/runtime-everywhere",
     "tests/fixtures/runtime-import-cycle",
+    "tests/fixtures/runtime-javascript",
     "tests/fixtures/runtime-structural",
     "tests/fixtures/shared-results",
     "tests/fixtures/steel-thread-buggy",

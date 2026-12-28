@@ -248,7 +248,7 @@ func (prover *prover) typeOfTarget(target *shimast.Node) *shape {
 
 	switch around.Kind {
 	case shimast.KindForOfStatement:
-		return prover.elementTypeOf(prover.objectType(around.Expression()))
+		return prover.stepType(around)
 	case shimast.KindParenthesizedExpression:
 		return prover.typeOfTarget(around)
 	case shimast.KindBinaryExpression:

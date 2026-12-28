@@ -919,10 +919,21 @@ func (prover *prover) initialType(declaration *shimast.Node) *shape {
 	}
 
 	if loop := declaration.Parent.Parent; loop.Kind == shimast.KindForOfStatement {
-		return prover.elementTypeOf(prover.objectType(loop.Expression()))
+		return prover.stepType(loop)
 	}
 
 	return nil
+}
+
+// stepType is the type of what a for...of gives to its variable in one round: for await waits
+// for the element.
+func (prover *prover) stepType(loop *shimast.Node) *shape {
+	element := prover.elementTypeOf(prover.objectType(loop.Expression()))
+	if element == nil || !isForAwait(loop) {
+		return element
+	}
+
+	return prover.settledShape(element)
 }
 
 // takenType is the type of what an element of a pattern takes out of the value
@@ -1208,6 +1219,11 @@ func (prover *prover) awaitedType(promise *shimast.Node) *shape {
 		return nil
 	}
 
+	return prover.settledShape(declared)
+}
+
+// settledShape is the type of what a value of a declared type settles to, or nil.
+func (prover *prover) settledShape(declared *shape) *shape {
 	awaited, known := prover.analyzer.awaitedShape(declared)
 	if !known {
 		return nil

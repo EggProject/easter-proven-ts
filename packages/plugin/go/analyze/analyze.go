@@ -315,7 +315,7 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.checkImports(file)
 		analyzer.checkGlobalObject(file)
 
-		edits := newFileEdits(file)
+		edits := newFileEdits(analyzer, file)
 		analyzer.checkForeignContracts(file)
 		analyzer.checkModuleOwnership(file)
 		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)

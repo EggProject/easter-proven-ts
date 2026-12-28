@@ -248,6 +248,80 @@
       "expression": "module.loneSurrogates({\"required\\uD800name\": 1, \"optional\\uD800name\": 1, mark: \"\\uFFFD\"})",
       "throws": "ContractViolation",
       "message": "violated at loneSurrogates parameter names.mark (src/main.ts:83): got \"\ufffd\""
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOf(\"tea\")",
+      "returns": 3
+    },
+    { "module": "members-of-primitives.js", "expression": "module.lengthOf([1])", "returns": 1 },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOf(5)",
+      "throws": "ContractViolation",
+      "message": "violated at lengthOf parameter measured (src/members-of-primitives.ts:5): got 5"
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOf(null)",
+      "throws": "ContractViolation",
+      "message": "violated at lengthOf parameter measured (src/members-of-primitives.ts:5): got null"
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOfFilled(\"tea\")",
+      "returns": 3
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.lengthOfFilled(\"\")",
+      "throws": "ContractViolation",
+      "message": "violated at lengthOfFilled parameter filled.length (src/members-of-primitives.ts:9): got 0"
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.firstOf(\"tea\")",
+      "returns": false
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.firstOf(5)",
+      "throws": "ContractViolation",
+      "message": "violated at firstOf parameter placed (src/members-of-primitives.ts:13): got 5"
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.isIterable(\"tea\")",
+      "returns": true
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.isIterable(5)",
+      "throws": "ContractViolation",
+      "message": "violated at isIterable parameter stepped (src/members-of-primitives.ts:17): got 5"
+    },
+    { "module": "members-of-primitives.js", "expression": "module.textOf(5)", "returns": "5" },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.textOf(true)",
+      "returns": "true"
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.optionalLength(\"tea\")",
+      "returns": 3
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.optionalLength(5)",
+      "throws": "ContractViolation",
+      "message": "violated at optionalLength parameter measured (src/members-of-primitives.ts:25): got 5"
+    },
+    {
+      "module": "members-of-primitives.js",
+      "expression": "module.sizeOf(\"tea\")",
+      "throws": "ContractViolation",
+      "message": "violated at sizeOf parameter sized (src/members-of-primitives.ts:29): got \"tea\""
     }
   ]
 }

@@ -1,0 +1,55 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "typedef-first.js",
+      "expression": "module.valueOfChain({ value: 1, next: { value: 2 } })",
+      "returns": 1
+    },
+    {
+      "module": "typedef-first.js",
+      "expression": "module.valueOfChain({ value: 1, next: { value: \"a\" } })",
+      "throws": "ContractViolation",
+      "message": "violated at valueOfChain parameter chain.next.value (src/typedef-first.js:3): got \"a\""
+    },
+    {
+      "module": "typedef-first.js",
+      "expression": "module.timeOf(new Date(5))",
+      "returns": 5
+    },
+    {
+      "module": "typedef-first.js",
+      "expression": "module.timeOf({})",
+      "throws": "ContractViolation",
+      "message": "violated at timeOf parameter date (src/typedef-first.js:7): got object"
+    },
+    {
+      "module": "typedef-first.js",
+      "expression": "module.count([1])",
+      "returns": 1
+    },
+    {
+      "module": "typedef-first.js",
+      "expression": "module.count(\"a\")",
+      "throws": "ContractViolation",
+      "message": "violated at count parameter values (src/typedef-first.js:11): got \"a\""
+    },
+    {
+      "module": "import-first.js",
+      "expression": "module.count([1])",
+      "returns": 1
+    },
+    {
+      "module": "import-first.js",
+      "expression": "module.count([-1])",
+      "throws": "ContractViolation",
+      "message": "violated at count parameter prices[0] (src/import-first.js:3): got -1"
+    }
+  ]
+}
