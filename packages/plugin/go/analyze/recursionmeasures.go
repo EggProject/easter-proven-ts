@@ -28,14 +28,14 @@ type recursionProof struct {
 // recordedCall is a call inside of a strongly connected part, as the prover of
 // the calling function reaches it.
 type recordedCall struct {
-	prover    *prover
+	prover *prover
+	// answers are the answers of the solver, by the goal and what is known: the relation of
+	// two sizes is asked for each set of positions in a part.
+	answers   map[string]bool
 	arguments []sizedValue
 	path      []smt.Term
 	// known are the positions of the hypotheses that hold at the call.
 	known []int
-	// answers are the answers of the solver, by the goal and what is known: the relation of
-	// two sizes is asked for each set of positions in a part.
-	answers map[string]bool
 }
 
 // sizedValue is a value and the length that it has at one moment.
@@ -124,6 +124,8 @@ func (prover *prover) startCode(function *shimast.Node) {
 // connected part. The iterations that bounded unrolling executes are only some of
 // those that a loop can make, so they are left out.
 func (prover *prover) recordCall(node *shimast.Node, arguments []value) {
+	prover.noteBound(node, arguments)
+
 	if prover.code == nil || prover.unrolledPosition != notUnrolling {
 		return
 	}
@@ -138,8 +140,8 @@ func (prover *prover) recordCall(node *shimast.Node, arguments []value) {
 
 	proof := prover.analyzer.recursion
 	proof.calls[node] = append(proof.calls[node], &recordedCall{
-		prover: prover, arguments: prover.sizedArguments(node, arguments), path: slices.Clone(prover.path), known: prover.allPositions(),
-		answers: map[string]bool{},
+		prover: prover, arguments: prover.sizedArguments(node, arguments), path: slices.Clone(prover.path),
+		known: prover.allPositions(), answers: map[string]bool{},
 	})
 }
 
@@ -353,17 +355,27 @@ func (call *recordedCall) textRelation(before, after partSize, size int, kept ma
 		return numbers.lengthRelation(lengths)
 	}
 
-	falls, staysOrFalls := after.isShorterThan(before), after.isAtMost(before)
-	if size == risingSize {
-		falls, staysOrFalls = before.isShorterThan(after), before.isAtMost(after)
-	}
-
 	texts.path = append(texts.path, numbers.limitsOf(before)...)
 
+	if size == risingSize {
+		return texts.relationOf(
+			before.isShorterThan(after), before.isAtMost(after),
+			func() bool { return texts.staysShort(after, kept) },
+		)
+	}
+
+	return texts.relationOf(
+		after.isShorterThan(before), after.isAtMost(before), func() bool { return true },
+	)
+}
+
+// relationOf asks the solver whether a size falls, which counts only below a limit, or
+// whether it stays or falls.
+func (call *recordedCall) relationOf(falls, staysOrFalls smt.Term, hasLimit func() bool) sizeRelation {
 	switch {
-	case texts.proves(falls, texts.known) && (size != risingSize || texts.staysShort(after, kept)):
+	case call.proves(falls, call.known) && hasLimit():
 		return fallingSize
-	case texts.proves(staysOrFalls, texts.known):
+	case call.proves(staysOrFalls, call.known):
 		return equalOrFallingSize
 	default:
 		return unrelatedSizes
@@ -383,17 +395,23 @@ func (call *recordedCall) limitsOf(text partSize) []smt.Term {
 		itself := call.positionsAbout(map[string]bool{length.number.Text: true})
 
 		for _, threshold := range slices.Sorted(maps.Keys(length.thresholds)) {
-			for _, operator := range []string{settings.GreaterOrEqual, settings.LessThan, settings.LessOrEqual} {
-				if call.proves(smt.Compare(operator, length.number, smt.Number(threshold)), itself) {
-					limits = append(limits, smt.Compare(operator, smt.Length(length.text), smt.Number(threshold)))
-
-					break
-				}
-			}
+			limits = append(limits, call.sideOf(length.number, smt.Length(length.text), threshold, itself)...)
 		}
 	}
 
 	return limits
+}
+
+// sideOf is the first relation of a length to a number that some conditions prove, stated for
+// the length as a text has it.
+func (call *recordedCall) sideOf(length, ofText smt.Term, threshold float64, known []int) []smt.Term {
+	for _, operator := range []string{settings.GreaterOrEqual, settings.LessThan, settings.LessOrEqual} {
+		if call.proves(smt.Compare(operator, length, smt.Number(threshold)), known) {
+			return []smt.Term{smt.Compare(operator, ofText, smt.Number(threshold))}
+		}
+	}
+
+	return nil
 }
 
 // lengthsOfTexts are the numbers that the prover has for the lengths of two texts.
@@ -427,14 +445,9 @@ func (call *recordedCall) about(without smt.Sort) *recordedCall {
 
 		constants := map[string]bool{}
 		addConstants(constants, condition)
+		maps.DeleteFunc(constants, func(constant string, _ bool) bool { return sorts[constant] != without })
 
-		for constant := range constants {
-			if sorts[constant] == without {
-				return true
-			}
-		}
-
-		return false
+		return len(constants) > settings.EmptyLength
 	}
 
 	return &recordedCall{

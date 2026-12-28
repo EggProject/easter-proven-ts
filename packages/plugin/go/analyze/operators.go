@@ -9,6 +9,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
+// sameNumber compares two numbers as === does: NaN equals nothing.
+const sameNumber = "==="
+
 func (prover *prover) prefixUnary(node *shimast.Node) value {
 	unary := node.AsPrefixUnaryExpression()
 
@@ -21,21 +24,37 @@ func (prover *prover) prefixUnary(node *shimast.Node) value {
 		return prover.increment(unary.Operand, unary.Operator, operand)
 	}
 
-	if operand.isScalar() {
-		if result, found := unaryOperation(unary.Operator, operandOf(operand)); found {
-			return scalarValue(result)
-		}
-
-		if unary.Operator == shimast.KindExclamationToken {
-			return scalarValue(smt.Or(absentTerm(operand), isEmptyValue(operand.term)))
-		}
-	}
-
-	if there, isTaken := prover.isThere(unary.Operand); isTaken && unary.Operator == shimast.KindExclamationToken {
-		return scalarValue(smt.Not(there))
+	if result, found := prover.unaryResult(unary, operand); found {
+		return scalarValue(result)
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// unaryResult is the result of a unary operator without side effects of its own.
+func (prover *prover) unaryResult(unary *shimast.PrefixUnaryExpression, operand value) (smt.Term, bool) {
+	if operand.isScalar() {
+		if result, found := unaryOperation(unary.Operator, operandOf(operand)); found {
+			return result, true
+		}
+	}
+
+	if unary.Operator != shimast.KindExclamationToken {
+		return smt.BooleanLiteral(false), false
+	}
+
+	return prover.isFalsy(unary.Operand, operand)
+}
+
+// isFalsy says when an operand of ! converts to false.
+func (prover *prover) isFalsy(node *shimast.Node, operand value) (smt.Term, bool) {
+	if operand.isScalar() {
+		return smt.Or(absentTerm(operand), isEmptyValue(operand.term)), true
+	}
+
+	there, isTaken := prover.isThere(node)
+
+	return smt.Not(there), isTaken
 }
 
 // isEmptyValue says that a number or a text converts to false: 0, NaN and the empty text
@@ -45,7 +64,9 @@ func isEmptyValue(term smt.Term) smt.Term {
 		return smt.Not(smt.IsNotEmpty(term))
 	}
 
-	return smt.Or(smt.Compare("===", term, smt.Number(0)), smt.Not(smt.Compare("===", term, term)))
+	return smt.Or(
+		smt.Compare(sameNumber, term, smt.Number(settings.Zero)), smt.Not(smt.Compare(sameNumber, term, term)),
+	)
 }
 
 // unaryOperation encodes unary -, unary +, ~ and ! on a known operand.
@@ -274,10 +295,6 @@ func (prover *prover) operation(node *shimast.Node) value {
 	left := prover.value(expression.Left)
 
 	right := prover.value(expression.Right)
-	if comparison, found := undefinedComparison(operator, left, right); found {
-		return scalarValue(comparison)
-	}
-
 	if comparison, found := prover.comparedWithUndefined(node, left, right); found {
 		return scalarValue(comparison)
 	}
@@ -385,7 +402,7 @@ func strictEqual(left, right smt.Term) smt.Term {
 	}
 
 	if left.Sort == smt.Float {
-		return smt.Compare("===", left, right)
+		return smt.Compare(sameNumber, left, right)
 	}
 
 	return smt.Equal(left, right)

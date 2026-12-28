@@ -38,10 +38,8 @@ type prover struct {
 	groups *groupReader
 	// spreads are the values of the spread arguments evaluated so far.
 	spreads map[*shimast.Node]value
-	// spreadSizes are the sizes of the lists that calls spread, and boundValues those that bind
-	// gets, in a function that can run itself again.
-	spreadSizes map[*shimast.Node]sizedValue
-	boundValues map[*shimast.Node]value
+	// noted are the sizes that matter for the end of a recursion.
+	noted *notedSizes
 	// exposedSources are the unknown values stored so far, for sourceExposed.
 	exposedSources []exposedSource
 	// exposing are the unknown values that the exposure at work has met, or nil
@@ -80,13 +78,6 @@ type prover struct {
 	results map[string]value
 	// assigned are the names of the variables the scope assigns anywhere.
 	assigned map[string]bool
-	// partLengths are the lengths that new lists had when a variable got them, kept in code
-	// that can run itself again (recursionsizes.go).
-	partLengths map[*shimast.Symbol]smt.Term
-	// taken says for a call that takes an element out of a list when it gives undefined, and
-	// takenNames the same for the names that got such an element (absenceOf).
-	taken      map[*shimast.Node]smt.Term
-	takenNames map[*shimast.Symbol]smt.Term
 	// bigIntegers are the parameters of the type bigint that nothing assigns.
 	bigIntegers map[*shimast.Symbol]string
 	// judged are the loops of the scope whose end is decided.
@@ -174,8 +165,6 @@ func (analyzer *Analyzer) newProver(
 		scope:          scope,
 		groups:         nil,
 		spreads:        map[*shimast.Node]value{},
-		spreadSizes:    map[*shimast.Node]sizedValue{},
-		boundValues:    map[*shimast.Node]value{},
 		exposedSources: nil,
 		exposing:       nil,
 		name:           name,
@@ -221,8 +210,7 @@ func (analyzer *Analyzer) newProver(
 
 		parts: code, endings: nil, judged: map[*shimast.Node]bool{}, iterated: map[*shimast.Node]value{},
 		rounds: nil, reads: nil, inputs: noVariables, unjudged: false,
-		code: nil, partLengths: map[*shimast.Symbol]smt.Term{},
-		taken: map[*shimast.Node]smt.Term{}, takenNames: map[*shimast.Symbol]smt.Term{},
+		code: nil, noted: newNotedSizes(),
 	}
 	prover.expressions = prover.recordingReads(prover.expressionEvaluators())
 	prover.statements = prover.statementExecutors()

@@ -6,13 +6,16 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
+// oneLetter is a number for the terms of these tests.
+const oneLetter = 1
+
 // TestHasOperationOn verifies that a term with an operation on texts is told apart from one with
 // an operation on numbers, and that a name has neither.
 func TestHasOperationOn(test *testing.T) {
 	test.Parallel()
 
 	text, number := smt.Variable("text", smt.String), smt.Variable("number", smt.Float)
-	sum := smt.Arithmetic("+", number, smt.Number(1))
+	sum := smt.Arithmetic("+", number, smt.Number(oneLetter))
 
 	for _, asked := range []struct {
 		term smt.Term
@@ -40,7 +43,7 @@ func TestIsFilledLiteral(test *testing.T) {
 		test.Error("a text with a letter does not count")
 	}
 
-	for _, other := range []smt.Term{smt.StringLiteral(""), smt.Variable("text", smt.String), smt.Number(1)} {
+	for _, other := range []smt.Term{smt.StringLiteral(""), smt.Variable("text", smt.String), smt.Number(oneLetter)} {
 		if smt.IsFilledLiteral(other) {
 			test.Errorf("%s counts", other.Text)
 		}

@@ -36,16 +36,7 @@ func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 
 	if loop.Kind == shimast.KindWhileStatement || loop.Kind == shimast.KindForStatement ||
 		loop.Kind == shimast.KindDoStatement {
-		walked := found.walkedVariable(loop)
-		if walked == nil {
-			walked = found.walkedList(loop)
-		}
-
-		if walked == nil {
-			walked = found.walkedTaken(loop)
-		}
-
-		if walked != nil {
+		if walked := found.walkIn(loop); walked != nil {
 			judged = found.judgeWalk(walked)
 		}
 	}
@@ -53,6 +44,17 @@ func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 	found.loops[loop] = judged
 
 	return judged
+}
+
+// walkIn finds the walk of a loop, or nil.
+func (found *structures) walkIn(loop *shimast.Node) *loopWalk {
+	for _, find := range []func(*shimast.Node) *loopWalk{found.walkedVariable, found.walkedList, found.walkedTaken} {
+		if walked := find(loop); walked != nil {
+			return walked
+		}
+	}
+
+	return nil
 }
 
 // loopWalk is a variable whose value, or whose elements, get lower in every round.
@@ -253,36 +255,53 @@ func (found *structures) walkedTaken(loop *shimast.Node) *loopWalk {
 	}
 
 	head := loop.AsForStatement()
-	if head.Initializer == nil || head.Initializer.Kind != shimast.KindVariableDeclarationList ||
-		head.Condition == nil || head.Incrementor == nil {
+
+	symbol := found.stepVariable(loop)
+	if symbol == nil || !found.isThere(head.Condition, symbol) {
 		return nil
 	}
 
-	taken := writtenVariable(skipOuter(head.Incrementor))
-	if taken == nil {
-		return nil
-	}
-
-	symbol := found.analyzer.valueSymbol(taken)
-	if symbol == nil || !found.isThere(head.Condition, symbol) ||
-		len(found.assignmentsIn(loop, symbol)) != singleArgument {
-		return nil
-	}
-
-	declaration := symbol.ValueDeclaration()
-	if declaration.Parent != head.Initializer || !isBlockScoped(declaration) || declaration.Initializer() == nil {
-		return nil
-	}
-
-	list := takenList(skipOuter(head.Incrementor).AsBinaryExpression().Right)
+	next := skipOuter(skipOuter(head.Incrementor).AsBinaryExpression().Right)
+	list := takenList(next)
 
 	listSymbol := found.listVariable(list)
-	if listSymbol == nil || !found.takesFrom(skipOuter(declaration.Initializer()), listSymbol) ||
-		!found.takesFrom(skipOuter(skipOuter(head.Incrementor).AsBinaryExpression().Right), listSymbol) {
+	if listSymbol == nil || !found.takesFrom(next, listSymbol) ||
+		!found.takesFrom(skipOuter(symbol.ValueDeclaration().Initializer()), listSymbol) {
 		return nil
 	}
 
 	return found.walkFrom(loop, list, listSymbol, symbol)
+}
+
+// stepVariable is the variable that a for loop declares with a value and that only its last
+// part writes, when the loop has a condition, or nil.
+func (found *structures) stepVariable(loop *shimast.Node) *shimast.Symbol {
+	head := loop.AsForStatement()
+	if head.Initializer == nil || head.Condition == nil || head.Incrementor == nil {
+		return nil
+	}
+
+	written := writtenVariable(skipOuter(head.Incrementor))
+	if written == nil {
+		return nil
+	}
+
+	symbol := found.analyzer.valueSymbol(written)
+	if symbol == nil || len(found.assignmentsIn(loop, symbol)) != singleArgument {
+		return nil
+	}
+
+	if !startsIn(symbol.ValueDeclaration(), head.Initializer) {
+		return nil
+	}
+
+	return symbol
+}
+
+// startsIn reports whether a list of declarations with let declares a variable with a value.
+func startsIn(declaration, list *shimast.Node) bool {
+	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
+		declaration.Parent == list && isBlockScoped(declaration) && declaration.Initializer() != nil
 }
 
 // takenList is the variable of the list that a call such as stack.pop() is made on, or nil.
@@ -305,20 +324,26 @@ func (found *structures) isThere(condition *shimast.Node, symbol *shimast.Symbol
 	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
 		part = skipOuter(part)
 		if part.Kind == shimast.KindBinaryExpression {
-			comparison := part.AsBinaryExpression()
-			isUndefined := found.analyzer.checker.GetTypeAtLocation(comparison.Right).Flags()&
-				shimchecker.TypeFlagsUndefined != noFlags
-
-			if !isUndefined || comparison.OperatorToken.Kind != shimast.KindExclamationEqualsEqualsToken &&
-				comparison.OperatorToken.Kind != shimast.KindExclamationEqualsToken {
-				return false
-			}
-
-			part = skipOuter(comparison.Left)
+			part = found.differsFromUndefined(part.AsBinaryExpression())
 		}
 
-		return part.Kind == shimast.KindIdentifier && found.analyzer.valueSymbol(part) == symbol
+		return part != nil && part.Kind == shimast.KindIdentifier && found.analyzer.valueSymbol(part) == symbol
 	})
+}
+
+// differsFromUndefined is the left side of a comparison that holds only when this side is not
+// undefined, or nil.
+func (found *structures) differsFromUndefined(comparison *shimast.BinaryExpression) *shimast.Node {
+	isUndefined := found.analyzer.checker.GetTypeAtLocation(comparison.Right).Flags()&
+		shimchecker.TypeFlagsUndefined != noFlags
+	differs := comparison.OperatorToken.Kind == shimast.KindExclamationEqualsEqualsToken ||
+		comparison.OperatorToken.Kind == shimast.KindExclamationEqualsToken
+
+	if !isUndefined || !differs {
+		return nil
+	}
+
+	return skipOuter(comparison.Left)
 }
 
 // filledList is the variable of a list that a condition proves to have an element.

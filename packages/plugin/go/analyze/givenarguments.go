@@ -25,14 +25,19 @@ func (analyzer *Analyzer) argumentsGiven(call *shimast.Node) ([]*shimast.Node, b
 	}
 
 	callee := skipOuter(call.Expression())
-	if callee.Kind == shimast.KindCallExpression && analyzer.runsPlainly(callee, bindMethod) {
+
+	switch {
+	case callee.Kind == shimast.KindCallExpression && analyzer.runsPlainly(callee, bindMethod):
 		return analyzer.argumentsBound(callee, call)
-	}
-
-	if call.Kind == shimast.KindNewExpression || callee.Kind != shimast.KindPropertyAccessExpression {
+	case call.Kind == shimast.KindNewExpression || callee.Kind != shimast.KindPropertyAccessExpression:
 		return call.Arguments(), true
+	default:
+		return analyzer.argumentsOfMethod(call, callee)
 	}
+}
 
+// argumentsOfMethod is argumentsGiven for a call of a member.
+func (analyzer *Analyzer) argumentsOfMethod(call, callee *shimast.Node) ([]*shimast.Node, bool) {
 	switch {
 	case analyzer.reflects(callee):
 		return argumentsInList(call, listOfApply)
@@ -202,42 +207,53 @@ func restPosition(code *shimast.Node) int {
 // argumentsGiven. The values of the written arguments are known, and those that bind got.
 func (prover *prover) sizedArguments(call *shimast.Node, arguments []value) []sizedValue {
 	given, _ := prover.analyzer.argumentsGiven(call)
-	known := maps.Clone(prover.boundValues)
+	known := maps.Clone(prover.noted.boundValues)
 
 	for index, argument := range argumentsOf(call) {
-		if argument == nil {
-			continue
-		}
-
-		known[argument] = arguments[index]
-
-		list := skipOuter(argument)
-		if list.Kind != shimast.KindArrayLiteralExpression || arguments[index].array == nil {
-			continue
-		}
-
-		elements, parts := list.AsArrayLiteralExpression().Elements.Nodes, arguments[index].array.snapshot.parts
-		if len(elements) == len(parts) {
-			for position, element := range elements {
-				known[element] = parts[position].value
-			}
+		if argument != nil {
+			known[argument] = arguments[index]
+			addElements(known, skipOuter(argument), arguments[index])
 		}
 	}
 
 	sizes := make([]sizedValue, settings.EmptyLength, len(given))
 
 	for _, argument := range given {
-		current, isKnown := known[argument]
-		if spread, isNoted := prover.spreadSizes[argument]; argument != nil && isNoted {
-			sizes = append(sizes, spread)
-		} else if argument == nil || !isKnown {
-			sizes = append(sizes, prover.sized(unknownValue()))
-		} else {
-			sizes = append(sizes, prover.sizedArgument(argument, current))
-		}
+		sizes = append(sizes, prover.sizeAmong(known, argument))
 	}
 
 	return sizes
+}
+
+// sizeAmong is the size of an argument whose value can be among the known ones. The texts of a
+// tagged template are nil.
+func (prover *prover) sizeAmong(known map[*shimast.Node]value, argument *shimast.Node) sizedValue {
+	if spread, isNoted := prover.noted.spreadSizes[argument]; isNoted {
+		return spread
+	}
+
+	current, isKnown := known[argument]
+	if argument == nil || !isKnown {
+		return prover.sized(unknownValue())
+	}
+
+	return prover.sizedArgument(argument, current)
+}
+
+// addElements adds the values of the elements of a written list.
+func addElements(known map[*shimast.Node]value, list *shimast.Node, listed value) {
+	if list.Kind != shimast.KindArrayLiteralExpression || listed.array == nil {
+		return
+	}
+
+	elements, parts := list.AsArrayLiteralExpression().Elements.Nodes, listed.array.snapshot.parts
+	if len(elements) != len(parts) {
+		return
+	}
+
+	for position, element := range elements {
+		known[element] = parts[position].value
+	}
 }
 
 // noteBound keeps the values that bind gets, for the call of the function that it gives.
@@ -249,7 +265,7 @@ func (prover *prover) noteBound(call *shimast.Node, arguments []value) {
 	}
 
 	for index, argument := range call.Arguments() {
-		prover.boundValues[argument] = arguments[index]
+		prover.noted.boundValues[argument] = arguments[index]
 	}
 }
 
@@ -268,7 +284,7 @@ func (prover *prover) noteSpread(spread *shimast.Node, list value) {
 		size.length, size.isMade = sized.length, sized.isMade
 	}
 
-	prover.spreadSizes[spread] = size
+	prover.noted.spreadSizes[spread] = size
 }
 
 // given is what a call gives to the parameter at a position of a code: its rest parameter
@@ -282,13 +298,18 @@ func (call *recordedCall) given(code *shimast.Node, position int) *sizedValue {
 		return &call.arguments[position]
 	}
 
+	return listOf(call.arguments[min(position, len(call.arguments)):])
+}
+
+// listOf is a new list of some arguments, where a spread list counts with its length.
+func listOf(arguments []sizedValue) *sizedValue {
 	list := sizedValue{value: unknownValue(), length: unknownValue().term, isMade: true, isSpread: false}
 	single := settings.EmptyLength
 
 	var lengths []smt.Term
 
-	for index := position; index < len(call.arguments); index++ {
-		argument := &call.arguments[index]
+	for index := range arguments {
+		argument := &arguments[index]
 
 		switch {
 		case !argument.isSpread:

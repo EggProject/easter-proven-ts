@@ -128,7 +128,8 @@ func (part *recursivePart) without(removed codeRun) []*recursivePart {
 
 	parts = slices.DeleteFunc(parts, func(rest *recursivePart) bool { return len(rest.runs) == settings.EmptyLength })
 	slices.SortStableFunc(parts, func(one, other *recursivePart) int {
-		return slices.Index(runs, one.runs[settings.FirstElement]) - slices.Index(runs, other.runs[settings.FirstElement])
+		return slices.Index(runs, one.runs[settings.FirstElement]) -
+			slices.Index(runs, other.runs[settings.FirstElement])
 	})
 
 	return parts

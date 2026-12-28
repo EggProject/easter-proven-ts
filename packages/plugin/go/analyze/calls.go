@@ -67,7 +67,6 @@ func (prover *prover) plainCall(
 
 	argumentNodes := node.Arguments()
 	arguments := prover.values(argumentNodes)
-	prover.noteBound(node, arguments)
 	prover.recordCall(node, arguments)
 	source := prover.partSourceOf(node, callee, receiver, arguments)
 

@@ -62,7 +62,7 @@ func leavesStack(code *shimast.Node) bool {
 // outer one runs the step of the inner one, so the chain of the generators that are not
 // finished is on the stack in every step, and code of another program that makes the walk go
 // on for ever fills the stack
-// (https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-generator-function-definitions-runtime-semantics-evaluation).
+// (https://tc39.es/ecma262/#sec-generator-function-definitions-runtime-semantics-evaluation).
 func (part *recursivePart) leavesStack() bool {
 	return slices.ContainsFunc(part.codes, isAsync) || slices.ContainsFunc(part.runs, func(run codeRun) bool {
 		return makesGenerator(run.code) && !isReadAtOnce(run.site)
