@@ -183,7 +183,7 @@ func (analyzer *Analyzer) yieldsInEveryRound(loop *shimast.Node) bool {
 // generatorLoopEnds reports whether a loop belongs directly to a generator and every
 // step of the generator through it is proven to end. It decides two cases: every
 // round that another one follows gives an element, or the loop reads a value to
-// which neither its own code nor a reader of the generator can add. Every other
+// which neither its own code nor a reader in the program can add. Every other
 // loop is not decided here and has to end by the rules for all loops. A loop
 // without an end is right only for a reader that stops, so this is no answer to
 // the question whether the generator can be read to its end: endOfGenerator asks
@@ -218,8 +218,8 @@ func (prover *prover) endsByMeasure(loop *shimast.Node) bool {
 	return true
 }
 
-// endsForEveryReader reports whether a for...of statement of a generator comes to
-// its end, whoever reads the generator.
+// endsForEveryReader reports whether every step of a generator through a for...of
+// statement ends, and with it the loop, for every reader in the program.
 func (analyzer *Analyzer) endsForEveryReader(loop, function *shimast.Node) bool {
 	if loop.Kind != shimast.KindForOfStatement || isForAwait(loop) ||
 		analyzer.endOfTraversal(analyzer.loopTraversal(sourceFileOf(loop), loop)) != "" {
@@ -231,7 +231,7 @@ func (analyzer *Analyzer) endsForEveryReader(loop, function *shimast.Node) bool 
 	return analyzer.makesCollection(viewed) ||
 		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(viewed)) == fixedCollection ||
 		analyzer.isBeyondReaders(viewed) ||
-		analyzer.everyReaderEnds(function, &readerSearch{visited: map[*shimast.Node]bool{}, allowsOthers: false})
+		analyzer.knownReadersEnd(function)
 }
 
 // isBeyondReaders reports whether no reader of a generator can add an element to a
@@ -247,55 +247,71 @@ func (analyzer *Analyzer) isBeyondReaders(viewed *shimast.Node) bool {
 		analyzer.isHeldAlone(root)
 }
 
-// readerSearch looks at the readers of a generator, and at those of the generators
-// that read it.
-type readerSearch struct {
-	visited map[*shimast.Node]bool
-	// allowsOthers leaves out the readers of an exported generator that stand outside
-	// of the project.
-	allowsOthers bool
-}
+// everyReaderEnds reports whether every reader of a generator in the program is known
+// and is proven to come to its end, with the code that it runs between two elements.
+// A reader outside of the program is asked for nothing: when it adds an element after
+// each one that it gets, the loop without an end is its own.
+func (analyzer *Analyzer) everyReaderEnds(function *shimast.Node, visited map[*shimast.Node]bool) bool {
+	return analyzer.everyReader(function, visited, func(call *shimast.Node) bool {
+		// A generator that reads it has readers of its own.
+		around := outerFunction(call)
+		if around != nil && makesGenerator(around) && !analyzer.everyReaderEnds(around, visited) {
+			return false
+		}
 
-// everyReaderEnds reports whether every reader of a generator is known and is
-// proven to come to its end, with the code that it runs between two elements. A
-// generator that is exported can have a reader outside of the project.
-func (analyzer *Analyzer) everyReaderEnds(function *shimast.Node, search *readerSearch) bool {
-	if search.visited[function] {
-		return true
-	}
-
-	search.visited[function] = true
-
-	return search.knowsReaders(function) && analyzer.everyUse(function.Symbol(), func(mention *shimast.Node) bool {
-		return mention.Parent == function || search.allowsOthers && keepsName(mention) ||
-			analyzer.mentionEnds(mention, search)
+		return analyzer.readEnds(call, withOuter(call).Parent)
 	})
 }
 
-// knowsReaders reports whether every reader of a generator that counts names it.
-func (search *readerSearch) knowsReaders(function *shimast.Node) bool {
-	return function.Symbol() != nil && function.Name() != nil && function.Kind == shimast.KindFunctionDeclaration &&
-		(search.allowsOthers || function.ModifierFlags()&shimast.ModifierFlagsExport == noFlags)
+// isReadOnlyOutside reports whether only another program reads a generator: no code of
+// this one does, but for generators that pass its elements on and that only another
+// program reads.
+func (analyzer *Analyzer) isReadOnlyOutside(function *shimast.Node, visited map[*shimast.Node]bool) bool {
+	return analyzer.everyReader(function, visited, func(call *shimast.Node) bool {
+		passed, around := withOuter(call).Parent, outerFunction(call)
+
+		return passed.Kind == shimast.KindYieldExpression && makesGenerator(around) &&
+			analyzer.isReadOnlyOutside(around, visited)
+	})
 }
 
-// mentionEnds reports whether a name of a generator stands in a call whose reader
-// comes to its end.
-func (analyzer *Analyzer) mentionEnds(mention *shimast.Node, search *readerSearch) bool {
-	call := withOuter(mention).Parent
+// everyReader reports whether every mention of a generator in the program is a call that
+// is accepted, or an import or an export of its name. It asks each generator once.
+func (analyzer *Analyzer) everyReader(
+	function *shimast.Node, visited map[*shimast.Node]bool, accepts func(call *shimast.Node) bool,
+) bool {
+	if visited[function] {
+		return true
+	}
 
-	return call != nil && call.Kind == shimast.KindCallExpression && call.Expression() == withOuter(mention) &&
-		analyzer.readerEnds(call, search)
-}
+	visited[function] = true
 
-// readerEnds reports whether the code that reads the generator of a call comes to
-// its end. A generator that reads it has readers of its own.
-func (analyzer *Analyzer) readerEnds(call *shimast.Node, search *readerSearch) bool {
-	around := outerFunction(call)
-	if around != nil && makesGenerator(around) && !analyzer.everyReaderEnds(around, search) {
+	if function.Symbol() == nil || function.Name() == nil || function.Kind != shimast.KindFunctionDeclaration {
 		return false
 	}
 
-	return analyzer.readEnds(call, withOuter(call).Parent)
+	return analyzer.everyUse(function.Symbol(), func(mention *shimast.Node) bool {
+		if mention.Parent == function || isModuleName(mention) {
+			return true
+		}
+
+		call := withOuter(mention).Parent
+
+		return call != nil && call.Kind == shimast.KindCallExpression && call.Expression() == withOuter(mention) &&
+			accepts(call)
+	})
+}
+
+// isModuleName reports whether a name only stands in an import or an export. Code that
+// uses the value under the new name names it there.
+func isModuleName(name *shimast.Node) bool {
+	switch name.Parent.Kind {
+	case shimast.KindImportSpecifier, shimast.KindExportSpecifier, shimast.KindImportClause,
+		shimast.KindExportAssignment:
+		return true
+	default:
+		return false
+	}
 }
 
 // readEnds reports whether what stands around the call of a generator reads it and

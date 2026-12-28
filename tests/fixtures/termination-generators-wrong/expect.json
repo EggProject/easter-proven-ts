@@ -489,6 +489,78 @@
           "End not proven for the call new Set([1]).union(...) in inUnion",
           "the code that gives its elements is not known, so it may never say that it is done"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-elsewhere.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over other(all) in readsAnImport",
+          "the generator renamed may never end: all.push(value) at src/read-elsewhere.ts:7 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-elsewhere.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the for...of over inside[\"other\"](all) in readsThroughTheNamespace",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over values in aboveOne",
+          "code that the program does not show can run between two elements, such as a setter of another program, and it can add an element to values; the emitted code cannot count the elements here"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for the for...of over every(all) in readsEvery",
+          "the generator every may never end: all.push(value) at src/read-inside.ts:26 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 32,
+        "contains": [
+          "End not proven for the for...of over aboveOne(all) in readsSome",
+          "the generator aboveOne may never end: all.push(value) at src/read-inside.ts:33 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 40,
+        "contains": [
+          "End not proven for the for...of over make(all) in readsUnderAnotherName",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 47,
+        "contains": [
+          "End not proven for the call Array.from(...) in readsInACallback",
+          "the generator renamed may never end: all.push(value) at src/read-inside.ts:47 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 54,
+        "contains": [
+          "Contract not proven for end of the while loop in readsByHand",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
       }
     ]
   }

@@ -26,23 +26,29 @@ type stepGuard struct {
 }
 
 // countsSteps notes the check that counts the elements of a value while they are read,
-// and reports whether there is a place for it.
+// and reports whether there is a place for it. The steps of a generator run with every
+// reader of it. One that stops and goes on later may add elements meanwhile, so only the
+// largest list there is limits what it reads.
 func (search *traversalSearch) countsSteps(held *shimast.Node) bool {
 	generator := outerFunction(held)
 
 	switch {
-	case isInside(held, search.whole) && !holdsYield(search.whole):
+	case isInside(held, search.whole) && !search.runsReader(generator):
 		return search.countsView(held, "")
 	case generator == nil || !makesGenerator(generator):
-		return isInside(held, search.whole) && search.countsView(held, "")
+		return false
+	case search.runsNothingInStep() && search.analyzer.isReadOnlyOutside(generator, map[*shimast.Node]bool{}):
+		return search.countsView(held, strconv.Itoa(longestArray))
 	case search.analyzer.knownReadersEnd(generator):
 		return search.countsView(held, "")
 	default:
-		// The steps of a generator run with every reader of it. One that stops and goes on
-		// later may add elements meanwhile, so only the largest list there is limits what
-		// it reads.
 		return search.runsNothing() && search.countsView(held, strconv.Itoa(longestArray))
 	}
+}
+
+// runsReader reports whether the reader of a generator can run during a traversal in it.
+func (search *traversalSearch) runsReader(generator *shimast.Node) bool {
+	return generator != nil && makesGenerator(generator) && holdsYield(search.whole)
 }
 
 // holdsYield reports whether a reader of a generator can run in the middle of an

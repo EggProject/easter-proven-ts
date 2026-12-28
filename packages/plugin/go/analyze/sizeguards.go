@@ -267,9 +267,20 @@ func (analyzer *Analyzer) namesOwnCollection(name *shimast.Node) bool {
 
 // runsNothing reports whether the code between two elements runs no other code.
 func (search *traversalSearch) runsNothing() bool {
+	return search.runsOnly(search.analyzer.runsNoOtherCode)
+}
+
+// runsNothingInStep is runsNothing for the code that one step of a generator runs: the
+// reader runs at a yield, when the step is over.
+func (search *traversalSearch) runsNothingInStep() bool {
+	return search.runsOnly(quietCode{analyzer: search.analyzer, isStep: true}.accepts)
+}
+
+// runsOnly reports whether every part of the code between two elements is accepted.
+func (search *traversalSearch) runsOnly(accepts func(part *shimast.Node) bool) bool {
 	return !search.others && !slices.ContainsFunc(search.code, func(code *shimast.Node) bool {
 		return code != nil && slices.ContainsFunc(calledParts(code), func(part *shimast.Node) bool {
-			return part != nil && !search.analyzer.runsNoOtherCode(part)
+			return part != nil && !accepts(part)
 		})
 	})
 }
@@ -290,40 +301,45 @@ func calledParts(code *shimast.Node) []*shimast.Node {
 // whose operand can be an object behind a type that is not true, counts as code that
 // runs.
 func (analyzer *Analyzer) runsNoOtherCode(node *shimast.Node) bool {
-	if isTypeNode(node) {
-		return true
-	}
+	return quietCode{analyzer: analyzer, isStep: false}.accepts(node)
+}
 
+// quietCode asks whether code runs no other code.
+type quietCode struct {
+	analyzer *Analyzer
+	// isStep asks it for each step of a generator: the reader runs at a yield, when the
+	// step is over. A yield* runs another iterator in the step.
+	isStep bool
+}
+
+func (quiet quietCode) accepts(node *shimast.Node) bool {
 	switch node.Kind {
-	case shimast.KindFunctionExpression, shimast.KindArrowFunction:
-		return true
 	case shimast.KindIdentifier:
-		return isNameOfDeclaration(node) || analyzer.namesOwnVariable(node)
+		return isNameOfDeclaration(node) || quiet.analyzer.namesOwnVariable(node)
 	case shimast.KindBinaryExpression, shimast.KindPrefixUnaryExpression, shimast.KindVariableDeclarationList:
-		return isQuietForm(node) && analyzer.partsRunNoOtherCode(node)
+		return isQuietForm(node) && quiet.acceptsParts(node)
+	case shimast.KindYieldExpression:
+		return quiet.acceptsPause(node)
 	case shimast.KindBlock, shimast.KindEmptyStatement, shimast.KindExpressionStatement, shimast.KindIfStatement,
 		shimast.KindVariableStatement, shimast.KindVariableDeclaration, shimast.KindReturnStatement,
 		shimast.KindBreakStatement, shimast.KindContinueStatement, shimast.KindLabeledStatement,
 		shimast.KindThrowStatement, shimast.KindConditionalExpression, shimast.KindParenthesizedExpression,
 		shimast.KindAsExpression, shimast.KindSatisfiesExpression, shimast.KindNonNullExpression,
 		shimast.KindTypeOfExpression, shimast.KindVoidExpression:
-		return analyzer.partsRunNoOtherCode(node)
+		return quiet.acceptsParts(node)
 	default:
-		return isWrittenToken(node)
+		return isTypeNode(node) || isFunctionExpression(node) || isWrittenToken(node)
 	}
 }
 
-// partsRunNoOtherCode is runsNoOtherCode for every part of a node.
-func (analyzer *Analyzer) partsRunNoOtherCode(node *shimast.Node) bool {
-	runsNothing := true
+// acceptsPause is accepts for a yield.
+func (quiet quietCode) acceptsPause(pause *shimast.Node) bool {
+	return quiet.isStep && pause.AsYieldExpression().AsteriskToken == nil && quiet.acceptsParts(pause)
+}
 
-	node.ForEachChild(func(part *shimast.Node) bool {
-		runsNothing = analyzer.runsNoOtherCode(part)
-
-		return !runsNothing
-	})
-
-	return runsNothing
+// acceptsParts is accepts for every part of a node.
+func (quiet quietCode) acceptsParts(node *shimast.Node) bool {
+	return !node.ForEachChild(func(part *shimast.Node) bool { return !quiet.accepts(part) })
 }
 
 // isQuietForm reports whether an operator, or the keyword of a declaration, runs no code.
@@ -373,15 +389,15 @@ func holdsPause(expression *shimast.Node) bool {
 	})
 }
 
-// knownReadersEnd reports whether every reader of a generator in the program is proven
-// to come to its end.
+// knownReadersEnd reports whether every reader of a generator in the program is known and
+// proven to come to its end.
 func (analyzer *Analyzer) knownReadersEnd(generator *shimast.Node) bool {
 	if known, found := analyzer.guards.readers[generator]; found {
 		return known
 	}
 
 	analyzer.guards.readers[generator] = true
-	ends := analyzer.everyReaderEnds(generator, &readerSearch{visited: map[*shimast.Node]bool{}, allowsOthers: true})
+	ends := analyzer.everyReaderEnds(generator, map[*shimast.Node]bool{})
 	analyzer.guards.readers[generator] = ends
 
 	return ends

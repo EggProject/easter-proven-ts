@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -156,16 +157,34 @@ func generatorPrograms() map[string]generatorProgram {
 				"{ const own: number[] = [4]; for (const item of generator(own)) { own.push(item); } }",
 			decided: false,
 		},
-		"a list that a reader outside of the project can enlarge": {
-			source: "export " + overList + yieldsBig, decided: false,
-		},
-		"a list of its own that is given away": {
-			source: "export function* generator(): Generator<number[]> " +
-				"{ const own: number[] = [1]; for (const item of own) { if (item > 3) { yield own; } } }",
-			decided: false,
-		},
 		"a loop of an ordinary function": {
 			source: "export function generator(): void { for (;;) {} }", decided: false,
+		},
+	}
+}
+
+// exportedPrograms are modules whose generator another program can read as well.
+func exportedPrograms() map[string]generatorProgram {
+	const (
+		name     = "generator"
+		exported = "export function* generator(list: number[]): Generator<number> " +
+			"{ for (const item of list) { if (item > 3) { yield item; } } } "
+		reads = "export function read(): void { const own: number[] = [4]; for (const item of "
+		adds  = "(own)) { own.push(item); } }"
+	)
+
+	return map[string]generatorProgram{
+		"a list that only a reader outside of the project can enlarge": {source: exported, decided: true},
+		"a list that a reader enlarges beside one outside of the project": {
+			source: exported + reads + name + adds, decided: false,
+		},
+		"a generator whose reader has another name for it": {
+			source: exported + "const other = " + name + "; " + reads + "other" + adds, decided: false,
+		},
+		"a list of its own that only a reader outside of the project gets": {
+			source: "export function* generator(): Generator<number[]> " +
+				"{ const own: number[] = [1]; for (const item of own) { if (item > 3) { yield own; } } }",
+			decided: true,
 		},
 	}
 }
@@ -175,7 +194,10 @@ func generatorPrograms() map[string]generatorProgram {
 func TestGeneratorLoopEnds(test *testing.T) {
 	test.Parallel()
 
-	for name, current := range generatorPrograms() {
+	programs := generatorPrograms()
+	maps.Copy(programs, exportedPrograms())
+
+	for name, current := range programs {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
