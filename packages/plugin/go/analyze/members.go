@@ -57,12 +57,20 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 	// The name can be a key of an index signature, too.
 	written := append([]*shape{prover.declaredShapeOf(name)},
 		valuesUnder(prover.analyzer.writtenType(assigned.Expression()), nameSet{name.Text(): true})...)
-	written = append(written, prover.askedByObject(assigned.Expression(), object, nameSet{name.Text(): true})...)
 
 	for _, declared := range written {
-		prover.heldByWeaker(declared, stored, identityOf(object))
-		prover.obligateShape(declared, stored, where)
+		prover.storeUnder(declared, object, stored, where)
 	}
+
+	for _, asked := range prover.askedByObject(assigned.Expression(), object, nameSet{name.Text(): true}) {
+		prover.storeUnder(asked.shape, object, stored, where.at("", nil, asked.optional))
+	}
+}
+
+// storeUnder stores a value in a part of an object that has a declared type.
+func (prover *prover) storeUnder(declared *shape, object, stored value, where place) {
+	prover.heldByWeaker(declared, stored, identityOf(object))
+	prover.obligateShape(declared, stored, where)
 }
 
 // assignLength stores a new length: a longer length leaves holes, which are
@@ -112,15 +120,19 @@ func (prover *prover) assignKeyed(
 	access *shimast.ElementAccessExpression, object, stored value, where place,
 ) {
 	names, _ := prover.analyzer.namesOfKey(access.ArgumentExpression)
-	asked := prover.askedByObject(access.Expression, object, names)
 
-	for _, declared := range append(prover.keyedTypes(access), asked...) {
-		if stored.source != nil && prover.keepsWritten(declared, stored.source, stored) {
-			continue
+	keep := func(declared *shape, optional bool) {
+		if stored.source == nil || !prover.keepsWritten(declared, stored.source, stored) {
+			prover.storeUnder(declared, object, stored, where.at("", nil, optional))
 		}
+	}
 
-		prover.heldByWeaker(declared, stored, identityOf(object))
-		prover.obligateShape(declared, stored, where)
+	for _, declared := range prover.keyedTypes(access) {
+		keep(declared, false)
+	}
+
+	for _, asked := range prover.askedByObject(access.Expression, object, names) {
+		keep(asked.shape, asked.optional)
 	}
 }
 

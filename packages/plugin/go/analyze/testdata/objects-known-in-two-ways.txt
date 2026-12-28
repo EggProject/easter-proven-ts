@@ -136,3 +136,13 @@ interface Checked { price: PositiveOrZeroNumber } export function run(): Positiv
 === a correct write through a generic function, with an interface declared twice
 function same<T>(value: T): T { return value; } interface Twice { price: PositiveOrZeroNumber } interface Twice { size: number }
 export function run(): PositiveOrZeroNumber { const t: Twice = { price: 1, size: 1 }; const o = same(t); o.price = 5; return t.price; }
+
+=== an optional field that an assignment without a type sets back to undefined
+interface Checked { price?: PositiveOrZeroNumber; name: string } export function run(): string { let kept: Checked; const other = (kept = { price: undefined, name: "a" }); other.price = undefined; return kept.name; }
+
+=== an optional field that a key sets back to undefined
+interface Checked { price?: PositiveOrZeroNumber; name: string } export function run(): string { let kept: Checked; const other = (kept = { price: undefined, name: "a" }); other["price"] = undefined; return kept.name; }
+
+=== an optional field that a weaker assignment without a type breaks
+want: value assigned to other.price in run can break
+interface Checked { price?: PositiveOrZeroNumber; name: string } interface Loose { price?: number; name: string } export function run(): string { let kept: Checked; const other = (kept = { price: 1, name: "a" } as Loose); other.price = -5; return kept.name; }

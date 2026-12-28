@@ -613,17 +613,17 @@ func (prover *prover) exposeWrittenHolders(written *shimast.Node, object value) 
 	}
 }
 
-// askedByObject are the types that the object of a write asks of the stored value,
-// where the expression that names it does not show them: const b = (a = { price: 1 })
-// has the type of the literal, and the object that of a. The keys are not known
-// without names.
-func (prover *prover) askedByObject(written *shimast.Node, object value, names nameSet) []*shape {
+// askedByObject are the fields whose types the object of a write asks of the stored
+// value, where the expression that names it does not show them:
+// const b = (a = { price: 1 }) has the type of the literal, and the object that of a.
+// The keys are not known without names.
+func (prover *prover) askedByObject(written *shimast.Node, object value, names nameSet) []*field {
 	if object.object == nil {
 		return nil
 	}
 
 	if object.object.merged != nil {
-		var asked []*shape
+		var asked []*field
 		for _, choice := range object.object.choices() {
 			asked = append(asked, prover.askedByObject(written, objectOf(choice), names)...)
 		}
@@ -636,18 +636,23 @@ func (prover *prover) askedByObject(written *shimast.Node, object value, names n
 		return nil
 	}
 
-	return append(prover.analyzer.fieldsAsked(own, names), valuesUnder(own, names)...)
+	asked := prover.analyzer.fieldsAsked(own, names)
+	for _, under := range valuesUnder(own, names) {
+		asked = append(asked, &field{shape: under, name: "", optional: false, readonly: false, method: false})
+	}
+
+	return asked
 }
 
-// fieldsAsked are the types with a condition of the fields that a key can name, or of
-// all fields without names.
-func (analyzer *Analyzer) fieldsAsked(own *shape, names nameSet) []*shape {
-	var asked []*shape
+// fieldsAsked are the fields with a condition that a key can name, or all of them
+// without names.
+func (analyzer *Analyzer) fieldsAsked(own *shape, names nameSet) []*field {
+	var asked []*field
 
 	inner, _ := optionalInner(own)
 	for _, current := range inner.fields {
 		if (names == nil || names[current.name]) && analyzer.hasConditions(current.shape) {
-			asked = append(asked, current.shape)
+			asked = append(asked, current)
 		}
 	}
 
