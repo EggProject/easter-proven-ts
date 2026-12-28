@@ -254,6 +254,14 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/console-table-iterates.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the recursion Steps.next -> (anonymous function) -> Steps.next."
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/console-table-iterates.ts",
         "line": 13,
@@ -282,6 +290,12 @@
           "End not proven for console.log('%j', loud) in run",
           "it runs code that is not known"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/console-writes-json.ts",
+        "line": 9,
+        "contains": ["End not proven for the recursion Steps.next -> next -> Steps.next."]
       },
       {
         "code": "CP100",
@@ -476,6 +490,12 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/element-changes-itself.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Steps.next -> next -> Steps.next."]
+      },
+      {
         "code": "CP100",
         "file": "src/element-changes-itself.ts",
         "line": 9,
@@ -631,6 +651,12 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/false-type-through-predicate.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion Steps.next -> Loud.has -> Steps.next."]
+      },
+      {
         "code": "CP100",
         "file": "src/false-type-through-predicate.ts",
         "line": 6,
@@ -701,6 +727,14 @@
         "contains": [
           "End not proven for visit(-5, 0, []) in (anonymous function)",
           "it runs code that is not known; the function that it calls is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-each-replaced.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function) -> (anonymous function)."
         ]
       },
       {
@@ -1227,6 +1261,18 @@
       {
         "code": "CP200",
         "file": "src/method-gets-functions.ts",
+        "line": 6,
+        "contains": ["End not proven for the recursion new Runner -> new Loud -> new Runner."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-gets-functions.ts",
+        "line": 6,
+        "contains": ["End not proven for the recursion Runner.push -> Loud.has -> Runner.push."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-gets-functions.ts",
         "line": 8,
         "contains": [
           "End not proven for runner.push(...[spoil]) in show",
@@ -1561,6 +1607,14 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/set-add-replaced.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function)."
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/set-like.ts",
         "line": 2,
@@ -1580,6 +1634,18 @@
           "End not proven for [1].values() in Loud.keys",
           "the function that it calls is not known"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-like.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion Loud.has -> Loud.has."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-like.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion Loud.keys -> Loud.keys."]
       },
       {
         "code": "CP200",
@@ -1659,6 +1725,12 @@
       {
         "code": "CP200",
         "file": "src/some-of-extended-array.ts",
+        "line": 6,
+        "contains": ["End not proven for the recursion new Loud -> new Loud."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/some-of-extended-array.ts",
         "line": 10,
         "contains": [
           "End not proven for loud.some((one: number): boolean => one > 1) in wrong",
@@ -1672,6 +1744,14 @@
         "contains": [
           "End not proven for one > 1 in (anonymous function)",
           "it runs code that is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/some-of-extended-array.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function)."
         ]
       },
       {
@@ -1720,6 +1800,14 @@
         "contains": [
           "End not proven for one > 1 in (anonymous function)",
           "it runs code that is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/some-reads-element-getter.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function)."
         ]
       },
       {

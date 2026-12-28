@@ -108,8 +108,9 @@ func (proof *recursionProof) falls(part *recursivePart) bool {
 	return alwaysFalls(proof.changes(part, samePositions)) || alwaysFalls(proof.changes(part, everyPair))
 }
 
-// reportRecursion reports one call of a part whose repetition is not proven to end.
-func (proof *recursionProof) reportRecursion(part *recursivePart, first codeRun, missing *obstacle) {
+// reportRecursion reports one call of a part whose repetition is not proven to end, and gives
+// the call that has the message.
+func (proof *recursionProof) reportRecursion(part *recursivePart, first codeRun, missing *obstacle) codeRun {
 	report := diagnostic.RecursionReport{
 		Location: "", Function: codeName(first.from), Chain: part.chain(first), Repeated: "",
 		Structure: "",
@@ -123,7 +124,7 @@ func (proof *recursionProof) reportRecursion(part *recursivePart, first codeRun,
 
 	if repeated := proof.repeated(part); repeated != nil {
 		start := repeated.chain[settings.FirstElement]
-		site, code = start.site, diagnostic.Disproved
+		first, site, code = start, start.site, diagnostic.Disproved
 		report.Function, report.Repeated = codeName(start.from), repeated.arguments
 		report.Chain = []string{codeName(start.from)}
 
@@ -135,6 +136,8 @@ func (proof *recursionProof) reportRecursion(part *recursivePart, first codeRun,
 	file := sourceFileOf(site)
 	report.Location = proof.analyzer.location(file, site)
 	proof.analyzer.report(file, site, code, report.Format())
+
+	return first
 }
 
 // chain is a shortest chain of calls that starts with a call and leads back to its code.

@@ -28,9 +28,169 @@
       },
       {
         "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion everything -> everything."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion theLast -> theLast."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion fromAnywhere -> fromAnywhere."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion halfOfOne -> halfOfOne."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 6,
+        "contains": ["End not proven for the recursion lastLetter -> lastLetter."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 7,
+        "contains": ["End not proven for the recursion keepsAll -> keepsAll."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 8,
+        "contains": ["End not proven for the recursion putBack -> putBack."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 9,
+        "contains": ["End not proven for the recursion growsBetween -> growsBetween."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the recursion growsUnderAnotherName -> growsUnderAnotherName."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 11,
+        "contains": ["End not proven for the recursion popsAnother -> popsAnother."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 12,
+        "contains": ["End not proven for the recursion popsOnOneWay -> popsOnOneWay."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 13,
+        "contains": ["End not proven for the recursion holdsUndefined -> holdsUndefined."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parts-that-are-not-shorter.ts",
+        "line": 14,
+        "contains": ["End not proven for the recursion swapsText -> swapsText."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/placed-arguments.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion byCall -> byCall."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/placed-arguments.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion byApply -> byApply."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/placed-arguments.ts",
+        "line": 6,
+        "contains": ["End not proven for the recursion byReflect -> byReflect."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/placed-arguments.ts",
+        "line": 7,
+        "contains": [
+          "Endless recursion: byBind -> byBind calls itself again with the same arguments."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/placed-arguments.ts",
+        "line": 8,
+        "contains": ["End not proven for the recursion byBoundName -> byBoundName."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/placed-arguments.ts",
+        "line": 9,
+        "contains": ["End not proven for the recursion byTemplate -> byTemplate."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/placed-arguments.ts",
+        "line": 10,
+        "contains": ["End not proven for the recursion byRest -> byRest."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/placed-arguments.ts",
+        "line": 11,
+        "contains": ["End not proven for the recursion bySpread -> bySpread."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/placed-arguments.ts",
+        "line": 12,
+        "contains": ["End not proven for the recursion byText -> byText."]
+      },
+      {
+        "code": "CP200",
         "file": "src/swing.ts",
         "line": 4,
         "contains": ["End not proven for the recursion swing -> swing."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/two-in-one-part.ts",
+        "line": 2,
+        "contains": [
+          "Endless recursion: first -> second -> first calls itself again with the same arguments."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/two-in-one-part.ts",
+        "line": 2,
+        "contains": [
+          "Endless recursion: first -> first calls itself again with the same arguments."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/two-in-one-part.ts",
+        "line": 3,
+        "contains": [
+          "Endless recursion: second -> second calls itself again with the same arguments."
+        ]
       },
       {
         "code": "CP100",

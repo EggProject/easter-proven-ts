@@ -4,6 +4,14 @@
     "diagnostics": [
       {
         "code": "CP100",
+        "file": "src/argument-of-a-called-result.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: argument left of adding in addsToALoss can break PositiveNumber (Number.isFinite(value) && value > 0)."
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/main.ts",
         "line": 12,
         "contains": ["return value of letMinus", "counterexample:"]

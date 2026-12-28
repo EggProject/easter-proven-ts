@@ -28,10 +28,11 @@ func (proof *recursionProof) reportRecursions(part *recursivePart, missing *obst
 		current := parts[settings.FirstElement]
 		parts = parts[singleMember:]
 
-		reported := proof.reportedRun(current.part, judged)
-		proof.reportRecursion(current.part, reported, current.missing)
+		reported := proof.reportRecursion(
+			current.part, proof.reportedRun(current.part, judged), current.missing,
+		)
 
-		for _, rest := range current.part.without(reported.pair()) {
+		for _, rest := range current.part.without(reported) {
 			if ends, reason := proof.wouldEnd(rest); !ends {
 				parts = append(parts, judgedPart{part: rest, missing: reason})
 			}
@@ -93,9 +94,11 @@ func (part *recursivePart) shortestCycle(first codeRun) *recursivePart {
 }
 
 // without are the parts that are left when the calls from one code to another one are taken
-// out.
-func (part *recursivePart) without(removed codePair) []*recursivePart {
-	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool { return run.pair() == removed })
+// out, and everything else that the place of the message runs: it has its message.
+func (part *recursivePart) without(removed codeRun) []*recursivePart {
+	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool {
+		return run.pair() == removed.pair() || run.site == removed.site
+	})
 	forward, backward := map[*shimast.Node][]*shimast.Node{}, map[*shimast.Node][]*shimast.Node{}
 
 	for _, run := range runs {

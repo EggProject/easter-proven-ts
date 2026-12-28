@@ -111,6 +111,15 @@
         "contains": ["Contract violated: return value of keptWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/emptied-list.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for end of the while loop in emptiedWrong",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/empty-statement.ts",
         "line": 9,
@@ -195,6 +204,15 @@
         "file": "src/function-hoisting.ts",
         "line": 10,
         "contains": ["Contract violated: return value of earlyWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-read-outside.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for the for...of over readInside(list) in readWrong",
+          "the generator readInside may never end: list.push(value) at src/generator-read-outside.ts:18 can add an element to list during the traversal, and every added element is read too"
+        ]
       },
       {
         "code": "CP100",
@@ -438,6 +456,32 @@
       },
       {
         "code": "CP100",
+        "file": "src/recursion-over-shorter-parts.ts",
+        "line": 11,
+        "contains": [
+          "Endless recursion: lettersWrong -> lettersWrong calls itself again with the same arguments."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-with-an-undecided-length.ts",
+        "line": 9,
+        "contains": ["End not proven for the recursion total -> total."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-with-an-undecided-length.ts",
+        "line": 13,
+        "contains": ["End not proven for the recursion different -> different."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-with-an-undecided-length.ts",
+        "line": 17,
+        "contains": ["End not proven for the recursion differentWrong -> differentWrong."]
+      },
+      {
+        "code": "CP100",
         "file": "src/redeclared-variable.ts",
         "line": 14,
         "contains": ["Contract violated: return value of targetOfALoopWrong"]
@@ -593,30 +637,6 @@
         "contains": ["Contract not proven for return value of hoistedWrong"]
       },
       {
-        "code": "CP100",
-        "file": "src/while-loop.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value of countedWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/emptied-list.ts",
-        "line": 14,
-        "contains": [
-          "Contract not proven for end of the while loop in emptiedWrong",
-          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generator-read-outside.ts",
-        "line": 17,
-        "contains": [
-          "End not proven for the for...of over readInside(list) in readWrong",
-          "the generator readInside may never end: list.push(value) at src/generator-read-outside.ts:18 can add an element to list during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/walk-along-parts.ts",
         "line": 21,
@@ -633,6 +653,12 @@
           "Contract not proven for argument branch of countBranches in countedOutsideWrong",
           "exportedTwigs at src/walk-along-parts.ts:25 can be reached by another program, which can put a value into it that closes a cycle"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/while-loop.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of countedWrong"]
       }
     ]
   }

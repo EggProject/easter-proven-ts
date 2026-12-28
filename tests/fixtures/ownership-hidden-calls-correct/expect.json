@@ -99,6 +99,12 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/library-reads-object.ts",
+        "line": 25,
+        "contains": ["End not proven for the recursion get -> set -> get."]
+      },
+      {
         "code": "CP100",
         "file": "src/proxy-forwards.ts",
         "line": 3,
@@ -157,6 +163,18 @@
           "End not proven for counter.amount + counter.steps in watched",
           "it runs code that is not known"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-forwards.ts",
+        "line": 12,
+        "contains": ["End not proven for the recursion Counter.raise -> get -> Counter.raise."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-forwards.ts",
+        "line": 24,
+        "contains": ["End not proven for the recursion set -> set."]
       },
       {
         "code": "CP100",
