@@ -48,10 +48,7 @@ func (analyzer *Analyzer) isNeverGiven(constant, parameter *shimast.Symbol) bool
 // isKeptByModule reports whether a variable stands at the top of a module that does not
 // export it under any name.
 func (analyzer *Analyzer) isKeptByModule(declaration *shimast.Node) bool {
-	return outerFunction(declaration) == nil && !isGlobalName(declaration) &&
-		!slices.ContainsFunc(analyzer.exportedValues(sourceFileOf(declaration)), func(value *shimast.Symbol) bool {
-			return value.ValueDeclaration() == declaration
-		})
+	return outerFunction(declaration) == nil && !analyzer.isVisibleOutside(declaration)
 }
 
 // namesAnotherList reports whether an expression is a variable whose declaration makes
@@ -130,7 +127,8 @@ func (analyzer *Analyzer) names(expression, variable *shimast.Node) bool {
 func (analyzer *Analyzer) namesOnlyHolder(argument *shimast.Node) bool {
 	symbol := analyzer.variableOf(argument)
 	if symbol == nil || outerAssertion(argument) != nil || !analyzer.holdsNewValue(symbol) ||
-		isExportedVariable(symbol.ValueDeclaration()) || !analyzer.runsWith(argument, symbol.ValueDeclaration()) {
+		analyzer.isVisibleOutside(symbol.ValueDeclaration()) ||
+		!analyzer.runsWith(argument, symbol.ValueDeclaration()) {
 		return false
 	}
 
@@ -209,7 +207,7 @@ func functionOfParameter(symbol *shimast.Symbol) *shimast.Node {
 func (analyzer *Analyzer) runsOnlyByName(function *shimast.Node, shows func(call *shimast.Node) bool) bool {
 	declaration := declarationOfFunction(function)
 
-	return declaration != nil && !isVisibleOutside(declaration) && analyzer.isOnlyCalled(function, shows)
+	return declaration != nil && !analyzer.isVisibleOutside(declaration) && analyzer.isOnlyCalled(function, shows)
 }
 
 // isOnlyCalled is runsOnlyByName for the calls in the program: another program can
@@ -237,22 +235,6 @@ func keepsName(name *shimast.Node) bool {
 		return specifier.PropertyName() == nil
 	default:
 		return false
-	}
-}
-
-// isVisibleOutside reports whether another program can call a function by its name:
-// it is exported, it is a method without a private name, or its file is no module, so
-// that its name is known everywhere. TypeScript lets another program call a method
-// with the modifier private as list["add"](1). A name in an export specifier or in
-// export = is a mention that is no call.
-func isVisibleOutside(declaration *shimast.Node) bool {
-	switch declaration.Kind {
-	case shimast.KindMethodDeclaration:
-		return declaration.Name().Kind != shimast.KindPrivateIdentifier
-	case shimast.KindVariableDeclaration:
-		return isExportedVariable(declaration) || isGlobalName(declaration)
-	default:
-		return declaration.ModifierFlags()&shimast.ModifierFlagsExport != noFlags || isGlobalName(declaration)
 	}
 }
 

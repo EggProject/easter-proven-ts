@@ -96,31 +96,30 @@ func (found *structures) isVisible(function *shimast.Node) bool {
 		}
 	}
 
-	symbol := onlyNameOf(function)
+	symbol := found.analyzer.onlyNameOf(function)
 
 	return symbol == nil || !found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		return mention.Parent.Name() == mention || found.isPlainUse(mention)
+		return declaresOrImports(mention) || found.isPlainUse(mention)
 	})
 }
 
 // onlyNameOf is the only name that a function has when its module does not export it, or nil.
-func onlyNameOf(function *shimast.Node) *shimast.Symbol {
+func (analyzer *Analyzer) onlyNameOf(function *shimast.Node) *shimast.Symbol {
+	declaration := function
 	if isFunctionExpression(function) {
-		declaration := withOuter(function).Parent
-		if declaration.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(declaration) ||
-			isExportedVariable(declaration) {
+		declaration = withOuter(function).Parent
+		if declaration.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(declaration) {
 			return nil
 		}
-
-		return declaration.Symbol()
-	}
-
-	if function.Kind != shimast.KindFunctionDeclaration ||
-		function.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
+	} else if function.Kind != shimast.KindFunctionDeclaration {
 		return nil
 	}
 
-	return function.Symbol()
+	if analyzer.isVisibleOutside(declaration) {
+		return nil
+	}
+
+	return declaration.Symbol()
 }
 
 // isPlainUse reports whether a mention of a function calls it, or gives it to a method of

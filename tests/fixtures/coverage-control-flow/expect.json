@@ -615,6 +615,15 @@
           "Contract not proven for argument branch of countBranches in countedWrong",
           "twigs.push(branch) at src/walk-along-parts.ts:20 changes a list that already is a part of an object"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walk-along-parts.ts",
+        "line": 28,
+        "contains": [
+          "Contract not proven for argument branch of countBranches in countedOutsideWrong",
+          "exportedTwigs at src/walk-along-parts.ts:25 can be reached by another program, which can put a value into it that closes a cycle"
+        ]
       }
     ]
   }

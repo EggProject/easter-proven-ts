@@ -259,7 +259,7 @@ func (analyzer *Analyzer) namesOwnCollection(name *shimast.Node) bool {
 	case parameterOrigin:
 		return isRestParameter(declaration) && analyzer.holdsAlone(root.symbol)
 	case moduleOrigin:
-		return !isVisibleOutside(declaration) && analyzer.neverGrows(root.symbol)
+		return !analyzer.isVisibleOutside(declaration) && analyzer.neverGrows(root.symbol)
 	default:
 		return false
 	}

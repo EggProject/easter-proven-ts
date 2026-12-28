@@ -96,8 +96,13 @@ func (analyzer *Analyzer) holdsAlone(symbol *shimast.Symbol) bool {
 }
 
 // everyUse reports whether a condition holds for every mention of a variable in
-// the project.
+// the project, under each of its names. It holds for no variable that code can reach
+// through the object of its module or namespace: such code names nothing.
 func (analyzer *Analyzer) everyUse(symbol *shimast.Symbol, accepts func(mention *shimast.Node) bool) bool {
+	if analyzer.moduleNames().given[symbol] {
+		return false
+	}
+
 	return !slices.ContainsFunc(analyzer.program.SourceFiles(), func(file *shimast.SourceFile) bool {
 		return analyzer.isProjectFile(file) && analyzer.canMention(file, symbol) &&
 			!analyzer.everyUseIn(file, symbol, accepts)
@@ -115,7 +120,8 @@ func (analyzer *Analyzer) everyUseIn(
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindIdentifier && node.Text() == symbol.Name() && analyzer.namesSymbol(node, symbol) {
+		if (node.Kind == shimast.KindIdentifier || isWrittenText(node)) && analyzer.isAnyNameOf(node.Text(), symbol) &&
+			analyzer.namesSymbol(node, symbol) {
 			accepted = accepts(node)
 		}
 

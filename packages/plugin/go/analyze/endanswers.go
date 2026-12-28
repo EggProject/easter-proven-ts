@@ -11,6 +11,8 @@ type endAnswers struct {
 	sharing *programFlow
 	// published are the values that code outside of the program can have (canPublish).
 	published *publishedValues
+	// givenNames are the names under which modules give what they declare to other code.
+	givenNames *moduleNames
 	// growths remembers what the code of each loop can make larger (growthIn).
 	growths map[*shimast.Node]*growth
 	// uses remembers for each file where its variables are named (usesOf).
@@ -46,6 +48,7 @@ func newEndAnswers() endAnswers {
 	return endAnswers{
 		sharing:        nil,
 		published:      nil,
+		givenNames:     nil,
 		growths:        map[*shimast.Node]*growth{},
 		uses:           map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
 		accessors:      nil,

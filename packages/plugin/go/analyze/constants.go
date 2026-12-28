@@ -81,7 +81,7 @@ func (analyzer *Analyzer) keepsObject(identifier *shimast.Node) bool {
 
 	switch parent.Kind {
 	case shimast.KindVariableDeclaration:
-		return parent.Name() == identifier && !isExportedVariable(parent)
+		return parent.Name() == identifier && !analyzer.isVisibleOutside(parent)
 	case shimast.KindPropertyAccessExpression:
 		return parent.Expression() == identifier && isCallee(parent) && analyzer.isPureMethod(parent)
 	case shimast.KindCallExpression:
@@ -89,14 +89,6 @@ func (analyzer *Analyzer) keepsObject(identifier *shimast.Node) bool {
 	default:
 		return false
 	}
-}
-
-// isExportedVariable reports whether the statement of a variable declaration
-// has the modifier export.
-func isExportedVariable(declaration *shimast.Node) bool {
-	statement := declaration.Parent.Parent
-
-	return statement == nil || statement.ModifierFlags()&shimast.ModifierFlagsExport != noFlags
 }
 
 // isPureMethod reports whether a property access names a method of a regular

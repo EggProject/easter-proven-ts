@@ -157,7 +157,7 @@ func isNameOfDeclaration(identifier *shimast.Node) bool {
 func (analyzer *Analyzer) isOnlyHolder(symbol *shimast.Symbol, loop *shimast.Node) bool {
 	declaration := symbol.ValueDeclaration()
 
-	return analyzer.holdsNewValue(symbol) && !isExportedVariable(declaration) &&
+	return analyzer.holdsNewValue(symbol) && !analyzer.isVisibleOutside(declaration) &&
 		!slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
 			return !analyzer.keepsHolder(use, declaration) && !runsBehind(use, declaration, loop)
 		})

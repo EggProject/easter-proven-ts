@@ -188,7 +188,7 @@ type repeatedCall struct {
 // of the project can make this call.
 func (proof *recursionProof) repeated(part *recursivePart) *repeatedCall {
 	for _, code := range part.codes {
-		if !proof.isRepeatable(code) || !isExported(code) {
+		if !proof.isRepeatable(code) || !proof.analyzer.isExportedFunction(code) {
 			continue
 		}
 
@@ -240,9 +240,13 @@ func (proof *recursionProof) repeatedWith(part *recursivePart, start *shimast.No
 	return nil
 }
 
-// isExported reports whether code outside of the project can call a function.
-func isExported(code *shimast.Node) bool {
-	return code.ModifierFlags()&shimast.ModifierFlagsExport != noFlags
+// isExportedFunction reports whether code outside of the project can call a function by a
+// name that a module gives it.
+func (analyzer *Analyzer) isExportedFunction(code *shimast.Node) bool {
+	declaration := declarationOfFunction(code)
+
+	return declaration != nil && declaration.Kind != shimast.KindMethodDeclaration &&
+		analyzer.isVisibleOutside(declaration)
 }
 
 // repeats asks z3 for arguments with which a chain of calls comes back to its

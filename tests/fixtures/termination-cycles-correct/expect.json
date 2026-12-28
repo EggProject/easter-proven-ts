@@ -224,6 +224,71 @@
       "expression": "(() => { const noted = []; return module.noteWithStack({ folders: noted }, { noted }); })()",
       "throws": "ContractViolation",
       "message": "the walk goes on for longer than the value was large"
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.byName((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at byName parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.other((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at renamed parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.constant((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at constant parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.tools.inAnObject((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at inAnObject parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.named.walk((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at underAKey parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.all[0]((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at inAList parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.default((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at asDefault parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.ofAnotherFile((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at ofAnotherFile parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.throughAnotherFile((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at ofAnotherFile parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.given.inner.ofAnotherFile((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at ofAnotherFile parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.byName({ children: [{ children: [] }] })",
+      "returns": 1
     }
   ]
 }

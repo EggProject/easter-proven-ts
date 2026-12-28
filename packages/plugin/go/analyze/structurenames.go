@@ -15,7 +15,7 @@ func (search *valueSearch) name(identifier *shimast.Node) {
 		return
 	}
 
-	if symbol == nil || symbol.ValueDeclaration() == nil || len(symbol.Declarations()) != singleDeclaration {
+	if !isDeclaredOnce(symbol) {
 		search.fail(identifier, unknownValueMade)
 
 		return
@@ -28,12 +28,23 @@ func (search *valueSearch) name(identifier *shimast.Node) {
 
 	search.seen[declaration] = true
 
-	if !search.declared(identifier, declaration) {
+	switch {
+	case !search.declared(identifier, declaration):
 		search.fail(identifier, unknownValueMade)
-
-		return
+	case search.found.changesOutside(symbol, search.names):
+		search.fail(identifier, changedOutside)
+	default:
+		search.valuesOf(symbol, declaration)
 	}
+}
 
+// isDeclaredOnce reports whether a symbol is known and has one declaration alone.
+func isDeclaredOnce(symbol *shimast.Symbol) bool {
+	return symbol != nil && symbol.ValueDeclaration() != nil && len(symbol.Declarations()) == singleDeclaration
+}
+
+// valuesOf follows every value that a variable gets, and the lists in it.
+func (search *valueSearch) valuesOf(symbol *shimast.Symbol, declaration *shimast.Node) {
 	search.assignments(symbol)
 
 	if search.found.analyzer.mayHoldList(search.found.analyzer.checker.GetTypeAtLocation(declaration.Name())) {

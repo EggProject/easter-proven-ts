@@ -228,6 +228,30 @@
       "expression": "(() => { const names = ['a']; module.f(names, ['a', names]); })()",
       "throws": "ContractViolation",
       "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "an-exported-list-under-its-names.js",
+      "expression": "module.readPlain({ get value() { return 1; }, set value(value) { module.plain.push(value); } })",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "an-exported-list-under-its-names.js",
+      "expression": "module.readRenamed({ get value() { return 1; }, set value(value) { module.other.push(value); } })",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "an-exported-list-under-its-names.js",
+      "expression": "module.readQuoted({ get value() { return 1; }, set value(value) { module['a text'].add(value + 1); } })",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "an-exported-list-under-its-names.js",
+      "expression": "module.readShorthand({ get value() { return 1; }, set value(value) { module.shop.shorthand.push(value); } })",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
     }
   ]
 }

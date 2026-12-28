@@ -117,6 +117,13 @@ func (search *listSearch) symbol(place *shimast.Node, symbol *shimast.Symbol) {
 	}
 
 	search.symbols[symbol] = true
+
+	if search.found.changesOutside(symbol, nil) {
+		search.stop(place, changedOutside)
+
+		return
+	}
+
 	search.found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
 		if mention.Parent.Name() != mention || mention.Parent.Kind == shimast.KindShorthandPropertyAssignment {
 			search.use(mention)

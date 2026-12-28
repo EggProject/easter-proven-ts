@@ -20,3 +20,10 @@ export function countedWrong(): number {
   twigs.push(branch);
   return countBranches(branch);
 }
+
+export const exportedTwigs: Branch[] = [];
+const exportedBranch: Branch = { twigs: exportedTwigs };
+
+export function countedOutsideWrong(): number {
+  return countBranches(exportedBranch);
+}
