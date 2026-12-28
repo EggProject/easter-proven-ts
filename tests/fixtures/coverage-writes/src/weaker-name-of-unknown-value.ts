@@ -59,3 +59,11 @@ export function readByConcat(items: Item[]): void {
     plain.price = -1;
   }
 }
+export function throughAReassignedVariable(item: Item): void {
+  let held: Item = { price: 1 };
+  held = item;
+  const lower = (): void => {
+    (held as Plain).price = -1;
+  };
+  lower();
+}
