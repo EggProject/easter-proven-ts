@@ -186,33 +186,8 @@ func circlesOf(changes []*sizeChange) [][]*sizeChange {
 		next[change.from] = append(next[change.from], change.into)
 	}
 
-	parts := map[*shimast.Node]int{}
-	count := settings.EmptyLength
-
-	for _, change := range changes {
-		if _, found := parts[change.from]; found {
-			continue
-		}
-
-		searchComponents(
-			change.from,
-			func(code *shimast.Node) iter.Seq[*shimast.Node] { return slices.Values(next[code]) },
-			func(code *shimast.Node) bool {
-				_, found := parts[code]
-
-				return found
-			},
-			func(component []*shimast.Node) {
-				for _, code := range component {
-					parts[code] = count
-				}
-
-				count++
-			},
-		)
-	}
-
-	circles := make([][]*sizeChange, count)
+	parts := partsOfCalls(changes, next)
+	circles := make([][]*sizeChange, len(parts))
 
 	for _, change := range changes {
 		if part := parts[change.from]; part == parts[change.into] {
@@ -221,6 +196,34 @@ func circlesOf(changes []*sizeChange) [][]*sizeChange {
 	}
 
 	return slices.DeleteFunc(circles, func(circle []*sizeChange) bool { return len(circle) == settings.EmptyLength })
+}
+
+// partsOfCalls are the numbers of the strongly connected parts, from 0 on.
+func partsOfCalls(changes []*sizeChange, next map[*shimast.Node][]*shimast.Node) map[*shimast.Node]int {
+	parts := map[*shimast.Node]int{}
+	count := settings.EmptyLength
+	isDone := func(code *shimast.Node) bool {
+		_, found := parts[code]
+
+		return found
+	}
+	number := func(component []*shimast.Node) {
+		for _, code := range component {
+			parts[code] = count
+		}
+
+		count++
+	}
+
+	for _, change := range changes {
+		if !isDone(change.from) {
+			searchComponents(change.from, func(code *shimast.Node) iter.Seq[*shimast.Node] {
+				return slices.Values(next[code])
+			}, isDone, number)
+		}
+	}
+
+	return parts
 }
 
 // withoutFallingCalls leaves out the calls that lower a size that no call of the circle

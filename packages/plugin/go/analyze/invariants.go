@@ -250,26 +250,85 @@ func (prover *prover) isAboutState(current smt.Term, about *loop) bool {
 }
 
 // partHolding are the candidates of an independent part that hold after the
-// replacements. z3 checks the conjunction of the remaining candidates, and
-// every candidate its counterexample makes false is dropped, until the
-// conjunction is proven. When a counterexample makes none false, or z3
-// answers unknown, each remaining candidate is checked alone.
+// replacements. Those that follow from the ranges of the numbers alone hold, and
+// those for which a few chosen values are a counterexample do not. z3 checks the
+// conjunction of the others, and every candidate its counterexample makes false is
+// dropped, until the conjunction is proven. When a counterexample makes none false,
+// or z3 answers unknown, each remaining candidate is checked alone, unless there is
+// only one.
 func (prover *prover) partHolding(part *independentPart, replacements map[string]smt.Term) []candidate {
-	remaining := part.candidates
+	judged := prover.quicklyJudged(part, replacements)
+	proven := prover.provenTogether(part, judged.others, replacements)
+
+	return without(part.candidates, without(part.candidates, slices.Concat(judged.chosen, proven)))
+}
+
+// provenTogether are the candidates that z3 proves.
+func (prover *prover) provenTogether(
+	part *independentPart, remaining []candidate, replacements map[string]smt.Term,
+) []candidate {
 	for len(remaining) > settings.EmptyLength {
 		falsified, decided := prover.falsified(part.known, part.path, remaining, replacements)
-		if !decided {
+
+		switch {
+		case !decided && len(remaining) == singleArgument:
+			return nil
+		case !decided:
 			return prover.eachHolding(part.known, part.path, remaining, replacements)
-		}
-
-		if len(falsified) == settings.EmptyLength {
+		case len(falsified) == settings.EmptyLength:
 			return remaining
+		default:
+			remaining = without(remaining, falsified)
 		}
-
-		remaining = without(remaining, falsified)
 	}
 
 	return nil
+}
+
+// quicklyJudged chooses the candidates of a part that hold without a question to z3. The
+// others are those that z3 has to decide.
+func (prover *prover) quicklyJudged(part *independentPart, replacements map[string]smt.Term) dividedCandidates {
+	stated := smt.Query{
+		Declarations: prover.declarations,
+		Hypotheses:   slices.Concat(prover.cheapHypotheses(part.known), part.path),
+		Goal:         smt.BooleanLiteral(true),
+		Observe:      nil,
+	}
+
+	judged := divided(part.candidates, smt.Evident(&stated, substituted(part.candidates, replacements)))
+	if len(judged.others) == settings.EmptyLength {
+		return judged
+	}
+
+	// A counterexample has to satisfy the definitions, too.
+	stated.Hypotheses = slices.Concat(prover.hypothesesAt(part.known, nil), part.path)
+	judged.others = divided(judged.others, smt.Refuted(&stated, substituted(judged.others, replacements))).others
+
+	return judged
+}
+
+// substituted are the terms of candidates after the replacements.
+func substituted(candidates []candidate, replacements map[string]smt.Term) []smt.Term {
+	return smt.SubstituteAll(candidateTerms(candidates), replacements)
+}
+
+// dividedCandidates are the candidates that are chosen, and the others.
+type dividedCandidates struct {
+	chosen, others []candidate
+}
+
+func divided(candidates []candidate, isChosen []bool) dividedCandidates {
+	result := dividedCandidates{chosen: nil, others: nil}
+
+	for index := range candidates {
+		if isChosen[index] {
+			result.chosen = append(result.chosen, candidates[index])
+		} else {
+			result.others = append(result.others, candidates[index])
+		}
+	}
+
+	return result
 }
 
 // falsified asks z3 for the conjunction of the candidates and returns the

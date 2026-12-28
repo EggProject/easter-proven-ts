@@ -3,6 +3,7 @@ package analyze
 import (
 	"testing"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 )
 
@@ -91,23 +92,23 @@ func TestAlwaysFalls(test *testing.T) {
 	}
 }
 
-// circleOf are the calls of a circle of functions, each of which lowers the left value.
-// Without a fall, one of them keeps it.
-func circleOf(functions int, falls bool) []*sizeChange {
-	left := []changeArc{{from: leftFalls, into: leftFalls}}
+func fallOfLeft() []changeArc { return []changeArc{{from: leftFalls, into: leftFalls}} }
+
+// circleOf are the calls of a circle of functions, each of which lowers the left value,
+// except the one from the last function to the first, whose falling values are given.
+func circleOf(functions int, falling []changeArc) []*sizeChange {
+	left := fallOfLeft()
 	codes := make([]*shimast.Node, functions)
 
 	for index := range codes {
 		codes[index] = new(shimast.Node)
 	}
 
-	changes := []*sizeChange{changeOf(codes[functions-1], codes[0], nil, nil)}
-	if falls {
-		changes[0] = changeOf(codes[functions-1], codes[0], left, nil)
-	}
+	changes := make([]*sizeChange, settings.EmptyLength, functions)
+	changes = append(changes, changeOf(codes[functions-singleMember], codes[settings.FirstElement], falling, nil))
 
-	for index := range functions - 1 {
-		changes = append(changes, changeOf(codes[index], codes[index+1], nil, left))
+	for index, code := range codes[singleMember:] {
+		changes = append(changes, changeOf(codes[index], code, nil, left))
 	}
 
 	return changes
@@ -120,8 +121,8 @@ func TestAlwaysFallsInALongCircle(test *testing.T) {
 
 	const functions = 1000
 
-	for _, falls := range []bool{true, false} {
-		if found := alwaysFalls(circleOf(functions, falls)); found != falls {
+	for falls, falling := range map[bool][]changeArc{true: fallOfLeft(), false: nil} {
+		if found := alwaysFalls(circleOf(functions, falling)); found != falls {
 			test.Errorf("alwaysFalls = %t, want %t", found, falls)
 		}
 	}

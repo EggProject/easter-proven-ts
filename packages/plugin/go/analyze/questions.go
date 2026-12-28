@@ -88,6 +88,22 @@ func (prover *prover) check(asked *question, positions []int) (smt.Result, error
 	return result, nil
 }
 
+// follows reports whether hypotheses and a path prove a goal, for a question whose
+// counterexample nobody reads. So z3 is not asked when a few chosen values are one.
+func (prover *prover) follows(known []int, path []smt.Term, goal smt.Term) bool {
+	stated := smt.Query{
+		Declarations: prover.declarations, Hypotheses: slices.Concat(prover.hypothesesAt(known, nil), path),
+		Goal: goal, Observe: nil,
+	}
+	if smt.Refuted(&stated, []smt.Term{goal})[settings.FirstElement] {
+		return false
+	}
+
+	result, solveError := prover.analyzer.solver.Check(&stated)
+
+	return solveError == nil && result.Status == smt.Proved
+}
+
 // dependsOnLengths reports whether a question depends on the length of a text
 // that has a definition.
 func (prover *prover) dependsOnLengths(asked *question) bool {

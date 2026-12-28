@@ -55,19 +55,19 @@ type programFlow struct {
 	given *givenValues
 	// groups let the places that read one big set share it.
 	groups *valueGroups
+	// patterns are the objects that the patterns of declarations take apart.
+	patterns map[*shimast.Node]*valueCell
+	// plain are the types of which no value has a method of the project, or can have one.
+	plain map[*shimchecker.Type]bool
 	// waiting are the cells with watchers that do not know all entities.
 	waiting []*valueCell
 	calls   []*callFlow
-	// patterns are the objects that the patterns of declarations take apart.
-	patterns map[*shimast.Node]*valueCell
 	// trees are the calls of functions of the library that read whole trees.
 	trees []*shimast.Node
 	// ownLists says that a class of the project extends a list of the library.
 	ownLists bool
 	// reloads says that the project can change the cache of require.
 	reloads bool
-	// plain are the types of which no value has a method of the project, or can have one.
-	plain map[*shimchecker.Type]bool
 }
 
 // functionCells is what a function gets and gives.

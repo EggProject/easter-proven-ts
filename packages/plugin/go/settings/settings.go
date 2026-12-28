@@ -85,6 +85,19 @@ const (
 	// the queries of tests/fixtures z3 5.5.0 decides, the largest needs 278
 	// (docs/performance.md).
 	MemoryLimit = 512
+	// EvidentSteps is how many parts of its terms a question is searched for an answer that
+	// follows from the ranges of its numbers, before z3 is asked. A question about a loop
+	// needs some hundreds.
+	EvidentSteps = 20000
+	// EvidentRounds is how often the hypotheses are read for it: a hypothesis can say more
+	// after a later one was read.
+	EvidentRounds = 3
+	// RefutingTries is how many steps a search takes for values that refute a candidate of
+	// an invariant or a measure, before z3 is asked, and RefutingTriesOfAHypothesis how many
+	// more for each hypothesis, which has to hold. With them the search finds the values for
+	// all 214 such questions that z3 refuted in a tokenizer and four other slow programs.
+	RefutingTries              = 400
+	RefutingTriesOfAHypothesis = 10
 	// SizeChangeLimit is how many compositions of size changes the proof that a
 	// recursion ends keeps: a part of the call graph that needs more is undecided.
 	SizeChangeLimit = 2000
@@ -372,6 +385,11 @@ const (
 	RoundsOfRandomTerms = 100
 	OperationsOfARound  = 60
 	LeastTermsWithNames = 500
+	// RoundsOfQuestions are the random questions of a test, made from SeedOfQuestions, of
+	// which at least EvidentQuestions follow from the ranges of the numbers.
+	RoundsOfQuestions = 40_000
+	SeedOfQuestions   = 1
+	EvidentQuestions  = 4_000
 )
 
 // Shared constants: no settings, but constants that more than one package of the

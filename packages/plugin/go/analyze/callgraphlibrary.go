@@ -156,14 +156,19 @@ func (flow *programFlow) giveCallbacks(run *libraryRun) {
 	}
 }
 
+// keepArguments keeps every argument of a call whose contents nothing needs.
+func (flow *programFlow) keepArguments(call *callFlow) {
+	for _, argument := range call.arguments {
+		flow.keepArgument(call, argument)
+	}
+}
+
 // gatherValues adds the object of the call and its arguments to its contents.
 func (flow *programFlow) gatherValues(run *libraryRun) {
 	call, contents := run.call, run.contents
 
 	if run.needsNoContents() {
-		for _, argument := range call.arguments {
-			flow.keepArgument(call, argument)
-		}
+		flow.keepArguments(call)
 
 		return
 	}

@@ -227,11 +227,15 @@ func (flow *programFlow) spread() {
 
 		// A watcher can add watchers and entities to the cell it watches.
 		for index := settings.FirstElement; index < len(cell.watchers); index++ {
-			watcher := cell.watchers[index]
-			for !watcher.hasLeft && watcher.told < len(cell.inOrder) {
-				flow.tell(watcher, cell)
-			}
+			flow.tellAll(cell.watchers[index], cell)
 		}
+	}
+}
+
+// tellAll tells a watcher every entity of a cell that it does not know yet.
+func (flow *programFlow) tellAll(watcher *cellWatcher, cell *valueCell) {
+	for !watcher.hasLeft && watcher.told < len(cell.inOrder) {
+		flow.tell(watcher, cell)
 	}
 }
 

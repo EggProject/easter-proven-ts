@@ -14,7 +14,7 @@ flowchart TD
   W -->|yes| X["The analysis is accepted"]
   D --> E{"Is the SHA-256 of every file the pinned one?"}
   E -->|no| C
-  E -->|yes| F["One z3 process per query, script on stdin, empty environment"]
+  E -->|yes| F["One z3 process per script, script on stdin, empty environment"]
   F --> G["Binary.Remove deletes the copy after the analysis"]
 ```
 
@@ -30,7 +30,25 @@ z3 is a program on stdin and no Go library, because its [Go binding](https://git
 
 ## A query
 
-`Solver.Check` starts one process for one question: do the hypotheses imply the goal? The script asserts the hypotheses and the negated goal.
+`Solver.Check` answers one question: do the hypotheses imply the goal? z3 gets it only when the ranges of the numbers do not decide it, one process for each script. The script asserts the hypotheses and the negated goal.
+
+```mermaid
+flowchart TD
+  A["A question: hypotheses and a goal"] --> B{"Evident: does the goal follow from the ranges of the numbers?"}
+  B -->|yes| P["Proved"]
+  B -->|no| C{"Is it about a candidate of an invariant or about a measure?"}
+  C -->|yes| D{"Refuted: does a short search find values that contradict it?"}
+  D -->|yes| X["The candidate or the measure is dropped"]
+  D -->|no| E
+  C -->|no| E{"Did this solver get the same script before?"}
+  E -->|yes| K["The answer of then"]
+  E -->|no| Z["A process of z3"]
+```
+
+- **`Evident`** ([evident.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/evident.go)) keeps for each number its smallest and its largest value, whether it can be NaN and whether it is an integer ([ranges.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/ranges.go)), and for two numbers which one is larger. z3 turns `index + 1` into a circuit of single bits: one question about a counter took it 62.6 million steps ([docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md)). The rules hold for Float64: rounding keeps the order of two sums, the sum of two integers is an integer, and `x + 1` is above `x` only while the next double is at most 1 away. A range has every value that a term can have, so what follows here also follows in z3. `TestNothingFalseIsEvident` in [evident_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/evident_internal_test.go) asks 40,000 random questions and searches values that contradict the answer; `TestEvident` in [evident_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/evident_test.go) has the steps of loops, and beside them wrong ones.
+- **`Refuted`** ([refuted.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/refuted.go)) searches values with which the hypotheses hold and the goal does not. It starts with small numbers, the ends of the ranges and short texts. Each step changes one constant of a hypothesis that does not hold, often to the value of the other side of its comparison, and a step that makes more hypotheses fail is mostly taken back. A term that it cannot compute has no value, and then the hypothesis does not count as true. The search only takes candidates away, so an error in it can lose a proof and never add one (`TestTrialsComputeTheTerms`). The obligations of the checked code are not asked this way, because their messages show the counterexample of z3.
+- **Both count their steps** (`EvidentSteps`, `RefutingTries` and `RefutingTriesOfAHypothesis` in [settings.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/settings/settings.go)) and no time, and the random numbers of the search have a fixed start, so the same question has the same answer everywhere.
+- **The same script is asked once** (`answers` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)): two functions of the same shape ask the same (`TestTheSameQuestionRunsTheSolverOnce` in [solver_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver_internal_test.go)).
 
 | Answer of z3 | Status      | Result                                                                                                                                                                                                                                                                                                             |
 | ------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

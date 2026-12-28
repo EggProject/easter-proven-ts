@@ -180,19 +180,16 @@ func (graph *callGraph) nextOf(code *shimast.Node) iter.Seq[*shimast.Node] {
 		return slices.Values(runs.codes)
 	}
 
-	return func(yield func(next *shimast.Node) bool) {
-		for _, run := range graph.runs[code] {
-			if !yield(run.code) {
-				return
-			}
-		}
-
-		for _, shared := range graph.shared[code] {
-			if !yield(shared.runs.place) {
-				return
-			}
-		}
+	next := make([]*shimast.Node, settings.EmptyLength, len(graph.runs[code])+len(graph.shared[code]))
+	for _, run := range graph.runs[code] {
+		next = append(next, run.code)
 	}
+
+	for _, shared := range graph.shared[code] {
+		next = append(next, shared.runs.place)
+	}
+
+	return slices.Values(next)
 }
 
 // isSharedPlace reports whether a node only stands for the codes of shared edges.

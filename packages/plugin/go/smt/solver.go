@@ -168,6 +168,10 @@ func (solver *Solver) Script(query *Query) string {
 
 // Check decides query.
 func (solver *Solver) Check(query *Query) (Result, error) {
+	if Evident(query, []Term{query.Goal})[settings.FirstElement] {
+		return Result{Reason: "", Model: nil, Status: Proved}, nil
+	}
+
 	output, runError := solver.run(solver.Script(query))
 	if runError != nil {
 		return Result{Reason: "", Model: nil, Status: Unknown}, runError

@@ -98,11 +98,10 @@ func TestSolverRunsWithAnEmptyEnvironment(test *testing.T) {
 	}
 }
 
-// TestTheSameQuestionRunsTheSolverOnce verifies that the solver keeps its answers: the
-// functions of a program that have the same shape ask the same questions. Another question
-// gets an answer of its own.
-func TestTheSameQuestionRunsTheSolverOnce(test *testing.T) {
-	test.Parallel()
+// solverThatCounts stands in for z3: it proves everything, and notes each run in a file
+// beside it.
+func solverThatCounts(test *testing.T) *Solver {
+	test.Helper()
 
 	if runtime.GOOS == "windows" {
 		test.Skip("the probe is a shell script")
@@ -118,27 +117,36 @@ func TestTheSameQuestionRunsTheSolverOnce(test *testing.T) {
 		test.Fatal(writeError)
 	}
 
-	solver := &Solver{open: nil, answers: nil, Path: probe, Rlimit: settings.TestResourceLimit}
+	return &Solver{open: nil, answers: nil, Path: probe, Rlimit: settings.TestResourceLimit}
+}
 
-	for _, question := range []struct {
-		goal bool
-		runs int
-	}{{goal: true, runs: 1}, {goal: true, runs: 1}, {goal: false, runs: 2}, {goal: true, runs: 2}} {
+// TestTheSameQuestionRunsTheSolverOnce verifies that the solver keeps its answers: the
+// functions of a program that have the same shape ask the same questions. Another question
+// gets an answer of its own.
+func TestTheSameQuestionRunsTheSolverOnce(test *testing.T) {
+	test.Parallel()
+
+	const known, other = "known", "other"
+
+	solver := solverThatCounts(test)
+
+	for _, goal := range []string{known, known, other, known} {
 		result, checkError := solver.Check(&Query{
-			Declarations: nil, Hypotheses: nil, Observe: nil, Goal: BooleanLiteral(question.goal),
+			Declarations: nil, Hypotheses: nil, Observe: nil, Goal: Variable(goal, Boolean),
 		})
 		if checkError != nil || result.Status != Proved {
 			test.Fatalf("got %v and %v, want an answer", result, checkError)
 		}
+	}
 
-		text, readError := os.ReadFile(probe + ".runs")
-		if readError != nil {
-			test.Fatal(readError)
-		}
+	text, readError := os.ReadFile(solver.Path + ".runs")
+	if readError != nil {
+		test.Fatal(readError)
+	}
 
-		if runs := strings.Count(string(text), "run"); runs != question.runs {
-			test.Fatalf("the solver ran %d times, want %d", runs, question.runs)
-		}
+	const different = 2
+	if runs := strings.Count(string(text), "run"); runs != different {
+		test.Fatalf("the solver ran %d times, want %d", runs, different)
 	}
 }
 

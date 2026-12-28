@@ -270,7 +270,7 @@ func Conjuncts(current Term) []Term {
 	content := opened(current)
 
 	parts := listParts(content.Text)
-	if len(parts) == settings.EmptyLength || parts[settings.FirstElement] != "and" {
+	if len(parts) == settings.EmptyLength || parts[settings.FirstElement] != listAnd {
 		return []Term{current}
 	}
 

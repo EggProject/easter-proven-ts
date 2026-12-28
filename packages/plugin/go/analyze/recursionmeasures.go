@@ -232,11 +232,11 @@ func (call *recordedCall) relation(before, after *sizedValue, size int, kept map
 		return unrelatedSizes
 	}
 
-	return call.provenRelation(numbers, size, kept)
+	return call.provenRelation(&numbers, size, kept)
 }
 
 // provenRelation asks the solver how two numbers relate.
-func (call *recordedCall) provenRelation(numbers measuredNumbers, size int, kept map[string]bool) sizeRelation {
+func (call *recordedCall) provenRelation(numbers *measuredNumbers, size int, kept map[string]bool) sizeRelation {
 	falls, staysOrFalls := settings.LessThan, settings.LessOrEqual
 	if size == risingSize {
 		falls, staysOrFalls = settings.GreaterThan, settings.GreaterOrEqual
@@ -296,14 +296,10 @@ func isSameValue(before, after *sizedValue) bool {
 	}
 }
 
-// proves asks z3 whether the hypotheses at some positions and the path to the
-// call prove a goal.
+// proves reports whether the hypotheses at some positions and the path to the call
+// prove a goal.
 func (call *recordedCall) proves(goal smt.Term, positions []int) bool {
-	result, solveError := call.prover.check(&question{
-		replacements: nil, known: positions, path: call.path, observe: nil, goal: goal, shown: goal,
-	}, positions)
-
-	return solveError == nil && result.Status == smt.Proved
+	return call.prover.follows(positions, call.path, goal)
 }
 
 // staysBounded proves that a number that falls stays above a number that every
@@ -312,7 +308,7 @@ func (call *recordedCall) proves(goal smt.Term, positions []int) bool {
 // but a repetition that makes the list longer in every round fills the memory
 // long before. So this proof uses only the path, the type of the number itself,
 // and the parameters that no call of the part changes.
-func (call *recordedCall) staysBounded(numbers measuredNumbers, size int, kept map[string]bool) bool {
+func (call *recordedCall) staysBounded(numbers *measuredNumbers, size int, kept map[string]bool) bool {
 	bound := smt.Compare(settings.LessThan, numbers.after, smt.Number(-smt.LargestSafeInteger))
 	if size == risingSize {
 		bound = smt.Compare(settings.GreaterThan, numbers.after, smt.Number(smt.LargestSafeInteger))

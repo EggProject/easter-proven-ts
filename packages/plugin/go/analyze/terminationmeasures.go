@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -163,9 +164,17 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 
 	doubted := prover.doubtOf(current, found)
 
-	return slices.DeleteFunc(measures, func(moved measure) bool {
+	measures = slices.DeleteFunc(measures, func(moved measure) bool {
 		return doubted.isAbout(moved.strict) || doubted.isAbout(moved.weak)
 	})
+
+	// One proven measure is enough, and z3 can need all its steps for a value that is
+	// computed at length, such as the guess of a square root. A counter has a short formula.
+	slices.SortStableFunc(measures, func(first, second measure) int {
+		return cmp.Compare(len(smt.Symbols(first.strict)), len(smt.Symbols(second.strict)))
+	})
+
+	return measures
 }
 
 // measuresOfVariable are the directions in which one variable of a loop can move.

@@ -21,24 +21,24 @@ flowchart TD
   H -->|"neither"| J(["CP200 with the reason"])
 ```
 
-The plugin proposes what could rise or fall, in a fixed order, and z3 only checks it. So a wrong proposal costs time and proves nothing. Every number in a query is a Float64, as everywhere in the plugin.
+The plugin proposes what could rise or fall, in a fixed order, and a proof only checks it: the ranges of the numbers where they are enough, such as for a counter, and z3 for the rest ([Inside the solver](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Solver#a-query)). The shortest formulas come first, so a counter is proven before a number that is computed at length. So a wrong proposal costs time and proves nothing. Every number in a query is a Float64, as everywhere in the plugin.
 
 ## A loop
 
 ### A value that rises or falls in every round
 
-A round of the loop starts at its head with any values that the invariants of the loop allow, and it comes back to the head. When one value is strictly larger, or strictly smaller, at the end of every such round, the loop ends. For each candidate the plugin asks z3 whether a round exists that comes back to the head and in which the value is not strictly larger (or smaller). The answer `unsat` is the proof.
+A round of the loop starts at its head with any values that the invariants of the loop allow, and it comes back to the head. When one value is strictly larger, or strictly smaller, at the end of every such round, the loop ends. For each candidate the plugin asks whether a round exists that comes back to the head and in which the value is not strictly larger (or smaller). The answer of z3 `unsat`, or the ranges of the numbers, is the proof; a round that a short search for values finds takes the candidate away.
 
 ```mermaid
 flowchart TD
   A["The state at the head of the loop: any values that the proven invariants allow"] --> B["One round: the condition holds and the path comes back to the head, also through continue"]
   B --> C{"Does any path come back?"}
   C -->|no| Z(["The loop has one round and ends"])
-  C -->|yes| D["The next candidate: a list that is emptied or filled, a number, a text that gets shorter, a pair"]
-  D --> E{"z3: is there a round in which it does not rise or fall?"}
-  E -->|unsat| Z
-  E -->|"sat or unknown, and a candidate is left"| D
-  E -->|"sat or unknown, and none is left"| F{"Is it proven that the loop never leaves, and that it is reached?"}
+  C -->|yes| D["The next candidate, the shortest formula first: a list that is emptied or filled, a number, a text that gets shorter, a pair"]
+  D --> E{"Is there a round in which it does not rise or fall?"}
+  E -->|"no, by the ranges of the numbers or by z3"| Z
+  E -->|"yes or unknown, and a candidate is left"| D
+  E -->|"yes or unknown, and none is left"| F{"Is it proven that the loop never leaves, and that it is reached?"}
   F -->|yes| G(["CP100"])
   F -->|no| H(["CP200"])
 ```
@@ -206,10 +206,14 @@ Only functions that can come back to themselves matter: the strongly connected p
 
 The size-change principle then decides: put the graphs of calls that can follow each other together until nothing new appears. **When every graph from a function to itself that is equal to its composition with itself has an arc from a parameter to the same parameter that is strict, every endless run would contain an endless strict chain.** There is none, because a Float64 has finitely many values and a length is never below 0. So no run is endless.
 
+A circle of 1000 functions has a graph for every two of them, so an easier question comes first, which follows the size of the part: a chain without an end can make a call that lowers a size only finitely often when no call of the circle raises that size. These calls are taken out, and when no circle is left, or each one that is left falls in the same way, every run ends (`everyCircleFalls` in [recursion.go](../packages/plugin/go/analyze/recursion.go)).
+
 ```mermaid
 flowchart TD
   A["The strongly connected parts of the call graph"] --> B["For each call in a part: which argument is smaller or larger than which parameter, asked of z3"]
-  B --> C["Compose the graphs of calls that follow each other until nothing new appears"]
+  B --> H{"Take out each call that lowers a size which no call of its circle raises: is no circle left?"}
+  H -->|yes| E
+  H -->|no| C["Compose the graphs of calls that follow each other until nothing new appears"]
   C --> D{"Has every graph that repeats itself a strict arc from a parameter to itself?"}
   D -->|yes| E(["Every run of the part ends"])
   D -->|no| F{"Does a function call itself with the same arguments, and can nothing else change?"}
@@ -479,7 +483,7 @@ Each claim about something outside this repository rests on the first source and
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Float64 has 18,437,736,874,454,810,627 different values as a JavaScript number, and a `bigint` can be of any size                                                | [ECMA-262, the Number type and the BigInt type](https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-ecmascript-language-types-number-type), [MDN on the largest safe integer](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER), [MDN on BigInt](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt)     |
 | The end of a floating-point loop is decided with its rounding: `* 0.1` ends, `* 0.9` does not, `- 1` does not for a large number                                 | [Chen and others, 2018](https://ora.ox.ac.uk/objects/uuid:cd7de2f3-92df-43b3-af8b-7fad50688894/files/mfd7f1c435bbfe9b1f102c57dee3bd1e9), [David, Kroening, Lewis, 2015](https://arxiv.org/pdf/1410.5089), [Maurica, Mesnard, Payet, slides of 2018](https://raim2018.sciencesconf.org/data/pages/raim_maurica.pdf)                                                                                                            |
-| The size-change principle                                                                                                                                        | [Lee, Jones, Ben-Amram, 2001](https://khoury.northeastern.edu/~pete/courses/Formal-methods/2008-Fall/readings/lee01sizechange.pdf), [Nguyễn and others, 2019](https://arxiv.org/pdf/1808.02101), [Jones, Bohr, 2008](https://ar5iv.labs.arxiv.org/html/0801.0882)                                                                                                                                                             |
+| The size-change principle                                                                                                                                        | [Lee, Jones, Ben-Amram, 2001](https://khoury.northeastern.edu/~pete/courses/Formal-methods/2008-Fall/readings/lee01sizechange.pdf), [Nguyễn and others, 2019](https://arxiv.org/pdf/1808.02101), [Jones, Bohr, 2008](https://ar5iv.labs.arxiv.org/html/0801.0882), [Ben-Amram, Lee, 2007, in polynomial time](https://doi.org/10.1145/1180475.1180480)                                                                        |
 | A loop never ends exactly when a set of states exists that is reached and never left                                                                             | [Nimkar, 2015](https://discovery.ucl.ac.uk/id/eprint/1469424/1/thesis.pdf), [Fuhs, 2014](https://cs.utexas.edu/~hunt/FMCAD/FMCAD14/slides/fuhs-fmcad2014.pdf), [David, Kroening, Lewis, 2015](https://arxiv.org/pdf/1410.5089)                                                                                                                                                                                                |
 | Call graphs of JavaScript that follow fields by name are incomplete                                                                                              | [Antal and others, 2024](https://arxiv.org/html/2405.07206v1), [Laursen, Xu, Møller, 2024](https://www.cs.au.dk/~amoeller/papers/approx/paper.pdf), [the text of js-callgraph](https://raw.githubusercontent.com/Persper/js-callgraph/master/README.md)                                                                                                                                                                       |
 | The iterator of an array reads the length in each step; an element of a `Set` that is added again is visited again                                               | [ECMA-262, array iterators](https://tc39.es/ecma262/multipage/indexed-collections.html#sec-%25arrayiteratorprototype%25.next), [ECMA-262, Set.prototype.forEach](https://tc39.es/ecma262/multipage/keyed-collections.html#sec-set.prototype.foreach), [MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set/forEach)                                                                     |

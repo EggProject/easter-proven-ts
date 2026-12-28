@@ -615,6 +615,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		visited: map[*shimast.Node]bool{}, statementKinds: nil, expressionKinds: nil, holderKinds: nil,
 		former: map[formerValue]*holder{}, pending: map[*shimast.Node]*shimast.Symbol{},
 		thrown: nil, unnamed: map[*shimast.Symbol]bool{}, finishing: settings.EmptyLength, moves: settings.EmptyLength,
+		namedOutside: nil, lends: false,
 		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{}, abandoned: map[startedKey]startedUse{},
 		capturedNames: map[*shimast.Node][]capturedName{}, laterFunctions: map[*shimast.Node]*laterCode{},
 		namingObjects: map[*shimast.Node]bool{}, holdingNames: map[*shimast.Symbol]bool{},

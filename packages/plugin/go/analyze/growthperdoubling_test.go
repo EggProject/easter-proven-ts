@@ -20,7 +20,8 @@ func chainedPrograms() []growingProgram {
 		{
 			name: "functions in a circle that write a variable each", steps: settings.GrowthStepsOfCostlyPrograms,
 			start: "interface Cell { value: number }\nconst cell0: Cell = { value: 0 };\n" +
-				"export function call0(depth: PositiveOrZeroInteger): number { return depth > 0 ? last(depth - 1) : depth; }\n",
+				"export function call0(depth: PositiveOrZeroInteger): number {\n" +
+				"  return depth > 0 ? last(depth - 1) : depth;\n}\n",
 			step: "const cell#: Cell = { value: 0 };\nexport function call#(depth: PositiveOrZeroInteger): number {\n" +
 				"  cell#.value = depth;\n  if (depth > 0) { return call#-(depth - 1); }\n  return depth;\n}\n",
 			end: "function last(depth: PositiveOrZeroInteger): number { return call#(depth); }\n",
@@ -28,7 +29,8 @@ func chainedPrograms() []growingProgram {
 		{
 			name: "functions in a circle that store their argument", steps: settings.GrowthStepsOfCostlyPrograms,
 			start: "interface Box { value: number }\nconst store: Box[] = [];\n" +
-				"export function call0(box: Box, depth: PositiveOrZeroInteger): void { if (depth > 0) { last(box, depth - 1); } }\n",
+				"export function call0(box: Box, depth: PositiveOrZeroInteger): void {\n" +
+				"  if (depth > 0) { last(box, depth - 1); }\n}\n",
 			step: "export function call#(box: Box, depth: PositiveOrZeroInteger): void {\n" +
 				"  if (depth > 0) { call#-(box, depth - 1); return; }\n  store.push(box);\n}\n",
 			end: "function last(box: Box, depth: PositiveOrZeroInteger): void { call#(box, depth); }\n",
@@ -175,12 +177,62 @@ func repeatingPrograms() []growingProgram {
 	}
 }
 
+// endingPrograms have many loops and recursions, whose end is proven.
+func endingPrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "functions with a loop with a counter", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "",
+			step: "export function run#(limit: PositiveInteger, act: (value: number) => void): void {\n" +
+				"  for (let index# = 0; index# < limit; index# += 1) { act(index#); }\n}\n",
+			end: "",
+		},
+		{
+			name: "functions with a loop over a list", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "export function sum#(values: readonly number[]): number {\n" +
+				"  let sum: number = 0;\n  for (const value of values) { sum += value; }\n  return sum;\n}\n",
+			end: "",
+		},
+		{
+			name: "functions that grow a list and walk along it", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "export function copy#(values: readonly number[]): number[] {\n" +
+				"  const copied: number[] = [];\n  for (const value of values) { copied.push(value); }\n" +
+				"  for (const value of copied) { values.indexOf(value); }\n  return copied;\n}\n",
+			end: "",
+		},
+		{
+			name: "recursions along a tree", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "",
+			step: "interface Tree# { readonly parts: readonly Tree#[] }\n" +
+				"export function count#(tree: Tree#): number {\n  let sum: number = 1;\n" +
+				"  for (const part of tree.parts) { sum += count#(part); }\n  return sum;\n}\n",
+			end: "",
+		},
+		{
+			name: "recursions that count down", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "",
+			step: "export function fall#(depth: PositiveOrZeroInteger): number {\n" +
+				"  return depth > 0 ? fall#(depth - 1) : 0;\n}\n",
+			end: "",
+		},
+		{
+			name: "callbacks that run each other", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "const run0 = (): number => 1;\n",
+			step:  "const run# = (): number => run#-();\nexport const held# = { run: run# };\n", end: "",
+		},
+	}
+}
+
 // TestAProgramTwiceAsLargeTakesTwiceAsMuch verifies that the analysis does not
 // copy or walk everything it knows again for every step of a program.
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
-	programs := slices.Concat(repeatingPrograms(), chainedPrograms(), namesakePrograms(), lendingPrograms())
+	programs := slices.Concat(
+		repeatingPrograms(), chainedPrograms(), namesakePrograms(), lendingPrograms(), endingPrograms(),
+	)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 
 	empty := allocated(test, "")
