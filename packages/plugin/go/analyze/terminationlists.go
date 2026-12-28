@@ -133,7 +133,7 @@ func (prover *prover) takesElements(loop *shimast.Node, variable *shimast.Symbol
 	found := analyzer.growthIn(loop)
 	list := analyzer.onlySource(loop, variable)
 
-	return list != nil && analyzer.isOnlyHolder(list, loop) && !found.enlarged[list] && !found.isAssigned(list) &&
+	return list != nil && analyzer.isOnlyHolder(list, loop) && found.keepsEmptied(list) &&
 		everyRound(loop, func(node *shimast.Node) bool {
 			return analyzer.takenFrom(node) == list && analyzer.variableOf(node.AsBinaryExpression().Left) == variable
 		})
@@ -192,7 +192,7 @@ func (analyzer *Analyzer) takenFrom(assignment *shimast.Node) *shimast.Symbol {
 func (prover *prover) emptiesList(loop *shimast.Node, list *shimast.Symbol) bool {
 	found := prover.analyzer.growthIn(loop)
 
-	return prover.analyzer.isOnlyHolder(list, loop) && !found.enlarged[list] && !found.isAssigned(list) &&
+	return prover.analyzer.isOnlyHolder(list, loop) && found.keepsEmptied(list) &&
 		everyRound(loop, func(node *shimast.Node) bool {
 			return prover.analyzer.isListCall(node, list, popMethod) ||
 				prover.analyzer.isListCall(node, list, shiftMethod)

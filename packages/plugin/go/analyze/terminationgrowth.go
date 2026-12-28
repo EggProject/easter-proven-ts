@@ -41,6 +41,10 @@ type growth struct {
 	// inBounds are the variables whose elements are written only at an index
 	// that the condition of a loop keeps below the length.
 	inBounds map[*shimast.Symbol]bool
+	// atNumber are the writes to elements of a variable at a number that the code names.
+	// They make a list at most as long as this number says, but put an element back into
+	// one that lost it (keepsEmptied).
+	atNumber map[*shimast.Symbol][]*shimast.Node
 	// written are the names of the fields that get another text, list or object.
 	written map[string]bool
 	// limits are the values that the emitted code checks in every round, because the
@@ -90,6 +94,7 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 		ownFields:    nil,
 		shortened:    map[*shimast.Symbol]bool{},
 		inBounds:     map[*shimast.Symbol]bool{},
+		atNumber:     map[*shimast.Symbol][]*shimast.Node{},
 		written:      map[string]bool{},
 		elements:     false,
 		replaced:     false,
@@ -432,8 +437,7 @@ func (found *growth) inTarget(target *shimast.Node) {
 		found.replaced = found.replaced || !fixed
 	case shimast.KindPropertyAccessExpression:
 		if name := target.Name().Text(); name == lengthProperty {
-			found.enlarge(target.Expression())
-			found.shorten(target.Expression())
+			found.changes(target.Expression())
 		} else if !fixed {
 			found.written[name] = true
 		}
@@ -466,13 +470,18 @@ func hasFixedSize(current *shimchecker.Type) bool {
 
 // inElement records an element that is assigned: at a literal index it makes the
 // list at most as long as the literal says, and below the length not longer at
-// all.
+// all. An index that is not proven to be a number can be the length itself.
 func (found *growth) inElement(target *shimast.Node) {
 	index := skipOuter(target.AsElementAccessExpression().ArgumentExpression)
 	list := found.analyzer.variableOf(target.Expression())
 
 	switch {
 	case index.Kind == shimast.KindNumericLiteral:
+		if list != nil {
+			found.atNumber[list] = append(found.atNumber[list], target)
+		}
+	case !found.analyzer.givesNumber(index):
+		found.changes(target.Expression())
 	case list != nil && !found.isHidden && found.analyzer.isBelowLength(target, index, list):
 		found.inBounds[list] = true
 	default:
@@ -646,7 +655,7 @@ func (found *growth) inCall(call *shimast.Node) {
 	switch {
 	case analyzer.runsNoCode(call):
 	case !analyzer.callsStandardLibrary(call) || !found.knowsArguments(call.Arguments()):
-		found.unknown = true
+		found.inUnknownCall(call, callee)
 	case name == nil:
 		found.unknown = found.unknown || !analyzer.isPlainGlobalFunction(callee) ||
 			!analyzer.arePrimitive(call.Arguments())
@@ -680,6 +689,7 @@ func (found *growth) inMethod(call, object *shimast.Node, method string) {
 	switch {
 	case analyzer.replacedOperationOf(object) != "":
 		found.unknown = true
+		found.changes(object)
 	case analyzer.isArrayLike(analyzer.presentType(object)):
 		found.inListMethod(call, object, method)
 	case analyzer.isPrimitive(object):
@@ -807,8 +817,7 @@ func (found *growth) inListMethod(call, list *shimast.Node, method string) {
 			found.enlarge(list)
 		}
 	case spliceMethod:
-		found.enlarge(list)
-		found.shorten(list)
+		found.changes(list)
 	case popMethod, shiftMethod:
 		found.shorten(list)
 	case joinMethod, toStringMember, toLocaleStringMember, sortMethod, toSortedMethod:
@@ -845,6 +854,7 @@ func (found *growth) inListMethod(call, list *shimast.Node, method string) {
 		// These make no list longer that was there before.
 	default:
 		found.unknown = true
+		found.changes(list)
 	}
 }
 

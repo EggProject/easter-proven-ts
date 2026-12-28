@@ -593,6 +593,21 @@
         "contains": ["Contract not proven for return value of hoistedWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/while-loop.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of countedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/emptied-list.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for end of the while loop in emptiedWrong",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/walk-along-parts.ts",
         "line": 21,
@@ -600,12 +615,6 @@
           "Contract not proven for argument branch of countBranches in countedWrong",
           "twigs.push(branch) at src/walk-along-parts.ts:20 changes a list that already is a part of an object"
         ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/while-loop.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value of countedWrong"]
       }
     ]
   }
