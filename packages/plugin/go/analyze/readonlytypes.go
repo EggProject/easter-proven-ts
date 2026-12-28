@@ -138,49 +138,39 @@ func (analyzer *Analyzer) isMethodReplaced(name string) bool {
 	return analyzer.memberIndex().replacedIn(name, func(memberFunction) bool { return true })
 }
 
-// isReplacedIn is isMethodReplaced for the member of one object: a function that is
-// put into another object under a name that is not known replaces nothing in this one,
-// and Object.assign writes it, too.
-func (analyzer *Analyzer) isReplacedIn(name string, object *shimast.Node) bool {
+// isReplacedIn is isMethodReplaced for a class that a namespace, a class or an object
+// literal holds, here its declaration: a value that is put into another object under a
+// name that is not known replaces nothing in this one, new cannot run an arrow function,
+// and Object.assign writes the member, too.
+func (analyzer *Analyzer) isReplacedIn(name string, holder *shimast.Node) bool {
 	index := analyzer.memberIndex()
-	if !index.complete {
+	if !index.complete || analyzer.isCopied(name, holder) {
 		return true
 	}
 
-	holder := analyzer.checker.GetTypeAtLocation(object)
-
-	return slices.ContainsFunc(index.copies, func(call *shimast.Node) bool { return analyzer.copies(call, name) }) ||
-		index.replacedIn(name, func(member memberFunction) bool {
-			return analyzer.canHaveUnnamed(member, name, holder)
-		})
-}
-
-// copies reports whether a call of Object.assign can write a function under a name into
-// an object that was there before.
-func (analyzer *Analyzer) copies(call *shimast.Node, name string) bool {
-	arguments := call.Arguments()
-	if len(arguments) <= singleArgument ||
-		skipOuter(arguments[settings.FirstElement]).Kind == shimast.KindObjectLiteralExpression {
-		return false
+	current := analyzer.checker.GetTypeAtLocation(holder)
+	if symbol := analyzer.symbolOf(holder); symbol != nil {
+		current = shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)
 	}
 
-	return isSpread(arguments[settings.FirstElement]) ||
-		slices.ContainsFunc(arguments[singleArgument:], func(source *shimast.Node) bool {
-			return isSpread(source) ||
-				analyzer.canHoldFunction(analyzer.checker.GetTypeAtLocation(skipOuter(source)), name)
-		})
+	return index.replacedIn(name, func(member memberFunction) bool {
+		return (member.declaration == nil || member.declaration.Kind != shimast.KindArrowFunction) &&
+			analyzer.canHaveUnnamed(member, name, current)
+	})
 }
 
-// canHoldFunction reports whether an object of a type can have a function under a name.
-func (analyzer *Analyzer) canHoldFunction(holder *shimchecker.Type, name string) bool {
-	if hidesObject(holder) ||
-		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, holder)) > settings.EmptyLength {
-		return true
-	}
+// isCopied reports whether Object.assign can write a class or a function under a name into
+// an object that was there before: another object of the project has one under that name.
+// The type of the source does not show every member that it brings.
+func (analyzer *Analyzer) isCopied(name string, holder *shimast.Node) bool {
+	index := analyzer.memberIndex()
 
-	member := analyzer.checker.GetPropertyOfType(holder, name)
-
-	return member != nil && analyzer.canTypeBeCalled(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, member))
+	return index.copies && (slices.ContainsFunc(index.under(memberKey{name: name, kind: calledMember}),
+		func(member memberFunction) bool { return member.owner != holder }) ||
+		slices.ContainsFunc(analyzer.exporters(name), func(exporter *shimast.Node) bool {
+			// Two blocks of one namespace are one object.
+			return analyzer.checker.GetMergedSymbol(exporter.Symbol()) != analyzer.symbolOf(holder)
+		}))
 }
 
 // replacedIn reports whether a member with a name is written, where fits says whether a

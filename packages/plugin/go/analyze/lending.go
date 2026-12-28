@@ -280,10 +280,6 @@ func (analyzer *Analyzer) bodyRun(call *shimast.Node) *shimast.Node {
 		return analyzer.functionValue(calleeOf(call))
 	}
 
-	if made.unseen {
-		return nil
-	}
-
 	if last := len(made.runs) - singleArgument; len(made.runs) >= singleArgument && !isClass(made.runs[last]) {
 		return made.runs[last]
 	}

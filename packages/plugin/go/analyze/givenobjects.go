@@ -26,7 +26,7 @@ func (analyzer *Analyzer) isMadeAfter(source *shimast.Node, symbol *shimast.Symb
 
 	return literal != nil && got != nil && within(literal, got) && analyzer.holdsNoOther(skipOuter(literal)) &&
 		!analyzer.assignedAnywhere(got)[symbol.Name()] && holdsOneObject(analyzer.bindingType(made)) &&
-		onlyItsFields(got, made)
+		analyzer.onlyItsFields(got, made)
 }
 
 // holdsNoOther reports whether an expression is an object literal with no other object
@@ -42,14 +42,14 @@ func (analyzer *Analyzer) holdsNoOther(expression *shimast.Node) bool {
 // onlyItsFields reports whether code names a constant, after its declaration, only to
 // read or write a field that its type shows. Behind an assertion, in a call and under
 // another name it can get a field that holds another object.
-func onlyItsFields(code *shimast.Node, constant *shimast.Symbol) bool {
+func (analyzer *Analyzer) onlyItsFields(code *shimast.Node, constant *shimast.Symbol) bool {
 	if code.Kind == shimast.KindIdentifier && code.Text() == constant.Name() &&
-		code.Parent != constant.ValueDeclaration() {
+		code.Parent != constant.ValueDeclaration() && analyzer.valueSymbol(code) == constant {
 		return code.Parent.Kind == shimast.KindPropertyAccessExpression
 	}
 
 	// ForEachChild stops at the first other use.
-	return !code.ForEachChild(func(child *shimast.Node) bool { return !onlyItsFields(child, constant) })
+	return !code.ForEachChild(func(child *shimast.Node) bool { return !analyzer.onlyItsFields(child, constant) })
 }
 
 func holdsOneObject(declared *shape) bool {

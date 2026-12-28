@@ -195,40 +195,71 @@ func (analyzer *Analyzer) canBeConstructor(expression *shimast.Node) bool {
 	case shimast.KindArrowFunction:
 		return false
 	case shimast.KindNewExpression:
-		return analyzer.givesAnother(value)
+		return analyzer.givesAnother(calleeOf(value))
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		// Nothing can write the prototype of a class.
-		name, known := analyzer.accessedName(value)
-
-		return !known || name != prototypeMember || analyzer.projectClass(value.Expression()) == nil &&
-			!analyzer.namesLibraryClass(analyzer.standsFor(value.Expression()))
+		return !analyzer.isPrototypeOfClass(value)
 	case shimast.KindThisKeyword:
-		return !isMadeObject(value)
+		return !isMadeObject(value) || analyzer.givesAnother(extendedBy(classAround(value)))
 	default:
 		return !isLiteralValue(value)
 	}
 }
 
-// givesAnother reports whether new can give another value than a new object of the class:
-// what a constructor returns, or a Proxy, which can stand for a class.
+// isPrototypeOfClass reports whether a member is the prototype of a class, which nothing
+// can write.
+func (analyzer *Analyzer) isPrototypeOfClass(member *shimast.Node) bool {
+	name, known := analyzer.accessedName(member)
+	class := member.Expression()
+
+	return known && name == prototypeMember && (analyzer.isTargetOfConstructor(class) ||
+		analyzer.projectClass(class) != nil || analyzer.namesLibraryClass(analyzer.standsFor(class)))
+}
+
+// givesAnother reports whether the constructor of a class can give another value than a
+// new object: what it returns, or a Proxy, which can stand for a class. One that is not
+// known can do that, too.
 func (analyzer *Analyzer) givesAnother(made *shimast.Node) bool {
-	if writerName(analyzer.standsFor(calleeOf(made))) == proxyClass {
-		return true
-	}
+	for seen := map[*shimast.Node]bool{}; made != nil; made = extendedBy(analyzer.projectClass(made)) {
+		class := analyzer.projectClass(made)
 
-	seen := map[*shimast.Node]bool{}
-	for class := analyzer.constructedBy(made); class != nil && !seen[class]; {
-		seen[class] = true
-
-		if constructor := constructorOf(class); constructor != nil &&
-			len(returnedExpressions(constructor)) > settings.EmptyLength {
+		switch {
+		case class == nil:
+			return !analyzer.givesOnlyNew(analyzer.standsFor(made))
+		case seen[class]:
+			return false
+		case returnsValue(class):
 			return true
 		}
 
-		class = analyzer.projectClass(extendedBy(class))
+		seen[class] = true
 	}
 
 	return false
+}
+
+// returnsValue reports whether the constructor of a class returns a value.
+func returnsValue(class *shimast.Node) bool {
+	constructor := constructorOf(class)
+
+	return constructor != nil && len(returnedExpressions(constructor)) > settings.EmptyLength
+}
+
+// givesOnlyNew reports whether an expression names a class of the library that gives no
+// class or function of the project: new Object(Low) is Low itself.
+func (analyzer *Analyzer) givesOnlyNew(class *shimast.Node) bool {
+	named := class.Kind == shimast.KindIdentifier && analyzer.isLibraryName(class) ||
+		class.Kind == shimast.KindPropertyAccessExpression && analyzer.namesLibraryClass(class)
+
+	return named && !slices.Contains(append(codeMakers(), writerOwners()...), writerName(class))
+}
+
+// isTargetOfConstructor reports whether this is new.target in the constructor of a class:
+// one of its subclasses or the class itself, and only the third argument of
+// Reflect.construct can put a function in its place.
+func (analyzer *Analyzer) isTargetOfConstructor(target *shimast.Node) bool {
+	target = skipOuter(target)
+
+	return target.Kind == shimast.KindMetaProperty && isMadeObject(target) && !analyzer.effects.members.retargets
 }
 
 // isMadeObject reports whether this is the object that new makes: in a constructor or
@@ -334,8 +365,12 @@ func (analyzer *Analyzer) isOwnPlace(object *shimast.Node) bool {
 // members of another one, so that a function written into a class or a literal
 // can stand in an object of the library.
 func (analyzer *Analyzer) collectMove(node *shimast.Node) {
-	if analyzer.writerOf(node) == assignMethod {
-		analyzer.effects.members.copies = append(analyzer.effects.members.copies, node)
+	analyzer.collectRetarget(node)
+
+	if arguments := node.Arguments(); analyzer.writerOf(node) == assignMethod && len(arguments) > settings.EmptyLength {
+		target := skipOuter(arguments[settings.FirstElement])
+		analyzer.effects.members.copies = analyzer.effects.members.copies ||
+			target.Kind != shimast.KindObjectLiteralExpression
 	}
 
 	analyzer.effects.members.moves = analyzer.effects.members.moves ||
@@ -367,6 +402,12 @@ func (analyzer *Analyzer) standardWriter(call *shimast.Node) string {
 	}
 
 	return function.name
+}
+
+// collectRetarget records a call of Reflect.construct that gives new.target.
+func (analyzer *Analyzer) collectRetarget(node *shimast.Node) {
+	analyzer.effects.members.retargets = analyzer.effects.members.retargets ||
+		analyzer.writerOf(node) == constructMethod && analyzer.movesMembers(constructMethod, node.Arguments())
 }
 
 func (analyzer *Analyzer) movesMembers(writer string, arguments []*shimast.Node) bool {

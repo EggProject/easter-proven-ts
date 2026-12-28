@@ -168,11 +168,11 @@ type memberIndex struct {
 	loose map[*shimast.Symbol]bool
 	// named remembers the functions behind a member with a name.
 	named map[askedMember][]memberFunction
-	// replaced are the names under which the project writes a member after its
-	// object was made, or code that is not visible can do so (collectCrossing).
+	// replaced are the names under which code that is not visible can write a member
+	// after its object was made (collectCrossing).
 	replaced map[string]bool
-	// writtenInto are the functions that the project puts into an object of a type that
-	// is known under a name that is not, for each name that it can be.
+	// writtenInto are the functions that the project writes into an object after it was
+	// made, for each name that they can have there.
 	writtenInto map[string][]memberFunction
 	// crossed are the types that were searched because an object of them crosses
 	// the border to code that is not visible.
@@ -229,8 +229,6 @@ type memberIndex struct {
 	typedCalls []*shimast.Node
 	// thisUsers are the functions of namesThis in the order of the files.
 	thisUsers []*shimast.Node
-	// copies are the calls that give an object the members of others (Object.assign).
-	copies []*shimast.Node
 	// rebasings are the places where the project gives an object another prototype.
 	rebasings []rebasing
 	// broughtParts is the size of the types in searched.
@@ -258,6 +256,11 @@ type memberIndex struct {
 	// complete is set when every file has been read: before that, a write of a member can
 	// still come.
 	complete bool
+	// copies is set when a call gives an object that was there before the members of
+	// others (Object.assign).
+	copies bool
+	// retargets is set when Reflect.construct can give new.target another function.
+	retargets bool
 	// moves is set when the project gives an object the members of another one,
 	// as its own or through the prototype (collectMove).
 	moves bool
@@ -654,7 +657,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
 		disguised: false, generates: false, moves: false,
-		complete: false, copies: nil, rebasings: nil, rebased: map[*shimast.Node]bool{},
+		complete: false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},
 		writtenInto: map[string][]memberFunction{},
 		callsHidden: sync.OnceValue(analyzer.hidesFunctions),
 		foreign:     sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},
@@ -748,12 +751,8 @@ func (analyzer *Analyzer) collectExpression(node *shimast.Node) {
 // add adds a function that code of the project, or code outside it, puts in
 // the place of a member.
 func (index *memberIndex) add(name string, kind memberKind, member memberFunction) {
-	switch {
-	case member.given:
-	case member.unnamed && member.into != nil:
+	if !member.given {
 		index.writtenInto[name] = append(index.writtenInto[name], member)
-	default:
-		index.replaced[name] = true
 	}
 
 	index.declareFunction(name, kind, member)
@@ -885,21 +884,33 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 // it is written under is not known, and under any name when the type shows no
 // member that can be called.
 func (analyzer *Analyzer) addToEveryName(current *shimchecker.Type, member memberFunction) {
-	added := false
+	names := analyzer.calledNames(current)
+	for _, name := range names {
+		analyzer.effects.members.add(name, calledMember, member)
+	}
 
-	if current != nil {
-		for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, current) {
-			if analyzer.canTypeBeCalled(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property)) {
-				analyzer.effects.members.add(property.Name(), calledMember, member)
+	// An index signature shows no name.
+	if len(names) == settings.EmptyLength ||
+		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) > settings.EmptyLength {
+		analyzer.effects.members.add(anyName, calledMember, member)
+	}
+}
 
-				added = true
-			}
+// calledNames are the names of the members of a type that can be called.
+func (analyzer *Analyzer) calledNames(current *shimchecker.Type) []string {
+	var names []string
+
+	if current == nil {
+		return names
+	}
+
+	for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, current) {
+		if analyzer.canTypeBeCalled(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property)) {
+			names = append(names, property.Name())
 		}
 	}
 
-	if !added {
-		analyzer.effects.members.add(anyName, calledMember, member)
-	}
+	return names
 }
 
 // writtenValue is the value an assignment writes into a target, or nil when it

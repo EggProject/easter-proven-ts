@@ -891,6 +891,12 @@ func TestConstructorReadFromAnObject(test *testing.T) {
 			"const Low = class { public constructor() {} };\n", makes)},
 		{name: "a class of the library through a global object", want: nil, source: madeWhileRead(
 			"", "new globalThis.Date(); new Intl.NumberFormat();")},
+		{name: "a class of the library through globalThis", want: nil, source: madeWhileRead(
+			"const { Date: Day } = globalThis;\n", "new Day(); new globalThis.Intl.NumberFormat();")},
+		{name: "a constant with a replaced class", want: wrong, source: madeWhileRead(
+			"class Low extends Intl.NumberFormat "+raising+
+				"(Intl as unknown as { NumberFormat: unknown }).NumberFormat = Low;\n"+
+				"const { NumberFormat } = Intl;\n", "new NumberFormat();")},
 	})
 }
 
@@ -1011,6 +1017,7 @@ func TestClassOfAPackage(test *testing.T) {
 			classes: thing + raising + "globalThis.Global = Low;\n", made: "new Global();", want: wrong,
 		},
 		"in a field of ours": {classes: thing + raising + list, made: ofKinds, want: wrong},
+		"extended there":     {classes: thing, made: "class Next extends Thing {}", want: nil},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
@@ -1047,6 +1054,9 @@ func TestObjectMadeAfterTheParameter(test *testing.T) {
 	expectCases(test, []effectCase{
 		{name: "another object", want: nil, source: start + counter + literal +
 			"const lower = (): void => { counter.price = item.price; }; lower(); return item.price; }"},
+		{name: "another object with a field of the same name", want: nil, source: start + counter + literal +
+			"const other = { counter: 1 }; const lower = (): void => { counter.price = item.price; }; " +
+			"lower(); return other.counter; }"},
 		{name: "another object in a field", want: nil, source: start + counter + literal +
 			"class Step { public readonly seen: number = (counter.price = item.price); } new Step(); return 1; }"},
 		{name: "a captured variable that gets a new literal", want: nil, source: `

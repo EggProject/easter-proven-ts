@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -58,7 +59,7 @@ func (analyzer *Analyzer) constructionOf(node *shimast.Node) *construction {
 // runs next, or nil when a constructor written in the project says that or
 // none is left.
 func (analyzer *Analyzer) constructs(made *construction, class *shimast.Node) *shimast.Node {
-	// A decorator adds code to what is written, and takes none of it away.
+	// A decorator can run other code, also in the place of what is written.
 	made.unseen = made.unseen || hasDecorator(class)
 
 	if constructor := constructorOf(class); constructor != nil {
@@ -138,11 +139,7 @@ func (analyzer *Analyzer) projectClass(expression *shimast.Node) *shimast.Node {
 	}
 
 	class := analyzer.standsFor(expression)
-	if class.Kind == shimast.KindIdentifier {
-		class = declarationOf(analyzer.valueSymbol(class))
-	}
-
-	if class == nil || !isClass(class) || !analyzer.isProjectFile(sourceFileOf(class)) || isAmbient(class) {
+	if !isClass(class) || !analyzer.isProjectFile(sourceFileOf(class)) || isAmbient(class) {
 		return nil
 	}
 
@@ -150,8 +147,8 @@ func (analyzer *Analyzer) projectClass(expression *shimast.Node) *shimast.Node {
 }
 
 // standsFor is the expression or the declaration whose value an expression always
-// has: it follows constants, and the members that nothing in the project replaces.
-// What it cannot follow stands for itself.
+// has: it follows constants, classes, and the members that nothing in the project
+// replaces. What it cannot follow stands for itself.
 func (analyzer *Analyzer) standsFor(expression *shimast.Node) *shimast.Node {
 	return analyzer.followed(expression, map[*shimast.Node]bool{})
 }
@@ -181,7 +178,12 @@ func (analyzer *Analyzer) fixedValue(expression *shimast.Node, seen map[*shimast
 		// Low<number> is the class Low.
 		return expression.Expression()
 	case shimast.KindIdentifier:
-		return analyzer.fixedVariable(expression, seen)
+		return analyzer.fixedName(expression, seen)
+	case shimast.KindQualifiedName:
+		// import Low = Shop.Low
+		name := expression.AsQualifiedName()
+
+		return analyzer.fixedMember(name.Left, name.Right.Text(), seen)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		if name, known := analyzer.accessedName(expression); known {
 			return analyzer.fixedMember(expression.Expression(), name, seen)
@@ -193,18 +195,80 @@ func (analyzer *Analyzer) fixedValue(expression *shimast.Node, seen map[*shimast
 	}
 }
 
-// fixedVariable is what gives a constant its value, or nil.
-func (analyzer *Analyzer) fixedVariable(name *shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
-	symbol := analyzer.valueSymbol(name)
-	if value := constantInitializer(symbol); value != nil {
-		return value
+// fixedName is what a name always stands for: the member that import Low = Shop.Low
+// reads, the value of a constant, or a class; nil for any other.
+func (analyzer *Analyzer) fixedName(name *shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
+	if member := analyzer.importedMember(analyzer.aliasOf(name)); member != nil {
+		return member
 	}
 
-	if element := declarationOf(symbol); element != nil && element.Kind == shimast.KindBindingElement {
-		return analyzer.fixedElement(element, seen)
+	symbol := analyzer.valueSymbol(name)
+
+	declaration := declarationOf(symbol)
+	if declaration == nil {
+		return nil
+	}
+
+	if space := namespaceRead(name, declaration); space != nil && analyzer.isReplacedIn(symbol.Name(), space) {
+		return nil
+	}
+
+	switch {
+	case isClass(declaration):
+		return declaration
+	case declaration.Kind == shimast.KindBindingElement:
+		return analyzer.fixedElement(declaration, seen)
+	default:
+		return constantInitializer(symbol)
+	}
+}
+
+// aliasOf is the symbol of a name before the imports it stands for are followed.
+func (analyzer *Analyzer) aliasOf(name *shimast.Node) *shimast.Symbol {
+	if name.Parent != nil && name.Parent.Kind == shimast.KindShorthandPropertyAssignment {
+		return analyzer.checker.GetShorthandAssignmentValueSymbol(name.Parent)
+	}
+
+	return analyzer.checker.GetSymbolAtLocation(name)
+}
+
+// importedMember is the member of a namespace that a symbol stands for through
+// import Low = Shop.Low, also behind other imports and exports, or nil.
+func (analyzer *Analyzer) importedMember(symbol *shimast.Symbol) *shimast.Node {
+	for symbol != nil && symbol.Flags()&shimast.SymbolFlagsAlias != noFlags {
+		index := slices.IndexFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return declaration.Kind == shimast.KindImportEqualsDeclaration &&
+				declaration.AsImportEqualsDeclaration().ModuleReference.Kind == shimast.KindQualifiedName
+		})
+		if index >= settings.FirstElement {
+			return symbol.Declarations()[index].AsImportEqualsDeclaration().ModuleReference
+		}
+
+		symbol = analyzer.checker.GetImmediateAliasedSymbol(symbol)
 	}
 
 	return nil
+}
+
+// namespaceRead is the namespace whose member a name reads when it runs, or
+// nil: TypeScript writes Shop.Low for an exported variable of a namespace, and for a
+// class that another block of the same namespace exports.
+func namespaceRead(name, declaration *shimast.Node) *shimast.Node {
+	if shimast.GetCombinedModifierFlags(declaration)&shimast.ModifierFlagsExport == noFlags {
+		return nil
+	}
+
+	// Only what stands at the top of a file or of a namespace can be exported.
+	block := declaration.Parent
+	for block != nil && block.Kind != shimast.KindModuleBlock {
+		block = block.Parent
+	}
+
+	if block == nil || isClass(declaration) && within(name, block) {
+		return nil
+	}
+
+	return block.Parent
 }
 
 // fixedElement is the member that a constant takes out of an object with a pattern:
@@ -228,32 +292,43 @@ func (analyzer *Analyzer) fixedMember(
 	object *shimast.Node, name string, seen map[*shimast.Node]bool,
 ) *shimast.Node {
 	owner := analyzer.followed(object, seen)
-	declared := owner
 
+	symbol := analyzer.symbolOf(owner)
 	if owner.Kind == shimast.KindIdentifier {
-		declared = declarationOf(analyzer.valueSymbol(owner))
+		owner = declarationOf(symbol)
 	}
 
-	if declared == nil {
+	// Nothing here writes a member of a module.
+	if owner == nil || owner.Kind != shimast.KindSourceFile && analyzer.isReplacedIn(name, owner) {
 		return nil
 	}
 
-	// Nothing can write a member of a module.
-	if declared.Kind == shimast.KindSourceFile {
-		return analyzer.fixedExport(owner, name)
+	if owner.Kind == shimast.KindObjectLiteralExpression {
+		return analyzer.fixedProperty(owner, name)
 	}
 
-	if analyzer.isReplacedIn(name, owner) {
+	return analyzer.fixedIn(owner, symbol, name)
+}
+
+// fixedIn is fixedMember for a class, a namespace or a module.
+func (analyzer *Analyzer) fixedIn(owner *shimast.Node, symbol *shimast.Symbol, name string) *shimast.Node {
+	switch {
+	case isClass(owner) && analyzer.fixedStatic(owner, name) != nil:
+		return analyzer.fixedStatic(owner, name)
+	case symbol != nil && symbol.Flags()&shimast.SymbolFlagsValueModule != noFlags:
+		return analyzer.fixedExport(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol), name)
+	default:
 		return nil
 	}
+}
 
-	switch declared.Kind {
-	case shimast.KindModuleDeclaration:
-		return analyzer.fixedExport(owner, name)
-	case shimast.KindClassDeclaration, shimast.KindClassExpression:
-		return analyzer.fixedStatic(declared, name)
-	case shimast.KindObjectLiteralExpression:
-		return analyzer.fixedProperty(declared, name)
+// symbolOf is the symbol of a name or of a declaration, or nil.
+func (analyzer *Analyzer) symbolOf(node *shimast.Node) *shimast.Symbol {
+	switch {
+	case node.Kind == shimast.KindIdentifier:
+		return analyzer.valueSymbol(node)
+	case node.Kind == shimast.KindModuleDeclaration, isClass(node):
+		return analyzer.checker.GetMergedSymbol(node.Symbol())
 	default:
 		return nil
 	}
@@ -261,9 +336,13 @@ func (analyzer *Analyzer) fixedMember(
 
 // fixedExport is what a namespace or a module declares under a name, or the value of a
 // constant there. The members of the library keep their own names (namesLibraryClass).
-func (analyzer *Analyzer) fixedExport(module *shimast.Node, name string) *shimast.Node {
-	symbol := analyzer.withoutAlias(
-		analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(module), name))
+func (analyzer *Analyzer) fixedExport(module *shimchecker.Type, name string) *shimast.Node {
+	exported := analyzer.checker.GetPropertyOfType(module, name)
+	if member := analyzer.importedMember(exported); member != nil {
+		return member
+	}
+
+	symbol := analyzer.withoutAlias(exported)
 	if symbol == nil || inStandardLibrary(symbol) {
 		return nil
 	}
@@ -272,32 +351,29 @@ func (analyzer *Analyzer) fixedExport(module *shimast.Node, name string) *shimas
 		return value
 	}
 
-	return symbol.ValueDeclaration()
+	return declarationOf(symbol)
 }
 
-// fixedStatic is the value of a static field of a class.
+// fixedStatic is the value of a static field of a class. A static member under a name that
+// is not known can be the same one.
 func (analyzer *Analyzer) fixedStatic(class *shimast.Node, name string) *shimast.Node {
-	if hasDecorator(class) {
-		return nil
-	}
-
-	members := class.Members()
-
-	index := slices.IndexFunc(members, func(member *shimast.Node) bool {
-		return member.Kind == shimast.KindPropertyDeclaration && isStatic(member) && analyzer.isWritten(member, name)
+	named := slices.DeleteFunc(slices.Clone(class.Members()), func(member *shimast.Node) bool {
+		return member.Name() == nil || !isStatic(member) || !analyzer.canBeWritten(member, name)
 	})
-	if index < settings.FirstElement {
+	if hasDecorator(class) || len(named) != singleMember ||
+		named[settings.FirstElement].Kind != shimast.KindPropertyDeclaration {
 		return nil
 	}
 
-	return members[index].Initializer()
+	return named[settings.FirstElement].Initializer()
 }
 
-// isWritten reports whether a member is written with a name.
-func (analyzer *Analyzer) isWritten(member *shimast.Node, name string) bool {
+// canBeWritten reports whether a member is written with a name, or with one that is not
+// known.
+func (analyzer *Analyzer) canBeWritten(member *shimast.Node, name string) bool {
 	written, known := analyzer.nameWritten(member.Name())
 
-	return known && written == name
+	return !known || written == name
 }
 
 // fixedProperty is the value that an object literal gives a member. A spread and a
@@ -448,7 +524,7 @@ func (prover *prover) evaluatedClass(class *shimast.Node) {
 func (analyzer *Analyzer) evaluationChanges(class *shimast.Node) bool {
 	base := extendedBy(class)
 
-	return hasDecorator(class) || base != nil && analyzer.projectClass(base) == nil && !analyzer.namesLibrary(base) ||
+	return hasDecorator(class) || base != nil && !analyzer.extendsSeen(base) ||
 		slices.ContainsFunc(class.Members(), analyzer.memberChanges)
 }
 
@@ -468,4 +544,10 @@ func (analyzer *Analyzer) memberChanges(member *shimast.Node) bool {
 	default:
 		return false
 	}
+}
+
+// extendsSeen reports whether an expression after extends only names a class. Making the
+// class that extends it reads the prototype of the base, and runs no other code of it.
+func (analyzer *Analyzer) extendsSeen(base *shimast.Node) bool {
+	return analyzer.projectClass(base) != nil || analyzer.namesClass(base) || analyzer.namesLibrary(base)
 }

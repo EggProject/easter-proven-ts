@@ -269,25 +269,55 @@ func isGlobalVariable(variable *shimast.Node) bool {
 const globalObjectName = "globalThis"
 
 // namesLibraryClass reports whether an expression always stands for a class of the
-// library: a global name, or a member of a global object.
+// library: a global name, or a member of a global object, also one that a constant takes
+// out of it with a pattern.
 func (analyzer *Analyzer) namesLibraryClass(made *shimast.Node) bool {
-	if !analyzer.namesLibrary(made) {
+	if isMemberAccess(made) {
+		name, known := analyzer.accessedName(made)
+
+		return known && analyzer.namesLibrary(made) && analyzer.isGlobalMember(made.Expression(), name)
+	}
+
+	return made.Kind == shimast.KindIdentifier && (analyzer.isLibraryName(made) ||
+		analyzer.isGlobalElement(declarationOf(analyzer.valueSymbol(made))))
+}
+
+// isGlobalElement reports whether a constant takes a class of the library out of a
+// global object: const { NumberFormat } = Intl.
+func (analyzer *Analyzer) isGlobalElement(element *shimast.Node) bool {
+	if element == nil || element.Kind != shimast.KindBindingElement || !isPlainElement(element) ||
+		!isConstantDeclaration(element.Parent.Parent) || element.Parent.Parent.Initializer() == nil {
 		return false
 	}
 
-	if !isMemberAccess(made) {
-		return true
-	}
+	object, name := element.Parent.Parent.Initializer(), nameText(keyOfPart(element))
 
-	global := skipOuter(made.Expression())
-	if !analyzer.isNamespace(made) &&
-		(global.Kind != shimast.KindIdentifier || global.Text() != globalObjectName) {
+	return analyzer.isGlobalMember(object, name) &&
+		inStandardLibrary(analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(object), name))
+}
+
+// isGlobalMember reports whether a global object still has the member under a name that
+// the library gave it. The object can be one of globalThis itself: globalThis.Intl.
+func (analyzer *Analyzer) isGlobalMember(object *shimast.Node, name string) bool {
+	object = skipOuter(object)
+
+	if len(analyzer.runMembers(memberKey{name: name, kind: placedMember})) > settings.EmptyLength {
 		return false
 	}
 
-	name, known := analyzer.accessedName(made)
+	if isMemberAccess(object) {
+		outer, known := analyzer.accessedName(object)
 
-	return known && len(analyzer.runMembers(memberKey{name: name, kind: placedMember})) == settings.EmptyLength
+		return known && isGlobalObject(object.Expression()) && analyzer.isGlobalMember(object.Expression(), outer)
+	}
+
+	return isGlobalObject(object) || analyzer.isLibraryName(object)
+}
+
+func isGlobalObject(object *shimast.Node) bool {
+	object = skipOuter(object)
+
+	return object.Kind == shimast.KindIdentifier && object.Text() == globalObjectName
 }
 
 // initializers walks the values of the fields of a class in its summary, or in that
