@@ -40,6 +40,7 @@
     "tests/fixtures/coverage-numbers-and-strings",
     "tests/fixtures/coverage-objects",
     "tests/fixtures/coverage-ownership",
+    "tests/fixtures/coverage-ownership-hidden-array",
     "tests/fixtures/coverage-runtime-only-calls",
     "tests/fixtures/coverage-runtime-only-classes-and-async",
     "tests/fixtures/coverage-runtime-only-jsx-and-packages",
