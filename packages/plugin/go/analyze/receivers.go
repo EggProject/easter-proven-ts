@@ -466,8 +466,12 @@ func (prover *prover) objectType(expression *shimast.Node) *shape {
 	}
 
 	prover.objectTypes[expression] = nil
+	depth := len(prover.resolving)
+	prover.resolving = append(prover.resolving, expression)
 
 	resolved := prover.narrowed(prover.typeOfObject(expression), expression)
+
+	prover.resolving = prover.resolving[:depth]
 	if resolved == nil && prover.variables.waits {
 		delete(prover.objectTypes, expression)
 	} else {
@@ -908,8 +912,8 @@ func (prover *prover) initialType(declaration *shimast.Node) *shape {
 	case declaration.Kind == shimast.KindParameter:
 		return nil
 	case declaration.Initializer() == nil:
-	case isEmptyLiteral(declaration.Initializer()):
-		return prover.evolvedType(declaration)
+	case startsEmpty(declaration):
+		return prover.assignedType(declaration)
 	default:
 		return prover.objectType(declaration.Initializer())
 	}
@@ -1079,7 +1083,7 @@ func (prover *prover) mayPassConditions(argument *shimast.Node) bool {
 	}
 
 	if declared := prover.objectType(argument); declared != nil {
-		return prover.analyzer.mayHaveConditions(declared, map[*shape]bool{})
+		return prover.analyzer.mayHaveConditions(declared)
 	}
 
 	return outerAssertion(argument) != nil || prover.mayMakeConditions(skipOuter(argument))
@@ -1147,7 +1151,7 @@ func spreadOr(part *shimast.Node) *shimast.Node {
 // const list = [list], and it counts as one with conditions.
 func (prover *prover) mayHoldConditions(symbol *shimast.Symbol) bool {
 	if declared := prover.variableType(symbol); declared != nil {
-		return prover.analyzer.mayHaveConditions(declared, map[*shape]bool{})
+		return prover.analyzer.mayHaveConditions(declared)
 	}
 
 	if symbol == nil || len(symbol.Declarations()) != singleDeclaration || prover.readConstants[symbol] {
@@ -1158,6 +1162,10 @@ func (prover *prover) mayHoldConditions(symbol *shimast.Symbol) bool {
 	defer delete(prover.readConstants, symbol)
 
 	constant := symbol.Declarations()[settings.FirstElement]
+	if startsEmpty(constant) {
+		// A list without a known type has what is put into it.
+		return len(prover.putInto(constant)) > settings.EmptyLength
+	}
 
 	return constant.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(constant) ||
 		constant.Type() != nil || constant.Initializer() == nil || prover.mayPassConditions(constant.Initializer())

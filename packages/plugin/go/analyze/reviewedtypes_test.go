@@ -24,3 +24,9 @@ func TestNullInAUnion(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "null-in-a-union.txt")
 }
+
+// A type or a list that leads back to itself once overflowed the stack.
+func TestTypesThatLeadBackToThemselves(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "types-that-lead-back-to-themselves.txt")
+}

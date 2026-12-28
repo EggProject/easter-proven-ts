@@ -48,6 +48,11 @@ const (
 	// with two such parts doubles the work with each step: 8 steps take
 	// less than 0.1 s of processor time and 12 take 2 s (docs/performance.md).
 	TypeRecursionLimit = 8
+	// TypeUseLimit is how often a generic type can stand inside of one use of it with other
+	// type arguments, before the plugin gives up. TypeRecursionLimit alone lets a type with
+	// two such parts stand there 510 times, and one with four of them 87,380 times, which
+	// takes 57 s (docs/performance.md).
+	TypeUseLimit = 1_000
 	// TypeMemberLimit is how many texts a template literal type, or how many
 	// members the unions inside of an intersection together, can stand for. More of
 	// them are not listed. A check with 1000 members of a union takes 4.2 s (docs/performance.md).

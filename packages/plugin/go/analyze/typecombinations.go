@@ -52,7 +52,7 @@ func (analyzer *Analyzer) knownWhole(whole *shape) *shape {
 	switch {
 	case !slices.ContainsFunc(whole.members, isUnresolved):
 		return whole
-	case analyzer.mayHaveConditions(whole, map[*shape]bool{}):
+	case analyzer.mayHaveConditions(whole):
 		return newShape(shapeUnsupported, whole.name)
 	default:
 		resolved := unresolvedShape()

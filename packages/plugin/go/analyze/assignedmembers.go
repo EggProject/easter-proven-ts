@@ -52,10 +52,15 @@ func (analyzer *Analyzer) assignedFields(class *shimast.Node) []*field {
 
 	for _, member := range members {
 		resolved := unresolvedShape()
-		if written := writtenOfAssigned(member); written != nil {
+		stored := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, member)
+
+		switch written := writtenOfAssigned(member); {
+		case written != nil:
 			resolved = analyzer.shapeOf(written)
-		} else {
-			resolved.contractFree = !mayBeObject(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, member))
+		case analyzer.scope != nil && analyzer.hidesArgument(stored, map[*shimchecker.Type]bool{}):
+			resolved = newShape(shapeUnsupported, member.Name())
+		default:
+			resolved.contractFree = !mayBeObject(stored)
 		}
 
 		fields = append(fields, &field{

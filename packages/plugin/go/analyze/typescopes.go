@@ -50,6 +50,17 @@ type waitingShape struct {
 
 // inner is a scope with one more type parameter.
 func (scope *typeScope) inner(parameter *shimast.Symbol, stands *shape) *typeScope {
+	next := scope.copied()
+	next.parameters[parameter] = stands
+	delete(next.open, parameter)
+	delete(next.declared, parameter)
+
+	return next
+}
+
+// copied is a scope in which the same is known, and no annotation is resolved yet. The scope
+// can be nil.
+func (scope *typeScope) copied() *typeScope {
 	next := &typeScope{
 		parameters: map[*shimast.Symbol]*shape{}, open: map[*shimast.Symbol]bool{},
 		shapes: map[*shimast.Node]*shape{}, outer: scope, declaration: nil, self: nil,
@@ -61,10 +72,6 @@ func (scope *typeScope) inner(parameter *shimast.Symbol, stands *shape) *typeSco
 		maps.Copy(next.open, scope.open)
 		maps.Copy(next.declared, scope.declared)
 	}
-
-	next.parameters[parameter] = stands
-	delete(next.open, parameter)
-	delete(next.declared, parameter)
 
 	return next
 }
@@ -280,18 +287,45 @@ func isInside(node, outer *shimast.Node) bool {
 	return false
 }
 
-// usedShape is the shape of a generic declaration at one use of it.
+// usedShape is the shape of a generic declaration at one use of it. One that stands inside of
+// itself without an end, and has a condition there, is a type the plugin cannot check: every
+// part of it down to the limit would only repeat that.
 func (analyzer *Analyzer) usedShape(
 	typeNode *shimast.Node,
 	symbol *shimast.Symbol,
 	declaration *shimast.Node,
 ) *shape {
-	scope := analyzer.scopeOfUse(typeNode, declaration)
-	if analyzer.scope.uses(declaration) >= settings.TypeRecursionLimit {
-		return analyzer.notStructural(typeNode)
+	depth := analyzer.scope.uses(declaration)
+	if depth > settings.EmptyLength && analyzer.endless[declaration] || analyzer.grows(declaration, depth) {
+		cut := analyzer.notStructural(typeNode)
+		analyzer.endless[declaration] = analyzer.endless[declaration] || cut.kind == shapeUnsupported
+
+		return cut
 	}
 
-	return analyzer.shapeInScope(symbol, declaration, scope)
+	scope := analyzer.scopeOfUse(typeNode, declaration)
+	resolved := analyzer.shapeInScope(symbol, declaration, scope)
+
+	if depth == settings.EmptyLength && analyzer.endless[declaration] {
+		delete(analyzer.endless, declaration)
+
+		resolved = analyzer.notStructural(typeNode)
+		analyzer.usedShapes[analyzer.useOf(declaration, scope)] = resolved
+	}
+
+	return resolved
+}
+
+// grows reports whether a generic type stands so deep or so often inside of itself that its
+// type arguments are other ones each time, without an end.
+func (analyzer *Analyzer) grows(declaration *shimast.Node, depth int) bool {
+	if depth == settings.EmptyLength {
+		analyzer.nestedUses[declaration] = settings.EmptyLength
+	}
+
+	analyzer.nestedUses[declaration]++
+
+	return depth >= settings.TypeRecursionLimit || analyzer.nestedUses[declaration] > settings.TypeUseLimit
 }
 
 // shapeInScope is the shape of a generic declaration, once for the same type arguments.

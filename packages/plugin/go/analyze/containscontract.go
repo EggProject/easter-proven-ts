@@ -53,7 +53,7 @@ func (analyzer *Analyzer) namesContract(symbol *shimast.Symbol, seen map[*shimas
 
 	if analyzer.scope != nil {
 		if stands, found := analyzer.scope.parameters[symbol]; found {
-			return analyzer.mayHaveConditions(stands, map[*shape]bool{})
+			return analyzer.mayHaveConditions(stands)
 		}
 	}
 
@@ -310,13 +310,21 @@ func partsOf(current *shape) []*shape {
 }
 
 // mayHaveConditions is hasConditions while shapes are still being resolved: a
-// shape that is not filled yet counts as one with conditions.
-func (analyzer *Analyzer) mayHaveConditions(current *shape, seen map[*shape]bool) bool {
-	if seen[current] {
+// shape that is not filled yet counts as one with conditions. What was looked at is kept for
+// the whole question, also in the types that a function in it names: this and a type argument
+// lead back to the type itself.
+func (analyzer *Analyzer) mayHaveConditions(current *shape) bool {
+	if analyzer.searched == nil {
+		analyzer.searched = map[*shape]bool{}
+
+		defer func() { analyzer.searched = nil }()
+	}
+
+	if analyzer.searched[current] {
 		return false
 	}
 
-	seen[current] = true
+	analyzer.searched[current] = true
 
 	if analyzer.incomplete[current] {
 		declaration := current.declaration
@@ -327,11 +335,9 @@ func (analyzer *Analyzer) mayHaveConditions(current *shape, seen map[*shape]bool
 	}
 
 	return analyzer.hasOwnCondition(current) ||
-		slices.ContainsFunc(current.members, func(member *shape) bool {
-			return analyzer.mayHaveConditions(member, seen)
-		}) ||
+		slices.ContainsFunc(current.members, analyzer.mayHaveConditions) ||
 		slices.ContainsFunc(current.fields, func(declared *field) bool {
-			return analyzer.mayHaveConditions(declared.shape, seen)
+			return analyzer.mayHaveConditions(declared.shape)
 		})
 }
 

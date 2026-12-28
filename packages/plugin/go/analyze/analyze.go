@@ -93,6 +93,12 @@ type Analyzer struct {
 	declaredShapes map[*shimast.Node]*shape
 	scalarShapes   map[string]*shape
 	conditions     map[*shape]bool
+	// searched are the types that mayHaveConditions has looked at, or nil outside of it.
+	searched map[*shape]bool
+	// nestedUses counts how often each generic type stands inside of its outermost use.
+	nestedUses map[*shimast.Node]int
+	// endless are the generic types that were met at that limit inside of their outermost use.
+	endless map[*shimast.Node]bool
 	// scope is what the type parameters stand for in the generic declaration
 	// that is being resolved, or nil outside of one.
 	scope *typeScope
@@ -264,14 +270,14 @@ func New(
 		underKeys:            map[*shape]bool{},
 		identifiers:          map[*shimast.SourceFile]map[string][]*shimast.Node{},
 
-		scope: nil, depth: settings.EmptyLength, waiting: nil, unmerged: nil,
-		assumed: nil, assumedFrom: nothingAssumed,
+		scope: nil, depth: settings.EmptyLength, waiting: nil, unmerged: nil, searched: nil,
 		agreements: map[comparedType]agreement{}, comparing: map[shapePair]bool{},
 		incomplete: map[*shape]bool{}, confirming: map[*shape]int{},
 		identities: map[*shape]int{}, typeNumbers: map[*shimchecker.Type]int{}, identifying: map[*shape]bool{},
 		usedShapes: map[typeUse]*shape{}, intersections: map[string]*shape{},
-		unseen: map[*shape]*unseenMembers{}, completedShapes: map[*shape]*shape{},
-		library: nil, diagnostics: nil, proved: noneProved,
+		unseen: map[*shape]*unseenMembers{}, nestedUses: map[*shimast.Node]int{},
+		endless: map[*shimast.Node]bool{}, completedShapes: map[*shape]*shape{},
+		library: nil, diagnostics: nil, proved: noneProved, assumed: nil, assumedFrom: nothingAssumed,
 		unseenBreaks: map[shapePair]bool{}, openBreaks: map[shapePair]bool{},
 	}
 }

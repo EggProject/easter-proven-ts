@@ -30,6 +30,8 @@ type storedValue struct {
 	expression *shimast.Node
 	target     *shimast.Node
 	isInitial  bool
+	// isElement marks what is put into a list that starts as [].
+	isElement bool
 }
 
 // assignedVariables are the variables that get more than one value.
@@ -83,10 +85,17 @@ func (prover *prover) assignedType(declaration *shimast.Node) *shape {
 	prover.typeSoFar(declaration)
 
 	// What was worked out before stays. What a round finds counts only for it.
+	// An expression that is being worked out is asked again by the values of the variable:
+	// that current = current.next() waits for the variable does not say that it is not known.
 	before := prover.objectTypes
+	known := maps.Clone(before)
+
+	for _, expression := range prover.resolving {
+		delete(known, expression)
+	}
 
 	for rounds, grows := settings.EmptyLength, true; grows; rounds++ {
-		prover.objectTypes = maps.Clone(before)
+		prover.objectTypes = maps.Clone(known)
 		grows = prover.growVariables()
 
 		if rounds > prover.countOfValues() {
@@ -125,6 +134,8 @@ func (prover *prover) typeSoFar(declaration *shimast.Node) *shape {
 		variables.waits = true
 
 		return nil
+	case startsEmpty(declaration):
+		return prover.analyzer.newList(prover.analyzer.unionOf(prover.analyzer.differentElements(known.parts)))
 	default:
 		return prover.analyzer.unionOf(known.parts)
 	}
@@ -179,30 +190,37 @@ func (prover *prover) growVariable(declaration *shimast.Node) bool {
 
 // addValue adds the type of one value, unless it waits for another variable.
 func (prover *prover) addValue(known *variableTypes, declaration *shimast.Node, stored storedValue) {
-	prover.variables.waits = false
-
-	var added *shape
-
-	switch {
-	case prover.storesNewEmpty(declaration, stored):
+	if !stored.isElement && prover.storesNewEmpty(declaration, stored) {
 		return
-	case stored.isInitial:
-		added = prover.givenType(declaration)
-	case stored.expression != nil:
-		added = prover.valueType(stored.expression)
-	case stored.target != nil:
-		added = prover.typeOfTarget(stored.target)
-	default:
 	}
 
+	prover.variables.waits = false
+
+	added := prover.typeOfStored(declaration, stored)
+	if added == nil {
+		known.unknown = known.unknown || !prover.variables.waits
+
+		return
+	}
+
+	for _, part := range distributed(added) {
+		known.parts = prover.analyzer.appendAlike(known.parts, part)
+	}
+}
+
+// typeOfStored is the type of one value of a variable, or nil when it is not known.
+func (prover *prover) typeOfStored(declaration *shimast.Node, stored storedValue) *shape {
 	switch {
-	case added != nil:
-		for _, part := range distributed(added) {
-			known.parts = prover.analyzer.appendAlike(known.parts, part)
-		}
-	case !prover.variables.waits:
-		known.unknown = true
+	case stored.isElement:
+		return prover.typeOfElement(stored.expression)
+	case stored.isInitial:
+		return prover.givenType(declaration)
+	case stored.expression != nil:
+		return prover.valueType(stored.expression)
+	case stored.target != nil:
+		return prover.typeOfTarget(stored.target)
 	default:
+		return nil
 	}
 }
 
@@ -316,6 +334,10 @@ func (prover *prover) giveUp() {
 
 // valuesOf are the values that a variable gets, or none when they are not known.
 func (prover *prover) valuesOf(declaration *shimast.Node) []storedValue {
+	if startsEmpty(declaration) {
+		return prover.elementsPut(declaration)
+	}
+
 	symbol := declaration.Symbol()
 	if symbol == nil || len(symbol.Declarations()) > singleDeclaration {
 		return nil
@@ -333,7 +355,9 @@ func (prover *prover) valuesOf(declaration *shimast.Node) []storedValue {
 	}
 
 	if hasInitialValue(declaration) {
-		return append([]storedValue{{isInitial: true, expression: nil, target: nil}}, values[symbol]...)
+		initial := storedValue{expression: nil, target: nil, isInitial: true, isElement: false}
+
+		return append([]storedValue{initial}, values[symbol]...)
 	}
 
 	return values[symbol]
@@ -380,7 +404,7 @@ func (prover *prover) addAssigned(values map[*shimast.Symbol][]storedValue, assi
 
 	forEachTarget(assigned, func(target *shimast.Node) {
 		if target.Kind == shimast.KindIdentifier {
-			stored := storedValue{expression: nil, target: target, isInitial: false}
+			stored := storedValue{expression: nil, target: target, isInitial: false, isElement: false}
 			if assignment.Kind == shimast.KindBinaryExpression && skipOuter(assigned) == target {
 				stored.expression = assignment.AsBinaryExpression().Right
 			}

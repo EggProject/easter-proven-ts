@@ -479,7 +479,7 @@ func (analyzer *Analyzer) narrowsThis(members []*shape) bool {
 	return slices.ContainsFunc(members, func(member *shape) bool {
 		return analyzer.hasFieldOfThis(member.declaration, map[*shimast.Node]bool{}) &&
 			slices.ContainsFunc(members, func(other *shape) bool {
-				return other != member && analyzer.mayHaveConditions(other, map[*shape]bool{})
+				return other != member && analyzer.mayHaveConditions(other)
 			})
 	})
 }
@@ -1032,7 +1032,7 @@ func (analyzer *Analyzer) extend(resolved, base *shape) {
 	resolved.fields = replaceFields(resolved.fields, fields)
 	resolved.open = resolved.open || !known
 
-	if !known && base.kind != shapeObject && analyzer.mayHaveConditions(base, map[*shape]bool{}) {
+	if !known && base.kind != shapeObject && analyzer.mayHaveConditions(base) {
 		resolved.fields = append(resolved.fields, unsupportedField(base.name))
 	}
 }
@@ -1177,24 +1177,6 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 func (analyzer *Analyzer) hidesContract(member *shimast.Node) bool {
 	return (analyzer.isUnread(member) || analyzer.isConcealed(member)) && analyzer.containsContract(member) ||
 		analyzer.isInferredField(member)
-}
-
-// isInferredField reports whether a field of a generic class has the type of what the
-// constructor stores in it, while a type argument of this use has a condition.
-func (analyzer *Analyzer) isInferredField(member *shimast.Node) bool {
-	if member.Kind != shimast.KindPropertyDeclaration || member.Type() != nil || member.Initializer() != nil ||
-		analyzer.scope == nil {
-		return false
-	}
-
-	inferred := analyzer.checker.GetTypeAtLocation(member)
-
-	return (mayBeObject(inferred) || isOpenType(inferred)) &&
-		slices.ContainsFunc(member.Parent.TypeParameters(), func(parameter *shimast.Node) bool {
-			stands := analyzer.scope.parameters[parameter.Symbol()]
-
-			return stands != nil && analyzer.mayHaveConditions(stands, map[*shape]bool{})
-		})
 }
 
 // isConcealed reports whether a field of a generic class holds what a type argument stands for
@@ -1353,7 +1335,7 @@ func (analyzer *Analyzer) accessorShape(getter *shimast.Node, name string) *shap
 	case taken == nil || isWrittenAlike(given, taken) ||
 		analyzer.identityOf(analyzer.shapeOf(given)) == analyzer.identityOf(analyzer.shapeOf(taken)):
 		return analyzer.shapeOf(given)
-	case analyzer.isScoped(taken) && analyzer.mayHaveConditions(analyzer.shapeOf(taken), map[*shape]bool{}):
+	case analyzer.isScoped(taken) && analyzer.mayHaveConditions(analyzer.shapeOf(taken)):
 		return newShape(shapeUnsupported, nodeText(sourceFileOf(taken), taken))
 	default:
 		return analyzer.shapeOf(given)

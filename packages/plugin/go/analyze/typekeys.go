@@ -54,7 +54,7 @@ func (analyzer *Analyzer) mergeObject(current *shape) {
 	}
 
 	if fields, known := analyzer.objectFields(current); known {
-		current.kind, current.members, current.fields = shapeObject, nil, fields
+		current.kind, current.members, current.fields = shapeObject, nil, analyzer.withThisOf(fields, current)
 	}
 }
 
@@ -595,7 +595,7 @@ func (analyzer *Analyzer) intrinsicShape(typeNode, declaration *shimast.Node) *s
 		return changed
 	}
 
-	if analyzer.mayHaveConditions(stands, map[*shape]bool{}) {
+	if analyzer.mayHaveConditions(stands) {
 		return newShape(shapeUnsupported, declaration.Name().Text()+"<"+stands.name+">")
 	}
 

@@ -375,7 +375,7 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 // openField is the type of a field of an object that the plugin does not follow:
 // it cannot be checked when the object can have a condition.
 func (prover *prover) openField(name *shimast.Node) *shape {
-	if prover.isObjectWithoutContract(name.Parent) {
+	if prover.isObjectWithoutContract(name.Parent) && !prover.lacksField(name) {
 		return anythingShape()
 	}
 
@@ -383,6 +383,19 @@ func (prover *prover) openField(name *shimast.Node) *shape {
 	unknown.unfollowed = true
 
 	return unknown
+}
+
+// lacksField reports whether an object type that the plugin has worked out does not have the
+// field that TypeScript finds there. Then the type is not the whole one, and shows nothing.
+func (prover *prover) lacksField(name *shimast.Node) bool {
+	declared := prover.objectType(name.Parent.Expression())
+	if declared == nil || declared.kind != shapeObject || declared.open {
+		return false
+	}
+
+	_, found := declared.field(name.Text())
+
+	return !found
 }
 
 // declaresField reports whether a declaration makes a field: a parameter of a
@@ -508,6 +521,11 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 	}
 
 	prover.exposeUntyped(callee.Expression(), receiver)
+
+	if prover.evolvingList(callee.Expression()) != nil {
+		// The list has the type of what is put into it, so everything fits.
+		return
+	}
 
 	element := prover.changedElement(callee, receiver)
 	if element == nil || !prover.analyzer.hasConditions(element) {

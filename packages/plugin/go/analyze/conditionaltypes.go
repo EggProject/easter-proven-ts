@@ -336,8 +336,8 @@ func (analyzer *Analyzer) givenByThen(current *shape, awaiting map[*shape]bool) 
 		// Awaited asks for a then that can be called, and gives the object itself otherwise.
 		return current, true
 	case then.shape.kind != shapeFunction:
-		return freeShape(), !analyzer.mayHaveConditions(current, map[*shape]bool{})
-	case !analyzer.mayHaveConditions(then.shape, map[*shape]bool{}):
+		return freeShape(), !analyzer.mayHaveConditions(current)
+	case !analyzer.mayHaveConditions(then.shape):
 		return freeShape(), true
 	default:
 		return analyzer.givenToCallback(then.shape, awaiting)

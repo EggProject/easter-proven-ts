@@ -32,7 +32,7 @@ func (prover *prover) partType(expression *shimast.Node) *shape {
 		return prover.withMissing(declared, expression)
 	}
 
-	if prover.mayPassConditions(expression) {
+	if prover.variables.waits || prover.mayPassConditions(expression) {
 		return nil
 	}
 

@@ -99,7 +99,7 @@ func nameOfDeclared(symbol *shimast.Symbol, declaration *shimast.Node) string {
 // thisHasContract reports whether the type this may carry a library contract.
 func (analyzer *Analyzer) thisHasContract(class *shimast.Node, seen map[*shimast.Node]bool) bool {
 	if analyzer.scope != nil && analyzer.scope.self != nil {
-		return analyzer.mayHaveConditions(analyzer.scope.self, map[*shape]bool{})
+		return analyzer.mayHaveConditions(analyzer.scope.self)
 	}
 
 	return analyzer.declaresContract(class, seen)
@@ -176,4 +176,41 @@ func (analyzer *Analyzer) replaceWithThis(inherited []*field, members []*shimast
 	}
 
 	return append(inherited, withOverloads(analyzer.memberFields(own))...)
+}
+
+// withThisOf are the fields of an intersection, where this is the whole intersection in the
+// signatures of all its members: item.next() of a Chain & Item gives a Chain & Item.
+func (analyzer *Analyzer) withThisOf(fields []*field, whole *shape) []*field {
+	resolved := make([]*field, settings.EmptyLength, len(fields))
+
+	for _, one := range fields {
+		next := *one
+		next.shape = analyzer.functionWithThis(one.shape, whole)
+		resolved = append(resolved, &next)
+	}
+
+	return resolved
+}
+
+// functionWithThis is the type of a function in which this is an object type. Any other type
+// stays as it is.
+func (analyzer *Analyzer) functionWithThis(current, self *shape) *shape {
+	if !slices.ContainsFunc(functionsIn(current), func(function *shape) bool {
+		return analyzer.thisIn(function.signature) != nil
+	}) {
+		return current
+	}
+
+	next := *current
+	if current.signature != nil {
+		next.scope = current.scope.copied()
+		next.scope.self = self
+	}
+
+	next.members = make([]*shape, settings.EmptyLength, len(current.members))
+	for _, member := range current.members {
+		next.members = append(next.members, analyzer.functionWithThis(member, self))
+	}
+
+	return &next
 }

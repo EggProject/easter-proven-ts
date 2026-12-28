@@ -17,6 +17,18 @@
         "contains": [
           "Contract violated: value assigned to item.price in pricedWrong can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeless-field.js",
+        "line": 10,
+        "contains": ["Contract not proven for return value of relabelledWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeless-field.js",
+        "line": 12,
+        "contains": ["Contract not proven for return value of relabelledWrong"]
       }
     ]
   }
