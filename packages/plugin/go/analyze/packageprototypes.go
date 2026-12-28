@@ -128,18 +128,37 @@ func (kept *keptPrototype) stays(node *shimast.Node) bool {
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return parent.Expression() != placed.child || !isCaller(parent)
+		return parent.Expression() != placed.child || kept.staysInOwner(parent)
 	case shimast.KindVariableDeclaration:
 		return kept.staysInDeclaration(parent)
 	case shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindTaggedTemplateExpression:
 		return kept.staysInCall(placed)
 	case shimast.KindBinaryExpression, shimast.KindConditionalExpression:
-		return isQuestionAboutType(node) || kept.staysInResult(placed)
+		return kept.staysInOperator(node)
 	case shimast.KindWhileStatement, shimast.KindPrefixUnaryExpression:
 		return true
 	default:
 		return kept.mayLeave || isQuestionAboutType(node)
 	}
+}
+
+// staysInOwner reports whether a member of the value neither calls it nor gives it itself.
+func (kept *keptPrototype) staysInOwner(member *shimast.Node) bool {
+	return !isCaller(member) &&
+		(kept.mayLeave || kept.analyzer.writtenKey(keyOfAccess(member)) != valueOfMethod)
+}
+
+func (kept *keptPrototype) staysInOperator(node *shimast.Node) bool {
+	return !kept.isAskedOfClass(node) && (isQuestionAboutType(node) || kept.staysInResult(outerParent(node)))
+}
+
+// isAskedOfClass reports whether a class that is none of JavaScript gets the value by an
+// instanceof.
+func (kept *keptPrototype) isAskedOfClass(node *shimast.Node) bool {
+	asked := classThatIsAsked(node)
+
+	return asked != nil && !kept.mayLeave &&
+		(asked.Kind != shimast.KindIdentifier || !kept.analyzer.isUseOfGlobal(asked))
 }
 
 func (kept *keptPrototype) staysInDeclaration(declaration *shimast.Node) bool {

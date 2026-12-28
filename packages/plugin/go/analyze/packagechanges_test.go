@@ -3,6 +3,8 @@ package analyze_test
 import (
 	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // These tests hold what a package can do besides giving a wrong value: never return,
@@ -34,6 +36,34 @@ func TestFunctionThatNeverReturnsProvesNothing(test *testing.T) {
 					"export function price(isOld: boolean): PositiveOrZeroNumber {\n"+
 					"  if (isOld) { return priceOf(1) > 0 ? 1 : 0; }\n  return -1;\n}\n"))
 			expectMessages(test, messages, "[CP100]")
+		})
+	}
+}
+
+// TestLoopThatOnlyItsBodyEndsReturnsNothingElse holds that the end of a function behind an
+// endless loop counts only when a break can lead there.
+func TestLoopThatOnlyItsBodyEndsReturnsNothingElse(test *testing.T) {
+	test.Parallel()
+
+	const (
+		start = "export function priceOf(amount) { do { if (amount > 0) return 1; "
+		end   = " } while (true); }\n"
+	)
+
+	expectMessages(test, analyzePackages(test, packageOfPrices(declaredNumber, start+"return 0;"+end, usedClamp)))
+
+	for name, script := range map[string]string{
+		"a break":                    start + "break;" + end,
+		"a condition that can fail":  start + "} while (amount < 0); }\n",
+		"a wrong result in the body": start + "return -1;" + end,
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := packageOfPrices(declaredNumber, script, usedClamp)
+			if messages := analyzePackages(test, project); len(messages) == settings.EmptyLength {
+				test.Error("the result counts as proven")
+			}
 		})
 	}
 }

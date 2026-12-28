@@ -61,15 +61,25 @@ func TestImportWithASlashNamesAFolder(test *testing.T) {
 }
 
 // TestModuleBesideTheMainFileIsRead holds that a bundler that adds other
-// extensions to "main" than Node.js runs another file.
+// extensions to "main" than Node.js runs another file. A wrong one beside a right one leaves
+// the function undecided, and two wrong ones are a violation in both.
 func TestModuleBesideTheMainFileIsRead(test *testing.T) {
 	test.Parallel()
 
+	const (
+		script = inPackage + "lib/index.js"
+		module = inPackage + "lib/index.mjs"
+	)
+
 	project := withFiles(packageOfPrices(declaredClamp, "", usedClamp), map[string]string{
-		modulesOfUses:              `{ "name": "pricing", "main": "./lib/index", "types": "./index.d.ts" }`,
-		inPackage + "lib/index.js": rightPrices, inPackage + "lib/index.mjs": wrongClamp,
+		modulesOfUses: `{ "name": "pricing", "main": "./lib/index", "types": "./index.d.ts" }`,
+		script:        rightPrices, module: wrongClamp,
 	})
-	expectMessages(test, analyzePackages(test, project), wrongResultOf(inPackage+"lib/index.mjs"))
+	expectUndecided(test, project)
+
+	expectMessages(test, analyzePackages(test, withFiles(project, map[string]string{
+		script: wrong + exportOfName,
+	})), wrongResultOf(script), wrongResultOf(module))
 }
 
 // TestCopiesOfAPackageAreNotMixed holds that the JavaScript in the folder of "outDir" can

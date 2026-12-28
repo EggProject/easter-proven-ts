@@ -138,6 +138,10 @@ func (analyzer *Analyzer) canReadWriter(access *shimast.Node) bool {
 // call it. Such a file proves no condition that the types do not state, because the project
 // would believe more than it does without the plugin.
 func (analyzer *Analyzer) handsOnMember(access *shimast.Node) bool {
+	if access.Kind == shimast.KindIdentifier {
+		return analyzer.handsOnBuiltIn(access)
+	}
+
 	if !isAccess(access) || isWritten(access) {
 		return false
 	}
@@ -155,6 +159,21 @@ func (analyzer *Analyzer) handsOnMember(access *shimast.Node) bool {
 	default:
 		return false
 	}
+}
+
+// handsOnBuiltIn reports whether a method such as map gets a function of JavaScript, as in
+// prices.map(Number), and is none of an array of the file. Its object can be another one, which
+// writes what it gets.
+func (analyzer *Analyzer) handsOnBuiltIn(use *shimast.Node) bool {
+	placed := outerParent(use)
+	if placed.parent.Kind != shimast.KindCallExpression || !slices.Contains(provenBuiltIns(), use.Text()) {
+		return false
+	}
+
+	callee := calleeOf(placed.parent)
+
+	return callee != use && isAccess(callee) && !analyzer.isOwnGroup(callee.Expression()) &&
+		analyzer.isUseOfGlobal(use)
 }
 
 // leaves reports whether a member under an unknown name leaves the place where a file reads it.

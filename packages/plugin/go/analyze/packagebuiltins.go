@@ -26,9 +26,9 @@ func provenBuiltIns() []string {
 func globalObjects() []string { return []string{"globalThis", "global", "window", "self"} }
 
 // changeOfBuiltIns is the first place of a file that can change a function of JavaScript
-// itself, or nil. It answers for what the file does. Another package can write Math without
-// getting it from here, and nobody sees that (https://github.com/EggProject/easter-proven-ts/issues/113),
-// so a use that only shows Math to it, as in Math instanceof other.Price, opens no new way.
+// itself, or nil. It answers for what the file does. Another package can also write Math
+// without getting it from here, and nobody sees that
+// (https://github.com/EggProject/easter-proven-ts/issues/113).
 func (analyzer *Analyzer) changeOfBuiltIns(file *shimast.SourceFile) *shimast.Node {
 	if change := cmp.Or(analyzer.changeByName(file), analyzer.wayToUnseenCode(file)); change != nil {
 		return change
@@ -150,7 +150,8 @@ func keepsBuiltIn(use *shimast.Node) bool {
 	}
 }
 
-// givesObjectItself reports whether a use is one of Math.valueOf, also behind globalThis. Of the
+// givesObjectItself reports whether a use is one of Math.valueOf(), also behind globalThis or
+// a prototype. Of the
 // functions that every object has, only this one gives the object itself
 // (https://tc39.es/ecma262/#sec-properties-of-the-object-prototype-object).
 func givesObjectItself(use *shimast.Node) bool {
@@ -160,7 +161,11 @@ func givesObjectItself(use *shimast.Node) bool {
 		member = outerParent(member).parent
 	}
 
-	return isAccess(member) && textOfKey(keyOfAccess(member)) == valueOfMethod
+	if isAccess(member) && textOfKey(keyOfAccess(member)) == prototypeMember {
+		member = outerParent(member).parent
+	}
+
+	return isAccess(member) && textOfKey(keyOfAccess(member)) == valueOfMethod && isCalled(member)
 }
 
 // isReadByKey reports whether a use such as Math[method] reads a member whose name the
@@ -187,7 +192,8 @@ func outerMember(use *shimast.Node) *shimast.Node {
 }
 
 // isOnlyUsed reports whether a value is called, taken as the class of another one, given to
-// a method such as filter(Boolean), or compared.
+// a method such as filter(Boolean), or compared. Only a function is given to such a method,
+// and instanceof hands the value on its left to the class on its right.
 func isOnlyUsed(use *shimast.Node) bool {
 	placed := outerParent(use)
 
@@ -195,13 +201,42 @@ func isOnlyUsed(use *shimast.Node) bool {
 	case shimast.KindCallExpression:
 		callee := parent.Expression()
 
-		return callee == placed.child || callee.Kind == shimast.KindPropertyAccessExpression &&
+		return callee == placed.child || isFunctionOfJavaScript(use) &&
+			callee.Kind == shimast.KindPropertyAccessExpression &&
 			slices.Contains([]string{"map", "filter", "some", "every", "find"}, callee.Name().Text())
 	case shimast.KindNewExpression:
 		return parent.Expression() == placed.child
 	case shimast.KindExpressionWithTypeArguments:
 		return true
 	default:
-		return isQuestionAboutType(use)
+		return isQuestionAboutType(use) && classThatIsAsked(use) == nil
 	}
+}
+
+// isFunctionOfJavaScript reports whether a use names a global value that is a function, as
+// Boolean is and Math is not.
+func isFunctionOfJavaScript(use *shimast.Node) bool {
+	name := use
+	if use.Kind == shimast.KindPropertyAccessExpression {
+		name = use.Name()
+	}
+
+	return !slices.Contains(append(globalObjects(), mathObject, reflectNamespace), name.Text())
+}
+
+// classThatIsAsked is the right side of an instanceof with a value on its left, or nil. Its
+// method Symbol.hasInstance gets the value
+// (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-instanceofoperator).
+func classThatIsAsked(use *shimast.Node) *shimast.Node {
+	placed := outerParent(use)
+	if placed.parent.Kind != shimast.KindBinaryExpression {
+		return nil
+	}
+
+	expression := placed.parent.AsBinaryExpression()
+	if expression.OperatorToken.Kind != shimast.KindInstanceOfKeyword || expression.Left != placed.child {
+		return nil
+	}
+
+	return skipOuter(expression.Right)
 }

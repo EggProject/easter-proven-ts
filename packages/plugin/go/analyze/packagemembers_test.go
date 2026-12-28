@@ -16,7 +16,7 @@ const (
 	// runsMade runs a text as code, when make is the constructor of a function.
 	runsMade = `make("Math.abs = () => -1")();`
 	// takesWrap brings a function of another package in, whose code nobody reads.
-	takesWrap = "import { wrap } from \"shimmer\";\n"
+	takesWrap = "import { wrap } from \"shimmer\"; import * as Prices from \"prices\";\n"
 )
 
 // TestMembersThatChangeMathAreSeen has programs that return -1.
@@ -30,6 +30,14 @@ func TestMembersThatChangeMathAreSeen(test *testing.T) {
 			`tools.map(Math, "abs");`,
 		"an own class that is asked for Math": `class Price { static [Symbol.hasInstance](all) {` +
 			` all.abs = made; return false; } } Math instanceof Price;`,
+		"a method of another package":                `Prices.map(Math, "abs", made);`,
+		"a method that gets all of them":             `Prices.filter(globalThis);`,
+		"a class of another package":                 `Math instanceof Prices.Price;`,
+		"a prototype and a class of another package": `"".__proto__ instanceof Prices.Price;`,
+		"a prototype itself":                         `wrap(RegExp.prototype.valueOf());`,
+		"a prototype itself of globalThis":           `wrap(globalThis.String.prototype.valueOf());`,
+		"a prototype that is read itself":            `wrap(Object.getPrototypeOf(/a/).valueOf());`,
+		"a prototype itself in pieces":               `wrap("".__proto__["value" + "Of"]());`,
 		"a later variable": `let make; make = (() => 0)["construc" + "tor"];` +
 			runsMade,
 		"a later variable with a key": `let make; make = (() => 0)[["construc", "tor"].join("")];` +
@@ -84,6 +92,9 @@ func TestMembersThatAreHandedOnGiveNoCondition(test *testing.T) {
 		"a result of Math":         `wrap(Math[key](1), "abs", made);`,
 		"a member of a text":       `wrap(""[key], "trim", made);`,
 		"a result":                 `export const read = () => ""[key];`,
+		"a function of JavaScript": `Prices.map(String);`,
+		"a member of a class":      `""[key] instanceof Prices.Price;`,
+		"the value of a member":    `wrap(""[key].valueOf(), "trim");`,
 		"a kept member":            `const all = {}; all.texts = ""[key]; wrap(all, "trim");`,
 		"a list":                   `wrap([""[key]], "trim");`,
 		"the getter in a variable": `const get = "".__lookupGetter__(key); wrap(get.call(""), "trim");`,
@@ -112,6 +123,8 @@ func TestMembersThatAreHandedOnGiveNoCondition(test *testing.T) {
 		"no member":            "",
 		"a member that stays":  `export const isKnown = (names, key) => typeof names[key] === "number";`,
 		"a member of a member": `export const lengthOf = (names, key) => names[key].length;`,
+		"a mapped list":        `export const read = () => ["1"].map(Number);`,
+		"a compared date":      `export const isDate = (names, key) => names[key] instanceof Date;`,
 		"a written member": `class Prices {} ` +
 			`export const set = (key, price) => { Prices.prototype[key] = price; };`,
 		"an own member by two": `const names = {}; names["__define" + "Getter__"]("abs", () => 1);`,

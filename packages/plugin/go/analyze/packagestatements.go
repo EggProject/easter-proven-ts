@@ -277,8 +277,12 @@ func (evaluator *packageEvaluator) executeParts(statement *shimast.Node, part fu
 		loop := statement.AsWhileStatement()
 
 		return evaluator.executeGuarded(loop.Expression, loop.Statement, part)
-	case shimast.KindDoStatement, shimast.KindForOfStatement, shimast.KindForInStatement,
-		shimast.KindLabeledStatement:
+	case shimast.KindDoStatement:
+		loop := statement.AsDoStatement()
+		part(executes(loop.Statement))
+
+		return runsForever(loop.Expression, loop.Statement)
+	case shimast.KindForOfStatement, shimast.KindForInStatement, shimast.KindLabeledStatement:
 		part(executes(statement.Statement()))
 	case shimast.KindSwitchStatement:
 		return evaluator.executeSwitch(statement, part)
@@ -290,8 +294,7 @@ func (evaluator *packageEvaluator) executeParts(statement *shimast.Node, part fu
 	return false
 }
 
-// executeGuarded follows the body of a loop that starts when a condition holds. The end
-// is out of reach when nothing but the code of the body can leave the loop, and does not.
+// executeGuarded follows the body of a loop that starts when a condition holds.
 func (evaluator *packageEvaluator) executeGuarded(
 	condition, body *shimast.Node, part func(run func() bool) bool,
 ) bool {
@@ -303,6 +306,12 @@ func (evaluator *packageEvaluator) executeGuarded(
 		return evaluator.execute(body)
 	})
 
+	return runsForever(condition, body)
+}
+
+// runsForever reports whether the end of a loop is out of reach: nothing but the code of the
+// body can leave the loop, and does not.
+func runsForever(condition, body *shimast.Node) bool {
 	return (condition == nil || condition.Kind == shimast.KindTrueKeyword) && !leaves(body)
 }
 
