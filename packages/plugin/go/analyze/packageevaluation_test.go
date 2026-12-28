@@ -8,8 +8,10 @@ func TestStatementsThatThrowProveNothing(test *testing.T) {
 	test.Parallel()
 
 	for name, body := range map[string]string{
-		"using":                 "using price = 5; return -1;",
-		"a list as an argument": "return typeof Math.sumPrecise([1, -1]) === \"number\" ? -1 : 0;",
+		"using":                             "using price = 5; return -1;",
+		"a list as an argument":             "return typeof Math.sumPrecise([1, -1]) === \"number\" ? -1 : 0;",
+		"a variable before its declaration": "limit = 5; let limit; return -1;",
+		"an undeclared variable":            "missing = 5; return -1;",
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
@@ -18,6 +20,16 @@ func TestStatementsThatThrowProveNothing(test *testing.T) {
 				"export function priceOf(amount) { "+body+" }\n", usedClamp))
 		})
 	}
+
+	// The first assignment to an imported name throws, too.
+	expectUndecided(test, withFiles(packageOfPrices(declaredClamp,
+		"import { limit } from \"./limit.js\";\nexport function priceOf(amount) { limit = 5; return -1; }\n",
+		usedClamp), map[string]string{inPackage + "limit.js": "export let limit = 1;\n"}))
+
+	// This assignment succeeds.
+	expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
+		"let limit; export function priceOf(amount) { limit = 5; return -1; }\n", usedClamp)),
+		wrongResultOf(runningModule))
 
 	// The second assignment throws, so the function gives no value.
 	expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,

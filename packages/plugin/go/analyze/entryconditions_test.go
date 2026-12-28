@@ -25,7 +25,9 @@ func TestOrderOfConditionsDecidesWhichFilesRun(test *testing.T) {
 		`"node": "./wrong.js", "default": "./index.js"`:                                           true,
 		`"import": "./index.js", "default": "./wrong.js"`:                                         true,
 		`"import": { "node": "./index.js" }, "require": "./index.js", "default": "./wrong.js"`:    true,
-		`"default": ["./missing.js", "./wrong.js"]`:                                               true,
+		// The names of the fields differ in the case of their letters.
+		`"default": "./wrong.js" }, "Exports": { "types": "./index.d.ts", "default": "./index.js"`: true,
+		`"default": ["./missing.js", "./wrong.js"]`:                                                true,
 	} {
 		test.Run(conditions, func(test *testing.T) {
 			test.Parallel()

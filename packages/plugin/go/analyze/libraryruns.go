@@ -86,7 +86,7 @@ func promiseNames() []string { return []string{thenName, "catch", "finally"} }
 func matchNames() []string {
 	return []string{
 		symbolNameSign + "match", symbolNameSign + "matchAll", symbolNameSign + "replace",
-		symbolNameSign + "search", symbolNameSign + "split", "exec",
+		symbolNameSign + "search", symbolNameSign + "split", matchMethod,
 	}
 }
 

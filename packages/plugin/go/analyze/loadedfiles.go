@@ -212,12 +212,6 @@ func (manifests *packageManifests) fields(folder string) map[string]any {
 	return known
 }
 
-// orderedFields are the fields of a package.json whose keys have an order.
-type orderedFields struct {
-	Exports json.RawMessage `json:"exports"`
-	Imports json.RawMessage `json:"imports"`
-}
-
 // readManifest reads the package.json in a folder, for fields.
 func (manifests *packageManifests) readManifest(folder string) map[string]any {
 	name := shimtspath.RootedFilePathFromNormalized(path.Join(folder, settings.PackageFile))
@@ -234,17 +228,16 @@ func (manifests *packageManifests) readManifest(folder string) map[string]any {
 		return nil
 	}
 
-	var ordered orderedFields
-	if json.Unmarshal([]byte(text), &ordered) != nil {
+	var texts map[string]json.RawMessage
+	if json.Unmarshal([]byte(text), &texts) != nil {
 		return nil
 	}
 
-	if len(ordered.Exports) > settings.EmptyLength {
-		fields["exports"] = orderedValue(ordered.Exports)
-	}
-
-	if len(ordered.Imports) > settings.EmptyLength {
-		fields["imports"] = orderedValue(ordered.Imports)
+	// The keys of these fields have an order.
+	for _, name := range []string{"exports", "imports"} {
+		if field, isGiven := texts[name]; isGiven {
+			fields[name] = orderedValue(field)
+		}
 	}
 
 	return fields

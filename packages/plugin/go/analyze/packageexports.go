@@ -418,7 +418,7 @@ func takenName(element *shimast.Node) string {
 		return ""
 	}
 
-	return element.Name().Text()
+	return textOfName(element.Name())
 }
 
 // requiredFile is the file that an expression takes with require, itself or through the

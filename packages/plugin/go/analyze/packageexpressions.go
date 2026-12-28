@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"math"
+	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -250,15 +251,47 @@ func (evaluator *packageEvaluator) assignment(node *shimast.Node) packageValue {
 	return stored
 }
 
-// assign gives a variable another value. An assignment to a constant throws.
+// assign gives a variable another value. The assignment can throw, as one to a constant
+// does, unless the variable is one of the file that is there already and can change.
 func (evaluator *packageEvaluator) assign(name *shimast.Node, stored packageValue) {
-	if symbol := evaluator.analyzer.checker.GetSymbolAtLocation(name); symbol != nil && isConstant(symbol) {
+	symbol := evaluator.analyzer.checker.GetSymbolAtLocation(name)
+	if symbol == nil || !canBeAssigned(symbol, name) {
 		evaluator.doubt()
-
-		return
 	}
 
-	evaluator.store(name, stored)
+	if symbol == nil || !isConstant(symbol) {
+		evaluator.store(name, stored)
+	}
+}
+
+// canBeAssigned reports whether an assignment to a variable surely succeeds. One to an
+// imported name throws, and so does one to a variable of let before its declaration.
+func canBeAssigned(symbol *shimast.Symbol, name *shimast.Node) bool {
+	return len(symbol.Declarations()) > settings.EmptyLength &&
+		!slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return !keepsAssignedValue(declarationAround(declaration)) || isConstant(symbol) ||
+				sourceFileOf(declaration) != sourceFileOf(name) ||
+				isBlockScoped(symbol) && enclosingFunction(declaration) == enclosingFunction(name) &&
+					name.Pos() < declaration.End()
+		})
+}
+
+// declarationAround is the variable or the parameter in whose pattern a name stands.
+func declarationAround(declaration *shimast.Node) *shimast.Node {
+	for declaration.Kind == shimast.KindBindingElement {
+		declaration = declaration.Parent.Parent
+	}
+
+	return declaration
+}
+
+func keepsAssignedValue(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindVariableDeclaration || declaration.Kind == shimast.KindParameter ||
+		declaration.Kind == shimast.KindFunctionDeclaration
+}
+
+func isBlockScoped(symbol *shimast.Symbol) bool {
+	return symbol.Flags()&shimast.SymbolFlagsBlockScopedVariable != noFlags
 }
 
 func (evaluator *packageEvaluator) prefix(node *shimast.Node) packageValue {

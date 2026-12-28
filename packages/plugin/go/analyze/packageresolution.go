@@ -180,7 +180,7 @@ func (analyzer *Analyzer) whyOneFileIsNotKnown(packaged *Analyzer, file *shimast
 	}
 
 	if change := packaged.changeOfBuiltIns(file); change != nil {
-		return name + " can change the " + change.Text() + " of JavaScript"
+		return analyzer.location(file, change) + " can change a function of JavaScript itself"
 	}
 
 	if several := analyzer.importOfSeveral(file); several != "" {

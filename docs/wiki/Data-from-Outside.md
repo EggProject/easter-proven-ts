@@ -108,7 +108,7 @@ These forms were run:
 | an export that gets a right function and a wrong one, `eval`, `exports` given to another function                                                                     | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageexports_test.go)      |
 | a field `browser` or `react-native` of the `package.json` that replaces a file of the package, or a file that another one of the package changes                      | [undecided](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagereplacements_test.go) |
 
-The proof is about the files that are installed at the build. A file of the package that can change a built-in function, such as `Math.abs = ...`, leaves its results undecided ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageways_test.go)). When the project or another package changes one while the program runs, the proof can be false ([#113](https://github.com/EggProject/easter-proven-ts/issues/113)).
+The proof is about the files that are installed at the build. A file of the package that can change a built-in function, such as `Math.abs = ...`, leaves its results undecided ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagewrites_test.go)). When the project or another package changes one while the program runs, the proof can be false ([#113](https://github.com/EggProject/easter-proven-ts/issues/113)).
 
 ### A declaration file of the project
 

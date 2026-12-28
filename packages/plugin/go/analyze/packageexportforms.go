@@ -24,6 +24,8 @@ type commonFiles struct {
 	helpers map[*shimast.SourceFile]map[string]int
 	// changes are the places that can change the exports, or nil until they are read.
 	changes *changesOfExports
+	// builtIns is what namesOfBuiltIns found, or nil until it is asked.
+	builtIns map[string]bool
 }
 
 func newCommonFiles(analyzer *Analyzer) *commonFiles {
@@ -31,7 +33,7 @@ func newCommonFiles(analyzer *Analyzer) *commonFiles {
 		analyzer: analyzer,
 		exports:  map[*shimast.SourceFile]*commonExports{}, required: map[*shimast.Node]*shimast.SourceFile{},
 		assigned: map[*shimast.SourceFile]map[string]bool{}, helpers: map[*shimast.SourceFile]map[string]int{},
-		changes: nil,
+		changes: nil, builtIns: nil,
 	}
 }
 

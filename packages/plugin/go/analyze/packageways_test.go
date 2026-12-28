@@ -176,8 +176,6 @@ func TestFilesOfUnknownNamesAreNotProven(test *testing.T) {
 func TestChangedFunctionsOfJavaScriptAreNotProven(test *testing.T) {
 	test.Parallel()
 
-	const magnitude = "export function priceOf(amount) { return amount === amount ? Math.abs(amount) : 0; }\n"
-
 	for name, script := range map[string]string{
 		"a member of Math":          "Math.abs = () => -1;\n" + magnitude,
 		"a member by its text":      "Math[\"abs\"] = () => -1;\n" + magnitude,

@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -16,7 +17,7 @@ import (
 func provenBuiltIns() []string {
 	return []string{
 		mathObject, numberObject, "String", booleanObject, objectTypeName, isFiniteName, isNaNName, parseFloatName,
-		parseIntegerName,
+		parseIntegerName, regularExpressionName, reflectNamespace,
 	}
 }
 
@@ -26,23 +27,120 @@ func globalObjects() []string { return []string{"globalThis", "global", "window"
 // changeOfBuiltIns is the first place of a file that can change a function of JavaScript
 // itself, or nil.
 func (analyzer *Analyzer) changeOfBuiltIns(file *shimast.SourceFile) *shimast.Node {
-	named := analyzer.identifiersOf(file)
+	if change := analyzer.changeByName(file); change != nil {
+		return change
+	}
 
-	for _, name := range slices.Concat(provenBuiltIns(), globalObjects()) {
-		found := slices.IndexFunc(named[name], func(use *shimast.Node) bool {
-			return analyzer.isUseOfGlobal(use) && !isReadByKey(use) && !keepsBuiltIn(use)
-		})
-		if found != notFound {
-			return named[name][found]
+	for _, name := range append(codeMakers(), constructorMember) {
+		if way := analyzer.firstUse(file, name, analyzer.isHarmlessUseOfWay); way != nil {
+			return way
 		}
 	}
 
-	prototypes := slices.Concat(named[prototypeMember], named["__proto__"])
-	if found := slices.IndexFunc(prototypes, changesHiddenPrototype); found != notFound {
-		return prototypes[found]
+	return firstNode(file.AsNode(), func(node *shimast.Node) bool {
+		return (analyzer.writesBuiltIn(node) || analyzer.handsOnBuiltIn(node) || analyzer.runsText(node)) &&
+			!standsInHelper(node)
+	})
+}
+
+// changeByName is the first use of the name of a global object that can change it, or nil.
+func (analyzer *Analyzer) changeByName(file *shimast.SourceFile) *shimast.Node {
+	for _, name := range slices.Concat(provenBuiltIns(), globalObjects()) {
+		uses := analyzer.identifiersOf(file)[name]
+		if found := slices.IndexFunc(uses, analyzer.changesBuiltIn); found != notFound {
+			return uses[found]
+		}
 	}
 
 	return nil
+}
+
+// changesBuiltIn reports whether a use of the name of a global object can change it.
+func (analyzer *Analyzer) changesBuiltIn(use *shimast.Node) bool {
+	return analyzer.isUseOfGlobal(use) && !isReadByKey(use) && !keepsBuiltIn(use)
+}
+
+// handsOnBuiltIn reports whether a node gives a prototype that has no name of a class
+// before it to a function, which another package can have.
+func (analyzer *Analyzer) handsOnBuiltIn(node *shimast.Node) bool {
+	placed := outerParent(node)
+	if placed.parent == nil || placed.parent.Kind != shimast.KindCallExpression ||
+		placed.parent.Expression() == placed.child || !analyzer.isHiddenPrototype(node) {
+		return false
+	}
+
+	callee := placed.parent.Expression()
+
+	return !isAccess(callee) || !slices.Contains(writerOwners(), textOfName(callee.Expression())) ||
+		!slices.Contains([]string{createMethod, getPrototypeMethod}, textOfKey(keyOfAccess(callee)))
+}
+
+func (analyzer *Analyzer) isHiddenPrototype(node *shimast.Node) bool {
+	if node.Kind == shimast.KindCallExpression {
+		return isAccess(node.Expression()) && textOfKey(keyOfAccess(node.Expression())) == getPrototypeMethod
+	}
+
+	if !isAccess(node) {
+		return false
+	}
+
+	name := textOfKey(keyOfAccess(node))
+
+	return name == prototypeName || name == prototypeMember && !analyzer.isOwnPrototype(node)
+}
+
+// runsText reports whether a node runs a text as code: under the name of the function that
+// does as a text, by a timer, or by the import of a file that is a text itself.
+func (analyzer *Analyzer) runsText(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
+		return slices.Contains(append(codeMakers(), constructorMember), node.Text()) || writesPrototype(node) ||
+			isImportOfText(node)
+	case shimast.KindCallExpression:
+		if node.Expression().Kind == shimast.KindImportKeyword {
+			return !hasTextArgument(node)
+		}
+
+		return isTimer(node.Expression()) && len(node.Arguments()) > settings.EmptyLength &&
+			analyzer.isTextType(analyzer.checker.GetTypeAtLocation(node.Arguments()[settings.FirstElement]))
+	default:
+		return false
+	}
+}
+
+// isImportOfText reports whether a text is the address of an import that holds the code.
+func isImportOfText(text *shimast.Node) bool {
+	if !strings.HasPrefix(strings.ToLower(text.Text()), "data:") {
+		return false
+	}
+
+	parent := text.Parent
+
+	return parent.Kind == shimast.KindImportDeclaration || parent.Kind == shimast.KindExportDeclaration ||
+		parent.Kind == shimast.KindCallExpression && parent.Expression().Kind == shimast.KindImportKeyword
+}
+
+func textOfName(node *shimast.Node) string {
+	if node.Kind != shimast.KindIdentifier {
+		return ""
+	}
+
+	return node.Text()
+}
+
+// writesPrototype reports whether a text can give a function another prototype, as in
+// Price["prototype"] = other.
+func writesPrototype(text *shimast.Node) bool {
+	return text.Text() == prototypeMember &&
+		(text.Parent.Kind != shimast.KindElementAccessExpression || isWritten(text.Parent))
+}
+
+func isTimer(callee *shimast.Node) bool {
+	if isAccess(callee) {
+		callee = keyOfAccess(callee)
+	}
+
+	return isNamed(callee, "setTimeout") || isNamed(callee, "setInterval")
 }
 
 // isUseOfGlobal reports whether a name stands for a global value and for no variable of the
@@ -73,12 +171,13 @@ func keepsBuiltIn(use *shimast.Node) bool {
 }
 
 // isReadByKey reports whether a use such as Math[method] reads a member whose name the
-// program computes. It gives a function of the object, and no way to put another one there.
+// program computes. It gives a function of the object. A function of Object can write.
 func isReadByKey(use *shimast.Node) bool {
 	placed := outerParent(use)
 
 	return placed.parent.Kind == shimast.KindElementAccessExpression && placed.parent.Expression() == placed.child &&
-		!isWritten(placed.parent) && !slices.Contains(globalObjects(), use.Text())
+		!isWritten(placed.parent) && textOfKey(keyOfAccess(placed.parent)) != prototypeMember &&
+		!slices.Contains(append(globalObjects(), writerOwners()...), use.Text())
 }
 
 // outerMember is the whole expression after a name, such as Math.abs for Math.
@@ -111,18 +210,4 @@ func isOnlyUsed(use *shimast.Node) bool {
 	default:
 		return isQuestionAboutType(use)
 	}
-}
-
-// changesHiddenPrototype reports whether a use of a prototype writes a member of it, where
-// no name of a class or a function stands before it, as in "".constructor.prototype.trim =.
-func changesHiddenPrototype(use *shimast.Node) bool {
-	prototype := use.Parent
-	if prototype.Kind != shimast.KindPropertyAccessExpression || prototype.Name() != use {
-		return false
-	}
-
-	member := outerParent(prototype).parent
-
-	return member.Kind == shimast.KindPropertyAccessExpression && isWritten(member) &&
-		(use.Text() != prototypeMember || prototype.Expression().Kind != shimast.KindIdentifier)
 }

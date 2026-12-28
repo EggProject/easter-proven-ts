@@ -21,6 +21,9 @@ import (
 //   - it is the this of a function.
 
 const (
+	getPrototypeMethod = "getPrototypeOf"
+	// matchMethod is the function of a regular expression that all others of it call.
+	matchMethod = "exec"
 	parseMethod = "parse"
 	bindMethod  = "bind"
 )
