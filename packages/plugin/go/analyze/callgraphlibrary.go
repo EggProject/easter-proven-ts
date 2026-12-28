@@ -102,6 +102,8 @@ func (flow *programFlow) writeUnlisted(run *libraryRun, owner string) {
 // libraryRun is a call that runs a function of the library.
 type libraryRun struct {
 	call *callFlow
+	// target is the declaration of the function.
+	target *shimast.Node
 	// contents is what the call gathers, and what it gives back.
 	contents  *valueCell
 	name      string
@@ -122,7 +124,9 @@ func (flow *programFlow) libraryRun(call *callFlow, target *entity, name string)
 		behaviour = behaving(runsCallbacks).runningOwn().makingSame().naming()
 	}
 
-	return &libraryRun{call: call, contents: nil, name: name, behaviour: behaviour, isListed: isListed}
+	return &libraryRun{
+		call: call, target: target.node, contents: nil, name: name, behaviour: behaviour, isListed: isListed,
+	}
 }
 
 // makeResult is the object that the call makes, and the cell of its contents.
@@ -156,6 +160,14 @@ func (flow *programFlow) giveCallbacks(run *libraryRun) {
 func (flow *programFlow) gatherValues(run *libraryRun) {
 	call, contents := run.call, run.contents
 
+	if run.needsNoContents() {
+		for _, argument := range call.arguments {
+			flow.keepArgument(call, argument)
+		}
+
+		return
+	}
+
 	if flow.given == nil {
 		flow.gather(call.receiver, contents, run.behaviour)
 		flow.moveFiltered(call.receiver, contents, groupFilter{
@@ -176,6 +188,17 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 	if run.name == resolversFunction {
 		flow.put(contents, flow.resolver(call.site, contents))
 	}
+}
+
+// needsNoContents reports whether nothing reads what the call gathers, because its
+// function only keeps its arguments and gives a number, a text or a boolean, such as push.
+// Each of a thousand calls of push on one list got a copy of everything that the list holds.
+func (run *libraryRun) needsNoContents() bool {
+	behaviour := run.behaviour
+
+	return run.isListed && givesPrimitive(run.target) && behaviour.callbacks == keepsCallbacks &&
+		behaviour.calls == "" && !behaviour.converts && !behaviour.deep && !behaviour.held &&
+		!behaviour.reveals && !behaviour.flattens
 }
 
 // gatherReceiver adds the object of the call. Object.keys and Array.from give nothing that is
@@ -340,10 +363,13 @@ func (flow *programFlow) gatherArgument(
 		)
 	}
 
-	if behaviour.callbacks != keepsCallbacks {
-		return
+	if behaviour.callbacks == keepsCallbacks {
+		flow.keepArgument(call, argument)
 	}
+}
 
+// keepArgument lets the object of a call keep an argument and what the argument holds.
+func (flow *programFlow) keepArgument(call *callFlow, argument *valueCell) {
 	given := newCell()
 	flow.move(argument, given)
 	flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, given) })

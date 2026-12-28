@@ -7,6 +7,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // lentValue is an argument a callee borrows and what the caller knows about
@@ -452,9 +453,11 @@ func identityOf(current value) *identity {
 }
 
 // ownShapeOf is the declared type an object or array value has, or nil for
-// a literal.
+// a literal, and for one of several objects without a common type.
 func ownShapeOf(current value) *shape {
 	switch {
+	case current.object != nil && current.object.merged != nil:
+		return commonShape(current.object.choices())
 	case current.object != nil:
 		return current.object.shape
 	case current.array != nil && current.array.element != nil:
@@ -464,6 +467,17 @@ func ownShapeOf(current value) *shape {
 	default:
 		return nil
 	}
+}
+
+// commonShape is the declared type that all objects have, or nil.
+func commonShape(objects []*objectValue) *shape {
+	common := objects[settings.FirstElement].shape
+
+	if slices.ContainsFunc(objects, func(object *objectValue) bool { return object.shape != common }) {
+		return nil
+	}
+
+	return common
 }
 
 // exposeLentParts exposes, before a call, what is known inside the values it
@@ -528,8 +542,9 @@ func (prover *prover) renew(current value, before int, seen map[*identity]bool) 
 
 func (prover *prover) renewObject(object *objectValue, before int, seen map[*identity]bool) {
 	if object.merged != nil {
-		prover.renewObject(object.merged.whenTrue, before, seen)
-		prover.renewObject(object.merged.whenFalse, before, seen)
+		for _, choice := range object.choices() {
+			prover.renewObject(choice, before, seen)
+		}
 
 		return
 	}

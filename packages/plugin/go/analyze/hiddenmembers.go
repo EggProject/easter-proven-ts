@@ -11,10 +11,15 @@ import (
 
 // namedMember is a member as one type names it.
 type namedMember struct {
-	forms    typeForms
+	forms    *typeForms
 	owner    *shimchecker.Type
 	optional bool
 }
+
+// namedMembers are the members of one name. Only one that holds a function or a
+// value of the type any, a telling one, can contradict another one, so two that
+// do not are never compared: a table can have thousands of them.
+type namedMembers struct{ all, telling []namedMember }
 
 // collectMembers adds the members of a type to those that other types have
 // under the same names. The type of this is a type parameter, too.
@@ -49,33 +54,42 @@ func (search *hiddenFunctionSearch) addMembers(owner *shimchecker.Type) {
 
 func (search *hiddenFunctionSearch) addMember(owner *shimchecker.Type, property *shimast.Symbol) {
 	member := namedMember{
-		forms: typeForms{}, owner: owner, optional: property.Flags()&shimast.SymbolFlagsOptional != noFlags,
+		forms: search.formsOfType(shimchecker.Checker_getTypeOfSymbol(search.analyzer.checker, property)),
+		owner: owner, optional: property.Flags()&shimast.SymbolFlagsOptional != noFlags,
 	}
-	search.collectForms(
-		member.forms, "", shimchecker.Checker_getTypeOfSymbol(search.analyzer.checker, property), nil)
 
-	if !member.forms.hasForm(functionForm | objectForm | anyForm) {
+	if !search.hasForm(member.forms, functionForm|objectForm|anyForm) {
 		return
 	}
 
-	if member.forms.mixed(functionForm, objectForm) {
+	if search.mixed(member.forms, functionForm, objectForm) {
 		search.conflict = true
 	}
 
-	for _, other := range search.members[property.Name()] {
+	known := search.members[property.Name()]
+	compared := known.telling
+
+	if search.hasForm(member.forms, functionForm|anyForm) {
+		compared = known.all
+		known.telling = append(known.telling, member)
+	}
+
+	for _, other := range compared {
 		search.compareMember(member, other)
 	}
 
-	search.members[property.Name()] = append(search.members[property.Name()], member)
+	known.all = append(known.all, member)
+	search.members[property.Name()] = known
 }
 
 // compareMember compares a member with what another type says of the same name.
 func (search *hiddenFunctionSearch) compareMember(member, other namedMember) {
-	if member.forms.becomesObject(other.forms) || other.forms.becomesObject(member.forms) {
+	if anyIsObject(member.forms.own, other.forms.own) || anyIsObject(other.forms.own, member.forms.own) ||
+		search.becomesObject(member.forms, other.forms) || search.becomesObject(other.forms, member.forms) {
 		search.asserts = true
 	}
 
-	if !differs(member.forms, other.forms) {
+	if !search.differs(member.forms, other.forms) {
 		return
 	}
 
@@ -95,7 +109,7 @@ func (search *hiddenFunctionSearch) sharesObject(seen, held namedMember) bool {
 		return true
 	}
 
-	if seen.forms[""]&functionForm != noForm && held.forms[""]&functionForm == noForm && !seen.optional {
+	if seen.forms.own&functionForm != noForm && held.forms.own&functionForm == noForm && !seen.optional {
 		// An object never becomes a function: the compiler compares them.
 		return false
 	}
@@ -138,7 +152,7 @@ func (search *hiddenFunctionSearch) loosens(node *shimast.Node) bool {
 // of the library counts only when it writes members.
 func (search *hiddenFunctionSearch) takesFunction(element *shimast.Node) bool {
 	if !search.isLibraryFunction(element) {
-		return search.formsOf(element)[""]&functionForm != noForm
+		return search.formsOf(element).own&functionForm != noForm
 	}
 
 	return slices.ContainsFunc(search.analyzer.callSignatures(search.analyzer.checker.GetTypeAtLocation(element)),
@@ -169,7 +183,7 @@ func namesParameter(name, parameter *shimast.Node) bool {
 // detaches reports whether a member access takes a function from its object
 // without a call, or names a function of the library that writes members.
 func (search *hiddenFunctionSearch) detaches(access *shimast.Node) bool {
-	if search.formsOf(access)[""]&functionForm == noForm {
+	if search.formsOf(access).own&functionForm == noForm {
 		return false
 	}
 
@@ -225,6 +239,6 @@ func (search *hiddenFunctionSearch) holdsFunctions(object *shimast.Node) bool {
 	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(search.analyzer.checker, current),
 		func(property *shimast.Symbol) bool {
 			return !inStandardLibrary(property) && search.forms(
-				shimchecker.Checker_getTypeOfSymbol(search.analyzer.checker, property))[""]&functionForm != noForm
+				shimchecker.Checker_getTypeOfSymbol(search.analyzer.checker, property)).own&functionForm != noForm
 		})
 }

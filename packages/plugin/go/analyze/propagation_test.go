@@ -48,8 +48,8 @@ func analyzeResult(test *testing.T, source string) *analyze.Result {
 
 // libraryImport imports every contract of the library; the test sources use
 // them without importing them.
-const libraryImport = "import type { NonEmptyString, Percent, PositiveInteger, PositiveOrZeroNumber } " +
-	"from \"@easter-proven-ts/types\";\n"
+const libraryImport = "import type { NonEmptyString, Percent, PositiveInteger, PositiveOrZeroInteger, " +
+	"PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n"
 
 // analyzeWithSolver is analyzeResult with the given solver.
 func analyzeWithSolver(test *testing.T, source string, solver *smt.Solver) *analyze.Result {

@@ -35,8 +35,8 @@ type endAnswers struct {
 	guards *sizeGuards
 	// endingLoops are the loops of generators that end for every reader.
 	endingLoops map[*shimast.Node]bool
-	// mentions are the functions that code can run without naming them.
-	mentions *functionMentions
+	// functionMentions are the functions that code can run without naming them.
+	functionMentions *functionMentions
 	// recursion proves that the calls of the project end.
 	recursion *recursionProof
 	// structures proves that a walk along the parts of a value ends.
@@ -46,20 +46,20 @@ type endAnswers struct {
 // newEndAnswers are the answers before the first question.
 func newEndAnswers() endAnswers {
 	return endAnswers{
-		sharing:        nil,
-		published:      nil,
-		givenNames:     nil,
-		growths:        map[*shimast.Node]*growth{},
-		uses:           map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
-		accessors:      nil,
-		hiding:         map[*shimast.Node]bool{},
-		givenGlobals:   map[string]bool{},
-		listOperations: nil,
-		executions:     map[*shimast.Node]executionResult{},
-		guards:         newSizeGuards(),
-		endingLoops:    map[*shimast.Node]bool{},
-		mentions:       nil,
-		recursion:      nil,
-		structures:     nil,
+		sharing:          nil,
+		published:        nil,
+		givenNames:       nil,
+		growths:          map[*shimast.Node]*growth{},
+		uses:             map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
+		accessors:        nil,
+		hiding:           map[*shimast.Node]bool{},
+		givenGlobals:     map[string]bool{},
+		listOperations:   nil,
+		executions:       map[*shimast.Node]executionResult{},
+		guards:           newSizeGuards(),
+		endingLoops:      map[*shimast.Node]bool{},
+		functionMentions: nil,
+		recursion:        nil,
+		structures:       nil,
 	}
 }

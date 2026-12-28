@@ -24,12 +24,12 @@ type functionMentions struct {
 
 // searchMentions searches every file of the program that is no declaration, once.
 func (analyzer *Analyzer) searchMentions() *functionMentions {
-	if analyzer.mentions != nil {
-		return analyzer.mentions
+	if analyzer.functionMentions != nil {
+		return analyzer.functionMentions
 	}
 
 	found := &functionMentions{functions: nil, values: map[*shimast.Symbol]bool{}, growing: nil}
-	analyzer.mentions = found
+	analyzer.functionMentions = found
 
 	var functions, classes []*shimast.Node
 
@@ -129,11 +129,11 @@ func (analyzer *Analyzer) runsAsValue(function *shimast.Node) bool {
 	case shimast.KindMethodDeclaration, shimast.KindGetAccessor, shimast.KindSetAccessor:
 		return true
 	case shimast.KindFunctionDeclaration:
-		return function.Symbol() == nil || analyzer.mentions.values[function.Symbol()]
+		return function.Symbol() == nil || analyzer.functionMentions.values[function.Symbol()]
 	case shimast.KindFunctionExpression, shimast.KindArrowFunction:
 		parent := withOuter(function).Parent
 		if parent.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(parent) && parent.Symbol() != nil {
-			return analyzer.mentions.values[parent.Symbol()]
+			return analyzer.functionMentions.values[parent.Symbol()]
 		}
 
 		return !analyzer.runsInCall(parent)

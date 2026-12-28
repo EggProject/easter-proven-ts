@@ -145,6 +145,21 @@ func TestObjectsBesideOneThatIsGivenAway(test *testing.T) {
 	expectPrograms(test, "objects-given-away.txt")
 }
 
+// TestValuesInACapturedContainer verifies that a function that runs later knows
+// what it stored in an object it captured, under every name of that object.
+func TestValuesInACapturedContainer(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "captured-containers.txt")
+}
+
+// TestNamesOfAnotherTypeThanTheirObject verifies that a function that names an
+// object is seen to hold it, also when the type of the name shows a number or a
+// text there.
+func TestNamesOfAnotherTypeThanTheirObject(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "names-of-another-type.txt")
+}
+
 // TestPackagesAsObjects verifies that a constant that is not exported stays
 // trusted when a package is taken as an object.
 func TestPackagesAsObjects(test *testing.T) {
@@ -196,6 +211,21 @@ func TestAWriteUnderAKeyFitsEveryNameOfIt(test *testing.T) {
 	expectPrograms(test, "keys-of-several-names.txt")
 }
 
+// TestFactsOfEveryElement verifies that a condition of every element of a list holds
+// for the elements of the lists it spreads, and that a condition that reads another
+// element of the same list ends.
+func TestFactsOfEveryElement(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "facts-of-every-element.txt")
+}
+
+// TestCounterexamplesOfLoops verifies that a disproof of a loop names a run that
+// exists: with every iteration it takes, and with no state of another loop.
+func TestCounterexamplesOfLoops(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "counterexamples-of-loops.txt")
+}
+
 // TestAPassOfALoopSeesWhatTheOneBeforeChanged verifies that an object that the
 // end of a loop changes through a weaker type is not proven at the start of it.
 func TestAPassOfALoopSeesWhatTheOneBeforeChanged(test *testing.T) {
@@ -215,6 +245,13 @@ func TestUnknownValuesInARing(test *testing.T) {
 func TestADisposalEndsWhatIsKnown(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "disposed-at-the-end.txt")
+}
+
+// TestElementsOfSpreadLists verifies that an element of an array literal is one of its
+// values or one of a spread list, and that the other lists can be empty.
+func TestElementsOfSpreadLists(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "elements-of-spread-lists.txt")
 }
 
 // TestTypesThatReferToThemselves verifies that an intersection of a type with a Record
@@ -238,6 +275,13 @@ func TestFieldsBehindASpread(test *testing.T) {
 	expectPrograms(test, "fields-behind-a-spread.txt")
 }
 
+// TestFieldsOfConditionalTypes verifies that a type which is not written out until somebody
+// asks for its fields hides none of them.
+func TestFieldsOfConditionalTypes(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "fields-of-conditional-types.txt")
+}
+
 // TestMembersOfPackages verifies that only a type that can stand for an object of a package
 // with a value among its members has a getter of the package.
 func TestMembersOfPackages(test *testing.T) {
@@ -250,6 +294,31 @@ func TestMembersOfPackages(test *testing.T) {
 func TestNamesOfAKey(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "names-of-a-key.txt")
+}
+
+// TestFunctionsThatGiveThemselvesAway verifies that a function expression which uses its
+// own name other than by calling it holds what it captured after the call returned, and
+// that the name alone does not run a generator to its end.
+func TestFunctionsThatGiveThemselvesAway(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "functions-that-give-themselves-away.txt")
+}
+
+// TestCallbacksThatRunAtOnce verifies that a function is over with the call that gets it
+// only as a callback which the standard library runs, also under its own name, not as
+// another argument, as a callback of a method that the project puts in its place, or under
+// the name of a declaration or of a constant.
+func TestCallbacksThatRunAtOnce(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "callbacks-that-run-at-once.txt")
+}
+
+// TestObjectsKnownInTwoWays verifies that a write through a weaker name reaches an object
+// that the prover knows without a type in one place and with one in another: a literal,
+// and the variable that an assignment gives it to.
+func TestObjectsKnownInTwoWays(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-known-in-two-ways.txt")
 }
 
 // TestFunctionsUnderNoKnownName verifies that a function counts for every name when the

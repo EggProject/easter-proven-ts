@@ -107,23 +107,32 @@ const (
 	ExecutionStepLimit = 100_000
 	// ExecutionDepthLimit is how many calls an execution nests.
 	ExecutionDepthLimit = 200
-	// MaximumSearchedTypes ends the search in a type that refers to itself and
-	// makes a new type at every step. An ended search counts as the strict
-	// answer: no fact is kept.
-	MaximumSearchedTypes = 100
-	// MaximumBroughtTypes ends the search in the types of the objects that the
-	// packages of a project give it, all together. An ended search counts as the
-	// strict answer: every member can be a getter of such an object. Two calls
-	// of react bring 544 types with 29,005 parts, one of effect 513 types.
-	MaximumBroughtTypes = 10_000
-	// MaximumBroughtParts ends the same search. It counts the members of these
-	// types, their type arguments, the types of a union and the length of a
-	// text, because a tuple that is longer at every step took 4 GB before it was
-	// in the 10,000th type, and takes 239 MB with this limit.
-	MaximumBroughtParts = 300_000
+	// CommonQuestions is how often the goals without a constant are proven in one
+	// question: once for all, and once more without those that are false. Every
+	// goal it does not prove gets a question of its own.
+	CommonQuestions = 2
+	// MaximumSearchedTypes ends a search in a type that makes a new type at every
+	// step. An ended search counts as the strict answer: no fact is kept. A type of
+	// a real project has to stay below it: two calls of react give 544 types with
+	// 29,005 parts, one of effect 513 types.
+	MaximumSearchedTypes = 10_000
+	// MaximumSearchedParts ends the same search. It counts the type arguments, the
+	// types of a union and the length of a text, because a tuple that is longer at
+	// every step took 4 GB before it was in the 10,000th type, and takes 132 MB
+	// with this limit.
+	MaximumSearchedParts = 300_000
+	// MaximumTypeDepth ends the same search at a type whose type arguments go
+	// further into one another, as in Box<Box<Box<string>>>. TypeScript stops at the
+	// same number of instantiations in one another (TS2589).
+	MaximumTypeDepth = 100
 	// CharactersOfAPart is how many characters of a text count as one part: they
-	// take about as much memory as one type.
-	CharactersOfAPart = 100
+	// take about as much memory as one entry in a list of types.
+	CharactersOfAPart = 10
+	// SharedMapBits is how many bits of the number of a key choose the branch at one
+	// level of a map whose copies share their parts, and SharedMapBranches the
+	// number of branches. A change copies one part of this size at every level.
+	SharedMapBits     = 4
+	SharedMapBranches = 1 << SharedMapBits
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8
@@ -141,6 +150,12 @@ const (
 	// MaximumWrittenPlaces is how many objects inside an argument the ownership rules tell
 	// apart when a function writes them. A function that writes more can write every one.
 	MaximumWrittenPlaces = 16
+	// LongestScriptWithoutNames is the length of the formulas of one query from which
+	// on they share the names of their parts. The longest query of tests/fixtures has
+	// 269,184 characters, so all of them keep the steps they have without names. A
+	// function with 40 early returns has 1.31 MB and needs fewer steps without names.
+	// One with 60 has 2.94 MB, which names make 0.18 MB, and needs fewer steps with them.
+	LongestScriptWithoutNames = 2_000_000
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.
@@ -272,6 +287,91 @@ const (
 	// (https://docs.npmjs.com/cli/using-npm/config#umask).
 	TestFileMode       = 0o644
 	TestExecutableMode = 0o755
+	// LargestTestGrowth is how many times more memory a program with two more steps
+	// can need. A walk that doubles at every step needs four times as much.
+	LargestTestGrowth = 1.5
+	// LargestTestGrowthPerDoubling is how many times more memory a program needs
+	// that is twice as large. Four times is the square.
+	LargestTestGrowthPerDoubling = 3
+	// LargestTestFormulaGrowth is how many times longer the largest query of a
+	// program can be when the program has twice as many conditions.
+	LargestTestFormulaGrowth = 3
+	// LongestTestText ends a round with random terms whose text without names grew
+	// too long to be compared.
+	LongestTestText = 50_000
+	// FewTestRows and ManyTestRows are the numbers of rows of a table for which
+	// the number of queries must be the same.
+	FewTestRows  = 4
+	ManyTestRows = 40
+	// MostMemoryOfOneEndlessType is how many bytes the analysis of a program with
+	// a type that has no end can allocate, and MostMemoryOfEndlessTypeCalls is
+	// that of 100 calls with such a type.
+	MostMemoryOfOneEndlessType   = 40_000_000
+	MostMemoryOfEndlessTypeCalls = 150_000_000
+	// MostMemoryOfAGrowingType is the same for a type whose text grows at every
+	// step, MostMemoryOfOneComparison for two types without an end that are
+	// compared, and MostMemoryOfSmallTypes for a few lines with other types.
+	MostMemoryOfAGrowingType  = 1_000_000_000
+	MostMemoryOfOneComparison = 600_000_000
+	MostMemoryOfSmallTypes    = 400_000_000
+	// FewDoublingSteps and ManyDoublingSteps are the numbers of steps after which
+	// a walk that doubles at every step needs more memory than the rest of the
+	// analysis. FurtherDoublingSteps make such a walk four times as long.
+	FewDoublingSteps     = 14
+	ManyDoublingSteps    = 18
+	FurtherDoublingSteps = 2
+	// EndlessDoublingSteps is for a walk that takes time and no memory: when each
+	// step doubles it, the test does not end before the time limit of the tests.
+	EndlessDoublingSteps = 40
+	// DistanceOfBounds makes the second bound of a step larger than the first one.
+	DistanceOfBounds = 100
+	// GrowthStepsOfCostlyPrograms and the three after it are the numbers of steps
+	// after which work that grows with the square needs more memory than the rest
+	// of the analysis. The cheaper one step is, the more of them it takes.
+	GrowthStepsOfCostlyPrograms   = 100
+	GrowthStepsOfUsualPrograms    = 400
+	GrowthStepsOfCheapPrograms    = 1000
+	GrowthStepsOfCheapestPrograms = 3000
+	// TypesInARow is how many types stand in a row in the tests of the search in a
+	// type: far less than MaximumSearchedTypes.
+	TypesInARow = 200
+	// PathsOfAScript is how many paths the smaller query of a test has. With twice as
+	// many the script is longer than LongestScriptWithoutNames.
+	PathsOfAScript = 340
+	// LevelsOfQuantifiers is how many quantifiers stand inside one another in the
+	// smaller program of a test, and MoreLevelsOfQuantifiers in the larger one.
+	LevelsOfQuantifiers     = 3
+	MoreLevelsOfQuantifiers = 4
+	// ConditionsInARow and ConditionsInALoop are the sizes of the smaller programs
+	// whose formulas are measured. ConditionsWithAnUnknownValue and
+	// ConditionsWithNamedParts make a term so long that parts of it get a name.
+	ConditionsInARow             = 20
+	ConditionsInALoop            = 6
+	ConditionsWithAnUnknownValue = 14
+	ConditionsWithNamedParts     = 12
+	// PartsOfALargeType is more than the 100 types after which the search for the
+	// parts of a type once ended.
+	PartsOfALargeType = 150
+	// CallsWithAnEndlessType, InterfacesOfSmallTypes and AliasesInsideOfOneAnother
+	// are the sizes of the programs whose types are searched.
+	CallsWithAnEndlessType    = 100
+	InterfacesOfSmallTypes    = 22
+	AliasesInsideOfOneAnother = 60
+	// FunctionTypesInsideOfOneAnother give more than 4,000 ways into the last one.
+	FunctionTypesInsideOfOneAnother = 12
+	// ReadsOfOneObject is how often a function of a test reads one object, and
+	// LengthOfAChain how many constants a chain of hypotheses connects.
+	ReadsOfOneObject = 50
+	LengthOfAChain   = 40
+	// KeysOfASharedMap are more than 256: from there on three levels of a map with
+	// sixteen branches are used. ChangesOfASharedMap is how often a test changes it.
+	KeysOfASharedMap    = 600
+	ChangesOfASharedMap = 4_000
+	// RoundsOfRandomTerms with OperationsOfARound each make terms of which at least
+	// LeastTermsWithNames are so long that a part gets a name.
+	RoundsOfRandomTerms = 100
+	OperationsOfARound  = 60
+	LeastTermsWithNames = 500
 )
 
 // Shared constants: no settings, but constants that more than one package of the
@@ -345,4 +445,30 @@ const (
 	// file that describes a package.
 	NodeModules = "node_modules"
 	PackageFile = "package.json"
+)
+
+// LongestRepeatedText is the length in bytes up to which a part of a formula
+// is written wherever it is used. A longer part gets a name and is written
+// once.
+const LongestRepeatedText = 4096
+
+// The names in a formula. No prefix starts with another one, so two kinds of
+// names never meet.
+const (
+	// ConstantNamePrefix starts the name of a constant.
+	ConstantNamePrefix = "variable"
+	// InvariantRelation is the name of the relation of the Horn clauses that
+	// Spacer gets for a loop.
+	InvariantRelation = "Invariant"
+	// PredicateNamePrefix starts the name of the unknown invariant of a loop.
+	PredicateNamePrefix = "predicate"
+	// NextNameSuffix ends the name of a constant in the next iteration of a loop.
+	NextNameSuffix = "_next"
+	// SharedNamePrefix starts the name of a part that is written once.
+	SharedNamePrefix = "shared"
+	// SharedNameHashBytes is the length of the hash in the name of such a part.
+	SharedNameHashBytes = 16
+	// PriorNamePrefix starts the name of a part that stands before a part with a
+	// name.
+	PriorNamePrefix = "prior"
 )

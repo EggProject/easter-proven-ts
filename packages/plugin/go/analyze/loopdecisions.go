@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -10,23 +11,21 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// The names of the relation and of the constants of the Horn clauses Spacer
-// gets for a loop.
-const (
-	invariantRelation = "Invariant"
-	predicatePrefix   = "predicate"
-	nextSuffix        = "_next"
-)
-
 // dependentLoops are the loops whose state an obligation depends on: its
 // goal, value or path mentions a constant of their state, directly or
 // through the hypotheses about the constants it mentions.
 func (prover *prover) dependentLoops(current *obligation) []*loop {
+	return prover.loopsBehind(append([]smt.Term{current.goal, current.term}, current.path...), prover.hypotheses)
+}
+
+// loopsBehind are the loops whose state terms depend on, directly or through
+// the hypotheses.
+func (prover *prover) loopsBehind(terms, hypotheses []smt.Term) []*loop {
 	if len(prover.loops) == settings.EmptyLength {
 		return nil
 	}
 
-	mentioned := connectedConstants(append([]smt.Term{current.goal, current.term}, current.path...), prover.hypotheses)
+	mentioned := connectedConstants(terms, hypotheses)
 
 	var dependent []*loop
 
@@ -44,34 +43,63 @@ func (prover *prover) dependentLoops(current *obligation) []*loop {
 }
 
 // connectedConstants are the constants the terms mention and every constant
-// a hypothesis relates to one of them, repeated until nothing is added.
+// a hypothesis relates to one of them, also through others. Each hypothesis is
+// read once, and joins its constants when the first one of them is reached: the
+// result does not depend on the order of the hypotheses.
 func connectedConstants(terms, hypotheses []smt.Term) map[string]bool {
-	mentioned := map[string]bool{}
+	connected := map[string]bool{}
 	for _, current := range terms {
-		addConstants(mentioned, current)
+		addConstants(connected, current)
 	}
 
-	used := make([]bool, len(hypotheses))
-	for connectOnce(mentioned, hypotheses, used) {
-	}
+	mentioning := hypothesesByConstant(hypotheses)
 
-	return mentioned
-}
-
-// connectOnce adds the constants of every unused hypothesis that mentions a
-// constant of mentioned, and reports whether it added any.
-func connectOnce(mentioned map[string]bool, hypotheses []smt.Term, used []bool) bool {
-	changed := false
-
-	for index, hypothesis := range hypotheses {
-		if !used[index] && mentionsAny(hypothesis, mentioned) {
-			used[index], changed = true, true
-
-			addConstants(mentioned, hypothesis)
+	// The list grows while it is read.
+	reached := slices.Collect(maps.Keys(connected))
+	for index := settings.FirstElement; index < len(reached); index++ {
+		for _, hypothesis := range mentioning[reached[index]] {
+			reached = append(reached, hypothesis.takenInto(connected)...)
 		}
 	}
 
-	return changed
+	return connected
+}
+
+// connection is the constants of a hypothesis, until they are taken.
+type connection struct{ constants []string }
+
+// takenInto adds the constants to others, the first time, and returns those that
+// are new there.
+func (current *connection) takenInto(connected map[string]bool) []string {
+	further := slices.DeleteFunc(current.constants, func(constant string) bool { return connected[constant] })
+	current.constants = nil
+
+	for _, constant := range further {
+		connected[constant] = true
+	}
+
+	return further
+}
+
+func hypothesesByConstant(hypotheses []smt.Term) map[string][]*connection {
+	mentioning := map[string][]*connection{}
+
+	for _, hypothesis := range hypotheses {
+		current := &connection{constants: constantsOf(hypothesis)}
+		for _, constant := range current.constants {
+			mentioning[constant] = append(mentioning[constant], current)
+		}
+	}
+
+	return mentioning
+}
+
+// constantsOf are the constants a term mentions, each once.
+func constantsOf(current smt.Term) []string {
+	constants := map[string]bool{}
+	addConstants(constants, current)
+
+	return slices.Collect(maps.Keys(constants))
 }
 
 func addConstants(mentioned map[string]bool, current smt.Term) {
@@ -93,12 +121,23 @@ type loopDecision struct {
 }
 
 // decideAfterLoops decides an obligation that the invariants Houdini found
-// do not prove: Spacer searches an invariant over the boolean abstraction of
-// the candidates of each loop it depends on; bounded unrolling of a single
-// loop looks for a real counterexample; otherwise it is CP200 with what was
-// tried.
+// do not prove: bounded unrolling of a single loop looks for a real
+// counterexample; Spacer searches an invariant over the boolean abstraction of
+// the candidates of each loop it depends on; otherwise it is CP200 with what was
+// tried. Unrolling comes first, because it costs z3 less, and a counterexample
+// it finds leaves nothing to search an invariant for.
 func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, loops []*loop, candidate string) {
 	tried := loopDecision{spacer: nil, unrolled: ""}
+
+	tried.unrolled = "bounded unrolling is used only for an obligation that depends on one loop"
+	if len(loops) == singleArgument {
+		counterexample := prover.unrolledCounterexample(loops[settings.FirstElement], current, &tried)
+		if counterexample != "" {
+			analyzer.reportLoopCounterexample(prover, current, counterexample)
+
+			return
+		}
+	}
 
 	for _, dependent := range slices.Backward(loops) {
 		answer := prover.spacer(dependent, current)
@@ -109,16 +148,6 @@ func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, 
 		}
 
 		tried.spacer = append(tried.spacer, answer)
-	}
-
-	tried.unrolled = "bounded unrolling is used only for an obligation that depends on one loop"
-	if len(loops) == singleArgument {
-		counterexample := prover.unrolledCounterexample(loops[settings.FirstElement], current, &tried)
-		if counterexample != "" {
-			analyzer.reportLoopCounterexample(prover, current, counterexample)
-
-			return
-		}
 	}
 
 	analyzer.reportUnproven(prover.file, current.node, &diagnostic.UnprovenReport{
@@ -217,21 +246,24 @@ func (prover *prover) abstractionOf(current *loop, goal smt.Term) abstraction {
 
 		result.declarations = append(
 			result.declarations,
-			smt.Declaration{Name: state.Text + nextSuffix, Sort: state.Sort},
+			smt.Declaration{Name: state.Text + settings.NextNameSuffix, Sort: state.Sort},
 		)
 	}
 
 	for index := range predicates {
-		name := predicatePrefix + strconv.Itoa(index)
-		result.declarations = append(result.declarations,
-			smt.Declaration{Name: name, Sort: smt.Boolean}, smt.Declaration{Name: name + nextSuffix, Sort: smt.Boolean})
+		name := settings.PredicateNamePrefix + strconv.Itoa(index)
+		result.declarations = append(
+			result.declarations,
+			smt.Declaration{Name: name, Sort: smt.Boolean},
+			smt.Declaration{Name: name + settings.NextNameSuffix, Sort: smt.Boolean},
+		)
 	}
 
 	return result
 }
 
 // application applies the invariant relation to the boolean slots and the
-// predicate constants, now (suffix "") or next (suffix nextSuffix).
+// predicate constants, now (suffix "") or next (suffix settings.NextNameSuffix).
 func (abstracted *abstraction) application(current *loop, suffix string) smt.Application {
 	arguments := make([]smt.Term, settings.EmptyLength, len(abstracted.booleans)+len(abstracted.predicates))
 	for _, index := range abstracted.booleans {
@@ -239,14 +271,15 @@ func (abstracted *abstraction) application(current *loop, suffix string) smt.App
 	}
 
 	for index := range abstracted.predicates {
-		arguments = append(arguments, smt.Variable(predicatePrefix+strconv.Itoa(index)+suffix, smt.Boolean))
+		name := settings.PredicateNamePrefix + strconv.Itoa(index) + suffix
+		arguments = append(arguments, smt.Variable(name, smt.Boolean))
 	}
 
-	return smt.Application{Relation: invariantRelation, Arguments: arguments}
+	return smt.Application{Relation: settings.InvariantRelation, Arguments: arguments}
 }
 
 // definitions relate the predicate constants to the predicates of the state,
-// now (suffix "") or next (suffix nextSuffix).
+// now (suffix "") or next (suffix settings.NextNameSuffix).
 func (abstracted *abstraction) definitions(current *loop, suffix string) []smt.Term {
 	replacements := map[string]smt.Term{}
 
@@ -257,7 +290,7 @@ func (abstracted *abstraction) definitions(current *loop, suffix string) []smt.T
 
 	terms := make([]smt.Term, settings.EmptyLength, len(abstracted.predicates))
 	for index, predicate := range abstracted.predicates {
-		name := smt.Variable(predicatePrefix+strconv.Itoa(index)+suffix, smt.Boolean)
+		name := smt.Variable(settings.PredicateNamePrefix+strconv.Itoa(index)+suffix, smt.Boolean)
 		terms = append(terms, smt.Equal(name, smt.Substitute(predicate, replacements)))
 	}
 
@@ -278,21 +311,22 @@ func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.Horn
 	start := slices.Concat(prover.cheapHypotheses(prover.knownAtStart(current)), current.entryPath)
 	step := slices.Concat(prover.cheapHypotheses(positionsBefore(current.bodyHypotheses)),
 		candidateTerms(current.kept), current.endPath,
-		abstracted.definitions(current, ""), abstracted.definitions(current, nextSuffix))
+		abstracted.definitions(current, ""), abstracted.definitions(current, settings.NextNameSuffix))
 
 	for index := range current.slots {
 		slot := &current.slots[index]
 		start = append(start, smt.Equal(slot.state, slot.initial))
-		step = append(step, smt.Equal(smt.Variable(slot.state.Text+nextSuffix, slot.state.Sort), slot.next))
+		next := smt.Variable(slot.state.Text+settings.NextNameSuffix, slot.state.Sort)
+		step = append(step, smt.Equal(next, slot.next))
 	}
 
-	now, next := abstracted.application(current, ""), abstracted.application(current, nextSuffix)
+	now, next := abstracted.application(current, ""), abstracted.application(current, settings.NextNameSuffix)
 	query := slices.Concat(prover.cheapHypotheses(prover.allPositions()), obligation.path,
 		abstracted.definitions(current, ""), []smt.Term{smt.Not(obligation.goal)})
 
 	return &smt.HornQuery{
 		Declarations: abstracted.declarations,
-		Relations:    []smt.Relation{{Name: invariantRelation, Sorts: sorts}},
+		Relations:    []smt.Relation{{Name: settings.InvariantRelation, Sorts: sorts}},
 		Clauses: []smt.Clause{
 			{Head: &now, Premises: nil, Constraints: append(start, abstracted.definitions(current, "")...)},
 			{Head: &next, Premises: []smt.Application{now}, Constraints: step},

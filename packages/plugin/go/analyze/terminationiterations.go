@@ -136,7 +136,7 @@ func (prover *prover) recordPattern(element *shimast.Node) {
 
 	if symbol := prover.symbolOf(element.Name()); symbol != nil {
 		prover.reads = append(prover.reads, readValue{
-			node: nil, read: prover.state[symbol], constants: noVariables, index: nil,
+			node: nil, read: prover.state.at(symbol), constants: noVariables, index: nil,
 		})
 	}
 }
@@ -199,7 +199,7 @@ func (prover *prover) indexConstants(node *shimast.Node) map[string]bool {
 		return nil
 	}
 
-	current, found := prover.state[prover.symbolOf(index)]
+	current, found := prover.state.get(prover.symbolOf(index))
 	if !found || !current.isScalar() {
 		return nil
 	}

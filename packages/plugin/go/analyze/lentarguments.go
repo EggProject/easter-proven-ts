@@ -60,6 +60,8 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 	walker.summary.unknown = walker.summary.unknown || effects.unknown
 	walker.summary.callsBack = walker.summary.callsBack || effects.callsBack
 
+	walker.summary.variables.joins(effects.variables)
+
 	for symbol := range effects.written {
 		walker.changedHolders(walker.symbolHolders(symbol), true)
 		walker.changedAnywhere(walker.symbolHolders(symbol))
@@ -69,11 +71,13 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 
 // writesMeanwhile checks the variables a callee writes besides its arguments.
 func (walker *ownershipWalker) writesMeanwhile(node *shimast.Node, effects *functionEffects) {
-	if walker.summary != nil {
+	if walker.summary != nil || walker.state.started.length == settings.EmptyLength &&
+		len(walker.sharedParts) == settings.EmptyLength && walker.finishing == settings.EmptyLength && !walker.lends {
+		// Nothing is left that the change of a variable could disturb.
 		return
 	}
 
-	for _, symbol := range inDeclarationOrder(effects.written) {
+	for _, symbol := range walker.writtenHere(effects) {
 		walker.changesLent(node, walker.symbolHolders(symbol), walker.analyzer.bindingType(symbol))
 	}
 }
@@ -527,7 +531,7 @@ func (walker *ownershipWalker) argumentMeanwhile(
 
 	for _, current := range argument.holders {
 		relied := walker.reliedFrom(argument, current)
-		if relied == "" || !canChangeDuring(effects, argument, current) {
+		if relied == "" || !walker.analyzer.canChangeDuring(effects, argument, current) {
 			continue
 		}
 
@@ -560,12 +564,12 @@ func (walker *ownershipWalker) reliedFrom(argument *lentArgument, current *holde
 // canChangeDuring reports whether code that writes the variable an argument
 // comes from can run during the call: the callee writes it itself, or other
 // code can when the variable is declared outside this function.
-func canChangeDuring(effects *functionEffects, argument *lentArgument, current *holder) bool {
+func (analyzer *Analyzer) canChangeDuring(effects *functionEffects, argument *lentArgument, current *holder) bool {
 	if !current.mutable {
 		return false
 	}
 
-	return effects.written[current.symbol] || current.kind == holderOuter &&
+	return analyzer.writes(effects, current.symbol) || current.kind == holderOuter &&
 		(effects.callsBack && effects.unknown || argument.effect.awaited != nil)
 }
 
@@ -770,11 +774,11 @@ func (walker *ownershipWalker) lentHolders(lent *lentArgument) {
 // changesCaptured reports whether a nested function can change one of the
 // values it captures.
 func (walker *ownershipWalker) changesCaptured(function *shimast.Node, captured []*holder) bool {
-	written := walker.analyzer.effectsOf(function).written
+	effects := walker.analyzer.effectsOf(function)
 
 	return slices.ContainsFunc(captured, func(current *holder) bool {
 		// A nested function that writes this is not told apart: it counts.
-		return current.symbol == nil || written[current.symbol]
+		return current.symbol == nil || walker.analyzer.writes(effects, current.symbol)
 	})
 }
 
@@ -800,34 +804,40 @@ func parameterAt(parameters []*shimast.Node, index int) *shimast.Node {
 // the type arguments can have a condition, which TypeScript does not show:
 // only a promise, which settles once, keeps it.
 func (analyzer *Analyzer) foreignType(current *shimchecker.Type) bool {
-	return analyzer.foreignInside(current, map[*shimchecker.Type]bool{})
+	known, found := analyzer.foreignTypes[current]
+	if !found {
+		known = analyzer.newTypeSearch().isForeign(current)
+		analyzer.foreignTypes[current] = known
+	}
+
+	return known
 }
 
-// foreignInside searches a type that can refer to itself. A generic type can
+// isForeign searches a type that can refer to itself. A generic type can
 // make a new type at every step (type Grow<Value> = Map<string,
-// Grow<Value[]>>), so the search also ends after a number of types, and then
-// the value counts as one of the project.
-func (analyzer *Analyzer) foreignInside(current *shimchecker.Type, seen map[*shimchecker.Type]bool) bool {
-	foreign := func(part *shimchecker.Type) bool { return analyzer.foreignInside(part, seen) }
+// Grow<Value[]>>), so the search has an end (typeSearch), and then the value
+// counts as one of the project.
+func (search *typeSearch) isForeign(current *shimchecker.Type) bool {
+	analyzer := search.analyzer
 
 	switch {
 	case current == nil:
 		return false
-	case seen[current]:
+	case search.seen[current]:
 		return true
-	case len(seen) >= settings.MaximumSearchedTypes:
+	case search.isEndless():
 		return false
 	case !analyzer.isReferenceType(current):
 		return true
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		seen[current] = true
+		search.enter(current)
 
-		return all(current.Types(), foreign)
+		return all(current.Types(), search.isForeign)
 	default:
-		seen[current] = true
+		search.enter(current)
 
 		return analyzer.namedOutside(current) && !analyzer.hidesCondition(current) &&
-			all(analyzer.typeArguments(current), foreign)
+			all(analyzer.typeArguments(current), search.isForeign)
 	}
 }
 

@@ -103,13 +103,6 @@ func (analyzer *Analyzer) keysAreTexts(arguments []*shimast.Node) bool {
 	return len(parts) > settings.EmptyLength && analyzer.isTextType(parts[settings.FirstElement])
 }
 
-// hasUnnamed reports whether the project puts a function into an object of a known
-// type under an unknown name.
-func (index *memberIndex) hasUnnamed(kind memberKind) bool {
-	return slices.ContainsFunc(index.functions[memberKey{name: anyName, kind: kind}],
-		func(member memberFunction) bool { return member.unnamed })
-}
-
 // runsUnderSymbol reports whether the language finds the functions of a kind of run
 // only under a symbol. The steps of an iterator have texts as names, but only a
 // function under a symbol gives an iterator of the project.
@@ -135,14 +128,14 @@ func (index *memberIndex) givesIterators() bool {
 // of the receiver, can be a function that was put into an object under an unknown
 // name.
 func (analyzer *Analyzer) canHaveUnnamed(member memberFunction, name string, receiver *shimchecker.Type) bool {
-	switch {
-	case member.text && strings.HasPrefix(name, symbolNameSign):
-		return false
-	case !member.unnamed || member.into == nil:
-		return true
-	default:
-		return analyzer.canBeUnderType(member.into, receiver)
-	}
+	return member.fitsName(name) &&
+		(!member.unnamed || member.into == nil || analyzer.canBeUnderType(member.into, receiver))
+}
+
+// fitsName reports whether a member with a name can be the function: one that was
+// put into an object under a text is under no symbol.
+func (member *memberFunction) fitsName(name string) bool {
+	return !member.text || !strings.HasPrefix(name, symbolNameSign)
 }
 
 // retyping is an assertion from one type to another that TypeScript does not accept
@@ -155,12 +148,6 @@ type retyping struct {
 	literal bool
 }
 
-// typePair is a question of canBeUnderType.
-type typePair struct {
-	made *shimchecker.Type
-	seen *shimchecker.Type
-}
-
 // canBeUnderType reports whether an object that has one type where the project
 // writes into it can have another type somewhere else: TypeScript accepts one for
 // the other, an assertion or a copy gives its members to another object, or a type
@@ -168,7 +155,7 @@ type typePair struct {
 func (analyzer *Analyzer) canBeUnderType(made, seen *shimchecker.Type) bool {
 	index := analyzer.memberIndex()
 
-	asked := typePair{made: made, seen: seen}
+	asked := typePair{first: made, second: seen}
 	if known, found := index.underType[asked]; found {
 		return known
 	}

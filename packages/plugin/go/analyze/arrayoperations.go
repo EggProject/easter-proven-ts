@@ -25,7 +25,7 @@ type arrayOperation struct {
 	copied *arraySnapshot
 	// state is the bindings when the method is called: the callback runs
 	// then, also when the prover applies it to an element read later.
-	state  map[*shimast.Symbol]value
+	state  *sharedMap[*shimast.Symbol, value]
 	method string
 	// label names the result in messages: items.map(...).
 	label string
@@ -105,7 +105,7 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 
 	result := evaluate(prover, &arrayOperation{
 		node: node, source: receiver.array, callback: callback, argument: argument, method: method,
-		label: nodeText(prover.file, callee) + "(...)", state: copyState(prover.state),
+		label: nodeText(prover.file, callee) + "(...)", state: prover.state.copied(),
 		copied: prover.snapshotOf(receiver.array), epoch: prover.epoch,
 		elementsEpoch: prover.callbackEpoch(argument), changes: prover.analyzer.changesInCallback(argument),
 	})
@@ -219,7 +219,7 @@ func (prover *prover) inline(operation *arrayOperation, argument value) (value, 
 	}
 
 	state, path, obligations := prover.state, prover.path, len(prover.obligations)
-	prover.state = copyState(operation.state)
+	prover.state = operation.state.copied()
 
 	if parameters := operation.callback.Parameters(); len(parameters) == singleParameter {
 		name := parameters[settings.FirstElement].Name()
@@ -229,7 +229,7 @@ func (prover *prover) inline(operation *arrayOperation, argument value) (value, 
 			return unknownValue(), false
 		}
 
-		prover.state[prover.symbolOf(name)] = argument
+		prover.state.set(prover.symbolOf(name), argument)
 	}
 
 	inlined, epoch := unknownValue(), operation.epoch
@@ -304,8 +304,8 @@ func (prover *prover) derivedArray(
 		element: nil, given: given, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true,
 		identity: newIdentity(), split: groupsOf(operation.source),
 		snapshot: &arraySnapshot{
-			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil,
-			literal: false,
+			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil,
+			instantiating: false, read: nil, at: nil, literal: false,
 		},
 	})
 }
@@ -599,13 +599,18 @@ func (prover *prover) quantified(
 	result := prover.freshVariable(smt.Boolean)
 	guard := kind.guard(result)
 
-	prover.addQuantified(operation.source, quantifiedFact{guard: guard, holds: func(element value) (smt.Term, bool) {
+	// The witness exists when the guard does not hold, so the new fact says
+	// nothing about it. Reading it after the fact would run the callback for the
+	// witness a second time, and a quantifier in it twice at every level.
+	before := prover.readBefore(operation.source)
+	witness, facts := prover.elementWhen(operation.source, nil, text, smt.Not(guard))
+
+	prover.addQuantified(quantifiedFact{guard: guard, holds: func(element value) (smt.Term, bool) {
 		condition, known := holds(element)
 
 		return kind.expected(condition), known
-	}}, "every element when "+text+" is "+kind.guardText)
+	}}, before, "every element when "+text+" is "+kind.guardText)
 
-	witness, facts := prover.elementWhen(operation.source, nil, text, smt.Not(guard))
 	if condition, known := holds(witness); known {
 		prover.assume(
 			[]smt.Term{implies(smt.Not(guard), smt.And(append(facts, smt.Not(kind.expected(condition)))...))},

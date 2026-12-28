@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"iter"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -16,66 +17,28 @@ type recursivePart struct {
 	runs []codeRun
 }
 
-// partSearch is the state of Tarjan's algorithm: the order in which the codes
-// were found, and the earliest code that each one reaches.
-type partSearch struct {
-	graph    *callGraph
-	found    map[*shimast.Node]int
-	earliest map[*shimast.Node]int
-	open     map[*shimast.Node]bool
-	stack    []*shimast.Node
-}
-
 // findParts finds the strongly connected parts of the graph.
 func (graph *callGraph) findParts() {
-	codes := graph.runningCodes()
+	finished := map[*shimast.Node]bool{}
+	isFinished := func(code *shimast.Node) bool { return finished[code] }
 
-	search := &partSearch{
-		graph: graph, found: map[*shimast.Node]int{}, earliest: map[*shimast.Node]int{},
-		open: map[*shimast.Node]bool{}, stack: nil,
-	}
-
-	for _, code := range codes {
-		if _, visited := search.found[code]; !visited {
-			search.from(code)
+	for _, start := range graph.runningCodes() {
+		if finished[start] {
+			continue
 		}
+
+		searchComponents(start, graph.nextOf, isFinished, func(component []*shimast.Node) {
+			for _, code := range component {
+				finished[code] = true
+			}
+
+			graph.addPart(slices.DeleteFunc(slices.Clone(component), graph.isSharedPlace))
+		})
 	}
 
 	slices.SortFunc(graph.inOrder, func(left, right *recursivePart) int {
 		return graph.order(left.runs[settings.FirstElement].site, right.runs[settings.FirstElement].site)
 	})
-}
-
-// from searches the codes that a code can run, and closes its part when no
-// earlier code belongs to it.
-func (search *partSearch) from(code *shimast.Node) {
-	position := len(search.found)
-	search.found[code], search.earliest[code] = position, position
-	search.stack = append(search.stack, code)
-	search.open[code] = true
-
-	search.graph.eachNext(code, func(next *shimast.Node) {
-		if _, visited := search.found[next]; !visited {
-			search.from(next)
-			search.earliest[code] = min(search.earliest[code], search.earliest[next])
-		} else if search.open[next] {
-			search.earliest[code] = min(search.earliest[code], search.found[next])
-		}
-	})
-
-	if search.earliest[code] != position {
-		return
-	}
-
-	start := slices.Index(search.stack, code)
-	codes := slices.Clone(search.stack[start:])
-	search.stack = search.stack[:start]
-
-	for _, closed := range codes {
-		delete(search.open, closed)
-	}
-
-	search.graph.addPart(slices.DeleteFunc(codes, search.graph.isSharedPlace))
 }
 
 // addPart keeps a part whose codes can run themselves again.
@@ -174,8 +137,13 @@ func (change *sizeChange) falls() bool {
 // size that falls without an end, which the finitely many numbers and the lengths
 // do not allow. By their theorem this holds exactly when, in the closure under
 // composition, every change of a code to itself that equals its own repetition
-// has a size that falls. A closure that gets too large is undecided.
+// has a size that falls. A closure that gets too large is undecided. It has a change for
+// every two codes of a long circle, so everyCircleFalls decides the usual parts before.
 func alwaysFalls(changes []*sizeChange) bool {
+	if everyCircleFalls(changes) {
+		return true
+	}
+
 	closure := slices.Clone(changes)
 
 	for position := settings.FirstElement; position < len(closure); position++ {
@@ -191,6 +159,88 @@ func alwaysFalls(changes []*sizeChange) bool {
 	}
 
 	return true
+}
+
+// everyCircleFalls decides the size-change principle for the parts in which each size keeps
+// its place, in a time that follows their size: when no call of a circle raises a size, a
+// chain that never ends makes only finitely many of the calls that lower it. So these calls
+// are taken out, and what is left has to have no circle, or a further size for each one. The
+// general form of this method is that of Ben-Amram and Lee, Program termination analysis in
+// polynomial time (https://doi.org/10.1145/1180475.1180480). It finds less than the closure,
+// and never something that the closure refutes.
+func everyCircleFalls(changes []*sizeChange) bool {
+	for _, circle := range circlesOf(changes) {
+		left := withoutFallingCalls(circle)
+		if len(left) == len(circle) || !everyCircleFalls(left) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// circlesOf are the changes inside of each strongly connected part.
+func circlesOf(changes []*sizeChange) [][]*sizeChange {
+	next := map[*shimast.Node][]*shimast.Node{}
+	for _, change := range changes {
+		next[change.from] = append(next[change.from], change.into)
+	}
+
+	parts := map[*shimast.Node]int{}
+	count := settings.EmptyLength
+
+	for _, change := range changes {
+		if _, found := parts[change.from]; found {
+			continue
+		}
+
+		searchComponents(
+			change.from,
+			func(code *shimast.Node) iter.Seq[*shimast.Node] { return slices.Values(next[code]) },
+			func(code *shimast.Node) bool {
+				_, found := parts[code]
+
+				return found
+			},
+			func(component []*shimast.Node) {
+				for _, code := range component {
+					parts[code] = count
+				}
+
+				count++
+			},
+		)
+	}
+
+	circles := make([][]*sizeChange, count)
+
+	for _, change := range changes {
+		if part := parts[change.from]; part == parts[change.into] {
+			circles[part] = append(circles[part], change)
+		}
+	}
+
+	return slices.DeleteFunc(circles, func(circle []*sizeChange) bool { return len(circle) == settings.EmptyLength })
+}
+
+// withoutFallingCalls leaves out the calls that lower a size that no call of the circle
+// raises.
+func withoutFallingCalls(circle []*sizeChange) []*sizeChange {
+	var kept []changeArc
+
+	for arc := range circle[settings.FirstElement].arcs {
+		if arc.from == arc.into && !slices.ContainsFunc(circle, func(change *sizeChange) bool {
+			_, found := change.arcs[arc]
+
+			return !found
+		}) {
+			kept = append(kept, arc)
+		}
+	}
+
+	return slices.DeleteFunc(slices.Clone(circle), func(change *sizeChange) bool {
+		return slices.ContainsFunc(kept, func(arc changeArc) bool { return change.arcs[arc] })
+	})
 }
 
 // repeatsWithoutFall reports whether a change of a code to itself equals its own

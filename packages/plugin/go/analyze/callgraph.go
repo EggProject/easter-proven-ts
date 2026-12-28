@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"cmp"
+	"iter"
 	"maps"
 	"slices"
 	"strings"
@@ -172,23 +173,25 @@ func (graph *callGraph) has(run codeRun) bool {
 	})
 }
 
-// eachNext visits what a code can run. The codes of a shared edge follow after the place
+// nextOf are the codes that a code can run. The codes of a shared edge follow after the place
 // that stands for them, so that the edges of all places to all codes are never listed.
-func (graph *callGraph) eachNext(code *shimast.Node, visit func(next *shimast.Node)) {
+func (graph *callGraph) nextOf(code *shimast.Node) iter.Seq[*shimast.Node] {
 	if runs := graph.places[code]; runs != nil {
-		for _, next := range runs.codes {
-			visit(next)
+		return slices.Values(runs.codes)
+	}
+
+	return func(yield func(next *shimast.Node) bool) {
+		for _, run := range graph.runs[code] {
+			if !yield(run.code) {
+				return
+			}
 		}
 
-		return
-	}
-
-	for _, run := range graph.runs[code] {
-		visit(run.code)
-	}
-
-	for _, shared := range graph.shared[code] {
-		visit(shared.runs.place)
+		for _, shared := range graph.shared[code] {
+			if !yield(shared.runs.place) {
+				return
+			}
+		}
 	}
 }
 

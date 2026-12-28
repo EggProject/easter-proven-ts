@@ -73,6 +73,8 @@ type valueGroups struct {
 	made map[groupKey]*entity
 	// shown are the cells that hold a group instead of the entities of a cell.
 	shown map[*valueCell]*valueCell
+	// plain are the cells with the entities of a cell and of the groups in it.
+	plain map[*valueCell]*valueCell
 	// families are the members of an entity, and accessors its getters, also those that it
 	// has from other entities.
 	families  map[*entity]*valueCell
@@ -92,9 +94,9 @@ type valueGroups struct {
 
 func newValueGroups() *valueGroups {
 	return &valueGroups{
-		made: map[groupKey]*entity{}, shown: map[*valueCell]*valueCell{}, families: map[*entity]*valueCell{},
-		accessors: map[*entity]*valueCell{},
-		closed:    map[*entity]*entity{}, lists: map[*entity]*entity{}, contents: map[*entity]*valueCell{},
+		made: map[groupKey]*entity{}, shown: map[*valueCell]*valueCell{},
+		plain: map[*valueCell]*valueCell{}, families: map[*entity]*valueCell{}, accessors: map[*entity]*valueCell{},
+		closed: map[*entity]*entity{}, lists: map[*entity]*entity{}, contents: map[*entity]*valueCell{},
 		elements: map[*entity]*valueCell{}, views: map[hiddenName]*hiddenMember{},
 		members: map[hiddenName]*groupMember{}, getters: map[*entity]*sharedCalls{},
 		handed: map[*entity]*sharedCalls{},

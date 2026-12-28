@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -66,9 +67,15 @@ const memoryReason = "memory limit exhausted"
 // settings.ResourceLimit; tests set other limits. A solver without a path runs
 // nothing and answers every query with an UnavailableError.
 type Solver struct {
+	// open gives the path at the first query, or is nil (OpenAtFirstQuery).
+	open   func() (string, error)
 	Path   string
 	Rlimit uint64
 }
+
+// OpenAtFirstQuery makes the solver ask for its path when it gets its first
+// query, once: a program without a question needs no copy of z3.
+func (solver *Solver) OpenAtFirstQuery(open func() (string, error)) { solver.open = open }
 
 // UnavailableError reports that the z3 binary could not be started.
 type UnavailableError struct {
@@ -100,6 +107,15 @@ func checkCommand(query *Query) string {
 	return "(check-sat)\n"
 }
 
+func observedTerms(query *Query) []Term {
+	terms := make([]Term, len(query.Observe))
+	for index, current := range query.Observe {
+		terms[index] = current.Term
+	}
+
+	return terms
+}
+
 // Script renders the SMT-LIB2 script for query. The script is a function of
 // the query alone: the same query always gives the same text, and with the
 // same z3 binary the same answer.
@@ -114,20 +130,27 @@ func (solver *Solver) Script(query *Query) string {
 		fmt.Fprintf(&builder, "(declare-const %s %s)\n", declaration.Name, declaration.Sort.SMT())
 	}
 
-	for _, hypothesis := range query.Hypotheses {
-		fmt.Fprintf(&builder, "(assert %s)\n", hypothesis.Text)
+	formulas := append(slices.Clone(query.Hypotheses), query.Goal)
+	formulas = append(formulas, observedTerms(query)...)
+
+	texts, fit := writtenWithin(formulas, settings.LongestScriptWithoutNames)
+	if !fit {
+		names := naming{}
+		for index, formula := range formulas {
+			texts[index] = names.written(formula)
+		}
 	}
 
-	fmt.Fprintf(&builder, "(assert (not %s))\n", query.Goal.Text)
+	hypotheses, goal := texts[:len(query.Hypotheses)], texts[len(query.Hypotheses)]
+	for _, hypothesis := range hypotheses {
+		fmt.Fprintf(&builder, "(assert %s)\n", hypothesis)
+	}
+
+	fmt.Fprintf(&builder, "(assert (not %s))\n", goal)
 	builder.WriteString(checkCommand(query))
 	builder.WriteString("(get-info :reason-unknown)\n")
 
-	if len(query.Observe) > settings.EmptyLength {
-		observed := make([]string, settings.EmptyLength, len(query.Observe))
-		for _, current := range query.Observe {
-			observed = append(observed, current.Term.Text)
-		}
-
+	if observed := texts[len(query.Hypotheses)+singleTerm:]; len(observed) > settings.EmptyLength {
 		builder.WriteString("(get-value (" + strings.Join(observed, settings.Space) + "))\n")
 	}
 
@@ -136,12 +159,28 @@ func (solver *Solver) Script(query *Query) string {
 
 // Check decides query.
 func (solver *Solver) Check(query *Query) (Result, error) {
-	output, runError := runScript(solver.Path, solver.Script(query))
+	output, runError := solver.run(solver.Script(query))
 	if runError != nil {
 		return Result{Reason: "", Model: nil, Status: Unknown}, runError
 	}
 
 	return parseOutput(output, query)
+}
+
+// run runs z3 on a script.
+func (solver *Solver) run(script string) (string, error) {
+	if open := solver.open; open != nil {
+		solver.open = nil
+
+		path, openError := open()
+		if openError != nil {
+			return "", &UnavailableError{Cause: openError}
+		}
+
+		solver.Path = path
+	}
+
+	return runScript(solver.Path, script)
 }
 
 // limits are the options that bound the work and the memory of z3.
@@ -173,8 +212,10 @@ func runScript(path, script string) (string, error) {
 	command.Stdout, command.Stderr = &output, &errorOutput
 	runError := command.Run()
 
-	if startError, isStartError := errors.AsType[*exec.Error](runError); isStartError {
-		return "", &UnavailableError{Cause: startError}
+	// z3 ran when the error is an exit code. Every other error, also one about
+	// the file of an absolute path, says that it did not.
+	if _, isExitCode := errors.AsType[*exec.ExitError](runError); runError != nil && !isExitCode {
+		return "", &UnavailableError{Cause: runError}
 	}
 
 	if strings.HasPrefix(errorOutput.String(), outOfMemory) {

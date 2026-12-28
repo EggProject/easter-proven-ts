@@ -41,14 +41,33 @@ func (flow *programFlow) isPlain(current *shimchecker.Type) bool {
 		return current != nil
 	}
 
-	checker := flow.graph.analyzer.checker
-	if flow.ownLists || !flow.graph.analyzer.isArrayLike(current) {
-		return false
+	plain, found := flow.plain[current]
+	if !found {
+		plain = !flow.ownLists && flow.graph.analyzer.newTypeSearch().isPlain(current)
+		flow.plain[current] = plain
 	}
 
-	return !slices.ContainsFunc(
-		shimchecker.Checker_getTypeArguments(checker, current),
-		func(element *shimchecker.Type) bool { return !flow.isPlain(element) },
+	return plain
+}
+
+// isPlain reports whether a type holds nothing but lists and what is no object, at any
+// depth. A list type that leads back to itself holds nothing else; one that is a longer
+// type at every step counts as not plain.
+func (search *typeSearch) isPlain(current *shimchecker.Type) bool {
+	switch {
+	case current == nil:
+		return false
+	case isPrimitiveType(current) || search.seen[current]:
+		return true
+	case !search.analyzer.isArrayLike(current):
+		return false
+	default:
+		search.enter(current)
+	}
+
+	return !search.isEndless() && !slices.ContainsFunc(
+		search.analyzer.typeArguments(current),
+		func(element *shimchecker.Type) bool { return !search.isPlain(element) },
 	)
 }
 

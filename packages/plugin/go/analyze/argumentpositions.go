@@ -92,7 +92,7 @@ func (analyzer *Analyzer) lengthOfSpread(node *shimast.Node) (int, bool) {
 
 		// declare const values: [number, number] has no value.
 		value := constantInitializer(symbol)
-		if value == nil || !isOnlySpread(symbol) {
+		if value == nil || !analyzer.isOnlySpread(symbol) {
 			return settings.EmptyLength, false
 		}
 
@@ -109,7 +109,7 @@ func (analyzer *Analyzer) lengthOfSpread(node *shimast.Node) (int, bool) {
 // isOnlySpread reports whether every place that names a constant of its file
 // spreads its value or reads how long it is, so that nothing gets the array
 // itself.
-func isOnlySpread(symbol *shimast.Symbol) bool {
+func (analyzer *Analyzer) isOnlySpread(symbol *shimast.Symbol) bool {
 	declaration := symbol.ValueDeclaration()
 
 	statement := declaration.Parent.Parent
@@ -118,23 +118,11 @@ func isOnlySpread(symbol *shimast.Symbol) bool {
 		return false
 	}
 
-	only := true
-
-	var visit func(current *shimast.Node) bool
-
-	visit = func(current *shimast.Node) bool {
-		if current.Kind == shimast.KindIdentifier && current != declaration.Name() &&
-			current.Text() == symbol.Name() && !isSpread(outerParent(current).parent) && !isMeasured(current) {
-			only = false
-		}
-
-		current.ForEachChild(visit)
-
-		return !only
-	}
-	statement.Parent.ForEachChild(visit)
-
-	return only
+	return !slices.ContainsFunc(analyzer.usesIn(sourceFileOf(declaration)).written[symbol.Name()],
+		func(name *shimast.Node) bool {
+			return name != declaration.Name() && inside(name, statement.Parent) &&
+				!isSpread(outerParent(name).parent) && !isMeasured(name)
+		})
 }
 
 // isMeasured reports whether a name stands in a read of the length of its value.

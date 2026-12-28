@@ -83,7 +83,7 @@ func (prover *prover) startCode(function *shimast.Node) {
 
 		if name := parameter.Name(); name.Kind == shimast.KindIdentifier &&
 			parameter.AsParameterDeclaration().DotDotDotToken == nil {
-			entry = prover.state[prover.symbolOf(name)]
+			entry = prover.state.at(prover.symbolOf(name))
 		}
 
 		entries = append(entries, prover.sized(entry))

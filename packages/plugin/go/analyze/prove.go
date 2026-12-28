@@ -1,7 +1,7 @@
 package analyze
 
 import (
-	"fmt"
+	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -43,6 +43,8 @@ type prover struct {
 	// exposing are the unknown values that the exposure at work has met, or nil
 	// between two of them: what a value holds can lead back to it.
 	exposing map[exposedSource]bool
+	// exposedObjects are the objects that the exposure at work has met, or nil.
+	exposedObjects map[exposedObject]bool
 	// exposedAround are the objects whose containers the exposure at work has
 	// exposed, or nil between two of them: two objects can hold each other.
 	exposedAround  map[*identity]bool
@@ -53,7 +55,7 @@ type prover struct {
 	escaping       map[string]bool
 	outerConstants map[*shimast.Symbol]value
 	declared       map[*shimast.Symbol]*shape
-	state          map[*shimast.Symbol]value
+	state          *sharedMap[*shimast.Symbol, value]
 	statements     map[shimast.Kind]func(statement *shimast.Node) bool
 	// obligating holds the objects whose obligations are being recorded, so that
 	// a recursive type and an object that holds itself end (addsNoObligation).
@@ -128,6 +130,8 @@ type prover struct {
 	unrolledPosition int
 	// inputs is the number of constants of the parameters.
 	inputs int
+	// loosenings counts the walks of loosen.
+	loosenings int
 	// resumed is the epoch in which the code that runs through a generator
 	// last ran.
 	resumed int
@@ -161,12 +165,12 @@ func (analyzer *Analyzer) newProver(
 		analyzer:       analyzer,
 		file:           file,
 		scope:          scope,
-		groups:         nil,
 		spreads:        map[*shimast.Node]value{},
 		exposedSources: nil,
 		exposing:       nil,
+		exposedObjects: nil,
 		name:           name,
-		state:          map[*shimast.Symbol]value{},
+		state:          newSharedMap[*shimast.Symbol, value](),
 		declared:       map[*shimast.Symbol]*shape{},
 		outerConstants: map[*shimast.Symbol]value{},
 		volatile:       names.volatile,
@@ -196,11 +200,11 @@ func (analyzer *Analyzer) newProver(
 		borrowed:       nil,
 		lendingSources: nil,
 		exposures:      nil,
-		readByIndex:    false,
 		chainStops:     nil,
 
 		passingToLibrary: false, exposedAround: nil,
-		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch,
+		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
+		readByIndex: false, groups: nil,
 
 		unrolledPosition: notUnrolling,
 
@@ -223,7 +227,7 @@ func (analyzer *Analyzer) newProver(
 // Messages name values through the source names kept beside the terms
 // (Observed labels, opaque descriptions and hypothesis texts).
 func (prover *prover) freshVariable(sort smt.Sort) smt.Term {
-	name := fmt.Sprintf("variable%d", prover.fresh)
+	name := settings.ConstantNamePrefix + strconv.Itoa(prover.fresh)
 	prover.fresh++
 	prover.declarations = append(prover.declarations, smt.Declaration{Name: name, Sort: sort})
 
@@ -397,10 +401,10 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	}
 
 	prover.declared[symbol] = declared
-	prover.state[symbol] = prover.assumeFresh(declared, name.Text(), name)
-	prover.escape(name.Text(), prover.state[symbol])
-	prover.observeValue(name.Text(), prover.state[symbol])
-	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state[symbol])
+	prover.state.set(symbol, prover.assumeFresh(declared, name.Text(), name))
+	prover.escape(name.Text(), prover.state.at(symbol))
+	prover.observeValue(name.Text(), prover.state.at(symbol))
+	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state.at(symbol))
 }
 
 // runPattern evaluates the computed keys and the default values in the pattern of a

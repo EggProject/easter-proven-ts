@@ -42,8 +42,15 @@ const (
 	optionsStart    = 1
 )
 
-// buildCommand is the command that writes JavaScript.
-const buildCommand = "build"
+// The commands that analyse a program.
+const (
+	// checkCommand only reports.
+	checkCommand = "check"
+	// buildCommand writes JavaScript.
+	buildCommand = "build"
+	// transformCommand prints the TypeScript with the runtime checks.
+	transformCommand = "transform"
+)
 
 // noErrors is the number of errors of a program without one.
 const noErrors = 0
@@ -83,7 +90,7 @@ func run(arguments []string) int {
 	switch command {
 	case "version", "-v", "--version":
 		return printOutput(settings.PluginPackage + " " + settings.PluginVersion)
-	case "check", buildCommand, "transform":
+	case checkCommand, buildCommand, transformCommand:
 		return execute(command, options)
 	default:
 		failureLog().Printf("unknown command %q", command)
@@ -210,9 +217,9 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	// The solver has no path until a verified copy exists, and then runs nothing.
+	// The solver has no path until a verified copy exists, and runs nothing without one.
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
-	analyzer := analyze.New(loaded.program, commandFlags.workingDirectory, options, solver)
+	analyzer := analyzerFor(command, analyze.New(loaded.program, commandFlags.workingDirectory, options, solver))
 	typeScriptDiagnostics := analyzer.TypeScriptDiagnostics()
 	result, binary, analysisDiagnostics := analyzeProgram(analyzer, solver, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
@@ -228,7 +235,9 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, result, binary, warningsOf(typeScriptDiagnostics, pluginDiagnostics))
+	warnings := warningsOf(typeScriptDiagnostics, pluginDiagnostics)
+
+	code := write(command, commandFlags, loaded.program, result, binary, warnings)
 	if code != exitSuccess {
 		return code
 	}
@@ -251,6 +260,16 @@ func warningsOf(typeScriptDiagnostics, pluginDiagnostics []driver.Diagnostic) []
 	}
 
 	return pluginDiagnostics
+}
+
+// analyzerFor makes the analyzer of a command insert runtime checks only when the
+// command writes them.
+func analyzerFor(command string, analyzer *analyze.Analyzer) *analyze.Analyzer {
+	if command == checkCommand {
+		return analyzer.WithoutRuntimeChecks()
+	}
+
+	return analyzer
 }
 
 // stoppingOutput returns the diagnostics whose errors stop a command before it
@@ -286,40 +305,78 @@ func parseOptions(pluginsJSON string) (configuration.Options, []driver.Diagnosti
 // own platform package, verified against the digests compiled into the
 // plugin (package solvers); when it is missing or differs, the build stops
 // with one CP900, and no solver runs. The solver runs from a private copy of
-// the package, made while its bytes are hashed (solvers.Binary.Isolate), which
-// is removed when the analysis is done.
+// the package, made at the first query while its bytes are hashed
+// (solvers.Binary.Isolate), which is removed when the analysis is done. A run
+// without a query makes no copy, and the package is verified at its end.
 func analyzeProgram(
 	analyzer *analyze.Analyzer,
 	solver *smt.Solver,
 	commandFlags flags,
 ) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
-	binary, locateError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
-	if locateError == nil {
-		isolated, isolateError := binary.Isolate()
-		if isolateError == nil {
-			solver.Path = isolated.Executable
+	binary, solverError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
+	copied := &solverCopy{packaged: binary, isolated: nil, solverError: solverError}
 
-			defer removeIsolated(isolated)
-		}
+	if solverError == nil {
+		solver.OpenAtFirstQuery(copied.open)
 
-		locateError = isolateError
+		defer copied.remove()
 	}
 
 	result := analyzer.Run()
-	if locateError == nil {
+
+	solverError = copied.verified()
+	if solverError == nil {
 		return result, binary, result.Diagnostics
 	}
 
 	return result, nil, append(
-		[]driver.Diagnostic{analyze.ConfigurationDiagnostic("z3 solver unavailable: " + locateError.Error())},
+		[]driver.Diagnostic{analyze.ConfigurationDiagnostic("z3 solver unavailable: " + solverError.Error())},
 		withoutSolverFailures(result.Diagnostics)...,
 	)
 }
 
-// removeIsolated removes the private copy of the solver; a failure to remove
-// it is reported on stderr.
-func removeIsolated(isolated *solvers.Binary) {
-	removeError := isolated.Remove()
+// solverCopy is the private copy of the solver, which a run makes at its first
+// query.
+type solverCopy struct {
+	// solverError is why the plugin cannot use the solver, or nil.
+	solverError error
+	// packaged is the binary in its package, and isolated the copy, or nil.
+	packaged, isolated *solvers.Binary
+}
+
+// open makes the copy and returns its executable.
+func (copied *solverCopy) open() (string, error) {
+	copied.isolated, copied.solverError = copied.packaged.Isolate()
+	if copied.solverError != nil {
+		return "", fmt.Errorf("copying the solver: %w", copied.solverError)
+	}
+
+	return copied.isolated.Executable, nil
+}
+
+// verified is why the plugin cannot use the solver, or nil. The copy was checked
+// while it was made; without one, the files of the package are checked here.
+func (copied *solverCopy) verified() error {
+	if copied.solverError != nil || copied.isolated != nil {
+		return copied.solverError
+	}
+
+	verifyError := copied.packaged.Verify()
+	if verifyError != nil {
+		return fmt.Errorf("checking the solver: %w", verifyError)
+	}
+
+	return nil
+}
+
+// remove removes the copy, if there is one; a failure to remove it is reported on
+// stderr.
+func (copied *solverCopy) remove() {
+	if copied.isolated == nil {
+		return
+	}
+
+	removeError := copied.isolated.Remove()
 	if removeError != nil {
 		failureLog().Print(removeError)
 	}
@@ -329,14 +386,15 @@ func removeIsolated(isolated *solvers.Binary) {
 func write(
 	command string,
 	commandFlags flags,
+	analysed *driver.Program,
 	result *analyze.Result,
 	binary *solvers.Binary,
 	warnings []driver.Diagnostic,
 ) int {
 	switch command {
 	case buildCommand:
-		return emit(commandFlags, result)
-	case "transform":
+		return emit(commandFlags, analysed, result)
+	case transformCommand:
 		return transform(commandFlags, result, binary, warnings)
 	}
 
@@ -358,8 +416,10 @@ func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic 
 	return kept
 }
 
-// emit writes JavaScript from the source with runtime checks inserted.
-func emit(commandFlags flags, result *analyze.Result) int {
+// loadRewritten loads the program again with the runtime checks inserted. It takes
+// every file without them from the analysed program, so the packages of a project
+// are not parsed a second time.
+func loadRewritten(commandFlags flags, analysed *driver.Program, result *analyze.Result) (*loadedProgram, bool) {
 	overlay := driver.NewOverlayFS(driver.DefaultFS())
 	for name, text := range result.Rewritten {
 		overlay.Set(name, text)
@@ -368,9 +428,15 @@ func emit(commandFlags flags, result *analyze.Result) int {
 	var loadOptions driver.LoadProgramOptions
 
 	loadOptions.FS = overlay
+	loadOptions.LendFrom = analysed
 	applyOutputFlags(commandFlags, &loadOptions)
 
-	loaded, found := loadProgram(commandFlags, &loadOptions)
+	return loadProgram(commandFlags, &loadOptions)
+}
+
+// emit writes JavaScript from the source with runtime checks inserted.
+func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) int {
+	loaded, found := loadRewritten(commandFlags, analysed, result)
 	if !found {
 		return exitErrors
 	}

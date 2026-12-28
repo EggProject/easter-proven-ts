@@ -66,6 +66,8 @@ type programFlow struct {
 	ownLists bool
 	// reloads says that the project can change the cache of require.
 	reloads bool
+	// plain are the types of which no value has a method of the project, or can have one.
+	plain map[*shimchecker.Type]bool
 }
 
 // functionCells is what a function gets and gives.
@@ -127,6 +129,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		reloads:     false,
 		trees:       nil,
 		runners:     map[*shimast.Node]*shimast.Node{},
+		plain:       map[*shimchecker.Type]bool{},
 	}
 	flow.put(flow.thrown, flow.outside)
 	flow.ownLists = analyzer.hasOwnLists(files)

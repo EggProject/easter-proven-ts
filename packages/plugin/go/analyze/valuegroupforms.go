@@ -659,7 +659,9 @@ func (reader *groupReader) suspend(node *shimast.Node) {
 		return
 	}
 
-	if function != nil {
+	// What a function captured waits once: another await of it adds nothing.
+	if function != nil && !reader.suspended[function] {
+		reader.suspended[function] = true
 		captured := newValueGroup()
 		reader.joinCaptured(captured, function)
 		captured.hold()

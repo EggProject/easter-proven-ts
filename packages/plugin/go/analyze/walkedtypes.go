@@ -23,7 +23,21 @@ func (analyzer *Analyzer) walkedType(expression *shimast.Node) *shape {
 		return element
 	}
 
-	list := analyzer.copyNamed(skipOuter(expression))
+	named := skipOuter(expression)
+
+	list := analyzer.copyNamed(named)
+	if list == named {
+		return analyzer.typePutTogether(list)
+	}
+
+	// Two lists can each be made of the two before, so the ways to the first one double.
+	question := typeQuestion{symbol: analyzer.valueSymbol(named), about: constantSteps}
+
+	return analyzer.writtenTypes.answer(question, func() *shape { return analyzer.typePutTogether(list) })
+}
+
+// typePutTogether is the type of the elements of a list that is made of others, or nil.
+func (analyzer *Analyzer) typePutTogether(list *shimast.Node) *shape {
 	if types := analyzer.typesPutTogether(list); len(types) > settings.EmptyLength {
 		return analyzer.eitherShape(types, sameShape)
 	}

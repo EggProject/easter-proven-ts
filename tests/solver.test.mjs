@@ -134,3 +134,17 @@ await test("a z3 swapped into the platform package stops the build with CP900", 
     assert.equal(await exists(marker), false, "the fake z3 ran");
   });
 });
+
+await test("a z3 swapped into the platform package stops the build of a project that asks it nothing", async () => {
+  await inTemporaryDirectory(`${PROJECT_NAME}-unasked-solver-`, async (directory) => {
+    const marker = path.join(directory, "ran");
+    const project = await projectWithSwappedSolver(directory, marker);
+    await rm(path.join(project, "src"), { recursive: true });
+    await mkdir(path.join(project, "src"));
+    await writeFile(path.join(project, "src", "index.ts"), "export const empty = 1;\n");
+    const result = await check(project, process.env);
+    assert.equal(result.status, DIAGNOSTICS_EXIT, result.output);
+    assert.match(result.output, /\[CP900\] .*is not the file the plugin was built with: SHA-256/u);
+    assert.equal(await exists(marker), false, "the fake z3 ran");
+  });
+});

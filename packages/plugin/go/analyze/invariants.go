@@ -11,13 +11,10 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// constantPrefix starts the name of every constant freshVariable declares.
-const constantPrefix = "variable"
-
 // constantIndex is the position of a constant in the declarations, read from
 // its name, or false for any other symbol.
 func constantIndex(symbol string) (int, bool) {
-	digits, found := strings.CutPrefix(symbol, constantPrefix)
+	digits, found := strings.CutPrefix(symbol, settings.ConstantNamePrefix)
 	if !found {
 		return settings.EmptyLength, false
 	}

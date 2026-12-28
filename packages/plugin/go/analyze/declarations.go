@@ -70,7 +70,7 @@ func (prover *prover) declareVariable(declaration *shimast.Node) {
 	}
 
 	prover.escape(name.Text(), initial)
-	prover.state[symbol] = initial
+	prover.state.set(symbol, initial)
 }
 
 // declarePattern binds the names of a destructuring declaration. Its value

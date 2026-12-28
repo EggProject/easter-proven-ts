@@ -1,0 +1,40 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "file": "src/numbers-in-branches.ts",
+        "line": 7,
+        "code": "CP200",
+        "contains": ["End not proven for odd() in largest"]
+      },
+      {
+        "file": "src/numbers-in-branches.ts",
+        "line": 8,
+        "code": "CP200",
+        "contains": [
+          "End not proven for the for...of over list in largest",
+          "change() at src/numbers-in-branches.ts:8 can add an element to list during the traversal"
+        ]
+      },
+      {
+        "file": "src/numbers-in-branches.ts",
+        "line": 19,
+        "code": "CP200",
+        "contains": ["rlimit"]
+      },
+      {
+        "file": "src/texts-with-an-answer.ts",
+        "line": 12,
+        "code": "CP200",
+        "contains": ["rlimit"]
+      },
+      {
+        "file": "src/texts-with-another-order.ts",
+        "line": 13,
+        "code": "CP200",
+        "contains": ["rlimit"]
+      }
+    ]
+  }
+}

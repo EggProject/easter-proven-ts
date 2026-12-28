@@ -90,3 +90,39 @@ func TestAlwaysFalls(test *testing.T) {
 		})
 	}
 }
+
+// circleOf are the calls of a circle of functions, each of which lowers the left value.
+// Without a fall, one of them keeps it.
+func circleOf(functions int, falls bool) []*sizeChange {
+	left := []changeArc{{from: leftFalls, into: leftFalls}}
+	codes := make([]*shimast.Node, functions)
+
+	for index := range codes {
+		codes[index] = new(shimast.Node)
+	}
+
+	changes := []*sizeChange{changeOf(codes[functions-1], codes[0], nil, nil)}
+	if falls {
+		changes[0] = changeOf(codes[functions-1], codes[0], left, nil)
+	}
+
+	for index := range functions - 1 {
+		changes = append(changes, changeOf(codes[index], codes[index+1], nil, left))
+	}
+
+	return changes
+}
+
+// TestAlwaysFallsInALongCircle verifies that a circle of many functions is decided. The
+// compositions of its calls are more than settings.SizeChangeLimit.
+func TestAlwaysFallsInALongCircle(test *testing.T) {
+	test.Parallel()
+
+	const functions = 1000
+
+	for _, falls := range []bool{true, false} {
+		if found := alwaysFalls(circleOf(functions, falls)); found != falls {
+			test.Errorf("alwaysFalls = %t, want %t", found, falls)
+		}
+	}
+}

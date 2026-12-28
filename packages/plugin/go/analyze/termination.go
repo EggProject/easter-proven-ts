@@ -53,7 +53,7 @@ type loopRound struct {
 
 // roundEnd is the state and the path at a continue.
 type roundEnd struct {
-	state map[*shimast.Symbol]value
+	state *sharedMap[*shimast.Symbol, value]
 	path  []smt.Term
 }
 
@@ -287,7 +287,7 @@ func (prover *prover) judgeApart(statement *shimast.Node) {
 		return
 	}
 
-	state, path, readByIndex := copyState(prover.state), prover.path, prover.readByIndex
+	state, path, readByIndex := prover.state.copied(), prover.path, prover.readByIndex
 	obligations, observe := len(prover.obligations), len(prover.observe)
 	text, loops := len(prover.hypothesisText), len(prover.loops)
 
@@ -364,7 +364,7 @@ func (prover *prover) executeContinue(statement *shimast.Node) bool {
 		}
 
 		state := prover.state
-		prover.state = copyState(state)
+		prover.state = state.copied()
 		prover.havocFinally(statement, loop)
 
 		round.ends = append(round.ends, roundEnd{state: prover.state, path: prover.path})

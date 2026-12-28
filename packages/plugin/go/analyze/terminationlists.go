@@ -232,7 +232,7 @@ func (prover *prover) isReachable(found *growth, limit *shimast.Node) bool {
 		return false
 	}
 
-	known, isKnown := prover.state[symbol]
+	known, isKnown := prover.state.get(symbol)
 
 	return isKnown && known.isScalar() && !known.mayBeAbsent() && known.term.Sort == smt.Float &&
 		prover.proves(prover.allPositions(), prover.path,

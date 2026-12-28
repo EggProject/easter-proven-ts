@@ -93,12 +93,12 @@ type valueCell struct {
 // cellWatcher is told once of every entity of a cell, in the order of arrival.
 type cellWatcher struct {
 	watch func(held *entity)
-	// seen are the entities that it knows, once there is a group.
-	seen map[*entity]bool
-	told int
+	told  int
 	// takesGroups says that watch handles a group as one entity. Every other watcher is
 	// told of the entities in it.
 	takesGroups bool
+	// hasLeft says that it watches the entities of the cell in another one (withoutGroups).
+	hasLeft bool
 }
 
 // cellMove is an inclusion: what one cell holds the other one holds too.
@@ -132,12 +132,12 @@ func (flow *programFlow) put(cell *valueCell, held *entity) {
 
 // each tells watch of every entity that the cell holds or will hold, also in a group.
 func (flow *programFlow) each(cell *valueCell, watch func(held *entity)) {
-	flow.watch(cell, &cellWatcher{watch: watch, told: settings.EmptyLength, takesGroups: false, seen: nil})
+	flow.watch(cell, &cellWatcher{watch: watch, told: settings.EmptyLength, takesGroups: false, hasLeft: false})
 }
 
 // eachOrGroup is each for a watch that handles a group as one entity.
 func (flow *programFlow) eachOrGroup(cell *valueCell, watch func(held *entity)) {
-	flow.watch(cell, &cellWatcher{watch: watch, told: settings.EmptyLength, takesGroups: true, seen: nil})
+	flow.watch(cell, &cellWatcher{watch: watch, told: settings.EmptyLength, takesGroups: true, hasLeft: false})
 }
 
 func (flow *programFlow) watch(cell *valueCell, watcher *cellWatcher) {
@@ -149,38 +149,42 @@ func (flow *programFlow) watch(cell *valueCell, watcher *cellWatcher) {
 	flow.queue(cell)
 }
 
-// tell tells a watcher of the next entity of its cell.
+// tell tells a watcher of the next entity of its cell. At the first group it goes on in the
+// cell without groups, which begins with the entities that the watcher knows.
 func (flow *programFlow) tell(watcher *cellWatcher, cell *valueCell) {
 	held := cell.inOrder[watcher.told]
-	watcher.told++
-
-	if watcher.takesGroups || watcher.seen == nil && held.kind != groupEntity {
+	if watcher.takesGroups || held.kind != groupEntity {
+		watcher.told++
 		watcher.watch(held)
 
 		return
 	}
 
-	if watcher.seen == nil {
-		watcher.seen = map[*entity]bool{}
-		for _, known := range cell.inOrder[:watcher.told-singleMember] {
-			watcher.seen[known] = true
-		}
-	}
-
-	flow.tellGroup(watcher, held)
+	watcher.hasLeft = true
+	flow.watch(flow.withoutGroups(cell), &cellWatcher{
+		watch: watcher.watch, told: watcher.told, takesGroups: false, hasLeft: false,
+	})
 }
 
-// tellGroup tells a watcher of an entity, or of everything in a group, unless it knows it.
-func (flow *programFlow) tellGroup(watcher *cellWatcher, held *entity) {
-	switch {
-	case watcher.seen[held]:
-	case held.kind == groupEntity:
-		watcher.seen[held] = true
-		flow.eachOrGroup(held.held.cell, func(inner *entity) { flow.tellGroup(watcher, inner) })
-	default:
-		watcher.seen[held] = true
-		watcher.watch(held)
+// withoutGroups is a cell with the entities of a cell and of the groups in it, each once and
+// in the order of arrival. It is filled once for all watchers. When each of them looked into
+// the groups itself, and into the groups in these, the work and the memory grew with the
+// third power of the number of the groups.
+func (flow *programFlow) withoutGroups(cell *valueCell) *valueCell {
+	plain, found := flow.groups.plain[cell]
+	if !found {
+		plain = newCell()
+		flow.groups.plain[cell] = plain
+		flow.eachOrGroup(cell, func(held *entity) {
+			if held.kind == groupEntity {
+				flow.move(flow.withoutGroups(held.held.cell), plain)
+			} else {
+				flow.put(plain, held)
+			}
+		})
 	}
+
+	return plain
 }
 
 // expanded are the entities that a cell holds now, also those in its groups.
@@ -224,7 +228,7 @@ func (flow *programFlow) spread() {
 		// A watcher can add watchers and entities to the cell it watches.
 		for index := settings.FirstElement; index < len(cell.watchers); index++ {
 			watcher := cell.watchers[index]
-			for watcher.told < len(cell.inOrder) {
+			for !watcher.hasLeft && watcher.told < len(cell.inOrder) {
 				flow.tell(watcher, cell)
 			}
 		}

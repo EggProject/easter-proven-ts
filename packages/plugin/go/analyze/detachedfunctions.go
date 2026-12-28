@@ -186,7 +186,7 @@ func (analyzer *Analyzer) isTakenBy(function *shimast.Node, taken takenMember) b
 func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 	asked := joinedKey{
 		member:   memberKey{name: anyName, kind: detachedMember},
-		resolved: nil, foreign: nil, byName: true, ofArray: false,
+		resolved: nil, foreign: nil, byName: true, elsewhere: false, ofArray: false,
 	}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
@@ -206,11 +206,19 @@ func (analyzer *Analyzer) detachedReceiver() parameterEffect {
 }
 
 // unknownEffects are the effects of a member that runs a function nobody knows.
+// Every such member gets the same ones, so nobody may change them: a program
+// asks for them at each of its calls.
 func (analyzer *Analyzer) unknownEffects() *functionEffects {
+	detached := analyzer.detachedReceiver()
+	if known := analyzer.effects.unknown; known != nil && analyzer.effects.detached == detached {
+		return known
+	}
+
 	effects := anyEffects()
-	effects.receiver = effects.receiver.joined(analyzer.detachedReceiver())
-	effects.receiver.through = &receiverTypes{owners: map[*shimast.Node]bool{}, strange: true}
+	effects.receiver = effects.receiver.joined(detached)
+	effects.receiver.through = &receiverTypes{owners: nil, unknown: false, strange: true}
 	effects.further.guessed = true
+	analyzer.effects.unknown, analyzer.effects.detached = effects, detached
 
 	return effects
 }
@@ -222,7 +230,9 @@ func (analyzer *Analyzer) includeForeign(result *functionEffects, foreign []memb
 	for _, member := range foreign {
 		effects := analyzer.effectsBehind(member)
 		if member.declaration == nil {
-			effects.further.guessed = false
+			declared := *effects
+			declared.further.guessed = false
+			effects = &declared
 		}
 
 		result.include(effects)
