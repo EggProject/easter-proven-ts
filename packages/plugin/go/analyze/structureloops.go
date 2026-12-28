@@ -262,7 +262,7 @@ func (found *structures) walkedTaken(loop *shimast.Node) *loopWalk {
 	}
 
 	next := skipOuter(skipOuter(head.Incrementor).AsBinaryExpression().Right)
-	list := takenList(next)
+	list := poppedList(next)
 
 	listSymbol := found.listVariable(list)
 	if listSymbol == nil || !found.takesFrom(next, listSymbol) ||
@@ -304,8 +304,8 @@ func startsIn(declaration, list *shimast.Node) bool {
 		declaration.Parent == list && isBlockScoped(declaration) && declaration.Initializer() != nil
 }
 
-// takenList is the variable of the list that a call such as stack.pop() is made on, or nil.
-func takenList(call *shimast.Node) *shimast.Node {
+// poppedList is the variable of the list that a call such as stack.pop() is made on, or nil.
+func poppedList(call *shimast.Node) *shimast.Node {
 	call = skipOuter(call)
 	if call.Kind != shimast.KindCallExpression || !isMemberAccess(skipOuter(call.Expression())) {
 		return nil
