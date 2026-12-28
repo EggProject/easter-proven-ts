@@ -209,7 +209,7 @@ func (analyzer *Analyzer) fixedName(name *shimast.Node, seen map[*shimast.Node]b
 		return nil
 	}
 
-	if space := namespaceRead(name, declaration); space != nil && analyzer.isReplacedIn(symbol.Name(), space) {
+	if holder := namespaceRead(name, declaration); holder != nil && analyzer.isReplacedIn(symbol.Name(), holder) {
 		return nil
 	}
 
