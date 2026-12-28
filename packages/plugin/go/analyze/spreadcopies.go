@@ -152,7 +152,7 @@ func (copies *spreadCopies) valuesOfField(object *shimast.Node, name string) []*
 	defer delete(copies.reading, object)
 
 	if object.Kind == shimast.KindObjectLiteralExpression {
-		return valueWritten(object, name)
+		return copies.valueWritten(object, name)
 	}
 
 	var values []*shimast.Node
@@ -171,13 +171,13 @@ func (copies *spreadCopies) valuesOfField(object *shimast.Node, name string) []*
 
 // valueWritten is the expression that an object literal writes into a field, or
 // none when a spread behind it can write another one.
-func valueWritten(literal *shimast.Node, name string) []*shimast.Node {
+func (copies *spreadCopies) valueWritten(literal *shimast.Node, name string) []*shimast.Node {
 	for _, property := range slices.Backward(literal.Properties()) {
 		if property.Kind != shimast.KindPropertyAssignment {
 			return nil
 		}
 
-		if written, known := literalPropertyName(property.Name()); !known {
+		if written, known := copies.prover.analyzer.propertyName(property.Name()); !known {
 			return nil
 		} else if written == name {
 			return []*shimast.Node{property.Initializer()}
@@ -206,7 +206,7 @@ func (copies *spreadCopies) followProperty(property *shimast.Node) copiedField {
 	}
 
 	// The literal writes the value itself, so no annotation says its type.
-	if written, known := literalPropertyName(property.Name()); known && written == copies.name {
+	if written, known := copies.prover.analyzer.propertyName(property.Name()); known && written == copies.name {
 		return fieldSure
 	}
 

@@ -311,7 +311,7 @@ func (prover *prover) takenValue(part *shimast.Node, position int, stored value)
 		return prover.takenPart(stored, position, written.target)
 	}
 
-	name, named := literalPropertyName(written.property)
+	name, named := prover.analyzer.propertyName(written.property)
 	if !named || stored.object == nil {
 		return unknownValue(), false
 	}

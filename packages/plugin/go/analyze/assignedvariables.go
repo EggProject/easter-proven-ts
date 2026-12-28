@@ -258,7 +258,7 @@ func (prover *prover) typeOfTarget(target *shimast.Node) *shape {
 
 		return prover.partOfTarget(around, position)
 	case shimast.KindShorthandPropertyAssignment, shimast.KindPropertyAssignment:
-		name, known := literalPropertyName(around.Name())
+		name, known := prover.analyzer.propertyName(around.Name())
 		if !known || around.Kind == shimast.KindShorthandPropertyAssignment &&
 			around.AsShorthandPropertyAssignment().ObjectAssignmentInitializer != nil {
 			return nil

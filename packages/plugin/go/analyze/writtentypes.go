@@ -402,7 +402,7 @@ func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
 		return analyzer.partAt(inner, slices.Index(element.Parent.Elements(), element))
 	}
 
-	name, named := literalPropertyName(keyOfPart(element))
+	name, named := analyzer.propertyName(keyOfPart(element))
 	if part, found := inner.field(name); named && found {
 		return part.shape
 	}
@@ -440,7 +440,7 @@ func (analyzer *Analyzer) givenPartType(element *shimast.Node) *shape {
 		return analyzer.givenElementType(source)
 	}
 
-	name, named := literalPropertyName(keyOfPart(element))
+	name, named := analyzer.propertyName(keyOfPart(element))
 	if !named {
 		return nil
 	}

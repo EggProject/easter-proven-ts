@@ -34,7 +34,7 @@ func (analyzer *Analyzer) valueTypeShape(typeNode *shimast.Node) *shape {
 	}
 
 	if field, found := analyzer.fieldOfValue(referencedName(typeNode)); found {
-		return field
+		return analyzer.narrowedAt(typeNode, field)
 	}
 
 	return analyzer.narrowedAt(typeNode, analyzer.namedValueShape(typeNode))
@@ -107,7 +107,7 @@ func (analyzer *Analyzer) fieldOfValue(name *shimast.Node) (*shape, bool) {
 
 	if owner, found := analyzer.typeOfValue(name.AsQualifiedName().Left); found {
 		key := literalShape(javaScriptString(name.AsQualifiedName().Right.Text()))
-		if field, known := analyzer.valueAt(owner, key); known {
+		if field, known := analyzer.valueAt(analyzer.withoutMembers(owner, isNullish), key); known {
 			return field, true
 		}
 	}

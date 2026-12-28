@@ -74,7 +74,7 @@ func (analyzer *Analyzer) boundPart(pattern *shimast.Node, index int, declared *
 	if bound.fallback != nil {
 		bound.declared = analyzer.defaultedShape(part, bound.fallback)
 	} else {
-		bound.isMissable = takesPosition(pattern, element) &&
+		bound.isMissable = analyzer.takesPosition(pattern, element) &&
 			slices.ContainsFunc(flattened(declared), func(member *shape) bool { return member.kind == shapeArray })
 	}
 
@@ -83,12 +83,12 @@ func (analyzer *Analyzer) boundPart(pattern *shimast.Node, index int, declared *
 
 // takesPosition reports whether an element of a pattern takes what stands at a position of a list:
 // [first] and { 0: first }.
-func takesPosition(pattern, element *shimast.Node) bool {
+func (analyzer *Analyzer) takesPosition(pattern, element *shimast.Node) bool {
 	if isRestElement(element) || pattern.Kind == shimast.KindArrayBindingPattern {
 		return !isRestElement(element)
 	}
 
-	name, named := literalPropertyName(patternKey(element))
+	name, named := analyzer.propertyName(patternKey(element))
 
 	return named && isNumberName(name)
 }
@@ -111,7 +111,7 @@ func (analyzer *Analyzer) patternPart(pattern *shimast.Node, index int, declared
 		return analyzer.remainingFields(pattern, declared)
 	}
 
-	name, named := literalPropertyName(patternKey(element))
+	name, named := analyzer.propertyName(patternKey(element))
 	if !named {
 		return nil, false
 	}
@@ -170,28 +170,48 @@ func (analyzer *Analyzer) remainingElements(index int, declared *shape) (*shape,
 
 // remainingFields is the type of ...rest in an object pattern.
 func (analyzer *Analyzer) remainingFields(pattern *shimast.Node, declared *shape) (*shape, bool) {
+	if declared.kind == shapeUnion {
+		return analyzer.eachMember(declared.members, func(member *shape) (*shape, bool) {
+			return analyzer.remainingFields(pattern, member)
+		})
+	}
+
 	fields, known := analyzer.objectFields(declared)
 	if !known {
 		return nil, false
 	}
 
+	names, named := analyzer.takenNames(pattern)
+	if !named {
+		return nil, false
+	}
+
 	remaining := newShape(shapeObject, declared.name)
-	remaining.fields = slices.DeleteFunc(slices.Clone(fields), isLeftOutOfRest)
+	remaining.fields = slices.DeleteFunc(slices.Clone(fields), func(one *field) bool {
+		return isLeftOutOfRest(one) || slices.Contains(names, one.name)
+	})
+
+	return remaining, true
+}
+
+// takenNames are the names of the fields that an object pattern takes beside ...rest.
+func (analyzer *Analyzer) takenNames(pattern *shimast.Node) ([]string, bool) {
+	var names []string
 
 	for _, element := range pattern.Elements() {
 		if isRestElement(element) {
 			continue
 		}
 
-		name, named := literalPropertyName(patternKey(element))
+		name, named := analyzer.propertyName(patternKey(element))
 		if !named {
 			return nil, false
 		}
 
-		remaining.fields = slices.DeleteFunc(remaining.fields, func(one *field) bool { return one.name == name })
+		names = append(names, name)
 	}
 
-	return remaining, true
+	return names, true
 }
 
 // isLeftOutOfRest reports whether a field can be missing in ...rest: a private field is not

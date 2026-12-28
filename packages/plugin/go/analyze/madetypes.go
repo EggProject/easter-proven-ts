@@ -113,10 +113,11 @@ func (analyzer *Analyzer) madeObject(literal *shimast.Node) *shape {
 				made.fields = append(made.fields, spread.fields...)
 			}
 		case shimast.KindPropertyAssignment:
-			made.addMade(property, analyzer.madeShape(property.Initializer()))
+			analyzer.addMade(made, property, analyzer.madeShape(property.Initializer()))
 		case shimast.KindShorthandPropertyAssignment:
 			symbol := analyzer.checker.GetShorthandAssignmentValueSymbol(property)
-			made.addMade(property, analyzer.shownOf(analyzer.bindingType(symbol), analyzer.madeVariable(symbol)))
+			value := analyzer.shownOf(analyzer.bindingType(symbol), analyzer.madeVariable(symbol))
+			analyzer.addMade(made, property, value)
 		default:
 		}
 	}
@@ -125,13 +126,13 @@ func (analyzer *Analyzer) madeObject(literal *shimast.Node) *shape {
 }
 
 // addMade adds the field that a property of a literal makes.
-func (current *shape) addMade(property *shimast.Node, value *shape) {
-	name, named := literalPropertyName(property.Name())
+func (analyzer *Analyzer) addMade(made *shape, property *shimast.Node, value *shape) {
+	name, named := analyzer.propertyName(property.Name())
 	if value == nil || !named {
 		return
 	}
 
-	current.fields = append(current.fields, &field{
+	made.fields = append(made.fields, &field{
 		shape: value, name: name, optional: false, readonly: false, method: false, private: false, numeric: false,
 	})
 }

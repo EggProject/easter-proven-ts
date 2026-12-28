@@ -204,7 +204,7 @@ func (analyzer *Analyzer) fieldOfPattern(symbol *shimast.Symbol) (*shimast.Node,
 		return nil, false
 	}
 
-	name, named := literalPropertyName(keyOfPart(symbol.ValueDeclaration()))
+	name, named := analyzer.propertyName(keyOfPart(symbol.ValueDeclaration()))
 	if !named || symbol.ValueDeclaration().AsBindingElement().DotDotDotToken != nil {
 		return nil, true
 	}

@@ -112,3 +112,33 @@ want: Contract violated: return value of lowered
 want: Contract violated: return value of either
 export function lowered([price]: [PositiveOrZeroNumber, string] | [PositiveOrZeroNumber]): PositiveOrZeroNumber { return price - 1; }
 export function either([price]: [PositiveOrZeroNumber] | [number, string]): PositiveOrZeroNumber { return price; }
+
+=== a constant as the key of a part
+const key = "price";
+export function price({ [key]: price }: { price: PositiveOrZeroNumber }): PositiveOrZeroNumber { return price; }
+export function rest({ [key]: price, ...rest }: { price: PositiveOrZeroNumber; item: Good }): Good { console.log(price); return rest.item; }
+export function assigned(held: Good): PositiveOrZeroNumber { let price = 1; ({ [key]: price } = held); return price; }
+export function made(raw: Good): { price: Good } { const held = { [key]: raw }; return held; }
+
+=== a constant as the key of a wrong part
+want: Contract violated: return value of lowered
+want: Contract violated: value assigned to rest.item.price in changed
+want: Contract violated: value assigned to one.price in assigned
+want: Contract violated: value assigned to first!.price in positioned
+const key = "price";
+const zero = 0;
+export function lowered({ [key]: price }: { price: PositiveOrZeroNumber }): PositiveOrZeroNumber { return price - 1; }
+export function changed({ [key]: price, ...rest }: { price: PositiveOrZeroNumber; item: Good }): void { rest.item.price = -1; console.log(price); }
+export function assigned(held: { price: Good }, raw: Item): void { let one = raw; ({ [key]: one } = held); one.price = -1; }
+export function positioned({ [zero]: first }: Good[]): void { first!.price = -1; }
+
+=== the rest of a union of objects
+interface Tea { price: PositiveOrZeroNumber; item: Good }
+interface Cup { price: PositiveOrZeroNumber; size: number }
+export function correct({ price, ...rest }: Tea | Cup): PositiveOrZeroNumber { return "size" in rest ? price : price + 1; }
+
+=== a wrong change in the rest of a union of objects
+want: Contract violated: value assigned to rest.item.price in changed
+interface Tea { price: PositiveOrZeroNumber; item: Good }
+interface Cup { price: PositiveOrZeroNumber; item: Good; size: number }
+export function changed({ price, ...rest }: Tea | Cup): number { rest.item.price = -1; return price; }

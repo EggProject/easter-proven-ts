@@ -65,6 +65,20 @@ export function correct(): Box<5> { return { value: 5 }; }
 === typeof narrowed
 export function correct(price?: PositiveOrZeroNumber): number { if (price !== undefined) { const other: typeof price = 1; return other; } return 1; }
 
+=== typeof of a narrowed field
+interface Box<Type> { value?: Type }
+interface Goods { price?: PositiveOrZeroNumber }
+export function field(item: Goods): number { if (item.price !== undefined) { const other: typeof item.price = 1; return other; } return 1; }
+export function generic(box: Box<Good>, one: Good): number { if (box.value !== undefined) { const other: typeof box.value = one; return other.price; } return 1; }
+
+=== a wrong value for typeof of a narrowed field
+want: Contract violated: initial value of variable other in field
+want: Contract violated: initial value of variable other.price in generic
+interface Box<Type> { value?: Type }
+interface Goods { price?: PositiveOrZeroNumber }
+export function field(item: Goods): number { if (item.price !== undefined) { const other: typeof item.price = -1; return other; } return 1; }
+export function generic(box: Box<Good>, one: Item): number { if (box.value !== undefined) { const other: typeof box.value = one; return other.price; } return 1; }
+
 === typeof destructured
 export function correct({ price }: { price: PositiveOrZeroNumber }): typeof price { return 1; }
 
