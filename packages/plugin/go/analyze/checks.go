@@ -154,7 +154,7 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 		},
 		shapeLiteral: func(current *shape) string { return literalHelperName(current.literal) },
 		shapeTypeof: func(current *shape) string {
-			return map[string]string{"bigint": bigIntegerTypeName, "symbol": symbolTypeName}[current.literal]
+			return map[string]string{bigIntegerName: bigIntegerTypeName, symbolName: symbolTypeName}[current.literal]
 		},
 		shapeArray:        func(current *shape) string { return "ArrayOf" + helperBaseName(current.element()) },
 		shapeTuple:        fixed("Tuple"),

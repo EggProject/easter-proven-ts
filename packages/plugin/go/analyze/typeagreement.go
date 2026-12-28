@@ -312,7 +312,8 @@ func literalAgrees(part *shape, declared *shimchecker.Type) bool {
 		return flags&shimchecker.TypeFlagsNull != noFlags
 	case primitiveOf(part) == bigIntegerName:
 		return flags&shimchecker.TypeFlagsBigIntLiteral != noFlags &&
-			strings.TrimSuffix(declared.AsLiteralType().String(), "n") == strings.TrimSuffix(part.literal, "n")
+			strings.TrimSuffix(declared.AsLiteralType().String(), bigIntegerSuffix) ==
+				strings.TrimSuffix(part.literal, bigIntegerSuffix)
 	default:
 		return part.literal == literalTextOf(declared)
 	}
@@ -446,13 +447,9 @@ func (analyzer *Analyzer) fieldAgrees(one *field, property *shimast.Symbol) bool
 		})
 }
 
-// internalNamePrefix begins the names the checker gives to what has no name in
-// the source, such as a symbol as a key.
-const internalNamePrefix = "\xFE"
-
 // isPlainProperty reports whether a property has a name that can be written as
 // text and is no accessor of a class, which has its own check.
 func isPlainProperty(property *shimast.Symbol) bool {
-	return !strings.HasPrefix(property.Name(), internalNamePrefix) &&
+	return !isSymbolName(property.Name()) &&
 		property.Flags()&(shimast.SymbolFlagsAccessor|shimast.SymbolFlagsPrototype) == noFlags
 }

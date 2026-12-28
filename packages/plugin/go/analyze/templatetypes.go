@@ -132,7 +132,7 @@ func insertedText(literal *shape) (string, bool) {
 		return text, true
 	}
 
-	digits, isBigInteger := strings.CutSuffix(literal.literal, "n")
+	digits, isBigInteger := strings.CutSuffix(literal.literal, bigIntegerSuffix)
 
 	return digits, !isBigInteger || isNumberName(digits)
 }

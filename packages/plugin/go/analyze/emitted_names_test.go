@@ -197,7 +197,7 @@ func TestArrayCheckCapturesIsArrayAfterTheDirectives(test *testing.T) {
 func TestAPatternHasOneHelper(test *testing.T) {
 	test.Parallel()
 
-	result := analyzeModule(test, "export function shout(name: `${Uppercase<string>}-1`): number { return name.length; }\n",
+	result := analyzeModule(test, "export function shout(name: `${Uppercase<string>}-1`): string { return name; }\n",
 		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit})
 
 	for _, rewritten := range result.Rewritten {

@@ -132,8 +132,11 @@ func (analyzer *Analyzer) isUnknownRelation(current *shape) bool {
 	return current.kind == shapeAnything || current.kind == shapeUnsupported || analyzer.incomplete[current]
 }
 
-// bigIntegerName is the typeof name of a bigint.
-const bigIntegerName = "bigint"
+// The typeof names of the primitive types that have no condition type.
+const (
+	bigIntegerName = "bigint"
+	symbolName     = "symbol"
+)
 
 func isPrimitiveShape(current *shape) bool {
 	switch current.kind {
@@ -199,7 +202,7 @@ func primitiveOf(current *shape) string {
 		return primitiveBoolean
 	case isStringLiteralText(current.literal):
 		return settings.StringName
-	case strings.HasSuffix(current.literal, "n"):
+	case strings.HasSuffix(current.literal, bigIntegerSuffix):
 		return bigIntegerName
 	default:
 		return settings.NumberName

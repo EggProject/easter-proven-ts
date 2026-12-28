@@ -279,8 +279,8 @@ func (analyzer *Analyzer) shapeResolvers() map[shimast.Kind]func(typeNode *shima
 		shimast.KindUndefinedKeyword: undefinedShape,
 		shimast.KindVoidKeyword:      voidShape,
 		shimast.KindNullKeyword:      func(*shimast.Node) *shape { return literalShape("null") },
-		shimast.KindBigIntKeyword:    typeofShape("bigint"),
-		shimast.KindSymbolKeyword:    typeofShape("symbol"),
+		shimast.KindBigIntKeyword:    typeofShape(bigIntegerName),
+		shimast.KindSymbolKeyword:    typeofShape(symbolName),
 		shimast.KindObjectKeyword: func(*shimast.Node) *shape {
 			return newShape(shapeNonPrimitive, "object")
 		},
