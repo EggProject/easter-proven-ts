@@ -148,3 +148,12 @@ interface H { run(x: A): void }
 export function f(cb: H["run"], a: A): PositiveOrZeroNumber { cb(a); return a.price; }
 type Box<T> = T extends string ? never : A; type Both<T> = Box<T> extends { weight: number } ? Box<T> : never;
 export function go<T extends number>(raw: unknown): void { const both = raw as Both<T>; void both; }
+
+=== a conditional type with a negative number among its keys
+want: moved into parameter x of cb
+interface A { price: PositiveOrZeroNumber; size: PositiveOrZeroNumber } interface B { price: number; "-1": number }
+export function low(b: B): void { b.price = -1; }
+interface H { run(x: A): void }
+export function f(cb: H["run"], a: A): PositiveOrZeroNumber { cb(a); return a.price; }
+type Both<T> = T extends string ? { [Key in "price" | "size" | -1]: number } : never;
+export function go<T extends string>(raw: unknown): void { const both = raw as Both<T>; void both; }

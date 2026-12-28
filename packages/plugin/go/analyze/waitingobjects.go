@@ -264,6 +264,9 @@ func (possible *possibleNames) collectLiteral(literal *shimast.Node) {
 	switch literal.Kind {
 	case shimast.KindStringLiteral, shimast.KindNumericLiteral, shimast.KindNoSubstitutionTemplateLiteral:
 		possible.names[literal.Text()] = true
+	case shimast.KindNullKeyword, shimast.KindTrueKeyword, shimast.KindFalseKeyword:
 	default:
+		// The -1 of [Key in -1 | "price"] is an operation on a number.
+		possible.unknown = true
 	}
 }
