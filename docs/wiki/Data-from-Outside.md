@@ -87,16 +87,7 @@ flowchart TD
   D -->|"neither"| G["The declared type is believed, without a message"]
 ```
 
-**An undecided result gives no message,** and the declared type is believed ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). The build of this program is green, and `next("tea")` returns 1 although `total` gives a text ([probe](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage/jsx-and-packages.md)):
-
-```ts
-export function next(name: string): PositiveOrZeroNumber {
-  const count = total(name);
-  return count > 5 ? 0 : 1;
-}
-```
-
-Test the result of a function of a package with `Number.isFinite` and `throw` before you calculate with it, also when it is declared with a condition.
+**An undecided result gives no message,** and the declared type is believed ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). Test the result of a function of a package with `Number.isFinite` and `throw` before you calculate with it, also when it is declared with a condition.
 
 A wrong result is `CP100` only when every file that can run gives one. When the package has `"browser": "./browser.js"` beside `"default": "./index.js"` and only `browser.js` is wrong, the result is undecided, because a project that runs on Node.js never takes that file ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)).
 

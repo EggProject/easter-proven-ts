@@ -26,6 +26,10 @@ func TestMembersThatChangeMathAreSeen(test *testing.T) {
 	for name, change := range map[string]string{
 		"arguments in a list": `Math["__define" + "Getter__"](...["abs", made]);`,
 		"a key in a list":     `const keys = ["__defineGetter__"]; Math[keys[0]](...["abs", made]);`,
+		"an own method that gets Math": `const tools = { map(all, key) { all[key] = made; } };` +
+			`tools.map(Math, "abs");`,
+		"an own class that is asked for Math": `class Price { static [Symbol.hasInstance](all) {` +
+			` all.abs = made; return false; } } Math instanceof Price;`,
 		"a later variable": `let make; make = (() => 0)["construc" + "tor"];` +
 			runsMade,
 		"a later variable with a key": `let make; make = (() => 0)[["construc", "tor"].join("")];` +

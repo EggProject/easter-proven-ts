@@ -682,8 +682,8 @@ func (code *packageCode) restsOn(program *driver.Program) {
 	}
 }
 
-// closePackageCode releases the program of the packages. A failure leaves nothing
-// that a proof rests on.
+// closePackageCode releases the program of the packages. A failure leaves nothing that a
+// proof rests on: the program only read files, and withoutSnapshot keeps it from writing one.
 func (*Analyzer) closePackageCode(program *driver.Program) {
 	if program == nil {
 		return

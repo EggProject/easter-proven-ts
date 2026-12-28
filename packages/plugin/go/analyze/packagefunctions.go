@@ -186,13 +186,14 @@ func (analyzer *Analyzer) exportedFunction(file *shimast.SourceFile, name string
 		return doubt(noEcmaScriptModule)
 	}
 
-	index := slices.IndexFunc(analyzer.checker.GetExportsOfModule(file.AsNode().Symbol()),
-		func(exported *shimast.Symbol) bool { return exported.Name() == name })
+	exports := analyzer.checker.GetExportsOfModule(file.AsNode().Symbol())
+
+	index := slices.IndexFunc(exports, func(exported *shimast.Symbol) bool { return exported.Name() == name })
 	if index == notFound {
 		return doubt("no export " + name + " is found")
 	}
 
-	exported := analyzer.checker.GetExportsOfModule(file.AsNode().Symbol())[index]
+	exported := exports[index]
 	if between := analyzer.commonModuleBetween(exported); between != nil {
 		return nil, packageDoubt{location: analyzer.relativeName(between), reason: noEcmaScriptModule}
 	}

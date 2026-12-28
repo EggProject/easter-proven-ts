@@ -26,7 +26,9 @@ func provenBuiltIns() []string {
 func globalObjects() []string { return []string{"globalThis", "global", "window", "self"} }
 
 // changeOfBuiltIns is the first place of a file that can change a function of JavaScript
-// itself, or nil.
+// itself, or nil. It answers for what the file does. Another package can write Math without
+// getting it from here, and nobody sees that (https://github.com/EggProject/easter-proven-ts/issues/113),
+// so a use that only shows Math to it, as in Math instanceof other.Price, opens no new way.
 func (analyzer *Analyzer) changeOfBuiltIns(file *shimast.SourceFile) *shimast.Node {
 	if change := cmp.Or(analyzer.changeByName(file), analyzer.wayToUnseenCode(file)); change != nil {
 		return change
