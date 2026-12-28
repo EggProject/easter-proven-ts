@@ -226,7 +226,8 @@ export function sum(values: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumb
 
 // TestUnrolledFactsStayInTheirLoop verifies that a question behind a loop is
 // proven without the facts of the iterations unrolled for its counterexamples:
-// they are as many copies of the facts of the loop.
+// they are as many copies of the facts of the loop. The ranges of the numbers do not
+// decide the difference, so z3 gets the question.
 func TestUnrolledFactsStayInTheirLoop(test *testing.T) {
 	test.Parallel()
 
@@ -236,7 +237,7 @@ func TestUnrolledFactsStayInTheirLoop(test *testing.T) {
 function half(value: PositiveOrZeroNumber): PositiveOrZeroNumber { return value / 2; }
 export function behind(values: readonly PositiveOrZeroNumber[], seed: PositiveOrZeroNumber): PositiveOrZeroNumber {
   let last = 0; for (const value of values) { last = value; `+strings.Repeat("half(value); ", calls)+`}
-  return seed / 2;
+  return seed - seed / 2;
 }
 `)
 	expectMessages(test, recorded.messages)
