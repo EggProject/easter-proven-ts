@@ -257,9 +257,7 @@
         "code": "CP200",
         "file": "src/console-table-iterates.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the recursion Steps.next -> (anonymous function) -> Steps.next."
-        ]
+        "contains": ["End not proven for the recursion Steps.next -> next -> Steps.next."]
       },
       {
         "code": "CP100",
@@ -295,7 +293,9 @@
         "code": "CP200",
         "file": "src/console-writes-json.ts",
         "line": 9,
-        "contains": ["End not proven for the recursion Steps.next -> next -> Steps.next."]
+        "contains": [
+          "End not proven for the recursion Steps.next -> (anonymous function) -> Steps.next."
+        ]
       },
       {
         "code": "CP100",
