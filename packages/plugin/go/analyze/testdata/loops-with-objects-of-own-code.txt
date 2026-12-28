@@ -51,7 +51,7 @@ export function f(box: Box): number {
 
 === a called proxy
 want: [CP200] End not proven for the for...of over list in f
-want: run(list)
+want: given.at(0)?.push(1)
 // The handler runs in place of the function.
 const list: number[] = [1];
 const run: (items: number[]) => void = new Proxy((_items: number[]): void => {}, {
