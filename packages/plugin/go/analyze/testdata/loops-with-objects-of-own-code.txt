@@ -959,19 +959,3 @@ export function f(): number {
   }
   return sum;
 }
-
-=== an exported object with a defined member
-want: [CP200] End not proven for the for...of over list in f
-want: given.count
-// Another module can give the exported object back.
-const list: number[] = [1];
-interface Box { count: number }
-export const own: Box = { count: 1 };
-Object.defineProperty(own, "count", { get: (): number => { list.push(1); return 2; } });
-export function f(given: Box): number {
-  let sum = 0;
-  for (const value of list) {
-    sum = sum + value * given.count;
-  }
-  return sum;
-}

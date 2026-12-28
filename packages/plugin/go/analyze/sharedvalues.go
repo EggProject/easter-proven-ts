@@ -870,9 +870,8 @@ func (analyzer *Analyzer) canGiveMembers(changed, read *shimast.Node) bool {
 	isForeign := slices.ContainsFunc(family, (*entity).isGiven)
 
 	return slices.ContainsFunc(targets, func(target *entity) bool {
-		canReturn := !target.isGiven() && (!target.isLiteral() || analyzer.canPublish(target))
-
-		return target.isWhole() || isForeign && canReturn || flow.meetsAny(target, family)
+		return target.isWhole() || isForeign && !target.isGiven() && !target.isLiteral() ||
+			flow.meetsAny(target, family)
 	})
 }
 

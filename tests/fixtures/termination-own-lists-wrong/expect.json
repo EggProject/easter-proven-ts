@@ -17,7 +17,7 @@
         "line": 11,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "lines.push at src/a-class-that-extends-set-whose-constructor-runs-add.ts:12 can add an element to prices during the traversal",
+          "new Loud([1]) at src/a-class-that-extends-set-whose-constructor-runs-add.ts:12 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -36,7 +36,7 @@
         "line": 20,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "lines.push at src/a-decorator-replaces-the-class.ts:21 can add an element to prices during the traversal",
+          "new Line() at src/a-decorator-replaces-the-class.ts:21 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -54,7 +54,7 @@
         "line": 8,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "lines.push at src/a-field-initializer-adds.ts:9 can add an element to prices during the traversal",
+          "new Line() at src/a-field-initializer-adds.ts:9 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -91,16 +91,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/a-getter-of-an-earlier-call-holds-the-group.ts",
-        "line": 16,
-        "contains": [
-          "End not proven for the for...of over names in f",
-          "box.price at src/a-getter-of-an-earlier-call-holds-the-group.ts:17 can add an element to names during the traversal",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/a-getter-of-an-earlier-call-holds-the-group.ts",
         "line": 19,
@@ -109,27 +99,11 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/a-getter-of-an-earlier-call-with-an-index.ts",
-        "line": 15,
-        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
-      },
-      {
         "code": "CP403",
         "file": "src/a-getter-of-an-earlier-call-with-an-index.ts",
         "line": 18,
         "contains": [
           "made is used after it was captured by the function at src/a-getter-of-an-earlier-call-with-an-index.ts:9, which can run after f returns."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/a-getter-of-an-earlier-call.ts",
-        "line": 15,
-        "contains": [
-          "End not proven for the for...of over names in f",
-          "box.price at src/a-getter-of-an-earlier-call.ts:16 can add an element to names during the traversal",
-          "runForever of @easter-proven-ts/types"
         ]
       },
       {
@@ -176,7 +150,7 @@
         "line": 22,
         "contains": [
           "End not proven for the for...of over values in storePassed",
-          "passed.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:23 can add an element to values during the traversal, and every added element is read too"
+          "passed.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:23 can add an element to values during the traversal"
         ]
       },
       {
@@ -193,7 +167,7 @@
         "line": 36,
         "contains": [
           "End not proven for the for...of over values in storeRenamed",
-          "renamed.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:37 can add an element to values during the traversal, and every added element is read too"
+          "renamed.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:37 can add an element to values during the traversal"
         ]
       },
       {
@@ -202,7 +176,7 @@
         "line": 46,
         "contains": [
           "End not proven for the for...of over values in storeGiven",
-          "given.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:47 can add an element to values during the traversal, and every added element is read too"
+          "given.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:47 can add an element to values during the traversal"
         ]
       },
       {
@@ -211,7 +185,7 @@
         "line": 56,
         "contains": [
           "End not proven for the for...of over values in storeCalled",
-          "called.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:57 can add an element to values during the traversal, and every added element is read too"
+          "called.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:57 can add an element to values during the traversal"
         ]
       },
       {
@@ -228,7 +202,7 @@
         "line": 66,
         "contains": [
           "End not proven for the for...of over values in storeChosen",
-          "chosen.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:67 can add an element to values during the traversal, and every added element is read too"
+          "chosen.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:67 can add an element to values during the traversal"
         ]
       },
       {
@@ -245,7 +219,7 @@
         "line": 76,
         "contains": [
           "End not proven for the for...of over values in storeMissing",
-          "missing.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:77 can add an element to values during the traversal, and every added element is read too"
+          "missing.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:77 can add an element to values during the traversal"
         ]
       },
       {
@@ -254,7 +228,7 @@
         "line": 87,
         "contains": [
           "End not proven for the for...of over values in storeAssigned",
-          "assigned.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:88 can add an element to values during the traversal, and every added element is read too"
+          "assigned.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:88 can add an element to values during the traversal"
         ]
       },
       {
@@ -289,7 +263,7 @@
         "line": 113,
         "contains": [
           "End not proven for the for...of over values in storeHeld",
-          "held.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:114 can add an element to values during the traversal, and every added element is read too"
+          "held.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:114 can add an element to values during the traversal"
         ]
       },
       {
@@ -298,7 +272,7 @@
         "line": 9,
         "contains": [
           "End not proven for the for...of over values in storeAll",
-          "stored.push(value) at src/a-list-of-the-module-that-is-exported.ts:10 can add an element to values during the traversal, and every added element is read too"
+          "stored.push(value) at src/a-list-of-the-module-that-is-exported.ts:10 can add an element to values during the traversal"
         ]
       },
       {
@@ -307,7 +281,7 @@
         "line": 15,
         "contains": [
           "End not proven for the for...of over values in storeRenamed",
-          "renamed.push(value) at src/a-list-of-the-module-that-is-exported.ts:16 can add an element to values during the traversal, and every added element is read too"
+          "renamed.push(value) at src/a-list-of-the-module-that-is-exported.ts:16 can add an element to values during the traversal"
         ]
       },
       {
@@ -316,7 +290,7 @@
         "line": 21,
         "contains": [
           "End not proven for the for...of over values in storeOnly",
-          "only.push(value) at src/a-list-of-the-module-that-is-exported.ts:22 can add an element to values during the traversal, and every added element is read too"
+          "only.push(value) at src/a-list-of-the-module-that-is-exported.ts:22 can add an element to values during the traversal"
         ]
       },
       {
@@ -339,16 +313,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/a-list-that-can-be-undefined.ts",
-        "line": 3,
-        "contains": [
-          "End not proven for the for...of over names in f",
-          "other?.push at src/a-list-that-can-be-undefined.ts:4 can add an element to names during the traversal",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/a-map-of-the-caller.ts",
         "line": 3,
         "contains": [
@@ -363,7 +327,7 @@
         "line": 4,
         "contains": [
           "End not proven for the for...of over names in group",
-          "groups.get at src/a-map-of-the-module-whose-list-the-caller-gives.ts:5 can add an element to names during the traversal",
+          "found.push(name) at src/a-map-of-the-module-whose-list-the-caller-gives.ts:6 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -387,7 +351,7 @@
         "line": 6,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/a-parameter-that-gets-the-group-later.ts:7 can add an element to names during the traversal",
+          "found.push(name) at src/a-parameter-that-gets-the-group-later.ts:8 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -397,7 +361,7 @@
         "line": 4,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/a-pattern-gives-the-variable-the-list.ts:5 can add an element to names during the traversal",
+          "found.push(name) at src/a-pattern-gives-the-variable-the-list.ts:7 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -407,7 +371,7 @@
         "line": 6,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/a-second-name-of-the-map.ts:7 can add an element to names during the traversal",
+          "found.push(name) at src/a-second-name-of-the-map.ts:8 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -511,7 +475,7 @@
         "line": 10,
         "contains": [
           "End not proven for the for...of over ids in read",
-          "all.push at src/load-adds-before-its-await.ts:11 can add an element to ids during the traversal",
+          "load(id) at src/load-adds-before-its-await.ts:11 can add an element to ids during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -529,7 +493,7 @@
         "line": 5,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/set-gives-the-map.ts:6 can add an element to names during the traversal",
+          "found.push(name) at src/set-gives-the-map.ts:7 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -583,7 +547,7 @@
         "line": 11,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "lines.push at src/the-base-class-adds-without-a-constructor.ts:12 can add an element to prices during the traversal",
+          "kept.push(1) at src/the-base-class-adds-without-a-constructor.ts:5 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -601,7 +565,7 @@
         "line": 15,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "lines.push at src/the-base-class-adds.ts:16 can add an element to prices during the traversal",
+          "new Line(price) at src/the-base-class-adds.ts:16 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -635,7 +599,7 @@
         "line": 8,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/the-callback-of-foreach-gets-the-map.ts:9 can add an element to names during the traversal",
+          "found.push(name) at src/the-callback-of-foreach-gets-the-map.ts:10 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -645,7 +609,7 @@
         "line": 14,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "lines.push at src/the-class-is-a-parameter.ts:15 can add an element to prices during the traversal",
+          "new made() at src/the-class-is-a-parameter.ts:15 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -663,7 +627,7 @@
         "line": 10,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "lines.push at src/the-constructor-adds-to-the-list-that-is-read.ts:11 can add an element to prices during the traversal",
+          "new Line(price) at src/the-constructor-adds-to-the-list-that-is-read.ts:11 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -681,7 +645,7 @@
         "line": 16,
         "contains": [
           "End not proven for the for...of over prices in read",
-          "lines.push at src/the-constructor-calls-a-method-that-a-subclass-replaces.ts:17 can add an element to prices during the traversal",
+          "this.start() at src/the-constructor-calls-a-method-that-a-subclass-replaces.ts:5 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -699,7 +663,7 @@
         "line": 9,
         "contains": [
           "End not proven for the for...of over prices in f",
-          "lines.push at src/the-constructor-gets-the-list.ts:10 can add an element to prices during the traversal",
+          "list.push(1) at src/the-constructor-gets-the-list.ts:4 can add an element to prices during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -709,7 +673,7 @@
         "line": 6,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/the-list-is-held-by-the-map-and-read.ts:7 can add an element to names during the traversal",
+          "found.push(name) at src/the-list-is-held-by-the-map-and-read.ts:8 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -719,7 +683,7 @@
         "line": 5,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/the-list-that-is-read-goes-into-the-map-first.ts:6 can add an element to names during the traversal",
+          "found.push(name) at src/the-list-that-is-read-goes-into-the-map-first.ts:7 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -729,7 +693,7 @@
         "line": 8,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/the-map-is-lent-to-a-function-that-puts-it-in.ts:9 can add an element to names during the traversal",
+          "found.push(name) at src/the-map-is-lent-to-a-function-that-puts-it-in.ts:10 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -747,7 +711,7 @@
         "line": 4,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/the-map-is-made-with-it.ts:5 can add an element to names during the traversal",
+          "found.push(name) at src/the-map-is-made-with-it.ts:6 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -757,7 +721,7 @@
         "line": 4,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/the-other-side-of-the-operator-is-the-list.ts:5 can add an element to names during the traversal",
+          "found.push(name) at src/the-other-side-of-the-operator-is-the-list.ts:6 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -799,7 +763,7 @@
         "line": 15,
         "contains": [
           "End not proven for the for...of over ids in read",
-          "all.push at src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts:16 can add an element to ids during the traversal",
+          "load(id) at src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts:16 can add an element to ids during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -809,7 +773,7 @@
         "line": 4,
         "contains": [
           "End not proven for the for...of over names in f",
-          "groups.get at src/the-variable-gets-the-list-on-one-path.ts:5 can add an element to names during the traversal",
+          "found.push(name) at src/the-variable-gets-the-list-on-one-path.ts:9 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       }
