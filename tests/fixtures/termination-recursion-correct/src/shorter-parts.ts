@@ -25,6 +25,9 @@ export function mergeSort(values: readonly number[]): number[] {
   return merge(mergeSort(values.slice(0, middle)), mergeSort(values.slice(middle)));
 }
 
+export function runAll(steps: readonly ((value: number) => number)[], value: number): number { const step = steps[0]; return step === undefined ? value : runAll(steps.slice(1), step(value)); }
+export function runEach(steps: readonly ((value: number) => number)[], value: number): number { const [step, ...others] = steps; return step === undefined ? value : runEach(others, step(value)); }
+
 // Another way to call gives the same arguments.
 export function byCall(left: PositiveOrZeroInteger): number { return left === 0 ? 0 : 1 + byCall.call(undefined, left - 1); }
 export function byApply(left: PositiveOrZeroInteger): number { return left === 0 ? 0 : 1 + byApply.apply(undefined, [left - 1]); }

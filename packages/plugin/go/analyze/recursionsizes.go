@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -31,6 +32,9 @@ const (
 type notedSizes struct {
 	// partLengths are the lengths that new lists had when a variable got them.
 	partLengths map[*shimast.Symbol]smt.Term
+	// resultLengths are the lengths of the new lists that calls gave: nothing has a name for
+	// such a list while the call that gets it evaluates its other arguments.
+	resultLengths map[*shimast.Node]smt.Term
 	// taken says for a call that takes an element out of a list when it gives undefined, and
 	// takenNames the same for the names that got such an element (absenceOf).
 	taken      map[*shimast.Node]smt.Term
@@ -43,7 +47,8 @@ type notedSizes struct {
 
 func newNotedSizes() *notedSizes {
 	return &notedSizes{
-		partLengths: map[*shimast.Symbol]smt.Term{}, taken: map[*shimast.Node]smt.Term{},
+		partLengths: map[*shimast.Symbol]smt.Term{}, resultLengths: map[*shimast.Node]smt.Term{},
+		taken:      map[*shimast.Node]smt.Term{},
 		takenNames: map[*shimast.Symbol]smt.Term{}, spreadSizes: map[*shimast.Node]sizedValue{},
 		boundValues: map[*shimast.Node]value{},
 	}
@@ -166,9 +171,13 @@ func (prover *prover) lengthOfList(node *shimast.Node, list value) (smt.Term, bo
 	return current, true
 }
 
-// notedLength is the length that a list had when a variable got it (notePartLength), when the
-// program only reads the list or takes elements out of it.
+// notedLength is the length that a list had when a call gave it, or when a variable got it
+// (notePartLength) and the program only reads the list or takes elements out of it.
 func (prover *prover) notedLength(node *shimast.Node) (smt.Term, bool) {
+	if length, isResult := prover.noted.resultLengths[skipOuter(node)]; isResult {
+		return length, true
+	}
+
 	symbol := prover.analyzer.variableOf(skipOuter(node))
 	if symbol == nil {
 		return unknownValue().term, false
@@ -187,10 +196,44 @@ func (prover *prover) notePartLength(symbol *shimast.Symbol, initializer *shimas
 		prover.noted.takenNames[symbol] = absent
 	}
 
+	if !list.isKnown() && prover.isRecursive() && isConstant(symbol) {
+		prover.noteElement(symbol, skipOuter(initializer))
+	}
+
 	if list.array != nil && prover.isRecursive() && prover.analyzer.holdsNewValue(symbol) &&
 		prover.analyzer.replacedOperationOf(initializer) == "" {
 		prover.noted.partLengths[symbol] = prover.snapshotOf(list.array).length
 	}
+}
+
+// noteElement says that a list has an element at a written position when a name is there that
+// got it. The name can be undefined all the same, because an element can have no value.
+func (prover *prover) noteElement(symbol *shimast.Symbol, access *shimast.Node) {
+	if access.Kind != shimast.KindElementAccessExpression ||
+		access.AsElementAccessExpression().QuestionDotToken != nil {
+		return
+	}
+
+	list, index := skipOuter(access.Expression()), skipOuter(access.AsElementAccessExpression().ArgumentExpression)
+	if list.Kind != shimast.KindIdentifier || index.Kind != shimast.KindNumericLiteral ||
+		!prover.analyzer.isArrayLike(prover.analyzer.presentType(list)) ||
+		prover.analyzer.replacedOperationOf(list) != "" {
+		return
+	}
+
+	position, parseError := strconv.Atoi(index.Text())
+
+	length, isKnown := prover.lengthOfList(list, prover.state[prover.symbolOf(list)])
+	if parseError != nil || !isKnown {
+		return
+	}
+
+	absent := prover.freshVariable(smt.Boolean)
+	prover.assume(
+		[]smt.Term{smt.Or(absent, smt.Compare(settings.GreaterThan, length, smt.Number(float64(position))))},
+		nodeText(prover.file, access)+": the list has this element",
+	)
+	prover.noted.takenNames[symbol] = absent
 }
 
 // notePattern compares the list that a pattern takes apart with what the names of the
@@ -432,7 +475,9 @@ func (prover *prover) comparePart(source *partSource, result value) value {
 	case source.method == indexOfMethod || source.method == lastIndexOfMethod:
 		prover.noteFound(source, result)
 	case result.array != nil:
-		prover.assumePart(source, prover.snapshotOf(result.array).length)
+		length := prover.snapshotOf(result.array).length
+		prover.noted.resultLengths[source.callee.Parent] = length
+		prover.assumePart(source, length)
 	case result.isScalar() && !result.mayBeAbsent() && result.term.Sort == smt.String:
 		prover.assumePart(source, prover.lengthOfText(result.term, nodeText(prover.file, source.callee)+"(...)"))
 	default:

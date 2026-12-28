@@ -226,7 +226,7 @@ flowchart TD
 - **It is not enough that each call lowers something.** In `swing(left, right)` one call lowers `left` and raises `right`, the other does the opposite. The composition of both has no strict arc, so it is not proven, and it never ends.
 - **`count - 1` is not smaller for every number:** `2 ** 54 - 1 === 2 ** 54`. A counter needs an integer type of the library, or a test of its size.
 - **The rule about lengths holds here too.** `grow(values, index + 1)` behind `index < values.length` with a `push` before the call is not proven.
-- **Every recursion without a proof has a message of its own.** One part of the graph can hold several recursions, also of several files, because it is enough that each function can reach each other one. After a report the calls between the two reported functions are left out, with everything else that the reported place runs, and what is still a circle is judged again. So a repair of the first message never uncovers a second one that was there before.
+- **Every recursion without a proof has a message of its own.** One part of the graph can hold several recursions, also of several files, because it is enough that each function can reach each other one. After a report the calls between the two reported functions are left out, with everything else that the reported place runs, and what is still a circle is judged again. So a repair of the first message uncovers no other recursion that had none, except one through the same place.
 - **The same arguments are no proof that a recursion is endless.** `drain(values)` after `values.pop()` passes the same list and ends. So `CP100` needs that the function reads nothing that can change between the two calls.
 
 ### The length of a text and of a list
@@ -243,6 +243,7 @@ flowchart TD
 
 So `quickSort(rest.filter(...))` is proven because `rest` is shorter than `values`, and a merge sort because both halves are shorter than a list with at least two elements. `slice(0)`, `slice(-1)`, a start that nothing proves to be at least 1, and `values.filter(...)` of the whole list are not shorter, so they are `CP200`.
 
+- **An element that is there shows that the list is filled.** After `const step = steps[0]`, `step !== undefined` says that the list has an element, whatever its type is. `step === undefined` says nothing, because an element can have no value, as in `new Array(2)`.
 - **The part is compared at the call, and not where it was made.** `const rest = values.slice(1); rest.push(1); return sum(rest);` is `CP200`: a noted length counts only while the function does nothing with the list but read it.
 - **The upper bound of a length is no hypothesis here,** as [the section about it](#the-length-of-something-that-can-grow) says. The query knows that a length is an integer and not negative, and nothing more. This leaves `sum(first + second, ...later)` with `const [first, second, ...later] = values` `CP200`: the new list has `1 + (length - 2)` elements, and for a Float64 without a bound this is not smaller.
 - **A text and a number are asked for in two queries.** One query with both theories took up to a hundred times longer.

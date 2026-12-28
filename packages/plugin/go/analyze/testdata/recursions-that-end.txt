@@ -670,3 +670,100 @@ function read(): number {
 export function probe(): unknown {
   return read();
 }
+
+=== functions split
+export function f(steps: readonly ((value: number) => number)[], value: number): number {
+  const [step, ...others] = steps;
+  if (step === undefined) {
+    return value;
+  }
+  const next = step(value);
+  return f(others, next);
+}
+
+=== functions nocall
+export function f(steps: readonly ((value: number) => number)[], value: number): number {
+  const [step, ...others] = steps;
+  return step === undefined ? value : f(others, value);
+}
+
+=== functions firstcall
+export function f(steps: readonly ((value: number) => number)[], value: number): number {
+  const [step, ...others] = steps;
+  return step === undefined ? value : step(f(others, value));
+}
+
+=== functions slice
+export function f(steps: readonly ((value: number) => number)[], value: number): number {
+  const step = steps[0];
+  if (step === undefined) {
+    return value;
+  }
+  return f(steps.slice(1), step(value));
+}
+
+=== functions length
+export function f(steps: readonly ((value: number) => number)[], value: number): number {
+  if (steps.length === 0) {
+    return value;
+  }
+  const [step, ...others] = steps;
+  const next = step === undefined ? value : step(value);
+  return f(others, next);
+}
+
+=== functions objects
+interface Step {
+  readonly add: number;
+}
+export function f(steps: readonly Step[], value: number): number {
+  const [step, ...others] = steps;
+  return step === undefined ? value : f(others, value + step.add);
+}
+
+=== elements pat
+export function f(steps: readonly (() => void)[]): number {
+  const [step, ...others] = steps;
+  return step === undefined ? 0 : f(others);
+}
+
+=== elements len
+export function f(steps: readonly (() => void)[]): number {
+  const [step, ...others] = steps;
+  return steps.length === 0 ? 0 : f(others);
+}
+
+=== elements len arg
+export function f(steps: readonly ((value: number) => number)[]): number {
+  return steps.length === 0 ? 0 : f(steps.slice(1));
+}
+
+=== elements first
+export function f(steps: readonly (() => void)[]): number {
+  const step = steps[0];
+  return step === undefined ? 0 : f(steps.slice(1));
+}
+
+=== elements at
+export function f(steps: readonly string[]): number {
+  const step = steps[0];
+  return step === undefined ? 0 : f(steps.slice(1));
+}
+
+=== elements at object
+export function f(steps: readonly { readonly a: number }[]): number {
+  const step = steps[0];
+  return step === undefined ? 0 : f(steps.slice(1));
+}
+
+=== results slice call
+export function f(values: readonly number[], next: () => void): number {
+  return values.length === 0 ? 0 : 1 + f(values.slice(1), (next(), next));
+}
+
+=== results chain
+export function f(values: readonly number[]): number {
+  return values.length === 0
+    ? 0
+    : 1 + f(values.slice(1).filter((value: number): boolean => value > 1));
+}

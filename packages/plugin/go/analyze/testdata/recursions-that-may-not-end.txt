@@ -1898,3 +1898,271 @@ export function read(node: Node): number {
 export function probe(): unknown {
   return read({ value: 1, children: [] });
 }
+
+=== functions grow by element
+want: [CP200] End not proven for the recursion f -> f
+const grown: number[] = [1];
+export function f(steps: readonly (() => void)[]): number {
+  const [step, ...others] = steps;
+  if (step === undefined) {
+    return 0;
+  }
+  step();
+  (others as (() => void)[]).push(step);
+  return f(others);
+}
+
+=== functions push back
+want: [CP200] End not proven for the recursion f -> f
+export function f(steps: readonly (() => void)[]): number {
+  const [step, ...others] = steps;
+  return step === undefined ? 0 : f([...others, step]);
+}
+
+=== functions slice zero
+want: [CP200] End not proven for the recursion f -> f
+export function f(steps: readonly (() => void)[]): number {
+  const step = steps[0];
+  return step === undefined ? 0 : f(steps.slice(0));
+}
+
+=== functions closure
+want: [CP200] End not proven for the recursion run -> run
+export function f(count: number): number {
+  const steps: (() => void)[] = [];
+  const add = (): void => {
+    steps.push(add);
+  };
+  steps.push(add);
+  const run = (): number => {
+    const step = steps.pop();
+    if (step === undefined) {
+      return 0;
+    }
+    step();
+    return run();
+  };
+  return run() + count;
+}
+
+=== functions closure slice
+want: [CP200] End not proven for the recursion add -> add
+export function f(steps: (() => void)[]): number {
+  if (steps.length === 0) {
+    return 0;
+  }
+  const others = steps.slice(1);
+  const add = (): void => {
+    others.push(add);
+  };
+  add();
+  return f(others);
+}
+
+=== functions callable list
+want: [CP200] End not proven for the recursion f -> f
+interface Loud {
+  (): void;
+  readonly items: Loud[];
+}
+export function f(steps: readonly Loud[]): number {
+  const [step, ...others] = steps;
+  if (step === undefined) {
+    return 0;
+  }
+  others.push(...step.items);
+  return f(others);
+}
+
+=== functions both
+want: [CP200] End not proven for the recursion f -> f
+type Odd = (() => void) & Odd[];
+export function f(steps: Odd): number {
+  const step = steps[0];
+  if (step === undefined) {
+    return 0;
+  }
+  step.push(step);
+  return f(step);
+}
+
+=== results pushed result
+want: [CP200] End not proven for the recursion f -> f
+function grow(values: number[]): number[] {
+  values.push(1);
+  return values;
+}
+export function f(values: readonly number[]): number {
+  return values.length === 0 ? 0 : 1 + f(grow(values.slice(1)));
+}
+
+=== results assigned
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[], count: number): number {
+  let kept: number[] = [];
+  return values.length === 0 ? 0 : 1 + f((kept = values.slice(1)), kept.push(1));
+}
+
+=== results assigned plain
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[], count: number): number {
+  const kept: number[] = values.slice(1);
+  return values.length === 0 ? 0 : 1 + f(kept, kept.push(1));
+}
+
+=== results loop old
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[]): number {
+  let rest: readonly number[] = values;
+  for (let index = 0; index < 3; index++) {
+    rest = index === 0 ? values.slice(1) : [...values];
+  }
+  return values.length === 0 ? 0 : 1 + f(rest);
+}
+
+=== results push on result
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[], count: number): number {
+  return values.length === 0 ? 0 : 1 + f(values, values.slice(1).push(1));
+}
+
+=== results hole
+want: [CP200] End not proven for the recursion f -> f
+export function f(steps: readonly (() => void)[]): number {
+  const step = steps[0];
+  if (step === undefined) {
+    return steps.length > 0 ? f(steps) : 0;
+  }
+  return f(steps.slice(1));
+}
+
+=== results second
+want: [CP200] End not proven for the recursion f -> f
+export function f(steps: readonly (() => void)[]): number {
+  const step = steps[1];
+  if (step === undefined) {
+    return steps.length === 0 ? 0 : f(steps.slice(0));
+  }
+  return f(steps.slice(1));
+}
+
+=== results changed
+want: [CP200] End not proven for the recursion f -> f
+export function f(steps: (() => void)[]): number {
+  const step = steps[0];
+  steps.length = 0;
+  if (step === undefined) {
+    return 0;
+  }
+  steps.push(step);
+  return f(steps.slice(0));
+}
+
+=== holes rest
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[]): number {
+  const [first, ...others] = values;
+  return first === undefined && others.length > 0 ? f(values) : 0;
+}
+
+=== holes rest count
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[], count: number): number {
+  const [first, ...others] = values;
+  if (first === undefined) {
+    return others.length === 0 ? 0 : f(values, count);
+  }
+  return f(others, count);
+}
+
+=== holes pop hole
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: number[]): number {
+  const last = values.pop();
+  if (last === undefined) {
+    if (values.length > 0) {
+      values.push(1);
+      return f(values);
+    }
+    return 0;
+  }
+  return f(values);
+}
+
+=== holes pop hole same
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[]): number {
+  const copy = values.slice();
+  const last = copy.pop();
+  if (last === undefined) {
+    return copy.length > 0 ? f(values) : 0;
+  }
+  return f(copy);
+}
+
+=== holes index slice
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[]): number {
+  const first = values[0];
+  if (first === undefined) {
+    return values.length > 1 ? f(values) : 0;
+  }
+  return f(values.slice(1));
+}
+
+=== missing own
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[]): number {
+  const copy = values.slice();
+  const [first] = copy;
+  return first === undefined && copy.length > 0 ? f(values) : 0;
+}
+
+=== missing own before
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[]): number {
+  const copy = values.slice();
+  const length = copy.length;
+  const [first] = copy;
+  return first === undefined && length > 0 ? f(values) : 0;
+}
+
+=== missing before
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[]): number {
+  if (values.length === 0) {
+    return 0;
+  }
+  const [first] = values;
+  return first === undefined ? f(values) : 0;
+}
+
+=== missing before rest
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[]): number {
+  if (values.length === 0) {
+    return 0;
+  }
+  const [first, ...others] = values;
+  return first === undefined ? f(values) : f(others);
+}
+
+=== missing before text
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly string[]): number {
+  if (values.length === 0) {
+    return 0;
+  }
+  const [first, ...others] = values;
+  return first === undefined ? f(values) : f(others);
+}
+
+=== missing before index
+want: [CP200] End not proven for the recursion f -> f
+export function f(values: readonly number[]): number {
+  if (values.length === 0) {
+    return 0;
+  }
+  const first = values[0];
+  return first === undefined ? f(values) : 0;
+}

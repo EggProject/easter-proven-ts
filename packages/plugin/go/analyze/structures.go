@@ -119,7 +119,9 @@ func (analyzer *Analyzer) mayHoldList(current *shimchecker.Type) bool {
 	case current.Flags()&shimchecker.TypeFlagsIntersection != noFlags:
 		// A value of the type has the members of all parts together.
 		return analyzer.looksLikeList(current) || slices.ContainsFunc(current.Types(), analyzer.canBeAnyList)
-	case isPrimitiveType(current) || current.Flags()&shimchecker.TypeFlagsNever != noFlags:
+	case isPrimitiveType(current) || current.Flags()&shimchecker.TypeFlagsNever != noFlags ||
+		analyzer.isCallableType(current):
+		// An array has no call signature, so no function type stands for one.
 		return false
 	default:
 		return analyzer.canBeAnyList(current) || analyzer.looksLikeList(current)
