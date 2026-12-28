@@ -1,0 +1,128 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/clone-replaced-by-assign.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over items in cloneReplacedByAssign.",
+          "structuredClone(item) at src/clone-replaced-by-assign.ts:3 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/clone-replaced-by-assign.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for Object.assign(globalThis, { structuredClone: own }) in probe.",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/clone-replaced-by-assign.ts",
+        "line": 13,
+        "contains": [
+          "items is used after it was captured by the function at src/clone-replaced-by-assign.ts:8, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/clone-replaced.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over items in cloneReplaced.",
+          "structuredClone(item) at src/clone-replaced.ts:3 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/clone-replaced.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for globalThis.structuredClone in probe.",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/clone-replaced.ts",
+        "line": 12,
+        "contains": [
+          "items is used after it was captured by the function at src/clone-replaced.ts:8, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exec-named.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over items in execNamed.",
+          "list.push(this) at src/exec-named.ts:2 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/last-index-test.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in lastIndexTest.",
+          "items.push(found) at src/last-index-test.ts:15 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/last-index-test.ts",
+        "line": 19,
+        "contains": [
+          "items is used after it was captured by the function at src/last-index-test.ts:14, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/last-index-test.ts",
+        "line": 23,
+        "contains": [
+          "items is used after it was captured by the function at src/last-index-test.ts:18, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-exec-literal.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> recursionExecLiteral -> (anonymous function).",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-replace-symbol.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> recursionReplaceSymbol -> (anonymous function).",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/text-replaced.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for Reflect.set(...) in probe.",
+          "Reflect.set is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/text-replaced.ts",
+        "line": 12,
+        "contains": [
+          "items is used after it was captured by the function at src/text-replaced.ts:8, which can run after probe returns."
+        ]
+      }
+    ]
+  }
+}
