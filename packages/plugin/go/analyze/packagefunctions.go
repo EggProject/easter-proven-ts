@@ -100,7 +100,7 @@ func (analyzer *Analyzer) proveRunningFiles(
 		undecided = undecided.or(proof.undecided)
 	}
 
-	canBeRight := len(wrong) < len(function.running) || replaced != ""
+	canBeRight := len(wrong) < len(function.running) || function.hasUnread || replaced != ""
 	if len(wrong) > settings.EmptyLength && canBeRight {
 		packaged.diagnostics, packaged.reported = nil, reported
 
@@ -566,11 +566,28 @@ func (analyzer *Analyzer) unstatedConditions(
 
 	// Every condition holds for the values of a function that never returns, also two that
 	// exclude each other.
-	if len(proven) > settings.EmptyLength && !slices.ContainsFunc(evaluators, (*packageEvaluator).canReturn) {
+	if len(proven) == settings.EmptyLength || !slices.ContainsFunc(evaluators, (*packageEvaluator).canReturn) ||
+		analyzer.handsOnMembers(packaged, function.folder) {
 		return nil
 	}
 
 	return proven
+}
+
+// handsOnMembers reports whether a file of a package hands on a member that can be a prototype
+// of JavaScript or a function that writes one.
+func (analyzer *Analyzer) handsOnMembers(packaged *Analyzer, folder string) bool {
+	known, isKnown := analyzer.packages.handsOn[folder]
+	if isKnown {
+		return known
+	}
+
+	known = slices.ContainsFunc(packaged.program.SourceFiles(), func(file *shimast.SourceFile) bool {
+		return isInFolder(string(file.FileName()), folder) && firstNode(file.AsNode(), packaged.handsOnMember) != nil
+	})
+	analyzer.packages.handsOn[folder] = known
+
+	return known
 }
 
 // runsCommonModule reports whether a file that can run for a function is no ES module.

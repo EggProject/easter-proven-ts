@@ -118,32 +118,91 @@ func isCounted(member *shimast.Node) bool {
 }
 
 // canReadWriter reports whether a member under a name that the program computes can be one
-// of writersByCall, or lead to the function that runs a text as code. An object of the file
-// leads only to Object, whose own members are read in one more step.
+// of writersByCall, or lead to the function that runs a text as code, and is called. An object
+// of the file leads only to Object, whose own members are read in one more step.
 func (analyzer *Analyzer) canReadWriter(access *shimast.Node) bool {
-	key := keyOfAccess(access)
-	if textOfKey(key) != "" || analyzer.endsWithNumber(key) || analyzer.isOwnSymbol(key) || !analyzer.isRun(access) {
+	if textOfKey(keyOfAccess(access)) != "" {
 		return false
 	}
 
-	owner := skipOuter(access.Expression())
-	if owner.Kind == shimast.KindIdentifier && isReadByKey(owner) && analyzer.isUseOfGlobal(owner) &&
-		slices.Contains(provenBuiltIns(), owner.Text()) {
-		return canWriteBuiltIn(access)
+	if name := analyzer.writtenKey(keyOfAccess(access)); name != "" {
+		return slices.Contains(append(writersByCall(), constructorMember, valueOfMethod), name) &&
+			!analyzer.isOwnGroup(access.Expression())
 	}
 
-	return !analyzer.isOwnGroup(owner)
+	return analyzer.isOpenMember(access) && (analyzer.canWriteBuiltIn(access) || !analyzer.isNeverRun(access))
+}
+
+// handsOnMember reports whether a member under a name that nobody knows leaves the place where a
+// file reads it. It can be a prototype, or a function that writes one, and what gets it can
+// call it. Such a file proves no condition that the types do not state, because the project
+// would believe more than it does without the plugin.
+func (analyzer *Analyzer) handsOnMember(access *shimast.Node) bool {
+	if !isAccess(access) || isWritten(access) {
+		return false
+	}
+
+	switch analyzer.writtenKey(keyOfAccess(access)) {
+	case "":
+		return analyzer.isOpenMember(access) && analyzer.leaves(access)
+	case constructorMember:
+		return !analyzer.keepsPrototype(access)
+	case "__lookupGetter__", "__lookupSetter__":
+		// The function that they give reads or changes the prototype of what it is called on.
+		return true
+	case readingTrap:
+		return isNamed(skipOuter(access.Expression()), reflectNamespace)
+	default:
+		return false
+	}
+}
+
+// leaves reports whether a member under an unknown name leaves the place where a file reads it.
+func (analyzer *Analyzer) leaves(access *shimast.Node) bool {
+	// A member of Math that gets one argument can give Math itself, as valueOf does.
+	if called := outerParent(access).parent; analyzer.isMemberOfBuiltIn(access) &&
+		called.Kind == shimast.KindCallExpression && calleeOf(called) == access {
+		return !analyzer.keepsPrototype(called)
+	}
+
+	return !analyzer.keepsPrototype(access)
+}
+
+// isOpenMember reports whether a member can have the name of a function that writes, by its key
+// and by its object.
+func (analyzer *Analyzer) isOpenMember(access *shimast.Node) bool {
+	key := keyOfAccess(access)
+
+	return !analyzer.endsWithNumber(key) && !analyzer.isOwnSymbol(key) && !analyzer.isOwnGroup(access.Expression())
+}
+
+// isMemberOfBuiltIn reports whether a member is one of an object such as Math, under a name that
+// the program computes.
+func (analyzer *Analyzer) isMemberOfBuiltIn(access *shimast.Node) bool {
+	owner := skipOuter(access.Expression())
+
+	return owner.Kind == shimast.KindIdentifier && isReadByKey(owner) && analyzer.isUseOfGlobal(owner) &&
+		slices.Contains(provenBuiltIns(), owner.Text())
 }
 
 // canWriteBuiltIn reports whether a use such as Math[method] can write a member.
-// Math["__defineGetter__"]("abs", ...) gets two arguments, Math[method](price) one. Taken out
-// of its object, as in const round = Math[method], a function that writes has no object and
-// throws, unless the file gives it another one.
-func canWriteBuiltIn(access *shimast.Node) bool {
+// Math["__defineGetter__"]("abs", ...) gets two arguments, Math[method](price) one. Without an
+// argument, Math[method]() can give Math itself.
+func (analyzer *Analyzer) canWriteBuiltIn(access *shimast.Node) bool {
 	parent := outerParent(access).parent
 
-	return isAccess(parent) || parent.Kind == shimast.KindCallExpression && calleeOf(parent) == access &&
-		len(parent.Arguments()) > singleArgument
+	return analyzer.isMemberOfBuiltIn(access) && (isAccess(parent) ||
+		parent.Kind == shimast.KindCallExpression && calleeOf(parent) == access &&
+			(len(parent.Arguments()) != singleArgument || isSpread(parent.Arguments()[settings.FirstElement])))
+}
+
+// isNeverRun reports whether a member is not called where the file shows it. Taken out of an
+// object such as Math, as in const round = Math[method], a function that writes has no object
+// and throws.
+func (analyzer *Analyzer) isNeverRun(access *shimast.Node) bool {
+	kept := &keptPrototype{analyzer: analyzer, mayLeave: true, asked: map[*shimast.Symbol]bool{}}
+
+	return analyzer.isMemberOfBuiltIn(access) || kept.stays(access)
 }
 
 // isOwnGroup reports whether an expression is an object or an array of the file, and no

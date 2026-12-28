@@ -243,7 +243,7 @@ func (manifests *packageManifests) replacesFile(program *driver.Program, folder 
 // because a name such as that of a command in "bin" replaces nothing.
 func replacedNames(field string, content any) []string {
 	replaced, isMap := content.(map[string]any)
-	if !isMap || field == "exports" {
+	if !isMap {
 		return nil
 	}
 

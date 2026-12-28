@@ -105,17 +105,20 @@ func isOnlyKey(text *shimast.Node) bool {
 	}
 }
 
-// keptPrototype follows the variables that keep a prototype.
+// keptPrototype follows a value that is a prototype, or can be one, to the places that get it.
 type keptPrototype struct {
 	analyzer *Analyzer
 	// asked are the variables on the way, because two of them can have each other as a value.
 	asked map[*shimast.Symbol]bool
+	// mayLeave says that only a call of the value counts, and not that another function, a
+	// member or the caller gets it.
+	mayLeave bool
 }
 
 // keepsPrototype reports whether a prototype stays where a file reads it: the file asks what
 // it is, uses a member of it, or gives it to a function of JavaScript that writes nothing.
 func (analyzer *Analyzer) keepsPrototype(node *shimast.Node) bool {
-	kept := &keptPrototype{analyzer: analyzer, asked: map[*shimast.Symbol]bool{}}
+	kept := &keptPrototype{analyzer: analyzer, mayLeave: false, asked: map[*shimast.Symbol]bool{}}
 
 	return kept.stays(node)
 }
@@ -125,18 +128,49 @@ func (kept *keptPrototype) stays(node *shimast.Node) bool {
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return parent.Expression() == placed.child
+		return parent.Expression() != placed.child || !isCaller(parent)
 	case shimast.KindVariableDeclaration:
-		return !isExportedVariable(parent) && kept.staysInVariable(parent.Name())
-	case shimast.KindCallExpression:
-		return readsPrototype(parent) || isCallOfCreate(parent)
+		return kept.staysInDeclaration(parent)
+	case shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindTaggedTemplateExpression:
+		return kept.staysInCall(placed)
 	case shimast.KindBinaryExpression, shimast.KindConditionalExpression:
 		return isQuestionAboutType(node) || kept.staysInResult(placed)
 	case shimast.KindWhileStatement, shimast.KindPrefixUnaryExpression:
 		return true
 	default:
-		return isQuestionAboutType(node)
+		return kept.mayLeave || isQuestionAboutType(node)
 	}
+}
+
+func (kept *keptPrototype) staysInDeclaration(declaration *shimast.Node) bool {
+	if kept.mayLeave && declaration.Name().Kind != shimast.KindIdentifier {
+		return true
+	}
+
+	return (kept.mayLeave || !isExportedVariable(declaration)) && kept.staysInVariable(declaration.Name())
+}
+
+// staysInCall reports whether a call is not one of the value, and gets it only when it may
+// leave, or writes nothing. A function of Reflect can call a value that it gets.
+func (kept *keptPrototype) staysInCall(placed placement) bool {
+	callee := calleeOf(placed.parent)
+
+	switch {
+	case callee == skipOuter(placed.child):
+		return false
+	case readsPrototype(placed.parent):
+		return true
+	case kept.mayLeave:
+		return !isMemberOfReflect(callee)
+	default:
+		return isCallOfCreate(placed.parent)
+	}
+}
+
+// isMemberOfReflect reports whether a callee is a function of Reflect, which can call another
+// one, such as Reflect.apply.
+func isMemberOfReflect(callee *shimast.Node) bool {
+	return isAccess(callee) && isNamed(skipOuter(callee.Expression()), reflectNamespace)
 }
 
 // staysInResult reports whether the prototype stays with the result of an operator or of a
@@ -146,7 +180,13 @@ func (kept *keptPrototype) staysInResult(placed placement) bool {
 		return !givesOperand(placed) || kept.stays(placed.parent)
 	}
 
-	return givesOperand(placed) && kept.stays(placed.parent) && kept.staysInTarget(placed.parent)
+	if !givesOperand(placed) {
+		// The target of ||= gives the value that it has.
+		return !isAssignmentOperator(placed.parent.AsBinaryExpression().OperatorToken.Kind) ||
+			kept.mayLeave && kept.stays(placed.parent)
+	}
+
+	return kept.stays(placed.parent) && kept.staysInTarget(placed.parent)
 }
 
 // staysInTarget reports whether an operator writes nothing, or writes a variable that keeps
@@ -159,7 +199,8 @@ func (kept *keptPrototype) staysInTarget(operation *shimast.Node) bool {
 
 	target := skipOuter(expression.Left)
 	if isAccess(target) {
-		return slices.Contains([]string{prototypeName, prototypeMember}, textOfKey(keyOfAccess(target)))
+		return kept.mayLeave ||
+			slices.Contains([]string{prototypeName, prototypeMember}, textOfKey(keyOfAccess(target)))
 	}
 
 	return kept.staysInVariable(target)
@@ -169,7 +210,7 @@ func (kept *keptPrototype) staysInTarget(operation *shimast.Node) bool {
 // that the variable has.
 func (kept *keptPrototype) staysInVariable(name *shimast.Node) bool {
 	if name.Kind != shimast.KindIdentifier {
-		return false
+		return kept.mayLeave
 	}
 
 	symbol := kept.analyzer.checker.GetSymbolAtLocation(name)
@@ -186,7 +227,7 @@ func (kept *keptPrototype) staysInVariable(name *shimast.Node) bool {
 
 	return !slices.ContainsFunc(uses, func(use *shimast.Node) bool {
 		if use.Parent.Kind == shimast.KindExportSpecifier {
-			return true
+			return !kept.mayLeave
 		}
 
 		isDeclared := use.Parent.Kind == shimast.KindVariableDeclaration && use.Parent.Name() == use
@@ -215,8 +256,10 @@ func givesOperand(placed placement) bool {
 	switch expression.OperatorToken.Kind {
 	case shimast.KindBarBarToken, shimast.KindQuestionQuestionToken, shimast.KindAmpersandAmpersandToken:
 		return true
-	default:
+	case shimast.KindCommaToken:
 		return expression.Right == placed.child
+	default:
+		return isAssignmentOperator(expression.OperatorToken.Kind) && expression.Right == placed.child
 	}
 }
 

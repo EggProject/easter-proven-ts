@@ -66,6 +66,8 @@ export function size(text: string): PositiveOrZeroNumber {
 
 Of a CommonJS file the plugin checks the result against the declared type, but the caller learns no condition beyond that type, because other code can replace a function in `module.exports` while the program runs. There the result of a function that is declared as `number` always needs a guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagechanges_test.go)).
 
+The same holds for every function of a package in which one file returns, stores or gives away a member whose name is only known at run time, such as `return dates[index]` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagemembers_test.go)).
+
 A function whose JavaScript breaks its declared type is `CP100`, with the file and the line in the package and an input that shows it. Here the package declares the result of `parsePrice` as `PositiveOrZeroNumber` and returns `Number(text)` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/package-code-wrong/expect.json)):
 
 ```text

@@ -58,7 +58,8 @@ func (analyzer *Analyzer) changeByName(file *shimast.SourceFile) *shimast.Node {
 
 // changesBuiltIn reports whether a use of the name of a global object can change it.
 func (analyzer *Analyzer) changesBuiltIn(use *shimast.Node) bool {
-	return analyzer.isUseOfGlobal(use) && !isReadByKey(use) && !keepsBuiltIn(use)
+	return analyzer.isUseOfGlobal(use) && !isReadByKey(use) &&
+		(givesObjectItself(use) || !keepsBuiltIn(use))
 }
 
 // runsText reports whether a node runs a text as code: under the name of the function that
@@ -129,7 +130,8 @@ func (analyzer *Analyzer) symbolOfUse(use *shimast.Node) *shimast.Symbol {
 }
 
 // keepsBuiltIn reports whether a use of a global object reads a member of it, calls it, or
-// asks what it is. Everything else, such as Object.assign(Math, ...), can change it.
+// asks what it is. Everything else, such as Object.assign(Math, ...), can change it, and so
+// can what gets the object from Math.valueOf().
 func keepsBuiltIn(use *shimast.Node) bool {
 	member, first := outerMember(use), ""
 	if member != use {
@@ -146,13 +148,27 @@ func keepsBuiltIn(use *shimast.Node) bool {
 	}
 }
 
+// givesObjectItself reports whether a use is one of Math.valueOf, also behind globalThis. Of the
+// functions that every object has, only this one gives the object itself
+// (https://tc39.es/ecma262/#sec-properties-of-the-object-prototype-object).
+func givesObjectItself(use *shimast.Node) bool {
+	member := outerParent(use).parent
+	if slices.Contains(globalObjects(), use.Text()) && isAccess(member) &&
+		slices.Contains(provenBuiltIns(), textOfKey(keyOfAccess(member))) {
+		member = outerParent(member).parent
+	}
+
+	return isAccess(member) && textOfKey(keyOfAccess(member)) == valueOfMethod
+}
+
 // isReadByKey reports whether a use such as Math[method] reads a member whose name the
 // program computes. It gives a function of the object. A function of Object can write.
 func isReadByKey(use *shimast.Node) bool {
 	placed := outerParent(use)
 
 	return placed.parent.Kind == shimast.KindElementAccessExpression && placed.parent.Expression() == placed.child &&
-		!isWritten(placed.parent) && textOfKey(keyOfAccess(placed.parent)) != prototypeMember &&
+		!isWritten(placed.parent) && !givesObjectItself(use) &&
+		textOfKey(keyOfAccess(placed.parent)) != prototypeMember &&
 		!slices.Contains(append(globalObjects(), writerOwners()...), use.Text())
 }
 

@@ -56,6 +56,9 @@ type packageFunction struct {
 	// conditions are the conditions that every file proves although the declared
 	// type states none.
 	conditions []*Contract
+	// hasUnread reports whether a file that can run is there without being read, so that it
+	// can be right.
+	hasUnread bool
 }
 
 // otherFiles says which files of a package can run in the place of the loaded ones.
@@ -75,6 +78,8 @@ type packageCode struct {
 	digests map[string]string
 	// otherFiles are the results of whyOtherFilesRun by the folder of the package.
 	otherFiles map[string]otherFiles
+	// handsOn are the folders with the answer of handsOnMembers.
+	handsOn map[string]bool
 	// misread are the files with another text than the one that TypeScript read.
 	misread map[string]bool
 	// unproven are the notes of noteUnproven.
@@ -234,7 +239,7 @@ func (analyzer *Analyzer) filesOfImport(module *importedModule) []string {
 func newPackageCode() *packageCode {
 	return &packageCode{
 		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, unproven: nil,
-		otherFiles: map[string]otherFiles{}, misread: map[string]bool{},
+		otherFiles: map[string]otherFiles{}, handsOn: map[string]bool{}, misread: map[string]bool{},
 	}
 }
 
@@ -410,7 +415,7 @@ func (analyzer *Analyzer) newPackageFunction(
 	function := &packageFunction{
 		call: call, declaration: declaration, returns: returns,
 		name: imported.exported, member: imported.member, packageName: module.packageName, folder: "",
-		unread: "", missing: "", running: nil, conditions: nil,
+		unread: "", missing: "", hasUnread: false, running: nil, conditions: nil,
 	}
 
 	types, _ := installedPackage(string(sourceFileOf(declaration).FileName()))
@@ -521,9 +526,9 @@ func (manifests *packageManifests) readFiles(function *packageFunction, files []
 		case !manifests.hasFile(file):
 			function.missing = "a file that its package.json names is not there"
 		case !isJavaScript(file):
-			function.missing = path.Base(file) + " is no JavaScript"
+			function.missing, function.hasUnread = path.Base(file)+" is no JavaScript", true
 		case !isInFolder(file, function.folder):
-			function.missing = path.Base(file) + " lies outside of the package"
+			function.missing, function.hasUnread = path.Base(file)+" lies outside of the package", true
 		default:
 			function.running = append(function.running, file)
 		}

@@ -448,7 +448,7 @@ func (analyzer *Analyzer) requiredFile(expression *shimast.Node) *shimast.Source
 // loadedByRequire is the file of the same package that a call of require loads, or nil.
 func (analyzer *Analyzer) loadedByRequire(call *shimast.Node) *shimast.SourceFile {
 	specifier := requiredName(call)
-	if !strings.HasPrefix(specifier, ".") {
+	if !strings.HasPrefix(specifier, ".") || !analyzer.isOfRunner(call.Expression()) {
 		return nil
 	}
 
