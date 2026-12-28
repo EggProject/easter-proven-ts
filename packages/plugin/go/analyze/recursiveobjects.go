@@ -1,6 +1,10 @@
 package analyze
 
-import "github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+import (
+	"slices"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
 
 // The obligations of an object cover the objects in its fields, and a type or
 // an object can lead back to itself: a tree whose node has a parent, a node
@@ -86,14 +90,7 @@ func everyObjectOf(declared *shape) obligatedObject {
 // that was read, so an object with a field that was read is not arbitrary.
 func (prover *prover) arbitraryObject(declared *shape, object *objectValue) *obligatedObject {
 	if object.merged != nil {
-		whenTrue := prover.arbitraryObject(declared, object.merged.whenTrue)
-		whenFalse := prover.arbitraryObject(declared, object.merged.whenFalse)
-
-		if whenTrue == nil || whenFalse == nil || *whenTrue != *whenFalse {
-			return nil
-		}
-
-		return whenTrue
+		return prover.arbitraryChoice(declared, object.choices())
 	}
 
 	current := prover.shapeNow(object)
@@ -110,15 +107,55 @@ func (prover *prover) arbitraryObject(declared *shape, object *objectValue) *obl
 	}
 }
 
+// arbitraryChoice is arbitraryObject for an object that is one of several: they
+// need the same description.
+func (prover *prover) arbitraryChoice(declared *shape, choices []*objectValue) *obligatedObject {
+	var common *obligatedObject
+
+	for _, choice := range choices {
+		current := prover.arbitraryObject(declared, choice)
+		if current == nil || common != nil && *common != *current {
+			return nil
+		}
+
+		common = current
+	}
+
+	return common
+}
+
 // keepsShape reports whether an object has the declared shape since it was
 // checked, and no weaker reference could change it.
 func (prover *prover) keepsShape(declared *shape, object *objectValue) bool {
 	if object.merged != nil {
-		return prover.keepsShape(declared, object.merged.whenTrue) &&
-			prover.keepsShape(declared, object.merged.whenFalse)
+		return !slices.ContainsFunc(object.choices(), func(choice *objectValue) bool {
+			return !prover.keepsShape(declared, choice)
+		})
 	}
 
 	return prover.shapeNow(object) == declared
+}
+
+// keepsField reports whether a field of an object still has the declared type,
+// because the object was checked and nothing has read or written the field since:
+// proving it again would ask z3 for what the object already guarantees. A field
+// that was read or written has a value of its own, and an object literal the
+// values written in it, so those are proven. So is a condition the prover does
+// not analyse: it stays CP200.
+func (prover *prover) keepsField(declared *shape, object *objectValue, declaredField *field) bool {
+	if object.merged != nil {
+		return !slices.ContainsFunc(object.choices(), func(choice *objectValue) bool {
+			return !prover.keepsField(declared, choice, declaredField)
+		})
+	}
+
+	if object.isLiteral || object.unordered || prover.shapeNow(object) != declared {
+		return false
+	}
+
+	_, isRead := prover.cachedField(object, declaredField.name)
+
+	return !isRead && prover.analyzer.isAnalysed(declaredField.shape)
 }
 
 // shapeNow is the shape an object has in the current epoch (orderedField), or

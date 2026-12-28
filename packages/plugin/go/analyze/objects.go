@@ -144,11 +144,9 @@ func (prover *prover) readField(object *objectValue, name string, node *shimast.
 // sorted array.
 func (prover *prover) orderedField(object *objectValue, name string, node *shimast.Node) value {
 	if object.merged != nil {
-		return mergeValue(
-			object.merged.condition,
-			prover.readField(object.merged.whenTrue, name, node),
-			prover.readField(object.merged.whenFalse, name, node),
-		)
+		reading := mergedReading{prover: prover, node: node, name: name, read: map[*objectValue]value{}}
+
+		return reading.fieldOfChoice(object)
 	}
 
 	label := object.label + "." + name
@@ -169,6 +167,40 @@ func (prover *prover) orderedField(object *objectValue, name string, node *shima
 	}
 
 	return prover.shapedField(object, object.shape, name, node, label)
+}
+
+// mergedReading reads one field of the objects that conditions choose from. Two
+// conditions can choose the same object, so each one is read once: the ways to
+// it double with every condition.
+type mergedReading struct {
+	prover *prover
+	node   *shimast.Node
+	read   map[*objectValue]value
+	name   string
+}
+
+func (reading *mergedReading) fieldOf(object *objectValue) value {
+	if known, found := reading.read[object]; found {
+		return known
+	}
+
+	var current value
+
+	if object.merged == nil || object.unordered {
+		current = reading.prover.readField(object, reading.name, reading.node)
+	} else {
+		current = reading.fieldOfChoice(object)
+	}
+
+	reading.read[object] = current
+
+	return current
+}
+
+// fieldOfChoice reads the field of the two objects a condition chooses from.
+func (reading *mergedReading) fieldOfChoice(object *objectValue) value {
+	return mergeValue(object.merged.condition,
+		reading.fieldOf(object.merged.whenTrue), reading.fieldOf(object.merged.whenFalse))
 }
 
 // staleField is a field of an object that may have been changed through a
@@ -497,14 +529,14 @@ func (prover *prover) bindArrayElement(element *shimast.Node, position int, init
 
 	if element.AsBindingElement().DotDotDotToken == nil && element.Initializer() == nil {
 		if taken, known := prover.takenPart(initial, position, name); known {
-			prover.state[symbol] = taken
+			prover.state.set(symbol, taken)
 
 			return
 		}
 	}
 
 	prover.standsIn(element.Initializer())
-	prover.state[symbol] = prover.destructured(name, initial)
+	prover.state.set(symbol, prover.destructured(name, initial))
 }
 
 // bindObjectElement binds one element of an object destructuring pattern.
@@ -532,7 +564,7 @@ func (prover *prover) bindObjectElement(element *shimast.Node, object *objectVal
 	}
 
 	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state[symbol] = prover.readField(object, fieldNameText, name)
+		prover.state.set(symbol, prover.readField(object, fieldNameText, name))
 	}
 }
 
@@ -583,6 +615,6 @@ func (prover *prover) bindUnknownElement(element *shimast.Node) {
 // bindDestructured binds a name of a destructuring pattern.
 func (prover *prover) bindDestructured(name *shimast.Node) {
 	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state[symbol] = prover.opaqueOf(name, name.Text()+" (destructured)")
+		prover.state.set(symbol, prover.opaqueOf(name, name.Text()+" (destructured)"))
 	}
 }

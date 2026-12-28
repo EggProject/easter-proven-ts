@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -16,18 +15,46 @@ import (
 // the type of the class that the method is written in, which can lack a condition of the
 // class that inherits it.
 type receiverTypes struct {
-	// owners are the declarations of the types, nil for one that is not known. The nodes
-	// are compared, because each walk over a body makes some of the types anew.
-	owners map[*shimast.Node]bool
+	// owners are the declarations of the types. The nodes are compared, because each walk
+	// over a body makes some of the types anew. Methods of one name are joined again and
+	// again, so the sets share what they have in common. Nil is an empty set.
+	owners *sharedMap[*shimast.Node, bool]
+	// unknown is set when a type is not known.
+	unknown bool
 	// strange is set when a function that nobody can name can change the receiver: the
 	// functions that can stand there decide (canStrangerBreak, detachedOwners).
 	strange bool
 }
 
-// ownedBy is a change through the type of one declaration, or nil when it is not known.
-func ownedBy(owner *shimast.Node) *receiverTypes {
-	return &receiverTypes{owners: map[*shimast.Node]bool{owner: true}, strange: false}
+// changeOwners has the change through the type of each declaration once, so that equal sets
+// share their parts.
+type changeOwners struct {
+	none   *sharedMap[*shimast.Node, bool]
+	single map[*shimast.Node]*receiverTypes
 }
+
+func newChangeOwners() *changeOwners {
+	return &changeOwners{none: newSharedMap[*shimast.Node, bool](), single: map[*shimast.Node]*receiverTypes{}}
+}
+
+// of is a change through the type of one declaration, or nil when it is not known.
+func (owners *changeOwners) of(owner *shimast.Node) *receiverTypes {
+	if owner == nil {
+		return unknownOwner()
+	}
+
+	known, found := owners.single[owner]
+	if !found {
+		known = &receiverTypes{owners: owners.none.copied(), unknown: false, strange: false}
+		known.owners.set(owner, true)
+		owners.single[owner] = known
+	}
+
+	return known
+}
+
+// unknownOwner is a change through a type that is not known.
+func unknownOwner() *receiverTypes { return &receiverTypes{owners: nil, unknown: true, strange: false} }
 
 // joined are the types of a call that can run either method. A nil set has none.
 func (types *receiverTypes) joined(other *receiverTypes) *receiverTypes {
@@ -35,29 +62,71 @@ func (types *receiverTypes) joined(other *receiverTypes) *receiverTypes {
 		return cmp.Or(types, other)
 	}
 
-	result := &receiverTypes{owners: maps.Clone(types.owners), strange: types.strange || other.strange}
-	maps.Copy(result.owners, other.owners)
+	result := &receiverTypes{
+		owners: joinedOwners(types.owners, other.owners), unknown: types.unknown || other.unknown,
+		strange: types.strange || other.strange,
+	}
 
-	return result
+	switch *result {
+	case *types:
+		return types
+	case *other:
+		return other
+	default:
+		return result
+	}
+}
+
+// joinedOwners is one of the two sets when it has all of the other one, or a new one.
+func joinedOwners(first, second *sharedMap[*shimast.Node, bool]) *sharedMap[*shimast.Node, bool] {
+	if first == nil || second == nil || first == second {
+		return cmp.Or(first, second)
+	}
+
+	larger := first
+	if first.length < second.length {
+		larger = second
+	}
+
+	if union := unionOf(first, second); union.length > larger.length {
+		return union
+	}
+
+	return larger
 }
 
 // sameTypes is the first set when both have the same types, or nil.
 func sameTypes(first, second *receiverTypes) *receiverTypes {
-	if first == nil || second == nil || first.strange != second.strange || !maps.Equal(first.owners, second.owners) {
+	if first == nil || second == nil || first.strange != second.strange || first.unknown != second.unknown ||
+		!haveSameOwners(first.owners, second.owners) {
 		return nil
 	}
 
 	return first
 }
 
+func haveSameOwners(first, second *sharedMap[*shimast.Node, bool]) bool {
+	if first == nil || second == nil || first == second {
+		return first == second
+	}
+
+	return first.length == second.length && !addMissing(first.copied(), second)
+}
+
 // inOrder are the declarations in one order, so that a message names the same place in
 // every run, with the unknown one first.
 func (types *receiverTypes) inOrder() []*shimast.Node {
-	known := maps.Clone(types.owners)
-	delete(known, nil)
+	var ordered []*shimast.Node
 
-	ordered := slices.SortedFunc(maps.Keys(known), inSourceOrder)
-	if types.owners[nil] {
+	if types.owners != nil {
+		for owner := range types.owners.entries() {
+			ordered = append(ordered, owner)
+		}
+	}
+
+	slices.SortFunc(ordered, comparePlaces)
+
+	if types.unknown {
 		return append([]*shimast.Node{nil}, ordered...)
 	}
 
@@ -89,7 +158,7 @@ func (walker *ownershipWalker) changedAs(holders []*holder, declared *shape) {
 		}
 	}
 
-	walker.changedThrough([]*holder{walker.receiver}, ownedBy(owner))
+	walker.changedThrough([]*holder{walker.receiver}, walker.analyzer.changeOwners.of(owner))
 }
 
 // changeOf records in a summary how a callee changes its argument through a type.
@@ -132,7 +201,9 @@ func (walker *ownershipWalker) asksChangeType(holders []*holder) bool {
 // isLent reports whether a function that nobody can name can still hold a value.
 func (walker *ownershipWalker) isLent(holders []*holder) bool {
 	return slices.ContainsFunc(holders, func(current *holder) bool {
-		return slices.ContainsFunc(walker.state.placed[current], func(place placedValue) bool { return place.lent })
+		return slices.ContainsFunc(walker.state.placed.at(current).elements, func(place placedValue) bool {
+			return place.lent
+		})
 	})
 }
 
@@ -196,11 +267,12 @@ func (analyzer *Analyzer) detachedOwners() *receiverTypes {
 		return analyzer.detachedReceivers
 	}
 
-	types := &receiverTypes{owners: map[*shimast.Node]bool{}, strange: false}
+	types := &receiverTypes{owners: nil, unknown: false, strange: false}
 
 	for _, user := range analyzer.memberIndex().thisUsers {
 		if through := analyzer.effectsOf(user).receiver.through; analyzer.isDetached(user) && through != nil {
-			maps.Copy(types.owners, through.owners)
+			types.owners = joinedOwners(types.owners, through.owners)
+			types.unknown = types.unknown || through.unknown
 		}
 	}
 

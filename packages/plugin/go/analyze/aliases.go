@@ -18,6 +18,9 @@ const notExposed = -2
 // may have been changed through an alias without its contract.
 const exposedReason = " (may have been changed through a reference whose type has no contract)"
 
+// notLoosened is the loosenedIn of an object that no walk loosened.
+const notLoosened = 0
+
 // identity is the runtime object an object or array value stands for. The
 // copies a binding makes of a value (bound, stored) share it, because they
 // are the same object. parentObject and parentArray are the container the
@@ -48,6 +51,8 @@ type identity struct {
 	// exposedSince is the epoch in which a reference whose type does not
 	// carry the contract started to point to the object, or notExposed.
 	exposedSince int
+	// loosenedIn is the number of the last walk that loosened the object.
+	loosenedIn int
 	// aliasedSince is exposedSince when the reference is code the prover
 	// analyses (a variable or parameter of a weaker type, a cast, delete),
 	// not a call it does not analyse; notExposed otherwise.
@@ -72,8 +77,8 @@ type holdingPlace struct {
 func newIdentity() *identity {
 	return &identity{
 		parentObject: nil, parentArray: nil, origins: nil, elementOrigins: nil, holders: nil, held: nil,
-		contract: nil, contractEpoch: noEpoch, contractCall: "", exposedSince: notExposed, aliasedSince: notExposed,
-		loose: false, captured: false, outer: false, snapshots: map[int]*arraySnapshot{},
+		contract: nil, contractEpoch: noEpoch, contractCall: "", exposedSince: notExposed, loosenedIn: notLoosened,
+		aliasedSince: notExposed, loose: false, captured: false, outer: false, snapshots: map[int]*arraySnapshot{},
 	}
 }
 
@@ -338,8 +343,23 @@ type exposedSource struct {
 	source   *shimast.Node
 }
 
-// exposeBehind is exposeSourceTo for the value of one name.
+// exposeBehind is exposeSourceTo for the value of one name. Where a condition
+// chose the value, each object that it can be has a type of its own.
 func (prover *prover) exposeBehind(declared *shape, source *shimast.Node, name *followedName) {
+	if name.value.object == nil || name.value.object.merged == nil {
+		prover.exposeChosenBehind(declared, source, name)
+
+		return
+	}
+
+	for _, choice := range name.value.object.choices() {
+		chosen := followedName{symbol: name.symbol, field: name.field, value: objectOf(choice)}
+		prover.exposeChosenBehind(declared, source, &chosen)
+	}
+}
+
+// exposeChosenBehind is exposeBehind for a value that no condition chose.
+func (prover *prover) exposeChosenBehind(declared *shape, source *shimast.Node, name *followedName) {
 	if prover.writesReadonly(declared, name.value) && prover.canBe(source, name) {
 		prover.loosenValue(name.value)
 	}
@@ -467,13 +487,43 @@ func patternAround(symbol *shimast.Symbol) *shimast.Node {
 }
 
 func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
-	if object.merged != nil {
-		prover.exposeObjectTo(declared, object.merged.whenTrue)
-		prover.exposeObjectTo(declared, object.merged.whenFalse)
+	for _, choice := range object.choices() {
+		prover.exposeOnce(declared, objectOf(choice), func() { prover.exposeChoiceTo(declared, choice) })
+	}
+}
 
+// exposedObject is an object or an array in a place of a declared type.
+type exposedObject struct {
+	declared *shape
+	visited  visitedValue
+}
+
+// exposeOnce exposes an object to a declared type, unless the same walk did so
+// before: a literal can name an object twice, and the ways to it double with
+// every literal around it.
+func (prover *prover) exposeOnce(declared *shape, object value, expose func()) {
+	exposed := exposedObject{declared: declared, visited: visitOf(object)}
+	if declared.kind == shapeAnything && declared.indexed == nil {
+		exposed.declared = nil
+	}
+
+	if prover.exposedObjects[exposed] {
 		return
 	}
 
+	if prover.exposedObjects == nil {
+		prover.exposedObjects = map[exposedObject]bool{}
+
+		defer func() { prover.exposedObjects = nil }()
+	}
+
+	prover.exposedObjects[exposed] = true
+
+	expose()
+}
+
+// exposeChoiceTo is exposeObjectTo for one object.
+func (prover *prover) exposeChoiceTo(declared *shape, object *objectValue) {
 	prover.exposeHolders(declared, object.identity)
 
 	if object.shape != nil && !prover.analyzer.preserves(declared, object.shape) {
@@ -497,6 +547,11 @@ func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
 }
 
 func (prover *prover) exposeArrayTo(declared *shape, handle *arrayHandle) {
+	prover.exposeOnce(declared, arrayOf(handle), func() { prover.exposeArrayOnceTo(declared, handle) })
+}
+
+// exposeArrayOnceTo is exposeArrayTo for an array that the walk did not visit yet.
+func (prover *prover) exposeArrayOnceTo(declared *shape, handle *arrayHandle) {
 	prover.exposeHolders(declared, handle.identity)
 
 	if handle.element != nil && !prover.analyzer.preserves(declared, arrayShapeOf(handle)) {
@@ -547,14 +602,86 @@ func arrayShapeOf(handle *arrayHandle) *shape {
 func (prover *prover) exposeWrittenHolders(written *shimast.Node, object value) {
 	switch {
 	case object.object != nil && object.object.merged != nil:
-		prover.exposeWrittenHolders(written, objectOf(object.object.merged.whenTrue))
-		prover.exposeWrittenHolders(written, objectOf(object.object.merged.whenFalse))
+		for _, choice := range object.object.choices() {
+			prover.exposeWrittenHolders(written, objectOf(choice))
+		}
 	case identityOf(object) != nil:
 		prover.exposeHolders(ownShapeOf(object), identityOf(object))
 	case !object.isKnown():
 		prover.exposeWrittenUnknown(written)
 	default:
 	}
+}
+
+// askedByObject are the fields whose types the object of a write asks of the stored
+// value, where the expression that names it does not show them:
+// const b = (a = { price: 1 }) has the type of the literal, and the object that of a.
+// The keys are not known without names.
+func (prover *prover) askedByObject(written *shimast.Node, object value, names nameSet) []*field {
+	if object.object == nil {
+		return nil
+	}
+
+	if object.object.merged != nil {
+		var asked []*field
+		for _, choice := range object.object.choices() {
+			asked = append(asked, prover.askedByObject(written, objectOf(choice), names)...)
+		}
+
+		return asked
+	}
+
+	own, given := object.object.shape, object.object.identity
+	if own == nil || given == nil || prover.isExposed(given) || !prover.writesUntyped(written, own) {
+		return nil
+	}
+
+	asked := prover.analyzer.fieldsAsked(own, names)
+	for _, under := range valuesUnder(own, names) {
+		asked = append(asked, &field{shape: under, name: "", optional: false, readonly: false, method: false})
+	}
+
+	return asked
+}
+
+// fieldsAsked are the fields with a condition that a key can name, or all of them
+// without names.
+func (analyzer *Analyzer) fieldsAsked(own *shape, names nameSet) []*field {
+	var asked []*field
+
+	inner, _ := optionalInner(own)
+	for _, current := range inner.fields {
+		if (names == nil || names[current.name]) && analyzer.hasConditions(current.shape) {
+			asked = append(asked, current)
+		}
+	}
+
+	return asked
+}
+
+// writesUntyped reports whether a write through an expression can break a condition
+// of the type own that its object has, because the expression has a weaker type, or
+// that of a literal: const b = (a = { price: 1 }).
+func (prover *prover) writesUntyped(written *shimast.Node, own *shape) bool {
+	declared := prover.analyzer.writtenType(written)
+	if declared == nil {
+		declared = prover.analyzer.declaredByType(written)
+	}
+
+	return prover.analyzer.breaksInside(declared, own)
+}
+
+// declaredByType is TypeScript's type of an expression as its declaration writes it, or a
+// shape without checks when that does not show its conditions.
+func (analyzer *Analyzer) declaredByType(expression *shimast.Node) *shape {
+	if analyzer.showsConditions(expression) {
+		declaration := declarationIn(analyzer.checker.GetTypeAtLocation(expression))
+		if shown := analyzer.memberOwnerType(declaration); shown != nil {
+			return shown
+		}
+	}
+
+	return anythingShape()
 }
 
 // exposeWrittenUnknown is exposeWrittenHolders for a value the prover does not know.
@@ -605,12 +732,24 @@ func takesTypes(node *shimast.Node) bool {
 		node.Kind == shimast.KindTypeAliasDeclaration
 }
 
+// declarationIn is the declaration of a type, or the first one of an interface that is
+// declared in several parts, or nil.
 func declarationIn(current *shimchecker.Type) *shimast.Node {
-	if current == nil || current.Symbol() == nil || len(current.Symbol().Declarations()) != singleDeclaration {
+	if current == nil || current.Symbol() == nil {
 		return nil
 	}
 
-	return current.Symbol().Declarations()[settings.FirstElement]
+	declarations := current.Symbol().Declarations()
+	if len(declarations) == settings.EmptyLength ||
+		len(declarations) != singleDeclaration && slices.ContainsFunc(declarations, isNoInterface) {
+		return nil
+	}
+
+	return declarations[settings.FirstElement]
+}
+
+func isNoInterface(declaration *shimast.Node) bool {
+	return declaration.Kind != shimast.KindInterfaceDeclaration
 }
 
 // otherUnderKeys reports whether a type gives the values under its keys a kind that a
@@ -656,7 +795,7 @@ func (prover *prover) writtenBehind(declared *shape, written *shimast.Node, name
 		names = inner.members
 	}
 
-	relied := objectsIn(own)
+	relied := prover.analyzer.objectsIn(own)
 
 	return slices.ContainsFunc(names, func(weaker *shape) bool {
 		return slices.ContainsFunc(relied, func(part *shape) bool {
@@ -792,8 +931,9 @@ func earlierEpoch(first, second int) int {
 func (prover *prover) exposeValue(current value) {
 	switch {
 	case current.object != nil && current.object.merged != nil:
-		prover.exposeValue(objectOf(current.object.merged.whenTrue))
-		prover.exposeValue(objectOf(current.object.merged.whenFalse))
+		for _, choice := range current.object.choices() {
+			prover.exposeValue(objectOf(choice))
+		}
 	case current.object != nil:
 		prover.expose(current.object.identity)
 		prover.exposeObjectParts(current.object)
@@ -810,8 +950,9 @@ func (prover *prover) exposeValue(current value) {
 // the objects it can be.
 func (prover *prover) exposeObjectParts(object *objectValue) {
 	if object.merged != nil {
-		prover.exposeNested(objectOf(object.merged.whenTrue))
-		prover.exposeNested(objectOf(object.merged.whenFalse))
+		for _, choice := range object.choices() {
+			prover.exposeNested(objectOf(choice))
+		}
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(object.cache)) {
@@ -898,7 +1039,23 @@ func (analyzer *Analyzer) preserves(target, source *shape) bool {
 // preservesShown is preserves without the values under the keys of a Record or
 // an index signature.
 func (analyzer *Analyzer) preservesShown(target, source *shape) bool {
-	return analyzer.preservesSeen(target, source, map[shapePair]bool{})
+	if target == source || !analyzer.hasConditions(source) {
+		return true
+	}
+
+	if known, found := analyzer.preserved[shapePair{target: target, source: source}]; found {
+		return known
+	}
+
+	seen := map[shapePair]bool{}
+
+	preserved := analyzer.preservesSeen(target, source, seen)
+	if preserved {
+		// No pair that the comparison met loses a condition, also not one it met twice.
+		maps.Copy(analyzer.preserved, seen)
+	}
+
+	return preserved
 }
 
 // shapePair is a target and a source shape preserves compares; seen pairs end
@@ -908,13 +1065,28 @@ type shapePair struct {
 	source *shape
 }
 
+// preservesSeen is preservesShown inside of one comparison. What loses a condition does so
+// in every comparison, and what loses none here can rest on a pair whose answer is open.
 func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePair]bool) bool {
 	pair := shapePair{target: target, source: source}
 	if target == source || !analyzer.hasConditions(source) || seen[pair] {
 		return true
 	}
 
-	seen[pair] = true
+	known, found := analyzer.preserved[pair]
+	if !found {
+		seen[pair] = true
+
+		known = analyzer.preservesPair(target, source, seen)
+		if !known {
+			analyzer.preserved[pair] = false
+		}
+	}
+
+	return known
+}
+
+func (analyzer *Analyzer) preservesPair(target, source *shape, seen map[shapePair]bool) bool {
 	targetInner, _ := optionalInner(target)
 	sourceInner, _ := optionalInner(source)
 

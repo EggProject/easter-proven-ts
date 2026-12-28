@@ -510,12 +510,19 @@ func TestRlimitYieldsUnknown(test *testing.T) {
 	}
 }
 
-// TestSolverWithoutAPathIsUnavailable verifies that a solver without a path, as
-// the plugin has it while no verified copy of z3 exists, proves nothing.
-func TestSolverWithoutAPathIsUnavailable(test *testing.T) {
+// TestSolverThatCannotStartIsUnavailable verifies that a solver without a path, as
+// the plugin has it while no verified copy of z3 exists, proves nothing, and that a
+// file that is there but cannot be started has the same error.
+func TestSolverThatCannotStartIsUnavailable(test *testing.T) {
 	test.Parallel()
+	expectUnavailable(test, "")
+	expectUnavailable(test, test.TempDir())
+}
 
-	solver := smt.Solver{Path: "", Rlimit: settings.TestResourceLimit}
+func expectUnavailable(test *testing.T, path string) {
+	test.Helper()
+
+	solver := smt.Solver{Path: path, Rlimit: settings.TestResourceLimit}
 	result, checkError := solver.Check(&smt.Query{
 		Declarations: nil,
 		Hypotheses:   nil,
@@ -524,11 +531,11 @@ func TestSolverWithoutAPathIsUnavailable(test *testing.T) {
 	})
 
 	if _, isUnavailable := errors.AsType[*smt.UnavailableError](checkError); !isUnavailable {
-		test.Errorf("expected an UnavailableError, got %v", checkError)
+		test.Errorf("expected an UnavailableError for the path %q, got %v", path, checkError)
 	}
 
 	if result.Status != smt.Unknown {
-		test.Errorf("expected unknown, got %+v", result)
+		test.Errorf("expected unknown for the path %q, got %+v", path, result)
 	}
 }
 

@@ -67,3 +67,22 @@ export function f(): number { const item: Good = { price: 1 }; let sum = 0; for 
 function low(item: Item): void { item.price = -1; }
 function read(item: Good): number { return item.price; }
 export function f(kind: number): number { const item: Good = { price: 1 }; switch (kind) { case 1: return read(item); default: low(item); return 1; } }
+
+=== an object of a spread result of a call
+want: Contract not proven for argument g of the find callback in f
+function load(): Good[] { return [{ price: 1 }]; } export function f(n: readonly number[]): PositiveOrZeroNumber { let r: PositiveOrZeroNumber = 0; const copy = [...load()]; for (const k of n) { const one = copy.find((g: Good): boolean => true); if (one !== undefined) { r = one.price; const loose: Item = one; loose.price = k; } } return r; }
+
+=== an object of two spread results of a call
+want: Contract not proven for argument g of the find callback in f
+function load(): Good[] { return [{ price: 1 }]; } export function f(n: readonly number[]): PositiveOrZeroNumber { let r: PositiveOrZeroNumber = 0; const copy = [...load(), ...load()]; for (const k of n) { const one = copy.find((g: Good): boolean => true); if (one !== undefined) { r = one.price; const loose: Item = one; loose.price = k; } } return r; }
+
+=== an object of a list spread twice
+want: Contract not proven for argument g of the find callback in f
+function load(): Good[] { return [{ price: 1 }]; } export function f(n: readonly number[]): PositiveOrZeroNumber { let r: PositiveOrZeroNumber = 0; const copy = [...[...load()]]; for (const k of n) { const one = copy.find((g: Good): boolean => true); if (one !== undefined) { r = one.price; const loose: Item = one; loose.price = k; } } return r; }
+
+=== an object of a spread list that a filter makes
+want: Contract not proven for argument g of the find callback in f
+function load(): Good[] { return [{ price: 1 }]; } export function f(n: readonly number[]): PositiveOrZeroNumber { let r: PositiveOrZeroNumber = 0; const copy = [...load().filter((g: Good): boolean => g.price > 0)]; for (const k of n) { const one = copy.find((g: Good): boolean => true); if (one !== undefined) { r = one.price; const loose: Item = one; loose.price = k; } } return r; }
+
+=== an object of a spread result that nothing changes
+function load(): Good[] { return [{ price: 1 }]; } export function f(n: readonly number[]): PositiveOrZeroNumber { let r: PositiveOrZeroNumber = 0; const copy = [...load()]; for (const k of n) { const one = copy.find((g: Good): boolean => true); if (one !== undefined) { r = one.price; } } return r; }

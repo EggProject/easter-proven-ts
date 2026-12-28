@@ -25,7 +25,7 @@ func (analyzer *Analyzer) isMadeAfter(source *shimast.Node, symbol *shimast.Symb
 	got := functionAround(symbol.ValueDeclaration())
 
 	return literal != nil && got != nil && within(literal, got) && analyzer.holdsNoOther(skipOuter(literal)) &&
-		!analyzer.assignedAnywhere(got)[symbol.Name()] && holdsOneObject(analyzer.bindingType(made)) &&
+		!analyzer.assignedAnywhere(got)[symbol.Name()] && analyzer.holdsOneObject(analyzer.bindingType(made)) &&
 		analyzer.onlyItsFields(got, made)
 }
 
@@ -52,8 +52,8 @@ func (analyzer *Analyzer) onlyItsFields(code *shimast.Node, constant *shimast.Sy
 	return !code.ForEachChild(func(child *shimast.Node) bool { return !analyzer.onlyItsFields(child, constant) })
 }
 
-func holdsOneObject(declared *shape) bool {
-	return declared != nil && declared.kind == shapeObject && len(objectsIn(declared)) == singleMember
+func (analyzer *Analyzer) holdsOneObject(declared *shape) bool {
+	return declared != nil && declared.kind == shapeObject && len(analyzer.objectsIn(declared)) == singleMember
 }
 
 // reportsGiven reports whether a variable holds an object with no object inside
@@ -62,7 +62,7 @@ func holdsOneObject(declared *shape) bool {
 // an object that the function makes of a class of the project, or, for a variable
 // that is declared with a literal, an object from outside the function.
 func (prover *prover) reportsGiven(source *shimast.Node, symbol *shimast.Symbol, own *shape) bool {
-	if symbol == nil || len(objectsIn(own)) != singleMember {
+	if symbol == nil || len(prover.analyzer.objectsIn(own)) != singleMember {
 		return false
 	}
 

@@ -42,3 +42,17 @@ export function onlyElement(values: readonly number[]): PositiveOrZeroNumber {
   }
   return last;
 }
+
+// count is 0 or 1, but no candidate says so. The second loop starts from it, so
+// unrolling that loop would show a count that no run reaches.
+export function laterLoop(values: readonly number[]): PositiveOrZeroNumber {
+  let count = 0;
+  for (const value of values) {
+    count = 1 - count;
+  }
+  let total = count;
+  for (const value of values) {
+    total = total * 1;
+  }
+  return total;
+}

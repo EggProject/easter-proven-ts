@@ -90,7 +90,7 @@ func noEffect() parameterEffect {
 func anyEffect() parameterEffect {
 	return parameterEffect{
 		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, gained: true, loosened: false,
-		changed: true, unseen: true, written: false, places: anywhere, guessed: false, through: ownedBy(nil),
+		changed: true, unseen: true, written: false, places: anywhere, guessed: false, through: unknownOwner(),
 		returned: true, thrown: true, enclosed: true, abandoned: false,
 	}
 }
@@ -99,10 +99,11 @@ func anyEffect() parameterEffect {
 // know instead of a marker in the signature. Everything but disturbed names
 // what the body was seen to do, and the ownership rules report it.
 type functionEffects struct {
-	// written are the variables declared outside the function that it can
-	// change.
-	written  map[*shimast.Symbol]bool
-	receiver parameterEffect
+	// written are the variables of a function around it, and the values without
+	// a name, that it can change. variables are those of the modules.
+	written   map[*shimast.Symbol]bool
+	variables *writtenVariables
+	receiver  parameterEffect
 	// surrounding is what the call does with the values that its body names and
 	// that the code around the function declares.
 	surrounding parameterEffect
@@ -130,6 +131,7 @@ type functionEffects struct {
 func noEffects(declaration *shimast.Node) *functionEffects {
 	return &functionEffects{
 		written:    map[*shimast.Symbol]bool{},
+		variables:  newWrittenVariables(),
 		parameters: make([]parameterEffect, singleParameters(declaration)),
 		further:    noEffect(),
 		receiver:   noEffect(),
@@ -206,7 +208,9 @@ func (effects *functionEffects) onAnyArgument() parameterEffect {
 
 // joined is the effect of a call that can have either effect. Of two places
 // and of two awaits it names the first in the project (firstPlace), so that
-// the message does not depend on the order in which effects are joined.
+// the message does not depend on the order in which effects are joined. Functions
+// that call one another name the first place of the round that found one
+// (settle).
 func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
 	effect = effect.changing(other)
 	effect.kept = firstPlace(effect.kept, other.kept)
@@ -292,26 +296,26 @@ func firstNamed(node, other *shimast.Node) *shimast.Node {
 // comesBefore reports whether a node stands before another one, by the path
 // of the file and the position in it.
 func comesBefore(node, other *shimast.Node) bool {
-	file, otherFile := sourceFileOf(node), sourceFileOf(other)
-	if file != otherFile {
-		return file.FileName() < otherFile.FileName()
-	}
-
-	return node.Pos() < other.Pos()
+	return comparePlaces(node, other) < settings.EmptyLength
 }
 
-// inSourceOrder compares two different nodes for a sort.
-func inSourceOrder(first, second *shimast.Node) int {
-	if comesBefore(first, second) {
-		return -singleArgument
+// comparePlaces is the one order of the places in the project: the path of the
+// file, the start in it, and then the end, because f() and f()() start at one
+// place. Nodes that are sorted out of a Go map need all three: with a tie, a
+// message would depend on the run.
+func comparePlaces(node, other *shimast.Node) int {
+	file, otherFile := sourceFileOf(node), sourceFileOf(other)
+	if file != otherFile {
+		return cmp.Compare(file.FileName(), otherFile.FileName())
 	}
 
-	return singleArgument
+	return cmp.Or(cmp.Compare(node.Pos(), other.Pos()), cmp.Compare(node.End(), other.End()))
 }
 
 // include adds what a call can do when it can run another function, too.
 func (effects *functionEffects) include(other *functionEffects) {
 	maps.Copy(effects.written, other.written)
+	effects.variables = effects.variables.joinedWith(other.variables)
 
 	for index := len(effects.parameters); index < len(other.parameters); index++ {
 		effects.parameters = append(effects.parameters, effects.further)
@@ -347,6 +351,8 @@ func (effect parameterEffect) equal(other parameterEffect) bool {
 	return effect == other
 }
 
+// equal compares what a proof and a rule use of two effects. The variables of
+// the modules are found when the rounds are over.
 func (effects *functionEffects) equal(other *functionEffects) bool {
 	return effects.receiver.equal(other.receiver) && effects.further.equal(other.further) &&
 		effects.surrounding.equal(other.surrounding) &&
@@ -393,6 +399,10 @@ type effectsInference struct {
 	// walked are the functions whose bodies are being walked, each called by
 	// the one before it.
 	walked []*effectsVisit
+	// unknown are the last effects of a function nobody knows (unknownEffects),
+	// made for what the functions of the project do with their this (detached).
+	unknown  *functionEffects
+	detached parameterEffect
 	// unfinished counts the answers that were not final.
 	unfinished int
 }
@@ -406,7 +416,10 @@ type joinedKey struct {
 	foreign *shimchecker.Type
 	member  memberKey
 	byName  bool
-	ofArray bool
+	// elsewhere is set for the functions of a name as those that nobody can name
+	// (storedElsewhere).
+	elsewhere bool
+	ofArray   bool
 }
 
 // effectsAsker is who uses an effect of the round before: a function whose body
@@ -418,7 +431,7 @@ type effectsAsker struct {
 
 func functionAsker(function *shimast.Node) effectsAsker {
 	return effectsAsker{function: function, member: joinedKey{
-		resolved: nil, foreign: nil, byName: false, ofArray: false,
+		resolved: nil, foreign: nil, byName: false, elsewhere: false, ofArray: false,
 		member: memberKey{name: anyName, kind: calledMember},
 	}}
 }
@@ -537,7 +550,7 @@ func newEffectsInference() *effectsInference {
 		visits: map[*shimast.Node]*effectsVisit{}, members: nil, open: nil, walked: nil, reached: nil,
 		joined: map[joinedKey]*functionEffects{}, joinedRound: map[joinedKey]*functionEffects{},
 		joining: map[joinedKey]*effectsVisit{}, unfinished: settings.EmptyLength, asking: nil,
-		askers: map[effectsAsker]map[effectsAsker]bool{},
+		askers: map[effectsAsker]map[effectsAsker]bool{}, unknown: nil, detached: noEffect(),
 	}
 }
 
@@ -557,7 +570,7 @@ func (analyzer *Analyzer) effectsOf(declaration *shimast.Node) *functionEffects 
 	}
 
 	if !analyzer.visibleBody(declaration) {
-		inference.finished[declaration] = invisibleEffects(declaration)
+		inference.finished[declaration] = analyzer.invisibleEffects(declaration)
 
 		return inference.finished[declaration]
 	}
@@ -674,6 +687,8 @@ func (analyzer *Analyzer) effectsRound(open []*shimast.Node) []*shimast.Node {
 
 		inference.asking = inference.asking[:len(inference.asking)-singleArgument]
 
+		next.settle(before)
+
 		if !before.equal(next) {
 			changed[member] = next
 		}
@@ -693,7 +708,41 @@ func (analyzer *Analyzer) effectsRound(open []*shimast.Node) []*shimast.Node {
 
 	inference.reached = nil
 
-	return slices.SortedFunc(maps.Keys(next), inSourceOrder)
+	return slices.SortedFunc(maps.Keys(next), comparePlaces)
+}
+
+// settle keeps the places that the round before found, because only a message
+// names them, and the variables, which every round adds to. The first place of all
+// goes one call further in each round, so that every function of a component
+// would be walked as often as there are functions.
+func (effects *functionEffects) settle(before *functionEffects) {
+	settlePlaces(&effects.receiver, &before.receiver)
+	settlePlaces(&effects.further, &before.further)
+	settlePlaces(&effects.surrounding, &before.surrounding)
+
+	for index := range before.parameters {
+		settlePlaces(&effects.parameters[index], &before.parameters[index])
+	}
+
+	before.variables.joins(effects.variables)
+	effects.variables = before.variables
+}
+
+func settlePlaces(effect, before *parameterEffect) {
+	effect.kept = settledPlace(before.kept, effect.kept)
+	effect.escaped = settledPlace(before.escaped, effect.escaped)
+	effect.awaited = cmp.Or(before.awaited, effect.awaited)
+}
+
+// settledPlace is the place found before, unless the new one says something else
+// about the value: that it is stored, where before the analysis lost sight of it.
+func settledPlace(before, place *keptPlace) *keptPlace {
+	if before != nil && (before.node == nil) == (place.node == nil) && before.unproven == place.unproven &&
+		before.elsewhere == place.elsewhere {
+		return before
+	}
+
+	return place
 }
 
 // visibleBody reports whether the body of a function of the project is
@@ -763,7 +812,7 @@ func (analyzer *Analyzer) fieldEffects(class *shimast.Node) *functionEffects {
 	walker.followed(reader)
 
 	if hasDecorator(class) {
-		walker.summary.include(invisibleEffects(class))
+		walker.summary.include(analyzer.invisibleEffects(class))
 	}
 
 	return walker.summary
@@ -816,14 +865,14 @@ func isGenerator(function *shimast.Node) bool {
 // bodies in the project that a declared method can run are known by its name,
 // and the function behind any other declaration is not, nor what a decorator
 // makes of a body.
-func invisibleEffects(declaration *shimast.Node) *functionEffects {
+func (analyzer *Analyzer) invisibleEffects(declaration *shimast.Node) *functionEffects {
 	effects := anyEffects()
 	if !isDeclaredMethod(declaration) || declaration.Body() != nil {
 		effects.guesses()
 	}
 
 	if declaration.Body() == nil {
-		effects.receiver.through = ownedBy(declaration.Parent)
+		effects.receiver.through = analyzer.changeOwners.of(declaration.Parent)
 	}
 
 	return effects.withParameters(singleParameters(declaration))
@@ -841,12 +890,12 @@ func (effects *functionEffects) guesses() {
 // anyEffects are the effects of a function nobody knows.
 func anyEffects() *functionEffects {
 	effects := &functionEffects{
-		written: map[*shimast.Symbol]bool{}, receiver: noEffect(), further: anyEffect(), parameters: nil,
-		disturbed: anyDisturbance(), byLibrary: anyDisturbance(), unknown: true, callsBack: true,
-		surrounding: noEffect(),
+		written: map[*shimast.Symbol]bool{}, variables: nil, receiver: noEffect(),
+		further: anyEffect(), parameters: nil, disturbed: anyDisturbance(), byLibrary: anyDisturbance(),
+		unknown: true, callsBack: true, surrounding: noEffect(),
 	}
 	effects.receiver.changed, effects.receiver.unseen = true, true
-	effects.receiver.through = ownedBy(nil)
+	effects.receiver.through = unknownOwner()
 
 	return effects
 }

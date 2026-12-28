@@ -677,6 +677,24 @@
         "contains": ["Contract not proven for return value of mergedPrice"]
       },
       {
+        "code": "CP200",
+        "file": "src/object-of-an-assignment.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of changedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-of-an-assignment.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of changedInAnObjectWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-of-an-assignment.ts",
+        "line": 30,
+        "contains": ["value assigned to other.price in changedWithoutATypeWrong can break"]
+      },
+      {
         "code": "CP100",
         "file": "src/object-destructuring-assignment.ts",
         "line": 11,

@@ -7,7 +7,7 @@ flowchart TD
   A["ttsc loads the program with TypeScript 7"] --> L["The files are valid UTF-8 and each field name has one spelling, or CP200"]
   L --> B["Every parameter and return type is written, or CP001, CP002"]
   B --> C["The body of each function runs once with symbols in place of values"]
-  C --> D["Each return, argument and write to a type with a condition is a query"]
+  C --> D["Each return, argument and write to a type with a condition has to be proven: what is already known needs no query, the rest is asked"]
   D --> E{"z3: can the condition be false?"}
   E -->|no| F["Proven"]
   E -->|"yes, and every value is known"| G["CP100 with the values"]
@@ -77,7 +77,7 @@ A fact about a `const` number or string is never dropped, so copy a mutable fiel
 
 ## Loops
 
-The plugin looks for an invariant, a fact that is true before the loop and stays true in every iteration. It tries every condition of the library, and each part of such a condition, for each number and string the loop assigns, each boolean, that a variable is defined, and the condition of the loop. When these are not enough, it runs up to 3 iterations from the start to find a real counterexample; that search is not used for a result that depends on several loops, a loop inside a loop, a loop over an array that is mutable or unknown, a read at an index that is not a literal, `reduceRight`, and `reduce` without a start value.
+The plugin looks for an invariant, a fact that is true before the loop and stays true in every iteration. It tries every condition of the library, and each part of such a condition, for each number and string the loop assigns, each boolean, that a variable is defined, and the condition of the loop. When these are not enough, it runs up to 3 iterations from the start to find a real counterexample, and up to 4 for a result after a `do...while`, whose condition stands behind the body; that search is not used for a loop that contains another loop, a loop over an array that is mutable or unknown, a read at an index that is not a literal, `reduceRight`, and `reduce` without a start value. It also leaves out each number of iterations after which the result depends on another loop, for example because its value started with one that an earlier loop calculated, or with a value made from it before the loop ([`laterLoop`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-unproven/src/main.ts)). A loop that starts with such a value is still tried when the result does not depend on it ([`besideAnotherLoop`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-wrong/src/main.ts)).
 
 ## The same answer on every run
 

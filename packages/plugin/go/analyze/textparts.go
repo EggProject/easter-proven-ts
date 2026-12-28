@@ -160,7 +160,7 @@ func (prover *prover) arrayOfTexts(label string, texts []smt.Term, limit float64
 		split:    &splitResult{hasGroup: false},
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
-			indexed: map[int]value{}, quantified: nil, read: nil, at: nil,
+			indexed: map[int]value{}, quantified: nil, instantiating: false, read: nil, at: nil,
 		},
 	})
 }
@@ -192,7 +192,8 @@ func (prover *prover) arrayOfParts(
 		snapshot: &arraySnapshot{
 			length:  length,
 			element: prover.partOfText,
-			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: partAt, literal: false,
+			indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil,
+			at: partAt, literal: false,
 		},
 	}
 	prover.keepGroups(handle, handle.snapshot)

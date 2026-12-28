@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -1258,4 +1259,27 @@ export function use(): number { return lowered(shared); }
 				"and parameter product of lowered has a readonly field: shared is declared outside this function",
 		}},
 	})
+}
+
+// TestIteratorHiddenBehindOneTypeOfList verifies that a class behind the type of
+// one list is found, also when a loop over a list of another type comes first.
+func TestIteratorHiddenBehindOneTypeOfList(test *testing.T) {
+	test.Parallel()
+
+	source := `
+type Item = { price: number };
+const kept: Item[] = [];
+class Hidden {
+  constructor(private readonly item: Item) {}
+  [Symbol.iterator](): Iterator<Item> { kept.push(this.item); return [][Symbol.iterator](); }
+}
+export function read(items: Item[], names: string[]): void {
+%s  for (const one of items) { void one; }
+}
+export function given(item: Item): void { read(new Hidden(item) as unknown as Item[], []); }
+`
+	for _, before := range []string{"", "  for (const name of names) { void name; }\n"} {
+		expectMessages(test, analyzeSource(test, fmt.Sprintf(source, before)),
+			"[CP401] one is used after it was moved into parameter this of the iterator of items")
+	}
 }

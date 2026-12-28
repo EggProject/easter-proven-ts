@@ -440,7 +440,7 @@ func (analyzer *Analyzer) constructionEffects(made *construction, declaration *s
 	}
 
 	if made.unseen {
-		result.include(invisibleEffects(declaration))
+		result.include(analyzer.invisibleEffects(declaration))
 	}
 
 	// A function under a name that is not known can be written as the prototype.

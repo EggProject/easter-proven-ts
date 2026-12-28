@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -11,11 +12,18 @@ import (
 
 // askedMember is a member of a value that is an array, or of another one.
 type askedMember struct {
-	// receiver is the type of the value, where a function put into an object under an
-	// unknown name makes it count.
+	// receiver is the type of the value, where it makes one of the functions count.
 	receiver *shimchecker.Type
 	key      memberKey
 	ofArray  bool
+}
+
+// namedFunctions are the functions that a member with a name can run: in every
+// object, and only in one of a type that fits (fittingMembers). Most names have none of
+// the second kind, and then all receivers share the answer.
+type namedFunctions struct {
+	always []memberFunction
+	byType []memberFunction
 }
 
 // named are the functions of the project that a member with a name can run.
@@ -24,50 +32,121 @@ type askedMember struct {
 // predicate, an overload, the bivariant parameter of a method or a function of
 // the library that puts members into an object (Object.assign, Object.create)
 // gives an object a type that does not show what it has. An array is the
-// exception (canStandForArray): a loop over one would else run every iterator.
+// exception (placeInArray): a loop over one would else run every iterator.
 func (analyzer *Analyzer) named(key memberKey, receiver *shimchecker.Type) []memberFunction {
-	index := analyzer.memberIndex()
-
-	asked := askedMember{key: key, ofArray: receiver != nil && analyzer.isArrayLike(receiver), receiver: nil}
-	if index.hasUnnamed(key.kind) {
-		asked.receiver = receiver
+	behind := analyzer.candidatesFor(key, receiver)
+	if len(behind.byType) == settings.EmptyLength {
+		return behind.always
 	}
 
+	index := analyzer.memberIndex()
+
+	asked := askedMember{key: key, ofArray: analyzer.isArrayReceiver(receiver), receiver: receiver}
 	if known, found := index.named[asked]; found {
 		return known
 	}
 
-	functions := slices.DeleteFunc(
-		slices.Clone(index.under(key)),
-		func(member memberFunction) bool {
-			return member.given || asked.ofArray && !analyzer.canStandForArray(member, receiver) ||
-				!analyzer.canHaveUnnamed(member, key.name, receiver)
-		})
+	functions := behind.always
+	if fitting := analyzer.fittingMembers(behind.byType, receiver); len(fitting) > settings.EmptyLength {
+		functions = slices.Concat(functions, fitting)
+	}
+
 	index.named[asked] = functions
 
 	return functions
 }
 
-// canStandForArray reports whether a function can belong to a value that has
-// the type of an array: the project puts it into an object of the library, or
-// an assertion or a copy hides the object it is written in.
-func (analyzer *Analyzer) canStandForArray(member memberFunction, array *shimchecker.Type) bool {
+// candidatesFor finds the functions of named, once for all receivers.
+func (analyzer *Analyzer) candidatesFor(key memberKey, receiver *shimchecker.Type) *namedFunctions {
+	index := analyzer.memberIndex()
+
+	asked := askedMember{key: key, ofArray: analyzer.isArrayReceiver(receiver), receiver: nil}
+	if known, found := index.behind[asked]; found {
+		return known
+	}
+
+	behind := &namedFunctions{always: nil, byType: nil}
+
+	for _, member := range index.under(key) {
+		if !member.given && member.fitsName(key.name) {
+			behind.add(member, analyzer.placeOf(member, asked.ofArray))
+		}
+	}
+
+	behind.always = slices.Clip(behind.always)
+	index.behind[asked] = behind
+
+	return behind
+}
+
+func (behind *namedFunctions) add(member memberFunction, place memberPlace) {
+	switch place {
+	case inEveryObject:
+		behind.always = append(behind.always, member)
+	case inFittingObjects:
+		behind.byType = append(behind.byType, member)
+	default:
+	}
+}
+
+// fittingMembers are the functions that an object of the type of the receiver can have.
+func (analyzer *Analyzer) fittingMembers(functions []memberFunction, receiver *shimchecker.Type) []memberFunction {
+	return slices.DeleteFunc(slices.Clone(functions), func(member memberFunction) bool {
+		made := member.into
+		if made == nil {
+			made = analyzer.typeOfOwner(ownerOf(member))
+		}
+
+		return !analyzer.canBeUnderType(made, receiver)
+	})
+}
+
+// memberPlace says which of the objects that are asked for can have a function.
+type memberPlace int
+
+const (
+	inNoObject memberPlace = iota
+	// inFittingObjects is for objects of a type that fits (fittingMembers).
+	inFittingObjects
+	inEveryObject
+)
+
+// placeOf is the place of a function among the values that have the type of an array,
+// or among all others.
+func (analyzer *Analyzer) placeOf(member memberFunction, inArrays bool) memberPlace {
+	switch {
+	case inArrays:
+		return analyzer.placeInArray(member)
+	case member.unnamed && member.into != nil:
+		return inFittingObjects
+	default:
+		return inEveryObject
+	}
+}
+
+// placeInArray is the place of a function among the values that have the type of an
+// array: the project puts it into an object of the library, or an assertion or a copy
+// hides the object it is written in.
+func (analyzer *Analyzer) placeInArray(member memberFunction) memberPlace {
 	index := analyzer.memberIndex()
 
 	switch {
 	case member.into != nil:
-		return analyzer.canBeUnderType(member.into, array)
+		return inFittingObjects
 	case member.trap || member.inherits || index.reachesLibrary(member):
-		return true
+		return inEveryObject
 	}
 
 	owner := ownerOf(member)
-	if owner == nil {
-		return true
-	}
 
-	return analyzer.isGivenToAny(owner) ||
-		index.loose[owner.Symbol()] && analyzer.canBeUnderType(analyzer.typeOfOwner(owner), array)
+	switch {
+	case owner == nil || analyzer.isGivenToAny(owner):
+		return inEveryObject
+	case index.loose[owner.Symbol()]:
+		return inFittingObjects
+	default:
+		return inNoObject
+	}
 }
 
 // typeOfOwner is the type of the objects that a class or an object literal makes.
@@ -358,7 +437,7 @@ func (analyzer *Analyzer) iterationFunctions(value *shimast.Node) []memberFuncti
 	}
 
 	return slices.DeleteFunc(functions, func(member memberFunction) bool {
-		return !analyzer.canStandForArray(member, nil)
+		return analyzer.placeInArray(member) == inNoObject
 	})
 }
 
@@ -394,9 +473,15 @@ func (analyzer *Analyzer) accessorFunctions(access *shimast.Node, kind memberKin
 	return analyzer.everyAccessor(current, kind)
 }
 
+// hasAccessors reports whether a value of a type can be an object with
+// accessors of the project. An array has none.
+func (analyzer *Analyzer) hasAccessors(current *shimchecker.Type) bool {
+	return analyzer.isReferenceType(current) && (current == nil || !analyzer.isArrayLike(current))
+}
+
 // everyAccessor are all accessors an object of a type can have.
 func (analyzer *Analyzer) everyAccessor(current *shimchecker.Type, kind memberKind) []memberFunction {
-	if !analyzer.isReferenceType(current) || current != nil && analyzer.isArrayLike(current) {
+	if !analyzer.hasAccessors(current) {
 		return nil
 	}
 
@@ -411,27 +496,36 @@ func (analyzer *Analyzer) everyAccessor(current *shimchecker.Type, kind memberKi
 	return functions
 }
 
-// copiedAccessors are the getters that copying the fields of an object runs: a
+// copiedAccessors are the getters that copying the fields of an object of a
+// type runs. Every type gets the same list, so nobody may change it.
+func (analyzer *Analyzer) copiedAccessors(current *shimchecker.Type) []memberFunction {
+	if !analyzer.hasAccessors(current) {
+		return nil
+	}
+
+	return analyzer.memberIndex().copied()
+}
+
+// collectCopiedGetters finds the getters that copying the fields of an object runs: a
 // spread, a rest element, Object.assign, Object.entries, Object.values and
 // JSON.stringify read only the own members that are enumerable (ECMAScript,
 // CopyDataProperties, EnumerableOwnProperties). An accessor of a class is
 // neither of the two, unless its property descriptor was read.
-func (analyzer *Analyzer) copiedAccessors(current *shimchecker.Type) []memberFunction {
-	return slices.DeleteFunc(analyzer.everyAccessor(current, getterMember), func(member memberFunction) bool {
-		return member.declaration != nil && !member.trap && isAccessorKind(member.declaration.Kind) &&
-			isClass(member.declaration.Parent) && !analyzer.isDescribed(member.declaration)
-	})
+func (analyzer *Analyzer) collectCopiedGetters() []memberFunction {
+	index := analyzer.memberIndex()
+	described := slices.DeleteFunc(slices.Collect(maps.Keys(index.taken)),
+		func(taken takenMember) bool { return !taken.described })
+
+	return slices.Clip(slices.DeleteFunc(slices.Clone(index.kinds[getterMember]), func(member memberFunction) bool {
+		return member.given || member.declaration != nil && !member.trap && isAccessorKind(member.declaration.Kind) &&
+			isClass(member.declaration.Parent) && !analyzer.isTakenByAny(member.declaration, described)
+	}))
 }
 
-// isDescribed reports whether a property descriptor can give an accessor.
-func (analyzer *Analyzer) isDescribed(accessor *shimast.Node) bool {
-	for taken := range analyzer.memberIndex().taken {
-		if taken.described && analyzer.isTakenBy(accessor, taken) {
-			return true
-		}
-	}
-
-	return false
+// isTakenByAny reports whether one of the members read as a value can be an
+// accessor.
+func (analyzer *Analyzer) isTakenByAny(accessor *shimast.Node, members []takenMember) bool {
+	return slices.ContainsFunc(members, func(taken takenMember) bool { return analyzer.isTakenBy(accessor, taken) })
 }
 
 // patternMembers are the functions that reading a value into a pattern runs:

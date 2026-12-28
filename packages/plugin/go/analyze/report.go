@@ -11,8 +11,17 @@ import (
 
 // finish runs the solver on every obligation and reports CP100 or CP200.
 func (analyzer *Analyzer) finish(prover *prover) {
+	known := analyzer.knownGoals(prover)
+
 	for index := range prover.obligations {
-		analyzer.decide(prover, &prover.obligations[index])
+		current := &prover.obligations[index]
+		isGoal := func(condition smt.Term) bool { return condition.Text == current.goal.Text }
+
+		if known[current.goal.Text] || slices.ContainsFunc(current.path, isGoal) {
+			analyzer.proved++
+		} else {
+			analyzer.decide(prover, current)
+		}
 	}
 }
 

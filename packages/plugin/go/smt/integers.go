@@ -47,12 +47,16 @@ func Bitwise(operator string, left, right Term) Term {
 
 	switch operator {
 	case shiftLeft, shiftRight, unsignedShiftRight:
-		rightBits = "(bvand " + rightBits + settings.Space + bitsLiteral(shiftMask) + settings.CloseParenthesis
+		rightBits = bitVector(
+			"(bvand "+rightBits.Text+settings.Space+bitsLiteral(shiftMask).Text+settings.CloseParenthesis, rightBits,
+		)
 	default:
 	}
 
-	result := settings.OpenParenthesis + bitwiseOperators()[operator] + settings.Space + left.toInt32() +
-		settings.Space + rightBits + settings.CloseParenthesis
+	leftBits := left.toInt32()
+
+	result := bitVector(settings.OpenParenthesis+bitwiseOperators()[operator]+settings.Space+leftBits.Text+
+		settings.Space+rightBits.Text+settings.CloseParenthesis, leftBits, rightBits)
 	if operator == unsignedShiftRight {
 		return integerTerm("(_ to_fp_unsigned 11 53)", result)
 	}
@@ -62,42 +66,47 @@ func Bitwise(operator string, left, right Term) Term {
 
 // BitwiseNot is the JavaScript operator ~.
 func BitwiseNot(operand Term) Term {
-	return integerTerm("(_ to_fp 11 53)", "(bvnot "+operand.toInt32()+settings.CloseParenthesis)
+	bits := operand.toInt32()
+
+	return integerTerm("(_ to_fp 11 53)", bitVector("(bvnot "+bits.Text+settings.CloseParenthesis, bits))
 }
 
 // integerTerm is the double of a vector of 32 bits, which holds it exactly.
-func integerTerm(conversion, bits string) Term {
-	result := term(settings.OpenParenthesis+conversion+" RNE "+bits+settings.CloseParenthesis, Float)
-	result.origin = &origin{literal: nil, lengthOf: "", bits: bits, bigInteger: false}
+func integerTerm(conversion string, bits Term) Term {
+	result := composed(settings.OpenParenthesis+conversion+" RNE "+bits.Text+settings.CloseParenthesis, Float, bits)
+	result.origin = &origin{literal: nil, lengthOf: nil, bits: &bits, bigInteger: false}
 
 	return result
 }
 
 // toInt32 is the bit vector of ToInt32 of a double, which has the same bits as
 // ToUint32: the double truncated, modulo 2^32, and 0 for NaN and the
-// infinities. The operand is named once, so that nested operators do not
+// infinities. A long operand has a name, so that nested operators do not
 // repeat it.
-func (term *Term) toInt32() string {
-	if bits := term.madeFrom().bits; bits != "" {
-		return bits
+func (term *Term) toInt32() Term {
+	if bits := term.madeFrom().bits; bits != nil {
+		return *bits
 	}
 
 	if number, isLiteral := term.NumberLiteral(); isLiteral {
 		return bitsLiteral(toUint32(number))
 	}
 
-	return fmt.Sprintf(
-		"(let ((operand %s)) (ite (or (fp.isNaN operand) (fp.isInfinite operand)) %s"+
-			" (ite (fp.leq (fp.abs operand) %s) %s %s)))",
-		term.Text, bitsLiteral(settings.Zero), Number(exactIntegerBound).Text,
-		truncatedBits(shortIntegerBits), truncatedBits(integerBits),
-	)
+	return bitVector(fmt.Sprintf(
+		"(ite (or (fp.isNaN %[1]s) (fp.isInfinite %[1]s)) %[2]s (ite (fp.leq (fp.abs %[1]s) %[3]s) %[4]s %[5]s))",
+		term.Text, bitsLiteral(settings.Zero).Text, Number(exactIntegerBound).Text,
+		truncatedBits(term, shortIntegerBits), truncatedBits(term, integerBits),
+	), *term)
 }
+
+// bitVector is a bit vector, which no variable of JavaScript holds, so it has no
+// sort of its own.
+func bitVector(text string, operands ...Term) Term { return composed(text, Float, operands...) }
 
 // truncatedBits are the last 32 bits of the operand truncated to an integer of
 // the size given.
-func truncatedBits(size int) string {
-	return fmt.Sprintf("((_ extract %d 0) ((_ fp.to_sbv %d) RTZ operand))", int32Bits-singleTerm, size)
+func truncatedBits(operand *Term, size int) string {
+	return fmt.Sprintf("((_ extract %d 0) ((_ fp.to_sbv %d) RTZ %s))", int32Bits-singleTerm, size, operand.Text)
 }
 
 // toUint32 is ToUint32 of a number that is known.
@@ -114,7 +123,7 @@ func toUint32(number float64) uint32 {
 	return uint32(remainder)
 }
 
-func bitsLiteral(bits uint32) string { return fmt.Sprintf("#x%08x", bits) }
+func bitsLiteral(bits uint32) Term { return bitVector(fmt.Sprintf("#x%08x", bits)) }
 
 // IsSafeInteger is Number.isSafeInteger for a double.
 func IsSafeInteger(operand Term) Term {
