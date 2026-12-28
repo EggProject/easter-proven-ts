@@ -39,7 +39,7 @@ func (analyzer *Analyzer) changeOfBuiltIns(file *shimast.SourceFile) *shimast.No
 	}
 
 	return firstNode(file.AsNode(), func(node *shimast.Node) bool {
-		return (analyzer.writesBuiltIn(node) || analyzer.handsOnBuiltIn(node) || analyzer.runsText(node)) &&
+		return (analyzer.writesBuiltIn(node) || analyzer.givesAwayPrototype(node) || analyzer.runsText(node)) &&
 			!standsInHelper(node)
 	})
 }
@@ -59,35 +59,6 @@ func (analyzer *Analyzer) changeByName(file *shimast.SourceFile) *shimast.Node {
 // changesBuiltIn reports whether a use of the name of a global object can change it.
 func (analyzer *Analyzer) changesBuiltIn(use *shimast.Node) bool {
 	return analyzer.isUseOfGlobal(use) && !isReadByKey(use) && !keepsBuiltIn(use)
-}
-
-// handsOnBuiltIn reports whether a node gives a prototype that has no name of a class
-// before it to a function, which another package can have.
-func (analyzer *Analyzer) handsOnBuiltIn(node *shimast.Node) bool {
-	placed := outerParent(node)
-	if placed.parent == nil || placed.parent.Kind != shimast.KindCallExpression ||
-		placed.parent.Expression() == placed.child || !analyzer.isHiddenPrototype(node) {
-		return false
-	}
-
-	callee := placed.parent.Expression()
-
-	return !isAccess(callee) || !slices.Contains(writerOwners(), textOfName(callee.Expression())) ||
-		!slices.Contains([]string{createMethod, getPrototypeMethod}, textOfKey(keyOfAccess(callee)))
-}
-
-func (analyzer *Analyzer) isHiddenPrototype(node *shimast.Node) bool {
-	if node.Kind == shimast.KindCallExpression {
-		return isAccess(node.Expression()) && textOfKey(keyOfAccess(node.Expression())) == getPrototypeMethod
-	}
-
-	if !isAccess(node) {
-		return false
-	}
-
-	name := textOfKey(keyOfAccess(node))
-
-	return name == prototypeName || name == prototypeMember && !analyzer.isOwnPrototype(node)
 }
 
 // runsText reports whether a node runs a text as code: under the name of the function that

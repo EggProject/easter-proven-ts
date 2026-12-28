@@ -102,7 +102,7 @@ func (keys *keysOfPackage) isCounter(name *shimast.Node) bool {
 	uses := keys.analyzer.identifiersOf(sourceFileOf(name))[name.Text()]
 
 	return !slices.ContainsFunc(uses, func(use *shimast.Node) bool {
-		return use != declaration.Name() && keys.analyzer.checker.GetSymbolAtLocation(use) == symbol &&
+		return use != declaration.Name() && keys.analyzer.symbolOfUse(use) == symbol &&
 			isWritten(use) && !keys.isNumber(outerParent(use).parent)
 	})
 }
@@ -138,24 +138,36 @@ func (analyzer *Analyzer) isOwnSymbol(key *shimast.Node) bool {
 	return isNamed(callee, "Symbol") && analyzer.isUseOfGlobal(callee)
 }
 
-// isRun reports whether a value is called, itself or through call, apply or bind. A
-// variable that keeps it counts as the value.
+// isRun reports whether a value is called, itself or through call, apply, bind or Reflect. A
+// variable that keeps it counts as the value, and so does a choice that can give it.
 func (analyzer *Analyzer) isRun(node *shimast.Node) bool {
 	placed := outerParent(node)
 
 	switch parent := placed.parent; parent.Kind {
-	case shimast.KindTaggedTemplateExpression:
-		return true
-	case shimast.KindCallExpression, shimast.KindNewExpression:
-		return parent.Expression() == placed.child
+	case shimast.KindTaggedTemplateExpression, shimast.KindCallExpression, shimast.KindNewExpression:
+		callee := calleeOf(parent)
+
+		return callee == skipOuter(placed.child) || isMemberOfReflect(callee)
+	case shimast.KindBinaryExpression, shimast.KindConditionalExpression:
+		return givesOperand(placed) && analyzer.isRun(parent)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return parent.Expression() == placed.child &&
-			slices.Contains([]string{bindMethod, "call", "apply"}, textOfKey(keyOfAccess(parent)))
+		return parent.Expression() == placed.child && isCaller(parent)
 	case shimast.KindVariableDeclaration:
 		return parent.Name().Kind == shimast.KindIdentifier && analyzer.runsVariable(parent)
 	default:
 		return false
 	}
+}
+
+// isMemberOfReflect reports whether a callee is a function of Reflect, which can call another
+// one, such as Reflect.apply.
+func isMemberOfReflect(callee *shimast.Node) bool {
+	return isAccess(callee) && isNamed(skipOuter(callee.Expression()), reflectNamespace)
+}
+
+// isCaller reports whether a member is a function that calls the one before the point.
+func isCaller(member *shimast.Node) bool {
+	return slices.Contains([]string{bindMethod, "call", "apply"}, textOfKey(keyOfAccess(member)))
 }
 
 func (analyzer *Analyzer) runsVariable(declaration *shimast.Node) bool {
@@ -165,7 +177,7 @@ func (analyzer *Analyzer) runsVariable(declaration *shimast.Node) bool {
 	return slices.ContainsFunc(uses, func(use *shimast.Node) bool {
 		// Only a later variable is followed, so that two variables with each other as their
 		// value end the way.
-		return use != name && analyzer.checker.GetSymbolAtLocation(use) == symbol &&
+		return use != name && analyzer.symbolOfUse(use) == symbol &&
 			(use.Pos() > declaration.End() || outerParent(use).parent.Kind != shimast.KindVariableDeclaration) &&
 			analyzer.isRun(use)
 	})

@@ -185,7 +185,12 @@ func (analyzer *Analyzer) exportedFunction(file *shimast.SourceFile, name string
 		return doubt("no export " + name + " is found")
 	}
 
-	symbol := analyzer.withoutAlias(analyzer.checker.GetExportsOfModule(file.AsNode().Symbol())[index])
+	exported := analyzer.checker.GetExportsOfModule(file.AsNode().Symbol())[index]
+	if between := analyzer.commonModuleBetween(exported); between != nil {
+		return nil, packageDoubt{location: analyzer.relativeName(between), reason: noEcmaScriptModule}
+	}
+
+	symbol := analyzer.withoutAlias(exported)
 	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
 		return doubt("the export " + name + " has no single declaration")
 	}
@@ -198,6 +203,61 @@ func (analyzer *Analyzer) exportedFunction(file *shimast.SourceFile, name string
 	}
 
 	return analyzer.functionOf(declaration)
+}
+
+// commonModuleBetween is the first file that is no ES module and through which a name leads to
+// its declaration, or nil. TypeScript follows module.exports = require("./price.mjs") to the
+// other file, and a later line can give the exports another value.
+func (analyzer *Analyzer) commonModuleBetween(symbol *shimast.Symbol) *shimast.SourceFile {
+	for symbol != nil && symbol.Flags()&shimast.SymbolFlagsAlias != noFlags {
+		for _, declaration := range symbol.Declarations() {
+			if between := analyzer.commonModuleOf(declaration); between != nil {
+				return between
+			}
+		}
+
+		symbol = analyzer.checker.GetImmediateAliasedSymbol(symbol)
+	}
+
+	return nil
+}
+
+// commonModuleOf is the file of an import or an export, or the one that it takes the name
+// from, when it is no ES module, or nil.
+func (analyzer *Analyzer) commonModuleOf(declaration *shimast.Node) *shimast.SourceFile {
+	files := []*shimast.SourceFile{sourceFileOf(declaration)}
+
+	statement := declaration
+	for statement != nil && statement.Kind != shimast.KindImportDeclaration &&
+		statement.Kind != shimast.KindExportDeclaration {
+		statement = statement.Parent
+	}
+
+	if statement != nil && statement.ModuleSpecifier() != nil {
+		files = append(files, analyzer.filesOfModule(statement.ModuleSpecifier())...)
+	}
+
+	index := slices.IndexFunc(files, func(file *shimast.SourceFile) bool { return !isEcmaScriptModule(file) })
+	if index == notFound {
+		return nil
+	}
+
+	return files[index]
+}
+
+// filesOfModule are the files that declare what a specifier names.
+func (analyzer *Analyzer) filesOfModule(specifier *shimast.Node) []*shimast.SourceFile {
+	module := analyzer.checker.GetSymbolAtLocation(specifier)
+	if module == nil {
+		return nil
+	}
+
+	files := make([]*shimast.SourceFile, settings.EmptyLength, len(module.Declarations()))
+	for _, declaration := range module.Declarations() {
+		files = append(files, sourceFileOf(declaration))
+	}
+
+	return files
 }
 
 // noEcmaScriptModule is the reason for a file whose exports are not known.

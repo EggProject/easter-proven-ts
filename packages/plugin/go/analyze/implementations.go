@@ -940,6 +940,8 @@ func isPatternPart(child, parent *shimast.Node) bool {
 	switch parent.Kind {
 	case shimast.KindPropertyAssignment:
 		return parent.Initializer() == child
+	case shimast.KindShorthandPropertyAssignment:
+		return parent.Name() == child
 	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression, shimast.KindSpreadElement,
 		shimast.KindSpreadAssignment, shimast.KindParenthesizedExpression:
 		return true

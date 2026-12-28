@@ -94,36 +94,23 @@ func (analyzer *Analyzer) valueOfName(name *shimast.Node) *shimast.Node {
 }
 
 // exportedValue is the one value that a CommonJS file gives a name of its exports, or nil.
-// A tool writes void 0 first.
+// A tool writes void 0 first. A file with a form that is not read, or with another value in
+// the place of all its exports, can give the name every value.
 func (analyzer *Analyzer) exportedValue(file *shimast.SourceFile, name string) *shimast.Node {
-	var values []*shimast.Node
-
-	for _, use := range analyzer.identifiersOf(file)[name] {
-		if isNameOfMember(use) && isWritten(use.Parent) {
-			values = append(values, lastRight(outerParent(use.Parent).parent))
-		}
+	exported := analyzer.commonExportsOf(file)
+	if exported.unread.reason != "" || len(exported.wholes)+len(exported.stars) > settings.EmptyLength {
+		return nil
 	}
 
-	values = slices.DeleteFunc(values, func(value *shimast.Node) bool {
+	values := slices.DeleteFunc(slices.Clone(exported.members[name]), func(value *shimast.Node) bool {
 		return value.Kind == shimast.KindVoidExpression
 	})
 
-	// A write without a value on its right side, such as in a loop, stands for itself.
 	if len(values) != singleDeclaration || analyzer.changeOfExports(file, name) != nil {
 		return nil
 	}
 
 	return values[settings.FirstElement]
-}
-
-// lastRight is the value at the end of assignments such as first = second = value.
-func lastRight(assignment *shimast.Node) *shimast.Node {
-	for assignment.Kind == shimast.KindBinaryExpression &&
-		assignment.AsBinaryExpression().OperatorToken.Kind == shimast.KindEqualsToken {
-		assignment = skipOuter(assignment.AsBinaryExpression().Right)
-	}
-
-	return assignment
 }
 
 // isVariableOfNode reports whether exports or module is the variable that Node.js gives a

@@ -126,14 +126,24 @@ func (analyzer *Analyzer) canReadWriter(access *shimast.Node) bool {
 		return false
 	}
 
-	owner, call := skipOuter(access.Expression()), outerParent(access).parent
+	owner := skipOuter(access.Expression())
 	if owner.Kind == shimast.KindIdentifier && isReadByKey(owner) && analyzer.isUseOfGlobal(owner) &&
 		slices.Contains(provenBuiltIns(), owner.Text()) {
-		// Math["__defineGetter__"]("abs", ...) gets two arguments, Math[method](price) one.
-		return call.Kind == shimast.KindCallExpression && len(call.Arguments()) > singleArgument
+		return canWriteBuiltIn(access)
 	}
 
 	return !analyzer.isOwnGroup(owner)
+}
+
+// canWriteBuiltIn reports whether a use such as Math[method] can write a member.
+// Math["__defineGetter__"]("abs", ...) gets two arguments, Math[method](price) one. Taken out
+// of its object, as in const round = Math[method], a function that writes has no object and
+// throws, unless the file gives it another one.
+func canWriteBuiltIn(access *shimast.Node) bool {
+	parent := outerParent(access).parent
+
+	return isAccess(parent) || parent.Kind == shimast.KindCallExpression && calleeOf(parent) == access &&
+		len(parent.Arguments()) > singleArgument
 }
 
 // isOwnGroup reports whether an expression is an object or an array of the file, and no

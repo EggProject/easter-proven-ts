@@ -87,6 +87,8 @@ func TestWritesOfOwnObjectsStayProven(test *testing.T) {
 		"a counter":      `export const fill = (one) => { for (let at = 0; at < 3; at++) one[at] = 0; };`,
 		"a table": `const table = { a: (one, two) => one };` +
 			`export const run = (key) => table[key]("a", 2);`,
+		"a kept function of Math": `export const round = (one, name) => {` +
+			`const kept = name ? Math[name] : Math.trunc; return kept(one); };`,
 		"a read by a name":  `export const read = (one, key) => one[key];`,
 		"an own symbol":     `const token = Symbol.for("token"); export const run = (one) => one[token](1);`,
 		"a counted member":  `export const count = (one, key) => { one[key]++; };`,
