@@ -38,6 +38,10 @@ type prover struct {
 	groups *groupReader
 	// spreads are the values of the spread arguments evaluated so far.
 	spreads map[*shimast.Node]value
+	// spreadSizes are the sizes of the lists that calls spread, and boundValues those that bind
+	// gets, in a function that can run itself again.
+	spreadSizes map[*shimast.Node]sizedValue
+	boundValues map[*shimast.Node]value
 	// exposedSources are the unknown values stored so far, for sourceExposed.
 	exposedSources []exposedSource
 	// exposing are the unknown values that the exposure at work has met, or nil
@@ -170,6 +174,8 @@ func (analyzer *Analyzer) newProver(
 		scope:          scope,
 		groups:         nil,
 		spreads:        map[*shimast.Node]value{},
+		spreadSizes:    map[*shimast.Node]sizedValue{},
+		boundValues:    map[*shimast.Node]value{},
 		exposedSources: nil,
 		exposing:       nil,
 		name:           name,

@@ -525,6 +525,7 @@ func (prover *prover) calledTag(node, tag *shimast.Node) value {
 	nodes[settings.FirstElement] = node.AsTaggedTemplateExpression().Template
 
 	arguments := slices.Concat([]value{unknownValue()}, prover.values(nodes[singleArgument:]))
+	prover.recordCall(node, arguments)
 	calleeName := nodeText(prover.file, tag)
 
 	prover.obligateBorrowedDuring(node, calleeName, nil)

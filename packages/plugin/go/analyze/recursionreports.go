@@ -96,12 +96,16 @@ func (proof *recursionProof) provePart(part *recursivePart) {
 // parameters, then with the parts of a value that the calls walk along. When the last proof
 // fails at one place of the program, it gives this place.
 func (proof *recursionProof) ends(part *recursivePart) (bool, *obstacle) {
-	if proof.givesBetween(part) || alwaysFalls(proof.changes(part, samePositions)) ||
-		alwaysFalls(proof.changes(part, everyPair)) {
+	if proof.falls(part) || !proof.readToEnd[part] && proof.givesBetween(part) {
 		return true, nil
 	}
 
 	return proof.analyzer.structures.provesPart(part)
+}
+
+// falls reports whether a size of the parameters falls over every endless chain of the calls.
+func (proof *recursionProof) falls(part *recursivePart) bool {
+	return alwaysFalls(proof.changes(part, samePositions)) || alwaysFalls(proof.changes(part, everyPair))
 }
 
 // reportRecursion reports one call of a part whose repetition is not proven to end.

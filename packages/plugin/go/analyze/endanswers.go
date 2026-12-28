@@ -41,6 +41,9 @@ type endAnswers struct {
 	recursion *recursionProof
 	// structures proves that a walk along the parts of a value ends.
 	structures *structures
+	// declaredMembers are the names that a proof asked for, and whether the program declares a
+	// member with them.
+	declaredMembers map[string]bool
 }
 
 // newEndAnswers are the answers before the first question.
@@ -60,6 +63,6 @@ func newEndAnswers() endAnswers {
 		endingLoops:    map[*shimast.Node]bool{},
 		mentions:       nil,
 		recursion:      nil,
-		structures:     nil,
+		structures:     nil, declaredMembers: map[string]bool{},
 	}
 }

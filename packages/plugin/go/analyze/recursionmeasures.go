@@ -21,6 +21,8 @@ type recursionProof struct {
 	calls map[*shimast.Node][]*recordedCall
 	// entries are the values of the parameters at the start of a function.
 	entries map[*shimast.Node][]sizedValue
+	// readToEnd are the parts of generators that a reader in the program reads to their end.
+	readToEnd map[*recursivePart]bool
 }
 
 // recordedCall is a call inside of a strongly connected part, as the prover of
@@ -43,6 +45,8 @@ type sizedValue struct {
 	// isMade says that the program has made the list, so that it has the methods of the
 	// library.
 	isMade bool
+	// isSpread says that a call spreads the list, whose length is all that is known.
+	isSpread bool
 }
 
 // The two sizes of a parameter.
@@ -55,7 +59,7 @@ const (
 func newRecursionProof(analyzer *Analyzer) *recursionProof {
 	return &recursionProof{
 		analyzer: analyzer, graph: analyzer.newCallGraph(), calls: map[*shimast.Node][]*recordedCall{},
-		entries: map[*shimast.Node][]sizedValue{},
+		entries: map[*shimast.Node][]sizedValue{}, readToEnd: map[*recursivePart]bool{},
 	}
 }
 
@@ -66,7 +70,7 @@ func (prover *prover) sized(current value) sizedValue {
 		length = prover.snapshotOf(current.array).length
 	}
 
-	return sizedValue{value: current, length: length, isMade: false}
+	return sizedValue{value: current, length: length, isMade: false, isSpread: false}
 }
 
 // sizedArgument is sized for an argument, whose length can be known from the place that
@@ -101,8 +105,7 @@ func (prover *prover) startCode(function *shimast.Node) {
 		entry := unknownValue()
 		length := prover.lengthOfPattern(parameter)
 
-		if name := parameter.Name(); name.Kind == shimast.KindIdentifier &&
-			parameter.AsParameterDeclaration().DotDotDotToken == nil {
+		if name := parameter.Name(); name.Kind == shimast.KindIdentifier {
 			entry = prover.state[prover.symbolOf(name)]
 		}
 
@@ -133,14 +136,9 @@ func (prover *prover) recordCall(node *shimast.Node, arguments []value) {
 		return
 	}
 
-	sizes := make([]sizedValue, settings.EmptyLength, len(arguments))
-	for index, argument := range arguments {
-		sizes = append(sizes, prover.sizedArgument(node.Arguments()[index], argument))
-	}
-
 	proof := prover.analyzer.recursion
 	proof.calls[node] = append(proof.calls[node], &recordedCall{
-		prover: prover, arguments: sizes, path: slices.Clone(prover.path), known: prover.allPositions(),
+		prover: prover, arguments: prover.sizedArguments(node, arguments), path: slices.Clone(prover.path), known: prover.allPositions(),
 		answers: map[string]bool{},
 	})
 }
@@ -230,12 +228,8 @@ func (proof *recursionProof) relationOf(run codeRun, kept map[int]bool, compared
 	weakest := fallingSize
 
 	for _, call := range proof.calls[run.site] {
-		if compared.into >= len(call.arguments) {
-			return unrelatedSizes
-		}
-
-		before, after := &proof.entries[run.from][compared.from], &call.arguments[compared.into]
-		if proof.trustsForeignList(run, before, after) {
+		before, after := &proof.entries[run.from][compared.from], call.given(run.code, compared.into)
+		if after == nil || proof.trustsForeignList(run, before, after) {
 			return unrelatedSizes
 		}
 
@@ -253,7 +247,7 @@ func (proof *recursionProof) relationOf(run codeRun, kept map[int]bool, compared
 // one, and no full stack would stop the recursion.
 func (proof *recursionProof) trustsForeignList(run codeRun, before, after *sizedValue) bool {
 	return after.length.Text != "" && !after.isMade && !isSameValue(before, after) &&
-		slices.ContainsFunc(proof.graph.component(run.from).codes, leavesStack)
+		proof.graph.component(run.from).leavesStack()
 }
 
 // relation relates the value of a parameter with an argument: the value itself,
@@ -564,9 +558,11 @@ func (proof *recursionProof) keptPositions(part *recursivePart) map[int]bool {
 
 			return !run.direct || len(calls) == settings.EmptyLength ||
 				slices.ContainsFunc(calls, func(call *recordedCall) bool {
-					return position >= len(call.arguments) || position >= len(proof.entries[run.from]) ||
+					given := call.given(run.code, position)
+
+					return given == nil || position >= len(proof.entries[run.from]) ||
 						position >= len(proof.entries[run.code]) ||
-						!isSameValue(&proof.entries[run.from][position], &call.arguments[position])
+						!isSameValue(&proof.entries[run.from][position], given)
 				})
 		})
 	}

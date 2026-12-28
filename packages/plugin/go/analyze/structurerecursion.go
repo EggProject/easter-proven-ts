@@ -21,7 +21,7 @@ type partArc struct {
 // a structure: over every endless chain of the calls the height of a value would fall for
 // ever. It gives the place that keeps the proof from being made when only this is missing.
 func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
-	if slices.ContainsFunc(part.codes, leavesStack) {
+	if part.leavesStack() {
 		return false, nil
 	}
 
@@ -55,6 +55,30 @@ func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
 // an end, where otherwise the stack is full at some time.
 func leavesStack(code *shimast.Node) bool {
 	return makesGenerator(code) || isAsync(code)
+}
+
+// leavesStack reports whether the calls of a part do not stand on the stack together. A
+// generator that is read where it is made, as in yield* visit(child), does: each step of the
+// outer one runs the step of the inner one, so the chain of the generators that are not
+// finished is on the stack in every step, and code of another program that makes the walk go
+// on for ever fills the stack
+// (https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-generator-function-definitions-runtime-semantics-evaluation).
+func (part *recursivePart) leavesStack() bool {
+	return slices.ContainsFunc(part.codes, isAsync) || slices.ContainsFunc(part.runs, func(run codeRun) bool {
+		return makesGenerator(run.code) && !isReadAtOnce(run.site)
+	})
+}
+
+// isReadAtOnce reports whether a loop, a spread or a yield* reads the generator that a call
+// makes right where it is made.
+func isReadAtOnce(call *shimast.Node) bool {
+	reader := withOuter(call).Parent
+
+	return reader != nil && (reader.Kind == shimast.KindForOfStatement || reader.Kind == shimast.KindSpreadElement ||
+		reader.Kind == shimast.KindYieldExpression) &&
+		slices.ContainsFunc(startedIterables(reader), func(iterable *shimast.Node) bool {
+			return skipOuter(iterable) == skipOuter(call)
+		})
 }
 
 // neededArcs leaves out the parameters without which the calls still end, such as a list

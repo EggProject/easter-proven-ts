@@ -289,7 +289,7 @@ func (prover *prover) lengthOfPattern(parameter *shimast.Node) smt.Term {
 	pattern, analyzer := parameter.Name(), prover.analyzer
 	replaced := analyzer.searchListReplacements()
 
-	if parameter.Initializer() != nil || parameter.Type() == nil || isRestParameter(parameter) ||
+	if parameter.Initializer() != nil || parameter.Type() == nil ||
 		!prover.notesPattern(pattern) || replaced.changed != "" || replaced.arrays != "" {
 		return unknownValue().term
 	}

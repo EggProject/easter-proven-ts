@@ -284,6 +284,10 @@ func hasPlainParameters(function *shimast.Node) bool {
 // noteCall wraps the last argument of a call, which is the last code that runs in front of
 // the function, or the callback of a method.
 func noteCall(edits *fileEdits, run codeRun) bool {
+	if run.site.Kind == shimast.KindTaggedTemplateExpression {
+		return false
+	}
+
 	arguments := run.site.Arguments()
 	if len(arguments) == settings.EmptyLength {
 		return false
