@@ -250,6 +250,8 @@ const (
 	PositiveSign = 1
 	NegativeSign = -1
 	EitherSign   = 0
+	// NumberOfTrue is the number that JavaScript makes of true.
+	NumberOfTrue = 1
 	// Zero is the number 0.
 	Zero = 0
 	// NoNumber stands where a number is asked for and there is none.

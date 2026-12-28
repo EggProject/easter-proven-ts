@@ -141,6 +141,20 @@ func (analyzer *Analyzer) isOwnSymbol(key *shimast.Node) bool {
 // isRun reports whether a value is called, itself or through call, apply, bind or Reflect. A
 // variable that keeps it counts as the value, and so does a choice that can give it.
 func (analyzer *Analyzer) isRun(node *shimast.Node) bool {
+	run := &runValue{analyzer: analyzer, asked: map[*shimast.Symbol]bool{}}
+
+	return run.isRun(node)
+}
+
+// runValue follows the variables that keep a value.
+type runValue struct {
+	analyzer *Analyzer
+	// asked are the variables whose uses were read or are being read, so that each counts
+	// once, also when two have each other as their value.
+	asked map[*shimast.Symbol]bool
+}
+
+func (run *runValue) isRun(node *shimast.Node) bool {
 	placed := outerParent(node)
 
 	switch parent := placed.parent; parent.Kind {
@@ -149,11 +163,11 @@ func (analyzer *Analyzer) isRun(node *shimast.Node) bool {
 
 		return callee == skipOuter(placed.child) || isMemberOfReflect(callee)
 	case shimast.KindBinaryExpression, shimast.KindConditionalExpression:
-		return givesOperand(placed) && analyzer.isRun(parent)
+		return givesOperand(placed) && run.isRun(parent)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		return parent.Expression() == placed.child && isCaller(parent)
 	case shimast.KindVariableDeclaration:
-		return parent.Name().Kind == shimast.KindIdentifier && analyzer.runsVariable(parent)
+		return parent.Name().Kind == shimast.KindIdentifier && run.runsVariable(parent.Name())
 	default:
 		return false
 	}
@@ -170,15 +184,17 @@ func isCaller(member *shimast.Node) bool {
 	return slices.Contains([]string{bindMethod, "call", "apply"}, textOfKey(keyOfAccess(member)))
 }
 
-func (analyzer *Analyzer) runsVariable(declaration *shimast.Node) bool {
-	symbol, name := analyzer.checker.GetSymbolAtLocation(declaration.Name()), declaration.Name()
-	uses := analyzer.identifiersOf(sourceFileOf(name))[name.Text()]
+func (run *runValue) runsVariable(name *shimast.Node) bool {
+	symbol := run.analyzer.checker.GetSymbolAtLocation(name)
+	if run.asked[symbol] {
+		return false
+	}
+
+	run.asked[symbol] = true
+
+	uses := run.analyzer.identifiersOf(sourceFileOf(name))[name.Text()]
 
 	return slices.ContainsFunc(uses, func(use *shimast.Node) bool {
-		// Only a later variable is followed, so that two variables with each other as their
-		// value end the way.
-		return use != name && analyzer.symbolOfUse(use) == symbol &&
-			(use.Pos() > declaration.End() || outerParent(use).parent.Kind != shimast.KindVariableDeclaration) &&
-			analyzer.isRun(use)
+		return use != name && run.analyzer.symbolOfUse(use) == symbol && run.isRun(use)
 	})
 }

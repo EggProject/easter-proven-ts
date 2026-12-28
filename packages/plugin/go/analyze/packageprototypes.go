@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // A prototype of JavaScript that leaves the place where a file reads it can reach a function
@@ -225,57 +227,80 @@ func (analyzer *Analyzer) writtenKey(key *shimast.Node) string {
 		return text
 	}
 
-	text, isText := analyzer.writtenText(key, map[*shimast.Node]bool{})
-	if !isText {
-		return ""
+	texts := &writtenTexts{analyzer: analyzer, known: map[*shimast.Node]*string{}}
+	if text := texts.textOf(key); text != nil {
+		return *text
 	}
 
-	return text
+	return ""
 }
 
-// writtenText is the text that an expression of texts in the file gives.
-func (analyzer *Analyzer) writtenText(node *shimast.Node, followed map[*shimast.Node]bool) (string, bool) {
-	node = analyzer.originOf(node)
-	if followed[node] {
-		return "", false
+// writtenTexts reads the texts that a file puts together from others.
+type writtenTexts struct {
+	analyzer *Analyzer
+	// known has each expression once, with nil for one that shows no text and for one that is
+	// still being read. A value that uses an earlier one twice, over and over, would be read
+	// a billion times after thirty lines without it.
+	known map[*shimast.Node]*string
+}
+
+// textOf is the text that an expression of texts gives, or nil. No name of JavaScript is as long
+// as the longest text that is put together.
+func (texts *writtenTexts) textOf(node *shimast.Node) *string {
+	node = texts.analyzer.originOf(node)
+	if text, isKnown := texts.known[node]; isKnown {
+		return text
 	}
 
-	followed[node] = true
-	defer delete(followed, node)
+	texts.known[node] = nil
 
+	if text := texts.read(node); text != nil && len(*text) <= settings.LongestPackageFormula {
+		texts.known[node] = text
+	}
+
+	return texts.known[node]
+}
+
+func (texts *writtenTexts) read(node *shimast.Node) *string {
 	switch node.Kind {
 	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
-		return node.Text(), true
+		text := node.Text()
+
+		return &text
 	case shimast.KindBinaryExpression:
 		expression := node.AsBinaryExpression()
 		if expression.OperatorToken.Kind != shimast.KindPlusToken {
-			return "", false
+			return nil
 		}
 
-		first, isFirst := analyzer.writtenText(expression.Left, followed)
-		second, isSecond := analyzer.writtenText(expression.Right, followed)
+		first, second := texts.textOf(expression.Left), texts.textOf(expression.Right)
+		if first == nil || second == nil {
+			return nil
+		}
 
-		return first + second, isFirst && isSecond
+		both := *first + *second
+
+		return &both
 	case shimast.KindTemplateExpression:
-		return analyzer.textOfTemplate(node.AsTemplateExpression(), followed)
+		return texts.readTemplate(node.AsTemplateExpression())
 	default:
-		return "", false
+		return nil
 	}
 }
 
-func (analyzer *Analyzer) textOfTemplate(
-	template *shimast.TemplateExpression, followed map[*shimast.Node]bool,
-) (string, bool) {
+func (texts *writtenTexts) readTemplate(template *shimast.TemplateExpression) *string {
 	parts := []string{template.Head.Text()}
 
 	for _, span := range template.TemplateSpans.Nodes {
-		part, isText := analyzer.writtenText(span.Expression(), followed)
-		if !isText {
-			return "", false
+		part := texts.textOf(span.Expression())
+		if part == nil {
+			return nil
 		}
 
-		parts = append(parts, part, span.AsTemplateSpan().Literal.Text())
+		parts = append(parts, *part, span.AsTemplateSpan().Literal.Text())
 	}
 
-	return strings.Join(parts, ""), true
+	whole := strings.Join(parts, "")
+
+	return &whole
 }

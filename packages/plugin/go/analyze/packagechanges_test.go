@@ -238,9 +238,10 @@ func TestFilesOutsideOfAPackageAreNotRead(test *testing.T) {
 	}))
 }
 
-// TestUnreadFilesDoNotHideAWrongOne holds that a wrong result is reported although another
-// file that can run is not read, is not there or is replaced by a bundler.
-func TestUnreadFilesDoNotHideAWrongOne(test *testing.T) {
+// TestWrongFileIsReportedWhenNoOtherOneCanRun holds that a wrong result is reported although
+// the package.json names a file that is not there, and that it is not reported when another
+// file, which can be right, runs in some projects.
+func TestWrongFileIsReportedWhenNoOtherOneCanRun(test *testing.T) {
 	test.Parallel()
 
 	const (
@@ -249,19 +250,30 @@ func TestUnreadFilesDoNotHideAWrongOne(test *testing.T) {
 			`{ ".": { "types": "./index.d.ts", "require": "./index.cjs", "default": "./index.js" } } }`
 	)
 
-	for name, files := range map[string]map[string]string{
-		"a form that is not read": {modulesOfUses: twoFiles, common: clamp + "Object.assign(exports, { priceOf });\n"},
-		"a missing file":          {modulesOfUses: twoFiles},
+	for name, one := range map[string]packageWithBranches{
+		"a form that is not read": {
+			files: map[string]string{
+				modulesOfUses: twoFiles, common: clamp + "Object.assign(exports, { priceOf });\n",
+			},
+			want: []string{notProvenResult},
+		},
+		"a missing file": {
+			files: map[string]string{modulesOfUses: twoFiles},
+			want:  []string{notProvenResult, foundAt + runningModule},
+		},
 		"a file for browsers": {
-			modulesOfUses: mainOfTools + `"type": "module", "browser": { "./index.js": "./browser.js" } }`,
-			inBrowser:     rightClamp,
+			files: map[string]string{
+				modulesOfUses: mainOfTools + `"type": "module", "browser": { "./index.js": "./browser.js" } }`,
+				inBrowser:     rightClamp,
+			},
+			want: []string{notProvenResult},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			project := withFiles(packageOfPrices(declaredClamp, wrongClamp, usedClamp), files)
-			expectMessages(test, analyzePackages(test, project), notProvenResult, foundAt+runningModule)
+			project := withFiles(packageOfPrices(declaredClamp, wrongClamp, usedClamp), one.files)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }

@@ -644,7 +644,7 @@ func gottenValue(property *shimast.Node) *shimast.Node {
 		return nil
 	case body.Kind != shimast.KindBlock:
 		return body
-	case len(body.AsBlock().Statements.Nodes) != singleArgument:
+	case len(body.AsBlock().Statements.Nodes) != singleStatement:
 		return nil
 	default:
 		only := body.AsBlock().Statements.Nodes[settings.FirstElement]

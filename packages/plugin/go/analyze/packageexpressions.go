@@ -366,7 +366,7 @@ func (evaluator *packageEvaluator) numberOf(node *shimast.Node, current packageV
 
 	switch current.term.Sort {
 	case smt.Boolean:
-		number = smt.IfThenElse(current.term, smt.Number(settings.PositiveSign), smt.Number(settings.Zero))
+		number = smt.IfThenElse(current.term, smt.Number(settings.NumberOfTrue), smt.Number(settings.Zero))
 	case smt.String:
 		number = evaluator.numberInText(node, numberObject, current.term)
 	default:

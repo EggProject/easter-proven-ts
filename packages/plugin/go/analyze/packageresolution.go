@@ -106,34 +106,6 @@ func (manifests *packageManifests) filesForBundlers(folder string, names []strin
 	return files
 }
 
-// isConditionOfTools reports whether a tool sets a condition of "exports" without a setting
-// in the project.
-func isConditionOfTools(condition string) bool {
-	conditions := strings.Fields("node node-addons import require module-sync default module browser development " +
-		"production react-native deno bun worker workerd edge-light electron react-server webpack nwjs")
-
-	return slices.Contains(conditions, condition)
-}
-
-// unusualFiles are the files that no tool runs without a setting in the project: a field
-// or a condition of the package's own counts only for a project that names it.
-func (manifests *packageManifests) unusualFiles(files []string, folder string, module *importedModule) []string {
-	name := path.Join(folder, module.inPackage)
-	usual := append(manifests.filesOfTools(name), manifests.loadedFile(name))
-	usual = append(usual, manifests.filesForBundlers(name, append(fieldsOfBundlers(), "main"))...)
-
-	if fields := manifests.fields(folder); hasExports(fields) {
-		usual = nil
-		for _, target := range manifests.targetsOf(
-			folder, fields["exports"], entryOf(module.inPackage), isConditionOfTools,
-		) {
-			usual = append(usual, path.Join(folder, target))
-		}
-	}
-
-	return slices.DeleteFunc(slices.Clone(files), func(file string) bool { return slices.Contains(usual, file) })
-}
-
 // whyOtherFilesRun is why a tool can run other files of a package than the loaded ones.
 func (analyzer *Analyzer) whyOtherFilesRun(packaged *Analyzer, folder string) otherFiles {
 	known, isKnown := analyzer.packages.otherFiles[folder]

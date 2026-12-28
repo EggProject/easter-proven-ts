@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -27,18 +26,23 @@ type packageReturn struct {
 // packageDoubt says where the proof of a function ends, and why.
 type packageDoubt struct{ location, reason string }
 
+// or is the first of two doubts that has a reason.
+func (doubt packageDoubt) or(next packageDoubt) packageDoubt {
+	if doubt.reason == "" {
+		return next
+	}
+
+	return doubt
+}
+
 // provePackageFunction proves the result of a function in every file that can run. A
 // result that breaks the declared type is CP100 at the place in the package. One that
 // stays undecided is noted, and the declared type stays believed. A proven one also
 // gets the conditions of the library that its type does not state.
-func (analyzer *Analyzer) provePackageFunction(program *driver.Program, packaged *Analyzer, function *packageFunction) {
+func (analyzer *Analyzer) provePackageFunction(packaged *Analyzer, function *packageFunction) {
 	unread, others := function.unread, otherFiles{unread: "", replaced: ""}
 
-	switch {
-	case unread != "":
-	case program == nil:
-		unread = "TypeScript cannot load the code"
-	default:
+	if unread == "" {
 		others = analyzer.whyOtherFilesRun(packaged, function.folder)
 		unread = others.unread
 	}
@@ -49,13 +53,7 @@ func (analyzer *Analyzer) provePackageFunction(program *driver.Program, packaged
 		return
 	}
 
-	packaged.diagnostics = nil
-	evaluators, undecided := analyzer.proveRunningFiles(packaged, function)
-
-	if another := cmp.Or(function.missing, others.replaced); undecided.reason == "" && another != "" {
-		undecided = packageDoubt{location: function.packageName, reason: another}
-	}
-
+	evaluators, undecided := analyzer.proveRunningFiles(packaged, function, others.replaced)
 	analyzer.diagnostics = append(analyzer.diagnostics, packaged.diagnostics...)
 
 	switch {
@@ -67,47 +65,70 @@ func (analyzer *Analyzer) provePackageFunction(program *driver.Program, packaged
 	}
 }
 
-// proveRunningFiles proves the declared result of a function in every file that can run,
-// and returns the first place that stays undecided. A file whose code is not read does not
-// hide a wrong result in another one.
-func (analyzer *Analyzer) proveRunningFiles(
-	packaged *Analyzer, function *packageFunction,
-) ([]*packageEvaluator, packageDoubt) {
-	var evaluators []*packageEvaluator
+// packageProof is what the code of one file, or of all that can run, says about a function.
+type packageProof struct {
+	undecided  packageDoubt
+	evaluators []*packageEvaluator
+	// isWrong reports whether every function that the name can stand for breaks the type.
+	isWrong bool
+}
 
-	undecided := packageDoubt{location: "", reason: ""}
+// proveRunningFiles proves the declared result of a function in every file that can run,
+// and returns the first place that stays undecided. A wrong result is a violation only when
+// every one of them gives one, and replaced names no other file: a project runs in one place,
+// such as Node.js or a browser, and the right file can be the one that it takes there.
+func (analyzer *Analyzer) proveRunningFiles(
+	packaged *Analyzer, function *packageFunction, replaced string,
+) ([]*packageEvaluator, packageDoubt) {
+	var (
+		evaluators []*packageEvaluator
+		wrong      []string
+		undecided  packageDoubt
+	)
+
+	packaged.diagnostics = nil
+	reported := maps.Clone(packaged.reported)
 
 	for _, file := range function.running {
-		code := analyzer.packageBodies(packaged, function, file)
-		doubt := code.unread
+		proof := analyzer.proveFile(packaged, function, file)
+		evaluators = append(evaluators, proof.evaluators...)
 
-		if doubt.reason == "" {
-			var ofFile []*packageEvaluator
-
-			ofFile, doubt = analyzer.proveFunctions(packaged, function, code.functions, file)
-			evaluators = append(evaluators, ofFile...)
+		if proof.isWrong {
+			wrong = append(wrong, file)
 		}
 
-		if undecided.reason == "" {
-			undecided = doubt
+		undecided = undecided.or(proof.undecided)
+	}
+
+	canBeRight := len(wrong) < len(function.running) || replaced != ""
+	if len(wrong) > settings.EmptyLength && canBeRight {
+		packaged.diagnostics, packaged.reported = nil, reported
+
+		return evaluators, packageDoubt{
+			location: analyzer.relativePath(wrong[settings.FirstElement]),
+			reason:   "it breaks the declared type, and not every file that can run in its place does",
 		}
 	}
 
-	return evaluators, undecided
+	return evaluators, undecided.or(packageDoubt{
+		location: function.packageName, reason: cmp.Or(function.missing, replaced),
+	})
 }
 
-// proveFunctions proves the result of every function that an exported name of a file can
-// stand for. One that breaks the declared type is a violation only when all of them do,
-// because a later assignment or the environment can put another one in its place, and only
-// in a file that a tool runs without a setting in the project.
-func (analyzer *Analyzer) proveFunctions(
-	packaged *Analyzer, function *packageFunction, bodies []*shimast.Node, name string,
-) ([]*packageEvaluator, packageDoubt) {
-	evaluators := make([]*packageEvaluator, settings.EmptyLength, len(bodies))
-	undecided, broken := packageDoubt{location: "", reason: ""}, settings.EmptyLength
-	before, reported := len(packaged.diagnostics), maps.Clone(packaged.reported)
+// proveFile proves the result of every function that an exported name of a file can stand
+// for. One that breaks the declared type is a violation only when all of them do, because a
+// later assignment or the environment can put another one in its place.
+func (analyzer *Analyzer) proveFile(packaged *Analyzer, function *packageFunction, name string) packageProof {
+	code := analyzer.packageBodies(packaged, function, name)
+	proof := packageProof{undecided: code.unread, evaluators: nil, isWrong: false}
 
-	for _, body := range bodies {
+	if code.unread.reason != "" {
+		return proof
+	}
+
+	before, reported, broken := len(packaged.diagnostics), maps.Clone(packaged.reported), settings.EmptyLength
+
+	for _, body := range code.functions {
 		evaluator := newPackageEvaluator(packaged, body, function)
 		evaluator.run(function.declaration, analyzer)
 
@@ -116,34 +137,20 @@ func (analyzer *Analyzer) proveFunctions(
 			broken++
 		}
 
-		if undecided.reason == "" {
-			undecided = doubt
-		}
-
-		evaluators = append(evaluators, evaluator)
+		proof.evaluators, proof.undecided = append(proof.evaluators, evaluator), proof.undecided.or(doubt)
 	}
 
-	why := whyNoViolation(broken, len(bodies), slices.Contains(function.unusual, name))
-	if why != "" {
+	proof.isWrong = broken > settings.EmptyLength && broken == len(code.functions)
+
+	if broken > settings.EmptyLength && !proof.isWrong {
 		packaged.diagnostics, packaged.reported = packaged.diagnostics[:before], reported
-		undecided = packageDoubt{location: analyzer.relativePath(name), reason: why}
+		proof.undecided = packageDoubt{
+			location: analyzer.relativePath(name),
+			reason:   "the export has several values, and not all of them break the declared type",
+		}
 	}
 
-	return evaluators, undecided
-}
-
-// whyNoViolation is why wrong functions of a file are no violation, or "".
-func whyNoViolation(broken, count int, isUnusual bool) string {
-	switch {
-	case broken == settings.EmptyLength:
-		return ""
-	case broken < count:
-		return "the export has several values, and not all of them break the declared type"
-	case isUnusual:
-		return "it breaks the declared type, and only a setting of the project makes this file run"
-	default:
-		return ""
-	}
+	return proof
 }
 
 // packageBodies finds the code that a file runs for a function.

@@ -278,30 +278,63 @@ type packageWithBranches struct {
 	want  []string
 }
 
-func packagesWithBranches() map[string]packageWithBranches {
-	const inBrowsers = "node_modules/pricing/browser.js"
+const (
+	// branchesForBrowsers is a package.json with a file for browsers beside another one.
+	branchesForBrowsers = `{ "name": "pricing", "type": "module", "exports": { ".": { ` +
+		`"types": "./index.d.ts", "browser": "./browser.js", "default": "./index.js" } } }`
+	// inBrowsers is that file.
+	inBrowsers = "node_modules/pricing/browser.js"
+)
 
-	branches := `{ "name": "pricing", "type": "module", "exports": { ".": { "types": "./index.d.ts",` +
-		` "browser": "./browser.js", "default": "./index.js" } } }`
-
+// packagesWithWrongBranches has a wrong function in some of the files or in all.
+func packagesWithWrongBranches() map[string]packageWithBranches {
 	return map[string]packageWithBranches{
-		"both right":  {files: map[string]string{modulesOfUses: branches, inBrowsers: rightClamp}, want: nil},
-		"one missing": {files: map[string]string{modulesOfUses: branches}, want: []string{notProvenResult}},
+		// A project that runs only on Node.js never takes the file for browsers.
 		"one wrong": {
 			files: map[string]string{
-				modulesOfUses: branches, inBrowsers: wrongClamp,
+				modulesOfUses: branchesForBrowsers, inBrowsers: wrongClamp,
 			},
-			want: []string{wrongResultOf(inBrowsers)},
+			want: []string{notProvenResult},
+		},
+		"one that returns nothing for browsers": {
+			files: map[string]string{
+				modulesOfUses: branchesForBrowsers, inBrowsers: "export function priceOf() { return null; }\n",
+			},
+			want: []string{notProvenResult},
+		},
+		"both wrong": {
+			files: map[string]string{
+				modulesOfUses: branchesForBrowsers, inBrowsers: wrongClamp, runningModule: wrongClamp,
+			},
+			want: []string{wrongResultOf(inBrowsers), wrongResultOf(runningModule)},
+		},
+		"both with the same wrong function": {
+			files: map[string]string{
+				modulesOfUses: branchesForBrowsers, inBrowsers: reExport, runningModule: reExport,
+				fileOfPrices: wrongClamp,
+			},
+			want: []string{wrongResultOf(fileOfPrices)},
+		},
+	}
+}
+
+func packagesWithBranches() map[string]packageWithBranches {
+	return map[string]packageWithBranches{
+		"both right": {
+			files: map[string]string{modulesOfUses: branchesForBrowsers, inBrowsers: rightClamp}, want: nil,
+		},
+		"one missing": {
+			files: map[string]string{modulesOfUses: branchesForBrowsers}, want: []string{notProvenResult},
 		},
 		"one that nobody can decide": {
 			files: map[string]string{
-				modulesOfUses: branches, inBrowsers: unknownClamp,
+				modulesOfUses: branchesForBrowsers, inBrowsers: unknownClamp,
 			},
 			want: []string{inBrowsers + inFirstLine},
 		},
 		"one that nobody can decide and a wrong one": {
 			files: map[string]string{
-				modulesOfUses: branches, inBrowsers: unknownClamp,
+				modulesOfUses: branchesForBrowsers, inBrowsers: unknownClamp,
 				runningModule: wrongClamp,
 			},
 			// The undecided file can run code that no file shows, so it hides the wrong one.
@@ -313,7 +346,7 @@ func packagesWithBranches() map[string]packageWithBranches {
 					` "types": "./index.d.ts" }`,
 				inBrowsers: wrongClamp,
 			},
-			want: []string{wrongResultOf(inBrowsers)},
+			want: []string{notProvenResult},
 		},
 		// No tool runs these files unless the project names the field or the condition.
 		"a field of its own": {
@@ -326,7 +359,7 @@ func packagesWithBranches() map[string]packageWithBranches {
 		},
 		"a condition of its own": {
 			files: map[string]string{
-				modulesOfUses: strings.ReplaceAll(branches, `"browser"`, `"legacy"`), inBrowsers: wrongClamp,
+				modulesOfUses: strings.ReplaceAll(branchesForBrowsers, `"browser"`, `"legacy"`), inBrowsers: wrongClamp,
 			},
 			want: []string{notProvenResult},
 		},
@@ -346,7 +379,10 @@ func packagesWithBranches() map[string]packageWithBranches {
 func TestEveryBranchOfAPackageIsProven(test *testing.T) {
 	test.Parallel()
 
-	for name, one := range packagesWithBranches() {
+	packages := packagesWithBranches()
+	maps.Copy(packages, packagesWithWrongBranches())
+
+	for name, one := range packages {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
@@ -356,16 +392,16 @@ func TestEveryBranchOfAPackageIsProven(test *testing.T) {
 	}
 }
 
-// TestUndecidedBranchDoesNotHideAWrongOne holds that a wrong file is reported beside one whose
-// result nobody can decide.
-func TestUndecidedBranchDoesNotHideAWrongOne(test *testing.T) {
+// TestWrongFileBesideAnUndecidedOneIsNoViolation holds that a wrong file is not reported beside
+// one whose result nobody can decide, because a project can run only that one.
+func TestWrongFileBesideAnUndecidedOneIsNoViolation(test *testing.T) {
 	test.Parallel()
 
-	one := packagesWithBranches()["one wrong"]
+	one := packagesWithWrongBranches()["one wrong"]
 	one.files[runningModule] = "export function priceOf(amount) { return JSON.parse(String(amount)); }\n"
 
 	expectMessages(test, analyzePackages(test, withFiles(packageOfPrices(declaredClamp, "", usedClamp), one.files)),
-		notProvenResult, wrongResultOf(inBrowser))
+		notProvenResult)
 }
 
 // TestCodeOfAnExcludedPackageIsNotRead holds that "exclude" keeps the plugin out

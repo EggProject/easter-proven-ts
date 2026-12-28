@@ -81,7 +81,7 @@ flowchart TD
   B -->|no| C["Find every file that the import can run, one for each condition in exports that a runner can take"]
   C --> D{"What does the JavaScript of these files show?"}
   D -->|"every result has the declared type"| E["Passes, and with an ES module the call has the proven conditions too"]
-  D -->|"a result breaks the type in a file that a tool runs without a setting"| F["CP100 in the file of the package"]
+  D -->|"a result breaks the type in every one of them"| F["CP100 in each file of the package"]
   D -->|"neither"| G["The declared type is believed, without a message"]
 ```
 
@@ -96,7 +96,7 @@ export function next(name: string): PositiveOrZeroNumber {
 
 Test the result of a function of a package with `Number.isFinite` and `throw` before you calculate with it, also when it is declared with a condition.
 
-A wrong result is `CP100` only in a file that Node.js or a bundler runs without a setting. In one behind another field or condition of the `package.json`, such as `"legacy": "./old.js"`, it leaves the result undecided, because it runs only in a project that names the field ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)).
+A wrong result is `CP100` only when every file that can run gives one. When the package has `"browser": "./browser.js"` beside `"default": "./index.js"` and only `browser.js` is wrong, the result is undecided, because a project that runs on Node.js never takes that file ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)).
 
 These forms were run:
 

@@ -161,11 +161,11 @@ func packagesForTools() map[string]packageForTools {
 	return map[string]packageForTools{
 		"a field without an extension": {
 			files: map[string]string{modulesOfUses: mainOfTools + `"module": "./browser" }`, inBrowser: wrongClamp},
-			want:  wrongResultOf(inBrowser),
+			want:  notProvenResult,
 		},
 		"a field that names a folder": {
 			files: map[string]string{modulesOfUses: mainOfTools + `"module": "./browser" }`, inFolder: wrongClamp},
-			want:  wrongResultOf(inFolder),
+			want:  notProvenResult,
 		},
 		"a field that names nothing": {
 			files: map[string]string{modulesOfUses: mainOfTools + `"module": "./missing" }`}, want: notProvenResult,
@@ -296,7 +296,7 @@ func TestFolderOfAPackageWithItsOwnManifest(test *testing.T) {
 	const types = `"types": "./index.d.ts", `
 
 	both := packageWithFolder(`{ ` + types + `"main": "./one.js", "module": "./two.js" }`)
-	expectMessages(test, analyzePackages(test, both), wrongResultOf(addingFolder+secondFile))
+	expectMessages(test, analyzePackages(test, both), notProvenResult)
 
 	_, result := runProject(test, packageWithFolder(`{ `+types+`"main": "./one.js" }`))
 

@@ -53,8 +53,6 @@ type packageFunction struct {
 	// running are the paths of the files that can run, one for each condition of
 	// "exports" and each field that a bundler reads.
 	running []string
-	// unusual are those of them that no tool runs without a setting in the project.
-	unusual []string
 	// conditions are the conditions that every file proves although the declared
 	// type states none.
 	conditions []*Contract
@@ -92,7 +90,7 @@ func (analyzer *Analyzer) provePackageCode() {
 
 	running := analyzer.runningPackageFiles()
 
-	program := analyzer.loadPackageCode(running)
+	program, notLoaded := analyzer.loadPackageCode(running)
 	if program != nil {
 		defer analyzer.closePackageCode(program)
 	}
@@ -103,7 +101,9 @@ func (analyzer *Analyzer) provePackageCode() {
 	}
 
 	for _, function := range analyzer.packages.functions {
-		analyzer.provePackageFunction(program, packaged, function)
+		function.unread = cmp.Or(function.unread, notLoaded.reason)
+
+		analyzer.provePackageFunction(packaged, function)
 	}
 
 	analyzer.restsOnResolution()
@@ -410,7 +410,7 @@ func (analyzer *Analyzer) newPackageFunction(
 	function := &packageFunction{
 		call: call, declaration: declaration, returns: returns,
 		name: imported.exported, member: imported.member, packageName: module.packageName, folder: "",
-		unread: "", missing: "", running: nil, unusual: nil, conditions: nil,
+		unread: "", missing: "", running: nil, conditions: nil,
 	}
 
 	types, _ := installedPackage(string(sourceFileOf(declaration).FileName()))
@@ -430,7 +430,6 @@ func (analyzer *Analyzer) newPackageFunction(
 	folder := folders[settings.FirstElement]
 	function.folder = folder
 	manifests.readFiles(function, manifests.runningFiles(folder, module))
-	function.unusual = manifests.unusualFiles(function.running, folder, module)
 
 	if manifests.fields(folder) == nil && function.unread == "" {
 		function.unread = "its package.json cannot be read"
@@ -586,10 +585,10 @@ func isHiddenFromPackages(name string) bool {
 }
 
 // loadPackageCode loads JavaScript of installed packages as a program of its own, or
-// returns nil when there is none or TypeScript cannot load it.
-func (analyzer *Analyzer) loadPackageCode(running []string) *driver.Program {
+// returns nil when there is none, and the cause when TypeScript cannot load it.
+func (analyzer *Analyzer) loadPackageCode(running []string) (*driver.Program, packageDoubt) {
 	if len(running) == settings.EmptyLength {
-		return nil
+		return nil, packageDoubt{location: "", reason: ""}
 	}
 
 	const newest = "esnext"
@@ -603,7 +602,7 @@ func (analyzer *Analyzer) loadPackageCode(running []string) *driver.Program {
 		},
 	})
 	if encodeError != nil {
-		return nil
+		return nil, whyNotLoaded(nil, encodeError)
 	}
 
 	place := path.Join(analyzer.workingDirectory, settings.PackageCodeConfiguration)
@@ -624,12 +623,28 @@ func (analyzer *Analyzer) loadPackageCode(running []string) *driver.Program {
 	if loadError != nil || len(problems) > settings.EmptyLength {
 		analyzer.closePackageCode(program)
 
-		return nil
+		return nil, whyNotLoaded(problems, loadError)
 	}
 
 	analyzer.packages.restsOn(program)
 
-	return program
+	return program, packageDoubt{location: "", reason: ""}
+}
+
+// whyNotLoaded is the reason for which no code of a package is read.
+func whyNotLoaded(problems []driver.Diagnostic, loadError error) packageDoubt {
+	reasons := make([]string, settings.EmptyLength, len(problems))
+	for index := range problems {
+		reasons = append(reasons, problems[index].Message)
+	}
+
+	if loadError != nil {
+		reasons = append(reasons, loadError.Error())
+	}
+
+	return packageDoubt{
+		location: "", reason: "TypeScript cannot load the code: " + strings.Join(reasons, "; "),
+	}
 }
 
 // withoutSnapshot loads a program that neither reads that document nor writes into it:

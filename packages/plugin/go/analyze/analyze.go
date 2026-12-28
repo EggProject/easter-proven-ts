@@ -23,7 +23,8 @@ import (
 
 // The lengths, positions and signs the analysis compares with and indexes by.
 const (
-	singleArgument = 1
+	singleArgument  = 1
+	singleStatement = 1
 	// A for...of declares one variable, and values.map is tracked for a
 	// callback of at most one parameter.
 	singleDeclaration = 1
