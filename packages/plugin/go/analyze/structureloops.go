@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -38,6 +39,10 @@ func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 		walked := found.walkedVariable(loop)
 		if walked == nil {
 			walked = found.walkedList(loop)
+		}
+
+		if walked == nil {
+			walked = found.walkedTaken(loop)
 		}
 
 		if walked != nil {
@@ -239,6 +244,83 @@ func (found *structures) walkedList(loop *shimast.Node) *loopWalk {
 	return nil
 }
 
+// walkedTaken finds the list of a loop whose variable gets an element of it in front of every
+// round, as in for (let node = stack.pop(); node !== undefined; node = stack.pop()). The
+// element of the round belongs to the list then: a round puts lower parts of it in its place.
+func (found *structures) walkedTaken(loop *shimast.Node) *loopWalk {
+	if loop.Kind != shimast.KindForStatement {
+		return nil
+	}
+
+	head := loop.AsForStatement()
+	if head.Initializer == nil || head.Initializer.Kind != shimast.KindVariableDeclarationList ||
+		head.Condition == nil || head.Incrementor == nil {
+		return nil
+	}
+
+	taken := writtenVariable(skipOuter(head.Incrementor))
+	if taken == nil {
+		return nil
+	}
+
+	symbol := found.analyzer.valueSymbol(taken)
+	if symbol == nil || !found.isThere(head.Condition, symbol) ||
+		len(found.assignmentsIn(loop, symbol)) != singleArgument {
+		return nil
+	}
+
+	declaration := symbol.ValueDeclaration()
+	if declaration.Parent != head.Initializer || !isBlockScoped(declaration) || declaration.Initializer() == nil {
+		return nil
+	}
+
+	list := takenList(skipOuter(head.Incrementor).AsBinaryExpression().Right)
+
+	listSymbol := found.listVariable(list)
+	if listSymbol == nil || !found.takesFrom(skipOuter(declaration.Initializer()), listSymbol) ||
+		!found.takesFrom(skipOuter(skipOuter(head.Incrementor).AsBinaryExpression().Right), listSymbol) {
+		return nil
+	}
+
+	return found.walkFrom(loop, list, listSymbol, symbol)
+}
+
+// takenList is the variable of the list that a call such as stack.pop() is made on, or nil.
+func takenList(call *shimast.Node) *shimast.Node {
+	call = skipOuter(call)
+	if call.Kind != shimast.KindCallExpression || !isMemberAccess(skipOuter(call.Expression())) {
+		return nil
+	}
+
+	list := skipOuter(skipOuter(call.Expression()).Expression())
+	if list.Kind != shimast.KindIdentifier {
+		return nil
+	}
+
+	return list
+}
+
+// isThere reports whether a condition holds only when a variable is not undefined.
+func (found *structures) isThere(condition *shimast.Node, symbol *shimast.Symbol) bool {
+	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
+		part = skipOuter(part)
+		if part.Kind == shimast.KindBinaryExpression {
+			comparison := part.AsBinaryExpression()
+			isUndefined := found.analyzer.checker.GetTypeAtLocation(comparison.Right).Flags()&
+				shimchecker.TypeFlagsUndefined != noFlags
+
+			if !isUndefined || comparison.OperatorToken.Kind != shimast.KindExclamationEqualsEqualsToken &&
+				comparison.OperatorToken.Kind != shimast.KindExclamationEqualsToken {
+				return false
+			}
+
+			part = skipOuter(comparison.Left)
+		}
+
+		return part.Kind == shimast.KindIdentifier && found.analyzer.valueSymbol(part) == symbol
+	})
+}
+
 // filledList is the variable of a list that a condition proves to have an element.
 func filledList(condition *shimast.Node) *shimast.Node {
 	condition = skipOuter(condition)
@@ -330,6 +412,11 @@ func (found *structures) walkOfList(loop, list *shimast.Node) *loopWalk {
 		return nil
 	}
 
+	return found.walkFrom(loop, list, symbol, taken)
+}
+
+// walkFrom judges what a list gets in a loop whose rounds take the element taken from it.
+func (found *structures) walkFrom(loop, list *shimast.Node, symbol, taken *shimast.Symbol) *loopWalk {
 	search := &stepSearch{
 		found: found, home: loop.Statement(), isRoot: func(other *shimast.Symbol) bool { return other == taken },
 		passes: func(*shimast.Node) bool { return true },

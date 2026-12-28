@@ -84,22 +84,30 @@ func shortened(file *shimast.SourceFile, site *shimast.Node) string {
 	return callee
 }
 
-// provePart proves that the calls between the codes of a part end, first with the
-// parameters at the same position, then with all pairs of parameters.
+// provePart proves that the calls between the codes of a part end, and reports each recursion
+// of the part without a proof.
 func (proof *recursionProof) provePart(part *recursivePart) {
+	if ends, missing := proof.ends(part); !ends {
+		proof.reportRecursions(part, missing)
+	}
+}
+
+// ends proves the end first with the parameters at the same position, then with all pairs of
+// parameters, then with the parts of a value that the calls walk along. When the last proof
+// fails at one place of the program, it gives this place.
+func (proof *recursionProof) ends(part *recursivePart) (bool, *obstacle) {
 	if proof.givesBetween(part) || alwaysFalls(proof.changes(part, samePositions)) ||
 		alwaysFalls(proof.changes(part, everyPair)) {
-		return
+		return true, nil
 	}
 
-	isProven, missing := proof.analyzer.structures.provesPart(part)
-	if isProven {
-		return
-	}
+	return proof.analyzer.structures.provesPart(part)
+}
 
-	first := part.runs[settings.FirstElement]
+// reportRecursion reports one call of a part whose repetition is not proven to end.
+func (proof *recursionProof) reportRecursion(part *recursivePart, first codeRun, missing *obstacle) {
 	report := diagnostic.RecursionReport{
-		Location: "", Function: codeName(first.from), Chain: part.chain(), Repeated: "",
+		Location: "", Function: codeName(first.from), Chain: part.chain(first), Repeated: "",
 		Structure: "",
 	}
 
@@ -125,9 +133,8 @@ func (proof *recursionProof) provePart(part *recursivePart) {
 	proof.analyzer.report(file, site, code, report.Format())
 }
 
-// chain is a shortest chain of calls from the first code of a part to itself.
-func (part *recursivePart) chain() []string {
-	first := part.runs[settings.FirstElement]
+// chain is a shortest chain of calls that starts with a call and leads back to its code.
+func (part *recursivePart) chain(first codeRun) []string {
 	cameFrom := part.shortestWays(first)
 
 	names := []string{codeName(first.from)}

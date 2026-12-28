@@ -193,7 +193,7 @@ func (search *stepSearch) ofElement(list *shimast.Node) *structuralPath {
 func (found *structures) isPlainArray(list *shimast.Node) bool {
 	current := found.analyzer.presentType(skipOuter(list))
 
-	return current != nil && found.analyzer.isArrayLike(current) && found.analyzer.replacedOperationOf(list) == ""
+	return found.analyzer.isAlwaysList(current) && found.analyzer.replacedOperationOf(list) == ""
 }
 
 // ofBinding is the path to a variable that a pattern reads from a variable: a field by
@@ -248,7 +248,7 @@ func (search *stepSearch) ofPattern(pattern *shimast.Node) *structuralPath {
 	declaration := pattern.Parent
 	if pattern.Kind == shimast.KindArrayBindingPattern {
 		current := search.found.analyzer.checker.GetTypeAtLocation(pattern)
-		if current == nil || !search.found.analyzer.isArrayLike(current) ||
+		if !search.found.analyzer.isAlwaysList(current) ||
 			search.found.analyzer.searchListReplacements().changed != "" {
 			return nil
 		}

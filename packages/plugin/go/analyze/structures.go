@@ -112,10 +112,17 @@ func keyOf(names []string) string { return strings.Join(names, "\x00") }
 // mayHoldList reports whether a value of a type can be an array.
 func (analyzer *Analyzer) mayHoldList(current *shimchecker.Type) bool {
 	switch {
-	case current == nil || isUnknownType(current) && current.Flags()&shimchecker.TypeFlagsUnion == noFlags:
+	case current == nil || isUnknownType(current) && current.Flags()&shimchecker.TypeFlagsUnionOrIntersection == noFlags:
 		return true
 	case current.Flags()&shimchecker.TypeFlagsUnion != noFlags:
 		return slices.ContainsFunc(current.Types(), analyzer.mayHoldList)
+	case current.Flags()&shimchecker.TypeFlagsIntersection != noFlags:
+		// A value of the type has the members of all parts together.
+		return analyzer.looksLikeList(current) ||
+			slices.ContainsFunc(current.Types(), func(part *shimchecker.Type) bool {
+				return isUnknownType(part) || analyzer.isArrayLike(part) ||
+					part.Flags()&shimchecker.TypeFlagsNonPrimitive != noFlags
+			})
 	case isPrimitiveType(current) || current.Flags()&shimchecker.TypeFlagsNever != noFlags:
 		return false
 	case analyzer.isArrayLike(current) || current.Flags()&shimchecker.TypeFlagsNonPrimitive != noFlags:

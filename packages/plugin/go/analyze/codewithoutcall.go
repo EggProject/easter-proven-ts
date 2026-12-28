@@ -46,8 +46,15 @@ func (analyzer *Analyzer) runsIterator(node *shimast.Node) bool {
 func (analyzer *Analyzer) iteratesPlainly(node *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(node)
 
-	return current != nil &&
-		(analyzer.isArrayLike(current) || current.Flags()&shimchecker.TypeFlagsStringLike != noFlags)
+	return current != nil && all(analyzer.unionParts(current), func(part *shimchecker.Type) bool {
+		return analyzer.isArrayLike(part) || part.Flags()&shimchecker.TypeFlagsStringLike != noFlags
+	})
+}
+
+// isAlwaysList reports whether a type is an array or a tuple, or a union of nothing but such
+// types, as [Tree, Tree] | [].
+func (analyzer *Analyzer) isAlwaysList(current *shimchecker.Type) bool {
+	return current != nil && all(analyzer.unionParts(current), analyzer.isArrayLike)
 }
 
 // runsConversion reports whether a node can run the code of an object: it converts
