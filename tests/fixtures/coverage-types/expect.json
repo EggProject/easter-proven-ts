@@ -387,6 +387,12 @@
         "contains": ["Contract not proven for return value of knownWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/object-or-null.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value.price of firstWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/number-literal-type.ts",
         "line": 4,
@@ -1069,16 +1075,10 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/typeof-inferred.ts",
-        "line": 10,
-        "contains": ["Contract not proven for return value of itemWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/typeof-inferred.ts",
-        "line": 11,
-        "contains": ["Contract not proven for return value of itemWrong"]
+        "line": 14,
+        "contains": ["Contract violated: return value.price of itemWrong"]
       },
       {
         "code": "CP100",

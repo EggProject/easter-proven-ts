@@ -24,6 +24,10 @@ func (prover *prover) takenFromArray(call *shimast.Node, container *shape, metho
 		return container
 	case slices.Contains(partMethods(), method):
 		return prover.analyzer.newList(prover.chosenElement(call, container))
+	case method == entriesMethod:
+		position := prover.analyzer.keywordShape(shimast.KindNumberKeyword)
+
+		return arrayShape(newShape(shapeTuple, container.name, position, container.element()))
 	case method == mapMethod:
 		return prover.newListOrNil(prover.resultOfCallback(call))
 	case method == flatMapMethod:
@@ -97,6 +101,12 @@ func (prover *prover) newListOrNil(element *shape) *shape {
 // conditions of its numbers and texts: [...prices] is a number[], and no other name of it
 // relies on them. An object in it is still the one of the list that it comes from.
 func (analyzer *Analyzer) newList(element *shape) *shape {
+	return arrayShape(analyzer.withoutPrimitiveConditions(element))
+}
+
+// withoutPrimitiveConditions is the type that TypeScript infers for what is put into something
+// new: the numbers and the texts in it have no condition any more.
+func (analyzer *Analyzer) withoutPrimitiveConditions(element *shape) *shape {
 	members := flattened(element)
 	for index, member := range members {
 		if member.kind == shapeScalar && member.contract.Predicate != nil {
@@ -104,7 +114,7 @@ func (analyzer *Analyzer) newList(element *shape) *shape {
 		}
 	}
 
-	return arrayShape(analyzer.unionOf(members))
+	return analyzer.unionOf(members)
 }
 
 // primitiveShape is number, string or boolean.
@@ -187,7 +197,7 @@ func takingMethods() []string {
 // of its elements.
 func partMethods() []string {
 	return []string{
-		filterMethod, sliceMethod, spliceMethod, "toReversed", toSortedMethod, valuesMethod,
+		filterMethod, sliceMethod, spliceMethod, toReversedMethod, toSortedMethod, valuesMethod,
 	}
 }
 

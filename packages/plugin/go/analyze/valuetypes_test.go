@@ -12,7 +12,7 @@ function makeItem(price: PositiveNumber): Item { return { price, label: "a" }; }
 `
 
 // A constant without a type has that of what it is made of. The checker does
-// not know the contract any more, so typeof is not checked, but it says so.
+// not know the contract any more, so the plugin follows the value, and says so where it cannot.
 func TestTheTypeOfAValueWithoutAWrittenType(test *testing.T) {
 	test.Parallel()
 
@@ -20,18 +20,24 @@ func TestTheTypeOfAValueWithoutAWrittenType(test *testing.T) {
 
 	for name, declared := range map[string]string{
 		"what a function returns":         "const sample = makeItem(1);",
-		"a field of what it returns":      "const made = makeItem(1); const sample = { ...made, price: made.price };",
-		"an object with a short field":    "const price = makeItem(1).price; const sample = { price, label: \"a\" };",
 		"a name taken out of an object":   "const { sample } = { sample: makeItem(1) };",
 		"a function in a constant":        "const make = (): Item => makeItem(1); const sample = make();",
 		"what a type assertion says":      "const sample = JSON.parse(\"{}\") as Item;",
 		"another constant without a type": "const first = makeItem(1); const sample = first;",
 	} {
+		programs[name] = reportedProgram{want: isViolated(), source: pricedItem + declared +
+			"\nexport function wrong(): typeof sample { return { price: -1, label: \"a\" }; }\n"}
+	}
+
+	for name, declared := range map[string]string{
+		"a field of what it returns":   "const made = makeItem(1); const sample = { ...made, price: made.price };",
+		"an object with a short field": "const price = makeItem(1).price; const sample = { price, label: \"a\" };",
+	} {
 		programs[name] = reportedProgram{want: isUnfollowedTwice(), source: pricedItem + declared +
 			"\nexport function wrong(): typeof sample { return { price: -1, label: \"a\" }; }\n"}
 	}
 
-	programs["the variable of a loop"] = reportedProgram{want: isUnfollowedTwice(), source: pricedItem + `
+	programs["the variable of a loop"] = reportedProgram{want: isViolated(), source: pricedItem + `
 export function wrong(items: Item[]): void {
   for (const sample of items) {
     const change = (): typeof sample => ({ price: -1, label: sample.label });

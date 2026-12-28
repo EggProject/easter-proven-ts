@@ -29,7 +29,8 @@ var helperDefinition = regexp.MustCompile(
 		`_check|_failure|_describe|Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToPositiveOrZeroNumber|` +
 		`SetOfNonEmptyString|LiteralOrUndefined|Literal|Undefined|_isArray|_checkResolved|Tree|Leaf|TreeOrLeaf|` +
 		`ArrayOfTreeOrLeaf|_partsOf(Tree|Leaf|TreeOrLeaf|ArrayOfTreeOrLeaf)|_start|` +
-		`_later|_find|_mark|_fits|_solve|_Map|_mapGet|_mapSet|_(isArray|Map|mapGet|mapSet)Kept)$`,
+		`_later|_find|_mark|_fits|BigInt|Date|Pattern|RegExp|_apply|_isBigInteger|_isReadable|_matches|` +
+		`_readDate|_readRegExp|_standsAt|_solve|_Map|_mapGet|_mapSet|_(isArray|Map|mapGet|mapSet)Kept)$`,
 )
 
 // isArrayCapture matches the statement that captures Array.isArray when the
@@ -60,7 +61,8 @@ func isAllowedWord(token string) bool {
 		"visited", entriesName, "first", "end", "next", "added", "helper", "holds", "isTried", "solving",
 		"while", "else", "void", "boolean", "break", "continue", "members", "fitting", "part", "whole", "waiting",
 		"asked", "askedBy", "asking", "failed", "current", "Function", "prototype", "call", "bind", "Map", "set",
-		"globalThis",
+		"globalThis", "base", "catch", "digit", "digits", "found", "isLast", "kind", "parts", "place", "places",
+		"position", "read", "readonly", "start", "stop", "text", "try",
 	}
 
 	return slices.Contains(allowed, token) || helperDefinition.MatchString(token)
@@ -112,6 +114,14 @@ export function count(
 interface Leaf { readonly price: PositiveOrZeroNumber; readonly tree?: Tree }
 interface Tree { readonly parts: readonly (Tree | Leaf)[] }
 export function parts(tree: Tree): number { return tree.parts.length; }
+export function labelled(
+  code: `+"`id-${number}`"+`,
+  amount: bigint,
+  day: Date,
+  pattern: RegExp,
+): number {
+  return code.length;
+}
 export async function resolved(price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> { return price; }
 `)
 

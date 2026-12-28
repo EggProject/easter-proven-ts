@@ -118,6 +118,10 @@ func (prover *prover) obligateShape(declared *shape, stored value, where place) 
 }
 
 func (prover *prover) obligateParts(declared *shape, stored value, where place) {
+	if isWrittenNull(stored) && slices.ContainsFunc(flattened(declared), isNullShape) {
+		return
+	}
+
 	inner, union := optionalInner(declared)
 	stored, where = prover.defined(declared, inner, stored,
 		where.at("", nil, union || where.optional || acceptsUndefined(inner)))
@@ -158,15 +162,29 @@ func whyUnknown(declared *shape) string {
 	return "a " + declared.name + " value the prover does not analyse"
 }
 
-// provenMember leaves the function types out of a union for a known value: a
-// number, string, boolean, object or array is none, so another member has to
-// hold for it (the initial state S | (() => S) of a React hook).
+// isWrittenNull reports whether a value is the literal null.
+func isWrittenNull(stored value) bool {
+	return !stored.isKnown() && stored.source != nil && skipOuter(stored.source).Kind == shimast.KindNullKeyword
+}
+
+func isNullShape(current *shape) bool { return isNullish(current) && current.literal != undefinedText }
+
+// provenMember leaves the members out of a union that a known value is none of, so another
+// one has to hold for it: no number, string, boolean, object or array is a function (the
+// initial state S | (() => S) of a React hook) or null, and no object is a number.
 func (analyzer *Analyzer) provenMember(declared *shape, stored value) *shape {
-	if !stored.isKnown() || declared.kind != shapeUnion || !slices.ContainsFunc(declared.members, isFunctionShape) {
+	if !stored.isKnown() || declared.kind != shapeUnion {
 		return declared
 	}
 
-	return analyzer.unionOf(slices.DeleteFunc(slices.Clone(declared.members), isFunctionShape))
+	possible := slices.DeleteFunc(flattened(declared), func(member *shape) bool {
+		return isFunctionShape(member) || isNullish(member) || !stored.isScalar() && member.kind == shapeScalar
+	})
+	if len(possible) == settings.EmptyLength {
+		return declared
+	}
+
+	return analyzer.unionOf(possible)
 }
 
 func isFunctionShape(current *shape) bool { return current.kind == shapeFunction }

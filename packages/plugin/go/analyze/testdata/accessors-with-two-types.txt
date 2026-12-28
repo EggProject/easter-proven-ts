@@ -49,7 +49,6 @@ interface Holder { get box(): { price: PositiveOrZeroNumber }; set box(value: {
 export function read(holder: Holder): PositiveOrZeroNumber { return holder.box.price; }
 
 === a get and a set with two types without a name
-want: Contract not proven for parameter holder in read
 interface Holder { get box(): { price: PositiveOrZeroNumber }; set box(value: { price: number }) }
 export function read(holder: Holder): PositiveOrZeroNumber { return holder.box.price; }
 

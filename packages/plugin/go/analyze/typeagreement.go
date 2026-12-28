@@ -139,9 +139,10 @@ func (compared comparedType) parts() []*shape {
 }
 
 func (analyzer *Analyzer) typesOf(compared comparedType) []*shimchecker.Type {
+	const undefinedFlags = shimchecker.TypeFlagsUndefined | shimchecker.TypeFlagsVoid
+
 	return slices.DeleteFunc(slices.Clone(typeParts(compared.declared)), func(member *shimchecker.Type) bool {
-		return compared.optional && member.Flags()&shimchecker.TypeFlagsUndefined != noFlags ||
-			analyzer.isEmptyType(member)
+		return compared.optional && member.Flags()&undefinedFlags != noFlags || analyzer.isEmptyType(member)
 	})
 }
 
@@ -183,8 +184,26 @@ func (analyzer *Analyzer) partsAgree(parts []*shape, types []*shimchecker.Type) 
 		return true
 	}
 
-	return everyHasOne(withoutAbsorbed(parts), types, analyzer.partAgrees) &&
-		everyHasOne(types, parts, func(one *shimchecker.Type, part *shape) bool {
+	written, declared := map[string]bool{}, map[string]bool{}
+	for _, part := range parts {
+		written[part.literal] = part.kind == shapeLiteral
+	}
+
+	for _, one := range types {
+		declared[literalTextOf(one)] = true
+	}
+
+	// The literals that both unions have need no comparison with every other one: a union can
+	// have thousands of them.
+	otherParts := slices.DeleteFunc(withoutAbsorbed(parts), func(part *shape) bool {
+		return part.kind == shapeLiteral && declared[part.literal]
+	})
+	otherTypes := slices.DeleteFunc(slices.Clone(types), func(one *shimchecker.Type) bool {
+		return written[literalTextOf(one)]
+	})
+
+	return everyHasOne(otherParts, types, analyzer.partAgrees) &&
+		everyHasOne(otherTypes, parts, func(one *shimchecker.Type, part *shape) bool {
 			return analyzer.partAgrees(part, one)
 		})
 }
@@ -294,11 +313,22 @@ func literalAgrees(part *shape, declared *shimchecker.Type) bool {
 	case primitiveOf(part) == bigIntegerName:
 		return flags&shimchecker.TypeFlagsBigIntLiteral != noFlags &&
 			strings.TrimSuffix(declared.AsLiteralType().String(), "n") == strings.TrimSuffix(part.literal, "n")
-	case flags&shimchecker.TypeFlagsStringLiteral != noFlags:
-		return part.literal == javaScriptString(fmt.Sprint(declared.AsLiteralType().Value()))
 	default:
-		return flags&(shimchecker.TypeFlagsNumberLiteral|shimchecker.TypeFlagsBooleanLiteral) != noFlags &&
-			part.literal == fmt.Sprint(declared.AsLiteralType().Value())
+		return part.literal == literalTextOf(declared)
+	}
+}
+
+// literalTextOf is the JavaScript text of a string, number or boolean literal type, or "".
+func literalTextOf(declared *shimchecker.Type) string {
+	flags := declared.Flags()
+
+	switch {
+	case flags&shimchecker.TypeFlagsStringLiteral != noFlags:
+		return javaScriptString(fmt.Sprint(declared.AsLiteralType().Value()))
+	case flags&(shimchecker.TypeFlagsNumberLiteral|shimchecker.TypeFlagsBooleanLiteral) != noFlags:
+		return fmt.Sprint(declared.AsLiteralType().Value())
+	default:
+		return ""
 	}
 }
 

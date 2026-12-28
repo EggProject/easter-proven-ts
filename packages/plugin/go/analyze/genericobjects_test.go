@@ -102,8 +102,8 @@ export function wrong(first: Box<number>, second: Box<PositiveNumber>): void {
 type Priced<Type> = { [Key in keyof Type]: PositiveNumber };
 interface Raw { price: number }
 export function wrong(first: Raw, second: Priced<Raw>): void {
-  let item = second;
-  item = first;
+  let item = first;
+  item = second;
   item.price = -1;
 }
 `},
@@ -127,11 +127,11 @@ export function wrong({ inner: { price } = { price: -1 } }: { inner?: { price: P
   return price;
 }
 `},
-		"a conditional type that asks for a member of every object": {want: isUndecided(), source: `
+		"a conditional type that asks for a member of every object": {want: isViolated(), source: `
 type Of<Type> = Type extends { toString(): string } ? PositiveNumber : number;
 export function wrong(): Of<{ size: number }> { return -1; }
 `},
-		"a conditional type that infers this from a function with a parameter": {want: isUndecided(), source: `
+		"a conditional type that infers this from a function with a parameter": {want: isViolated(), source: `
 type Of<Type> = Type extends (this: infer This) => unknown ? number : PositiveNumber;
 export function wrong(): Of<(price: number) => void> { return -1; }
 `},

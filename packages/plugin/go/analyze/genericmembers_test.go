@@ -301,7 +301,7 @@ export function wrong(item: { [name: string]: string | number; label: string; pr
   item["pri" + "ce"] = -1;
 }
 `},
-		"a function that needs more arguments than are given": {want: isUndecided(), source: `
+		"a function that needs more arguments than are given": {want: isViolated(), source: `
 type Result<Type> = Type extends () => unknown ? number : PositiveNumber;
 export function wrong(): Result<(price: number) => void> { return -1; }
 `},

@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"maps"
+	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -23,10 +24,11 @@ type variableTypes struct {
 }
 
 // storedValue is one value of a variable: what its declaration gives it, an
-// expression that is assigned to it, or neither for what a pattern or a loop
-// assigns, which is not followed.
+// expression that is assigned to it, or, without one, what a pattern or a loop gives to
+// the target.
 type storedValue struct {
 	expression *shimast.Node
+	target     *shimast.Node
 	isInitial  bool
 }
 
@@ -185,9 +187,11 @@ func (prover *prover) addValue(known *variableTypes, declaration *shimast.Node, 
 	case prover.storesNewEmpty(declaration, stored):
 		return
 	case stored.isInitial:
-		added = prover.initialType(declaration)
+		added = prover.givenType(declaration)
 	case stored.expression != nil:
-		added = prover.objectType(stored.expression)
+		added = prover.valueType(stored.expression)
+	case stored.target != nil:
+		added = prover.typeOfTarget(stored.target)
 	default:
 	}
 
@@ -200,6 +204,84 @@ func (prover *prover) addValue(known *variableTypes, declaration *shimast.Node, 
 		known.unknown = true
 	default:
 	}
+}
+
+// givenType is initialType, also for a value that is no object, such as null.
+func (prover *prover) givenType(declaration *shimast.Node) *shape {
+	if declaration.Kind == shimast.KindVariableDeclaration && declaration.Initializer() != nil {
+		return prover.valueType(declaration.Initializer())
+	}
+
+	return prover.initialType(declaration)
+}
+
+func (prover *prover) valueType(expression *shimast.Node) *shape {
+	if found := prover.analyzer.checker.GetTypeAtLocation(expression); !mayBeObject(found) {
+		return prover.analyzer.primitiveType(found)
+	}
+
+	return prover.objectType(expression)
+}
+
+// typeOfTarget is the type of what a pattern or a loop gives to one of its targets, or nil:
+// [one, two] = pair, ({ one } = held) and for (one of boxes).
+func (prover *prover) typeOfTarget(target *shimast.Node) *shape {
+	around := target.Parent
+
+	switch around.Kind {
+	case shimast.KindForOfStatement:
+		return prover.elementTypeOf(prover.objectType(around.Expression()))
+	case shimast.KindParenthesizedExpression:
+		return prover.typeOfTarget(around)
+	case shimast.KindBinaryExpression:
+		return prover.typeOfAssigned(around)
+	case shimast.KindArrayLiteralExpression:
+		position := literalShape(javaScriptString(positionText(slices.Index(around.Elements(), target))))
+
+		return prover.partOfTarget(around, position)
+	case shimast.KindShorthandPropertyAssignment, shimast.KindPropertyAssignment:
+		name, known := literalPropertyName(around.Name())
+		if !known || around.Kind == shimast.KindShorthandPropertyAssignment &&
+			around.AsShorthandPropertyAssignment().ObjectAssignmentInitializer != nil {
+			return nil
+		}
+
+		return prover.partOfTarget(around.Parent, literalShape(javaScriptString(name)))
+	default:
+		return nil
+	}
+}
+
+// typeOfAssigned is the type of what target = value gives to the target: in a pattern it is
+// the default.
+func (prover *prover) typeOfAssigned(assignment *shimast.Node) *shape {
+	value := prover.valueType(assignment.AsBinaryExpression().Right)
+
+	if !inAssignmentPattern(assignment) {
+		return value
+	}
+
+	taken := prover.typeOfTarget(assignment)
+	if taken == nil || value == nil {
+		return nil
+	}
+
+	return prover.analyzer.unionOf([]*shape{taken, value})
+}
+
+// partOfTarget is the part of the value of a pattern that stands at a position or under a name.
+func (prover *prover) partOfTarget(pattern *shimast.Node, key *shape) *shape {
+	container := prover.typeOfTarget(pattern)
+	if container == nil {
+		return nil
+	}
+
+	part, known := prover.analyzer.valueAt(prover.analyzer.withoutMembers(container, isNullish), key)
+	if !known {
+		return nil
+	}
+
+	return part
 }
 
 // storesNewEmpty reports whether a value is a new empty list or collection, of which the
@@ -251,7 +333,7 @@ func (prover *prover) valuesOf(declaration *shimast.Node) []storedValue {
 	}
 
 	if hasInitialValue(declaration) {
-		return append([]storedValue{{isInitial: true, expression: nil}}, values[symbol]...)
+		return append([]storedValue{{isInitial: true, expression: nil, target: nil}}, values[symbol]...)
 	}
 
 	return values[symbol]
@@ -296,13 +378,13 @@ func (prover *prover) addAssigned(values map[*shimast.Symbol][]storedValue, assi
 		return
 	}
 
-	stored := storedValue{expression: nil, isInitial: false}
-	if assignment.Kind == shimast.KindBinaryExpression && skipOuter(assigned).Kind == shimast.KindIdentifier {
-		stored.expression = assignment.AsBinaryExpression().Right
-	}
-
 	forEachTarget(assigned, func(target *shimast.Node) {
 		if target.Kind == shimast.KindIdentifier {
+			stored := storedValue{expression: nil, target: target, isInitial: false}
+			if assignment.Kind == shimast.KindBinaryExpression && skipOuter(assigned) == target {
+				stored.expression = assignment.AsBinaryExpression().Right
+			}
+
 			symbol := prover.assignedSymbol(target)
 			values[symbol] = append(values[symbol], stored)
 		}

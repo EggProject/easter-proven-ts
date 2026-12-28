@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -36,20 +37,42 @@ func (analyzer *Analyzer) valueTypeShape(typeNode *shimast.Node) *shape {
 		return field
 	}
 
+	return analyzer.narrowedAt(typeNode, analyzer.namedValueShape(typeNode))
+}
+
+// narrowedAt is a type without the undefined and the null that TypeScript has excluded where
+// typeof names the value.
+func (analyzer *Analyzer) narrowedAt(typeNode *shimast.Node, declared *shape) *shape {
+	types := typeParts(analyzer.checker.GetTypeAtLocation(typeNode))
+
+	return analyzer.withoutMembers(declared, func(member *shape) bool {
+		return isNullish(member) && !analyzer.agreesWithOne(member, types)
+	})
+}
+
+// namedValueShape is valueTypeShape for a name that stands for no field.
+func (analyzer *Analyzer) namedValueShape(typeNode *shimast.Node) *shape {
 	// The value of this in a static member is the class or one that extends it.
 	symbol := resolveTypeSymbol(analyzer.checker, referencedName(typeNode))
-	if symbol == nil || isThisName(typeNode) || typeNode.TypeArguments() != nil ||
-		len(symbol.Declarations()) != singleMember {
+	if symbol == nil || isThisName(typeNode) || typeNode.TypeArguments() != nil {
 		return analyzer.notStructural(typeNode)
 	}
 
-	declaration := symbol.Declarations()[settings.FirstElement]
+	// A type can have the same name as the value.
+	declarations := slices.DeleteFunc(slices.Clone(symbol.Declarations()), func(declaration *shimast.Node) bool {
+		return isTypeAlias(declaration) || declaration.Kind == shimast.KindInterfaceDeclaration
+	})
+	if len(declarations) != singleMember {
+		return analyzer.notStructural(typeNode)
+	}
+
+	declaration := declarations[settings.FirstElement]
 
 	switch declaration.Kind {
 	case shimast.KindFunctionDeclaration, shimast.KindClassDeclaration:
 		return analyzer.signatureShape(typeNode, declaration)
 	case shimast.KindVariableDeclaration, shimast.KindParameter, shimast.KindPropertySignature,
-		shimast.KindPropertyDeclaration:
+		shimast.KindPropertyDeclaration, shimast.KindBindingElement:
 		return analyzer.variableTypeShape(typeNode, declaration)
 	default:
 		return analyzer.notStructural(typeNode)
@@ -59,8 +82,12 @@ func (analyzer *Analyzer) valueTypeShape(typeNode *shimast.Node) *shape {
 // variableTypeShape resolves typeof value for a variable, a parameter or a
 // field: its written type, or the function it is made of.
 func (analyzer *Analyzer) variableTypeShape(typeNode, declaration *shimast.Node) *shape {
-	if declaration.Type() != nil {
+	if declaration.Kind != shimast.KindBindingElement && declaration.Type() != nil {
 		return analyzer.declaredValueShape(declaration)
+	}
+
+	if given := analyzer.declarationType(declaration); given != nil {
+		return given
 	}
 
 	if initial := declaration.Initializer(); initial != nil && shimast.IsFunctionLike(initial) {

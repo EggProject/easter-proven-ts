@@ -339,7 +339,8 @@ func (edits *fileEdits) checkBodies() map[shapeKind]func(current *shape) string 
 		shapePattern:  condition(edits.patternCondition),
 		shapeUnion:    edits.unionCheckBody,
 		shapeIntersection: func(current *shape) string {
-			return edits.firstFailure(edits.memberChecks(withoutBrands(current.members), checkedValue, "path"))
+			return edits.firstFailure(slices.Concat(
+				edits.memberChecks(withoutBrands(current.members), checkedValue, "path"), edits.lengthChecks(current)))
 		},
 	}
 }
@@ -376,6 +377,28 @@ func withoutBrands(members []*shape) []*shape {
 	return slices.DeleteFunc(slices.Clone(members), func(member *shape) bool {
 		return member.kind == shapeObject && findPart(member, hasCondition, map[*shape]bool{}) == nil
 	})
+}
+
+// lengthChecks are the checks of the length that an object type without a condition asks of a
+// primitive, as in string & { readonly length: 3 }: a string has this field, so it is no brand.
+func (edits *fileEdits) lengthChecks(current *shape) []string {
+	var checks []string
+
+	if !slices.ContainsFunc(current.members, isPrimitiveShape) {
+		return checks
+	}
+
+	for _, member := range current.members {
+		asked, found := member.field(lengthProperty)
+		if !found || findPart(member, hasCondition, map[*shape]bool{}) != nil {
+			continue
+		}
+
+		path := edits.pathTo(current, `".`+lengthProperty+`"`)
+		checks = append(checks, edits.memberChecks([]*shape{asked.shape}, checkedValue+"."+lengthProperty, path)...)
+	}
+
+	return checks
 }
 
 // memberChecks renders the checks of members of a union or intersection on the

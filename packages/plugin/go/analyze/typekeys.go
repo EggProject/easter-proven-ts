@@ -108,6 +108,10 @@ func (analyzer *Analyzer) undefinedIfOnly(one, other *field) *shape {
 // keysOf is keyof a type: the union of the names of its public fields.
 func (analyzer *Analyzer) keysOf(typeNode *shimast.Node, current *shape) *shape {
 	fields, known := analyzer.objectFields(current)
+	if analyzer.incomplete[current] {
+		fields, known = analyzer.declaredNames(current.declaration, map[*shimast.Node]bool{})
+	}
+
 	if !known {
 		// A name has no condition, also when the types of the fields do.
 		names := unresolvedShape()
@@ -129,6 +133,72 @@ func (analyzer *Analyzer) keysOf(typeNode *shimast.Node, current *shape) *shape 
 	}
 
 	return analyzer.unionOf(names)
+}
+
+// declaredNames are the fields of a type that is still being resolved, with nothing but their
+// names, or false when they do not show all of them.
+func (analyzer *Analyzer) declaredNames(declaration *shimast.Node, seen map[*shimast.Node]bool) ([]*field, bool) {
+	if declaration == nil || seen[declaration] || declaredMembers(declaration) == nil {
+		return nil, false
+	}
+
+	seen[declaration] = true
+
+	fields, known := analyzer.inheritedNames(declaration, seen)
+	if !known || slices.ContainsFunc(declaredMembers(declaration), analyzer.hidesNames) {
+		return nil, false
+	}
+
+	return replaceFields(fields, analyzer.ownNames(declaration)), true
+}
+
+// ownNames are the fields that the members of a declaration name.
+func (analyzer *Analyzer) ownNames(declaration *shimast.Node) []*field {
+	var fields []*field
+
+	for _, member := range declaredMembers(declaration) {
+		name, named := analyzer.fieldName(member)
+		if named && member.ModifierFlags()&shimast.ModifierFlagsStatic == noFlags {
+			fields = replaceFields(fields, []*field{{
+				shape: nil, name: name, optional: false, readonly: false, private: isPrivate(member),
+				numeric: isNumericName(member.Name()), method: false,
+			}})
+		}
+	}
+
+	return fields
+}
+
+// hidesNames reports whether a member can stand for fields that it does not name.
+func (analyzer *Analyzer) hidesNames(member *shimast.Node) bool {
+	return analyzer.isUnnamed(member) || member.Kind == shimast.KindConstructor
+}
+
+// inheritedNames is declaredNames for what a declaration extends.
+func (analyzer *Analyzer) inheritedNames(declaration *shimast.Node, seen map[*shimast.Node]bool) ([]*field, bool) {
+	var bases []*shimast.Node
+
+	for _, extended := range heritageOf(declaration) {
+		declarations := analyzer.extendedDeclarations(extended)
+		if len(declarations) == settings.EmptyLength {
+			return nil, false
+		}
+
+		bases = append(bases, declarations...)
+	}
+
+	var fields []*field
+
+	for _, base := range bases {
+		inherited, known := analyzer.declaredNames(base, seen)
+		if !known {
+			return nil, false
+		}
+
+		fields = replaceFields(fields, inherited)
+	}
+
+	return fields, true
 }
 
 // keyLiterals are the literal types of a union that can name fields: "price" and
@@ -250,19 +320,42 @@ func (analyzer *Analyzer) valueAtDeclared(container, keys *shape) (*shape, bool)
 // declares itself, or takes from the one type that it extends.
 func (analyzer *Analyzer) valueUnderDeclared(container *shape, name string) (*shape, bool) {
 	found := slices.DeleteFunc(declaredMembers(container.declaration), func(member *shimast.Node) bool {
-		declared, named := fieldName(member)
+		declared, named := analyzer.fieldName(member)
 
 		return !named || declared != name
 	})
 
 	switch len(found) {
 	case settings.EmptyLength:
+		if property := analyzer.parameterPropertyUnder(container, name); property != nil {
+			return analyzer.typeRead(property), true
+		}
+
 		return analyzer.valueUnderBase(container, name)
 	case singleMember:
 		return analyzer.valueOfMember(container, found[settings.FirstElement])
 	default:
 		return nil, false
 	}
+}
+
+// parameterPropertyUnder is the field that a constructor of the type makes of a parameter, or nil.
+func (analyzer *Analyzer) parameterPropertyUnder(container *shape, name string) *field {
+	for _, member := range declaredMembers(container.declaration) {
+		if member.Kind != shimast.KindConstructor {
+			continue
+		}
+
+		var properties []*field
+
+		analyzer.within(container.use, func() { properties = analyzer.parameterPropertyFields(member) })
+
+		if found := fieldNamed(properties, name); found != nil {
+			return found
+		}
+	}
+
+	return nil
 }
 
 func (analyzer *Analyzer) valueOfMember(container *shape, member *shimast.Node) (*shape, bool) {

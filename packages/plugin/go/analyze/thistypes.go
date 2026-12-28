@@ -166,7 +166,7 @@ func (analyzer *Analyzer) replaceWithThis(inherited []*field, members []*shimast
 	var own []*shimast.Node
 
 	for _, member := range members {
-		if name, named := fieldName(member); named {
+		if name, named := analyzer.fieldName(member); named {
 			inherited = slices.DeleteFunc(inherited, func(earlier *field) bool { return earlier.name == name })
 		}
 

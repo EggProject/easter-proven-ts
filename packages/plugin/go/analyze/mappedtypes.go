@@ -17,7 +17,12 @@ func (analyzer *Analyzer) mappedShape(typeNode *shimast.Node) *shape {
 		return analyzer.notStructural(typeNode)
 	}
 
-	source := analyzer.mappedSource(typeNode)
+	return analyzer.mappedWhenKnown(typeNode, analyzer.mappedSource(typeNode))
+}
+
+// mappedWhenKnown resolves a mapped type, or leaves it for later when its source still is
+// being resolved.
+func (analyzer *Analyzer) mappedWhenKnown(typeNode *shimast.Node, source *shape) *shape {
 	if source == nil || !analyzer.incomplete[source] {
 		return analyzer.mappedFrom(typeNode, source)
 	}
@@ -39,8 +44,8 @@ func (analyzer *Analyzer) mappedShape(typeNode *shimast.Node) *shape {
 // Item, as in Pick. It is nil when there is none.
 func (analyzer *Analyzer) mappedSource(typeNode *shimast.Node) *shape {
 	constraint := mappedConstraint(typeNode)
-	if isKeyof(constraint) {
-		return analyzer.shapeOf(constraint.AsTypeOperatorNode().Type)
+	if source := analyzer.keyedSource(constraint); source != nil {
+		return source
 	}
 
 	if constraint.Kind != shimast.KindTypeReference {
@@ -53,11 +58,34 @@ func (analyzer *Analyzer) mappedSource(typeNode *shimast.Node) *shape {
 	}
 
 	declaration := symbol.Declarations()[settings.FirstElement].AsTypeParameterDeclaration()
-	if declaration.Constraint == nil || !isKeyof(declaration.Constraint) {
+	if declaration.Constraint == nil {
 		return nil
 	}
 
-	return analyzer.shapeOf(declaration.Constraint.AsTypeOperatorNode().Type)
+	return analyzer.keyedSource(declaration.Constraint)
+}
+
+// keyedSource is Item for keyof Item, also when an alias stands for it, or nil.
+func (analyzer *Analyzer) keyedSource(keys *shimast.Node) *shape {
+	keys = withoutTypeParentheses(keys)
+	if isKeyof(keys) {
+		return analyzer.shapeOf(keys.AsTypeOperatorNode().Type)
+	}
+
+	if keys.Kind != shimast.KindTypeReference {
+		return nil
+	}
+
+	alias := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, keys.AsTypeReferenceNode().TypeName))
+	if alias == nil || !isKeyof(withoutTypeParentheses(alias.Type())) {
+		return nil
+	}
+
+	var source *shape
+
+	analyzer.within(analyzer.scopeOfUse(keys, alias), func() { source = analyzer.keyedSource(alias.Type()) })
+
+	return source
 }
 
 // mappedConstraint is what the key of a mapped type goes through.
@@ -92,11 +120,7 @@ func (analyzer *Analyzer) mappedObject(typeNode *shimast.Node, source *shape) (*
 		return nil, false
 	}
 
-	var sourceFields []*field
-	if source != nil {
-		sourceFields, _ = analyzer.objectFields(source)
-	}
-
+	sourceFields := analyzer.mappedSourceFields(source)
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
 
 	for _, key := range keys {
@@ -113,6 +137,22 @@ func (analyzer *Analyzer) mappedObject(typeNode *shimast.Node, source *shape) (*
 	}
 
 	return resolved, true
+}
+
+// mappedSourceFields are the fields that a mapped type reads, or none when they are not known.
+func (analyzer *Analyzer) mappedSourceFields(source *shape) []*field {
+	if source == nil {
+		return nil
+	}
+
+	if source.kind == shapeObject && !analyzer.incomplete[source] {
+		// A getter beside the fields changes none of them.
+		return source.fields
+	}
+
+	fields, _ := analyzer.objectFields(source)
+
+	return fields
 }
 
 // withSameNames adds fields to those of a mapped type. Two keys that the type
@@ -148,7 +188,7 @@ func (analyzer *Analyzer) mappedKeys(typeNode *shimast.Node, source *shape) ([]*
 // as the type after "as" gives names.
 func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sources []*field) ([]*field, bool) {
 	mapped := typeNode.AsMappedTypeNode()
-	scope := analyzer.scope.inner(mapped.TypeParameter.Symbol(), key)
+	scope := analyzer.scopeOfKey(typeNode, key)
 
 	names, known := analyzer.mappedNames(mapped.NameType, key, scope)
 	if !known {
@@ -189,6 +229,13 @@ func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sourc
 	}
 
 	return fields, true
+}
+
+// scopeOfKey is the scope in which the key of a mapped type stands for one key.
+func (analyzer *Analyzer) scopeOfKey(typeNode *shimast.Node, key *shape) *typeScope {
+	declared := analyzer.checkerMember(key, analyzer.checkerTypeOf(mappedConstraint(typeNode)))
+
+	return analyzer.scope.innerOf(typeNode.AsMappedTypeNode().TypeParameter.Symbol(), key, declared)
 }
 
 // mappedNames are the keys that the type after "as" makes of one key, or the
@@ -249,8 +296,9 @@ func (analyzer *Analyzer) mappedEach(typeNode *shimast.Node, source *shape) (*sh
 		return analyzer.eachMember(source.members, func(member *shape) (*shape, bool) {
 			var mapped *shape
 
-			analyzer.within(analyzer.scope.inner(parameter, member), func() {
-				mapped = analyzer.mappedFrom(typeNode, member)
+			one := analyzer.checkerMember(member, analyzer.scope.checkerType(parameter))
+			analyzer.within(analyzer.scope.innerOf(parameter, member, one), func() {
+				mapped = analyzer.mappedWhenKnown(typeNode, member)
 			})
 
 			return mapped, true

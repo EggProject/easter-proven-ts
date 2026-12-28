@@ -206,6 +206,11 @@
       "module": "package-getter-under-another-type.js",
       "expression": "module.price()",
       "returns": -1
+    },
+    {
+      "module": "weak-reference-kept-inside.js",
+      "expression": "module.lowest()",
+      "returns": -1
     }
   ]
 }

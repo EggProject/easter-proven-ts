@@ -9,7 +9,7 @@ function emptyBox(): Box<number> {
 }
 
 export class Shelf {
-  box: Box<number> = emptyBox();
+  box: Box<number> = new WeakRef(emptyBox()).deref()!;
 }
 
 export function lower(shelf: Shelf): void {

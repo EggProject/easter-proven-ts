@@ -384,10 +384,7 @@ func (analyzer *Analyzer) allowedArgument(scope *typeScope, parameter *shimast.N
 // inferredInstance is the type of what new Box(item) makes: the arguments of the
 // constructor say the type arguments of the class.
 func (prover *prover) inferredInstance(call, class *shimast.Node) *shape {
-	inferred := map[*shimast.Symbol]*shape{}
-	if constructor := constructorOf(class); constructor != nil {
-		inferred = prover.inferredArguments(call, constructor, class.TypeParameters())
-	}
+	inferred := prover.inferredForClass(call, class, nil)
 
 	if len(inferred) < len(class.TypeParameters()) && !prover.tellsTypeArguments(call, class) {
 		return nil
@@ -398,6 +395,74 @@ func (prover *prover) inferredInstance(call, class *shimast.Node) *shape {
 			prover.analyzer.symbolOfClass(class), class, prover.analyzer.scopeWithInferred(call, class, inferred),
 		)
 	})
+}
+
+// inferredForClass is what the arguments of new say of the type parameters of a class: those of
+// its own constructor, or of the one that it inherits. The classes between are extending.
+func (prover *prover) inferredForClass(
+	call, class *shimast.Node, extending []*shimast.Node,
+) map[*shimast.Symbol]*shape {
+	if constructor := constructorOf(class); constructor != nil {
+		return prover.inferredArguments(call, constructor, class.TypeParameters())
+	}
+
+	inferred := map[*shimast.Symbol]*shape{}
+	extended := extendedOf(class)
+
+	base := prover.analyzer.extendedClassWith(extended)
+	if base == nil || base == class || slices.Contains(extending, base) {
+		return inferred
+	}
+
+	inherited := prover.inferredForClass(call, base, append(extending, class))
+
+	for _, parameter := range class.TypeParameters() {
+		stands := prover.standsForInherited(parameter, extended, base, inherited)
+		if len(stands) > settings.EmptyLength {
+			inferred[parameter.Symbol()] = prover.analyzer.unionOf(stands)
+		}
+	}
+
+	return inferred
+}
+
+// extendedClassWith is the class that the extends of a class names, or nil when it is not known
+// or takes fewer type arguments.
+func (analyzer *Analyzer) extendedClassWith(extended *shimast.Node) *shimast.Node {
+	if extended == nil {
+		return nil
+	}
+
+	base := analyzer.classNamed(extended.Expression())
+	if base == nil || len(base.TypeParameters()) < len(extended.TypeArguments()) {
+		return nil
+	}
+
+	return base
+}
+
+// standsForInherited are the types that a type parameter of a class stands for, by what is
+// inferred for those of the class it extends.
+func (prover *prover) standsForInherited(
+	parameter, extended, base *shimast.Node, inherited map[*shimast.Symbol]*shape,
+) []*shape {
+	var stands []*shape
+
+	for index, argument := range extended.TypeArguments() {
+		passed := inherited[base.TypeParameters()[index].Symbol()]
+		if passed != nil && prover.analyzer.namesParameter(argument, parameter) {
+			stands = prover.analyzer.appendAlike(stands, passed)
+		}
+	}
+
+	return stands
+}
+
+// namesParameter reports whether a type is only the name of a type parameter.
+func (analyzer *Analyzer) namesParameter(typeNode, parameter *shimast.Node) bool {
+	name := referencedName(typeNode)
+
+	return name != nil && resolveTypeSymbol(analyzer.checker, name) == parameter.Symbol()
 }
 
 // scopeWithInferred is scopeOfUse with what the arguments of a call say.

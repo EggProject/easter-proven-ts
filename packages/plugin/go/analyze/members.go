@@ -96,7 +96,8 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 			prover.assignLength(object.array, where)
 		}
 
-		if element := prover.writtenElement(access.Expression, object.array); element != nil {
+		names, _ := prover.analyzer.namesOfKey(access.ArgumentExpression)
+		if element := prover.writtenElement(access.Expression, object.array, names); element != nil {
 			prover.heldByWeaker(element, stored, object.array.identity)
 			prover.obligateShape(element, stored, where)
 		}
@@ -135,7 +136,9 @@ func (prover *prover) exposeUntyped(list *shimast.Node, changed value) {
 // A write through an alias whose type has no contract keeps nothing: the
 // alias exposed the array, so its facts are unknown after the write. It
 // returns nil when nothing is to be kept.
-func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle) *shape {
+//
+// The names are those of the positions that are written, or nil when they are not known.
+func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle, names []string) *shape {
 	declared := prover.objectType(expression)
 	if declared == nil || declared.unresolved {
 		declared = prover.declaredTypeOf(expression)
@@ -149,7 +152,7 @@ func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHand
 		return handle.element
 	}
 
-	return prover.analyzer.elementWritten(declared)
+	return prover.analyzer.elementWritten(declared, names)
 }
 
 // declaredTypeOf is the declared type of an expression that names a binding
@@ -434,10 +437,59 @@ func arrayChangeArguments() map[string]int {
 // shows it for one of two arrays that a condition chooses.
 func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
 	if receiver.array != nil {
-		return prover.writtenElement(callee.Expression(), receiver.array)
+		return prover.writtenElement(callee.Expression(), receiver.array, prover.analyzer.filledPositions(callee))
 	}
 
-	return prover.analyzer.elementWritten(prover.changedType(callee.Expression()))
+	return prover.analyzer.elementWritten(
+		prover.changedType(callee.Expression()), prover.analyzer.filledPositions(callee))
+}
+
+// filledPositions are the names of the positions of a tuple that a call such as
+// pair.fill(value, 1) writes, or nil when they are not known.
+func (analyzer *Analyzer) filledPositions(callee *shimast.Node) []string {
+	call := outerParent(callee).parent
+	length, isTuple := analyzer.lengthOfTuple(callee.Expression())
+
+	method, _ := analyzer.accessedName(callee)
+	if method != fillMethod || !isTuple || slices.ContainsFunc(call.Arguments(), isSpread) {
+		return nil
+	}
+
+	bounds := []int{settings.FirstElement, length}
+
+	written := call.Arguments()[min(singleArgument, len(call.Arguments())):]
+	if len(written) > len(bounds) {
+		return nil
+	}
+
+	for index, bound := range written {
+		position, known := analyzer.positionNamed(bound)
+		if !known {
+			return nil
+		}
+
+		bounds[index] = min(position, length)
+	}
+
+	positions := []string{}
+	for position := bounds[settings.FirstElement]; position < bounds[singleArgument]; position++ {
+		positions = append(positions, strconv.Itoa(position))
+	}
+
+	return positions
+}
+
+// positionNamed is the position of a list that an expression names, or false when it is not one
+// number from the first position on.
+func (analyzer *Analyzer) positionNamed(expression *shimast.Node) (int, bool) {
+	names, known := analyzer.namesOfKey(expression)
+	if !known || len(names) != singleMember {
+		return settings.FirstElement, false
+	}
+
+	position, notANumber := strconv.Atoi(names[settings.FirstElement])
+
+	return position, notANumber == nil && position >= settings.FirstElement
 }
 
 // obligateArrayChange records that every element push, unshift, splice or
@@ -555,15 +607,40 @@ func (prover *prover) exposeAdded(element *shape, node *shimast.Node, argument v
 	}
 }
 
+// withoutAdded are the arguments of a call without the values that it only puts into an
+// array the prover knows: the element type of that array, and not the parameter of the
+// library, says how they can change there.
+func (prover *prover) withoutAdded(
+	node, callee *shimast.Node, receiver value, arguments []value, lent lending,
+) []value {
+	if lent.replaced || !isMemberAccess(callee) || receiver.array == nil ||
+		prover.changedElement(callee, receiver) == nil {
+		return arguments
+	}
+
+	arguments = slices.Clone(arguments)
+
+	added := prover.addedArguments(node, callee)
+	for index := added.first; index < added.end; index++ {
+		arguments[index] = unknownValue()
+	}
+
+	return arguments
+}
+
 // obligateAdded records that an argument, or every element of a spread one,
 // satisfies the element type of the array it is added to.
 func (prover *prover) obligateAdded(element *shape, receiver, argument value, where place) {
-	if receiver.array == nil && prover.keepsWritten(element, where.node, argument) {
+	isSpreadList := where.node.Kind == shimast.KindSpreadElement
+	if isSpreadList {
+		prover.exposeAdded(element, where.node, argument)
+	}
+
+	if (receiver.array == nil || isSpreadList) && prover.keepsWritten(element, where.node, argument) {
 		return
 	}
 
-	if where.node.Kind == shimast.KindSpreadElement {
-		prover.exposeAdded(element, where.node, argument)
+	if isSpreadList {
 		prover.obligateUnknown(element, where, "the elements of "+nodeText(prover.file, where.node))
 
 		return

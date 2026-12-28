@@ -84,7 +84,7 @@ func (analyzer *Analyzer) partsRelate(source, target *shape) relation {
 		})
 	case target.kind == shapeUnion:
 		return analyzer.relatesToUnion(source, target)
-	case target.enumerated:
+	case target.enumeration != nil:
 		// A number can be assigned to an enum of numbers, and a text to none.
 		return undecidedRelation
 	case isPrimitiveShape(source):
@@ -320,7 +320,7 @@ func (analyzer *Analyzer) isMemberOfObject(name string) bool {
 	return slices.ContainsFunc(object.Declarations(), func(declaration *shimast.Node) bool {
 		return declaration.Kind == shimast.KindInterfaceDeclaration &&
 			slices.ContainsFunc(declaration.Members(), func(member *shimast.Node) bool {
-				declared, named := fieldName(member)
+				declared, named := analyzer.fieldName(member)
 
 				return named && declared == name
 			})

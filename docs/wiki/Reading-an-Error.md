@@ -472,11 +472,11 @@ Source: [loops that are not proven](https://github.com/EggProject/easter-proven-
 
 ### The reason is `the prover does not know the type of ...`
 
-A value is stored in an object, and nothing written says which type this object has. TypeScript infers `Box<number>` for the field `box`, and drops from it whether `number` was a condition type:
+A value is stored in an object, and nothing written says which type this object has. TypeScript infers `Box<number>` for the field `box`, and drops from it whether `number` was a condition type. The plugin looks for the condition in the code that makes the value, and does not find it behind a `WeakRef`:
 
 ```ts
 export class Shelf {
-  box = emptyBox();
+  box = new WeakRef(emptyBox()).deref()!;
 }
 
 export function lower(shelf: Shelf): void {
@@ -499,7 +499,7 @@ Correct: write the type at the field or the variable that holds the object, with
 
 ```ts
 export class Shelf {
-  box: Box<number> = emptyBox();
+  box: Box<number> = new WeakRef(emptyBox()).deref()!;
 }
 ```
 

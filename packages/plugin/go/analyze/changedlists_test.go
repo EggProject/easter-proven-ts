@@ -158,16 +158,16 @@ type Chosen<First, Second> = Pair<First, number> extends Pair<Second, infer Valu
 `
 
 	expectWrongPrograms(test, map[string]reportedProgram{
-		"two types of the standard library": {want: isUndecided(), source: declarations + `
+		"two types of the standard library": {want: isViolated(), source: declarations + `
 export function wrong(): Chosen<Promise<string>, Promise<number>> { return -1; }
 `},
-		"two types of the standard library in an array": {want: isUndecided(), source: declarations + `
+		"two types of the standard library in an array": {want: isViolated(), source: declarations + `
 export function wrong(): Chosen<Promise<string>[], Promise<number>[]> { return -1; }
 `},
-		"two types of the standard library in an object": {want: isUndecided(), source: declarations + `
+		"two types of the standard library in an object": {want: isViolated(), source: declarations + `
 export function wrong(): Chosen<{ tag: URL }, { tag: Headers }> { return -1; }
 `},
-		"two interfaces": {want: isUndecided(), source: declarations + `
+		"two interfaces": {want: isViolated(), source: declarations + `
 export function wrong(): Chosen<Left, Right> { return -1; }
 `},
 	})

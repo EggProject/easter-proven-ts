@@ -875,10 +875,18 @@
         "contains": ["Contract not proven for value assigned to box.item in assertedWrong."]
       },
       {
+        "code": "CP100",
+        "file": "src/unproven-value-stored.ts",
+        "line": 19,
+        "contains": ["Contract violated: value assigned to held.item.price in withoutATypeWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/unproven-value-stored.ts",
         "line": 21,
-        "contains": ["Contract not proven for value assigned to box.item in withoutATypeWrong."]
+        "contains": [
+          "Contract not proven for value assigned to box.item.price in withoutATypeWrong."
+        ]
       },
       {
         "code": "CP200",

@@ -52,7 +52,7 @@ func (prover *prover) askedOfField(name *shimast.Node, symbol *shimast.Symbol, t
 	object := name.Parent.Expression()
 	if !prover.hasSeveralTypes(object, symbol) {
 		if asked := prover.askedByDeclarations(name, symbol); asked != nil {
-			return asked
+			return append(asked, prover.readAfterSet(object, symbol, text)...)
 		}
 	}
 
@@ -67,6 +67,19 @@ func (prover *prover) askedOfField(name *shimast.Node, symbol *shimast.Symbol, t
 	return []*shape{prover.openField(name)}
 }
 
+// readAfterSet are the types that the get of a field gives when an object type declares both a
+// get and a set. The object can be a plain one, { price: 1 }, which gives back what was stored
+// in it, so a value stored has to be of these types too. A class has code between the two.
+func (prover *prover) readAfterSet(object *shimast.Node, symbol *shimast.Symbol, text string) []*shape {
+	if symbol == nil || !slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return declaration.Kind == shimast.KindSetAccessor && !isClassLike(declaration.Parent)
+	}) {
+		return nil
+	}
+
+	return prover.memberTypes(prover.objectType(object), text)
+}
+
 // askedByDeclarations are the types that the declarations of a field ask of a value stored in
 // it, or nil when they are not those of the object. A value stored runs the set of the field,
 // which can have another type than its get (TypeScript 5.1).
@@ -74,6 +87,10 @@ func (prover *prover) askedByDeclarations(name *shimast.Node, symbol *shimast.Sy
 	declarations, known := prover.declarationsOf(name, symbol, shimast.KindSetAccessor)
 	if !known {
 		return nil
+	}
+
+	if len(declarations) == settings.EmptyLength && symbol != nil {
+		return prover.askedWithoutDeclaration(name, symbol)
 	}
 
 	var asked []*shape
@@ -90,6 +107,21 @@ func (prover *prover) askedByDeclarations(name *shimast.Node, symbol *shimast.Sy
 	return askedOrAnything(asked)
 }
 
+// askedWithoutDeclaration is askedByDeclarations for a field without a written type.
+func (prover *prover) askedWithoutDeclaration(name *shimast.Node, symbol *shimast.Symbol) []*shape {
+	if given := prover.givenToField(symbol); given != nil {
+		return []*shape{given}
+	}
+
+	// Of { price: 1 } the declaration says nothing, but the variable can hold an Item.
+	if isMemberAccess(name.Parent) &&
+		prover.memberTypes(prover.objectType(name.Parent.Expression()), symbol.Name()) != nil {
+		return nil
+	}
+
+	return askedOrAnything(nil)
+}
+
 // hasSeveralTypes reports whether a spread can have copied a field into an object, or the
 // object is one of several, or of another type than TypeScript shows. TypeScript names only one
 // declaration for the field then, also when there are several.
@@ -100,7 +132,46 @@ func (prover *prover) hasSeveralTypes(object *shimast.Node, symbol *shimast.Symb
 
 	made := prover.objectType(object)
 
-	return made != nil && (made.inferred || made.kind == shapeUnion || prover.showsAnotherType(object, made))
+	return made != nil && (made.inferred || made.kind == shapeUnion || prover.getsOtherValues(object) ||
+		prover.showsAnotherType(object, made))
+}
+
+// getsOtherValues reports whether an object is a variable that is assigned to and has no
+// annotation, or comes out of one: TypeScript shows it as the type of its first value.
+func (prover *prover) getsOtherValues(object *shimast.Node) bool {
+	source := skipOuter(object)
+	if isMemberAccess(source) {
+		return prover.getsOtherValues(source.Expression())
+	}
+
+	if source.Kind != shimast.KindIdentifier {
+		return false
+	}
+
+	symbol := prover.symbolOf(source)
+
+	return symbol != nil && slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		if isAssignable(declaration) {
+			return declaration.Type() == nil
+		}
+
+		given := sourceOfConstant(declaration)
+
+		return given != nil && given.End() < source.Pos() && prover.getsOtherValues(given)
+	})
+}
+
+// sourceOfConstant is what a constant without an annotation is made of or walks over, or nil.
+func sourceOfConstant(declaration *shimast.Node) *shimast.Node {
+	if declaration.Kind != shimast.KindVariableDeclaration || declaration.Type() != nil {
+		return nil
+	}
+
+	if around := declaration.Parent.Parent; around.Kind == shimast.KindForOfStatement {
+		return around.Expression()
+	}
+
+	return declaration.Initializer()
 }
 
 // showsAnotherType reports whether TypeScript shows an object as another type than the one
@@ -446,7 +517,7 @@ func (analyzer *Analyzer) listedTypes(expression *shimast.Node) []*shimchecker.T
 	case shimast.KindPropertyAccessExpression:
 		name = name.Name()
 	case shimast.KindElementAccessExpression:
-		name = name.AsElementAccessExpression().ArgumentExpression
+		return analyzer.listedUnderKey(name.AsElementAccessExpression())
 	default:
 	}
 
@@ -456,6 +527,24 @@ func (analyzer *Analyzer) listedTypes(expression *shimast.Node) []*shimchecker.T
 	}
 
 	return typeParts(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol))
+}
+
+// listedUnderKey are the types that the type of an object lists for the value under a key.
+func (analyzer *Analyzer) listedUnderKey(access *shimast.ElementAccessExpression) []*shimchecker.Type {
+	container := analyzer.checker.GetTypeAtLocation(access.Expression)
+
+	if names, known := analyzer.namesOfKey(access.ArgumentExpression); known && len(names) == singleMember {
+		if property := analyzer.checker.GetPropertyOfType(container, names[settings.FirstElement]); property != nil {
+			return typeParts(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
+		}
+	}
+
+	var listed []*shimchecker.Type
+	for _, index := range shimchecker.Checker_getIndexInfosOfType(analyzer.checker, container) {
+		listed = append(listed, typeParts(index.ValueType())...)
+	}
+
+	return listed
 }
 
 func (prover *prover) typeOfObject(expression *shimast.Node) *shape {
@@ -474,12 +563,10 @@ func (prover *prover) typeOfObject(expression *shimast.Node) *shape {
 		return prover.instanceType(expression)
 	case shimast.KindCallExpression:
 		return prover.returnedType(expression)
+	case shimast.KindTaggedTemplateExpression:
+		return prover.taggedType(expression)
 	case shimast.KindThisKeyword:
-		if stated := statedThis(thisOwner(expression)); stated != nil {
-			return prover.analyzer.shapeOf(stated.Type())
-		}
-
-		return prover.ownType(classOfThis(expression))
+		return prover.typeOfThis(expression)
 	case shimast.KindSuperKeyword:
 		return prover.extendedType(expression)
 	case shimast.KindAwaitExpression:
@@ -487,6 +574,36 @@ func (prover *prover) typeOfObject(expression *shimast.Node) *shape {
 	default:
 		return prover.readType(expression)
 	}
+}
+
+// typeOfThis is the type of this in a function that states it, in a class, or in a method of
+// an object literal. What is asked of a literal by the place it stands in is not looked at.
+func (prover *prover) typeOfThis(expression *shimast.Node) *shape {
+	owner := thisOwner(expression)
+	if stated := statedThis(owner); stated != nil {
+		return prover.analyzer.shapeOf(stated.Type())
+	}
+
+	if owner == nil || owner.Parent.Kind != shimast.KindObjectLiteralExpression {
+		return prover.ownType(classOfThis(expression))
+	}
+
+	if prover.analyzer.checker.GetContextualType(owner.Parent, noFlags) != nil {
+		return nil
+	}
+
+	return prover.objectType(owner.Parent)
+}
+
+// taggedType is the declared type of what the function before a template returns. What the
+// template says of its type parameters is not followed.
+func (prover *prover) taggedType(template *shimast.Node) *shape {
+	returned := prover.returnAnnotation(template)
+	if returned == nil || prover.analyzer.isOpen(returned) || prover.analyzer.thisIn(returned) != nil {
+		return nil
+	}
+
+	return prover.analyzer.shapeOf(returned)
 }
 
 // ownType is the type of the objects of a class inside of it.
@@ -534,7 +651,7 @@ func extendedOf(class *shimast.Node) *shimast.Node {
 func (prover *prover) readType(expression *shimast.Node) *shape {
 	switch expression.Kind {
 	case shimast.KindIdentifier:
-		return prover.variableType(prover.symbolOf(expression))
+		return prover.namedType(expression)
 	case shimast.KindPropertyAccessExpression:
 		return prover.typeOfReadField(expression.Name())
 	case shimast.KindElementAccessExpression:
@@ -544,7 +661,7 @@ func (prover *prover) readType(expression *shimast.Node) *shape {
 
 		return prover.eitherType(either.WhenTrue, either.WhenFalse)
 	case shimast.KindBinaryExpression:
-		return prover.fallbackType(expression.AsBinaryExpression())
+		return prover.operationType(expression.AsBinaryExpression())
 	case shimast.KindObjectLiteralExpression:
 		return prover.literalType(expression)
 	case shimast.KindArrayLiteralExpression:
@@ -565,6 +682,10 @@ func (prover *prover) typeOfReadField(name *shimast.Node) *shape {
 
 	if declared != nil && declared.kind == shapeAnything && symbol != nil &&
 		len(typedDeclarations(symbol, shimast.KindGetAccessor)) == settings.EmptyLength {
+		if given := prover.givenToField(symbol); given != nil {
+			return given
+		}
+
 		if made := prover.memberOf(prover.objectType(name.Parent.Expression()), name.Text()); made != nil {
 			return made
 		}
@@ -573,6 +694,22 @@ func (prover *prover) typeOfReadField(name *shimast.Node) *shape {
 	}
 
 	return declared
+}
+
+// givenToField is the type of a field of a class that has only an initial value, or nil. That
+// of a generic class can name its type parameters.
+func (prover *prover) givenToField(symbol *shimast.Symbol) *shape {
+	if len(symbol.Declarations()) != singleDeclaration {
+		return nil
+	}
+
+	field := symbol.Declarations()[settings.FirstElement]
+	if field.Kind != shimast.KindPropertyDeclaration || field.Type() != nil || field.Initializer() == nil ||
+		prover.analyzer.namesTypeParameter(field) {
+		return nil
+	}
+
+	return prover.objectType(field.Initializer())
 }
 
 // eitherType is the type of one of two expressions.
@@ -591,26 +728,63 @@ func (prover *prover) eitherType(first, second *shimast.Node) *shape {
 	return prover.analyzer.unionOf(parts)
 }
 
-// fallbackType is the type of first ?? second and of first || second.
-func (prover *prover) fallbackType(operation *shimast.BinaryExpression) *shape {
+// operationType is the type of what an operator gives that can give an object: one of its
+// operands, or the last one.
+func (prover *prover) operationType(operation *shimast.BinaryExpression) *shape {
 	switch operation.OperatorToken.Kind {
-	case shimast.KindQuestionQuestionToken, shimast.KindBarBarToken:
+	case shimast.KindQuestionQuestionToken, shimast.KindBarBarToken,
+		shimast.KindQuestionQuestionEqualsToken, shimast.KindBarBarEqualsToken:
 		return prover.eitherType(operation.Left, operation.Right)
-	case shimast.KindEqualsToken:
+	case shimast.KindAmpersandAmpersandToken, shimast.KindAmpersandAmpersandEqualsToken:
+		return prover.guardedType(operation)
+	case shimast.KindEqualsToken, shimast.KindCommaToken:
 		return prover.objectType(operation.Right)
 	default:
 		return nil
 	}
 }
 
+// guardedType is the type of first && second. No object is false, so the first operand gives
+// only a value that is none.
+func (prover *prover) guardedType(operation *shimast.BinaryExpression) *shape {
+	given := prover.partType(operation.Right)
+	if given == nil {
+		return nil
+	}
+
+	parts := []*shape{given}
+
+	for _, one := range typeParts(prover.analyzer.checker.GetTypeAtLocation(operation.Left)) {
+		if !mayBeObject(one) {
+			parts = prover.analyzer.appendAlike(parts, prover.analyzer.primitiveType(one))
+		}
+	}
+
+	return prover.analyzer.unionOf(parts)
+}
+
 // elementType is the type of boxes[index] or holder["box"].
 func (prover *prover) elementType(access *shimast.Node) *shape {
 	key := access.AsElementAccessExpression().ArgumentExpression
-	if isLiteralKey(key) {
-		return prover.memberOrElement(prover.objectType(access.Expression()), key.Text())
+	container := prover.objectType(access.Expression())
+
+	names, known := prover.analyzer.namesOfKey(key)
+	if !known || len(names) == settings.EmptyLength {
+		return prover.elementTypeOf(container)
 	}
 
-	return prover.elementTypeOf(prover.objectType(access.Expression()))
+	var parts []*shape
+
+	for _, name := range names {
+		found := prover.memberOrElement(container, name)
+		if found == nil {
+			return nil
+		}
+
+		parts = prover.analyzer.appendAlike(parts, found)
+	}
+
+	return prover.analyzer.unionOf(parts)
 }
 
 func (prover *prover) memberOrElement(container *shape, name string) *shape {
@@ -687,6 +861,20 @@ func (prover *prover) changedType(list *shimast.Node) *shape {
 	return prover.analyzer.writtenType(list)
 }
 
+// namedType is the type of the variable that an expression names, at that place.
+func (prover *prover) namedType(name *shimast.Node) *shape {
+	symbol := prover.symbolOf(name)
+	if symbol != nil && len(symbol.Declarations()) == singleDeclaration {
+		if declaration := symbol.Declarations()[settings.FirstElement]; isAssignable(declaration) {
+			if latest := prover.latestValue(name, declaration); latest != nil {
+				return latest
+			}
+		}
+	}
+
+	return prover.variableType(symbol)
+}
+
 // variableType is the declared type of a variable, or the type of what it is
 // made of.
 func (prover *prover) variableType(symbol *shimast.Symbol) *shape {
@@ -719,7 +907,10 @@ func (prover *prover) initialType(declaration *shimast.Node) *shape {
 		return prover.analyzer.shapeOf(declaration.Type())
 	case declaration.Kind == shimast.KindParameter:
 		return nil
-	case declaration.Initializer() != nil:
+	case declaration.Initializer() == nil:
+	case isEmptyLiteral(declaration.Initializer()):
+		return prover.evolvedType(declaration)
+	default:
 		return prover.objectType(declaration.Initializer())
 	}
 
@@ -784,7 +975,7 @@ func (analyzer *Analyzer) classNamed(expression *shimast.Node) *shimast.Node {
 		return expression
 	}
 
-	symbol := resolveTypeSymbol(analyzer.checker, expression)
+	symbol := analyzer.symbolOfNamed(expression)
 	if symbol == nil {
 		return nil
 	}
@@ -793,23 +984,76 @@ func (analyzer *Analyzer) classNamed(expression *shimast.Node) *shimast.Node {
 		return symbol.Declarations()[index]
 	}
 
-	return classInConstant(symbol.Declarations())
+	return analyzer.classInConstant(symbol.Declarations())
 }
 
-// classInConstant is the class expression that a constant holds, or nil.
-func classInConstant(declarations []*shimast.Node) *shimast.Node {
-	for _, declaration := range declarations {
-		if declaration.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(declaration) ||
-			declaration.Initializer() == nil {
-			continue
-		}
-
-		if class := skipOuter(declaration.Initializer()); isClassLike(class) {
-			return class
-		}
+// symbolOfNamed is the symbol of what an expression names, and for a field of an object literal
+// that is written as { Box }, that of the variable.
+func (analyzer *Analyzer) symbolOfNamed(expression *shimast.Node) *shimast.Symbol {
+	symbol := resolveTypeSymbol(analyzer.checker, expression)
+	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
+		return symbol
 	}
 
-	return nil
+	field := symbol.Declarations()[settings.FirstElement]
+
+	switch field.Kind {
+	case shimast.KindShorthandPropertyAssignment:
+		return analyzer.checker.GetShorthandAssignmentValueSymbol(field)
+	case shimast.KindPropertyAssignment:
+		if value := skipOuter(field.Initializer()); value.Kind == shimast.KindIdentifier {
+			return resolveTypeSymbol(analyzer.checker, value)
+		}
+	default:
+	}
+
+	return symbol
+}
+
+// classInConstant is the class that a constant holds, also through other constants, or nil.
+func (analyzer *Analyzer) classInConstant(declarations []*shimast.Node) *shimast.Node {
+	return analyzer.classBehind(declarations, map[*shimast.Node]bool{})
+}
+
+func (analyzer *Analyzer) classBehind(declarations []*shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
+	if class := slices.IndexFunc(declarations, isClassLike); class != notFound {
+		return declarations[class]
+	}
+
+	held := heldByConstant(declarations)
+	if held == nil || isClassLike(held) {
+		return held
+	}
+
+	symbol := analyzer.symbolOfNamed(held)
+	if symbol == nil || seen[held] {
+		return nil
+	}
+
+	seen[held] = true
+
+	return analyzer.classBehind(symbol.Declarations(), seen)
+}
+
+// heldByConstant is the class or the name that a constant holds, or nil.
+func heldByConstant(declarations []*shimast.Node) *shimast.Node {
+	index := slices.IndexFunc(declarations, holdsConstant)
+	if index == notFound {
+		return nil
+	}
+
+	held := skipOuter(declarations[index].Initializer())
+	if held.Kind != shimast.KindIdentifier && !isClassLike(held) {
+		return nil
+	}
+
+	return held
+}
+
+// holdsConstant reports whether a declaration is a constant with a value.
+func holdsConstant(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration) &&
+		declaration.Initializer() != nil
 }
 
 // tellsTypeArguments reports whether what a call makes has no condition that
@@ -986,22 +1230,39 @@ func (prover *prover) typeAtCall(call, callee, annotation *shimast.Node) *shape 
 
 // genericTypeAtCall is typeAtCall for an annotation that names a type parameter or this.
 func (prover *prover) genericTypeAtCall(call, callee, annotation *shimast.Node) *shape {
+	if len(callee.TypeParameters()) == settings.EmptyLength && !prover.analyzer.containsContract(annotation) &&
+		prover.isObjectWithoutContract(calleeOf(call)) {
+		return freeShape()
+	}
+
 	scopes, known := prover.callScopes(call, callee)
 	if !known && prover.isUnexplained(call, callee, annotation) {
 		return nil
 	}
 
 	if len(callee.TypeParameters()) > settings.EmptyLength && len(call.TypeArguments()) == settings.EmptyLength {
-		inferred := prover.inferredArguments(call, callee, callee.TypeParameters())
-		if !prover.saysTypeArguments(callee, annotation, inferred) && !prover.tellsTypeArguments(call, callee) {
-			return nil
-		}
+		scopes = prover.inferredScopes(call, callee, annotation, scopes)
+	}
 
-		scopes = prover.analyzer.withInferredArguments(callee, scopes, inferred)
+	if scopes == nil {
+		return nil
 	}
 
 	return prover.analyzer.givenByCallee(
 		prover.analyzer.unionOf(prover.analyzer.shapesWithin(scopes, annotation)), annotation)
+}
+
+// inferredScopes are the scopes of a call with what its arguments say of the type parameters,
+// or nil when they do not say what the annotation needs.
+func (prover *prover) inferredScopes(
+	call, callee, annotation *shimast.Node, scopes []*typeScope,
+) []*typeScope {
+	inferred := prover.inferredArguments(call, callee, callee.TypeParameters())
+	if !prover.saysTypeArguments(callee, annotation, inferred) && !prover.tellsTypeArguments(call, callee) {
+		return nil
+	}
+
+	return prover.analyzer.withInferredArguments(callee, scopes, inferred)
 }
 
 // givenByCallee is the type of a result: a list that a function of the standard library
@@ -1034,15 +1295,24 @@ func (prover *prover) takenByMethod(call *shimast.Node) *shape {
 	case shapeMap:
 		return takenFromMap(container, method)
 	case shapeSet:
-		if method == valuesMethod {
-			return container
-		}
+		return takenFromSet(container, method)
 	case shapeArray:
 		return prover.takenFromArray(call, container, method)
 	default:
 	}
 
 	return nil
+}
+
+func takenFromSet(container *shape, method string) *shape {
+	switch method {
+	case valuesMethod, keysMethod:
+		return container
+	case entriesMethod:
+		return arrayShape(newShape(shapeTuple, container.name, container.element(), container.element()))
+	default:
+		return nil
+	}
 }
 
 func takenFromMap(container *shape, method string) *shape {
@@ -1053,7 +1323,7 @@ func takenFromMap(container *shape, method string) *shape {
 		return arrayShape(container.members[valueMember])
 	case keysMethod:
 		return arrayShape(container.members[keyMember])
-	case "entries":
+	case entriesMethod:
 		return container
 	default:
 		return nil

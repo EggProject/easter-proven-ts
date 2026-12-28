@@ -119,13 +119,13 @@ class Shop { constructor(price: PositiveOrZeroNumber); constructor(price: number
 export function right(): ConstructorParameters<typeof Shop> { return [-1]; }
 
 === an abstract class where a class to construct is asked for
-want: Contract not proven for return value of wrong
+want: Contract violated: return value of wrong
 abstract class Shop { size: number = 1; }
 type Of<Type> = Type extends new (...values: any) => infer Made ? number : PositiveOrZeroNumber;
 export function wrong(): Of<typeof Shop> { return -1; }
 
 === a method whose name is a symbol
-want: Contract not proven for return value of wrong
+want: Contract violated: return value of wrong
 type Of<Type> = Type extends { [Symbol.iterator](): unknown } ? number : PositiveOrZeroNumber;
 export function wrong(): Of<Item> { return -1; }
 
@@ -294,7 +294,7 @@ export function empty(): `${string}${NonEmptyString}` { return ""; }
 export function shown(width: `${PositiveOrZeroNumber}px`): number { return width.length; }
 
 === a list with elements that a spread adds
-want: copy[0]!.value in spliced
+want: Contract not proven for parameter changes of spliced
 class Box<T> { constructor(public value: T) {} }
 export function spliced(loose: Box<number>[], changes: [number, number, Box<PositiveOrZeroNumber>]): void { const copy = loose.toSpliced(...changes); copy[0]!.value = -1; }
 

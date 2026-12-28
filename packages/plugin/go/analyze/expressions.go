@@ -157,6 +157,8 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindNumericLiteral:                prover.numericLiteral,
 		shimast.KindStringLiteral:                 literal,
 		shimast.KindNoSubstitutionTemplateLiteral: literal,
+		// Nothing is known of null but its source, which obligateParts asks for.
+		shimast.KindNullKeyword: func(*shimast.Node) value { return unknownValue() },
 		shimast.KindTrueKeyword: func(*shimast.Node) value {
 			return scalarValue(smt.BooleanLiteral(true))
 		},

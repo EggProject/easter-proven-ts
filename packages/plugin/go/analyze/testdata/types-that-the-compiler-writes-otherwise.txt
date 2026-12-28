@@ -68,7 +68,7 @@ interface Box<Type> { put<Kind extends Type>(value: Kind): void }
 export function wrong(box: Box<PositiveOrZeroNumber>): void { box.put<number>(-1); }
 
 === two uses of a generic type with types that are not read
-want: Contract not proven for return value of wrong
+want: Contract violated: return value of wrong
 interface Tag<Type> { tag: Type }
 type Chosen<First, Second> = Tag<First> extends Tag<Second> ? number : PositiveOrZeroNumber;
 export function right(): Chosen<URL, URL> { return -1; }

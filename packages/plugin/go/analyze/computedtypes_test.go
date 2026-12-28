@@ -133,7 +133,7 @@ export function wrong(): Of<void> { return -1; }
 func TestWrongBranchesByKindOfType(test *testing.T) {
 	test.Parallel()
 	expectWrongPrograms(test, map[string]reportedProgram{
-		"a text and a member of an enum with the same text": {want: isUndecided(), source: `
+		"a text and a member of an enum with the same text": {want: isViolated(), source: `
 enum Color { Red = "red" }
 type Of<Type> = Type extends Color ? number : PositiveNumber;
 export function wrong(): Of<"red"> { return -1; }
@@ -142,16 +142,16 @@ export function wrong(): Of<"red"> { return -1; }
 type Of<Type> = [Type] extends [true | false] ? PositiveNumber : number;
 export function wrong(): Of<boolean> { return -1; }
 `},
-		"an object and a union of its cases": {want: isUndecided(), source: `
+		"an object and a union of its cases": {want: isViolated(), source: `
 type Of<Type> = Type extends { kind: "a" } | { kind: "b" } ? PositiveNumber : number;
 export function wrong(): Of<{ kind: "a" | "b" }> { return -1; }
 `},
-		"an accessor of a class": {want: isUndecided(), source: `
+		"an accessor of a class": {want: isViolated(), source: `
 class Item { get size(): number { return 1; } }
 type Of<Type> = Type extends { size: number } ? PositiveNumber : number;
 export function wrong(): Of<Item> { return -1; }
 `},
-		"a class with a private name": {want: isUndecided(), source: `
+		"a class with a private name": {want: isViolated(), source: `
 class Item { #size: number = 1; sizeOf(): number { return this.#size; } }
 type Of<Type> = Type extends Item ? number : PositiveNumber;
 export function wrong(): Of<{ sizeOf(): number }> { return -1; }

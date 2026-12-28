@@ -205,7 +205,7 @@ func (analyzer *Analyzer) contractThrough(typeNode *shimast.Node, seen map[*shim
 // directly or through user type aliases, or nil.
 func (analyzer *Analyzer) referencedContract(reference *shimast.Node, seen map[*shimast.Node]bool) *Contract {
 	name := referencedName(reference)
-	if name == nil {
+	if name == nil || isImportedValue(reference) {
 		return nil
 	}
 

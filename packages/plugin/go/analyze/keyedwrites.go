@@ -225,6 +225,11 @@ func (analyzer *Analyzer) elementsWritten(list *shape, names []string) []*shape 
 			return analyzer.elementsWritten(member, names) == nil
 		}), names)
 	case shapeUnsupported:
+		if inner.indexed != nil {
+			// The values of a Record are those of its index (valuesUnder).
+			return nil
+		}
+
 		// What the list holds has a condition, but not which one.
 		return []*shape{inner}
 	default:
@@ -269,9 +274,10 @@ func positionsNamed(tuple *shape, names []string) []*shape {
 	return elements
 }
 
-// elementWritten is the type that what a method puts into a list has to be of, or nil.
-func (analyzer *Analyzer) elementWritten(list *shape) *shape {
-	elements := analyzer.elementsWritten(list, nil)
+// elementWritten is the type that what is put into a list has to be of, or nil. The names are
+// those of the positions that it can get, or nil when they are not known.
+func (analyzer *Analyzer) elementWritten(list *shape, names []string) *shape {
+	elements := analyzer.elementsWritten(list, names)
 	if len(elements) == settings.EmptyLength {
 		return nil
 	}

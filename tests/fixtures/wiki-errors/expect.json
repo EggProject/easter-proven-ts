@@ -191,17 +191,9 @@
       {
         "code": "CP200",
         "file": "src/null-union.ts",
-        "line": 5,
+        "line": 4,
         "contains": [
-          "[CP200] Contract not proven for return value of knownPrice.\n  at:          src/null-union.ts:5\n  function:    knownPrice\n  obligation:  return value\n  condition:   PositiveOrZeroNumber | null\n  hypotheses:  price: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: return value (a PositiveOrZeroNumber | null value the prover does not analyse)\n  candidate:   price = 6.381701068138004e-309, isKnown = true\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/null-union.ts",
-        "line": 7,
-        "contains": [
-          "[CP200] Contract not proven for return value of knownPrice.\n  at:          src/null-union.ts:7\n  function:    knownPrice\n  obligation:  return value\n  condition:   PositiveOrZeroNumber | null\n  hypotheses:  price: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: return value (a PositiveOrZeroNumber | null value the prover does not analyse)\n  candidate:   price = 6.381701068138004e-309, isKnown = false\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] Contract not proven for return value of knownPrice.\n  at:          src/null-union.ts:4\n  function:    knownPrice\n  obligation:  return value\n  condition:   PositiveOrZeroNumber | null\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: return value (a PositiveOrZeroNumber | null value the prover does not analyse)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {

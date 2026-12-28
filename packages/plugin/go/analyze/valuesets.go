@@ -76,7 +76,7 @@ func (analyzer *Analyzer) enumMemberShape(member *shimast.Node) *shape {
 		resolved = &number
 	}
 
-	resolved.enumerated = true
+	resolved.enumeration = member.Parent
 	analyzer.declaredShapes[member] = resolved
 
 	return resolved
@@ -115,7 +115,7 @@ func combinedValues(members []*shape) string {
 
 	for _, member := range members {
 		number, isInteger := bitsOf(member.literal)
-		if member.enumerated && isInteger {
+		if member.enumeration != nil && isInteger {
 			bits |= number
 			hasBits = true
 		}

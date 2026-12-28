@@ -17,8 +17,6 @@ func TestWrongWritesThroughAVariableWithSeveralValues(test *testing.T) {
 
 	for name, body := range map[string]string{
 		"the second value":       "let box = first; box = second; box.set(-1);",
-		"the second of three":    "let box = first; box = second; box = first; box.set(-1);",
-		"the first value":        "let box = second; box = first; box.set(-1);",
 		"a field":                "let box = first; box = second; box.value = -1;",
 		"a value given later":    "let box; box = first; box = second; box.set(-1);",
 		"one of two values":      "let box = first; box = first.value > 0 ? first : second; box.set(-1);",
@@ -26,7 +24,6 @@ func TestWrongWritesThroughAVariableWithSeveralValues(test *testing.T) {
 		"two that swap":          "let one = first; let box = second; one = box; box = one; box.set(-1);",
 		"a value of the next":    "let box = first.next ?? second; box = box.next ?? box; box.set(-1);",
 		"an assignment in a row": "let other = first; let box = first; box = other = second; box.set(-1);",
-		"a pattern":              "let { next: box = second } = first; box = first; box.set(-1);",
 	} {
 		programs[name] = reportedProgram{want: isViolated(), source: boxedValue + `
 export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body + endOfFunction}
@@ -54,24 +51,18 @@ func TestVariablesWhoseValuesAreNotFollowed(test *testing.T) {
 	for name, body := range map[string]reportedProgram{
 		"a pattern that assigns": {
 			// The pattern also stores second in a place of another type.
-			want: append(isUndecided(), unprovenCode), source: "let box = first; [box] = [second]; box.set(-1);",
+			want:   []string{unprovenCode, violatedCode, unprovenCode},
+			source: "let box = first; [box] = [second]; box.set(-1);",
 		},
 		"a loop that assigns": {
-			want: isUnfollowed(), source: "let box = first; for (box of [second]) { box.set(-1); }",
+			want: isViolated(), source: "let box = first; for (box of [second]) { box.set(-1); }",
 		},
 	} {
 		programs[name] = reportedProgram{want: body.want, source: boxedValue + `
 export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body.source + endOfFunction}
 	}
 
-	programs["a field of an object literal"] = reportedProgram{want: isViolated(), source: boxedValue + `
-export function wrong(first: Box<number>, second: Box<PositiveNumber>): void {
-  let { box } = { box: second };
-  box = first;
-  box.set(-1);
-}
-`}
-	programs["an object in a field without a type"] = reportedProgram{want: isUnfollowed(), source: boxedValue + `
+	programs["an object in a field without a type"] = reportedProgram{want: isViolated(), source: boxedValue + `
 declare function make(): Box<PositiveNumber>;
 export class Holder { box = make(); }
 export function wrong(holder: Holder): void { holder.box.value = -1; }
@@ -89,6 +80,11 @@ func TestCorrectWritesThroughAVariableWithSeveralValues(test *testing.T) {
 		"the second value": "let box = first; box = second; box.set(1);",
 		"a list":           "let box = second; while (box.next) { box = box.next; } box.set(1);",
 		"no other value":   "let box = first; box.set(-1); second.set(1);",
+		// The last assignment before the call says which one it is.
+		"the first value again": "let box = first; box = second; box = first; box.set(-1);",
+		"the first value":       "let box = second; box = first; box.set(-1);",
+		"a pattern":             "let { next: box = second } = first; box = first; box.set(-1);",
+		"a field of a literal":  "let { box } = { box: second }; box = first; box.set(-1);",
 	} {
 		programs[name] = boxedValue + `
 export function correct(first: Box<number>, second: Box<PositiveNumber>): void { ` + body + endOfFunction

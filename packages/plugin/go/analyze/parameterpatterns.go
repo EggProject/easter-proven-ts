@@ -74,11 +74,23 @@ func (analyzer *Analyzer) boundPart(pattern *shimast.Node, index int, declared *
 	if bound.fallback != nil {
 		bound.declared = analyzer.defaultedShape(part, bound.fallback)
 	} else {
-		bound.isMissable = pattern.Kind == shimast.KindArrayBindingPattern && !isRestElement(element) &&
+		bound.isMissable = takesPosition(pattern, element) &&
 			slices.ContainsFunc(flattened(declared), func(member *shape) bool { return member.kind == shapeArray })
 	}
 
 	return bound, found
+}
+
+// takesPosition reports whether an element of a pattern takes what stands at a position of a list:
+// [first] and { 0: first }.
+func takesPosition(pattern, element *shimast.Node) bool {
+	if isRestElement(element) || pattern.Kind == shimast.KindArrayBindingPattern {
+		return !isRestElement(element)
+	}
+
+	name, named := literalPropertyName(patternKey(element))
+
+	return named && isNumberName(name)
 }
 
 func isRestElement(element *shimast.Node) bool {

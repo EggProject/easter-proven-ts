@@ -286,7 +286,7 @@ function keep(g: { price: number }): void { g.price = -1; }
 export function f(all: unknown): void { keep(all as Good); }
 
 === nullish
-want: Contract not proven for parameter all of f when it returns
+want: Contract not proven for parameter all.price of f when it returns
 want: Contract not proven for parameter b.price of f when it returns
 function keep(g: { price: number }): void { g.price = -1; }
 export function f(all: Good | null, b: Good): void { keep(all ?? b); }

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -13,16 +14,31 @@ import (
 // plugin can tell which of the two it is. A type parameter that stands for a
 // union goes through its members one by one, as in the compiler.
 func (analyzer *Analyzer) conditionalShape(typeNode *shimast.Node) *shape {
+	resolved := analyzer.resolvedConditional(typeNode)
+	if slices.ContainsFunc(flattened(resolved), analyzer.isFunctionWithCondition) {
+		// Nothing proves a function against the conditions of a function type yet.
+		return analyzer.notStructural(typeNode)
+	}
+
+	return resolved
+}
+
+func (analyzer *Analyzer) isFunctionWithCondition(current *shape) bool {
+	return current.kind == shapeFunction && !analyzer.isContractFree(current, map[*shape]bool{})
+}
+
+func (analyzer *Analyzer) resolvedConditional(typeNode *shimast.Node) *shape {
 	conditional := typeNode.AsConditionalTypeNode()
 	if analyzer.isOpen(conditional.CheckType) || analyzer.isOpen(conditional.ExtendsType) {
 		return analyzer.notStructural(typeNode)
 	}
 
 	checked := analyzer.shapeOf(conditional.CheckType)
+	declared := analyzer.checkerTypeOf(conditional.CheckType)
 
 	parameter := analyzer.boundParameter(conditional.CheckType)
 	if parameter == nil {
-		if resolved, known := analyzer.chosenBranch(typeNode, checked); known {
+		if resolved, known := analyzer.chosenBranch(typeNode, checked, declared); known {
 			return resolved
 		}
 
@@ -33,9 +49,10 @@ func (analyzer *Analyzer) conditionalShape(typeNode *shimast.Node) *shape {
 		var chosen *shape
 
 		found := false
+		one := analyzer.checkerMember(member, declared)
 
-		analyzer.within(analyzer.scope.inner(parameter, member), func() {
-			chosen, found = analyzer.chosenBranch(typeNode, member)
+		analyzer.within(analyzer.scope.innerOf(parameter, member, one), func() {
+			chosen, found = analyzer.chosenBranch(typeNode, member, one)
 		})
 
 		return chosen, found
@@ -83,11 +100,19 @@ func flattened(current *shape) []*shape {
 
 // chosenBranch is the type a conditional type stands for, or false when the
 // plugin cannot tell.
-func (analyzer *Analyzer) chosenBranch(typeNode *shimast.Node, checked *shape) (*shape, bool) {
+func (analyzer *Analyzer) chosenBranch(
+	typeNode *shimast.Node, checked *shape, declared *shimchecker.Type,
+) (*shape, bool) {
 	conditional := typeNode.AsConditionalTypeNode()
 	inferred := map[*shimast.Symbol]*shape{}
 
-	switch analyzer.relatesTo(checked, conditional.ExtendsType, inferred) {
+	known := analyzer.checkerRelation(declared, conditional.ExtendsType)
+	if known == undecidedRelation || known == related && analyzer.containsContract(conditional.ExtendsType) {
+		// To the checker number extends PositiveNumber.
+		known = analyzer.relatesTo(checked, conditional.ExtendsType, inferred)
+	}
+
+	switch known {
 	case related:
 		scope := analyzer.scope
 		for symbol, stands := range inferred {
@@ -109,7 +134,7 @@ func (analyzer *Analyzer) relatesTo(
 	target *shimast.Node,
 	inferred map[*shimast.Symbol]*shape,
 ) relation {
-	if !hasInferredPlace(target) && !isAnyFunction(target) {
+	if !hasInferredPlace(target) && !isFunctionOrConstructorType(target) {
 		return analyzer.relates(source, analyzer.shapeOf(target))
 	}
 
@@ -122,11 +147,21 @@ func (analyzer *Analyzer) relatesTo(
 		return analyzer.fieldsRelateTo(source, target, inferred)
 	case shimast.KindFunctionType, shimast.KindConstructorType:
 		return analyzer.functionRelatesTo(source, target, inferred)
-	case shimast.KindTypeReference:
-		if arguments, known := analyzer.argumentsLike(target, source); known {
-			return analyzer.argumentsRelateTo(arguments, target.TypeArguments(), inferred)
-		}
+	case shimast.KindTupleType:
+		return analyzer.positionsRelateTo(source, target, inferred)
 	default:
+		return analyzer.referenceRelatesTo(source, target, inferred)
+	}
+}
+
+// referenceRelatesTo is relatesTo for a use of a generic declaration and for a list.
+func (analyzer *Analyzer) referenceRelatesTo(
+	source *shape,
+	target *shimast.Node,
+	inferred map[*shimast.Symbol]*shape,
+) relation {
+	if arguments, known := analyzer.argumentsLike(target, source); known {
+		return analyzer.argumentsRelateTo(arguments, target.TypeArguments(), inferred)
 	}
 
 	return analyzer.elementRelatesTo(source, analyzer.writtenArrayOf(target), inferred)
@@ -139,15 +174,27 @@ func (analyzer *Analyzer) argumentsLike(written *shimast.Node, current *shape) (
 		return nil, false
 	}
 
-	count := len(written.TypeArguments())
-	if current.promised != nil {
+	switch {
+	case current.promised != nil:
 		return []*shape{current.promised}, analyzer.promisedType(written) != nil
+	case current.kind == shapeMap || current.kind == shapeSet:
+		// The members of the collection are its type arguments.
+		return current.members, analyzer.shapeOf(written).kind == current.kind
+	case current.use == nil || !keepsArguments(current.use.declaration):
+		return nil, false
+	default:
+		return analyzer.argumentsOfUse(written, current)
 	}
+}
 
+// argumentsOfUse is argumentsLike for a generic declaration of the project.
+func (analyzer *Analyzer) argumentsOfUse(written *shimast.Node, current *shape) ([]*shape, bool) {
 	symbol := resolveTypeSymbol(analyzer.checker, written.AsTypeReferenceNode().TypeName)
-	if symbol == nil || current.use == nil || !slices.Contains(symbol.Declarations(), current.use.declaration) {
+	if symbol == nil || !slices.Contains(symbol.Declarations(), current.use.declaration) {
 		return nil, false
 	}
+
+	count := len(written.TypeArguments())
 
 	parameters := current.use.declaration.TypeParameters()
 	if len(parameters) < count {
@@ -160,6 +207,30 @@ func (analyzer *Analyzer) argumentsLike(written *shimast.Node, current *shape) (
 	}
 
 	return arguments, true
+}
+
+// keepsArguments reports whether TypeScript can tell the type arguments of a use of a generic
+// declaration from the type itself: a conditional type leaves only its result.
+func keepsArguments(declaration *shimast.Node) bool {
+	if !isTypeAlias(declaration) {
+		return true
+	}
+
+	switch withoutTypeParentheses(declaration.Type()).Kind {
+	case shimast.KindTypeLiteral, shimast.KindMappedType, shimast.KindArrayType, shimast.KindTupleType,
+		shimast.KindUnionType, shimast.KindFunctionType, shimast.KindConstructorType:
+		return true
+	default:
+		return false
+	}
+}
+
+func withoutTypeParentheses(typeNode *shimast.Node) *shimast.Node {
+	for typeNode.Kind == shimast.KindParenthesizedType {
+		typeNode = typeNode.AsParenthesizedTypeNode().Type
+	}
+
+	return typeNode
 }
 
 // argumentsRelateTo compares the type arguments of two uses of one generic declaration,
@@ -256,13 +327,33 @@ func (analyzer *Analyzer) givenByThen(current *shape, awaiting map[*shape]bool) 
 	then := fieldNamed(fields, thenMethod)
 
 	switch {
+	case current.kind == shapeMap, current.kind == shapeSet, current.kind == shapeFunction:
+		return current, true
 	case then == nil:
-		return current, known || analyzer.isContractFree(current, map[*shape]bool{})
+		return current, known || analyzer.hidesNoThen(current) ||
+			analyzer.isContractFree(current, map[*shape]bool{})
+	case then.optional, isPrimitiveShape(then.shape), then.shape.isList():
+		// Awaited asks for a then that can be called, and gives the object itself otherwise.
+		return current, true
+	case then.shape.kind != shapeFunction:
+		return freeShape(), !analyzer.mayHaveConditions(current, map[*shape]bool{})
 	case !analyzer.mayHaveConditions(then.shape, map[*shape]bool{}):
 		return freeShape(), true
 	default:
 		return analyzer.givenToCallback(then.shape, awaiting)
 	}
+}
+
+// hidesNoThen reports whether the checker knows of no then in an object of which the shape
+// leaves members out, such as a getter.
+func (analyzer *Analyzer) hidesNoThen(current *shape) bool {
+	if current.kind != shapeObject || current.declaration == nil || current.declaration.Symbol() == nil {
+		return false
+	}
+
+	declared := analyzer.checker.GetDeclaredTypeOfSymbol(current.declaration.Symbol())
+
+	return declared != nil && analyzer.checker.GetPropertyOfType(declared, thenMethod) == nil
 }
 
 // givenToCallback is what an object with a then gives: the first parameter of the callback
@@ -307,15 +398,23 @@ func hasInferredPlace(typeNode *shimast.Node) bool {
 	return typeNode.Kind == shimast.KindInferType || typeNode.ForEachChild(hasInferredPlace)
 }
 
-// infers takes a type for a place to infer. The same name at a second place
-// would need the union or the intersection of both.
+// infers takes a type for a place to infer. The same name at a second place needs the union
+// or the intersection of both, unless they are the same.
 func (analyzer *Analyzer) infers(
 	source *shape,
 	parameter *shimast.Node,
 	inferred map[*shimast.Symbol]*shape,
 ) relation {
+	if analyzer.incomplete[source] {
+		return undecidedRelation
+	}
+
 	symbol := parameter.Symbol()
-	if _, found := inferred[symbol]; found || analyzer.incomplete[source] {
+	if earlier, found := inferred[symbol]; found {
+		if analyzer.isSameType(earlier, source) {
+			return related
+		}
+
 		return undecidedRelation
 	}
 
@@ -389,6 +488,29 @@ func (analyzer *Analyzer) elementRelatesTo(
 	}
 }
 
+// positionsRelateTo compares a tuple with a written one, position by position.
+func (analyzer *Analyzer) positionsRelateTo(
+	source *shape, target *shimast.Node, inferred map[*shimast.Symbol]*shape,
+) relation {
+	elements := target.Elements()
+	if source.kind != shapeTuple || len(source.members) != len(elements) || source.readonly {
+		return undecidedRelation
+	}
+
+	result := related
+
+	for index, element := range elements {
+		elementType, fixed := fixedTupleElement(element)
+		if !fixed {
+			return undecidedRelation
+		}
+
+		result = bothRelate(result, analyzer.relatesTo(source.members[index], elementType, inferred))
+	}
+
+	return result
+}
+
 // relatesToNoElements is the relation to an array type of what is no array and
 // no tuple itself.
 func (analyzer *Analyzer) relatesToNoElements(source *shape) relation {
@@ -438,7 +560,7 @@ func (analyzer *Analyzer) fieldsOfText(target *shimast.Node) ([]*field, bool) {
 	}
 
 	return []*field{length}, all(target.Members(), func(member *shimast.Node) bool {
-		name, _ := fieldName(member)
+		name, _ := analyzer.fieldName(member)
 
 		return name == lengthProperty
 	})
@@ -451,12 +573,16 @@ func (analyzer *Analyzer) fieldRelatesTo(
 	member *shimast.Node,
 	inferred map[*shimast.Symbol]*shape,
 ) relation {
-	name, named := fieldName(member)
-	if !named || member.Kind != shimast.KindPropertySignature || member.QuestionToken() != nil {
+	name, named := analyzer.fieldName(member)
+	if !named || member.Kind != shimast.KindPropertySignature {
 		return undecidedRelation
 	}
 
 	declared := fieldNamed(fields, name)
+	if member.QuestionToken() != nil {
+		return analyzer.optionalRelatesTo(declared, member.Type(), inferred)
+	}
+
 	if declared == nil && analyzer.isMemberOfObject(name) {
 		return undecidedRelation
 	}
@@ -468,9 +594,21 @@ func (analyzer *Analyzer) fieldRelatesTo(
 	return analyzer.relatesTo(declared.shape, member.Type(), inferred)
 }
 
-// isAnyFunction reports whether a written type is a function that takes any
-// arguments: (...values: any) => unknown.
-func isAnyFunction(typeNode *shimast.Node) bool {
+// optionalRelatesTo is fieldRelatesTo for { price?: infer Price }. Without a field there is
+// nothing to infer from.
+func (analyzer *Analyzer) optionalRelatesTo(
+	declared *field, written *shimast.Node, inferred map[*shimast.Symbol]*shape,
+) relation {
+	if declared == nil || declared.private {
+		return undecidedRelation
+	}
+
+	return analyzer.relatesTo(analyzer.withoutUndefined(declared.shape), written, inferred)
+}
+
+// isFunctionOrConstructorType reports whether a written type is one of a function or of a
+// constructor.
+func isFunctionOrConstructorType(typeNode *shimast.Node) bool {
 	return typeNode.Kind == shimast.KindFunctionType || typeNode.Kind == shimast.KindConstructorType
 }
 
@@ -522,9 +660,13 @@ func mayNeedMore(signature, target *shimast.Node) bool {
 		return false
 	}
 
+	if isClassLike(signature) {
+		return true
+	}
+
 	needed, given := argumentParameters(signature), argumentParameters(target)
 
-	return isClassLike(signature) || slices.ContainsFunc(
+	return slices.ContainsFunc(
 		needed[min(len(given), len(needed)):],
 		func(parameter *shimast.Node) bool {
 			return parameter.QuestionToken() == nil && parameter.Initializer() == nil && !isRestParameter(parameter)

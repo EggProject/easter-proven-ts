@@ -175,6 +175,12 @@ func (analyzer *Analyzer) isNewEmpty(expression *shimast.Node) bool {
 	}
 }
 
+func isEmptyLiteral(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	return expression.Kind == shimast.KindArrayLiteralExpression && len(expression.Elements()) == settings.EmptyLength
+}
+
 // withoutNewEmpty leaves out what is new and empty, unless nothing else is there.
 func (analyzer *Analyzer) withoutNewEmpty(expressions []*shimast.Node) []*shimast.Node {
 	others := slices.DeleteFunc(slices.Clone(expressions), analyzer.isNewEmpty)

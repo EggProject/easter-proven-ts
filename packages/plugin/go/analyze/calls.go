@@ -87,7 +87,9 @@ func (prover *prover) plainCall(
 	prover.exposeSpreadElements(node, declaration, effects)
 
 	lent := prover.lendingOf(node, declaration, effects, arguments)
-	prover.obligateLent(lent, declaration, calleeName, argumentNodes, arguments)
+
+	prover.obligateLent(lent, declaration, calleeName, argumentNodes,
+		prover.withoutAdded(node, callee, receiver, arguments, lent))
 	prover.obligateArrayChange(node, callee, receiver, arguments)
 	prover.libraryWrites(node, callee, declaration, receiver, arguments)
 

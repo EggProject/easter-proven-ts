@@ -73,18 +73,6 @@
         "contains": [
           "Contract violated: return value.next.next.price of checkedTwice can break PositiveOrZeroNumber"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/parent-and-children.ts",
-        "line": 15,
-        "contains": ["Contract not proven for return value.children of rootOfTwo"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/parent-and-children.ts",
-        "line": 15,
-        "contains": ["Contract not proven for return value.price of rootOfTwo"]
       }
     ]
   }

@@ -33,7 +33,8 @@ want: Contract violated: value assigned to state.count in wrong
 interface Goods { readonly count: PositiveOrZeroNumber }
 interface Loose { readonly count: number }
 export function right(item: Goods): number { let state = { ...item }; state = { ...state, count: 2 }; state.count = 5; return 1; }
-export function wrong(item: Goods): number { let state = { ...item }; state = { ...state, count: 2 }; state.count = -5; return 1; }
+export function wrong(item: Goods): number { let state = { ...item }; state = { ...state }; state.count = -5; return 1; }
+export function another(item: Goods): number { let state = { ...item }; state = { ...state, count: 2 }; state.count = -5; return 1; }
 
 === one of two copies
 want: Contract violated: value assigned to copy.count in wrong

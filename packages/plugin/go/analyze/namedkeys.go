@@ -5,6 +5,8 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // The type of a key, object[key] with key: "price", is no proof of its value: an
@@ -95,7 +97,23 @@ func (analyzer *Analyzer) checksName(call *shimast.Node) bool {
 	function := analyzer.functionValue(callee)
 
 	return function != nil && function.Body() != nil && analyzer.isProjectFile(sourceFileOf(function)) &&
-		analyzer.isCheckedName(function.Type())
+		analyzer.isCheckedName(function.Type()) &&
+		(!analyzer.isOpen(function.Type()) || analyzer.listsAllNames(call, analyzer.shapeOf(function.Type())))
+}
+
+// listsAllNames reports whether the type of a call has every name that the check of a generic
+// function lets through: that check is the one of the constraint, and same<"a">(key) says less.
+func (analyzer *Analyzer) listsAllNames(call *shimast.Node, checked *shape) bool {
+	names, known := propertyNames(checked)
+	listed := map[string]bool{}
+
+	for _, part := range analyzer.unionParts(analyzer.checker.GetTypeAtLocation(call)) {
+		if part.Flags()&shimchecker.TypeFlagsStringOrNumberLiteral != noFlags {
+			listed[shimchecker.GetPropertyNameFromType(part)] = true
+		}
+	}
+
+	return known && all(names, func(name string) bool { return listed[name] })
 }
 
 // makesSymbol reports whether a call makes a symbol, which is the name of no
@@ -315,4 +333,25 @@ func (analyzer *Analyzer) identifiersOf(file *shimast.SourceFile) map[string][]*
 	analyzer.identifiers[file] = named
 
 	return named
+}
+
+// propertyName is literalPropertyName that also knows the one text or number that a
+// constant in brackets stands for, as in const key = "price"; { [key]: 1 }.
+func (analyzer *Analyzer) propertyName(name *shimast.Node) (string, bool) {
+	text, named := literalPropertyName(name)
+	if named || name.Kind != shimast.KindComputedPropertyName {
+		return text, named
+	}
+
+	key := name.Expression()
+	if analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsStringOrNumberLiteral == noFlags {
+		return "", false
+	}
+
+	names, known := analyzer.namesOfKey(key)
+	if !known || len(names) != singleMember {
+		return "", false
+	}
+
+	return names[settings.FirstElement], true
 }

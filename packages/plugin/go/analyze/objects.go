@@ -397,7 +397,7 @@ func (prover *prover) objectLiteralProperty(property *shimast.Node) writtenField
 		return prover.spreadFields(spread)
 	case shimast.KindPropertyAssignment:
 		written := prover.stored(prover.value(property.Initializer()))
-		name, named := fieldName(property)
+		name, named := prover.analyzer.fieldName(property)
 
 		return writes(name, written, named)
 	case shimast.KindShorthandPropertyAssignment:
@@ -405,7 +405,7 @@ func (prover *prover) objectLiteralProperty(property *shimast.Node) writtenField
 
 		return writes(property.Name().Text(), written, true)
 	default:
-		name, named := fieldName(property)
+		name, named := prover.analyzer.fieldName(property)
 
 		return writes(name, unknownValue(), named)
 	}
@@ -530,7 +530,7 @@ func (prover *prover) bindObjectElement(element *shimast.Node, object *objectVal
 		property = binding.PropertyName
 	}
 
-	fieldNameText, named := literalPropertyName(property)
+	fieldNameText, named := prover.analyzer.propertyName(property)
 	if !named {
 		prover.bindUnknownPattern(element)
 

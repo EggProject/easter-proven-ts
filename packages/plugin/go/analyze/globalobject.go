@@ -46,6 +46,10 @@ func variableOfFile(file *shimast.SourceFile, name string) *shimast.Symbol {
 	const values = shimast.SymbolFlagsValue | shimast.SymbolFlagsExportValue | shimast.SymbolFlagsAlias
 
 	if symbol := file.AsNode().Locals().Get(name); symbol != nil && symbol.Flags()&values != noFlags {
+		if isImportedType(symbol) {
+			return nil
+		}
+
 		return symbol
 	}
 
@@ -60,4 +64,22 @@ func variableOfFile(file *shimast.SourceFile, name string) *shimast.Symbol {
 	}
 
 	return nil
+}
+
+// isImportedType reports whether a name is imported only as a type, so that it is no name in
+// the JavaScript.
+func isImportedType(symbol *shimast.Symbol) bool {
+	for part := symbol.Declarations()[settings.FirstElement]; part != nil; part = part.Parent {
+		switch part.Kind {
+		case shimast.KindImportSpecifier, shimast.KindImportClause, shimast.KindImportEqualsDeclaration:
+			if part.IsTypeOnly() {
+				return true
+			}
+		case shimast.KindNamespaceImport, shimast.KindNamedImports:
+		default:
+			return false
+		}
+	}
+
+	return false
 }

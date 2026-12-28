@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
@@ -132,7 +134,16 @@ func (analyzer *Analyzer) withoutAlike(parts []*shape) []*shape {
 // undefined, or a member of an enum and its value, are two types for TypeScript.
 func isSameLiteral(first, second *shape) bool {
 	return first.kind == shapeLiteral && second.kind == shapeLiteral && first.literal == second.literal &&
-		first.name == second.name && first.enumerated == second.enumerated
+		first.name == second.name && isOneEnumeration(first, second)
+}
+
+// isOneEnumeration reports whether two values are of the same enum, or both of none.
+func isOneEnumeration(first, second *shape) bool {
+	if first.enumeration == nil || second.enumeration == nil {
+		return first.enumeration == second.enumeration
+	}
+
+	return first.enumeration.Symbol() == second.enumeration.Symbol()
 }
 
 func joinedNames(members []*shape, separator string) string {
@@ -317,7 +328,7 @@ func (analyzer *Analyzer) withCommonLiterals(parts []*shape) []*shape {
 
 func isUnionOfLiterals(current *shape) bool {
 	return current.kind == shapeUnion && all(flattened(current), func(member *shape) bool {
-		return isLiteralShape(member) && !member.enumerated && !member.void
+		return isLiteralShape(member) && member.enumeration == nil && !member.void
 	})
 }
 
@@ -338,13 +349,25 @@ func (analyzer *Analyzer) isEmptyIntersection(parts []*shape) bool {
 func (analyzer *Analyzer) excludes(first, second *shape) bool {
 	switch {
 	case isPrimitiveShape(first) && isPrimitiveShape(second):
-		return primitiveOf(first) != primitiveOf(second) ||
-			first.kind == shapeLiteral && second.kind == shapeLiteral && first.literal != second.literal
+		return excludesPrimitive(first, second)
 	case isNullish(first) || isNullish(second):
 		return excludesNullish(first) || excludesNullish(second)
 	default:
 		return analyzer.excludesByField(first, second)
 	}
+}
+
+// excludesPrimitive reports whether no value is of two primitive types.
+func excludesPrimitive(first, second *shape) bool {
+	if primitiveOf(first) != primitiveOf(second) {
+		return true
+	}
+
+	if first.kind == shapeLiteral && second.kind == shapeLiteral && first.literal != second.literal {
+		return true
+	}
+
+	return first.enumeration != nil && second.enumeration != nil && !isOneEnumeration(first, second)
 }
 
 // excludesNullish reports whether null and undefined are no values of a type that is no
@@ -367,11 +390,39 @@ func (analyzer *Analyzer) excludesByField(first, second *shape) bool {
 			return false
 		}
 
+		if (one.private || other.private) && analyzer.hasOwnPrivate(first, second, one.name) {
+			return true
+		}
+
 		firstValues, secondValues := valuesOfField(one), valuesOfField(other)
 
 		return (areLiterals(firstValues) || areLiterals(secondValues)) &&
 			analyzer.areDisjoint(firstValues, secondValues)
 	})
+}
+
+// hasOwnPrivate reports whether two types have different fields of one name of which one is
+// private. No object has both, and TypeScript calls the intersection never.
+func (analyzer *Analyzer) hasOwnPrivate(first, second *shape, name string) bool {
+	one, other := analyzer.declaredField(first, name), analyzer.declaredField(second, name)
+	isPrivateField := func(symbol *shimast.Symbol) bool {
+		return symbol != nil && slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return declaration.ModifierFlags()&shimast.ModifierFlagsPrivate != noFlags
+		})
+	}
+
+	return one != other && (isPrivateField(one) || isPrivateField(other))
+}
+
+// declaredField is the symbol of a field of a declared type, or nil.
+func (analyzer *Analyzer) declaredField(owner *shape, name string) *shimast.Symbol {
+	if owner.declaration == nil || owner.declaration.Symbol() == nil {
+		return nil
+	}
+
+	declared := analyzer.checker.GetDeclaredTypeOfSymbol(owner.declaration.Symbol())
+
+	return analyzer.checker.GetPropertyOfType(declared, name)
 }
 
 // valuesOfField are the types that the value of a field can have, one by one.
@@ -433,10 +484,16 @@ func (analyzer *Analyzer) addsNothing(part, member *shape) bool {
 		return true
 	case shapeNonNullish, shapeNonPrimitive:
 		return member.kind != shapeUnion && analyzer.relates(member, part) == related
-	case shapeScalar:
-		return part.contract.Predicate == nil && (member.kind == shapeScalar || member.kind == shapeLiteral) &&
-			analyzer.relates(member, part) == related
+	case shapeScalar, shapeTypeof:
+		if hasCondition(part) {
+			return member.kind == shapeLiteral && includesCondition(member, part)
+		}
+
+		return areOfPrimitives(member) && analyzer.relates(member, part) == related
 	default:
 		return false
 	}
 }
+
+// areOfPrimitives reports whether every value of a type is a primitive one.
+func areOfPrimitives(current *shape) bool { return all(flattened(current), isPrimitiveShape) }

@@ -207,7 +207,7 @@ func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.No
 func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, name string) (string, bool) {
 	parameterDeclaration := parameter.AsParameterDeclaration()
 	if parameterDeclaration.Type == nil || parameter.Name() == nil ||
-		parameter.Name().Kind != shimast.KindIdentifier || isUnusedReceiver(parameter) {
+		parameter.Name().Kind != shimast.KindIdentifier || analyzer.isUnusedReceiver(parameter) {
 		return "", false
 	}
 
@@ -235,10 +235,10 @@ func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, 
 	return call, true
 }
 
-// isUnusedReceiver reports whether a parameter is this: void. It says that the
+// isUnusedReceiver reports whether a parameter is this: void, also through an alias. It says that the
 // function does not use this, and any object can be there.
-func isUnusedReceiver(parameter *shimast.Node) bool {
-	return isThisParameter(parameter) && parameter.Type().Kind == shimast.KindVoidKeyword
+func (analyzer *Analyzer) isUnusedReceiver(parameter *shimast.Node) bool {
+	return isThisParameter(parameter) && analyzer.shapeOf(parameter.Type()).void
 }
 
 // instrumentBlock inserts the entry checks at the start of a function and wraps

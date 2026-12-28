@@ -108,6 +108,11 @@ func (prover *prover) listType(literal *shimast.Node) *shape {
 		return nil
 	}
 
+	if shimchecker.IsTupleType(prover.analyzer.checker.GetTypeAtLocation(literal)) &&
+		!slices.ContainsFunc(literal.Elements(), isSpread) {
+		return prover.tupleType(literal)
+	}
+
 	elements := make([]*shape, settings.EmptyLength, len(literal.Elements()))
 
 	for _, element := range prover.analyzer.withoutNewEmpty(literal.Elements()) {
@@ -119,29 +124,66 @@ func (prover *prover) listType(literal *shimast.Node) *shape {
 		elements = append(elements, found)
 	}
 
-	if shimchecker.IsTupleType(prover.analyzer.checker.GetTypeAtLocation(literal)) &&
-		!slices.ContainsFunc(literal.Elements(), isSpread) {
-		return newShape(shapeTuple, nodeText(sourceFileOf(literal), literal), elements...)
+	return prover.analyzer.newList(prover.analyzer.unionOf(prover.analyzer.differentElements(elements)))
+}
+
+// differentElements are the types of the elements of a list, each once. Objects without a
+// condition are one type, unless there is one with a condition beside them: TypeScript lets
+// a field be written then that each of them has.
+func (analyzer *Analyzer) differentElements(elements []*shape) []*shape {
+	isFree := func(element *shape) bool {
+		return !isPrimitiveShape(element) && analyzer.isContractFree(element, map[*shape]bool{})
 	}
 
 	var different []*shape
+
+	found := map[string]bool{}
+
 	for _, element := range elements {
-		different = prover.analyzer.appendAlike(different, element)
+		if identity := analyzer.identityOf(element); !found[identity] {
+			found[identity] = true
+
+			different = append(different, element)
+		}
 	}
 
-	return prover.analyzer.newList(prover.analyzer.unionOf(different))
+	if !slices.ContainsFunc(different, isFree) || slices.ContainsFunc(different, func(element *shape) bool {
+		return !isPrimitiveShape(element) && !isFree(element)
+	}) {
+		return different
+	}
+
+	return append(slices.DeleteFunc(different, isFree), freeShape())
 }
 
-// typeOfElement is the type of what stands at one place of an array literal. A long list of
-// objects without a condition has one element type.
+// tupleType is listType for a tuple. A new empty list keeps its position, and is a list of
+// nothing.
+func (prover *prover) tupleType(literal *shimast.Node) *shape {
+	elements := make([]*shape, settings.EmptyLength, len(literal.Elements()))
+
+	for _, element := range literal.Elements() {
+		found := freeShape()
+		if isEmptyLiteral(element) {
+			found = arrayShape(prover.analyzer.unionOf(nil))
+		} else if !prover.analyzer.isNewEmpty(element) {
+			found = prover.typeOfElement(element)
+		}
+
+		if found == nil {
+			return nil
+		}
+
+		elements = append(elements, found)
+	}
+
+	return newShape(shapeTuple, nodeText(sourceFileOf(literal), literal), elements...)
+}
+
+// typeOfElement is the type of what stands at one place of an array literal.
 func (prover *prover) typeOfElement(element *shimast.Node) *shape {
 	found := prover.partType(spreadOr(element))
 	if isSpread(element) {
-		found = prover.elementTypeOf(found)
-	}
-
-	if found != nil && prover.analyzer.isContractFree(found, map[*shape]bool{}) && !isPrimitiveShape(found) {
-		return freeShape()
+		return prover.elementTypeOf(found)
 	}
 
 	return found
@@ -176,7 +218,7 @@ func (prover *prover) fieldsOfProperty(property *shimast.Node) []*field {
 		return prover.fieldsOfSpread(property.Expression())
 	}
 
-	name, known := literalPropertyName(property.Name())
+	name, known := prover.analyzer.propertyName(property.Name())
 	value := prover.typeOfProperty(property)
 
 	if !known || value == nil {
@@ -198,7 +240,15 @@ func (prover *prover) fieldsOfSpread(copied *shimast.Node) []*field {
 		return nil
 	}
 
-	fields, known := prover.analyzer.objectFields(spread)
+	// Nothing is copied of undefined, null or false.
+	parts := distributed(spread)
+	objects := slices.DeleteFunc(slices.Clone(parts), isPrimitiveShape)
+
+	if len(objects) != singleMember {
+		return nil
+	}
+
+	fields, known := prover.analyzer.objectFields(objects[settings.FirstElement])
 	if !known {
 		return nil
 	}
@@ -208,6 +258,7 @@ func (prover *prover) fieldsOfSpread(copied *shimast.Node) []*field {
 	for _, original := range fields {
 		next := *original
 		next.readonly = false
+		next.optional = original.optional || len(parts) > singleMember
 		copies = append(copies, &next)
 	}
 
@@ -256,26 +307,48 @@ func (prover *prover) writtenOver(earlier, next *field) *field {
 // a list, or nil.
 func (prover *prover) collectionType(call *shimast.Node) *shape {
 	class := skipOuter(call.Expression())
-	if len(call.TypeArguments()) > settings.EmptyLength || len(call.Arguments()) != singleArgument ||
-		class.Kind != shimast.KindIdentifier || !prover.analyzer.callsStandardLibrary(call) {
+	if class.Kind != shimast.KindIdentifier || !prover.analyzer.callsStandardLibrary(call) {
 		return nil
 	}
 
-	list := call.Arguments()[settings.FirstElement]
+	if len(call.TypeArguments()) > settings.EmptyLength {
+		return prover.writtenCollection(call, class.Text())
+	}
 
-	switch class.Text() {
+	if len(call.Arguments()) != singleArgument {
+		return nil
+	}
+
+	return prover.collectionOf(class.Text(), call.Arguments()[settings.FirstElement])
+}
+
+// collectionOf is the type of a new Set or Map that is made from a list, or nil.
+func (prover *prover) collectionOf(name string, list *shimast.Node) *shape {
+	switch name {
 	case setTypeName:
 		if element := prover.elementTypeOf(prover.partType(list)); element != nil {
-			return newShape(shapeSet, setTypeName, element)
+			return newShape(shapeSet, setTypeName, prover.analyzer.withoutPrimitiveConditions(element))
 		}
 	case mapTypeName:
 		if entry := prover.entryType(skipOuter(list)); entry != nil {
-			return newShape(shapeMap, mapTypeName, entry.members...)
+			return newShape(shapeMap, mapTypeName,
+				prover.analyzer.withoutPrimitiveConditions(entry.members[keyMember]),
+				prover.analyzer.withoutPrimitiveConditions(entry.members[valueMember]))
 		}
 	default:
 	}
 
 	return nil
+}
+
+// writtenCollection is the type of new Map<string, Item>(), or nil for a class of the standard
+// library that is no collection the plugin checks.
+func (prover *prover) writtenCollection(call *shimast.Node, name string) *shape {
+	if build, found := standardLibraryShapes()[name]; !found || len(call.TypeArguments()) != build.arguments {
+		return nil
+	}
+
+	return prover.analyzer.collectionShape(call, name)
 }
 
 // entryType is the tuple of the key and the value in the list that a Map is made from, or

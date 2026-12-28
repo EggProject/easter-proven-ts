@@ -17,11 +17,16 @@ import (
 // generic type, a mapped type or a conditional type stands for, on the written
 // types, with the shapes its type parameters stand for.
 
+// identityMark stands before a number that tells types apart which look alike.
+const identityMark = "#"
+
 // typeScope is what the type parameters inside of a generic declaration stand
 // for, at one use of it.
 type typeScope struct {
 	// parameters are the shapes of the type parameters.
 	parameters map[*shimast.Symbol]*shape
+	// declared are the types of the checker that they stand for, where they are known.
+	declared map[*shimast.Symbol]*shimchecker.Type
 	// open are the type parameters that stand for a type parameter of a
 	// function or class, whose argument is not known here.
 	open map[*shimast.Symbol]bool
@@ -48,15 +53,18 @@ func (scope *typeScope) inner(parameter *shimast.Symbol, stands *shape) *typeSco
 	next := &typeScope{
 		parameters: map[*shimast.Symbol]*shape{}, open: map[*shimast.Symbol]bool{},
 		shapes: map[*shimast.Node]*shape{}, outer: scope, declaration: nil, self: nil,
+		declared: map[*shimast.Symbol]*shimchecker.Type{},
 	}
 	if scope != nil {
 		next.self = scope.self
 		maps.Copy(next.parameters, scope.parameters)
 		maps.Copy(next.open, scope.open)
+		maps.Copy(next.declared, scope.declared)
 	}
 
 	next.parameters[parameter] = stands
 	delete(next.open, parameter)
+	delete(next.declared, parameter)
 
 	return next
 }
@@ -310,7 +318,7 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 	scope := &typeScope{
 		parameters: map[*shimast.Symbol]*shape{}, open: map[*shimast.Symbol]bool{},
 		shapes: map[*shimast.Node]*shape{}, outer: analyzer.scope, declaration: declaration,
-		self: nil,
+		self: nil, declared: map[*shimast.Symbol]*shimchecker.Type{},
 	}
 	arguments := typeNode.TypeArguments()
 
@@ -321,13 +329,17 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 		case index < len(arguments):
 			scope.parameters[symbol] = analyzer.argumentWithin(scope, analyzer.shapeOf(arguments[index]), parameter)
 			scope.open[symbol] = analyzer.isOpen(arguments[index])
+			scope.declared[symbol] = analyzer.checkerTypeOf(arguments[index])
 		case fallback != nil && (len(arguments) > settings.EmptyLength || !isCall(typeNode)):
 			stands := analyzer.argumentWithin(scope, analyzer.shapeWithin(scope, fallback), parameter)
 			// What was resolved before all parameters are known is not kept.
 			scope.shapes = map[*shimast.Node]*shape{}
 			scope.parameters[symbol] = stands
 			// type Row<Item, Same = Item> leaves Same as open as Item.
-			analyzer.within(scope, func() { scope.open[symbol] = analyzer.isOpen(fallback) })
+			analyzer.within(scope, func() {
+				scope.open[symbol] = analyzer.isOpen(fallback)
+				scope.declared[symbol] = analyzer.checkerTypeOf(fallback)
+			})
 		default:
 			scope.parameters[symbol] = analyzer.constraintShape(parameter)
 			scope.open[symbol] = true
@@ -354,11 +366,22 @@ func (analyzer *Analyzer) argumentWithin(scope *typeScope, stands *shape, parame
 
 	demanded := analyzer.shapeWithin(scope, constraint)
 	if analyzer.identityOf(stands) == analyzer.identityOf(demanded) ||
-		len(analyzer.incomplete) == settings.EmptyLength && analyzer.preserves(stands, demanded) {
+		len(analyzer.incomplete) == settings.EmptyLength && analyzer.preserves(stands, demanded) &&
+			(!analyzer.hasReadonlyCondition(demanded) || analyzer.fulfils(stands, demanded, map[shapePair]bool{})) {
 		return stands
 	}
 
 	return analyzer.intersectionOf([]*shape{stands, demanded})
+}
+
+// hasReadonlyCondition reports whether a type has a readonly field with a condition, which
+// preserves leaves out: nothing is written through it, but it is read.
+func (analyzer *Analyzer) hasReadonlyCondition(declared *shape) bool {
+	return findPart(declared, func(part *shape) bool {
+		return slices.ContainsFunc(part.fields, func(one *field) bool {
+			return one.readonly && analyzer.hasConditions(one.shape)
+		})
+	}, map[*shape]bool{}) != nil
 }
 
 // useOf identifies a use of a generic declaration by its type arguments.
@@ -412,13 +435,22 @@ func (analyzer *Analyzer) identityOf(current *shape) string {
 		}
 
 		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.readonly) +
-			strconv.FormatBool(current.enumerated) + strconv.FormatBool(current.void) + current.literal +
+			analyzer.identityOfEnumeration(current) + strconv.FormatBool(current.void) + current.literal +
 			"(" + strings.Join(parts, argumentSeparator) + ")"
 	case shapeNever, shapeNonNullish, shapeNonPrimitive, shapeAnything:
 		return analyzer.identityOfKeyword(current)
 	default:
 		return analyzer.identityOfDeclared(current)
 	}
+}
+
+// identityOfEnumeration tells the enums apart whose members can have the same values.
+func (analyzer *Analyzer) identityOfEnumeration(current *shape) string {
+	if current.enumeration == nil {
+		return ""
+	}
+
+	return identityMark + strconv.Itoa(analyzer.numberOfType(analyzer.checker.GetTypeAtLocation(current.enumeration)))
 }
 
 // identityOfKeyword is identityOf for a type without a structure. Two promises are the same
@@ -433,7 +465,8 @@ func (analyzer *Analyzer) identityOfKeyword(current *shape) string {
 	}
 
 	if current.unresolved && isIdentified(current) {
-		identity += "#" + strconv.Itoa(analyzer.numberOfType(analyzer.checker.GetTypeAtLocation(current.written)))
+		written := analyzer.checker.GetTypeAtLocation(current.written)
+		identity += identityMark + strconv.Itoa(analyzer.numberOfType(written))
 	}
 
 	return identity
@@ -509,5 +542,5 @@ func (analyzer *Analyzer) numberOf(current *shape) string {
 		analyzer.identities[current] = number
 	}
 
-	return "#" + strconv.Itoa(number)
+	return identityMark + strconv.Itoa(number)
 }
