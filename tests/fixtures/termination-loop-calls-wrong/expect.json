@@ -90,6 +90,33 @@
       },
       {
         "code": "CP200",
+        "file": "src/callback-parameter.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over waiting in runForTwo.",
+          "waiting.push(\"b\") at src/callback-parameter.ts:33 can add an element to waiting during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-parameter.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over waiting in runForAnother.",
+          "use() at src/callback-parameter.ts:15 can add an element to waiting during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-parameter.ts",
+        "line": 21,
+        "contains": [
+          "End not proven for the for...of over waiting in runForAssigned.",
+          "use() at src/callback-parameter.ts:22 can add an element to waiting during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/class-by-name.ts",
         "line": 12,
         "contains": [

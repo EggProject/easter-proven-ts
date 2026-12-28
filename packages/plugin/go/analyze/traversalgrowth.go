@@ -894,7 +894,8 @@ func (analyzer *Analyzer) isMethodOfCollection(callee *shimast.Node) bool {
 // replaces: a class of the project can stand behind the type of a list, and its method
 // can change another one.
 func (analyzer *Analyzer) runsReplacedOperation(callee *shimast.Node) bool {
-	return analyzer.isMethodOfCollection(callee) && analyzer.replacedOperationOf(callee.Expression()) != ""
+	return analyzer.isMethodOfCollection(callee) && (analyzer.replacedOperationOf(callee.Expression()) != "" ||
+		analyzer.givesMethod(callee.Expression(), accessedName(callee).Text()))
 }
 
 // runsProjectCode reports whether a function of the library can run code of the

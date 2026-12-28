@@ -896,7 +896,7 @@ func (found *growth) inMethod(call, object *shimast.Node, method string) {
 	analyzer := found.analyzer
 
 	switch {
-	case analyzer.replacedOperationOf(object) != "":
+	case analyzer.replacedOperationOf(object) != "" || analyzer.givesMethod(object, method):
 		found.unknown = true
 		found.changes(object)
 

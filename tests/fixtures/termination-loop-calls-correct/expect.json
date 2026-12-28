@@ -13,6 +13,11 @@
       "returns": 1
     },
     {
+      "module": "callback-parameter.js",
+      "expression": "module.probe()",
+      "returns": 6
+    },
+    {
       "module": "generator-call.js",
       "expression": "module.probe()",
       "returns": ["a", "a"]

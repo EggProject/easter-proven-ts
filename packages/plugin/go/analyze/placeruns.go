@@ -121,8 +121,26 @@ func (analyzer *Analyzer) withoutElements(site *shimast.Node, runs []codeRun) []
 // callsUnknown reports whether a place can run a function that the program does not show.
 func (analyzer *Analyzer) callsUnknown(site *shimast.Node, calls *placeCalls) bool {
 	return calls.isOpen && !analyzer.callsMethodOfClass(site) && !analyzer.callsMethodOfList(site) &&
-		!analyzer.callsMethodOfNew(site) ||
+		!analyzer.callsMethodOfNew(site) && !analyzer.callsKnownParameter(site) ||
 		calls.onLibraryObject && analyzer.namesLibraryMethod(site)
+}
+
+// callsKnownParameter reports whether a call runs a parameter that every call of its function
+// gives a function of the project. No other program can call this function, so the call graph
+// has every function that the parameter can be.
+func (analyzer *Analyzer) callsKnownParameter(call *shimast.Node) bool {
+	if call.Kind != shimast.KindCallExpression {
+		return false
+	}
+
+	parameter := analyzer.variableOf(call.Expression())
+
+	return parameter != nil && functionOfParameter(parameter) != nil &&
+		analyzer.everyCall(parameter, func(caller *shimast.Node) bool {
+			argument := argumentFor(caller, parameter)
+
+			return argument != nil && analyzer.isFunctionOfProject(argument)
+		})
 }
 
 // callsMethodOfList reports whether a call runs a method of the library on an array, a Set or
@@ -450,6 +468,15 @@ func (analyzer *Analyzer) iteratesKnown(expression *shimast.Node) bool {
 // a name of the project always stands for, or one of the platform such as Number.
 func (analyzer *Analyzer) isKnownFunction(argument *shimast.Node) bool {
 	inner := skipOuter(argument)
+
+	return analyzer.isFunctionOfProject(inner) ||
+		inner.Kind == shimast.KindIdentifier && analyzer.isPlatformName(inner)
+}
+
+// isFunctionOfProject reports whether an expression is a function that is written there, or
+// a name that always stands for one function of the project.
+func (analyzer *Analyzer) isFunctionOfProject(expression *shimast.Node) bool {
+	inner := skipOuter(expression)
 	if isFunctionExpression(inner) {
 		return true
 	}
@@ -460,7 +487,7 @@ func (analyzer *Analyzer) isKnownFunction(argument *shimast.Node) bool {
 
 	symbol := analyzer.checker.GetSymbolAtLocation(inner)
 
-	return symbol != nil && analyzer.functionOfSymbol(symbol) != nil || analyzer.isPlatformName(inner)
+	return symbol != nil && analyzer.functionOfSymbol(symbol) != nil
 }
 
 // isWrittenIn reports whether a function is an argument of a call: whoever searches the call
