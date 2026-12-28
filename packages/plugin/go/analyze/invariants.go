@@ -74,10 +74,36 @@ func (prover *prover) loopCandidates(current *loop) []candidate {
 // is what it is when the text is present: only this mentions the state of the
 // loop alone. The two can differ, and only what is proven of the result is used.
 func (prover *prover) overState(current smt.Term, about *loop) smt.Term {
+	return prover.withLengths(current, func(length *textLength) bool { return !length.isOlderThan(about) })
+}
+
+// overRound is overState for the proof that a loop ends, which also uses what is known about
+// one round. A text that the round reads and that the loop does not carry, such as item.name
+// in for (const item of items), keeps the number of its length: every fact about the length
+// is about this number, and none is about the calculation, which costs z3 far more.
+func (prover *prover) overRound(current smt.Term, about *loop) smt.Term {
+	carried := maps.Clone(about.stateNames)
+	if carried == nil {
+		carried = map[string]bool{}
+	}
+
+	for _, slot := range about.slots {
+		addConstants(carried, slot.state)
+		addConstants(carried, slot.next)
+	}
+
+	return prover.withLengths(current, func(length *textLength) bool {
+		return !length.isOlderThan(about) && mentionsAny(length.text, carried)
+	})
+}
+
+// withLengths is a term in which the length of each text that isCalculated names is
+// calculated from the text.
+func (prover *prover) withLengths(current smt.Term, isCalculated func(length *textLength) bool) smt.Term {
 	current = prover.whilePresent(current)
 
 	for _, length := range prover.lengths {
-		if !length.isOlderThan(about) {
+		if isCalculated(length) {
 			current = smt.WithLength(current, length.number, length.text, slices.Sorted(maps.Keys(length.thresholds)))
 		}
 	}
@@ -212,12 +238,9 @@ func without(all, removed []candidate) []candidate {
 
 // initiated are the candidates that hold for the state when the loop starts.
 func (prover *prover) initiated(current *loop, candidates []candidate) []candidate {
-	start := map[string]smt.Term{}
-	for index := range current.slots {
-		start[current.slots[index].state.Text] = current.slots[index].initial
-	}
-
-	return prover.holding(prover.knownAtStart(current), current.entryPath, candidates, start)
+	return prover.initiatedBehind(
+		current, candidates, &roundKnowledge{known: prover.knownAtStart(current), path: current.entryPath}, nil,
+	)
 }
 
 // knownAtStart are the positions of the hypotheses that hold when a loop starts:

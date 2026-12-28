@@ -27,6 +27,8 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	}
 
 	name := libraryName(target.node)
+	flow.graph.callsAt(call.site).library[name] = true
+
 	if flow.parses(call, name) {
 		call.known = true
 
@@ -436,6 +438,7 @@ func (flow *programFlow) isCallable(site *shimast.Node, held *entity) bool {
 func (flow *programFlow) runOwn(call *callFlow, behaviour endingFunction, contents *valueCell) {
 	if behaviour.converts {
 		flow.touch(call.site, contents)
+		flow.touchArguments(call)
 	}
 
 	for _, name := range wordsOf(behaviour.calls) {
@@ -450,6 +453,18 @@ func (flow *programFlow) runOwn(call *callFlow, behaviour endingFunction, conten
 
 	for _, value := range append([]*valueCell{call.receiver}, call.arguments...) {
 		flow.each(value, func(held *entity) { flow.runOverridden(call.site, behaviour, held) })
+	}
+}
+
+// touchArguments runs what the library runs on the arguments themselves: contents has only
+// what is in them when the function calls its callbacks at once.
+func (flow *programFlow) touchArguments(call *callFlow) {
+	for _, argument := range call.arguments {
+		touched, isNew := flow.result(call.site, argument, "touched")
+		if isNew {
+			flow.move(argument, touched)
+			flow.touch(call.site, touched)
+		}
 	}
 }
 

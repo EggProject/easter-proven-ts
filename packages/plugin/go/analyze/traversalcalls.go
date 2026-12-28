@@ -203,7 +203,7 @@ func isPrimitiveLiteral(expression *shimast.Node) bool {
 // isLazy reports whether a method only returns another iterator and reads
 // nothing before that one is read.
 func isLazy(name string, returned *shimchecker.Type) bool {
-	if returned == nil || returned.Symbol() == nil || returned.Symbol().Name() != "IteratorObject" {
+	if returned == nil || returned.Symbol() == nil || returned.Symbol().Name() != iteratorTypeName {
 		return false
 	}
 

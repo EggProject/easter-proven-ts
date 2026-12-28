@@ -3,8 +3,10 @@ package analyze
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -355,6 +357,7 @@ func (growth *growthSearch) inNode(node *shimast.Node) {
 		growth.inMember(node)
 	case shimast.KindElementAccessExpression, shimast.KindSpreadAssignment:
 		growth.inMembers(node, node.Expression())
+		growth.inConversion(node)
 	case shimast.KindObjectBindingPattern:
 		growth.inMembers(node, node)
 	case shimast.KindObjectLiteralExpression:
@@ -364,46 +367,140 @@ func (growth *growthSearch) inNode(node *shimast.Node) {
 	default:
 		if growth.analyzer.runsUnseenCode(node) {
 			growth.inUnknown(node)
+		} else {
+			growth.inConversion(node)
 		}
+	}
+}
+
+// inConversion searches what a node runs when it turns an object into a text or a number.
+func (growth *growthSearch) inConversion(node *shimast.Node) {
+	if growth.analyzer.runsConversion(node) {
+		growth.inPlace(node, "")
 	}
 }
 
 // runsUnseenCode reports whether a node runs code that the search does not find by itself.
 func (analyzer *Analyzer) runsUnseenCode(node *shimast.Node) bool {
-	return runsUnknownCode(node) || analyzer.runsConversion(node) || analyzer.runsOwnIterator(node)
+	return runsUnknownCode(node) || analyzer.takesApart(node) || analyzer.runsOwnIterator(node)
 }
 
 // runsOwnIterator reports whether a node takes the elements of a value whose iterator is
 // neither the one of an array, a Set or a Map nor a generator of the project.
 func (analyzer *Analyzer) runsOwnIterator(node *shimast.Node) bool {
 	return analyzer.runsIterator(node) &&
-		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(iteratedPart(node))) == noCollection &&
+		!analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(iteratedPart(node))) &&
 		analyzer.calledGenerator(skipOuter(iteratedPart(node))) == nil &&
 		!analyzer.givesListIterator(iteratedPart(node))
 }
 
 // givesListIterator reports whether an expression such as row.entries() gives the
-// iterator of the library over an array, a Set or a Map: its steps run no code of the
-// project.
+// iterator of the library over an array, a Set or a Map, or over the matches of a text: its
+// steps run no code of the project.
 func (analyzer *Analyzer) givesListIterator(expression *shimast.Node) bool {
 	viewed, isView := analyzer.viewOf(expression)
 
-	return isView && analyzer.stepsPlainly(viewed)
+	return isView && analyzer.stepsPlainly(viewed) || analyzer.givesMatches(skipOuter(expression))
+}
+
+// givesMatches reports whether an expression is text.matchAll(/a/gu). Each step calls exec
+// of a copy of the regular expression, so a literal has to stand there, and the program may
+// not give this method another function
+// (https://tc39.es/ecma262/multipage/text-processing.html#sec-regexp-prototype-matchall).
+func (analyzer *Analyzer) givesMatches(call *shimast.Node) bool {
+	if !isMethodCall(call, matchAllMethod) || len(call.Arguments()) != singleArgument {
+		return false
+	}
+
+	pattern := skipOuter(call.Arguments()[settings.FirstArgument])
+
+	return pattern.Kind == shimast.KindRegularExpressionLiteral &&
+		analyzer.isPrimitive(skipOuter(call.Expression()).Expression()) && analyzer.libraryCall(call) != "" &&
+		!analyzer.isReplaced(execMethod) && !analyzer.searchListReplacements().texts &&
+		analyzer.searchListReplacements().changed == ""
 }
 
 // stepsPlainly reports whether an expression is an array, a Set or a Map with the
 // operations of the library.
 func (analyzer *Analyzer) stepsPlainly(expression *shimast.Node) bool {
-	return analyzer.collectionOf(analyzer.presentType(expression)) != noCollection &&
+	return analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(expression)) &&
 		analyzer.replacedOperationOf(expression) == ""
 }
 
 // inNew searches the code that a new runs.
 func (growth *growthSearch) inNew(node *shimast.Node) {
-	if !growth.analyzer.isGlobalLibrary(skipOuter(node.Expression())) {
+	analyzer := growth.analyzer
+
+	switch {
+	case analyzer.classNamed(skipOuter(node.Expression())) != nil:
 		growth.inConstruction(node)
-	} else if !growth.analyzer.makesPlainObject(node) {
+	case !analyzer.callsPlatform(node):
+		growth.inOtherCall(node)
+	case !growth.givesArguments(node):
+		growth.adds(node)
+	default:
+		growth.inFunctionOfLibrary(node)
+	}
+}
+
+// inOtherCall searches what a call runs whose function no name of the project always stands
+// for, such as the method of a class: every function that the call graph shows there.
+func (growth *growthSearch) inOtherCall(call *shimast.Node) {
+	if growth.analyzer.declarationOfCall(call) == nil {
+		growth.inUnknown(call)
+	} else {
+		growth.inPlace(call, "")
+	}
+}
+
+// inFunctionOfLibrary searches the code of the project that a function of the library runs.
+// inArguments and inMethod judge what the function does itself.
+func (growth *growthSearch) inFunctionOfLibrary(call *shimast.Node) {
+	if name := growth.analyzer.libraryCall(call); name == "" || runsGenerator(name) ||
+		!growth.analyzer.takesKnownArguments(call) {
+		growth.inUnknown(call)
+	} else {
+		growth.inPlace(call, name)
+	}
+}
+
+// inPlace searches the code of the project that a node runs, when the call graph knows all of
+// it and every function of the library there, except one, changes nothing.
+func (growth *growthSearch) inPlace(node *shimast.Node, except string) {
+	place, isKnown := growth.analyzer.runsAtPlace(node)
+	if !isKnown || !growth.analyzer.readsOnly(place, except) {
 		growth.inUnknown(node)
+
+		return
+	}
+
+	wasHidden := growth.isHidden
+	growth.isHidden = true
+
+	for _, run := range place.runs {
+		if !isWrittenIn(node, run.code) {
+			growth.inRun(node, run)
+		}
+	}
+
+	growth.isHidden = wasHidden
+}
+
+// inRun searches one code that a node runs. An earlier call can have made it, as in inHidden.
+// The parameters stand for the arguments only where the call gives them position by position.
+func (growth *growthSearch) inRun(node *shimast.Node, run codeRun) {
+	switch {
+	case isClass(run.code) && node.Kind == shimast.KindNewExpression:
+		growth.inClass(run.code, node)
+	case !isCode(run.code):
+		growth.inUnknown(node)
+	case run.direct:
+		growth.inFunction(node, run.code)
+	default:
+		growth.inHidden(run.code, func() {
+			growth.inParameters(run.code)
+			growth.inCode(run.code.Body())
+		})
 	}
 }
 
@@ -431,7 +528,9 @@ func (growth *growthSearch) inMember(access *shimast.Node) {
 	case analyzer.checker.GetSymbolAtLocation(access.Name()) == nil:
 		growth.inUnknown(access)
 	case analyzer.isPrimitive(access.Expression()) ||
-		analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(access.Expression())):
+		analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(access.Expression())),
+		access.Name().Text() == lengthProperty && analyzer.hasLengthOfList(access.Expression()) &&
+			analyzer.replacedOperationOf(access.Expression()) == "":
 	default:
 		accessors := analyzer.accessorsNamed(access.Name().Text(), accessOf(access), access.Expression())
 		if analyzer.callsGlobalObject(access) {
@@ -466,8 +565,7 @@ func (analyzer *Analyzer) givesGlobal(name string) bool {
 		return !file.IsDeclarationFile && hasPart(file.AsNode(), func(part *shimast.Node) bool {
 			switch part.Kind {
 			case shimast.KindIdentifier:
-				return part.Text() == name && (part.Parent.Kind != shimast.KindPropertyAccessExpression ||
-					part.Parent.Expression() != part)
+				return part.Text() == name && !isOnlyRead(part)
 			case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
 				return part.Text() == name
 			default:
@@ -478,6 +576,21 @@ func (analyzer *Analyzer) givesGlobal(name string) bool {
 	analyzer.givenGlobals[name] = gives
 
 	return gives
+}
+
+// isOnlyRead reports whether an identifier stands where nothing can write it: as the
+// function of a call or of a new, as the object of a member, as a type or a base class, or
+// in instanceof.
+func isOnlyRead(identifier *shimast.Node) bool {
+	switch parent := identifier.Parent; parent.Kind {
+	case shimast.KindTypeReference, shimast.KindExpressionWithTypeArguments:
+		return true
+	case shimast.KindBinaryExpression:
+		return parent.AsBinaryExpression().OperatorToken.Kind == shimast.KindInstanceOfKeyword
+	default:
+		return (isCallKind(parent.Kind) || parent.Kind == shimast.KindPropertyAccessExpression) &&
+			calleeOf(parent) == identifier
+	}
 }
 
 // inMembers does the same for the fields that a node reads or writes without naming
@@ -590,7 +703,7 @@ func (growth *growthSearch) inElement(target *shimast.Node) {
 
 	if growth.mayBeHeld(list) {
 		growth.addsKey(target, target.AsElementAccessExpression().ArgumentExpression)
-	} else if analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(list)) == noCollection {
+	} else if !analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(list)) {
 		growth.inWrite(target)
 	}
 }
@@ -670,14 +783,14 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 
 	// A variable with a method of the library in it, such as all.add.bind(all), says
 	// nothing about the object that the method changes.
-	if !growth.analyzer.callsStandardLibrary(call) ||
-		callee.Kind == shimast.KindIdentifier && !growth.analyzer.isGlobalLibrary(callee) {
+	switch {
+	case !growth.analyzer.callsPlatform(call):
+		growth.inOtherCall(call)
+	case callee.Kind == shimast.KindIdentifier && !growth.analyzer.isPlatformName(callee):
 		growth.inUnknown(call)
-
-		return
+	default:
+		growth.inLibrary(call, callee)
 	}
-
-	growth.inLibrary(call, callee)
 }
 
 // inFunction searches the code of a function that is called, with its parameters
@@ -732,10 +845,14 @@ func (growth *growthSearch) inLibrary(call, callee *shimast.Node) {
 		growth.adds(call)
 	}
 
-	growth.inArguments(call, callee)
+	if !growth.givesArguments(call) {
+		growth.adds(call)
+	}
 
-	if growth.analyzer.runsProjectCode(call, callee) || growth.analyzer.runsReplacedOperation(callee) {
+	if growth.analyzer.runsReplacedOperation(callee) {
 		growth.inUnknown(call)
+	} else if growth.analyzer.runsProjectCode(call, callee) {
+		growth.inFunctionOfLibrary(call)
 	}
 }
 
@@ -750,33 +867,26 @@ func (growth *growthSearch) inMethod(call, receiver *shimast.Node, method string
 	}
 }
 
-// inArguments judges what a function of the standard library does with its arguments.
-func (growth *growthSearch) inArguments(call, callee *shimast.Node) {
-	name := accessedName(callee)
-	// A method of an array, a Set or a Map changes its object and none of its
-	// arguments. A function such as Reflect.apply can change them.
-	keepsArguments := name != nil && (slices.Contains(keptByFunctions(), name.Text()) ||
-		growth.analyzer.isMethodOfCollection(callee))
+// givesArguments reports whether a function of the library that gets the value which is read
+// leaves it as it is: a function that only reads what it gets does, and a method of an
+// array, a Set or a Map changes its object and none of its arguments. A function such as
+// Object.assign can change them.
+func (growth *growthSearch) givesArguments(call *shimast.Node) bool {
+	analyzer := growth.analyzer
+	name := analyzer.libraryCall(call)
 
-	for _, argument := range call.Arguments() {
-		argument = skipOuter(argument)
-
-		switch {
-		case isFunctionExpression(argument):
-		case growth.analyzer.mayBeFunction(argument):
-			growth.inUnknown(call)
-		case growth.mayBeHeld(argument) && !keepsArguments:
-			growth.adds(call)
-		default:
-		}
-	}
+	return name != "" && analyzer.recursion.graph.onlyReads(name) ||
+		call.Kind == shimast.KindCallExpression && analyzer.isMethodOfCollection(skipOuter(call.Expression())) ||
+		!slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
+			return !isFunctionExpression(skipOuter(argument)) && growth.mayBeHeld(skipOuter(argument))
+		})
 }
 
 // isMethodOfCollection reports whether a function is a member of an array, a Set or a
 // Map.
 func (analyzer *Analyzer) isMethodOfCollection(callee *shimast.Node) bool {
 	return accessedName(callee) != nil &&
-		analyzer.collectionOf(analyzer.presentType(callee.Expression())) != noCollection
+		analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(callee.Expression()))
 }
 
 // runsReplacedOperation reports whether a function is a method that the program
@@ -795,18 +905,27 @@ func (analyzer *Analyzer) runsProjectCode(call, callee *shimast.Node) bool {
 	}
 
 	receiver := callee.Expression()
-	isConverting := slices.Contains([]string{
-		joinMethod, toStringMember, toLocaleStringMember, sortMethod, toSortedMethod, concatMethod,
-	}, accessedName(callee).Text())
 
 	switch {
 	case analyzer.isPrimitive(receiver):
 		return !analyzer.arePrimitive(call.Arguments())
-	case analyzer.collectionOf(analyzer.presentType(receiver)) != noCollection:
-		return isConverting && !analyzer.holdsPrimitives(receiver)
+	case analyzer.isMethodOfCollection(callee):
+		isConverting := slices.Contains([]string{
+			joinMethod, toStringMember, toLocaleStringMember, sortMethod, toSortedMethod, concatMethod,
+		}, accessedName(callee).Text())
+
+		return isConverting && !analyzer.holdsPrimitives(receiver) || !analyzer.arePrimitive(call.Arguments())
 	default:
-		return !analyzer.isPlainFunctionOf(receiver, call)
+		return true
 	}
+}
+
+// runsGenerator reports whether a function of the library can run the code of a generator
+// that the program made at another place.
+func runsGenerator(name string) bool {
+	owner, _, _ := strings.Cut(name, memberSeparator)
+
+	return slices.Contains([]string{"Generator", "AsyncGenerator", iteratorTypeName, iteratorConstructor}, owner)
 }
 
 // inGrowing judges a method that adds an element: to add the one that is read
@@ -820,40 +939,6 @@ func (growth *growthSearch) inGrowing(call *shimast.Node, method string) {
 		growth.adds(call)
 	default:
 		growth.addsKey(call, arguments[settings.FirstArgument])
-	}
-}
-
-// keptByFunctions are the functions of the standard library that read a value
-// they get and neither change nor keep it.
-func keptByFunctions() []string {
-	return []string{
-		fromMethod,
-		"fromEntries",
-		isArrayMethod,
-		stringifyMethod,
-		"log",
-		"info",
-		"warn",
-		"error",
-		"debug",
-		keysMethod,
-		valuesMethod,
-		entriesMethod,
-		concatMethod,
-		hasMethod,
-		getMethod,
-		includesMethod,
-		indexOfMethod,
-		unionMethod,
-		intersectionMethod,
-		differenceMethod,
-		symmetricDifferenceMethod,
-		isSubsetOfMethod,
-		isSupersetOfMethod,
-		isDisjointFromMethod,
-		"max",
-		"min",
-		"is",
 	}
 }
 
@@ -930,7 +1015,7 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	}
 
 	return !growth.areApart(growth.rootBehind(expression), growth.root) && !growth.isMadeAfter(expression) &&
-		analyzer.canMeet(expression, growth.held)
+		analyzer.canMeet(expression, growth.held) && !analyzer.staysInside(expression, growth.held, growth.whole)
 }
 
 // isMadeAfter reports whether the function has got the value that is read from its
@@ -1025,12 +1110,21 @@ func (analyzer *Analyzer) canStandForSame(expression, held *shimast.Node) bool {
 
 	first := analyzer.checker.GetTypeAtLocation(skipOuter(expression))
 	second := analyzer.checker.GetTypeAtLocation(skipOuter(held))
-	kind := analyzer.collectionOf(first)
 
-	if kind == noCollection || analyzer.collectionOf(second) == noCollection {
+	if !analyzer.isCollectionType(first) || !analyzer.isCollectionType(second) {
 		return !isPrimitiveType(first) && !isPrimitiveType(second)
 	}
 
+	return slices.ContainsFunc(presentMembers(first), func(one *shimchecker.Type) bool {
+		return slices.ContainsFunc(presentMembers(second), func(other *shimchecker.Type) bool {
+			return analyzer.areOneKind(one, other)
+		})
+	})
+}
+
+// areOneKind reports whether two collections can be the same one by their types.
+func (analyzer *Analyzer) areOneKind(first, second *shimchecker.Type) bool {
+	kind := analyzer.collectionOf(first)
 	if kind != analyzer.collectionOf(second) {
 		return false
 	}

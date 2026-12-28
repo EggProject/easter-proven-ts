@@ -91,7 +91,15 @@ func (prover *prover) judgeLoop(current *loop, specification *loopSpecification)
 		return
 	}
 
-	prover.reportEnd(node, prover.endOf(current, node))
+	current.node = node
+	end := prover.endOf(current, node)
+	current.open = prover.openLoopOf(node, end)
+
+	if current.open != nil && !end.endless && !end.waits && hasNumericEnd(node) {
+		current.open.measures = prover.measuresOf(current, node)
+	}
+
+	prover.judgeNest(current)
 }
 
 // endOf decides whether a loop ends. A loop on which no path comes back to its
@@ -233,10 +241,17 @@ func isFalse(current smt.Term) bool { return current.Text == settings.FalseText 
 
 // reportEnd reports a loop that is endless or that is not proven to end.
 func (prover *prover) reportEnd(node *shimast.Node, end loopEnd) {
+	if open := prover.openLoopOf(node, end); open != nil {
+		prover.endings = append(prover.endings, open.ending)
+	}
+}
+
+// openLoopOf is the loop with its message when it is endless or not proven to end, or nil.
+func (prover *prover) openLoopOf(node *shimast.Node, end loopEnd) *openLoop {
 	prover.judged[node] = true
 
 	if end.reason == "" && !end.endless || prover.isReportedAsTraversal(node) {
-		return
+		return nil
 	}
 
 	analyzer := prover.analyzer
@@ -252,7 +267,7 @@ func (prover *prover) reportEnd(node *shimast.Node, end loopEnd) {
 		ending.message = report.Format()
 	}
 
-	prover.endings = append(prover.endings, ending)
+	return &openLoop{ending: ending, measures: nil}
 }
 
 // unprovenLoop is a loop whose end is not proven, with its message. It is reported when

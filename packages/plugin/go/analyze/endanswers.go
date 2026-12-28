@@ -39,6 +39,8 @@ type endAnswers struct {
 	mentions *functionMentions
 	// recursion proves that the calls of the project end.
 	recursion *recursionProof
+	// places finds the edges of its call graph by the place of the call.
+	places *runIndex
 	// structures proves that a walk along the parts of a value ends.
 	structures *structures
 }
@@ -60,6 +62,7 @@ func newEndAnswers() endAnswers {
 		endingLoops:    map[*shimast.Node]bool{},
 		mentions:       nil,
 		recursion:      nil,
+		places:         nil,
 		structures:     nil,
 	}
 }

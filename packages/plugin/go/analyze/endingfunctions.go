@@ -211,15 +211,15 @@ func listFunctions() []endingGroup {
 		{arrayConstructorName, arrayClauses, fromMethod, runs.converting()},
 		{arrayConstructorName, arrayClauses, "fromAsync", runs.converting().calling(thenMethod)},
 		{
-			"IteratorObject",
+			iteratorTypeName,
 			"sec-iterator.prototype.",
 			"drop every filter find flatMap forEach map reduce some take toArray",
 			runs.overriding().calling("next return"),
 		},
 		{arrayConstructorName, arrayClauses, "isArray of", keeps},
-		{"IteratorConstructor", "sec-iterator.", "concat from zip zipKeyed", runs.converting()},
-		{"Generator", "sec-generator.prototype.", "next return throw", keeps},
-		{"AsyncGenerator", "sec-asyncgenerator-prototype-", "next return throw", keeps},
+		{iteratorConstructor, "sec-iterator.", "concat from zip zipKeyed", runs.converting()},
+		{"Generator", "sec-generator.prototype.", iteratorSteps, keeps},
+		{"AsyncGenerator", "sec-asyncgenerator-prototype-", iteratorSteps, keeps},
 	}
 }
 
@@ -242,10 +242,10 @@ func collectionFunctions() []endingGroup {
 			"symmetricDifference union", keeps.runningOwn().calling("has keys next")},
 		{weakSetTypeName, "sec-weakset.prototype.", "add delete has", keeps},
 		{"WeakRef", "sec-weak-ref.prototype.", "deref", keeps},
-		{"DisposableStack", "sec-disposablestack.prototype.", "adopt defer move use", keeps},
-		{"DisposableStack", "sec-disposablestack.prototype.", "dispose", keeps.runningHeld()},
-		{"AsyncDisposableStack", "sec-asyncdisposablestack.prototype.", "adopt defer move use", keeps},
-		{"AsyncDisposableStack", "sec-asyncdisposablestack.prototype.", "disposeAsync", keeps.runningHeld()},
+		{disposableStack, "sec-disposablestack.prototype.", "adopt defer move use", keeps},
+		{disposableStack, "sec-disposablestack.prototype.", "dispose", keeps.runningHeld()},
+		{asyncDisposableStack, "sec-asyncdisposablestack.prototype.", "adopt defer move use", keeps},
+		{asyncDisposableStack, "sec-asyncdisposablestack.prototype.", "disposeAsync", keeps.runningHeld()},
 		{mapTypeName, keyed, getOrInsertMethod, keeps},
 		{mapTypeName, keyed, getOrInsertComputedMethod, runs},
 		{weakMapTypeName, weak, getOrInsertMethod, keeps},
@@ -329,7 +329,7 @@ func textFunctions() []endingGroup {
 		{"BigIntConstructor", "sec-bigint.", "asIntN asUintN", converting},
 		{symbolConstructorName, "sec-symbol.", "for keyFor", converting},
 		{symbolTypeName, "sec-symbol.prototype.", "toString valueOf", converting},
-		{"RegExp", "sec-regexp.prototype.", "exec test toString", converting.runningOwn()},
+		{regularExpressionName, "sec-regexp.prototype.", "exec test toString", converting.runningOwn()},
 		{"DateConstructor", "sec-date.", "now parse UTC", converting},
 		{dateObject, "sec-date.prototype.", "getDate getDay getFullYear getHours getMilliseconds getMinutes getMonth " +
 			"getSeconds getTime getTimezoneOffset getUTCDate getUTCDay getUTCFullYear getUTCHours getUTCMilliseconds " +

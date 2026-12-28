@@ -268,6 +268,35 @@ func Conjuncts(current Term) []Term {
 	return conjuncts
 }
 
+// Required are terms that follow from a term: its conjuncts and, where two paths come
+// together in an if-then-else, what both of them require.
+func Required(current Term) []Term {
+	var required []Term
+	for _, conjunct := range Conjuncts(current) {
+		required = append(append(required, conjunct), requiredByBoth(conjunct)...)
+	}
+
+	return required
+}
+
+// requiredByBoth are the terms that both results of an if-then-else require.
+func requiredByBoth(conjunct Term) []Term {
+	parts := listParts(conjunct.Text)
+	if len(parts) != conditionalParts || parts[settings.FirstElement] != "ite" {
+		return nil
+	}
+
+	first := Required(term(parts[len(parts)-singleTerm-singleTerm], Boolean))
+	second := Required(term(parts[len(parts)-singleTerm], Boolean))
+
+	return slices.DeleteFunc(first, func(one Term) bool {
+		return !slices.ContainsFunc(second, func(other Term) bool { return other.Text == one.Text })
+	})
+}
+
+// conditionalParts are the parts of (ite condition first second).
+const conditionalParts = 4
+
 // Relax turns a strict comparison of two doubles into the comparison that
 // also holds when they are equal (< into <=, > into >=), and reports false
 // for any other term.

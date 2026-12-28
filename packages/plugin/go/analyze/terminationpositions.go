@@ -12,6 +12,8 @@ import (
 const (
 	execMethod    = "exec"
 	indexOfMethod = "indexOf"
+	// lastIndexField is where a regular expression with the flag g or y goes on.
+	lastIndexField = "lastIndex"
 )
 
 // movesPosition reports whether every round of a loop searches the same text for the
@@ -322,6 +324,6 @@ func keepsPattern(use *shimast.Node) bool {
 	access := withOuter(use).Parent
 
 	return access.Kind == shimast.KindPropertyAccessExpression && access.Expression() == withOuter(use) &&
-		(access.Name().Text() == "lastIndex" && callOf(access) == nil ||
+		(access.Name().Text() == lastIndexField && callOf(access) == nil ||
 			slices.Contains([]string{execMethod, "test"}, access.Name().Text()) && callOf(access) != nil)
 }

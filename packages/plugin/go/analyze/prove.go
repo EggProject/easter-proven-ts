@@ -112,6 +112,8 @@ type prover struct {
 	parts []*shimast.Node
 	// rounds are the rounds that are being run, the innermost at the end.
 	rounds []*loopRound
+	// running are the loops whose round runs now, the outermost one first.
+	running []*loop
 	// reads are the values of the fields, elements and calls read so far.
 	reads []readValue
 	fresh int
@@ -207,8 +209,7 @@ func (analyzer *Analyzer) newProver(
 		followed: nil, lending: nil, opaque: nil, observe: nil, hypothesisText: nil, hypotheses: nil,
 
 		parts: code, endings: nil, judged: map[*shimast.Node]bool{}, iterated: map[*shimast.Node]value{},
-		rounds: nil, reads: nil, inputs: noVariables, unjudged: false,
-		code: nil,
+		rounds: nil, reads: nil, inputs: noVariables, unjudged: false, running: nil, code: nil,
 	}
 	prover.expressions = prover.recordingReads(prover.expressionEvaluators())
 	prover.statements = prover.statementExecutors()

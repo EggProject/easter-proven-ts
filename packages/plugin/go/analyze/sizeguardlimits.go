@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +13,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
+
+// nextElement is the step from an index to the length of a list that ends there.
+const nextElement = 1
 
 // isSteadyRead reports whether a field or an element that a loop reads has the same
 // value in every round, or is the length of a list or a text that gets no larger. The
@@ -49,7 +53,32 @@ func (found *growth) holdsLength(value *shimast.Node) bool {
 func (found *growth) checksLength(node *shimast.Node) bool {
 	direction := found.sideInCondition(node, found.sideOfLength)
 
-	return (direction != staysSame || len(found.shortened) == settings.EmptyLength) && found.checks(node, direction)
+	if direction == staysSame && (found.shortens() || found.numberedLength(node.Expression()) != settings.Zero) {
+		return false
+	}
+
+	return found.checks(node, direction)
+}
+
+// numberedLength is the largest length that the writes of the loop to elements at written
+// numbers give a list, or zero without such a write. all[5] = 1 makes a list of one element
+// six long, once, and no further round makes it longer.
+func (found *growth) numberedLength(list *shimast.Node) float64 {
+	longest := float64(settings.Zero)
+
+	for _, target := range found.numbered {
+		index, isNumber := literalNumber(target.AsElementAccessExpression().ArgumentExpression)
+		if isNumber && found.analyzer.canMeet(target.Expression(), list) {
+			longest = math.Max(longest, index+nextElement)
+		}
+	}
+
+	return longest
+}
+
+// shortens reports whether a list can lose an element in the loop.
+func (found *growth) shortens() bool {
+	return found.isShorteningPath || len(found.shortened) > settings.EmptyLength
 }
 
 // checksNumber notes the check of a field that a loop reads, and reports whether there is
@@ -260,7 +289,7 @@ func (prover *prover) doubtOf(current *loop, found *growth) *doubt {
 		}
 
 		if read.node.Kind == shimast.KindElementAccessExpression {
-			doubted.addBound(prover.overState(absentTerm(read.read), current))
+			doubted.addBound(prover.overRound(absentTerm(read.read), current))
 		}
 
 		doubted.addPlace(places, read.valueConstants(), found.placeOf(read.node))

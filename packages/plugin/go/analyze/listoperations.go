@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -42,6 +43,9 @@ func (analyzer *Analyzer) replacedOperationOf(list *shimast.Node) string {
 		return found.changed
 	case analyzer.isArrayLike(analyzer.presentType(list)):
 		return found.arrays
+	case analyzer.hasLengthOfList(list):
+		// Such as string[] | string, or a list of the library with further fields.
+		return cmp.Or(found.arrays, found.collections)
 	default:
 		return found.collections
 	}
@@ -249,7 +253,8 @@ func (analyzer *Analyzer) isPrototypeOfAnotherClass(name *shimast.Node) bool {
 
 	class := skipOuter(access.Expression())
 
-	return class.Kind == shimast.KindIdentifier && class.Text() != stringObject && class.Text() != "RegExp" &&
+	return class.Kind == shimast.KindIdentifier && class.Text() != stringObject &&
+		class.Text() != regularExpressionName &&
 		(analyzer.isGlobalLibrary(class) || analyzer.declaredClass(class) != nil)
 }
 

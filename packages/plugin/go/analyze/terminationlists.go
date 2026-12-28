@@ -24,7 +24,7 @@ func (prover *prover) movesList(loop *shimast.Node) bool {
 	}
 
 	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
-		return prover.movesPosition(loop, part) || prover.movesToward(loop, part)
+		return prover.movesPosition(loop, part) || prover.movesToward(loop, part) || prover.takesFromList(loop, part)
 	})
 }
 
@@ -36,7 +36,7 @@ func (prover *prover) movesToward(loop, part *shimast.Node) bool {
 	}
 
 	if variable := prover.askedVariable(part); variable != nil {
-		return prover.takesElements(loop, variable)
+		return prover.takesElements(loop, variable) || prover.takesFromPath(loop, variable)
 	}
 
 	sides := lessThan(part)

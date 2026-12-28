@@ -1,6 +1,7 @@
 package smt_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -248,5 +249,26 @@ func TestConjunctsAndRelax(test *testing.T) {
 
 	if _, found := smt.Relax(conjuncts[equalityConjunct]); found {
 		test.Errorf("an equality of strings is not relaxed")
+	}
+}
+
+// TestRequired checks that what both paths of an if-then-else require is found, and that
+// nothing is that only one of them says.
+func TestRequired(test *testing.T) {
+	test.Parallel()
+
+	below := smt.Compare("<", floatVariable("index"), floatVariable("length"))
+	first, second := smt.Variable("first", smt.Boolean), smt.Variable("second", smt.Boolean)
+	merged := smt.IfThenElse(first, smt.And(below, second), smt.And(smt.Not(second), below))
+
+	required := smt.Required(smt.And(first, merged))
+
+	texts := make([]string, settings.EmptyLength, len(required))
+	for _, term := range required {
+		texts = append(texts, term.Text)
+	}
+
+	if expected := []string{first.Text, merged.Text, below.Text}; !slices.Equal(texts, expected) {
+		test.Errorf("required: got %v, want %v", texts, expected)
 	}
 }

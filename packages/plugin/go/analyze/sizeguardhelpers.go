@@ -161,6 +161,7 @@ func (edits *fileEdits) limitSource() string {
 		"): any { if (typeof value !== \"number\" || " +
 		"(direction === " + strconv.Itoa(int(neverRises)) + " ? value > before : " +
 		"direction === " + strconv.Itoa(int(neverFalls)) + " ? value < before : " +
+		"direction === " + strconv.Itoa(int(fallsAlways)) + " ? value >= before : " +
 		"before === undefined ? value > " + strconv.Itoa(longestArray) + " : value !== before)) { " +
 		edits.stops() + "} return value; } "
 }

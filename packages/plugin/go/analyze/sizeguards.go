@@ -79,6 +79,8 @@ const (
 	neverRises
 	// neverFalls is a number that the condition compares with a larger value.
 	neverFalls
+	// fallsAlways is the length of a list from which every round takes an element.
+	fallsAlways
 )
 
 // guardGrowth makes sure that code from outside of the program cannot make a traversal

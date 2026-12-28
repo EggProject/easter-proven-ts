@@ -151,6 +151,7 @@ func (flow *programFlow) follow(files []*shimast.SourceFile) {
 
 	for _, call := range flow.calls {
 		flow.decide(call)
+		flow.noteCall(call)
 	}
 }
 

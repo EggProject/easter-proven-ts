@@ -204,6 +204,9 @@ func (term *Term) IsTextLiteral() bool {
 	return term.Sort == String && strings.HasPrefix(term.Text, settings.QuotationMark)
 }
 
+// ReadsText reports whether a term asks for something of a text, also for its length.
+func ReadsText(current Term) bool { return strings.Contains(current.Text, "str.") }
+
 // Holds says that a text contains another one.
 func Holds(text, part Term) Term { return apply(Boolean, "str.contains", text, part) }
 

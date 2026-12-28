@@ -1,0 +1,398 @@
+package analyze
+
+import (
+	"maps"
+	"slices"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// This file says what a place of the program runs, by the call graph: which code of the
+// project, and which functions of the library. The searches for what a loop makes larger
+// go on in that code.
+
+// placeCalls is what the call graph notes about a place beside its edges.
+type placeCalls struct {
+	// library are the names of the functions of the library that run there.
+	library map[string]bool
+	// isOpen says that the place calls a value that code outside of the project gives.
+	isOpen bool
+	// onLibraryObject says that the object of the call can be one that the library made,
+	// such as a Set behind a class of the project with a method add.
+	onLibraryObject bool
+}
+
+// callsAt is what the graph notes about a place.
+func (graph *callGraph) callsAt(site *shimast.Node) *placeCalls {
+	calls, found := graph.calls[site]
+	if !found {
+		calls = &placeCalls{library: map[string]bool{}, isOpen: false, onLibraryObject: false}
+		graph.calls[site] = calls
+	}
+
+	return calls
+}
+
+// noteCall tells the graph what the values say about the function and the object of a call.
+func (flow *programFlow) noteCall(call *callFlow) {
+	isOutside := func(held *entity) bool { return held.kind == outsideEntity }
+
+	if slices.ContainsFunc(call.values, isOutside) {
+		flow.graph.callsAt(call.site).isOpen = true
+	}
+
+	if slices.ContainsFunc(call.receiver.expanded(), func(held *entity) bool {
+		return !isOutside(held) && !flow.isOwnObject(held)
+	}) {
+		flow.graph.callsAt(call.site).onLibraryObject = true
+	}
+}
+
+// isOwnObject reports whether an entity is a function, a class, an object of a class or a
+// literal of the project, that has nothing from the library.
+func (flow *programFlow) isOwnObject(held *entity) bool {
+	switch held.kind {
+	case functionEntity:
+		return true
+	case classEntity, objectEntity:
+		return !held.mixed && held.node != nil && !flow.belongsToLibrary(held) &&
+			(isClass(held.node) || held.node.Kind == shimast.KindObjectLiteralExpression)
+	default:
+		return false
+	}
+}
+
+// placeRun is what a place runs.
+type placeRun struct {
+	// runs are the edges to the code of the project.
+	runs []codeRun
+	// library are the names of the functions of the library, in the order of the alphabet.
+	library []string
+}
+
+// runsAtPlace is what a place runs, and whether all of it is known: no function that the
+// graph does not follow, and no value that code outside of the project gives. The method
+// of a class can be overridden there too, and an object from outside can have an accessor
+// or toJSON of its own. What such code adds is counted while the loop runs, like
+// everything that only other code can do.
+func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
+	none := placeRun{runs: nil, library: nil}
+	if analyzer.recursion == nil || analyzer.isUndecidedCall(site) {
+		return none, false
+	}
+
+	graph := analyzer.recursion.graph
+	if analyzer.places == nil {
+		analyzer.places = newRunIndex(graph, func(codeRun) bool { return false })
+	}
+
+	found := placeRun{runs: analyzer.places.runsAt(site), library: nil}
+	for _, place := range conversionPlaces(site) {
+		found.runs = slices.Concat(found.runs, analyzer.places.runsAt(place))
+	}
+
+	calls := graph.calls[site]
+	if calls == nil {
+		return found, true
+	}
+
+	found.library = slices.Sorted(maps.Keys(calls.library))
+
+	return found, !analyzer.callsUnknown(site, calls)
+}
+
+// callsUnknown reports whether a place can run a function that the program does not show.
+func (analyzer *Analyzer) callsUnknown(site *shimast.Node, calls *placeCalls) bool {
+	return calls.isOpen && !analyzer.callsMethodOfClass(site) && !analyzer.callsMethodOfList(site) ||
+		calls.onLibraryObject && analyzer.namesLibraryMethod(site)
+}
+
+// callsMethodOfList reports whether a call runs a method of the library on an array, a Set or
+// a Map that has no other one. What such a list holds, for example the objects that a caller
+// gives, says nothing about the function that is called.
+func (analyzer *Analyzer) callsMethodOfList(call *shimast.Node) bool {
+	if call.Kind != shimast.KindCallExpression {
+		return false
+	}
+
+	callee := skipOuter(call.Expression())
+
+	return analyzer.isMethodOfCollection(callee) && !analyzer.runsReplacedOperation(callee) &&
+		analyzer.libraryCall(call) != "" && analyzer.takesKnownArguments(call)
+}
+
+// conversionPlaces are the other places at which the graph has the conversions of a node: the
+// parts of a template, and the declaration or the property that a computed name names.
+func conversionPlaces(node *shimast.Node) []*shimast.Node {
+	switch node.Kind {
+	case shimast.KindTemplateExpression:
+		return node.AsTemplateExpression().TemplateSpans.Nodes
+	case shimast.KindComputedPropertyName:
+		return []*shimast.Node{node.Parent}
+	default:
+		return nil
+	}
+}
+
+// callsMethodOfClass reports whether a class of the project declares the function that a
+// call runs: with its body, or as an abstract method, whose bodies the graph finds in the
+// classes that extend the class.
+func (analyzer *Analyzer) callsMethodOfClass(call *shimast.Node) bool {
+	declaration := analyzer.declarationOfCall(call)
+
+	return declaration != nil && isClass(declaration.Parent) &&
+		(isCode(declaration) || declaration.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags) &&
+		analyzer.isProjectFile(sourceFileOf(declaration))
+}
+
+// declarationOfCall is the declaration of the function that the checker finds for a call,
+// a new or a tagged template, or nil.
+func (analyzer *Analyzer) declarationOfCall(call *shimast.Node) *shimast.Node {
+	switch call.Kind {
+	case shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindTaggedTemplateExpression:
+	default:
+		return nil
+	}
+
+	signature := analyzer.checker.GetResolvedSignature(call)
+	if signature == nil {
+		return nil
+	}
+
+	return signature.Declaration()
+}
+
+// namesLibraryMethod reports whether a call that a declaration of the project describes
+// names a method that an object of the library can have too.
+func (analyzer *Analyzer) namesLibraryMethod(call *shimast.Node) bool {
+	declaration := analyzer.declarationOfCall(call)
+	if declaration != nil && isPlatformFile(sourceFileOf(declaration)) {
+		return false
+	}
+
+	name := accessedName(calleeOf(call))
+
+	return name == nil || analyzer.recursion.graph.libraryMethods()[name.Text()]
+}
+
+// libraryMethods are the names of the methods of the library that end.
+func (graph *callGraph) libraryMethods() map[string]bool {
+	if graph.methods == nil {
+		graph.methods = map[string]bool{}
+
+		for name := range graph.ending() {
+			graph.methods[name[strings.LastIndex(name, memberSeparator)+singleMember:]] = true
+		}
+	}
+
+	return graph.methods
+}
+
+// ending are the functions of the library that end.
+func (graph *callGraph) ending() map[string]endingFunction {
+	if graph.listed == nil {
+		graph.listed = endingFunctions()
+	}
+
+	return graph.listed
+}
+
+// libraryCall is the name of the function of the library that a call or a new names, when
+// this is a function that ends and that the program gives no other value, or "".
+func (analyzer *Analyzer) libraryCall(call *shimast.Node) string {
+	declaration := analyzer.declarationOfCall(call)
+	if analyzer.recursion == nil || declaration == nil || !isPlatformFile(sourceFileOf(declaration)) ||
+		analyzer.isReplacedCallee(calleeOf(call)) {
+		return ""
+	}
+
+	name := listedName(libraryName(declaration))
+	if _, isListed := analyzer.recursion.graph.ending()[name]; !isListed {
+		return ""
+	}
+
+	return name
+}
+
+// isReplacedCallee reports whether the program can give the function that a call names,
+// or an object in front of it, another value. A name that is no global one of the platform
+// says nothing about the function that it holds.
+func (analyzer *Analyzer) isReplacedCallee(callee *shimast.Node) bool {
+	callee = skipOuter(callee)
+
+	if callee.Kind == shimast.KindIdentifier {
+		return !analyzer.isPlatformName(callee)
+	}
+
+	name, object := accessedName(callee), skipOuter(callee.Expression())
+	if name == nil || len(analyzer.accessorsNamed(name.Text(), readAccess, object)) > settings.EmptyLength {
+		return true
+	}
+
+	return object.Kind == shimast.KindIdentifier && analyzer.isPlatformVariable(object) &&
+		!analyzer.isPlatformName(object)
+}
+
+// isPlatformVariable reports whether an identifier names a variable that only the platform
+// declares.
+func (analyzer *Analyzer) isPlatformVariable(identifier *shimast.Node) bool {
+	symbol := analyzer.variableOf(identifier)
+
+	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength && isPlatformSymbol(symbol)
+}
+
+// isPlatformName reports whether an identifier names such a variable and the program gives
+// it no other value.
+func (analyzer *Analyzer) isPlatformName(identifier *shimast.Node) bool {
+	return analyzer.isPlatformVariable(identifier) && !analyzer.isReplaced(identifier.Text()) &&
+		!analyzer.givesGlobal(identifier.Text())
+}
+
+// changingFunctions are the functions in the list of those that end that change an object
+// which was there before, or that run the code of a generator which was made elsewhere:
+// everything else in the list only reads what it gets and gives something new. A Date is
+// left out, because its time is no size and no field, and so is the lastIndex of a regular
+// expression (movesLastIndex).
+func changingFunctions() []endingGroup {
+	const lists = "copyWithin fill reverse set sort setFromBase64 setFromHex"
+
+	none := behaving(keepsCallbacks)
+
+	return []endingGroup{
+		{arrayTypeName, "", "copyWithin fill pop push reverse shift sort splice unshift", none},
+		{"Map WeakMap", "", "clear delete set getOrInsert getOrInsertComputed", none},
+		{"Set WeakSet", "", "add clear delete", none},
+		{typedArrayNames(), "", lists, none},
+		{"ArrayBuffer SharedArrayBuffer", "", "grow resize transfer transferToFixedLength", none},
+		{"DataView", "", "setBigInt64 setBigUint64 setFloat16 setFloat32 setFloat64 setInt16 setInt32 setInt8 " +
+			"setUint16 setUint32 setUint8", none},
+		{"Atomics", "", "add and compareExchange exchange or store sub xor", none},
+		{"Generator AsyncGenerator", "", iteratorSteps, none},
+		{iteratorTypeName, "", "drop every filter find flatMap forEach map reduce some take toArray", none},
+		{iteratorConstructor, "", "concat from zip zipKeyed", none},
+		{disposableStack, "", "adopt defer dispose move use", none},
+		{asyncDisposableStack, "", "adopt defer disposeAsync move use", none},
+		{objectConstructorName, "", "assign", none},
+		{"URLSearchParams", "", "append delete set sort", none},
+	}
+}
+
+// onlyReads reports whether a function of the library changes nothing that was there
+// before the call.
+func (graph *callGraph) onlyReads(name string) bool {
+	if graph.changing == nil {
+		graph.changing = map[string]bool{}
+
+		for _, group := range changingFunctions() {
+			for changing := range group.members() {
+				graph.changing[changing] = true
+			}
+		}
+	}
+
+	name = listedName(name)
+	_, isListed := graph.ending()[name]
+
+	return isListed && !graph.changing[name]
+}
+
+// readsOnly reports whether every function of the library that runs at a place, except one,
+// changes nothing.
+func (analyzer *Analyzer) readsOnly(found placeRun, except string) bool {
+	return !slices.ContainsFunc(found.library, func(name string) bool {
+		return listedName(name) != except && !analyzer.recursion.graph.onlyReads(name)
+	})
+}
+
+// makesNewTarget reports whether a call is Object.assign with a new object as its target.
+func makesNewTarget(name string, call *shimast.Node) bool {
+	arguments := call.Arguments()
+
+	return name == assigningFunction && len(arguments) > settings.EmptyLength &&
+		skipOuter(arguments[settings.FirstArgument]).Kind == shimast.KindObjectLiteralExpression
+}
+
+// changesBytes reports whether a function of the library is a method of a typed array: what
+// it changes are the numbers of this array
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-properties-of-the-%typedarrayprototype%-object).
+func changesBytes(name string) bool {
+	owner, _, _ := strings.Cut(name, memberSeparator)
+
+	return slices.Contains(typedArrays(), owner)
+}
+
+// movesLastIndex reports whether a function of the library can write lastIndex of a regular
+// expression that it gets or that it belongs to
+// (https://tc39.es/ecma262/multipage/text-processing.html#sec-regexpbuiltinexec).
+func movesLastIndex(name string) bool {
+	owner, method, _ := strings.Cut(name, memberSeparator)
+	ofText := []string{matchMethod, matchAllMethod, replaceMethod, replaceAllMethod, searchMethod, splitMethod}
+
+	return owner == regularExpressionName || owner == stringObject && slices.Contains(ofText, method)
+}
+
+// takesKnownArguments reports whether no argument of a call of the library runs code that
+// the call graph does not show at the call: a function has to be written there or be one
+// that a name always stands for, and what is read element by element has to be a list, a
+// Set or a Map, because the code of a generator belongs to the place that made it.
+func (analyzer *Analyzer) takesKnownArguments(call *shimast.Node) bool {
+	signature := analyzer.checker.GetResolvedSignature(call)
+
+	for position, argument := range call.Arguments() {
+		if !analyzer.isKnownArgument(argument, analyzer.walksParameter(signature, position)) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// isKnownArgument is takesKnownArguments for one argument, whose elements the library reads
+// when it isWalked.
+func (analyzer *Analyzer) isKnownArgument(argument *shimast.Node, isWalked bool) bool {
+	if argument.Kind == shimast.KindSpreadElement {
+		return analyzer.iteratesKnown(argument.Expression())
+	}
+
+	if analyzer.typeMayBeCallable(analyzer.checker.GetTypeAtLocation(argument)) &&
+		!analyzer.isKnownFunction(argument) {
+		return false
+	}
+
+	return !isWalked || !analyzer.isReadArgument(argument, "") || analyzer.iteratesKnown(argument)
+}
+
+// iteratesKnown reports whether taking the elements of a value runs no code of the project.
+func (analyzer *Analyzer) iteratesKnown(expression *shimast.Node) bool {
+	return analyzer.iteratesPlainly(expression) || analyzer.stepsPlainly(expression) ||
+		analyzer.givesListIterator(expression)
+}
+
+// isKnownFunction reports whether an argument is a function that is written there, one that
+// a name of the project always stands for, or one of the platform such as Number.
+func (analyzer *Analyzer) isKnownFunction(argument *shimast.Node) bool {
+	inner := skipOuter(argument)
+	if isFunctionExpression(inner) {
+		return true
+	}
+
+	if inner.Kind != shimast.KindIdentifier {
+		return false
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(inner)
+
+	return symbol != nil && analyzer.functionOfSymbol(symbol) != nil || analyzer.isPlatformName(inner)
+}
+
+// isWrittenIn reports whether a function is an argument of a call: whoever searches the call
+// reads it there.
+func isWrittenIn(call, function *shimast.Node) bool {
+	isFunction := func(argument *shimast.Node) bool { return skipOuter(argument) == function }
+
+	return (call.Kind == shimast.KindCallExpression || call.Kind == shimast.KindNewExpression) &&
+		slices.ContainsFunc(call.Arguments(), isFunction)
+}

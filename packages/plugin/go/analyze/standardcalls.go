@@ -31,6 +31,11 @@ const (
 	asyncGeneratorTypeName = "AsyncGenerator"
 	generatorTypeName      = "Generator"
 	iteratorTypeName       = "IteratorObject"
+	iteratorConstructor    = "IteratorConstructor"
+	disposableStack        = "DisposableStack"
+	asyncDisposableStack   = "AsyncDisposableStack"
+	// iteratorSteps are the methods that run the code of a generator.
+	iteratorSteps = "next return throw"
 )
 
 // The methods of the standard library that store or write.
@@ -41,6 +46,12 @@ const (
 	insertMethod         = "getOrInsert"
 	insertComputedMethod = "getOrInsertComputed"
 	groupByMethod        = "groupBy"
+)
+
+// The methods of a text that take a regular expression.
+const (
+	matchMethod  = "match"
+	searchMethod = "search"
 )
 
 // collectionStores are the methods of a collection of the standard library
@@ -65,6 +76,7 @@ const (
 	promiseConstructor    = "PromiseConstructor"
 	promiseLikeName       = "PromiseLike"
 	regularExpressionName = "RegExp"
+	infinityName          = "Infinity"
 	objectTypeName        = "Object"
 	stringTypeName        = "String"
 	weakMapTypeName       = "WeakMap"
