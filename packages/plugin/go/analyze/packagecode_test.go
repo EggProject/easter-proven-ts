@@ -304,7 +304,8 @@ func packagesWithBranches() map[string]packageWithBranches {
 				modulesOfUses: branches, inBrowsers: unknownClamp,
 				runningModule: wrongClamp,
 			},
-			want: []string{notProvenResult, wrongResultOf(runningModule)},
+			// The undecided file can run code that no file shows, so it hides the wrong one.
+			want: []string{notProvenResult},
 		},
 		"a field for bundlers": {
 			files: map[string]string{
@@ -353,6 +354,18 @@ func TestEveryBranchOfAPackageIsProven(test *testing.T) {
 			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
+}
+
+// TestUndecidedBranchDoesNotHideAWrongOne holds that a wrong file is reported beside one whose
+// result nobody can decide.
+func TestUndecidedBranchDoesNotHideAWrongOne(test *testing.T) {
+	test.Parallel()
+
+	one := packagesWithBranches()["one wrong"]
+	one.files[runningModule] = "export function priceOf(amount) { return JSON.parse(String(amount)); }\n"
+
+	expectMessages(test, analyzePackages(test, withFiles(packageOfPrices(declaredClamp, "", usedClamp), one.files)),
+		notProvenResult, wrongResultOf(inBrowser))
 }
 
 // TestCodeOfAnExcludedPackageIsNotRead holds that "exclude" keeps the plugin out

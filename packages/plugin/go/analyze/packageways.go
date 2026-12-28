@@ -24,12 +24,6 @@ func namesOfWays() []string {
 	}
 }
 
-// modulesOfWays are the modules of Node.js that give the loaded files, the object process,
-// or code in a text (https://nodejs.org/api/).
-func modulesOfWays() []string {
-	return []string{moduleName, processName, "vm", "repl", "inspector", "inspector/promises", "test"}
-}
-
 // processName is the global object process of Node.js, and the module that gives it.
 const processName = "process"
 
@@ -40,7 +34,7 @@ func (analyzer *Analyzer) wayToEveryFile(file *shimast.SourceFile) *shimast.Node
 		analyzer.firstUse(file, processName, readsHarmlessMember),
 		analyzer.firstUse(file, "globalThis", namesHarmlessMember),
 		analyzer.firstUse(file, "global", namesHarmlessMember),
-		importOfWay(file),
+		unknownModule(file),
 		wayInText(file.AsNode()),
 	)
 
@@ -53,17 +47,6 @@ func (analyzer *Analyzer) wayToEveryFile(file *shimast.SourceFile) *shimast.Node
 	}
 
 	return analyzer.wayOutOfModule(file)
-}
-
-// importOfWay is the first import of one of modulesOfWays, or nil.
-func importOfWay(file *shimast.SourceFile) *shimast.Node {
-	for _, specifier := range file.Imports() {
-		if slices.Contains(modulesOfWays(), strings.TrimPrefix(specifier.Text(), "node:")) {
-			return specifier
-		}
-	}
-
-	return nil
 }
 
 // wayInText is the first text in a node that is one of the names above, which a pattern
@@ -216,12 +199,24 @@ func (analyzer *Analyzer) wayOutOfModule(file *shimast.SourceFile) *shimast.Node
 	}
 
 	for _, use := range slices.Concat(named[moduleName], named[requireName]) {
-		if !isNameOfMember(use) && !analyzer.reachesNoFile(use) {
+		if !isNameOfMember(use) && analyzer.isOfRunner(use) && !analyzer.reachesNoFile(use) {
 			return use
 		}
 	}
 
 	return nil
+}
+
+// isOfRunner reports whether exports, module or require is, or can be, the variable that the
+// runner gives to a CommonJS file. A var of the file itself has its value, and only a variable
+// of a function or of an ES module is another one.
+func (analyzer *Analyzer) isOfRunner(name *shimast.Node) bool {
+	symbol := analyzer.symbolOfUse(name)
+
+	return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
+		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return enclosingFunction(declaration) == nil && !isEcmaScriptModule(sourceFileOf(declaration))
+		})
 }
 
 // isOfFile reports whether arguments belongs to the file, and to no function.

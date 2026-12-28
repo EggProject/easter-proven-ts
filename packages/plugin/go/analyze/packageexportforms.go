@@ -484,16 +484,24 @@ func (exported *commonExports) isKnownUse(node *shimast.Node) bool {
 		return isReadOfOuterThis(node)
 	case node.Kind != shimast.KindIdentifier || isNameOfMember(node):
 		return true
-	case node.Text() == exportsName:
-		return exported.isKnownObject(node)
-	case node.Text() == moduleName:
-		return exported.isKnownModule(node)
-	case node.Text() == requireName:
-		return requiredName(node.Parent) != "" || isTypeQuestion(node)
 	case node.Text() == argumentsName:
 		return ownerOfThis(node) != nil
-	default:
+	case !slices.Contains([]string{exportsName, moduleName, requireName}, node.Text()):
 		return true
+	default:
+		return !exported.common.analyzer.isOfRunner(node) || exported.isKnownVariable(node)
+	}
+}
+
+// isKnownVariable takes in a use of a variable that the runner gives to the file.
+func (exported *commonExports) isKnownVariable(node *shimast.Node) bool {
+	switch node.Text() {
+	case exportsName:
+		return exported.isKnownObject(node)
+	case moduleName:
+		return exported.isKnownModule(node)
+	default:
+		return requiredName(node.Parent) != "" || isTypeQuestion(node)
 	}
 }
 

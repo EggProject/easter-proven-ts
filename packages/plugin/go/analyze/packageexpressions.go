@@ -544,13 +544,11 @@ func (evaluator *packageEvaluator) looselyEqual(
 	node *shimast.Node, left, right packageValue,
 ) (smt.Term, bool) {
 	switch {
-	case left.isUnknown() || right.isUnknown():
-		return smt.BooleanLiteral(false), false
 	case isNothing(left):
 		return evaluator.isNullish(node, right), true
 	case isNothing(right):
 		return evaluator.isNullish(node, left), true
-	case left.kind != unknownKind || right.kind != unknownKind:
+	case left.isUnknown() || right.isUnknown() || left.kind != unknownKind || right.kind != unknownKind:
 		return smt.BooleanLiteral(false), false
 	case left.term.Sort == right.term.Sort:
 		return strictEqualValues(*left.value, *right.value), true
@@ -572,7 +570,14 @@ func (evaluator *packageEvaluator) equalNumbers(node *shimast.Node, left, right 
 	)
 }
 
+// typeOf follows typeof. It never throws for a global value, also when nobody declares it.
 func (evaluator *packageEvaluator) typeOf(node *shimast.Node) packageValue {
+	asked := skipOuter(node.Expression())
+	if asked.Kind == shimast.KindIdentifier && evaluator.analyzer.isUseOfGlobal(asked) &&
+		!evaluator.prover.isUndefinedIdentifier(asked) {
+		return evaluator.opaque(node, smt.String)
+	}
+
 	operand := evaluator.evaluate(node.Expression())
 
 	switch {

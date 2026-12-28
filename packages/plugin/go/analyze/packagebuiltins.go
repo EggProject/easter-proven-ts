@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -27,7 +28,7 @@ func globalObjects() []string { return []string{"globalThis", "global", "window"
 // changeOfBuiltIns is the first place of a file that can change a function of JavaScript
 // itself, or nil.
 func (analyzer *Analyzer) changeOfBuiltIns(file *shimast.SourceFile) *shimast.Node {
-	if change := analyzer.changeByName(file); change != nil {
+	if change := cmp.Or(analyzer.changeByName(file), analyzer.wayToUnseenCode(file)); change != nil {
 		return change
 	}
 
@@ -90,7 +91,7 @@ func (analyzer *Analyzer) isHiddenPrototype(node *shimast.Node) bool {
 }
 
 // runsText reports whether a node runs a text as code: under the name of the function that
-// does as a text, by a timer, or by the import of a file that is a text itself.
+// does as a text, by a timer that is a member of an object, or by the import of a file that is a text itself.
 func (analyzer *Analyzer) runsText(node *shimast.Node) bool {
 	switch node.Kind {
 	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
@@ -101,8 +102,8 @@ func (analyzer *Analyzer) runsText(node *shimast.Node) bool {
 			return !hasTextArgument(node)
 		}
 
-		return isTimer(node.Expression()) && len(node.Arguments()) > settings.EmptyLength &&
-			analyzer.isTextType(analyzer.checker.GetTypeAtLocation(node.Arguments()[settings.FirstElement]))
+		return isAccess(node.Expression()) && isNameOfTimer(textOfKey(keyOfAccess(node.Expression()))) &&
+			!analyzer.runsWrittenFunction(node)
 	default:
 		return false
 	}
@@ -135,21 +136,25 @@ func writesPrototype(text *shimast.Node) bool {
 		(text.Parent.Kind != shimast.KindElementAccessExpression || isWritten(text.Parent))
 }
 
-func isTimer(callee *shimast.Node) bool {
-	if isAccess(callee) {
-		callee = keyOfAccess(callee)
-	}
-
-	return isNamed(callee, "setTimeout") || isNamed(callee, "setInterval")
-}
-
 // isUseOfGlobal reports whether a name stands for a global value and for no variable of the
 // file. The types of Node.js are not there, so global has no declaration.
 func (analyzer *Analyzer) isUseOfGlobal(use *shimast.Node) bool {
-	symbol := analyzer.checker.GetSymbolAtLocation(use)
+	symbol := analyzer.symbolOfUse(use)
 
-	return !isNameOfMember(use) && (use.Parent.Kind == shimast.KindShorthandPropertyAssignment || symbol == nil ||
-		len(symbol.Declarations()) == settings.EmptyLength || analyzer.isGlobalLibrary(use))
+	return !isNameOfMember(use) && (symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
+		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return isStandardLibraryFile(sourceFileOf(declaration))
+		}))
+}
+
+// symbolOfUse is the symbol of the value that a name stands for. In { price } the name also
+// is that of a member.
+func (analyzer *Analyzer) symbolOfUse(use *shimast.Node) *shimast.Symbol {
+	if use.Parent.Kind == shimast.KindShorthandPropertyAssignment && use.Parent.Name() == use {
+		return analyzer.checker.GetShorthandAssignmentValueSymbol(use.Parent)
+	}
+
+	return analyzer.checker.GetSymbolAtLocation(use)
 }
 
 // keepsBuiltIn reports whether a use of a global object reads a member of it, calls it, or

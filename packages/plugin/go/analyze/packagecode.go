@@ -466,10 +466,13 @@ func (manifests *packageManifests) foldersOfPackage(importing *shimast.SourceFil
 	return found
 }
 
+// byteOrderMark can stand before the text of a file, and TypeScript leaves it out.
+const byteOrderMark = "\ufeff"
+
 // rests notes the digest of a file that the proofs rest on, so that a bundler that keeps
 // results runs the plugin again when the file changes. A file that is not there gets an
 // empty digest, because the proofs rest on its absence. It reports whether the file still
-// ends with the text that was read, which has no byte order mark, and is written in UTF-8.
+// has the text that was read, which has no byte order mark, and is written in UTF-8.
 // After a change it notes the digest of what was read, so that the next run sees it.
 func (code *packageCode) rests(name, text string) bool {
 	content, readError := os.ReadFile(filepath.FromSlash(name))
@@ -479,7 +482,7 @@ func (code *packageCode) rests(name, text string) bool {
 		return false
 	}
 
-	isRead := strings.HasSuffix(string(content), text)
+	isRead := strings.TrimPrefix(string(content), byteOrderMark) == text
 	if !isRead {
 		content = []byte(text)
 	}
