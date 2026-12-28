@@ -321,6 +321,16 @@ func isCalled(node *shimast.Node) bool {
 	return call != nil && call.Kind != shimast.KindTaggedTemplateExpression
 }
 
+// listedCallOf is the call whose callee an expression is, or nil. It is nil for a tagged
+// template too, which has no list of arguments.
+func listedCallOf(node *shimast.Node) *shimast.Node {
+	if !isCalled(node) {
+		return nil
+	}
+
+	return callOf(node)
+}
+
 // callOf is the call whose callee (calleeOf) an expression is, or nil.
 func callOf(node *shimast.Node) *shimast.Node {
 	parent := node.Parent

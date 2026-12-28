@@ -207,9 +207,11 @@ func (search *listSearch) intoField(list, name *shimast.Node) {
 // member judges a method or a field of a list.
 func (search *listSearch) member(list, access *shimast.Node) {
 	name := access.Name().Text()
-	call := callOf(access)
+	call := listedCallOf(access)
 
 	switch {
+	case call == nil && callOf(access) != nil:
+		search.stop(access, changesPartList)
 	case isWriteTarget(access):
 		if name != lengthProperty || search.keepsSize {
 			search.stop(access, changesPartList)

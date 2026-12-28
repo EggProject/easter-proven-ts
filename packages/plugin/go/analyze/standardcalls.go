@@ -193,10 +193,19 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 
 	walker.runsForStandard(node, function)
 
-	if walker.analyzer.keepsNoArgument(node, function) {
-		return
+	switch {
+	case walker.analyzer.keepsNoArgument(node, function):
+	case node.Kind == shimast.KindTaggedTemplateExpression && !isReading(function):
+		// The first argument is a new array of texts, and no function of the library but
+		// String.raw is made for it.
+		walker.outsideCall(node)
+	default:
+		walker.standardArguments(node, callee, function)
 	}
+}
 
+// standardArguments handles what a function of the library does with its arguments.
+func (walker *ownershipWalker) standardArguments(node, callee *shimast.Node, function standardFunction) {
 	switch {
 	case slices.Contains(firstArgumentWriters()[function.owner], function.name):
 		walker.writesArguments(node, function)
@@ -278,7 +287,7 @@ func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFu
 	var runs []standardRun
 
 	if callee := calleeOf(node); isArrayOwner(function.owner) && isMemberAccess(callee) &&
-		convertsElements(function, len(node.Arguments())) {
+		convertsElements(function, len(argumentsOf(node))) {
 		runs = append(runs, standardRun{
 			object: callee.Expression(), functions: analyzer.elementConversions(callee.Expression()),
 		})
@@ -298,7 +307,8 @@ func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFu
 // settersOf are the setters of the objects that a function of the standard
 // library writes.
 func (analyzer *Analyzer) settersOf(node *shimast.Node, function standardFunction) []standardRun {
-	if !slices.Contains(firstArgumentWriters()[function.owner], function.name) {
+	if !slices.Contains(firstArgumentWriters()[function.owner], function.name) ||
+		node.Kind == shimast.KindTaggedTemplateExpression {
 		return nil
 	}
 

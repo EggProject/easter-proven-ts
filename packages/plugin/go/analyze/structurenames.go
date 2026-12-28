@@ -337,7 +337,7 @@ func (search *valueSearch) givenBy(growth *shimast.Node) {
 		return
 	}
 
-	for _, argument := range growth.Arguments() {
+	for _, argument := range valuesGiven(growth) {
 		search.element(argument)
 	}
 }

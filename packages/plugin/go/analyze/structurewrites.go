@@ -317,7 +317,7 @@ func (found *structures) changesObjects(access *shimast.Node, name string) bool 
 	}
 
 	return object.Kind == shimast.KindIdentifier && found.isOfLibrary(object) &&
-		found.changesWith(object.Text(), callOf(access), name)
+		found.changesWith(object.Text(), listedCallOf(access), name)
 }
 
 // changesWith is changesObjects for a function of an object of the library.

@@ -157,7 +157,7 @@ func (analyzer *Analyzer) makesOwnList(node *shimast.Node) *shimchecker.Type {
 // without new and without a call of Proxy.revocable can make every value with it.
 func (analyzer *Analyzer) madeByProxy(name *shimast.Node) *shimchecker.Type {
 	made := withOuter(name).Parent
-	call := callOf(made)
+	call := listedCallOf(made)
 
 	switch {
 	case made.Kind == shimast.KindNewExpression && skipOuter(made.Expression()) == name:
@@ -212,7 +212,7 @@ func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
 		return false
 	}
 
-	call := callOf(name.Parent)
+	call := listedCallOf(name.Parent)
 
 	return call == nil || len(call.Arguments()) == settings.EmptyLength ||
 		!analyzer.isOfOwnClass(call.Arguments()[settings.FirstArgument])

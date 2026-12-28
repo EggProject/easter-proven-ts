@@ -1228,7 +1228,7 @@ func definedName(name *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	arguments := callOf(name.Parent).Arguments()
+	arguments := listedCallOf(name.Parent).Arguments()
 	if len(arguments) <= settings.SecondArgument || !isWrittenText(skipOuter(arguments[settings.SecondArgument])) {
 		return nil
 	}
@@ -1243,7 +1243,7 @@ func definedObject(name *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	call := callOf(name.Parent)
+	call := listedCallOf(name.Parent)
 	if call == nil || len(call.Arguments()) == settings.EmptyLength || hidesArguments(call) {
 		return nil
 	}
@@ -1286,7 +1286,7 @@ func nameOfAccessor(accessor *shimast.Node) string {
 // definesMembers reports whether a name is that of Object.create with the members of
 // the new object.
 func definesMembers(name *shimast.Node) bool {
-	call := callOf(name.Parent)
+	call := listedCallOf(name.Parent)
 
 	return call == nil || len(call.Arguments()) > settings.SecondArgument
 }

@@ -210,7 +210,7 @@ func (analyzer *Analyzer) useOfMember(access *shimast.Node) mentionUse {
 	case isDropped && slices.Contains(growingMethods(), name.Text()):
 		return growsValue
 	case !isDropped && slices.Contains(methodsThatShareTheirObject(), name.Text()),
-		slices.ContainsFunc(call.Arguments(), analyzer.canKeepReceiver):
+		slices.ContainsFunc(valuesGiven(call), analyzer.canKeepReceiver):
 		return sharesValue
 	default:
 		return readsValue

@@ -689,6 +689,15 @@ func argumentsOf(node *shimast.Node) []*shimast.Node {
 	return arguments
 }
 
+// valuesGiven are the arguments of a call that the program writes: those of a tagged
+// template are the values between its texts. Not every call has a list of arguments, so
+// code that gets any kind of call asks this function or argumentsOf for them.
+func valuesGiven(node *shimast.Node) []*shimast.Node {
+	return slices.DeleteFunc(slices.Clone(argumentsOf(node)), func(argument *shimast.Node) bool {
+		return argument == nil
+	})
+}
+
 // parameterOf names a parameter of a callee in messages.
 func parameterOf(parameter, calleeName string) string {
 	return "parameter " + parameter + " of " + calleeName

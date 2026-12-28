@@ -168,7 +168,7 @@ func (search *madeSearch) setsMade(use *shimast.Node) bool {
 	const argumentsOfSetting = 2
 
 	access := withOuter(use).Parent
-	call := callOf(access)
+	call := listedCallOf(access)
 
 	return call != nil && access.Kind == shimast.KindPropertyAccessExpression && access.Name().Text() == setMethod &&
 		len(call.Arguments()) == argumentsOfSetting && !hidesArguments(call) &&

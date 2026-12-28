@@ -382,7 +382,7 @@ func (search *stepSearch) addParts(growth, loop *shimast.Node, walked *loopWalk)
 		return false
 	}
 
-	for _, argument := range growth.Arguments() {
+	for _, argument := range valuesGiven(growth) {
 		path := search.ofArgument(argument)
 		if path == nil || !path.isLower || !search.found.isGivenOnce(growth, loop, path) {
 			return false

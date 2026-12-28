@@ -276,7 +276,7 @@ func (analyzer *Analyzer) standardSendsOut(node *shimast.Node) bool {
 	if function.owner == objectConstructor || function.owner == reflectNamespace {
 		arguments := argumentsOf(node)
 
-		return len(arguments) > singleArgument &&
+		return len(arguments) > singleArgument && arguments[settings.FirstElement] != nil &&
 			analyzer.isForeignOrHidden(skipOuter(arguments[settings.FirstElement]))
 	}
 

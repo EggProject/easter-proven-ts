@@ -290,7 +290,7 @@ func (walker *ownershipWalker) runsArguments(call *shimast.Node) bool {
 // the holders of the value the method is called on. The body of a function
 // written there is part of a summary already (summarizeNested).
 func (walker *ownershipWalker) callbacks(node *shimast.Node, elements []*holder) {
-	for _, argument := range node.Arguments() {
+	for _, argument := range valuesGiven(node) {
 		if walker.analyzer.takesFunction(node, argument) {
 			walker.callback(node, argument, elements)
 		}
@@ -337,7 +337,7 @@ func (walker *ownershipWalker) furtherArguments(node, callback, function *shimas
 
 	effect := effects.receiver.joined(effects.onAnyArgument())
 
-	for _, argument := range node.Arguments() {
+	for _, argument := range valuesGiven(node) {
 		if argument == callback || isSpread(argument) || walker.analyzer.isCallable(argument) {
 			continue
 		}
@@ -436,7 +436,7 @@ func (analyzer *Analyzer) takesFunction(call, argument *shimast.Node) bool {
 	}
 
 	return analyzer.isCallable(argument) || analyzer.hidesType(argument) &&
-		analyzer.isCallableType(analyzer.parameterType(call, slices.Index(call.Arguments(), argument)))
+		analyzer.isCallableType(analyzer.parameterType(call, slices.Index(argumentsOf(call), argument)))
 }
 
 // parameterType is the type of the parameter of the callee that gets the
@@ -467,7 +467,7 @@ func arrayWriters() []string {
 
 // storedArguments handles the arguments an array method stores in its array.
 func (walker *ownershipWalker) storedArguments(node, callee *shimast.Node, method string, first int) {
-	arguments := node.Arguments()
+	arguments := valuesGiven(node)
 	if method == fillMethod {
 		arguments = arguments[:min(len(arguments), singleArgument)]
 	}
@@ -927,9 +927,9 @@ func (walker *ownershipWalker) arrayResultHolders(node, callee *shimast.Node) []
 	case slices.Contains(sameArrayMethods(), method):
 		return holders
 	case !walker.analyzer.holdsParts(callee.Expression()):
-		return walker.enclosedAmong(unionOfHolders(holders, walker.elementHolders(node.Arguments())))
+		return walker.enclosedAmong(unionOfHolders(holders, walker.elementHolders(valuesGiven(node))))
 	default:
-		return unionOfHolders(holders, walker.elementHolders(node.Arguments()))
+		return unionOfHolders(holders, walker.elementHolders(valuesGiven(node)))
 	}
 }
 
@@ -948,7 +948,7 @@ func (walker *ownershipWalker) callbackResultHolders(node, callee *shimast.Node)
 
 	var holders []*holder
 
-	for _, argument := range node.Arguments() {
+	for _, argument := range valuesGiven(node) {
 		if !walker.analyzer.isCallable(argument) {
 			holders = unionOfHolders(holders, walker.holdersOf(argument))
 
