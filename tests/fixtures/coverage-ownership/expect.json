@@ -104,10 +104,26 @@
       },
       {
         "code": "CP403",
+        "file": "src/fields-of-a-hidden-class.ts",
+        "line": 38,
+        "contains": [
+          "shared is passed to changeWhileInherited, which runs code that can change shared"
+        ]
+      },
+      {
+        "code": "CP403",
         "file": "src/function-that-keeps-itself.ts",
         "line": 28,
         "contains": [
           "item is used after it was captured by the function at src/function-that-keeps-itself.ts:23, which can run after storedByItselfWrong returns"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/fields-of-a-hidden-class.ts",
+        "line": 41,
+        "contains": [
+          "shared is passed to changeWhileConstant, which runs code that can change shared"
         ]
       },
       {

@@ -368,6 +368,7 @@ func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *s
 		})
 	}
 
+	prover.obligateBorrowedAtExit(property.Initializer())
 	prover.judgeSkippedLoops()
 	analyzer.finish(prover)
 }

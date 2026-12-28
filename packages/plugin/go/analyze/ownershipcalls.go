@@ -87,7 +87,12 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 	callee := walker.operands(node)
 	walker.checkedByPredicate(node)
 
-	switch declaration := walker.analyzer.projectCallee(node); {
+	declaration := walker.analyzer.projectCallee(node)
+	if declaration == nil {
+		walker.inheritedConstructor(node)
+	}
+
+	switch {
 	case declaration != nil:
 		effects := walker.analyzer.calledEffects(node, declaration)
 		walker.throwsCaptured(declaration)
@@ -101,7 +106,6 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 	case walker.analyzer.declaredInStandardLibrary(node):
 		walker.standardCall(node, callee)
 	case walker.isDefaultConstructor(node):
-		walker.defaultConstructor(node)
 	default:
 		walker.outsideCall(node)
 	}
@@ -184,30 +188,141 @@ func (walker *ownershipWalker) isDefaultConstructor(node *shimast.Node) bool {
 		walker.analyzer.isProjectFile(sourceFileOf(symbol.ValueDeclaration()))
 }
 
-// defaultConstructor records in a summary what the fields of a class without
-// a constructor run when an object is made. The fields of a class it extends
-// are not followed: they count as code that is not visible.
-func (walker *ownershipWalker) defaultConstructor(node *shimast.Node) {
-	class := walker.symbolOf(skipOuter(node.Expression())).ValueDeclaration()
-	walker.initializers(class)
-
-	if class.ClassLikeData().HeritageClauses != nil {
-		walker.unanalysedCall()
-	}
-}
-
-// initializers walks the values of the fields of a class in a summary: they
-// run before the body of its constructor. A field can hold a function that makes
-// another object of the class. The values of that one do again what the summary is
-// about to record, so they are walked once and not without an end.
-func (walker *ownershipWalker) initializers(class *shimast.Node) {
-	if walker.summary == nil || slices.Contains(walker.initialized, class) {
+// inheritedConstructor records in a summary what the fields run when new or super(...)
+// makes an object and TypeScript shows no constructor of the project for it. A
+// field can hold a function that makes an object of the same class or of another one,
+// so what the fields do is found once for each class, as for a function (effectsOf),
+// and not again at every such place.
+func (walker *ownershipWalker) inheritedConstructor(node *shimast.Node) {
+	if walker.summary == nil {
 		return
 	}
 
-	walker.initialized = append(walker.initialized, class)
-	defer func() { walker.initialized = walker.initialized[:len(walker.initialized)-singleArgument] }()
+	made := walker.analyzer.constructionOf(node)
+	if made == nil {
+		walker.hiddenClass(classValue(node))
 
+		return
+	}
+
+	for _, run := range made.runs {
+		walker.runs(walker.analyzer.effectsOf(run))
+	}
+
+	walker.hiddenClass(made.library)
+
+	if made.replaced {
+		walker.runs(anyEffects())
+	}
+}
+
+// hiddenClass records that the class which an expression stands for is not known. One
+// of the project can write every variable of the project in its fields, also behind the
+// type of a class of the library, which it can extend. Only a name that is declared
+// outside of the project always stands for a class from there; a field with such a
+// name, like constructor, can hold every class.
+func (walker *ownershipWalker) hiddenClass(made *shimast.Node) {
+	if made == nil || walker.analyzer.namesLibraryClass(walker.analyzer.standsFor(made)) {
+		return
+	}
+
+	walker.unanalysedCall()
+
+	if !walker.analyzer.namesPackageClass(walker.analyzer.standsFor(made)) {
+		walker.runs(anyEffects())
+	}
+}
+
+// namesPackageClass reports whether what an expression stands for (standsFor) is a class
+// of a package: a name that the package declares, also as a member of its module. A
+// variable of a module of the package can get another class; a global one is written
+// under its name, as one of the library.
+func (analyzer *Analyzer) namesPackageClass(made *shimast.Node) bool {
+	declaration := made
+	if made.Kind == shimast.KindIdentifier {
+		declaration = declarationOf(analyzer.valueSymbol(made))
+	}
+
+	if declaration == nil || analyzer.isProjectFile(sourceFileOf(declaration)) ||
+		isStandardLibraryFile(sourceFileOf(declaration)) {
+		return false
+	}
+
+	return isClass(declaration) || declaration.Kind == shimast.KindVariableDeclaration &&
+		(isConstantDeclaration(declaration) ||
+			isGlobalVariable(declaration) && !analyzer.isMethodReplaced(nameText(declaration.Name())))
+}
+
+// isGlobalVariable reports whether every file can name a variable without an import: it
+// is declared at the top level of a file that is no module, or in declare global.
+func isGlobalVariable(variable *shimast.Node) bool {
+	around := variable.Parent.Parent.Parent
+	if around.Kind == shimast.KindSourceFile {
+		return around.AsSourceFile().ExternalModuleIndicator == nil
+	}
+
+	return around.Kind == shimast.KindModuleBlock &&
+		around.Parent.AsModuleDeclaration().Keyword == shimast.KindGlobalKeyword
+}
+
+// globalObjectName names the object that holds every global value.
+const globalObjectName = "globalThis"
+
+// namesLibraryClass reports whether an expression always stands for a class of the
+// library: a global name, or a member of a global object, also one that a constant takes
+// out of it with a pattern.
+func (analyzer *Analyzer) namesLibraryClass(made *shimast.Node) bool {
+	if isMemberAccess(made) {
+		name, known := analyzer.accessedName(made)
+
+		return known && analyzer.namesLibrary(made) && analyzer.isGlobalMember(made.Expression(), name)
+	}
+
+	return made.Kind == shimast.KindIdentifier && (analyzer.isLibraryName(made) ||
+		analyzer.isGlobalElement(declarationOf(analyzer.valueSymbol(made))))
+}
+
+// isGlobalElement reports whether a constant takes a class of the library out of a
+// global object: const { NumberFormat } = Intl.
+func (analyzer *Analyzer) isGlobalElement(element *shimast.Node) bool {
+	if element == nil || element.Kind != shimast.KindBindingElement || !isPlainElement(element) ||
+		!isConstantDeclaration(element.Parent.Parent) || element.Parent.Parent.Initializer() == nil {
+		return false
+	}
+
+	object, name := element.Parent.Parent.Initializer(), nameText(keyOfPart(element))
+
+	return analyzer.isGlobalMember(object, name) &&
+		inStandardLibrary(analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(object), name))
+}
+
+// isGlobalMember reports whether a global object still has the member under a name that
+// the library gave it. The object can be one of globalThis itself: globalThis.Intl.
+func (analyzer *Analyzer) isGlobalMember(object *shimast.Node, name string) bool {
+	object = skipOuter(object)
+
+	if len(analyzer.runMembers(memberKey{name: name, kind: placedMember})) > settings.EmptyLength {
+		return false
+	}
+
+	if isMemberAccess(object) {
+		outer, known := analyzer.accessedName(object)
+
+		return known && isGlobalObject(object.Expression()) && analyzer.isGlobalMember(object.Expression(), outer)
+	}
+
+	return isGlobalObject(object) || analyzer.isLibraryName(object)
+}
+
+func isGlobalObject(object *shimast.Node) bool {
+	object = skipOuter(object)
+
+	return object.Kind == shimast.KindIdentifier && object.Text() == globalObjectName
+}
+
+// initializers walks the values of the fields of a class in its summary, or in that
+// of its constructor: they run before the body of the constructor.
+func (walker *ownershipWalker) initializers(class *shimast.Node) {
 	for _, value := range initialValues(class) {
 		walker.expression(value)
 	}

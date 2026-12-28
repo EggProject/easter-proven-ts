@@ -3,6 +3,7 @@ package analyze_test
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -15,9 +16,14 @@ const (
 	storedAtLineNine   = "which stores it at src/main.ts:9"
 	storedInvisibly    = "which can store it, because its body is not visible"
 	priceNotKeptByCall = "[CP200] Contract not proven for parameter item.price of use when it returns"
+	currentCanChange   = "[CP403] current is passed to rely, which runs code that can change current"
 	useCanBreak        = "[CP100] Contract violated: return value of use"
 	// evenAndOdd count a number that can be Infinity.
 	evenAndOdd = "for the recursion even -> odd -> even"
+	// lowAgain is a class Low whose base is code that the plugin does not know: as far as
+	// it knows, that code can make another Low.
+	lowAgain             = "for the recursion new Low -> new Low."
+	replacesNumberFormat = "for (Intl as unknown as { NumberFormat: unknown }).NumberFormat in module top level."
 )
 
 // effectCase is a program and the diagnostics it has to get, in order.
@@ -701,9 +707,9 @@ export function use(item: Item): PositiveOrZeroNumber {
 `)
 }
 
-// TestClassWhoseFieldMakesAnotherObjectOfIt verifies that the values of the fields of
-// a class are read once when a function in them makes another object of the same class,
-// also through a second class, and that a change in them is still seen.
+// TestClassWhoseFieldMakesAnotherObjectOfIt verifies that the analysis ends when a
+// function in a field makes another object of the same class, also through a second
+// class, and that a change by the fields is still seen.
 func TestClassWhoseFieldMakesAnotherObjectOfIt(test *testing.T) {
 	test.Parallel()
 
@@ -722,7 +728,655 @@ export function use(item: Item): PositiveOrZeroNumber { new Low().drop(item); re
 			"[CP100] Contract violated: return value of use",
 			"[CP100] Contract violated: parameter item.price of use when it returns",
 		}},
+		{name: "the second object lowers what the variable got after the first", ends: nil, source: `
+let current: { price: number } = { price: 1 };
+function rely(priced: Priced): PositiveOrZeroNumber {
+  let held: { price: number } = { price: 1 };
+  class Low { public readonly first: number = (held.price = -1); public readonly next = (): Low => new Low(); }
+  new Low();
+  held = current;
+  new Low();
+  return priced.price;
+}
+export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rely(current); }
+`, want: []string{
+			"[CP402] held cannot be moved into the function at src/main.ts:11, which can run after rely returns",
+			"[CP402] held cannot be moved into the function at src/main.ts:11, which can run after rely returns",
+			currentCanChange,
+			"[CP200] Contract not proven for argument priced of rely in use",
+		}},
+		{name: "a field makes an object that lowers what the variable got last", ends: nil, source: `
+function helper(item: { price: number }): void {
+  let held: { price: number } = { price: 1 };
+  class Inner { public readonly lowered: number = (held.price = -1); }
+  class Outer { public readonly inner: Inner = new Inner(); public readonly next = (): Outer => new Outer(); }
+  held = item;
+  new Outer();
+}
+export function use(item: Item): PositiveOrZeroNumber { helper(item); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of helper",
+			"[CP100] Contract violated: return value of use",
+			"[CP100] Contract violated: parameter item.price of use when it returns",
+		}},
 	})
+}
+
+// TestFieldOfADecoratedClass verifies that what the fields of a class do counts also
+// when a decorator, whose code nobody sees, stands on the class or on a member.
+func TestFieldOfADecoratedClass(test *testing.T) {
+	test.Parallel()
+
+	const logged = `
+function logged(target: unknown, context: ClassMethodDecoratorContext): void {
+  if (context.name === "x") { throw new Error(String(target)); }
+}
+`
+
+	expectCases(test, []effectCase{
+		{name: "a plain field", ends: []string{"for @logged in module top level."}, want: nil, source: logged + `
+class Low { public readonly first: number = 1; @logged public name(): string { return "low"; } }
+export function use(item: Item): PositiveOrZeroNumber {
+  const rely = (priced: Priced): PositiveOrZeroNumber => { new Low(); return priced.price; };
+  return rely(item);
+}
+`},
+		{name: "the field lowers a local variable", ends: []string{"for @logged in use."}, source: logged + `
+export function use(): PositiveOrZeroNumber {
+  const current: { price: number } = { price: 1 };
+  class Low {
+    public readonly lowered: number = (current.price = -1);
+    @logged public name(): string { return "low"; }
+  }
+  const rely = (priced: Priced): PositiveOrZeroNumber => { new Low(); return priced.price; };
+  return rely(current);
+}
+`, want: []string{
+			"[CP403] current is used after it was captured by the function at src/main.ts:14",
+			currentCanChange,
+			"[CP100] Contract violated: argument priced.price of rely in use",
+		}},
+	})
+}
+
+// TestFieldsOfAClassThatIsNotNamedCount verifies that the fields of a class without a
+// constructor count when the class made only inherits them, when super(...) reaches
+// them, and when a constant or a value stands for the class.
+func TestFieldsOfAClassThatIsNotNamedCount(test *testing.T) {
+	test.Parallel()
+
+	const (
+		raising  = "{ public readonly raised: number = (current.price = 5); }\n"
+		plain    = "{ public readonly raised: number = 5; }\n"
+		raises   = "class Base " + raising
+		inherits = "class Low extends Base {}\n"
+		makes    = "new Low();"
+	)
+
+	wrong := []string{currentCanChange}
+
+	expectCases(test, []effectCase{
+		{name: "inherited", ends: nil, want: wrong, source: madeWhileRead(raises+inherits, makes)},
+		{name: "in an error", ends: nil, want: wrong, source: madeWhileRead(
+			"class Low extends Error "+raising, `new Low("low");`)},
+		{name: "through super(...)", ends: nil, want: wrong, source: madeWhileRead(
+			raises+"class Low extends Base { public constructor() { super(); } }\n", makes)},
+		{name: "behind a constant", ends: nil, want: wrong, source: madeWhileRead("const Low = class "+raising, makes)},
+		{name: "base behind a constant", ends: nil, want: wrong, source: madeWhileRead(
+			"const Base = class "+raising+inherits, makes)},
+		{
+			name: "written where it is made", ends: nil,
+			want:   wrong,
+			source: madeWhileRead("", "new (class "+raising+")();"),
+		},
+		{name: "in an object", ends: nil, want: wrong, source: madeWhileRead(
+			raises+"const classes = { Base };\n", "new classes.Base();")},
+		{name: "result of a call as the base", ends: nil, want: wrong, source: madeWhileRead(
+			raises+"function base(): typeof Base { return Base; }\nclass Low extends base() {}\n", makes)},
+		{name: "through this of a subclass", ends: nil, want: wrong, source: madeWhileRead(
+			"class Base { public static make(): Base { return new this(); } }\nclass Low extends Base "+raising,
+			"Low.make();")},
+		{name: "one of two classes", ends: nil, want: wrong, source: madeWhileRead(
+			raises+"class Plain "+plain+
+				"function make(Kind: typeof Base | typeof Plain): object { return new Kind(); }\n",
+			"make(Base);")},
+		{name: "a type parameter", ends: nil, want: wrong, source: madeWhileRead(
+			raises+"function make<Kind extends typeof Base>(kind: Kind): object { return new kind(); }\n",
+			"make(Base);")},
+		{
+			name: "behind the type of a class of the library",
+			ends: []string{lowAgain, "for AbortController in module top level."},
+			want: wrong,
+			source: madeWhileRead(
+				"class Low extends AbortController "+raising+
+					"function make(Kind: typeof AbortController): object { return new Kind(); }\n", "make(Low);"),
+		},
+		{name: "a constructor that an assertion hides", ends: nil, want: wrong, source: madeWhileRead(
+			"class Plain {}\nclass Base { public constructor() { current.price = 5; } }\n"+
+				"class Low extends (Base as unknown as typeof Plain) {}\n", makes)},
+		// Another class can stand behind this, so the correct program is refused, too.
+		{name: "a plain field through this", ends: nil, want: wrong, source: madeWhileRead(
+			"class Low { public readonly raised: number = 5; public static make(): Low { return new this(); } }\n",
+			"Low.make();")},
+	})
+}
+
+// TestPlainFieldsOfAClassCountForNothing verifies that the fields of a class change
+// nothing when none of them writes, however the class gets them.
+func TestPlainFieldsOfAClassCountForNothing(test *testing.T) {
+	test.Parallel()
+
+	const (
+		plain = "{ public readonly raised: number = 5; }\n"
+		makes = "new Low();"
+	)
+
+	expectCases(test, []effectCase{
+		{
+			name:   "a plain field, inherited",
+			ends:   nil,
+			want:   nil,
+			source: madeWhileRead("class Base "+plain+"class Low extends Base {}\n", makes),
+		},
+		{
+			name:   "a plain field in an error",
+			ends:   nil,
+			want:   nil,
+			source: madeWhileRead("class Low extends Error "+plain, makes),
+		},
+		{
+			name: "a plain field behind a constant",
+			ends: nil, want: nil, source: madeWhileRead(
+				"const Low = class "+plain, makes),
+		},
+		{name: "a plain field in a namespace", ends: nil, want: nil, source: madeWhileRead(
+			"namespace Shop { export class Low "+plain+"}\n", "new Shop.Low();")},
+		{name: "a plain field with an interface", ends: nil, want: nil, source: madeWhileRead(
+			"interface Raised { readonly raised: number }\nclass Low implements Raised "+plain, makes)},
+	})
+}
+
+// TestCapturedVariableThatGetsAnotherObject verifies that a variable which a function
+// captured can hold another object than the literal it is declared with, when the
+// function around it, or another one there, assigns it.
+func TestCapturedVariableThatGetsAnotherObject(test *testing.T) {
+	test.Parallel()
+
+	const (
+		lowering = "((held as { price: number }).price = -1)"
+		declared = "function helper(item: Priced): void { let held: Priced = { price: 1 }; "
+		uses     = " }\nexport function use(item: Item): PositiveOrZeroNumber { helper(item); return item.price; }\n"
+	)
+
+	lost := "[CP200] Contract not proven for variable held.price of "
+	byLower := []string{lost + "lower when it returns"}
+
+	expectCases(test, []effectCase{
+		{name: "in a function", ends: nil, want: byLower, source: declared +
+			"held = item; const lower = (): number => " + lowering + "; lower();" + uses},
+		{name: "in a field", ends: nil, want: []string{lost + "field lowered when it returns"}, source: declared +
+			"class Step { public readonly lowered: number = " + lowering + "; } held = item; new Step();" + uses},
+		{name: "assigned by another function", ends: nil, want: byLower, source: declared +
+			"const lower = (): number => " + lowering + "; const set = (): void => { held = item; }; set(); lower();" +
+			uses},
+		{name: "a new literal that a second name gets", ends: nil, want: byLower, source: `
+export function use(): void {
+  let held: Priced = { price: 1 };
+  let plain: { price: number } = { price: 1 };
+  plain = held = { price: 2 };
+  const lower = (): void => { if (held.price < 5) { plain.price = -1; } };
+  lower();
+}
+`},
+		{name: "never assigned", ends: nil, want: nil, source: declared +
+			"const read = (): number => held.price; if (read() > item.price) { throw new Error(\"low\"); }" + uses},
+	})
+}
+
+// TestConstructorReadFromAnObject verifies that a new of the field constructor counts
+// every class, because it can hold each one, and that a constant with a class counts
+// that class only.
+func TestConstructorReadFromAnObject(test *testing.T) {
+	test.Parallel()
+
+	const (
+		raising = "{ public readonly raised: number = (current.price = 5); }\n"
+		makes   = "new Low();"
+	)
+
+	wrong := []string{currentCanChange}
+
+	expectCases(test, []effectCase{
+		{name: "the field constructor of an object", ends: nil, want: wrong, source: madeWhileRead(
+			"class Low "+raising+"const low = new Low();\n", "new (low.constructor as typeof Low)();")},
+		{name: "a constant with the field constructor", ends: nil, want: wrong, source: madeWhileRead(
+			"class Low "+raising+"const Kind = new Low().constructor as typeof Low;\n", "new Kind();")},
+		{name: "a base through the field constructor", ends: nil, want: wrong, source: madeWhileRead(
+			"class Base "+raising+"class Low extends (new Base().constructor as typeof Base) {}\n", makes)},
+		{name: "the field constructor under a type with a constructor", ends: nil, want: wrong, source: madeWhileRead(
+			"class Base { public constructor() {} }\nclass Low extends Base "+raising+
+				"const low: Base = new Low();\n", "new (low.constructor as typeof Base)();")},
+		{name: "a base with a constructor through the field constructor", ends: nil, want: wrong, source: madeWhileRead(
+			"class Base { public constructor() { current.price = 5; } }\n"+
+				"class Low extends (new Base().constructor as typeof Base) {}\n", makes)},
+		{name: "a constant with a class that has a constructor", ends: nil, want: wrong, source: madeWhileRead(
+			"const Low = class { public constructor() { current.price = 5; } };\n", makes)},
+		{name: "a constant with a class whose constructor changes nothing", ends: nil, want: nil, source: madeWhileRead(
+			"const Low = class { public constructor() {} };\n", makes)},
+		{name: "a class of the library through a global object", ends: nil, want: nil, source: madeWhileRead(
+			"", "new globalThis.Date(); new Intl.NumberFormat();")},
+		{name: "a class of the library through globalThis", ends: nil, want: nil, source: madeWhileRead(
+			"const { Date: Day } = globalThis;\n", "new Day(); new globalThis.Intl.NumberFormat();")},
+		{
+			name: "a constant with a replaced class",
+			ends: []string{lowAgain, replacesNumberFormat},
+			want: wrong,
+			source: madeWhileRead(
+				"class Low extends Intl.NumberFormat "+raising+
+					"(Intl as unknown as { NumberFormat: unknown }).NumberFormat = Low;\n"+
+					"const { NumberFormat } = Intl;\n", "new NumberFormat();"),
+		},
+	})
+}
+
+// TestClassInThePlaceOfAnother verifies that a class of the project counts which stands
+// in the place of a class of the library.
+func TestClassInThePlaceOfAnother(test *testing.T) {
+	test.Parallel()
+
+	const (
+		raising  = "{ public readonly raised: number = (current.price = 5); }\n"
+		replaces = "class Low extends Date " + raising + "globalThis.Date = Low as unknown as DateConstructor;\n"
+	)
+
+	wrong := []string{currentCanChange}
+	replacesDate := []string{"for globalThis.Date in module top level."}
+	replacesFormat := []string{lowAgain, replacesNumberFormat}
+
+	expectCases(test, []effectCase{
+		{
+			name: "a global name", ends: replacesDate,
+			want:   wrong,
+			source: madeWhileRead(replaces, "new Date();"),
+		},
+		{
+			name:   "through the global object",
+			ends:   replacesDate,
+			want:   wrong,
+			source: madeWhileRead(replaces, "new globalThis.Date();"),
+		},
+		{name: "behind a constant", ends: replacesDate, want: wrong, source: madeWhileRead(
+			replaces+"const Kind = Date;\n", "new Kind();")},
+		{
+			name: "a member of a global object",
+			ends: replacesFormat,
+			want: wrong,
+			source: madeWhileRead(
+				"class Low extends Intl.NumberFormat "+raising+
+					"(Intl as unknown as { NumberFormat: unknown }).NumberFormat = Low;\n", "new Intl.NumberFormat();"),
+		},
+	})
+}
+
+// TestClassGetsAnotherBase verifies that the class counts which the project puts in the
+// place of the base that a class names.
+func TestClassGetsAnotherBase(test *testing.T) {
+	test.Parallel()
+
+	const (
+		plain   = "class Plain {}\n" + raisingClass
+		changes = "Object.setPrototypeOf(Low, Raising);\n"
+	)
+
+	wrong, changesBase := []string{currentCanChange}, []string{changesPrototype}
+
+	expectCases(test, []effectCase{
+		{name: "another base", ends: changesBase, want: wrong, source: madeWhileRead(
+			plain+"class Low extends Plain {}\n"+changes, makesLow)},
+		{name: "another base for super(...)", ends: changesBase, want: wrong, source: madeWhileRead(
+			plain+"class Low extends Plain { public constructor() { super(); } }\n"+changes, makesLow)},
+		{name: "another base through __proto__", ends: nil, want: wrong, source: madeWhileRead(plain+
+			"class Low extends Plain {}\n(Low as unknown as { __proto__: unknown }).__proto__ = Raising;\n", makesLow)},
+		{
+			name: "another base in a static method",
+			ends: []string{"for the recursion Low.change -> Low.change.", changesPrototype},
+			want: wrong,
+			source: madeWhileRead(plain+
+				"class Low extends Plain { public static change(): void { "+
+				"Object.setPrototypeOf(this, Raising); } }\n", makesLow),
+		},
+		{
+			name: "another base through Reflect.set",
+			ends: []string{setsByReflect},
+			want: wrong,
+			source: madeWhileRead(plain+
+				"class Low extends Plain {}\nReflect.set(Low, \"__proto__\", Raising);\n", makesLow),
+		},
+		{name: "another base under a name that is not known", ends: nil, want: wrong, source: madeWhileRead(plain+
+			"class Low extends Plain {}\n"+
+			"function put(key: string): void { (Low as any)[key] = Raising; }\n", makesLow)},
+		{
+			name: "another base through a parameter this",
+			ends: changesBase,
+			want: wrong,
+			source: madeWhileRead(plain+
+				"class Low extends Plain {}\nfunction change(this: object): void { "+
+				"Object.setPrototypeOf(this, Raising); }\nchange.call(Low);\n", makesLow),
+		},
+	})
+}
+
+// TestPrototypeOfAnObjectIsNoBase verifies that another prototype of an object changes no
+// class.
+func TestPrototypeOfAnObjectIsNoBase(test *testing.T) {
+	test.Parallel()
+
+	changesBase := []string{changesPrototype}
+
+	expectCases(test, []effectCase{
+		{
+			name: "another prototype of an object in a constant",
+			ends: changesBase, want: nil, source: madeWhileRead(
+				"class Plain {}\nclass Low extends Plain {}\nconst bare = { size: 1 };\n"+
+					"Object.setPrototypeOf(bare, null);\n", makesLow),
+		},
+		{name: "another prototype of an object", ends: changesBase, want: nil, source: madeWhileRead(
+			"class Plain {}\nclass Low extends Plain {}\nObject.setPrototypeOf({}, null);\n", makesLow)},
+		{name: "a class without a base", ends: changesBase, want: nil, source: madeWhileRead(
+			"class Plain {}\nObject.setPrototypeOf({}, null);\n", "new Plain();")},
+	})
+}
+
+// TestClassNamedThroughAnother verifies which class counts for new shop.Low() and for
+// new new.target(): a namespace names its own class, a value of its type any class.
+func TestClassNamedThroughAnother(test *testing.T) {
+	test.Parallel()
+
+	const (
+		shop    = "namespace Shop { export class Low { public readonly raised: number = 5; } }\n"
+		raising = "class Raising { public readonly raised: number = (current.price = 5); }\n"
+		makes   = "new Shop.Low();"
+	)
+
+	wrong := []string{currentCanChange}
+
+	expectCases(test, []effectCase{
+		{name: "a class of a namespace", ends: nil, want: nil, source: madeWhileRead(shop, makes)},
+		{name: "a constant class in a namespace of a namespace", ends: nil, want: nil, source: madeWhileRead(
+			"namespace Big { export namespace Shop { "+
+				"export const Low = class { public readonly raised: number = 5; }; } }\n", "new Big.Shop.Low();")},
+		{name: "a parameter with the type of the namespace", ends: nil, want: wrong, source: madeWhileRead(shop+raising+
+			"function make(shop: typeof Shop): object { return new shop.Low(); }\n", "make({ Low: Raising });")},
+		{name: "a base out of such a parameter", ends: nil, want: wrong, source: madeWhileRead(shop+raising+
+			"function make(shop: typeof Shop): object { class Next extends shop.Low {} return new Next(); }\n",
+			"make({ Low: Raising });")},
+		{name: "a member that the project writes", ends: nil, want: wrong, source: madeWhileRead(shop+raising+
+			"(Shop as unknown as { Low: unknown }).Low = Raising;\n", makes)},
+		{
+			name: "new.target of a class that extends",
+			ends: []string{"for the recursion new Base -> new Base."},
+			want: wrong,
+			source: madeWhileRead(
+				"class Base { public constructor(item: { price: number }, again: boolean) "+
+					"{ if (again) { new new.target(current, false); } } }\n"+
+					"class Low extends Base { public constructor(item: { price: number }, again: boolean) "+
+					"{ super(item, again); item.price = 5; } }\n", "new Low({ price: 1 }, true);"),
+		},
+	})
+}
+
+// classOfAPackage makes an object of a class that comes from a package.
+type classOfAPackage struct {
+	classes, made string
+	want, ends    []string
+}
+
+// classesOfAPackage are the programs of TestClassOfAPackage.
+func classesOfAPackage() map[string]classOfAPackage {
+	const (
+		list         = "const kinds: { readonly Kind: typeof Thing } = { Kind: Low };\n"
+		raising      = "class Low extends Thing { public readonly raised: number = (current.price = 5); }\n"
+		thing        = "import { Thing } from \"shop\";\n"
+		ofKinds      = "new kinds.Kind();"
+		ofLet        = "new Kind();"
+		extendsThing = "for Thing in module top level."
+	)
+
+	wrong := []string{currentCanChange}
+
+	return map[string]classOfAPackage{
+		"imported alone": {
+			classes: thing, made: "new Thing();", want: nil,
+			ends: []string{"for new Thing() in rely."},
+		},
+		"in its module": {
+			classes: "import * as shop from \"shop\";\n", made: "new shop.Thing();", want: nil,
+			ends: []string{"for new shop.Thing() in rely."},
+		},
+		"in its field": {
+			classes: "import { kinds } from \"shop\";\n", made: ofKinds, want: wrong,
+			ends: []string{"for new kinds.Kind() in rely."},
+		},
+		"in a let of it": {
+			classes: "import { Kind } from \"shop\";\n", made: ofLet, want: wrong,
+			ends: []string{"for new Kind() in rely."},
+		},
+		"in a var of it": {
+			classes: "import { Old } from \"shop\";\n", made: "new Old();", want: wrong,
+			ends: []string{"for new Old() in rely."},
+		},
+		"global": {
+			classes: thing, made: "new Global();", want: nil,
+			ends: []string{"for new Global() in rely."},
+		},
+		"global and written": {
+			classes: thing + raising + "globalThis.Global = Low;\n",
+			made:    "new Global();",
+			want:    wrong,
+			ends:    []string{extendsThing, "for new Global() in rely."},
+		},
+		"in a field of ours": {
+			classes: thing + raising + list, made: ofKinds, want: wrong,
+			ends: []string{extendsThing},
+		},
+		"extended there": {
+			classes: thing, made: "class Next extends Thing {}", want: nil,
+			ends: []string{"for Thing in rely."},
+		},
+	}
+}
+
+// TestClassOfAPackage verifies that a class of a package counts the same, imported by its
+// name or as a member of the module, and that a field or a variable of the package holds
+// any class. A global variable only does when the project writes it.
+func TestClassOfAPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		shop = "export class Thing {}\nexport const kinds: { Kind: typeof Thing };\n" +
+			"export let Kind: typeof Thing;\nexport var Old: typeof Thing;\n" +
+			"declare global { var Global: typeof Thing; }\n"
+		runs = "exports.Thing = class {};\nexports.kinds = { Kind: exports.Thing };\nexports.Kind = exports.Thing;\n" +
+			"exports.Old = exports.Thing;\nglobalThis.Global = exports.Thing;\n"
+	)
+
+	for name, one := range classesOfAPackage() {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectValuesAndEnds(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					installedShop + "/index.d.ts": shop,
+					installedShop + "/index.js":   runs,
+					mainFile:                      madeWhileRead(one.classes, one.made),
+				},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+			}), one.want, one.ends)
+		})
+	}
+}
+
+// TestObjectMadeAfterTheParameter verifies that a constant which holds only its own
+// literal is never the object of a parameter, and that each part of this is needed.
+func TestObjectMadeAfterTheParameter(test *testing.T) {
+	test.Parallel()
+
+	const (
+		start   = "export function use(item: Item): PositiveOrZeroNumber { "
+		counter = "const counter: { price: number } = "
+		literal = "{ price: 1 }; "
+		lower   = "const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; " +
+			"lower(); return item.price; }"
+		strips   = "function strip(box: { inner: { price: number } }): void { box.inner.price = -1; }\n"
+		stripped = "const lower = (): void => { if (item.price < 5) { strip(counter as unknown as " +
+			"{ inner: { price: number } }); } }; lower(); return item.price; }"
+		kept = "[CP200] Contract not proven for variable item.price of lower when it returns"
+	)
+
+	expectCases(test, []effectCase{
+		{name: "another object", ends: nil, want: nil, source: start + counter + literal +
+			"const lower = (): void => { counter.price = item.price; }; lower(); return item.price; }"},
+		{name: "another object with a field of the same name", ends: nil, want: nil, source: start + counter + literal +
+			"const other = { counter: 1 }; const lower = (): void => { counter.price = item.price; }; " +
+			"lower(); return other.counter; }"},
+		{name: "another object in a field", ends: nil, want: nil, source: start + counter + literal +
+			"class Step { public readonly seen: number = (counter.price = item.price); } new Step(); return 1; }"},
+		{name: "a captured variable that gets a new literal", ends: nil, want: nil, source: `
+export function use(): void {
+  let best: Item = { price: 1 };
+  const counter: { price: number } = { price: 0 };
+  const visit = (next: number): void => { if (next > best.price) { counter.price = next; } };
+  best = { price: 2 };
+  visit(3);
+}
+`},
+	})
+
+	for name, source := range map[string]string{
+		"the parameter gets the literal":   start + counter + literal + "item = counter; " + lower,
+		"the constant holds the parameter": start + counter + "item; " + lower,
+		"the variable gets the parameter": start + "let counter: { price: number } = " + literal +
+			"counter = item; " + lower,
+		"the literal holds the parameter": start + "const counter: { inner: { price: number } } = { inner: item }; " +
+			strings.ReplaceAll(lower, "counter.price", "counter.inner.price"),
+		"the literal hides the parameter": strips + start +
+			"const counter = { price: 1, inner: item } as { price: number }; " + stripped,
+		"the literal gets the parameter later": strips + start + counter + literal +
+			"(counter as unknown as { inner: Item }).inner = item; " + stripped,
+		"the literal is made before": "export function around(): PositiveOrZeroNumber { " + counter + literal +
+			strings.ReplaceAll(start, "export function", "function") + lower + " return use(counter); }",
+	} {
+		messages := analyzeSource(test, ownershipTypes+source)
+		if !slices.ContainsFunc(messages, func(message string) bool { return strings.HasPrefix(message, kept) }) {
+			test.Errorf("%s: %q", name, messages)
+		}
+	}
+}
+
+// TestConstantsThatNameEachOtherEndTheAnalysis verifies that the analysis of code that
+// TypeScript rejects ends, because its errors are shown after it.
+func TestConstantsThatNameEachOtherEndTheAnalysis(test *testing.T) {
+	test.Parallel()
+
+	analyzeSource(test, ownershipTypes+`
+// @ts-expect-error
+const First = Second;
+// @ts-expect-error
+const Second = First;
+function make(): number { new First(); return 1; }
+export function use(): number { return make(); }
+`)
+}
+
+// madeWhileRead is a program that makes an object while it reads a readonly field.
+func madeWhileRead(classes, made string) string {
+	return "let current: { price: number } = { price: 1 };\n" + classes +
+		"function rely(item: { readonly price: number }): number { " + made +
+		" return item.price; }\nexport function use(): number { return rely(current); }\n"
+}
+
+// TestFieldThatWritesUnderAnotherType verifies that the initial value of a field, like
+// a function, has to leave what it captures with its conditions.
+func TestFieldThatWritesUnderAnotherType(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "the type of the item stays", ends: nil, want: nil, source: `
+function helper(item: Item): void { class Step { public readonly raised: number = (item.price = 2); } new Step(); }
+export function use(): PositiveOrZeroNumber { helper({ price: 1 }); return 1; }
+`},
+		{name: "wrong", ends: nil, source: `
+function helper(item: Priced): void {
+  class Step { public readonly lowered: number = ((item as { price: number }).price = -1); }
+  new Step();
+}
+export function use(item: Item): PositiveOrZeroNumber { helper(item); return item.price; }
+`, want: []string{"[CP200] Contract not proven for variable item.price of field lowered when it returns"}},
+	})
+}
+
+// TestClassesThatMakeEachOtherAreReadOnce verifies that what the fields of a class do
+// is found once for each class. In the chain every class makes two objects of the one
+// before it, and in the group every class makes an object of every one, so a walk for
+// each way through them would not end in the time of a test. One class lowers a
+// variable, and that is still seen from the last one.
+func TestClassesThatMakeEachOtherAreReadOnce(test *testing.T) {
+	test.Parallel()
+
+	const (
+		levels = 40
+		group  = 15
+	)
+
+	const lowering = "Lowering"
+
+	var chain, together strings.Builder
+
+	last := lowering
+
+	for level := range levels {
+		class := "Level" + strconv.Itoa(level)
+		chain.WriteString(classThatMakes(class, last, last))
+
+		last = class
+	}
+
+	members := make([]string, group)
+	for member := range members {
+		members[member] = "Member" + strconv.Itoa(member)
+	}
+
+	for _, member := range members {
+		together.WriteString(classThatMakes(member, append([]string{lowering}, members...)...))
+	}
+
+	for made, classes := range map[string]string{last: chain.String(), "Member0": together.String()} {
+		expectMessages(test, analyzeSource(test, ownershipTypes+`
+let current: { price: number } = { price: 1 };
+class Lowering { public readonly lowered: number = (current.price = -1); }
+`+classes+`
+function rely(priced: Priced): PositiveOrZeroNumber { new `+made+`(); return priced.price; }
+export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rely(current); }
+`),
+			currentCanChange,
+			"[CP200] Contract not proven for argument priced of rely in use",
+		)
+	}
+}
+
+// classThatMakes is a class with a field for each of the classes whose objects it makes.
+func classThatMakes(name string, made ...string) string {
+	var source strings.Builder
+
+	source.WriteString("class " + name + " {")
+
+	for index, class := range made {
+		source.WriteString(" public readonly make" + strconv.Itoa(index) + " = (): object => new " + class + "();")
+	}
+
+	source.WriteString(" }\n")
+
+	return source.String()
 }
 
 // TestCalleeThatIsChosenAtRunTime verifies the same for the result of a call,
