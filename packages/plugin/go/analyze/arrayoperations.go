@@ -305,7 +305,7 @@ func (prover *prover) derivedArray(
 		identity: newIdentity(), split: groupsOf(operation.source),
 		snapshot: &arraySnapshot{
 			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil,
-			instantiating: false, read: nil, at: nil, literal: false,
+			source: operation.copied, instantiating: false, read: nil, at: nil, literal: false,
 		},
 	})
 }

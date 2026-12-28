@@ -11,6 +11,7 @@ import (
 const (
 	iteratesUnknown = "the loop iterates a value the prover does not analyse"
 	iteratesMutable = "the loop iterates an array that can change while it runs"
+	iteratesChosen  = "the prover does not know which element of another array an iteration gets"
 	readsByIndex    = "the loop reads elements by index, which unrolling would read independently"
 )
 
@@ -106,7 +107,7 @@ func (prover *prover) statementLoop(
 ) *loopSpecification {
 	return &loopSpecification{
 		iteration:       func() bool { return prover.executeStatement(body) },
-		iterationLength: nil, literal: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
+		iterationLength: nil, iterated: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
 		carried: prover.carriedBy(statement), guardAfterBody: false, changes: false,
 	}
 }
@@ -212,11 +213,7 @@ func (prover *prover) iterate(specification *loopSpecification, iterable value) 
 		specification.unrollReason = iteratesMutable
 	default:
 		snapshot := prover.snapshotOf(iterable.array)
-		specification.iterationLength = &snapshot.length
-
-		if snapshot.literal {
-			specification.literal = snapshot
-		}
+		specification.iterationLength, specification.iterated = &snapshot.length, snapshot
 	}
 }
 
@@ -229,10 +226,7 @@ const notUnrolling = -1
 // over the array in order.
 func (prover *prover) iterationElement(iterable value, node *shimast.Node, label string) (value, []smt.Term) {
 	if prover.unrolledPosition == notUnrolling || iterable.array == nil || iterable.mayBeAbsent() {
-		element, facts := prover.iteratedElement(iterable, node, label)
-		prover.iterated = element
-
-		return element, facts
+		return prover.iteratedElement(iterable, node, label)
 	}
 
 	position := float64(prover.unrolledPosition)
@@ -339,7 +333,7 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 
 	specification := &loopSpecification{
 		iteration:       func() bool { return prover.forEachIteration(callback, receiver, label) },
-		iterationLength: nil, literal: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
+		iterationLength: nil, iterated: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
 		carried: prover.carriedBy(callback), guardAfterBody: false, changes: false,
 	}
 	prover.iterate(specification, receiver)

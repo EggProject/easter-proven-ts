@@ -102,9 +102,7 @@ type prover struct {
 	// chainStops are the conditions under which the optional chain being
 	// evaluated stops at one of its ?.
 	chainStops []smt.Term
-	// iterated is the element that the body of the last loop over an array got.
-	iterated value
-	fresh    int
+	fresh      int
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
@@ -196,7 +194,7 @@ func (analyzer *Analyzer) newProver(
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
 		readByIndex: false, groups: nil,
 
-		unrolledPosition: notUnrolling, iterated: unknownValue(),
+		unrolledPosition: notUnrolling,
 	}
 	prover.expressions = prover.expressionEvaluators()
 	prover.statements = prover.statementExecutors()

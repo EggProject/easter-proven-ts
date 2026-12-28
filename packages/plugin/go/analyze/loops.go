@@ -64,26 +64,24 @@ type loop struct {
 	// iterationLength is the length of the array a for...of, forEach or
 	// reduce iterates, when it is known.
 	iterationLength *smt.Term
-	// literal is the array literal that the loop iterates, or nil.
-	literal   *arraySnapshot
-	location  string
-	kind      string
-	guardText string
+	location        string
+	kind            string
+	guardText       string
 	// unrollReason says why bounded unrolling is not used, or is "".
 	unrollReason string
 	slots        []loopSlot
 	bindings     []loopBinding
 	// unknown are the carried bindings that are not numbers, strings or
 	// booleans: they are unknown in the loop and after it.
-	unknown []*shimast.Symbol
-	// element is the element of literal that the body got.
-	element    value
+	unknown    []*shimast.Symbol
 	candidates []candidate
 	kept       []candidate
 	dropped    []candidate
 	entryPath  []smt.Term
 	endPath    []smt.Term
 	unrolled   []unrolledIteration
+	// runs are the obligations of the unrolled iterations, and of the one after them.
+	runs [][]obligation
 	// hypothesesBefore is the number of hypotheses when the loop starts.
 	hypothesesBefore int
 	// stateStart is the number of declarations before the state constants.
@@ -109,8 +107,9 @@ type loopSpecification struct {
 	// incrementor) and reports whether every path through it stopped.
 	iteration       func() bool
 	iterationLength *smt.Term
-	// literal is the array literal that the loop iterates, or nil.
-	literal      *arraySnapshot
+	// iterated is the array that the loop iterates, or nil when it iterates none or
+	// one that can change.
+	iterated     *arraySnapshot
 	node         *shimast.Node
 	guard        *shimast.Node
 	kind         string
@@ -205,6 +204,8 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 		current.unrollReason = "the loop contains another loop"
 	case prover.readByIndex && current.unrollReason == "":
 		current.unrollReason = readsByIndex
+	case specification.iterated != nil && specification.iterated.losesPositions() && current.unrollReason == "":
+		current.unrollReason = iteratesChosen
 	default:
 	}
 
@@ -341,8 +342,6 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		stateNames:       map[string]bool{},
 		before:           nil,
 		iterationLength:  specification.iterationLength,
-		literal:          specification.literal,
-		element:          unknownValue(),
 		guardAfterBody:   specification.guardAfterBody,
 		guard:            nil,
 		guardText:        "",
@@ -358,6 +357,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		entryPath:        prover.path,
 		endPath:          nil,
 		unrolled:         nil,
+		runs:             nil,
 		hypothesesBefore: len(prover.hypotheses),
 		stateStart:       len(prover.declarations),
 		stateEnd:         settings.EmptyLength,
@@ -419,7 +419,6 @@ func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value
 func (prover *prover) runMainIteration(current *loop, specification *loopSpecification) loopExit {
 	headState := prover.state.copied()
 	guard, stopped := prover.runIteration(specification)
-	current.element = prover.iterated
 
 	current.endPath = prover.path
 	current.obligations.end = len(prover.obligations)
@@ -532,9 +531,11 @@ func (prover *prover) leaveLoop(current *loop, specification *loopSpecification,
 }
 
 // unroll executes up to settings.MaximumUnrolledIterations iterations from the state
-// before the loop, for bounded unrolling. Their obligations are dropped:
-// the main iteration records them. Their hypotheses stay, because they only
-// describe new constants, but a question is asked without them first (decide).
+// before the loop, for bounded unrolling. The main iteration records what has to be
+// proven; the obligations of these iterations only give its counterexamples, and one
+// more iteration runs for them when the body has any (obligationOfRun). Their
+// hypotheses stay, because they only describe new constants, but a question is asked
+// without them first (decide).
 func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 	if current.unrollReason != "" {
 		return
@@ -550,7 +551,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 	prover.state, prover.path = current.before.copied(), current.entryPath
 	current.unrolledHypotheses.start = len(prover.hypotheses)
 
-	for iteration := range settings.MaximumUnrolledIterations {
+	for iteration := range current.iterationsToRun() {
 		prover.startLoopEpoch(specification)
 		observed := len(prover.observe)
 
@@ -558,25 +559,43 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 		_, stopped := prover.runIteration(specification)
 		prover.unrolledPosition = notUnrolling
 
-		if stopped {
+		current.runs = append(current.runs, slices.Clone(prover.obligations[obligations:]))
+		prover.obligations = prover.obligations[:obligations]
+
+		if stopped || iteration == settings.MaximumUnrolledIterations {
 			break
 		}
 
-		state := make([]smt.Term, settings.EmptyLength, len(current.slots))
-		for _, binding := range current.bindings {
-			next := prover.nextValue(current, binding)
-			state = append(state, next.term, absentTerm(next))
-		}
-
 		current.unrolled = append(current.unrolled, unrolledIteration{
-			path: prover.path, state: state, observe: iterationObservations(prover.observe[observed:], iteration),
+			path: prover.path, state: prover.stateAtEnd(current),
+			observe: iterationObservations(prover.observe[observed:], iteration),
 		})
 	}
 
 	current.unrolledHypotheses.end = len(prover.hypotheses)
-	prover.obligations, prover.observe = prover.obligations[:obligations], prover.observe[:observe]
+	prover.observe = prover.observe[:observe]
 	prover.path, prover.hypothesisText = path, prover.hypothesisText[:text]
 	prover.startLoopEpoch(specification)
+}
+
+// iterationsToRun is how many iterations unroll executes.
+func (current *loop) iterationsToRun() int {
+	if current.obligations.end > current.obligations.start {
+		return settings.MaximumUnrolledIterations + singleArgument
+	}
+
+	return settings.MaximumUnrolledIterations
+}
+
+// stateAtEnd is the state of a loop at the end of an iteration.
+func (prover *prover) stateAtEnd(current *loop) []smt.Term {
+	state := make([]smt.Term, settings.EmptyLength, len(current.slots))
+	for _, binding := range current.bindings {
+		next := prover.nextValue(current, binding)
+		state = append(state, next.term, absentTerm(next))
+	}
+
+	return state
 }
 
 // iterationObservations labels the values an unrolled iteration observed

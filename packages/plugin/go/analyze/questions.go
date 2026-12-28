@@ -22,9 +22,9 @@ type question struct {
 }
 
 // decide asks z3 without the facts of the unrolled iterations first. They
-// describe only what those iterations read, so a proof seldom needs them, and
-// they are up to settings.MaximumUnrolledIterations copies of the facts of each
-// loop. Only a proof counts: every other answer comes from the whole question.
+// describe only what those iterations read, so a proof seldom needs them, and they
+// are a copy of the facts of each loop for every iteration. Only a proof counts:
+// every other answer comes from the whole question.
 func (prover *prover) decide(asked *question) (smt.Result, error) {
 	narrower := *asked
 	narrower.known = prover.withoutUnrolled(asked.known)

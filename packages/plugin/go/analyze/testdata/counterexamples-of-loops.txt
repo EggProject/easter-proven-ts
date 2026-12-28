@@ -32,3 +32,57 @@ export function f(): PositiveOrZeroNumber { let i = 0; do { i = i - 1; const n: 
 want: [CP200] Contract not proven for return value of f
 want: a value at the start of the loop comes from another loop
 export function f(values: readonly number[]): PositiveOrZeroNumber { let count = 0; for (const value of values) { count = 1 - count; } let total = count; for (const value of values) { total = total * 1; } return total % 2; }
+
+=== a spread literal is unknown to the unrolling
+want: [CP200] Contract not proven for initial value of variable now in f
+export function f(): PositiveOrZeroNumber { let i = 0; for (const v of [...[1, 1, 1], -3]) { const now: PositiveOrZeroNumber = v + i; void now; i = i + 1; } return 1; }
+
+=== the elements of a mapped literal never break it
+want: [CP200] Contract not proven for initial value of variable now in f
+want: the prover does not know which element of another array an iteration gets
+export function f(): PositiveOrZeroNumber { let i = 0; for (const v of [1, 1, 1, -3].map((n: number): number => n)) { const now: PositiveOrZeroNumber = v + i; void now; i = i + 1; } return 1; }
+
+=== the elements of a filtered literal never break it
+want: [CP200] Contract not proven for initial value of variable now in f
+want: the prover does not know which element of another array an iteration gets
+export function f(): PositiveOrZeroNumber { let i = 0; for (const v of [1, 1, 1, -3].filter((n: number): boolean => n < 5)) { const now: PositiveOrZeroNumber = v + i; void now; i = i + 1; } return 1; }
+
+=== the elements of a mapped literal never break the callback
+want: [CP200] Contract not proven for initial value of variable now in f
+want: the prover does not know which element of another array an iteration gets
+export function f(): PositiveOrZeroNumber { let i = 0; [1, 1, 1, -3].map((n: number): number => n).forEach((v: number): void => { const now: PositiveOrZeroNumber = v + i; void now; i = i + 1; }); return 1; }
+
+=== the first element of a mapped literal is known after the loop
+want: [CP200] Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { let i = 0; let first = 1; for (const v of [1, -3].map((n: number): number => n)) { if (i === 0) { first = v; } i = i + 1; } return first; }
+
+=== the objects of a literal never break it
+want: [CP200] Contract not proven for initial value of variable now in f
+export function f(): PositiveOrZeroNumber { let i = 0; for (const v of [{ p: 1 }, { p: 1 }, { p: 1 }, { p: -3 }]) { const now: PositiveOrZeroNumber = v.p + i; void now; i = i + 1; } return 1; }
+
+=== the first element of a parameter is known before the loop
+want: [CP200] Contract not proven for initial value of variable now in f
+export function f(xs: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber { let i = 0; if (xs[0] === 5) { for (const v of xs) { const now: PositiveOrZeroNumber = i === 0 ? v - 5 : 1; void now; i = i + 1; } } return 1; }
+
+=== the first element of a mapped parameter is known before the loop
+want: [CP200] Contract not proven for initial value of variable now in f
+export function f(xs: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber { let i = 0; if (xs[0] === 5) { for (const v of xs.map((n: number): number => n)) { const now: PositiveOrZeroNumber = i === 0 ? v - 5 : 1; void now; i = i + 1; } } return 1; }
+
+=== a callback without a parameter that no run breaks
+want: [CP200] Contract not proven for initial value of variable now in f
+export function f(): PositiveOrZeroNumber { let i = 0; [1, 2].forEach((): void => { const now: PositiveOrZeroNumber = 1 - i; void now; i = i + 1; }); return 1; }
+
+=== a callback without a parameter behind another loop
+want: initial value of variable now in f can break
+want: after 2 iterations of the forEach loop
+export function f(xs: readonly number[]): PositiveOrZeroNumber { let s = 0; for (const x of xs) { s = x; } void s; let i = 0; [1, 2, 3].forEach((): void => { const now: PositiveOrZeroNumber = 1 - i; void now; i = i + 1; }); return 1; }
+
+=== the elements of a mapped parameter break it
+want: initial value of variable now in f can break
+want: after 0 iterations of the for...of loop
+export function f(xs: readonly number[]): PositiveOrZeroNumber { let i = 0; for (const v of xs.map((n: number): number => n * 2)) { const now: PositiveOrZeroNumber = v + i; void now; i = i + 1; } return 1; }
+
+=== the fourth element of a literal breaks it
+want: initial value of variable now in f can break
+want: after 3 iterations of the for...of loop
+export function f(): PositiveOrZeroNumber { let i = 0; for (const v of [1, 1, 1, -4]) { const now: PositiveOrZeroNumber = v + i; void now; i = i + 1; } return 1; }
