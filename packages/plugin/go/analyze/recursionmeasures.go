@@ -207,6 +207,11 @@ func (proof *recursionProof) addArcs(change *sizeChange, run codeRun, kept map[i
 			}
 			change.arcs[arc] = relation == fallingSize
 		}
+
+		// What always falls never rises, and needs no question about it.
+		if relation == fallingSize {
+			return
+		}
 	}
 }
 
@@ -307,14 +312,42 @@ func (call *recordedCall) lengthRelation(numbers measuredNumbers) sizeRelation {
 		}
 	}
 
+	falls := smt.Compare(settings.LessThan, numbers.after, numbers.before)
+	near := without.near(falls)
+
 	switch {
-	case without.proves(smt.Compare(settings.LessThan, numbers.after, numbers.before), without.known):
+	case near.proves(falls, near.known) || without.proves(falls, without.known):
 		return fallingSize
 	case without.proves(smt.Compare(settings.LessOrEqual, numbers.after, numbers.before), without.known):
 		return equalOrFallingSize
 	default:
 		return unrelatedSizes
 	}
+}
+
+// near is the call with only those conditions that name nothing but the constants of a goal.
+// They are enough for most parts, and the results of other calls do not make the question
+// longer.
+func (call *recordedCall) near(goal smt.Term) *recordedCall {
+	named := map[string]bool{}
+	addConstants(named, goal)
+
+	return &recordedCall{
+		prover: call.prover, arguments: call.arguments, answers: call.answers,
+		path: slices.DeleteFunc(slices.Clone(call.path), func(condition smt.Term) bool {
+			return !namesOnly(condition, named)
+		}),
+		known: call.positionsAbout(named),
+	}
+}
+
+// namesOnly reports whether a condition names nothing but some constants.
+func namesOnly(condition smt.Term, allowed map[string]bool) bool {
+	constants := map[string]bool{}
+	addConstants(constants, condition)
+	maps.DeleteFunc(constants, func(constant string, _ bool) bool { return allowed[constant] })
+
+	return len(constants) == settings.EmptyLength
 }
 
 // withoutLargestLength is what lengthFact says about a length, without its upper bound. It
@@ -342,10 +375,8 @@ func withoutLargestLength(hypothesis smt.Term) (smt.Term, bool) {
 // each query has one kind. For a text that gets longer the proof needs a limit that does not
 // come from the largest length of a text.
 func (call *recordedCall) textRelation(before, after partSize, size int, kept map[string]bool) sizeRelation {
-	texts, numbers := call.about(smt.Float), call.about(smt.String)
-	numbers.known = slices.DeleteFunc(numbers.known, func(position int) bool {
-		return call.prover.definitions[position]
-	})
+	bounded := call.about(smt.Float)
+	texts, numbers := bounded.withoutDefinitions(), call.about(smt.String).withoutDefinitions()
 
 	if lengths, areKnown := call.lengthsOfTexts(before, after); areKnown && size != risingSize {
 		if texts.proves(before.isFilled(), texts.known) {
@@ -355,18 +386,30 @@ func (call *recordedCall) textRelation(before, after partSize, size int, kept ma
 		return numbers.lengthRelation(lengths)
 	}
 
-	texts.path = append(texts.path, numbers.limitsOf(before)...)
+	limits := numbers.limitsOf(before)
+	texts.path, bounded.path = append(texts.path, limits...), append(bounded.path, limits...)
 
 	if size == risingSize {
 		return texts.relationOf(
 			before.isShorterThan(after), before.isAtMost(after),
-			func() bool { return texts.staysShort(after, kept) },
+			func() bool { return bounded.staysShort(after, kept) },
 		)
 	}
 
 	return texts.relationOf(
 		after.isShorterThan(before), after.isAtMost(before), func() bool { return true },
 	)
+}
+
+// withoutDefinitions is the call without the definitions, which cost z3 many steps. Those that
+// name only texts are the largest lengths of all texts, and no relation of two texts needs them.
+func (call *recordedCall) withoutDefinitions() *recordedCall {
+	result := *call
+	result.known = slices.DeleteFunc(slices.Clone(call.known), func(position int) bool {
+		return call.prover.definitions[position]
+	})
+
+	return &result
 }
 
 // relationOf asks the solver whether a size falls, which counts only below a limit, or
@@ -469,16 +512,7 @@ func (call *recordedCall) staysShort(text partSize, kept map[string]bool) bool {
 // positionsAbout are the known hypotheses that name nothing but some constants.
 func (call *recordedCall) positionsAbout(allowed map[string]bool) []int {
 	return slices.DeleteFunc(slices.Clone(call.known), func(position int) bool {
-		constants := map[string]bool{}
-		addConstants(constants, call.prover.hypotheses[position])
-
-		for constant := range constants {
-			if !allowed[constant] {
-				return true
-			}
-		}
-
-		return false
+		return !namesOnly(call.prover.hypotheses[position], allowed)
 	})
 }
 
