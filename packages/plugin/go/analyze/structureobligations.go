@@ -8,7 +8,6 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // structureObligation asks every caller of a function for a value without a cycle.
@@ -82,7 +81,7 @@ func (found *structures) argumentOf(run codeRun, parameter *shimast.Node) givenA
 	case run.direct && found.makesList(run):
 		return givenArgument{value: nil, isKnown: true, isOutside: false}
 	case run.direct:
-		return directArgument(run.site, position)
+		return found.directArgument(run, position)
 	}
 
 	if given := found.callbackCall(run.site); given != nil && found.isCallback(given, run.code) &&
@@ -127,9 +126,10 @@ func (found *structures) callsPackage(site *shimast.Node) bool {
 		!isStandardLibraryFile(sourceFileOf(symbol.ValueDeclaration()))
 }
 
-func directArgument(call *shimast.Node, position int) givenArgument {
-	arguments := call.Arguments()
-	if spread := slices.IndexFunc(arguments, isSpread); spread >= settings.FirstArgument && spread <= position {
+func (found *structures) directArgument(run codeRun, position int) givenArgument {
+	arguments, isKnown := found.analyzer.argumentsGiven(run.site)
+	if !isKnown || restPosition(run.code) == position ||
+		position < len(arguments) && arguments[position] == nil || spreadsBefore(arguments, position) {
 		return givenArgument{value: nil, isKnown: false, isOutside: false}
 	}
 
@@ -138,6 +138,13 @@ func directArgument(call *shimast.Node, position int) givenArgument {
 	}
 
 	return givenArgument{value: arguments[position], isKnown: true, isOutside: false}
+}
+
+// spreadsBefore reports whether an argument in front of a position, or at it, is a list that
+// a call spreads.
+func spreadsBefore(arguments []*shimast.Node, position int) bool {
+	return slices.ContainsFunc(arguments[:min(position+singleArgument, len(arguments))],
+		func(argument *shimast.Node) bool { return argument != nil && isSpread(argument) })
 }
 
 // isCallback reports whether the callback of a method is a code.

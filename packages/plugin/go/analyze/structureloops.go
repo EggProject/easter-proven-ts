@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -35,12 +36,7 @@ func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 
 	if loop.Kind == shimast.KindWhileStatement || loop.Kind == shimast.KindForStatement ||
 		loop.Kind == shimast.KindDoStatement {
-		walked := found.walkedVariable(loop)
-		if walked == nil {
-			walked = found.walkedList(loop)
-		}
-
-		if walked != nil {
+		if walked := found.walkIn(loop); walked != nil {
 			judged = found.judgeWalk(walked)
 		}
 	}
@@ -48,6 +44,17 @@ func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 	found.loops[loop] = judged
 
 	return judged
+}
+
+// walkIn finds the walk of a loop, or nil.
+func (found *structures) walkIn(loop *shimast.Node) *loopWalk {
+	for _, find := range []func(*shimast.Node) *loopWalk{found.walkedVariable, found.walkedList, found.walkedTaken} {
+		if walked := find(loop); walked != nil {
+			return walked
+		}
+	}
+
+	return nil
 }
 
 // loopWalk is a variable whose value, or whose elements, get lower in every round.
@@ -239,6 +246,106 @@ func (found *structures) walkedList(loop *shimast.Node) *loopWalk {
 	return nil
 }
 
+// walkedTaken finds the list of a loop whose variable gets an element of it in front of every
+// round, as in for (let node = stack.pop(); node !== undefined; node = stack.pop()). The
+// element of the round belongs to the list then: a round puts lower parts of it in its place.
+func (found *structures) walkedTaken(loop *shimast.Node) *loopWalk {
+	if loop.Kind != shimast.KindForStatement {
+		return nil
+	}
+
+	head := loop.AsForStatement()
+
+	symbol := found.stepVariable(loop)
+	if symbol == nil || !found.isThere(head.Condition, symbol) {
+		return nil
+	}
+
+	next := skipOuter(skipOuter(head.Incrementor).AsBinaryExpression().Right)
+	list := poppedList(next)
+
+	listSymbol := found.listVariable(list)
+	if listSymbol == nil || !found.takesFrom(next, listSymbol) ||
+		!found.takesFrom(skipOuter(symbol.ValueDeclaration().Initializer()), listSymbol) {
+		return nil
+	}
+
+	return found.walkFrom(loop, list, listSymbol, symbol)
+}
+
+// stepVariable is the variable that a for loop declares with a value and that only its last
+// part writes, when the loop has a condition, or nil.
+func (found *structures) stepVariable(loop *shimast.Node) *shimast.Symbol {
+	head := loop.AsForStatement()
+	if head.Initializer == nil || head.Condition == nil || head.Incrementor == nil {
+		return nil
+	}
+
+	written := writtenVariable(skipOuter(head.Incrementor))
+	if written == nil {
+		return nil
+	}
+
+	symbol := found.analyzer.valueSymbol(written)
+	if symbol == nil || len(found.assignmentsIn(loop, symbol)) != singleArgument {
+		return nil
+	}
+
+	if !startsIn(symbol.ValueDeclaration(), head.Initializer) {
+		return nil
+	}
+
+	return symbol
+}
+
+// startsIn reports whether a list of declarations with let declares a variable with a value.
+func startsIn(declaration, list *shimast.Node) bool {
+	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
+		declaration.Parent == list && isBlockScoped(declaration) && declaration.Initializer() != nil
+}
+
+// poppedList is the variable of the list that a call such as stack.pop() is made on, or nil.
+func poppedList(call *shimast.Node) *shimast.Node {
+	call = skipOuter(call)
+	if call.Kind != shimast.KindCallExpression || !isMemberAccess(skipOuter(call.Expression())) {
+		return nil
+	}
+
+	list := skipOuter(skipOuter(call.Expression()).Expression())
+	if list.Kind != shimast.KindIdentifier {
+		return nil
+	}
+
+	return list
+}
+
+// isThere reports whether a condition holds only when a variable is not undefined.
+func (found *structures) isThere(condition *shimast.Node, symbol *shimast.Symbol) bool {
+	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
+		part = skipOuter(part)
+		if part.Kind == shimast.KindBinaryExpression {
+			part = found.differsFromUndefined(part.AsBinaryExpression())
+		}
+
+		return part != nil && part.Kind == shimast.KindIdentifier && found.analyzer.valueSymbol(part) == symbol
+	})
+}
+
+// differsFromUndefined is the left side of a comparison that holds only when this side is not
+// undefined, or nil.
+func (found *structures) differsFromUndefined(comparison *shimast.BinaryExpression) *shimast.Node {
+	isUndefined := found.analyzer.checker.GetTypeAtLocation(comparison.Right).Flags()&
+		shimchecker.TypeFlagsUndefined != noFlags
+	differs := comparison.OperatorToken.Kind == shimast.KindExclamationEqualsEqualsToken ||
+		comparison.OperatorToken.Kind == shimast.KindExclamationEqualsToken
+
+	if !isUndefined || !differs {
+		return nil
+	}
+
+	return skipOuter(comparison.Left)
+}
+
 // filledList is the variable of a list that a condition proves to have an element.
 func filledList(condition *shimast.Node) *shimast.Node {
 	condition = skipOuter(condition)
@@ -330,6 +437,11 @@ func (found *structures) walkOfList(loop, list *shimast.Node) *loopWalk {
 		return nil
 	}
 
+	return found.walkFrom(loop, list, symbol, taken)
+}
+
+// walkFrom judges what a list gets in a loop whose rounds take the element taken from it.
+func (found *structures) walkFrom(loop, list *shimast.Node, symbol, taken *shimast.Symbol) *loopWalk {
 	search := &stepSearch{
 		found: found, home: loop.Statement(), isRoot: func(other *shimast.Symbol) bool { return other == taken },
 		passes: func(*shimast.Node) bool { return true },

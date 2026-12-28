@@ -109,7 +109,7 @@ func (flow *programFlow) importCall(node *shimast.Node) {
 func (flow *programFlow) passArguments(call *callFlow, arguments []*shimast.Node) {
 	for _, argument := range arguments {
 		if argument.Kind == shimast.KindSpreadElement {
-			call.spread, call.direct = true, false
+			call.spread = true
 			call.arguments = append(call.arguments, flow.iterate(argument, flow.of(argument.Expression())))
 		} else {
 			call.arguments = append(call.arguments, flow.of(argument))
@@ -147,6 +147,7 @@ func (flow *programFlow) superCall(call *callFlow, node *shimast.Node) {
 func (flow *programFlow) taggedTemplate(node *shimast.Node, into *valueCell) {
 	tagged := node.AsTaggedTemplateExpression()
 	call := flow.newCall(node, newCell(), into)
+	call.direct = true
 	call.arguments = append(call.arguments, newCell())
 	flow.calls = append(flow.calls, call)
 
@@ -200,12 +201,12 @@ func (flow *programFlow) callsThrough(call *callFlow, callee *shimast.Node) bool
 		return false
 	}
 
-	binds := callee.Name().Text() == "bind"
+	binds := callee.Name().Text() == bindMethod
 	if !binds && callee.Name().Text() != callMethod && callee.Name().Text() != applyMethod {
 		return false
 	}
 
-	call.direct, call.spread = false, true
+	call.spread = true
 	targets, given := call.receiver, newCell()
 	call.receiver = given
 
@@ -285,6 +286,7 @@ func (flow *programFlow) callsReflected(call *callFlow, callee *shimast.Node) bo
 
 	reflected := flow.newCall(call.site, newCell(), call.result)
 	reflected.constructs = callee.Name().Text() == constructFunction
+	reflected.direct = !reflected.constructs
 	flow.passArguments(reflected, list.AsArrayLiteralExpression().Elements.Nodes)
 
 	if !reflected.constructs {
@@ -482,12 +484,21 @@ func (flow *programFlow) giveKept(site *shimast.Node, argument *valueCell) {
 func (flow *programFlow) enterFunction(call *callFlow, target *entity) {
 	made := flow.function(target.node)
 	passing := *call
-	passing.direct, passing.spread = call.direct && !target.bound, call.spread || target.bound
+	passing.direct, passing.spread = flow.isDirect(call, target), call.spread || target.bound
 	call.known = true
 
 	flow.addRun(call.runner, call.site, target.node, passing.direct)
 	flow.pass(&passing, made)
 	flow.takeResult(call, target)
+}
+
+// isDirect reports whether a call gives its arguments to the parameters of a target by their
+// position.
+func (flow *programFlow) isDirect(call *callFlow, target *entity) bool {
+	analyzer := flow.graph.analyzer
+
+	return call.direct && (!target.bound || analyzer.functionBound(call.site) == target.node) &&
+		analyzer.givesByPosition(call.site, target.node)
 }
 
 // addRun adds the edge to a function, unless a place starts a new turn of the function that
@@ -538,7 +549,7 @@ func (flow *programFlow) enterClass(call *callFlow, target *entity) {
 	constructor := constructorOf(target.node)
 	passing := *call
 	passing.receiver = made.self
-	passing.direct = call.direct && !target.bound && constructor != nil
+	passing.direct = flow.isDirect(call, target) && constructor != nil
 	passing.spread = call.spread || target.bound
 	call.known = true
 	flow.graph.add(codeRun{from: call.runner, code: target.node, site: call.site, direct: passing.direct})

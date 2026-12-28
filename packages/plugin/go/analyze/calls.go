@@ -68,6 +68,7 @@ func (prover *prover) plainCall(
 	argumentNodes := node.Arguments()
 	arguments := prover.values(argumentNodes)
 	prover.recordCall(node, arguments)
+	source := prover.partSourceOf(node, callee, receiver, arguments)
 
 	calleeName := nodeText(prover.file, callee)
 
@@ -115,7 +116,7 @@ func (prover *prover) plainCall(
 
 	prover.aliasSettled(then, result)
 
-	return result
+	return prover.comparePart(source, result)
 }
 
 // calledOn is the value a method is called on, or the call of then whose
@@ -138,6 +139,12 @@ func (prover *prover) receiverOf(callee *shimast.Node) value {
 		prover.recordChainStart(callee, receiver)
 
 		return receiver
+	}
+
+	// What makes the function runs in front of the arguments, as take(-1) in take(-1)(2).
+	if callee.Kind != shimast.KindIdentifier && callee.Kind != shimast.KindSuperKeyword &&
+		callee.Kind != shimast.KindImportKeyword && !isFunctionExpression(callee) && !isClass(callee) {
+		prover.value(callee)
 	}
 
 	return unknownValue()
@@ -517,6 +524,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 		if node.Kind == shimast.KindSpreadElement {
 			spread := prover.value(node.Expression())
 			prover.spreads[node] = spread
+			prover.noteSpread(node, spread)
 			prover.implicitRun(node)
 			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
 			prover.nextEpoch()

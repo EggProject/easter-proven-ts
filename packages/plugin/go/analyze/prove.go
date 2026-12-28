@@ -38,6 +38,8 @@ type prover struct {
 	groups *groupReader
 	// spreads are the values of the spread arguments evaluated so far.
 	spreads map[*shimast.Node]value
+	// noted are the sizes that matter for the end of a recursion.
+	noted *notedSizes
 	// exposedSources are the unknown values stored so far, for sourceExposed.
 	exposedSources []exposedSource
 	// exposing are the unknown values that the exposure at work has met, or nil
@@ -212,7 +214,7 @@ func (analyzer *Analyzer) newProver(
 
 		parts: code, endings: nil, judged: map[*shimast.Node]bool{}, iterated: map[*shimast.Node]value{},
 		rounds: nil, reads: nil, inputs: noVariables, unjudged: false,
-		code: nil,
+		code: nil, noted: newNotedSizes(),
 	}
 	prover.expressions = prover.recordingReads(prover.expressionEvaluators())
 	prover.statements = prover.statementExecutors()

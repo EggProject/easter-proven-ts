@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"fmt"
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -19,12 +21,17 @@ type recursionProof struct {
 	calls map[*shimast.Node][]*recordedCall
 	// entries are the values of the parameters at the start of a function.
 	entries map[*shimast.Node][]sizedValue
+	// readToEnd are the parts of generators that a reader in the program reads to their end.
+	readToEnd map[*recursivePart]bool
 }
 
 // recordedCall is a call inside of a strongly connected part, as the prover of
 // the calling function reaches it.
 type recordedCall struct {
-	prover    *prover
+	prover *prover
+	// answers are the answers of the solver, by the goal and what is known: the relation of
+	// two sizes is asked for each set of positions in a part.
+	answers   map[string]bool
 	arguments []sizedValue
 	path      []smt.Term
 	// known are the positions of the hypotheses that hold at the call.
@@ -35,6 +42,11 @@ type recordedCall struct {
 type sizedValue struct {
 	value  value
 	length smt.Term
+	// isMade says that the program has made the list, so that it has the methods of the
+	// library.
+	isMade bool
+	// isSpread says that a call spreads the list, whose length is all that is known.
+	isSpread bool
 }
 
 // The two sizes of a parameter.
@@ -47,7 +59,7 @@ const (
 func newRecursionProof(analyzer *Analyzer) *recursionProof {
 	return &recursionProof{
 		analyzer: analyzer, graph: analyzer.newCallGraph(), calls: map[*shimast.Node][]*recordedCall{},
-		entries: map[*shimast.Node][]sizedValue{},
+		entries: map[*shimast.Node][]sizedValue{}, readToEnd: map[*recursivePart]bool{},
 	}
 }
 
@@ -58,7 +70,18 @@ func (prover *prover) sized(current value) sizedValue {
 		length = prover.snapshotOf(current.array).length
 	}
 
-	return sizedValue{value: current, length: length}
+	return sizedValue{value: current, length: length, isMade: false, isSpread: false}
+}
+
+// sizedArgument is sized for an argument, whose length can be known from the place that
+// made it.
+func (prover *prover) sizedArgument(argument *shimast.Node, current value) sizedValue {
+	result := prover.sized(current)
+	if length, isKnown := prover.lengthOfList(argument, current); isKnown {
+		result.length, result.isMade = length, prover.analyzer.isMadeHere(argument)
+	}
+
+	return result
 }
 
 // startCode notes the function that the prover executes, and the values that its
@@ -80,13 +103,18 @@ func (prover *prover) startCode(function *shimast.Node) {
 
 	for _, parameter := range function.Parameters()[leadingThisParameters(function):] {
 		entry := unknownValue()
+		length := prover.lengthOfPattern(parameter)
 
-		if name := parameter.Name(); name.Kind == shimast.KindIdentifier &&
-			parameter.AsParameterDeclaration().DotDotDotToken == nil {
+		if name := parameter.Name(); name.Kind == shimast.KindIdentifier {
 			entry = prover.state.at(prover.symbolOf(name))
 		}
 
-		entries = append(entries, prover.sized(entry))
+		sized := prover.sized(entry)
+		if length.Text != "" {
+			sized.length = length
+		}
+
+		entries = append(entries, sized)
 	}
 
 	proof.entries[code] = entries
@@ -96,6 +124,8 @@ func (prover *prover) startCode(function *shimast.Node) {
 // connected part. The iterations that bounded unrolling executes are only some of
 // those that a loop can make, so they are left out.
 func (prover *prover) recordCall(node *shimast.Node, arguments []value) {
+	prover.noteBound(node, arguments)
+
 	if prover.code == nil || prover.unrolledPosition != notUnrolling {
 		return
 	}
@@ -108,14 +138,10 @@ func (prover *prover) recordCall(node *shimast.Node, arguments []value) {
 		return
 	}
 
-	sizes := make([]sizedValue, settings.EmptyLength, len(arguments))
-	for _, argument := range arguments {
-		sizes = append(sizes, prover.sized(argument))
-	}
-
 	proof := prover.analyzer.recursion
 	proof.calls[node] = append(proof.calls[node], &recordedCall{
-		prover: prover, arguments: sizes, path: slices.Clone(prover.path), known: prover.allPositions(),
+		prover: prover, arguments: prover.sizedArguments(node, arguments), path: slices.Clone(prover.path),
+		known: prover.allPositions(), answers: map[string]bool{},
 	})
 }
 
@@ -181,6 +207,11 @@ func (proof *recursionProof) addArcs(change *sizeChange, run codeRun, kept map[i
 			}
 			change.arcs[arc] = relation == fallingSize
 		}
+
+		// What always falls never rises, and needs no question about it.
+		if relation == fallingSize {
+			return
+		}
 	}
 }
 
@@ -204,20 +235,26 @@ func (proof *recursionProof) relationOf(run codeRun, kept map[int]bool, compared
 	weakest := fallingSize
 
 	for _, call := range proof.calls[run.site] {
-		if compared.into >= len(call.arguments) {
+		before, after := &proof.entries[run.from][compared.from], call.given(run.code, compared.into)
+		if after == nil || proof.trustsForeignList(run, before, after) {
 			return unrelatedSizes
 		}
 
-		weakest = min(weakest, call.relation(
-			&proof.entries[run.from][compared.from], &call.arguments[compared.into], compared.size,
-			proof.keptConstants(run.from, kept),
-		))
+		weakest = min(weakest, call.relation(before, after, compared.size, proof.keptConstants(run.from, kept)))
 		if weakest == unrelatedSizes {
 			return unrelatedSizes
 		}
 	}
 
 	return weakest
+}
+
+// trustsForeignList reports whether a call whose caller has left the stack gives a list that
+// another program can have made. Such a list can have a slice that never gives a shorter
+// one, and no full stack would stop the recursion.
+func (proof *recursionProof) trustsForeignList(run codeRun, before, after *sizedValue) bool {
+	return after.length.Text != "" && !after.isMade && !isSameValue(before, after) &&
+		proof.graph.component(run.from).leavesStack()
 }
 
 // relation relates the value of a parameter with an argument: the value itself,
@@ -228,11 +265,17 @@ func (call *recordedCall) relation(before, after *sizedValue, size int, kept map
 	}
 
 	numbers := comparedNumbers(before, after)
-	if numbers.before.Text == "" || numbers.areLengths && size == risingSize {
-		return unrelatedSizes
-	}
 
-	return call.provenRelation(&numbers, size, kept)
+	switch {
+	case numbers.before.Text == "" || numbers.areLengths && size == risingSize:
+		return unrelatedSizes
+	case numbers.areLengths:
+		return call.lengthRelation(&numbers)
+	case numbers.before.Sort == smt.String:
+		return call.textRelation(partSize{term: numbers.before}, partSize{term: numbers.after}, size, kept)
+	default:
+		return call.provenRelation(&numbers, size, kept)
+	}
 }
 
 // provenRelation asks the solver how two numbers relate.
@@ -243,7 +286,7 @@ func (call *recordedCall) provenRelation(numbers *measuredNumbers, size int, kep
 	}
 
 	if call.proves(smt.Compare(falls, numbers.after, numbers.before), call.known) &&
-		(numbers.areLengths || call.staysBounded(numbers, size, kept)) {
+		call.staysBounded(numbers, size, kept) {
 		return fallingSize
 	}
 
@@ -254,6 +297,260 @@ func (call *recordedCall) provenRelation(numbers *measuredNumbers, size int, kep
 	return unrelatedSizes
 }
 
+// lengthRelation asks the solver how the lengths of two lists relate. The largest length of
+// a list is no hypothesis: a repetition that makes a list longer never reaches it. What
+// makes a part shorter than its list holds without it (partSource.leavesOut).
+func (call *recordedCall) lengthRelation(numbers *measuredNumbers) sizeRelation {
+	without := *call
+	without.known, without.path = nil, slices.Clone(call.path)
+
+	for _, position := range call.known {
+		if weaker, isLength := withoutLargestLength(call.prover.hypotheses[position]); isLength {
+			without.path = append(without.path, weaker)
+		} else {
+			without.known = append(without.known, position)
+		}
+	}
+
+	falls := smt.Compare(settings.LessThan, numbers.after, numbers.before)
+	near := without.near(numbers)
+
+	switch {
+	case near.proves(falls, near.known) || without.proves(falls, without.known):
+		return fallingSize
+	case without.proves(smt.Compare(settings.LessOrEqual, numbers.after, numbers.before), without.known):
+		return equalOrFallingSize
+	default:
+		return unrelatedSizes
+	}
+}
+
+// near is the call with only those conditions that say what a part is: they lead from its size
+// to other constants, such as the place where it starts, and stop at the size of the whole.
+// They are enough for most parts, and the results of other calls do not make the question
+// longer.
+func (call *recordedCall) near(numbers *measuredNumbers) *recordedCall {
+	whole, named := map[string]bool{}, map[string]bool{}
+	addConstants(whole, numbers.before)
+	addConstants(named, numbers.after)
+
+	conditions := slices.Clone(call.path)
+	for _, position := range call.known {
+		conditions = append(conditions, call.prover.hypotheses[position])
+	}
+
+	for count := settings.EmptyLength; count != len(named); {
+		count = len(named)
+
+		for _, condition := range conditions {
+			addConnected(named, whole, condition)
+		}
+	}
+
+	maps.Copy(named, whole)
+
+	result := *call
+	result.known = call.positionsAbout(named)
+	result.path = slices.DeleteFunc(slices.Clone(call.path), func(condition smt.Term) bool {
+		return !namesOnly(condition, named)
+	})
+
+	return &result
+}
+
+// addConnected adds the constants of a condition that names one of them, except for those of
+// the whole.
+func addConnected(named, whole map[string]bool, condition smt.Term) {
+	constants := map[string]bool{}
+	addConstants(constants, condition)
+	maps.DeleteFunc(constants, func(constant string, _ bool) bool { return whole[constant] })
+
+	for constant := range constants {
+		if named[constant] {
+			maps.Copy(named, constants)
+
+			return
+		}
+	}
+}
+
+// namesOnly reports whether a condition names nothing but some constants.
+func namesOnly(condition smt.Term, allowed map[string]bool) bool {
+	constants := map[string]bool{}
+	addConstants(constants, condition)
+	maps.DeleteFunc(constants, func(constant string, _ bool) bool { return allowed[constant] })
+
+	return len(constants) == settings.EmptyLength
+}
+
+// withoutLargestLength is what lengthFact says about a length, without its upper bound. It
+// reports false for every other hypothesis.
+func withoutLargestLength(hypothesis smt.Term) (smt.Term, bool) {
+	constants := map[string]bool{}
+	addConstants(constants, hypothesis)
+
+	if len(constants) != singleMember {
+		return hypothesis, false
+	}
+
+	for name := range constants {
+		length := smt.Variable(name, smt.Float)
+		if lengthFact(length).Text == hypothesis.Text {
+			return unboundedLengthFact(length), true
+		}
+	}
+
+	return hypothesis, false
+}
+
+// textRelation asks the solver how the lengths of two texts relate. Conditions about texts and
+// conditions about numbers together cost z3 a hundred times as much as each kind alone, so
+// each query has one kind. For a text that gets longer the proof needs a limit that does not
+// come from the largest length of a text.
+func (call *recordedCall) textRelation(before, after partSize, size int, kept map[string]bool) sizeRelation {
+	bounded := call.about(smt.Float)
+	texts, numbers := bounded.withoutDefinitions(), call.about(smt.String).withoutDefinitions()
+
+	if lengths, areKnown := call.lengthsOfTexts(before, after); areKnown && size != risingSize {
+		alone := measuredNumbers{before: before.term, after: before.term, areLengths: false}
+		if near := texts.near(&alone); near.proves(before.isFilled(), near.known) ||
+			texts.proves(before.isFilled(), texts.known) {
+			numbers.path = append(numbers.path, partSize{term: lengths.before}.isFilled())
+		}
+
+		return numbers.lengthRelation(&lengths)
+	}
+
+	limits := numbers.limitsOf(before)
+	texts.path, bounded.path = append(texts.path, limits...), append(bounded.path, limits...)
+
+	if size == risingSize {
+		return texts.relationOf(
+			before.isShorterThan(after), before.isAtMost(after),
+			func() bool { return bounded.staysShort(after, kept) },
+		)
+	}
+
+	return texts.relationOf(
+		after.isShorterThan(before), after.isAtMost(before), func() bool { return true },
+	)
+}
+
+// withoutDefinitions is the call without the definitions, which cost z3 many steps. Those that
+// name only texts are the largest lengths of all texts, and no relation of two texts needs them.
+func (call *recordedCall) withoutDefinitions() *recordedCall {
+	result := *call
+	result.known = slices.DeleteFunc(slices.Clone(call.known), func(position int) bool {
+		return call.prover.definitions[position]
+	})
+
+	return &result
+}
+
+// relationOf asks the solver whether a size falls, which counts only below a limit, or
+// whether it stays or falls.
+func (call *recordedCall) relationOf(falls, staysOrFalls smt.Term, hasLimit func() bool) sizeRelation {
+	switch {
+	case call.proves(falls, call.known) && hasLimit():
+		return fallingSize
+	case call.proves(staysOrFalls, call.known):
+		return equalOrFallingSize
+	default:
+		return unrelatedSizes
+	}
+}
+
+// limitsOf says about a text on which side of the numbers that the code compares its length
+// with the length is, as far as the conditions about numbers show it.
+func (call *recordedCall) limitsOf(text partSize) []smt.Term {
+	var limits []smt.Term
+
+	for _, length := range call.prover.lengths {
+		if length.text.Text != text.term.Text {
+			continue
+		}
+
+		itself := call.positionsAbout(map[string]bool{length.number.Text: true})
+
+		for _, threshold := range slices.Sorted(maps.Keys(length.thresholds)) {
+			limits = append(limits, call.sideOf(length.number, smt.Length(length.text), threshold, itself)...)
+		}
+	}
+
+	return limits
+}
+
+// sideOf is the first relation of a length to a number that some conditions prove, stated for
+// the length as a text has it.
+func (call *recordedCall) sideOf(length, ofText smt.Term, threshold float64, known []int) []smt.Term {
+	for _, operator := range []string{settings.GreaterOrEqual, settings.LessThan, settings.LessOrEqual} {
+		if call.proves(smt.Compare(operator, length, smt.Number(threshold)), known) {
+			return []smt.Term{smt.Compare(operator, ofText, smt.Number(threshold))}
+		}
+	}
+
+	return nil
+}
+
+// lengthsOfTexts are the numbers that the prover has for the lengths of two texts.
+func (call *recordedCall) lengthsOfTexts(before, after partSize) (measuredNumbers, bool) {
+	result := measuredNumbers{before: unknownValue().term, after: unknownValue().term, areLengths: true}
+
+	for _, length := range call.prover.lengths {
+		if length.text.Text == before.term.Text {
+			result.before = length.number
+		}
+
+		if length.text.Text == after.term.Text {
+			result.after = length.number
+		}
+	}
+
+	return result, result.before.Text != "" && result.after.Text != ""
+}
+
+// about is the call with only those conditions that name nothing of one sort.
+func (call *recordedCall) about(without smt.Sort) *recordedCall {
+	sorts := map[string]smt.Sort{}
+	for _, declaration := range call.prover.declarations {
+		sorts[declaration.Name] = declaration.Sort
+	}
+
+	names := func(condition smt.Term) bool {
+		if smt.HasOperationOn(condition, without) {
+			return true
+		}
+
+		constants := map[string]bool{}
+		addConstants(constants, condition)
+		maps.DeleteFunc(constants, func(constant string, _ bool) bool { return sorts[constant] != without })
+
+		return len(constants) > settings.EmptyLength
+	}
+
+	return &recordedCall{
+		prover: call.prover, arguments: call.arguments,
+		path: slices.DeleteFunc(slices.Clone(call.path), names),
+		known: slices.DeleteFunc(slices.Clone(call.known), func(position int) bool {
+			return names(call.prover.hypotheses[position])
+		}),
+		answers: call.answers,
+	}
+}
+
+// staysShort proves that a text which gets longer stays below a length that every run
+// shares, from the path and from the parameters that no call of the part changes.
+func (call *recordedCall) staysShort(text partSize, kept map[string]bool) bool {
+	return call.proves(smt.LengthAtMost(text.term, smt.LargestSafeInteger), call.positionsAbout(kept))
+}
+
+// positionsAbout are the known hypotheses that name nothing but some constants.
+func (call *recordedCall) positionsAbout(allowed map[string]bool) []int {
+	return slices.DeleteFunc(slices.Clone(call.known), func(position int) bool {
+		return !namesOnly(call.prover.hypotheses[position], allowed)
+	})
+}
+
 // measuredNumbers are the numbers that a measure compares before and after a call. The
 // first one has no text when there is no measure.
 type measuredNumbers struct {
@@ -261,7 +558,7 @@ type measuredNumbers struct {
 	areLengths    bool
 }
 
-// comparedNumbers are the two values, or the lengths of two arrays.
+// comparedNumbers are the two values, or the lengths of two lists.
 func comparedNumbers(before, after *sizedValue) measuredNumbers {
 	none := measuredNumbers{before: unknownValue().term, after: unknownValue().term, areLengths: false}
 
@@ -269,12 +566,12 @@ func comparedNumbers(before, after *sizedValue) measuredNumbers {
 	case before.value.mayBeAbsent() || after.value.mayBeAbsent():
 		return none
 	case before.value.isScalar() && after.value.isScalar():
-		if before.value.term.Sort != smt.Float || after.value.term.Sort != smt.Float {
+		if before.value.term.Sort != after.value.term.Sort || before.value.term.Sort == smt.Boolean {
 			return none
 		}
 
 		return measuredNumbers{before: before.value.term, after: after.value.term, areLengths: false}
-	case before.value.array != nil && after.value.array != nil:
+	case before.length.Text != "" && after.length.Text != "":
 		return measuredNumbers{before: before.length, after: after.length, areLengths: true}
 	default:
 		return none
@@ -299,7 +596,15 @@ func isSameValue(before, after *sizedValue) bool {
 // proves reports whether the hypotheses at some positions and the path to the call
 // prove a goal.
 func (call *recordedCall) proves(goal smt.Term, positions []int) bool {
-	return call.prover.follows(positions, call.path, goal)
+	asked := fmt.Sprint(goal.Text, positions, call.path)
+
+	answer, isAnswered := call.answers[asked]
+	if !isAnswered {
+		answer = call.prover.follows(positions, call.path, goal)
+		call.answers[asked] = answer
+	}
+
+	return answer
 }
 
 // staysBounded proves that a number that falls stays above a number that every
@@ -314,23 +619,10 @@ func (call *recordedCall) staysBounded(numbers *measuredNumbers, size int, kept 
 		bound = smt.Compare(settings.GreaterThan, numbers.after, smt.Number(smt.LargestSafeInteger))
 	}
 
-	own := map[string]bool{}
-	addConstants(own, numbers.before)
+	allowed := maps.Clone(kept)
+	addConstants(allowed, numbers.before)
 
-	positions := slices.DeleteFunc(slices.Clone(call.known), func(position int) bool {
-		constants := map[string]bool{}
-		addConstants(constants, call.prover.hypotheses[position])
-
-		for constant := range constants {
-			if !own[constant] && !kept[constant] {
-				return true
-			}
-		}
-
-		return false
-	})
-
-	return call.proves(smt.Not(bound), positions)
+	return call.proves(smt.Not(bound), call.positionsAbout(allowed))
 }
 
 // keptPositions are the parameters that every call of a part passes on
@@ -344,9 +636,11 @@ func (proof *recursionProof) keptPositions(part *recursivePart) map[int]bool {
 
 			return !run.direct || len(calls) == settings.EmptyLength ||
 				slices.ContainsFunc(calls, func(call *recordedCall) bool {
-					return position >= len(call.arguments) || position >= len(proof.entries[run.from]) ||
+					given := call.given(run.code, position)
+
+					return given == nil || position >= len(proof.entries[run.from]) ||
 						position >= len(proof.entries[run.code]) ||
-						!isSameValue(&proof.entries[run.from][position], &call.arguments[position])
+						!isSameValue(&proof.entries[run.from][position], given)
 				})
 		})
 	}

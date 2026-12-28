@@ -85,6 +85,69 @@
       },
       {
         "code": "CP200",
+        "file": "src/cyclic-parameters.ts",
+        "line": 10,
+        "contains": [
+          "not proven for argument first of walkRow in walkLoop",
+          "this at src/cyclic-parameters.ts:8 gives an object whose construction may not have ended"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cyclic-parameters.ts",
+        "line": 20,
+        "contains": [
+          "not proven for argument plant of countPlant in countRing",
+          "shoots.push(ring) at src/cyclic-parameters.ts:19 changes a list that already is a part of an object"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-lists.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for argument one of countFourth in byName",
+          "ofTheNamespace at src/exported-lists.ts:4 can be reached by another program, which can put a value into it that closes a cycle"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-parts.ts",
+        "line": 10,
+        "contains": [
+          "Contract not proven for argument one of countFirst in walksFirst",
+          "exportedAtOnce at src/exported-parts.ts:7 can be reached by another program, which can put a value into it that closes a cycle"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-parts.ts",
+        "line": 19,
+        "contains": [
+          "Contract not proven for argument one of countSecond in walksSecond",
+          "exportedLater at src/exported-parts.ts:15 can be reached by another program, which can put a value into it that closes a cycle"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-parts.ts",
+        "line": 28,
+        "contains": [
+          "Contract not proven for argument one of countThird in walksThird",
+          "inAnObject at src/exported-parts.ts:24 can be reached by another program, which can put a value into it that closes a cycle"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-parts.ts",
+        "line": 36,
+        "contains": [
+          "Contract not proven for end of the for loop in walksLinks",
+          "the loop walks along the parts of a value, but chain at src/exported-parts.ts:36 can be reached by another program, which can put a value into it that closes a cycle"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/lists-of-a-caller.ts",
         "line": 11,
         "contains": [
@@ -109,6 +172,30 @@
           "End not proven for the recursion countParts -> countParts",
           "found.push at src/lists-of-a-caller.ts:27 can put something into a list that a caller can also give as a part of the walked value"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tuples-and-intersections.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in theSameAgain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tuples-and-intersections.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the for loop in theRootAgain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tuples-and-intersections.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the for loop in fromAnotherList."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tuples-and-intersections.ts",
+        "line": 8,
+        "contains": ["End not proven for the recursion countWritten -> countWritten."]
       },
       {
         "code": "CP200",
@@ -218,69 +305,6 @@
         "file": "src/walks.ts",
         "line": 121,
         "contains": ["recursion walksWithoutAStack"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/cyclic-parameters.ts",
-        "line": 10,
-        "contains": [
-          "not proven for argument first of walkRow in walkLoop",
-          "this at src/cyclic-parameters.ts:8 gives an object whose construction may not have ended"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/cyclic-parameters.ts",
-        "line": 20,
-        "contains": [
-          "not proven for argument plant of countPlant in countRing",
-          "shoots.push(ring) at src/cyclic-parameters.ts:19 changes a list that already is a part of an object"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/exported-lists.ts",
-        "line": 8,
-        "contains": [
-          "Contract not proven for argument one of countFourth in byName",
-          "ofTheNamespace at src/exported-lists.ts:4 can be reached by another program, which can put a value into it that closes a cycle"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/exported-parts.ts",
-        "line": 10,
-        "contains": [
-          "Contract not proven for argument one of countFirst in walksFirst",
-          "exportedAtOnce at src/exported-parts.ts:7 can be reached by another program, which can put a value into it that closes a cycle"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/exported-parts.ts",
-        "line": 19,
-        "contains": [
-          "Contract not proven for argument one of countSecond in walksSecond",
-          "exportedLater at src/exported-parts.ts:15 can be reached by another program, which can put a value into it that closes a cycle"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/exported-parts.ts",
-        "line": 28,
-        "contains": [
-          "Contract not proven for argument one of countThird in walksThird",
-          "inAnObject at src/exported-parts.ts:24 can be reached by another program, which can put a value into it that closes a cycle"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/exported-parts.ts",
-        "line": 36,
-        "contains": [
-          "Contract not proven for end of the for loop in walksLinks",
-          "the loop walks along the parts of a value, but chain at src/exported-parts.ts:36 can be reached by another program, which can put a value into it that closes a cycle"
-        ]
       }
     ]
   }

@@ -336,7 +336,7 @@ func (search *listSearch) argument(list, call *shimast.Node) {
 	}
 
 	for _, run := range runs {
-		search.intoParameter(call, parameterGiven(run.code, call, slices.Index(call.Arguments(), list)))
+		search.intoParameter(call, search.found.parameterGiven(run.code, call, list))
 	}
 }
 
@@ -358,14 +358,17 @@ func (search *listSearch) intoParameter(call, parameter *shimast.Node) {
 
 // parameterGiven is the parameter that gets the argument at a position, or nil when it is not
 // known.
-func parameterGiven(code, call *shimast.Node, position int) *shimast.Node {
+func (found *structures) parameterGiven(code, call, list *shimast.Node) *shimast.Node {
+	arguments, isKnown := found.analyzer.argumentsGiven(call)
+	position := slices.Index(arguments, list)
+
 	function := code
 	if isClass(code) {
 		function = constructorOf(code)
 	}
 
-	if function == nil || position < settings.FirstArgument ||
-		slices.ContainsFunc(call.Arguments()[:position+singleArgument], isSpread) {
+	if function == nil || !isKnown || position < settings.FirstArgument ||
+		spreadsBefore(arguments, position) {
 		return nil
 	}
 

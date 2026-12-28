@@ -112,17 +112,26 @@ func keyOf(names []string) string { return strings.Join(names, "\x00") }
 // mayHoldList reports whether a value of a type can be an array.
 func (analyzer *Analyzer) mayHoldList(current *shimchecker.Type) bool {
 	switch {
-	case current == nil || isUnknownType(current) && current.Flags()&shimchecker.TypeFlagsUnion == noFlags:
+	case current == nil:
 		return true
 	case current.Flags()&shimchecker.TypeFlagsUnion != noFlags:
 		return slices.ContainsFunc(current.Types(), analyzer.mayHoldList)
+	case current.Flags()&shimchecker.TypeFlagsIntersection != noFlags:
+		// A value of the type has the members of all parts together.
+		return analyzer.looksLikeList(current) || slices.ContainsFunc(current.Types(), analyzer.canBeAnyList)
 	case isPrimitiveType(current) || current.Flags()&shimchecker.TypeFlagsNever != noFlags:
 		return false
-	case analyzer.isArrayLike(current) || current.Flags()&shimchecker.TypeFlagsNonPrimitive != noFlags:
-		return true
 	default:
-		return analyzer.looksLikeList(current)
+		// An array has no call signature, so no function type stands for one.
+		return analyzer.canBeAnyList(current) ||
+			!analyzer.isCallableType(current) && analyzer.looksLikeList(current)
 	}
+}
+
+// canBeAnyList reports whether a type is one of a list, or says nothing about its values.
+func (analyzer *Analyzer) canBeAnyList(current *shimchecker.Type) bool {
+	return isUnknownType(current) || analyzer.isArrayLike(current) ||
+		current.Flags()&shimchecker.TypeFlagsNonPrimitive != noFlags
 }
 
 // looksLikeList reports whether an object type asks for nothing that an array lacks: a

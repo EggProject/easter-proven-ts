@@ -13,12 +13,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/drain.ts",
-        "line": 1,
-        "contains": ["End not proven for the recursion drain -> drain."]
-      },
-      {
-        "code": "CP200",
         "file": "src/remaining.ts",
         "line": 2,
         "contains": ["End not proven for the recursion f -> f."]

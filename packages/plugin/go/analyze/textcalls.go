@@ -278,7 +278,12 @@ func (prover *prover) slice(call *textCallee) value {
 	}
 
 	if startKnown && endKnown {
-		return scalarValue(smt.Slice(prover.named(call.text), start, end))
+		result := scalarValue(smt.Slice(prover.named(call.text), start, end))
+		if bounds, known := call.bounds(); known {
+			prover.noteSlice(call, bounds, result)
+		}
+
+		return result
 	}
 
 	return prover.sliceBetween(call)
@@ -316,6 +321,10 @@ func (prover *prover) sliceBetween(call *textCallee) value {
 	}
 
 	prover.assume(facts, label+": a part of a text")
+
+	if bounds, known := call.bounds(); known {
+		prover.noteSlice(call, bounds, result)
+	}
 
 	return result
 }
@@ -516,6 +525,7 @@ func (prover *prover) calledTag(node, tag *shimast.Node) value {
 	nodes[settings.FirstElement] = node.AsTaggedTemplateExpression().Template
 
 	arguments := slices.Concat([]value{unknownValue()}, prover.values(nodes[singleArgument:]))
+	prover.recordCall(node, arguments)
 	calleeName := nodeText(prover.file, tag)
 
 	prover.obligateBorrowedDuring(node, calleeName, nil)

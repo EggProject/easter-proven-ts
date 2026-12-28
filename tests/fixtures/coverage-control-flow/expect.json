@@ -687,6 +687,32 @@
         "line": 22,
         "code": "CP100",
         "contains": ["return value of largestWrong", "=> returns -1.303269929376865e-309"]
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Endless recursion: lettersWrong -> lettersWrong calls itself again with the same arguments."
+        ],
+        "file": "src/recursion-over-shorter-parts.ts",
+        "line": 11
+      },
+      {
+        "code": "CP200",
+        "contains": ["End not proven for the recursion total -> total."],
+        "file": "src/recursion-with-an-undecided-length.ts",
+        "line": 9
+      },
+      {
+        "code": "CP200",
+        "contains": ["End not proven for the recursion different -> different."],
+        "file": "src/recursion-with-an-undecided-length.ts",
+        "line": 13
+      },
+      {
+        "code": "CP200",
+        "contains": ["End not proven for the recursion differentWrong -> differentWrong."],
+        "file": "src/recursion-with-an-undecided-length.ts",
+        "line": 17
       }
     ]
   }

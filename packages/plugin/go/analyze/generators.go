@@ -94,6 +94,10 @@ func (search *traversalSearch) endOfGenerator(function *shimast.Node, arguments 
 	name := functionName(function)
 
 	if search.generators[function] {
+		if search.analyzer.endsAgain(function, arguments) {
+			return ""
+		}
+
 		return "the generator " + name + " starts itself again, so its elements may never come to an end"
 	}
 
@@ -118,6 +122,55 @@ func (search *traversalSearch) endOfGenerator(function *shimast.Node, arguments 
 	}
 
 	return "the generator " + name + " may never end: " + reason
+}
+
+// endsAgain reports whether a generator that starts itself again in its body ends there too:
+// the recursion is proven to end, and each argument is one for which the loops of the body
+// were judged already, or to which no reader can add.
+func (analyzer *Analyzer) endsAgain(function *shimast.Node, arguments []*shimast.Node) bool {
+	part := analyzer.recursion.graph.component(function)
+	if part == nil {
+		return false
+	}
+
+	// A walk that gives an element before each call needs a value without a cycle only when a
+	// reader goes to its end.
+	wasRead := analyzer.recursion.readToEnd[part]
+	analyzer.recursion.readToEnd[part] = true
+
+	if ends, _ := analyzer.recursion.wouldEnd(part); !ends {
+		analyzer.recursion.readToEnd[part] = wasRead
+
+		return false
+	}
+
+	return slices.ContainsFunc(part.runs, func(run codeRun) bool {
+		given, isKnown := analyzer.argumentsGiven(run.site)
+
+		return isKnown && run.direct && run.code == function && slices.Equal(given, arguments) &&
+			!slices.ContainsFunc(parametersOf(function), func(parameter *shimast.Node) bool {
+				return !analyzer.keepsLoops(run, parameter, arguments)
+			})
+	})
+}
+
+// keepsLoops reports whether a generator that gets an argument again can loop over it as over
+// the first one: it is the same value, a number or a text, a new list, or a part of the first
+// one that nothing in the program changes.
+func (analyzer *Analyzer) keepsLoops(run codeRun, parameter *shimast.Node, arguments []*shimast.Node) bool {
+	position := slices.Index(parametersOf(run.code), parameter)
+	if position >= len(arguments) || isRestParameter(parameter) {
+		return false
+	}
+
+	argument := arguments[position]
+	if analyzer.arePrimitive([]*shimast.Node{argument}) || analyzer.isMadeHere(argument) {
+		return true
+	}
+
+	arc := analyzer.structures.arcInto(run, parameter)
+
+	return arc != nil && arc.from == parameter && analyzer.structures.unchangedNames(arc.names) == nil
 }
 
 // withArguments adds the parameters of a function that stand for the arguments
@@ -361,9 +414,21 @@ func (*Analyzer) givesElement(node *shimast.Node) bool {
 }
 
 // restartOf is the place where a generator starts itself again before it gave an
-// element, also through other generators, or nil: one step of it is a recursion.
+// element, also through other generators, or nil: one step of it is a recursion. A recursion
+// that is proven to end like that of every other function has only finite steps.
 func (analyzer *Analyzer) restartOf(function *shimast.Node) *shimast.Node {
-	return analyzer.startOf(function, function, map[*shimast.Node]bool{})
+	restart := analyzer.startOf(function, function, map[*shimast.Node]bool{})
+	if restart == nil {
+		return nil
+	}
+
+	if part := analyzer.recursion.graph.component(function); part != nil {
+		if ends, _ := analyzer.recursion.wouldEnd(part); ends {
+			return nil
+		}
+	}
+
+	return restart
 }
 
 func (analyzer *Analyzer) startOf(function, wanted *shimast.Node, visited map[*shimast.Node]bool) *shimast.Node {

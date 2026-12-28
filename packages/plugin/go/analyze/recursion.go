@@ -182,11 +182,14 @@ func everyCircleFalls(changes []*sizeChange) bool {
 // circlesOf are the changes inside of each strongly connected part.
 func circlesOf(changes []*sizeChange) [][]*sizeChange {
 	next := map[*shimast.Node][]*shimast.Node{}
-	for _, change := range changes {
+	codes := make([]*shimast.Node, len(changes))
+
+	for index, change := range changes {
+		codes[index] = change.from
 		next[change.from] = append(next[change.from], change.into)
 	}
 
-	parts := partsOfCalls(changes, next)
+	parts := partsOfCalls(codes, next)
 	circles := make([][]*sizeChange, len(parts))
 
 	for _, change := range changes {
@@ -198,8 +201,9 @@ func circlesOf(changes []*sizeChange) [][]*sizeChange {
 	return slices.DeleteFunc(circles, func(circle []*sizeChange) bool { return len(circle) == settings.EmptyLength })
 }
 
-// partsOfCalls are the numbers of the strongly connected parts, from 0 on.
-func partsOfCalls(changes []*sizeChange, next map[*shimast.Node][]*shimast.Node) map[*shimast.Node]int {
+// partsOfCalls are the numbers of the strongly connected parts that some codes and the calls
+// between them make, from 0 on.
+func partsOfCalls(codes []*shimast.Node, next map[*shimast.Node][]*shimast.Node) map[*shimast.Node]int {
 	parts := map[*shimast.Node]int{}
 	count := settings.EmptyLength
 	isDone := func(code *shimast.Node) bool {
@@ -215,9 +219,9 @@ func partsOfCalls(changes []*sizeChange, next map[*shimast.Node][]*shimast.Node)
 		count++
 	}
 
-	for _, change := range changes {
-		if !isDone(change.from) {
-			searchComponents(change.from, func(code *shimast.Node) iter.Seq[*shimast.Node] {
+	for _, start := range codes {
+		if !isDone(start) {
+			searchComponents(start, func(code *shimast.Node) iter.Seq[*shimast.Node] {
 				return slices.Values(next[code])
 			}, isDone, number)
 		}

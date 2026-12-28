@@ -1382,7 +1382,8 @@ func (analyzer *Analyzer) functionOfSymbol(symbol *shimast.Symbol) *shimast.Node
 	case shimast.KindVariableDeclaration:
 		return analyzer.functionInConstant(symbol.ValueDeclaration())
 	case shimast.KindFunctionExpression:
-		// Its own name, which nothing can assign.
+		// Inside of a function expression its own name cannot be assigned
+		// (https://tc39.es/ecma262/#sec-runtime-semantics-instantiateordinaryfunctionexpression).
 		return symbol.ValueDeclaration()
 	default:
 		return nil
