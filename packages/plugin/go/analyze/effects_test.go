@@ -990,7 +990,7 @@ func TestClassInThePlaceOfAnother(test *testing.T) {
 	)
 
 	wrong := []string{currentCanChange}
-	replacesDate := []string{"for globalThis.Date in module top level."}
+	replacesDate := []string{lowAgain, "for globalThis.Date in module top level."}
 	replacesFormat := []string{lowAgain, replacesNumberFormat}
 
 	expectCases(test, []effectCase{

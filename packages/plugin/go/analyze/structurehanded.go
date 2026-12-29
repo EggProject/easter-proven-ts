@@ -82,6 +82,10 @@ func (found *structures) reachesOutside(argument *shimast.Node) bool {
 		call = call.Parent
 	}
 
+	if found.analyzer.callsKnownParameter(call) {
+		return false
+	}
+
 	called := found.analyzer.objectsOf(calleeOf(call))
 
 	return len(called) == settings.EmptyLength || slices.ContainsFunc(called, (*entity).isGiven)

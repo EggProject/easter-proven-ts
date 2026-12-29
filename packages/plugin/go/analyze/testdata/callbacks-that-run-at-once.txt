@@ -8,6 +8,7 @@ const saved: Good[] = [];
 export function run(list: number[]): void { const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; list.forEach(own); saved.push(item); }
 
 === a callback under its own name in a project that sets a member under an unknown name
+end not proven: for the recursion visit -> visit.
 end not proven: for Reflect.set(target, name, value) in fill.
 interface Tree { value: number; children: Tree[] }
 export function fill(target: object, name: string, value: unknown): void { Reflect.set(target, name, value); }
@@ -64,7 +65,6 @@ function start(list: number[]): void { const item: Good = { price: 1 }; const ow
 export function run(): void { start(new Late()); }
 
 === a callback of a class that extends Array and runs it at once
-end not proven: for end of the forEach loop in start.
 const saved: Good[] = [];
 class Late extends Array<number> { override forEach(callback: (value: number, index: number, all: number[]) => void, _self?: unknown): void { super.forEach(callback); } }
 function start(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }

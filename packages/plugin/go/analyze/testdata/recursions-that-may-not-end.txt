@@ -1130,7 +1130,7 @@ export function probe(): unknown {
 }
 
 === intersection marked
-want: [CP200] End not proven for the recursion walk -> walk
+want: [CP200] Contract not proven for argument tree of walk in probe
 type Marked<Kind> = Kind & { readonly mark: string };
 interface Tree {
   readonly children: readonly Tree[];
@@ -1850,7 +1850,7 @@ export function probe(): unknown {
 }
 
 === gen pre order knot
-want: [CP100] Contract violated: argument node of visit in visit can break Node
+want: [CP200] End not proven for the for...of over visit(node) in read
 interface Node {
   readonly value: number;
   next?: Node;

@@ -678,7 +678,7 @@ export function f(): number {
 }
 
 === list of lists
-want: [CP200] End not proven for the recursion walk -> walk
+want: [CP200] Contract not proven for argument grid of walk in f
 interface Grid {
   readonly rows: Grid[][];
 }

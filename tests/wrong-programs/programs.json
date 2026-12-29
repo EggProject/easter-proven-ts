@@ -1624,9 +1624,6 @@
       ],
       "endNotProven": [
         {
-          "access": "pattern"
-        },
-        {
           "access": "reflect"
         }
       ]

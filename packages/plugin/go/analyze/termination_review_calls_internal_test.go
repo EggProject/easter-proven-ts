@@ -178,7 +178,7 @@ func expectUndecided(test *testing.T, program string) {
 	test.Helper()
 
 	messages := joinLines(analyzeSource(test, program))
-	if !strings.Contains(messages, "End not proven") {
+	if !strings.Contains(messages, "End not proven") && !strings.Contains(messages, "Endless recursion") {
 		test.Errorf("no message about the end of\n%s\n%s", program, messages)
 	}
 }

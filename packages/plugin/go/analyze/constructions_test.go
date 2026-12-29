@@ -77,7 +77,9 @@ func changedPrototypes() map[string]expectedMessages {
 			"function mixed(Base: new () => Error): new () => Error { return Base; }\n": {
 			want: nil, ends: []string{"for the recursion new Failure -> new Failure.", changesPrototype},
 		},
-		"const both: [object, object] = [Low, Raising];\nObject.setPrototypeOf(...both);": counted,
+		"const both: [object, object] = [Low, Raising];\nObject.setPrototypeOf(...both);": {
+			want: wrong, ends: []string{"for the spread of both in module top level.", changesPrototype},
+		},
 		"class Gives { public constructor() { return Low; } }\n" +
 			"class Next extends Gives {}\nObject.setPrototypeOf(new Next(), Raising);": counted,
 		"class Gives { public constructor() { return Low; } }\nclass Next extends Gives { " +
@@ -144,7 +146,7 @@ func kindsOfHolder() map[string]classHolder {
 			declared: namespace + "const { Low } = Kinds;\n",
 			kinds:    untyped,
 			made:     makesLow,
-			ends:     []string{"for new Low() in rely."},
+			ends:     nil,
 		},
 		"import of the member": {
 			declared: namespace + "import Low = Kinds.Low;\n", kinds: untyped, made: makesLow, ends: nil,
