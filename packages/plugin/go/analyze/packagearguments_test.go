@@ -16,7 +16,7 @@ const (
 	constants      = inPackage + "constants.js"
 
 	// A place behind a constant of this many words is behind the end of the file that uses
-	// it, and a formula with a text of that many is above settings.LongestPackageFormula.
+	// it, and a text of that many is above settings.LongestPackageText.
 	wordsBefore = 1000
 	wordsOfText = 30000
 )

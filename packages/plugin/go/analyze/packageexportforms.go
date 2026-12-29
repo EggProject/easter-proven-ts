@@ -354,7 +354,7 @@ func (analyzer *Analyzer) ownObject(file *shimast.SourceFile) *shimast.Node {
 // read takes in every use of the exports in a node, and returns the first one whose
 // form is not known.
 func (exported *commonExports) read(node *shimast.Node) *shimast.Node {
-	if exported.isHelper(node) || exported.isStar(node) || isNeverRun(node) {
+	if exported.isHelper(node) || exported.isStar(node) || isBehindZero(node) {
 		return nil
 	}
 
@@ -376,19 +376,25 @@ func (exported *commonExports) read(node *shimast.Node) *shimast.Node {
 // isNeverRun reports whether code stands behind 0 &&, as in the statement that esbuild
 // writes for Node.js, which finds the names of the exports in it without running it.
 func isNeverRun(node *shimast.Node) bool {
-	for ; node.Parent != nil; node = node.Parent {
-		if node.Parent.Kind != shimast.KindBinaryExpression {
-			continue
-		}
-
-		operation := node.Parent.AsBinaryExpression()
-		if operation.OperatorToken.Kind == shimast.KindAmpersandAmpersandToken && operation.Right == node &&
-			operation.Left.Kind == shimast.KindNumericLiteral && operation.Left.Text() == "0" {
+	for ; node != nil; node = node.Parent {
+		if isBehindZero(node) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// isBehindZero reports whether a node is the right side of 0 &&.
+func isBehindZero(node *shimast.Node) bool {
+	if node.Parent == nil || node.Parent.Kind != shimast.KindBinaryExpression {
+		return false
+	}
+
+	operation := node.Parent.AsBinaryExpression()
+
+	return operation.OperatorToken.Kind == shimast.KindAmpersandAmpersandToken && operation.Right == node &&
+		operation.Left.Kind == shimast.KindNumericLiteral && operation.Left.Text() == "0"
 }
 
 // isHelper reports whether a node declares a helper of TypeScript or esbuild.

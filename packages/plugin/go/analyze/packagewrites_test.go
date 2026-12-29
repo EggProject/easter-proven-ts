@@ -24,7 +24,7 @@ func TestEveryWayToAFunctionOfATextIsSeen(test *testing.T) {
 		"the constructor":           `Object.defineProperty("".constructor.prototype, "trim", { value: made });`,
 		"Reflect":                   `Reflect.set("".__proto__, "trim", made);`,
 		"Reflect for another one":   `const texts = "".__proto__; Reflect.set({}, "trim", made, texts);`,
-		"a getter":                  `"".__proto__.__defineGetter__("trim", () => made);`,
+		"a getter of a text":        `"".__proto__.__defineGetter__("trim", () => made);`,
 		"a kept function with a name in pieces": `const define = ""["__define" + "Getter__"];` +
 			`define.call("".__proto__, "trim", () => made);`,
 		"a given object":   `const change = (one) => { one.trim = made; }; change("".__proto__);`,

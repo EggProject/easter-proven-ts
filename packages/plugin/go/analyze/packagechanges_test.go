@@ -308,9 +308,9 @@ func TestWrongFileIsReportedWhenNoOtherOneCanRun(test *testing.T) {
 	}
 }
 
-// TestLongFormulasOfPackagesAreCut holds that a value that many statements or operators
-// change does not double with each of them, and that a wrong value beside it is found.
-func TestLongFormulasOfPackagesAreCut(test *testing.T) {
+// TestLongFormulasOfPackagesEnd holds that a value that many statements or operators change
+// does not double with each of them.
+func TestLongFormulasOfPackagesEnd(test *testing.T) {
 	test.Parallel()
 
 	const repeated = 40

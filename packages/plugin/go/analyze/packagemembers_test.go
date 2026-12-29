@@ -105,7 +105,7 @@ func TestMembersThatAreHandedOnGiveNoCondition(test *testing.T) {
 		"an optional member":         `wrap(""?.[key], "trim");`,
 		"a returned member":          `export function read(text) { return text[key]; }`,
 		"a kept later":               `let texts; texts = ""[key]; wrap(texts, "trim");`,
-		"a getter":                   `export const read = { get texts() { return ""[key]; } };`,
+		"a getter of a table":        `export const read = { get texts() { return ""[key]; } };`,
 		"a thrown member":            `export function read(text) { throw text[key]; }`,
 		"a yielded member":           `export function* read(text) { yield text[key]; }`,
 		"a promise":                  `export const read = async (text) => await text[key];`,
@@ -190,7 +190,7 @@ func TestOwnRequireLoadsNoFile(test *testing.T) {
 		"a variable outside": `var require = ` + other + `; ` + taken,
 	} {
 		for kind, prices := range map[string]string{
-			"wrong": "exports.priceOf = () => -1;\n", "right": "exports.priceOf = () => 0;\n",
+			"negative": "exports.priceOf = () => -1;\n", "right": "exports.priceOf = () => 0;\n",
 		} {
 			test.Run(name+" and a "+kind+" file", func(test *testing.T) {
 				test.Parallel()

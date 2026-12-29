@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 const (
@@ -56,6 +58,54 @@ func TestValuesThatUseEarlierOnesTwiceEnd(test *testing.T) {
 
 			// The result is not the question here: only a run that ends gives one.
 			analyzePackages(test, packageOfPrices(declaredClamp, code+rightClamp, usedClamp))
+		})
+	}
+}
+
+// TestAPackageFunctionTwiceAsLargeTakesTwiceAsMuch holds that the evaluator does not copy all it
+// knows for each branch.
+//
+//nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
+func TestAPackageFunctionTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
+	programs := []growingProgram{
+		{
+			name: "variables and conditions", steps: settings.GrowthStepsOfUsualPrograms, start: "",
+			step: "  let price# = amount;\n  if (amount === #) { price# = 2; }\n", end: "",
+		},
+		{
+			name: "variables and choices", steps: settings.GrowthStepsOfUsualPrograms, start: "",
+			step: "  let price# = amount === # ? 2 : amount;\n", end: "",
+		},
+		{
+			name: "variables and loops", steps: settings.GrowthStepsOfUsualPrograms, start: "",
+			step: "  let price# = amount;\n  while (price# > 1) { price# = price# - 1; }\n", end: "",
+		},
+	}
+	allocatedOf := func(program *growingProgram, steps int) uint64 {
+		script := "export function priceOf(amount) {\n" + program.text(steps) + "  return 0;\n}\n"
+		before := allocatedSoFar()
+
+		expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp, script, usedClamp)))
+
+		return allocatedSoFar() - before
+	}
+
+	allocatedOf(&programs[settings.FirstElement], singleLine)
+
+	empty := allocatedOf(&programs[settings.FirstElement], settings.EmptyLength)
+
+	for index := range programs {
+		program := &programs[index]
+
+		test.Run(program.name, func(test *testing.T) {
+			small := allocatedOf(program, program.steps) - empty
+			large := allocatedOf(program, program.steps*twice) - empty
+
+			test.Logf("%d steps allocate %d bytes, and twice as many %d", program.steps, small, large)
+
+			if large > small*settings.LargestTestGrowthPerDoubling {
+				test.Errorf("%d steps allocate %d bytes, and twice as many %d", program.steps, small, large)
+			}
 		})
 	}
 }

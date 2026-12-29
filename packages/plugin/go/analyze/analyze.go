@@ -77,9 +77,14 @@ type Result struct {
 	// proofs rest on, by their paths. A file that must stay absent has an empty digest.
 	PackageFiles map[string]string
 	// UnprovenPackages say for each function of an installed package that the project
-	// calls why its code does not prove the declared result, which stays believed.
-	// SHORTCUT: no message says so; every one is CP200 when issue 208 is done.
+	// calls why its code does not prove the declared result, which stays believed. A
+	// function with several signatures, or whose result is no number, text or boolean, is
+	// not among them: its code is not read.
+	// SHORTCUT: no message says so; all of them are CP200 when issue 208 is done.
 	UnprovenPackages []string
+	// PackagesError is why the program of the packages could not be closed, or nil. No proof
+	// rests on it, because the program only reads files.
+	PackagesError error
 	// Files are the analysed files.
 	Files       []*shimast.SourceFile
 	Diagnostics []driver.Diagnostic
@@ -365,7 +370,7 @@ func (analyzer *Analyzer) WithoutRuntimeChecks() *Analyzer {
 func (analyzer *Analyzer) Run() *Result {
 	result := &Result{
 		Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved, PackageFiles: nil,
-		UnprovenPackages: nil,
+		UnprovenPackages: nil, PackagesError: nil,
 	}
 
 	analyzer.checkSources()
@@ -376,7 +381,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 	analyzer.checkEncodings()
 	analyzer.checkFieldNames()
-	analyzer.provePackageCode()
+	result.PackagesError = analyzer.provePackageCode()
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {

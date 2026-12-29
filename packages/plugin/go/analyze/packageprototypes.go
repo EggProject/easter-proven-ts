@@ -316,7 +316,7 @@ func (texts *writtenTexts) textOf(node *shimast.Node) *string {
 
 	texts.known[node] = nil
 
-	if text := texts.read(node); text != nil && len(*text) <= settings.LongestPackageFormula {
+	if text := texts.read(node); text != nil && len(*text) <= settings.LongestPackageText {
 		texts.known[node] = text
 	}
 

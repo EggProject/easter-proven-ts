@@ -307,6 +307,9 @@ func analyzeProgram(
 	}
 
 	result := analyzer.Run()
+	if result.PackagesError != nil {
+		failureLog().Print(result.PackagesError)
+	}
 
 	solverError = copied.verified()
 	if solverError == nil {

@@ -331,6 +331,24 @@ func TestProofRestsOnAbsentFiles(test *testing.T) {
 	}
 }
 
+// TestProofRestsOnTheAbsenceOfANearerPackage holds that a copy of the package that is
+// installed later, nearer to the source or to its JavaScript, makes a bundler ask again.
+func TestProofRestsOnTheAbsenceOfANearerPackage(test *testing.T) {
+	test.Parallel()
+
+	project := packageOfPrices(declaredClamp, rightClamp, usedClamp)
+	project.options = map[string]any{"outDir": "./dist"}
+	_, result := runProject(test, project)
+
+	for _, folder := range []string{"src/", "dist/"} {
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(result.PackageFiles)), func(name string) bool {
+			return strings.HasSuffix(name, folder+modulesOfUses) && result.PackageFiles[name] == ""
+		}) {
+			test.Errorf("a package in %s is not noted: %v", folder, result.PackageFiles)
+		}
+	}
+}
+
 // TestOverwrittenExportIsNoViolation holds that a wrong function that a right one
 // replaces is no violation, and that two wrong ones are.
 func TestOverwrittenExportIsNoViolation(test *testing.T) {

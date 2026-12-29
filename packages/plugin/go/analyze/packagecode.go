@@ -90,15 +90,12 @@ type packageCode struct {
 
 // provePackageCode compares the results of the functions of installed packages that
 // the project calls with the JavaScript that runs.
-func (analyzer *Analyzer) provePackageCode() {
+func (analyzer *Analyzer) provePackageCode() error {
 	analyzer.packages = analyzer.calledPackageCode()
 
 	running := analyzer.runningPackageFiles()
 
 	program, notLoaded := analyzer.loadPackageCode(running)
-	if program != nil {
-		defer analyzer.closePackageCode(program)
-	}
 
 	var packaged *Analyzer
 	if program != nil {
@@ -112,6 +109,8 @@ func (analyzer *Analyzer) provePackageCode() {
 	}
 
 	analyzer.restsOnResolution()
+
+	return closePackageCode(program)
 }
 
 // restsOnResolution notes the files that decided which files of the packages run: each
@@ -131,9 +130,31 @@ func (analyzer *Analyzer) restsOnResolution() {
 		analyzer.packages.restsOnManifest(manifests, folder)
 	}
 
+	analyzer.restsOnNearerFolders()
+
 	for key := range manifests.absent.Range {
 		if name, isText := key.(string); isText && isCalled(name) && !folderExists(analyzer.program, name) {
 			analyzer.packages.digests[name] = ""
+		}
+	}
+}
+
+// restsOnNearerFolders notes that no other copy of a called package is nearer to a file that
+// imports it, also to the JavaScript in the folder of outDir. An installed package always has
+// a package.json.
+func (analyzer *Analyzer) restsOnNearerFolders() {
+	names := map[string]bool{}
+	for _, function := range analyzer.packages.functions {
+		names[function.packageName] = true
+	}
+
+	for _, module := range analyzer.importedPackages(names) {
+		for folder := range foldersOfModules(module) {
+			if folderExists(analyzer.program, folder) {
+				break
+			}
+
+			analyzer.packages.digests[path.Join(folder, settings.PackageFile)] = ""
 		}
 	}
 }
@@ -474,19 +495,14 @@ func (manifests *packageManifests) foldersOfPackage(importing *shimast.SourceFil
 const byteOrderMark = "\ufeff"
 
 // rests notes the digest of a file that the proofs rest on, so that a bundler that keeps
-// results runs the plugin again when the file changes. A file that is not there gets an
-// empty digest, because the proofs rest on its absence. It reports whether the file still
-// has the text that was read, which has no byte order mark, and is written in UTF-8.
-// After a change it notes the digest of what was read, so that the next run sees it.
+// results runs the plugin again when the file changes. It reports whether the file still has
+// the text that was read, which has no byte order mark, and is written in UTF-8. After a
+// change, also when the file is gone, it notes the digest of what was read, so that the next
+// run sees it.
 func (code *packageCode) rests(name, text string) bool {
 	content, readError := os.ReadFile(filepath.FromSlash(name))
-	if readError != nil {
-		code.digests[name] = ""
+	isRead := readError == nil && strings.TrimPrefix(string(content), byteOrderMark) == text
 
-		return false
-	}
-
-	isRead := strings.TrimPrefix(string(content), byteOrderMark) == text
 	if !isRead {
 		content = []byte(text)
 	}
@@ -626,9 +642,7 @@ func (analyzer *Analyzer) loadPackageCode(running []string) (*driver.Program, pa
 	})
 
 	if loadError != nil || len(problems) > settings.EmptyLength {
-		analyzer.closePackageCode(program)
-
-		return nil, whyNotLoaded(problems, loadError)
+		return nil, whyNotLoaded(problems, errors.Join(loadError, closePackageCode(program)))
 	}
 
 	analyzer.packages.restsOn(program)
@@ -682,17 +696,18 @@ func (code *packageCode) restsOn(program *driver.Program) {
 	}
 }
 
-// closePackageCode releases the program of the packages. A failure leaves nothing that a
-// proof rests on: the program only read files, and withoutSnapshot keeps it from writing one.
-func (*Analyzer) closePackageCode(program *driver.Program) {
+// closePackageCode releases the program of the packages.
+func closePackageCode(program *driver.Program) error {
 	if program == nil {
-		return
+		return nil
 	}
 
 	closeError := program.Close()
 	if closeError != nil {
-		return
+		return fmt.Errorf("the program of the packages cannot be closed: %w", closeError)
 	}
+
+	return nil
 }
 
 // noteUnproven notes that the declared result of a function of a package stays

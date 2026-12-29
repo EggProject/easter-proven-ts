@@ -28,6 +28,10 @@ const (
 	notProvenResult = "not proven: "
 )
 
+// usedLength states the condition of a length that the types of lengthOf do not state.
+const usedLength = "import { lengthOf } from \"pricing\";\n" +
+	"export function length(text: string): PositiveOrZeroNumber { return lengthOf(text); }\n"
+
 // packageOfPrices is a project with the package pricing: its types, its
 // JavaScript and the code that uses it.
 func packageOfPrices(types, script, main string) temporaryProject {
@@ -133,9 +137,8 @@ func provenPackages() map[string]provenPackage {
 		},
 		"a condition that no type states": {
 			types: "export declare function lengthOf(text: string): number;\n",
-			main: "import { lengthOf } from \"pricing\";\n" +
-				"export function length(text: string): PositiveOrZeroNumber { return lengthOf(text); }\n",
-			want: nil, script: "export function lengthOf(text) { return text.length; }\n",
+			main:  usedLength,
+			want:  nil, script: "export function lengthOf(text) { return text.length; }\n",
 		},
 		"a value that nobody read": {
 			types: declaredClamp, main: usedClamp, want: []string{notProvenResult},
@@ -475,5 +478,40 @@ func TestChangedCodeOfAPackageHasAnotherDigest(test *testing.T) {
 
 	if first == "" || second == "" || first == second {
 		test.Errorf("the digests are %q and %q", first, second)
+	}
+}
+
+// TestLengthsOfTextsThatCanBeMissing holds that a text is known after a test for undefined, and
+// that a value which can never be taken does not count.
+func TestLengthsOfTextsThatCanBeMissing(test *testing.T) {
+	test.Parallel()
+
+	const (
+		always         = "export declare function lengthOf(text: string): number;\n"
+		seldom         = "export declare function lengthOf(text?: string): number;\n"
+		unprovenReturn = "Contract not proven for return value"
+		// Nobody reads what the map gives.
+		either = "return (text ?? new Map().get(0)).length;"
+	)
+
+	for name, one := range map[string]struct {
+		types, body string
+		want        []string
+	}{
+		"after a test": {types: seldom, body: "if (!text) return 0; return text.length;", want: nil},
+		"a smaller number": {
+			types: seldom, body: "if (!text) return 0; return text.length - 9;", want: []string{unprovenReturn},
+		},
+		"a text always there": {types: always, body: either, want: nil},
+		"a text that can be absent": {
+			types: seldom, body: either, want: []string{notProvenResult, unprovenReturn},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := packageOfPrices(one.types, "export function lengthOf(text) { "+one.body+" }\n", usedLength)
+			expectMessages(test, analyzePackages(test, project), one.want...)
+		})
 	}
 }

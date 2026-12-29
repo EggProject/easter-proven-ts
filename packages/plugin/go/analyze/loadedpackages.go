@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"cmp"
+	"iter"
 	"path"
 	"slices"
 	"strings"
@@ -198,13 +199,25 @@ func (manifests *packageManifests) packageFolders(module *importedModule) []stri
 
 	var found []string
 
-	for folder, below := module.folder, ""; folder != below; folder, below = path.Dir(folder), folder {
-		if one := path.Join(folder, settings.NodeModules, module.packageName); folderExists(program, one) {
-			found = append(found, one)
+	for folder := range foldersOfModules(module) {
+		if folderExists(program, folder) {
+			found = append(found, folder)
 		}
 	}
 
 	return found
+}
+
+// foldersOfModules are the places in the folders above a module where its package can be,
+// the nearest first.
+func foldersOfModules(module *importedModule) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for folder, below := module.folder, ""; folder != below; folder, below = path.Dir(folder), folder {
+			if !yield(path.Join(folder, settings.NodeModules, module.packageName)) {
+				return
+			}
+		}
+	}
 }
 
 // pathsOutOfPackages returns the paths of a module that are in no package: that of

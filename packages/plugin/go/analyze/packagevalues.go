@@ -77,7 +77,7 @@ type packageEvaluator struct {
 	// nested are the names that a function inside of the function assigns: it can run
 	// at any time, so they are never known.
 	nested map[string]bool
-	state  map[*shimast.Symbol]packageValue
+	state  *sharedMap[*shimast.Symbol, packageValue]
 	// returns are the values that the function gives, in the order of the code.
 	returns []packageReturn
 	// doubts are unknown booleans, one for each form that can throw, never end or leave
@@ -97,7 +97,7 @@ func newPackageEvaluator(packaged *Analyzer, code *shimast.Node, function *packa
 		prover: packaged.newProver(
 			sourceFileOf(code), cmp.Or(function.member, function.name)+" of the package "+function.packageName, code,
 		),
-		state: map[*shimast.Symbol]packageValue{},
+		state: newSharedMap[*shimast.Symbol, packageValue](),
 	}
 
 	var visit func(node *shimast.Node) bool
@@ -135,22 +135,6 @@ func (evaluator *packageEvaluator) opaque(node *shimast.Node, sort smt.Sort) pac
 	return known(evaluator.prover.opaqueValue(sort, nodeText(evaluator.prover.file, node)))
 }
 
-// bounded is a value, or an unknown one of the same sort when its formula is long. A
-// formula holds the ones that it is made of, so each if statement that changes a variable
-// can double it, and each operator of a chain such as a || b || c.
-// SHORTCUT: the long value is forgotten; when a function of a real package gets there, give
-// the value a variable of the solver with an equation (Flanagan, Saxe, POPL 2001).
-func (evaluator *packageEvaluator) bounded(node *shimast.Node, made packageValue) packageValue {
-	switch {
-	case len(made.term.Text)+len(absentTerm(*made.value).Text) <= settings.LongestPackageFormula:
-		return made
-	case made.isPresent():
-		return evaluator.opaque(node, made.term.Sort)
-	default:
-		return evaluator.unknown(node)
-	}
-}
-
 // skip forgets what a form assigns that the evaluator does not follow, and gives an
 // unknown value. The form can throw.
 func (evaluator *packageEvaluator) skip(node *shimast.Node) packageValue {
@@ -163,9 +147,13 @@ func (evaluator *packageEvaluator) skip(node *shimast.Node) packageValue {
 // forget makes every variable that a node assigns or declares unknown.
 func (evaluator *packageEvaluator) forget(node *shimast.Node) {
 	assigned := evaluator.analyzer.assignedNames(node)
-	maps.DeleteFunc(evaluator.state, func(symbol *shimast.Symbol, _ packageValue) bool {
-		return assigned[symbol.Name()]
-	})
+
+	for symbol := range evaluator.state.copied().entries() {
+		if assigned[symbol.Name()] {
+			evaluator.state.remove(symbol)
+		}
+	}
+
 	evaluator.forgetDeclared(node)
 }
 
@@ -175,7 +163,7 @@ func (evaluator *packageEvaluator) forgetDeclared(node *shimast.Node) {
 	switch node.Kind {
 	case shimast.KindVariableDeclaration, shimast.KindBindingElement:
 		if name := node.Name(); name != nil && name.Kind == shimast.KindIdentifier {
-			delete(evaluator.state, evaluator.analyzer.checker.GetSymbolAtLocation(name))
+			evaluator.state.remove(evaluator.analyzer.checker.GetSymbolAtLocation(name))
 		}
 	default:
 	}
@@ -195,7 +183,7 @@ func (evaluator *packageEvaluator) store(name *shimast.Node, stored packageValue
 		return
 	}
 
-	evaluator.state[symbol] = stored
+	evaluator.state.set(symbol, stored)
 }
 
 // isLocal reports whether every declaration of a variable is inside of the function.
@@ -276,11 +264,20 @@ func mergeOfTruth(condition smt.Term, left, right value) value {
 	}
 }
 
-// branches runs one of two pieces of code by a condition and joins what they leave.
+// branches runs one of two pieces of code by a condition and joins what they leave. A piece
+// that a constant condition excludes does not run.
 func (evaluator *packageEvaluator) branches(
 	node *shimast.Node, condition smt.Term, whenTrue, whenFalse func() packageValue,
 ) packageValue {
-	before := maps.Clone(evaluator.state)
+	switch condition.Text {
+	case settings.TrueText:
+		return whenTrue()
+	case settings.FalseText:
+		return whenFalse()
+	default:
+	}
+
+	before := evaluator.state.copied()
 	left := whenTrue()
 	afterLeft := evaluator.state
 
@@ -292,28 +289,18 @@ func (evaluator *packageEvaluator) branches(
 	return evaluator.merged(node, condition, left, right)
 }
 
-// firstComesBefore is what a comparison gives for two values in their order.
-const firstComesBefore = -1
-
 // mergedState joins the variables after two branches. One that is unknown after a branch
-// is unknown.
+// is unknown. Only those that a branch has changed are visited.
 func (evaluator *packageEvaluator) mergedState(
-	node *shimast.Node, condition smt.Term, whenTrue, whenFalse map[*shimast.Symbol]packageValue,
-) map[*shimast.Symbol]packageValue {
-	joined := map[*shimast.Symbol]packageValue{}
+	node *shimast.Node, condition smt.Term, whenTrue, whenFalse *sharedMap[*shimast.Symbol, packageValue],
+) *sharedMap[*shimast.Symbol, packageValue] {
+	joined := whenTrue.copied()
 
-	// A new variable of the solver gets its name by its order.
-	symbols := slices.SortedFunc(maps.Keys(whenTrue), func(one, other *shimast.Symbol) int {
-		if comesBefore(one.ValueDeclaration(), other.ValueDeclaration()) {
-			return firstComesBefore
-		}
-
-		return -firstComesBefore
-	})
-
-	for _, symbol := range symbols {
-		if right, found := whenFalse[symbol]; found {
-			joined[symbol] = evaluator.bounded(node, evaluator.merged(node, condition, whenTrue[symbol], right))
+	for symbol, values := range whenTrue.differences(whenFalse) {
+		if values.left != nil && values.right != nil {
+			joined.set(symbol, evaluator.merged(node, condition, *values.left, *values.right))
+		} else {
+			joined.remove(symbol)
 		}
 	}
 

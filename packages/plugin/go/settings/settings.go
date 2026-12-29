@@ -77,11 +77,9 @@ const (
 	// CharactersOfAPart is how many characters of a text count as one part: they
 	// take about as much memory as one entry in a list of types.
 	CharactersOfAPart = 10
-	// LongestPackageFormula is how many characters the formula of one value in the
-	// code of a package can have. A longer value is unknown. The functions of
-	// date-fns, semver, uuid, react, clsx and zod stay below it, and 40 if
-	// statements that change one variable took more than 7 GB without it.
-	LongestPackageFormula = 100_000
+	// LongestPackageText is how many characters a text can have that a file of a package
+	// puts together from others, before it counts as unknown. No name is as long.
+	LongestPackageText = 100_000
 	// SharedMapBits is how many bits of the number of a key choose the branch at one
 	// level of a map whose copies share their parts, and SharedMapBranches the
 	// number of branches. A change copies one part of this size at every level.

@@ -12,7 +12,7 @@ import (
 
 // evaluate follows an expression in the code of a package.
 func (evaluator *packageEvaluator) evaluate(node *shimast.Node) packageValue {
-	return evaluator.bounded(node, evaluator.evaluateForm(skipOuter(node)))
+	return evaluator.evaluateForm(skipOuter(node))
 }
 
 // evaluateForm follows a literal, or an expression by its form.
@@ -79,7 +79,7 @@ func (evaluator *packageEvaluator) evaluateUnary(node *shimast.Node) packageValu
 // is written as a number or text, or of a global constant.
 func (evaluator *packageEvaluator) identifier(node *shimast.Node) packageValue {
 	symbol := evaluator.analyzer.checker.GetSymbolAtLocation(node)
-	if current, found := evaluator.state[symbol]; found && symbol != nil {
+	if current, found := evaluator.state.get(symbol); found {
 		return current
 	}
 
@@ -204,11 +204,23 @@ func (evaluator *packageEvaluator) keepsLeft(
 ) smt.Term {
 	switch operator {
 	case shimast.KindAmpersandAmpersandToken, shimast.KindAmpersandAmpersandEqualsToken:
-		return smt.Not(evaluator.truth(node, left))
+		return negatedCondition(evaluator.truth(node, left))
 	case shimast.KindBarBarToken, shimast.KindBarBarEqualsToken:
 		return evaluator.truth(node, left)
 	default:
-		return smt.Not(evaluator.isNullish(node, left))
+		return negatedCondition(evaluator.isNullish(node, left))
+	}
+}
+
+// negatedCondition is the negation of a condition, which stays a constant when the condition is one.
+func negatedCondition(condition smt.Term) smt.Term {
+	switch condition.Text {
+	case settings.TrueText:
+		return smt.BooleanLiteral(false)
+	case settings.FalseText:
+		return smt.BooleanLiteral(true)
+	default:
+		return smt.Not(condition)
 	}
 }
 
@@ -637,7 +649,8 @@ func (evaluator *packageEvaluator) template(node *shimast.Node) packageValue {
 	return knownTerm(joined)
 }
 
-// property follows the length of a text. Every other property can run a getter.
+// property follows the length of a text. Every other property can run a getter. The length of
+// a text that can be undefined is that of the text, because undefined throws.
 func (evaluator *packageEvaluator) property(node *shimast.Node) packageValue {
 	access := node.AsPropertyAccessExpression()
 	if access.QuestionDotToken != nil || access.Name().Text() != lengthProperty {
@@ -645,9 +658,11 @@ func (evaluator *packageEvaluator) property(node *shimast.Node) packageValue {
 	}
 
 	owner := evaluator.evaluate(access.Expression)
-	if !owner.isPresent() || owner.term.Sort != smt.String {
+	if owner.mayBeAbsent() || !owner.isScalar() || owner.term.Sort != smt.String {
 		evaluator.doubt()
+	}
 
+	if !owner.isScalar() || owner.term.Sort != smt.String {
 		return evaluator.unknown(node)
 	}
 

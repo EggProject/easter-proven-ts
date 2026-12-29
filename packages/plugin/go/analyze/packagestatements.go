@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -106,7 +105,7 @@ func (evaluator *packageEvaluator) give(node *shimast.Node) {
 
 	expression := node.AsConditionalExpression()
 	condition := evaluator.condition(expression.Condition)
-	state, path := maps.Clone(evaluator.state), evaluator.prover.path
+	state, path := evaluator.state.copied(), evaluator.prover.path
 
 	evaluator.prover.path = appendTerm(path, condition)
 	evaluator.give(expression.WhenTrue)
@@ -204,7 +203,7 @@ func (evaluator *packageEvaluator) holds(name *shimast.Node) bool {
 func (evaluator *packageEvaluator) executeIf(statement *shimast.Node) bool {
 	branch := statement.AsIfStatement()
 	condition := evaluator.condition(branch.Expression)
-	before, path := maps.Clone(evaluator.state), evaluator.prover.path
+	before, path := evaluator.state.copied(), evaluator.prover.path
 
 	evaluator.prover.path = appendTerm(path, condition)
 	thenEnds := evaluator.execute(branch.ThenStatement)
@@ -219,11 +218,24 @@ func (evaluator *packageEvaluator) executeIf(statement *shimast.Node) bool {
 		evaluator.state, evaluator.prover.path = afterThen, thenPath
 	default:
 		evaluator.state = evaluator.mergedState(statement, condition, afterThen, evaluator.state)
-		evaluator.prover.path = appendTerm(path, smt.Or(
-			smt.And(thenPath[len(path):]...), smt.And(evaluator.prover.path[len(path):]...)))
+		evaluator.prover.path = joinedPath(path, thenPath, evaluator.prover.path)
 	}
 
 	return thenEnds && elseEnds
+}
+
+// onlyCondition is the length of the path of a branch that found out nothing but its condition.
+const onlyCondition = 1
+
+// joinedPath is the path behind two branches that both come to their end. Two that found out
+// nothing but their condition add nothing: it holds or it does not.
+func joinedPath(before, left, right []smt.Term) []smt.Term {
+	left, right = left[len(before):], right[len(before):]
+	if len(left) == onlyCondition && len(right) == onlyCondition {
+		return before
+	}
+
+	return appendTerm(before, smt.Or(smt.And(left...), smt.And(right...)))
 }
 
 // executeRepeated follows a statement whose code can run any number of times, start at
@@ -240,9 +252,9 @@ func (evaluator *packageEvaluator) executeRepeated(statement *shimast.Node) bool
 	evaluator.forget(statement)
 	evaluator.doubt()
 
-	path, state := evaluator.prover.path, maps.Clone(evaluator.state)
+	path, state := evaluator.prover.path, evaluator.state.copied()
 	part := func(run func() bool) bool {
-		evaluator.state, evaluator.prover.path = maps.Clone(state), path
+		evaluator.state, evaluator.prover.path = state.copied(), path
 
 		return run()
 	}
