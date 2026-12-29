@@ -383,7 +383,10 @@ func (prover *prover) quicklyJudged(part *independentPart, replacements map[stri
 
 	// A counterexample has to satisfy the definitions, too.
 	whole := *stated
-	whole.Hypotheses = slices.Concat(prover.hypothesesAt(part.known, nil), part.path)
+	known := prover.withoutFreeTexts(
+		part.known, slices.Concat(substituted(judged.others, replacements), part.path),
+	)
+	whole.Hypotheses = slices.Concat(prover.hypothesesAt(known, nil), part.path)
 	judged.others = divided(judged.others, smt.Refuted(&whole, substituted(judged.others, replacements))).others
 
 	return judged.withCases(stated, replacements)
@@ -460,7 +463,7 @@ func (prover *prover) falsified(
 
 // candidateLimit is the resource limit for a candidate, or 0 for the one of every question.
 func (prover *prover) candidateLimit(goal smt.Term) uint64 {
-	if prover.asksMeasures || smt.Divides(goal) {
+	if prover.asksMeasures || smt.Divides(goal) || smt.MeasuresJoinedText(goal) {
 		return settings.DividedResourceLimit
 	}
 
@@ -492,7 +495,8 @@ func (prover *prover) eachHolding(
 	var holding []candidate
 
 	for index := range candidates {
-		if prover.proves(known, path, smt.Substitute(candidates[index].term, replacements)) {
+		goal := smt.Substitute(candidates[index].term, replacements)
+		if prover.provesWithin(prover.candidateLimit(goal), known, path, goal) {
 			holding = append(holding, candidates[index])
 		}
 	}
@@ -516,9 +520,14 @@ func (prover *prover) consecutive(current *loop, alive []candidate) []candidate 
 // proves reports whether z3 proves goal from the hypotheses at the known
 // positions and a path.
 func (prover *prover) proves(known []int, path []smt.Term, goal smt.Term) bool {
+	return prover.provesWithin(settings.EmptyLength, known, path, goal)
+}
+
+// provesWithin is proves with a resource limit, or with the one of every question for 0.
+func (prover *prover) provesWithin(limit uint64, known []int, path []smt.Term, goal smt.Term) bool {
 	result, solveError := prover.decide(&question{
 		replacements: nil, known: known, path: path, observe: nil, goal: goal, shown: goal,
-		limit: settings.EmptyLength,
+		limit: limit,
 	})
 
 	return solveError == nil && result.Status == smt.Proved

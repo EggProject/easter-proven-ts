@@ -68,6 +68,7 @@ func trialOperations() map[string]trialOperation {
 		floatNegate:     ofOne(func(operand float64) float64 { return -operand }),
 		floatMagnitude:  ofOne(math.Abs),
 		floatIsNaN:      ofOne(math.IsNaN),
+		floatIsZero:     ofOne(func(operand float64) bool { return operand == settings.Zero }),
 		floatIsInfinite: ofOne(func(operand float64) bool { return math.IsInf(operand, settings.EitherSign) }),
 		floatIsNegative: ofOne(func(operand float64) bool { return math.Signbit(operand) && !math.IsNaN(operand) }),
 	}

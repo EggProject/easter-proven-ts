@@ -41,6 +41,50 @@ func (prover *prover) decide(asked *question) (smt.Result, error) {
 	return prover.decideWithAll(asked)
 }
 
+// withoutFreeTexts are the positions of the hypotheses without those that tie a number to the
+// length of a text, where neither the terms of a question nor another hypothesis mentions this
+// text. Each number that a length can be is the length of some text, so these hypotheses exclude
+// nothing, and without them z3 needs no theory of texts beside the one of the numbers.
+func (prover *prover) withoutFreeTexts(positions []int, terms []smt.Term) []int {
+	texts := prover.definedTexts()
+	mentioned := map[string]bool{}
+
+	for _, term := range terms {
+		addConstants(mentioned, term)
+	}
+
+	for _, position := range positions {
+		if texts[position] == "" {
+			addConstants(mentioned, prover.hypotheses[position])
+		}
+	}
+
+	return slices.DeleteFunc(slices.Clone(positions), func(position int) bool {
+		text := texts[position]
+
+		return text != "" && !mentioned[text]
+	})
+}
+
+// definedTexts are the texts of the hypotheses that tie a number to the length of a text without a
+// value, by the position of the hypothesis. The first fact of a length says what it is and mentions
+// no text.
+func (prover *prover) definedTexts() map[int]string {
+	texts := map[int]string{}
+
+	for _, length := range prover.lengths {
+		if _, isConstant := constantIndex(length.text.Text); !isConstant {
+			continue
+		}
+
+		for _, position := range length.facts[settings.SecondArgument:] {
+			texts[position] = length.text.Text
+		}
+	}
+
+	return texts
+}
+
 // withoutUnrolled are the positions of the hypotheses that no unrolled iteration
 // made.
 func (prover *prover) withoutUnrolled(positions []int) []int {
@@ -54,15 +98,16 @@ func (prover *prover) withoutUnrolled(positions []int) []int {
 // decideWithAll asks z3 without the definitions first, which cost it many steps. Only
 // a counterexample that a definition can exclude needs them.
 func (prover *prover) decideWithAll(asked *question) (smt.Result, error) {
-	kept := prover.withoutDefinitions(asked.known)
+	known := prover.withoutFreeTexts(asked.known, asked.observedTerms())
+	kept := prover.withoutDefinitions(known)
 
 	result, checkError := prover.check(asked, kept)
-	if checkError != nil || result.Status != smt.Disproved || len(kept) == len(asked.known) ||
+	if checkError != nil || result.Status != smt.Disproved || len(kept) == len(known) ||
 		!prover.dependsOnLengths(asked) {
 		return result, checkError
 	}
 
-	return prover.check(asked, asked.known)
+	return prover.check(asked, known)
 }
 
 // withoutDefinitions are the positions of the hypotheses that are no definition.
@@ -106,6 +151,8 @@ func (prover *prover) check(asked *question, positions []int) (smt.Result, error
 // follows reports whether hypotheses and a path prove a goal, for a question whose
 // counterexample nobody reads. So z3 is not asked when a few chosen values are one.
 func (prover *prover) follows(known []int, path []smt.Term, goal smt.Term) bool {
+	known = prover.withoutFreeTexts(known, append([]smt.Term{goal}, path...))
+
 	stated := smt.Query{
 		Declarations: prover.declarations, Hypotheses: slices.Concat(prover.hypothesesAt(known, nil), path),
 		Goal: goal, Observe: nil, Limit: settings.EmptyLength,
@@ -130,6 +177,22 @@ func (prover *prover) dependsOnLengths(asked *question) bool {
 // terms are the goal, the shown value and the path of a question.
 func (asked *question) terms() []smt.Term {
 	return append([]smt.Term{asked.goal, asked.shown}, asked.path...)
+}
+
+// observedTerms are the terms of a question, those whose values a counterexample states, and those
+// that replace constants, with the replaced ones.
+func (asked *question) observedTerms() []smt.Term {
+	terms := asked.terms()
+
+	for replaced, replacement := range asked.replacements {
+		terms = append(terms, replacement, smt.Variable(replaced, replacement.Sort))
+	}
+
+	for index := range asked.observe {
+		terms = append(terms, asked.observe[index].Term)
+	}
+
+	return terms
 }
 
 // unknownValues are the values without an analysis a question depends on: those
@@ -183,7 +246,7 @@ func (prover *prover) confirmed(asked *question, unknown []opaqueValue, model []
 
 	witnessed := *asked
 	witnessed.path = slices.Concat(witnesses, asked.path)
-	result, solveError := prover.check(&witnessed, asked.known)
+	result, solveError := prover.check(&witnessed, prover.withoutFreeTexts(asked.known, witnessed.observedTerms()))
 
 	return solveError == nil && result.Status == smt.Disproved, result.Model
 }

@@ -200,6 +200,11 @@ func Divides(current Term) bool {
 	return HasPart(current, []string{settings.OpenParenthesis + floatDivide + settings.Space})
 }
 
+// MeasuresJoinedText reports whether a number is the length of a text that is put together.
+func MeasuresJoinedText(current Term) bool {
+	return HasPart(current, []string{"(str.len (" + joinedText + settings.Space})
+}
+
 // Compared are the two sides of the first equality of two numbers in a term.
 func Compared(current Term) (Term, Term, bool) {
 	content := opened(current)

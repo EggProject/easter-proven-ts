@@ -79,9 +79,9 @@ const (
 	// (docs/performance.md).
 	ResourceLimit = 70_000_000
 	// DividedResourceLimit is the limit for the question whether a measure of a loop moves, and for a
-	// candidate of an invariant that rests on a division. z3 writes a division as a circuit of single bits,
-	// and a question it
-	// does not decide soon stays open with ResourceLimit too.
+	// candidate of an invariant that rests on a division or on the length of a joined text. z3 writes
+	// a division as a circuit of single bits, and turns the integer of such a length into a double
+	// with one, too; a question it does not decide soon stays open with ResourceLimit too.
 	DividedResourceLimit = 5_000_000
 	// MemoryLimit is the most memory of z3 per query, in megabytes. z3 counts
 	// the resources of ResourceLimit only in some places, so a query can take

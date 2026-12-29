@@ -24,7 +24,7 @@ func TestADoubtedBoundIsFoundInALongCondition(test *testing.T) {
 	condition := smt.And(smt.Compare(settings.LessThan, long, limit), exists)
 	named := smt.Or(condition, smt.Compare(settings.LessThan, limit, long))
 
-	doubted := &doubt{constants: map[string]bool{}, bounds: nil}
+	doubted := &doubt{constants: map[string]bool{}, bounds: nil, once: nil}
 	doubted.addBound(smt.Not(exists))
 
 	for _, current := range []smt.Term{exists, condition, named, smt.Not(named)} {

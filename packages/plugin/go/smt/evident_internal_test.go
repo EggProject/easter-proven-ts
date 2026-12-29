@@ -362,7 +362,8 @@ func TestTrialsComputeTheTerms(test *testing.T) {
 		asked, chosen := current.next(), current.values()
 		attempt := trial{
 			search:       newEvidence(&asked.query, []Term{asked.goal.term}),
-			computations: trialOperations(), constants: map[string]any{}, values: map[string]any{},
+			computations: trialOperations(), constants: map[string]any{}, calculated: nil,
+			values: map[string]any{},
 		}
 
 		for index := range constantsOfQuestion {

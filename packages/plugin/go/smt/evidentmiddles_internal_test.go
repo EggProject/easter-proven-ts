@@ -127,7 +127,8 @@ func TestNoFalseMiddleIsEvident(test *testing.T) {
 
 			attempt := trial{
 				search:       newEvidence(query, []Term{goal}),
-				computations: trialOperations(), constants: map[string]any{}, values: map[string]any{},
+				computations: trialOperations(), constants: map[string]any{}, calculated: nil,
+				values: map[string]any{},
 			}
 			for index := range mostSeen {
 				attempt.constants[numberName(index)] = chosen.numbers[index]

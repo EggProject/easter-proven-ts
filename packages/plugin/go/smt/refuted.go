@@ -32,7 +32,7 @@ func Refuted(query *Query, goals []Term) []bool {
 			break
 		}
 
-		tries.next(&asked[slices.Index(refuted, false)])
+		tries.next(&asked[tries.openGoal(refuted)])
 	}
 
 	return refuted
@@ -50,6 +50,8 @@ type localSearch struct {
 	choices      map[string]*choice
 	// constants are the values of now.
 	constants map[string]any
+	// calculated are the constants that a hypothesis defines: they get no value of their own.
+	calculated calculations
 	// users are the positions of the hypotheses that mention a constant.
 	users      map[string][]int
 	hypotheses []triedCondition
@@ -68,11 +70,11 @@ func newLocalSearch(search *evidence, choices []choice, hypotheses []Term) *loca
 		//nolint:gosec // the same question tries the same values
 		random: rand.New(rand.NewPCG(settings.Zero, settings.Zero)),
 		search: search, computations: trialOperations(), choices: map[string]*choice{},
-		constants: map[string]any{}, users: map[string][]int{}, hypotheses: nil, failing: nil,
+		constants: map[string]any{}, calculated: calculationsOf(search, hypotheses), users: map[string][]int{},
+		hypotheses: nil, failing: nil,
 	}
 
-	for index := range choices {
-		current := &choices[index]
+	for _, current := range result.guessed(choices) {
 		result.choices[current.name] = current
 		result.constants[current.name] = current.values[settings.FirstElement]
 	}
@@ -97,12 +99,32 @@ func (current *localSearch) conditions(terms []Term) []triedCondition {
 	result := make([]triedCondition, settings.EmptyLength, len(terms))
 
 	for _, term := range terms {
-		constants := slices.DeleteFunc(Symbols(term), func(symbol string) bool { return !current.isConstant(symbol) })
-		slices.Sort(constants)
-		result = append(result, triedCondition{text: term.Text, constants: slices.Compact(constants)})
+		result = append(result, triedCondition{text: term.Text, constants: current.constantsOf(term)})
 	}
 
 	return result
+}
+
+// guessed are the choices of the constants that no hypothesis defines.
+func (current *localSearch) guessed(choices []choice) []*choice {
+	var result []*choice
+
+	for index := range choices {
+		if current.calculated[choices[index].name] == nil {
+			result = append(result, &choices[index])
+		}
+	}
+
+	return result
+}
+
+// constantsOf are the constants whose values decide a term, in the order of their names.
+func (current *localSearch) constantsOf(term Term) []string {
+	symbols := current.calculated.symbolsOf(term)
+	constants := slices.DeleteFunc(symbols, func(symbol string) bool { return !current.isConstant(symbol) })
+	slices.Sort(constants)
+
+	return slices.Compact(constants)
 }
 
 // trial computes with the values of now.
@@ -111,8 +133,20 @@ func (current *localSearch) trial() *trial {
 		search:       current.search,
 		computations: current.computations,
 		constants:    current.constants,
+		calculated:   current.calculated,
 		values:       map[string]any{},
 	}
+}
+
+// openGoal is one of the goals that are not refuted. A goal that holds must not keep the search
+// from the others.
+func (current *localSearch) openGoal(refuted []bool) int {
+	index := current.random.IntN(len(refuted))
+	for refuted[index] {
+		index = (index + singleTerm) % len(refuted)
+	}
+
+	return index
 }
 
 // next tries one step, for which only the hypotheses with the changed constant are computed
@@ -344,6 +378,7 @@ type trial struct {
 	search       *evidence
 	computations map[string]trialOperation
 	constants    map[string]any
+	calculated   calculations
 	values       map[string]any
 }
 
@@ -372,24 +407,43 @@ func (attempt *trial) value(text string) any {
 
 	var result any
 
-	head, arguments := attempt.search.partsOf(text)
-
-	switch head {
-	case "":
-		result = literalValue(text)
-	case listChoice:
-		result = attempt.branch(arguments)
-	case listAnd:
-		result = attempt.joined(arguments, true)
-	case listOr:
-		result = attempt.joined(arguments, false)
-	default:
-		result = attempt.computed(head, arguments)
+	if found := attempt.calculated[text]; found != nil {
+		result = found.compute(attempt.valuesOf(found.terms))
+	} else {
+		result = attempt.read(text)
 	}
 
 	attempt.values[text] = result
 
 	return result
+}
+
+// valuesOf are the values of some terms.
+func (attempt *trial) valuesOf(terms []Term) []any {
+	values := make([]any, settings.EmptyLength, len(terms))
+	for index := range terms {
+		values = append(values, attempt.value(terms[index].Text))
+	}
+
+	return values
+}
+
+// read is the value of a term that is no constant with a value.
+func (attempt *trial) read(text string) any {
+	head, arguments := attempt.search.partsOf(text)
+
+	switch head {
+	case "":
+		return literalValue(text)
+	case listChoice:
+		return attempt.branch(arguments)
+	case listAnd:
+		return attempt.joined(arguments, true)
+	case listOr:
+		return attempt.joined(arguments, false)
+	default:
+		return attempt.computed(head, arguments)
+	}
 }
 
 // literalValue is a constant of the language, or nil for one that the trial does not know.
