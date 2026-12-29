@@ -2,9 +2,12 @@ package analyze
 
 import (
 	"slices"
+	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // This file says where code can run that no call shows, for the proof that a loop and
@@ -44,8 +47,11 @@ func (analyzer *Analyzer) runsIterator(node *shimast.Node) bool {
 // iteratesPlainly reports whether taking the elements of a value runs no code of
 // the project: it is an array or a text.
 func (analyzer *Analyzer) iteratesPlainly(node *shimast.Node) bool {
-	current := analyzer.checker.GetTypeAtLocation(node)
+	return analyzer.givesElementsPlainly(analyzer.checker.GetTypeAtLocation(node))
+}
 
+// givesElementsPlainly is iteratesPlainly for the type of a value.
+func (analyzer *Analyzer) givesElementsPlainly(current *shimchecker.Type) bool {
 	return current != nil && all(analyzer.unionParts(current), func(part *shimchecker.Type) bool {
 		return analyzer.isArrayLike(part) || part.Flags()&shimchecker.TypeFlagsStringLike != noFlags
 	})
@@ -67,30 +73,125 @@ func (analyzer *Analyzer) runsConversion(node *shimast.Node) bool {
 		})
 }
 
-// takesApart reports whether an assignment runs the iterator or an accessor of the
-// value that its pattern takes apart.
+// takesApart reports whether a pattern that an assignment or the head of a loop writes runs the
+// iterator or an accessor of a value, at any depth of the pattern.
 func (analyzer *Analyzer) takesApart(node *shimast.Node) bool {
-	if node.Kind != shimast.KindBinaryExpression ||
-		node.AsBinaryExpression().OperatorToken.Kind != shimast.KindEqualsToken {
+	isLoopHead := node.Kind == shimast.KindForOfStatement || node.Kind == shimast.KindForInStatement
+	if !isPlainAssignment(node) && !isLoopHead {
 		return false
 	}
 
-	assignment := node.AsBinaryExpression()
+	target := skipOuter(assignedExpression(node))
+	runs := func(part *shimast.Node) bool {
+		return isPatternLiteral(part) && isAssignmentTarget(part) && analyzer.runsInPattern(part)
+	}
 
-	switch skipOuter(assignment.Left).Kind {
+	return runs(target) || hasPart(target, runs)
+}
+
+// runsInPattern reports whether a part of the pattern of an assignment runs the iterator or an
+// accessor of the value that it takes apart. A value whose type is not known can have both.
+func (analyzer *Analyzer) runsInPattern(pattern *shimast.Node) bool {
+	pattern = skipOuter(pattern)
+	taken := analyzer.takenTypes(pattern)
+
+	return len(taken) == settings.EmptyLength || slices.ContainsFunc(taken, func(current *shimchecker.Type) bool {
+		if current != nil && current.Flags()&shimchecker.TypeFlagsNever != noFlags {
+			return false
+		}
+
+		if pattern.Kind == shimast.KindArrayLiteralExpression {
+			return !analyzer.givesElementsPlainly(current)
+		}
+
+		return analyzer.hasAccessor(current)
+	})
+}
+
+// takenTypes are the types of the values that a part of the pattern of an assignment takes
+// apart: the one that stands there, and the default for undefined. A type that is not known is nil.
+func (analyzer *Analyzer) takenTypes(pattern *shimast.Node) []*shimchecker.Type {
+	pattern = withOuter(pattern)
+	parent := pattern.Parent
+
+	switch parent.Kind {
+	case shimast.KindBinaryExpression:
+		value := parent.AsBinaryExpression().Right
+		if !isDefaultValue(value) {
+			return []*shimchecker.Type{analyzer.checker.GetTypeAtLocation(skipOuter(value))}
+		}
+
+		return append(analyzer.takenTypes(parent), analyzer.checker.GetTypeAtLocation(skipOuter(value)))
+	case shimast.KindForOfStatement:
+		return []*shimchecker.Type{analyzer.elementOf(analyzer.checker.GetTypeAtLocation(skipOuter(parent.Expression())))}
+	case shimast.KindForInStatement:
+		return []*shimchecker.Type{analyzer.checker.GetStringType()}
+	case shimast.KindPropertyAssignment:
+		name, isKnown := analyzer.nameWritten(parent.Name())
+
+		return analyzer.partTypes(parent.Parent, func(outer *shimchecker.Type) *shimchecker.Type {
+			if !isKnown {
+				return nil
+			}
+
+			return shimchecker.Checker_getTypeOfPropertyOfType(analyzer.checker, outer, name)
+		})
 	case shimast.KindArrayLiteralExpression:
-		return !analyzer.iteratesPlainly(assignment.Right)
-	case shimast.KindObjectLiteralExpression:
-		return analyzer.hasAccessor(assignment.Right)
+		position := strconv.Itoa(slices.Index(parent.Elements(), pattern))
+
+		return analyzer.partTypes(parent, func(outer *shimchecker.Type) *shimchecker.Type {
+			if own := shimchecker.Checker_getTypeOfPropertyOfType(analyzer.checker, outer, position); own != nil {
+				return own
+			}
+
+			return analyzer.elementOf(outer)
+		})
+	case shimast.KindSpreadElement:
+		// The rest of the elements is a new array.
+		return analyzer.partTypes(parent.Parent, func(outer *shimchecker.Type) *shimchecker.Type { return outer })
 	default:
-		return false
+		return nil
 	}
+}
+
+// partTypes are the types that a part of a pattern takes out of each type of the whole one.
+func (analyzer *Analyzer) partTypes(
+	whole *shimast.Node, partOf func(outer *shimchecker.Type) *shimchecker.Type,
+) []*shimchecker.Type {
+	var found []*shimchecker.Type
+
+	for _, outer := range analyzer.takenTypes(whole) {
+		if outer == nil {
+			found = append(found, nil)
+		} else {
+			found = append(found, analyzer.withoutAbsence(partOf(outer)))
+		}
+	}
+
+	return found
+}
+
+// withoutAbsence is a type without undefined and null, which stop a pattern with an error, or nil.
+func (analyzer *Analyzer) withoutAbsence(current *shimchecker.Type) *shimchecker.Type {
+	if current == nil {
+		return nil
+	}
+
+	return analyzer.checker.GetNonNullableType(current)
+}
+
+// elementOf is the type of the elements of a list, or nil for every other value.
+func (analyzer *Analyzer) elementOf(list *shimchecker.Type) *shimchecker.Type {
+	if !analyzer.isAlwaysList(list) {
+		return nil
+	}
+
+	return analyzer.checker.GetIndexTypeOfType(list, analyzer.checker.GetNumberType())
 }
 
 // hasAccessor reports whether an object has a getter or a setter, or can have
 // one: its type is not known.
-func (analyzer *Analyzer) hasAccessor(object *shimast.Node) bool {
-	current := analyzer.checker.GetTypeAtLocation(object)
+func (analyzer *Analyzer) hasAccessor(current *shimchecker.Type) bool {
 	if saysNothing(current) {
 		return true
 	}
@@ -151,6 +252,10 @@ func isWriteTarget(node *shimast.Node) bool {
 	parent := node.Parent
 	if parent == nil {
 		return false
+	}
+
+	if parent.Kind == shimast.KindShorthandPropertyAssignment {
+		return parent.Name() == node && isAssignmentTarget(parent.Parent)
 	}
 
 	return parent.Kind == shimast.KindDeleteExpression || assignedExpression(parent) == node ||

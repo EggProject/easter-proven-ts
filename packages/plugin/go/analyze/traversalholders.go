@@ -63,62 +63,9 @@ func (analyzer *Analyzer) holdsAlone(symbol *shimast.Symbol) bool {
 // the project, under each of its names. It holds for no variable that code can reach
 // through the object of its module or namespace: such code names nothing.
 func (analyzer *Analyzer) everyUse(symbol *shimast.Symbol, accepts func(mention *shimast.Node) bool) bool {
-	if analyzer.moduleNames().given[symbol] {
-		return false
-	}
+	places, isKnown := analyzer.placesNaming(symbol)
 
-	return !slices.ContainsFunc(analyzer.program.SourceFiles(), func(file *shimast.SourceFile) bool {
-		return analyzer.isProjectFile(file) && analyzer.canMention(file, symbol) &&
-			!analyzer.everyUseIn(file, symbol, accepts)
-	})
-}
-
-// everyUseIn is everyUse for the mentions in one file.
-func (analyzer *Analyzer) everyUseIn(
-	file *shimast.SourceFile,
-	symbol *shimast.Symbol,
-	accepts func(mention *shimast.Node) bool,
-) bool {
-	accepted := true
-
-	var visit func(node *shimast.Node) bool
-
-	visit = func(node *shimast.Node) bool {
-		if (node.Kind == shimast.KindIdentifier || isWrittenText(node)) && analyzer.isAnyNameOf(node.Text(), symbol) &&
-			analyzer.namesSymbol(node, symbol) {
-			accepted = accepts(node)
-		}
-
-		if accepted {
-			node.ForEachChild(visit)
-		}
-
-		return !accepted
-	}
-
-	file.AsNode().ForEachChild(visit)
-
-	return accepted
-}
-
-// canMention reports whether a file can name a variable: the file of its
-// declaration, and every other one for a variable of a module that is exported.
-func (*Analyzer) canMention(file *shimast.SourceFile, symbol *shimast.Symbol) bool {
-	declaration := symbol.ValueDeclaration()
-
-	return sourceFileOf(declaration) == file || outerFunction(declaration) == nil
-}
-
-// namesSymbol reports whether an identifier names a variable, also through an
-// import, a shorthand property or an export.
-func (analyzer *Analyzer) namesSymbol(identifier *shimast.Node, symbol *shimast.Symbol) bool {
-	if identifier.Parent != nil && identifier.Parent.Kind == shimast.KindShorthandPropertyAssignment {
-		return analyzer.checker.GetShorthandAssignmentValueSymbol(identifier.Parent) == symbol
-	}
-
-	found := analyzer.checker.GetSymbolAtLocation(identifier)
-
-	return found != nil && analyzer.checker.SkipAlias(found) == symbol
+	return isKnown && all(places, accepts)
 }
 
 // useOf is what a mention of a variable does with its value.
@@ -284,13 +231,49 @@ func (analyzer *Analyzer) isAssignedAnywhere(symbol *shimast.Symbol) bool {
 	assigned, isKnown := analyzer.assigned[symbol]
 	if !isKnown {
 		assigned = !analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-			return mention.Parent.Name() == mention && len(symbol.Declarations()) == singleDeclaration ||
-				!isWriteTarget(mention)
+			return !isWriteTarget(mention) && !assignsAgain(mention, symbol)
 		})
 		analyzer.assigned[symbol] = assigned
 	}
 
 	return assigned
+}
+
+// assignsAgain reports whether a mention is a declaration with var that can give its variable a
+// further value: a second one of the same name, or one that a loop runs in each round
+// (https://tc39.es/ecma262/#sec-variable-statement).
+func assignsAgain(mention *shimast.Node, symbol *shimast.Symbol) bool {
+	declaration := mention.Parent
+	if declaration.Kind != shimast.KindVariableDeclaration && declaration.Kind != shimast.KindBindingElement ||
+		declaration.Name() != mention {
+		return false
+	}
+
+	if declaration != symbol.ValueDeclaration() {
+		return true
+	}
+
+	list := declaration.Parent
+	for list.Kind != shimast.KindVariableDeclarationList && !shimast.IsFunctionLike(list) {
+		list = list.Parent
+	}
+
+	if shimast.IsFunctionLike(list) || list.Flags&shimast.NodeFlagsBlockScoped != noFlags {
+		return false
+	}
+
+	around := list.Parent
+	if isLoop(around) {
+		around = around.Parent
+	}
+
+	for ; around != nil && !shimast.IsFunctionLike(around); around = around.Parent {
+		if isLoop(around) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // presentKeys are the variables of a for...of or of a callback that hold a key
