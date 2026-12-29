@@ -12,3 +12,4 @@ export function nodes(root: Trie): number {
   }
   return count;
 }
+export default { nodes };

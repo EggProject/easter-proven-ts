@@ -27,3 +27,4 @@ export function stepped(root: Trie): number {
   }
   return count;
 }
+export default { popped, spread, stepped };

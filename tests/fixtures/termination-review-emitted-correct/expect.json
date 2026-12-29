@@ -52,7 +52,7 @@
       "module": "own-array-buffer.js",
       "expression": "module.letters({ *[Symbol.iterator]() { while (true) { yield 1; } } })",
       "throws": "ContractViolation",
-      "message": "the value is not what its type says"
+      "message": "the loop that reads text"
     },
     {
       "module": "own-map.js",
@@ -62,8 +62,8 @@
     },
     {
       "module": "own-range-error.js",
-      "expression": "(() => { try { return module.pay(-5); } catch (error) { return error instanceof Error; } })()",
-      "returns": true
+      "expression": "module.pay(-5)",
+      "throws": "ContractViolation"
     },
     {
       "module": "no-space-in-front.js",

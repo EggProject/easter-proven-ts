@@ -9,3 +9,4 @@ export class Stack {
   public get count(): PositiveOrZeroInteger { return this.names.length; }
   public keep(): void { this.items = this.items.filter((item: number): boolean => item > 1); }
 }
+export default { Stack };

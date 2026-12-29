@@ -68,6 +68,10 @@ func (search *originSearch) isCertainRead(expression *shimast.Node) bool {
 // isCertainCall is isCertain for a call: a method such as map gives a list of the class of its
 // own list.
 func (search *originSearch) isCertainCall(call *shimast.Node) bool {
+	if search.analyzer.givesMatch(call) {
+		return true
+	}
+
 	if !search.analyzer.makesList(call) {
 		return false
 	}
@@ -76,6 +80,33 @@ func (search *originSearch) isCertainCall(call *shimast.Node) bool {
 	given := search.analyzer.checker.GetTypeAtLocation(receiver)
 
 	return !search.analyzer.isArrayLike(given) || search.isCertain(receiver)
+}
+
+// givesMatch reports whether a call is text.match(pattern) with a pattern that runs only the code
+// of the library, so that it gives a list of its own or null. No code writes under the key
+// Symbol.match, which could give a pattern another function
+// (https://tc39.es/ecma262/multipage/text-processing.html#sec-regexp.prototype-%symbol.match%).
+func (analyzer *Analyzer) givesMatch(call *shimast.Node) bool {
+	receiver := analyzer.receiverOf(call, matchMethod)
+
+	return receiver != nil && analyzer.isPrimitive(receiver) && analyzer.matchesPlainly(call) &&
+		!slices.ContainsFunc(analyzer.writtenNames(matchMethod), func(name *shimast.Node) bool {
+			return !analyzer.onlyReadsMatch(name)
+		})
+}
+
+// onlyReadsMatch reports whether the name match stands behind a text, or in a read of a member
+// under the key Symbol.match.
+func (analyzer *Analyzer) onlyReadsMatch(name *shimast.Node) bool {
+	access := name.Parent
+	if !isMemberAccess(access) || accessedName(access) != name {
+		return false
+	}
+
+	read := access.Parent
+
+	return analyzer.isPrimitive(access.Expression()) || read.Kind == shimast.KindElementAccessExpression &&
+		read.AsElementAccessExpression().ArgumentExpression == access && !isWriteTarget(read)
 }
 
 func (search *originSearch) isCertainName(name *shimast.Node) bool {

@@ -10,3 +10,4 @@ export function first(lists: readonly number[], [a, ...b]: readonly number[]): n
 export function known(item: { a?: number }): number { return item.a ?? 0; }
 export function optional(item?: number): number { const undefined = 3; return item ?? undefined; }
 export function until(list: number[], box: { value: number }): number { let n = 0; for (let i = 0; i < list.length; i += 1) { box.value = i; n = i; } return n; }
+export default { depth, first, known, letters, optional, sum };

@@ -8,3 +8,4 @@ export function visit(root: Plant, counter: { count: number }): number {
   }
   return 1;
 }
+export default { visit };

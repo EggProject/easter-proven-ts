@@ -99,6 +99,24 @@
         "contains": ["End not proven for the recursion again -> (anonymous function) -> again."]
       },
       {
+        "code": "CP200",
+        "file": "src/match-of-own-pattern.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of matched."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/match-with-other-step.ts",
+        "line": 5,
+        "contains": ["End not proven for pattern[Symbol.match] in matched."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/match-with-other-step.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of matched."]
+      },
+      {
         "code": "CP201",
         "severity": "warning",
         "file": "src/resolver-gives-function.ts",

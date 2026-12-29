@@ -642,7 +642,7 @@
       {
         "code": "CP100",
         "file": "src/call-in-extends.ts",
-        "line": 8,
+        "line": 10,
         "contains": [
           "Contract violated: argument price of baseOf in wrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
         ]

@@ -7,3 +7,4 @@ export function last(lists: readonly (readonly number[])[]): PositiveInteger {
   }
   return total >= 0 ? 1 : 2;
 }
+export default { last };

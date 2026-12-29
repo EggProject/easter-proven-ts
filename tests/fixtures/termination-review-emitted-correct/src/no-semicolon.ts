@@ -7,3 +7,4 @@ export function until(list: number[], box: { value: number }): number { let n = 
   }
   return n
 }
+export default { until };

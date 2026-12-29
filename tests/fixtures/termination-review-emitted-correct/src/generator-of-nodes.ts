@@ -13,3 +13,4 @@ export function read(): number {
   for (const one of visit({ value: 1, follower: { value: 2 } })) { sum += one; }
   return sum;
 }
+export default { read };

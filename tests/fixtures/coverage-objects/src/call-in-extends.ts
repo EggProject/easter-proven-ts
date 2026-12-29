@@ -1,7 +1,9 @@
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 function baseOf(price: PositiveOrZeroNumber): new () => object {
-  return price === 0 ? Object : Array;
+  return class {
+    readonly price = price;
+  };
 }
 
 export function wrong(): object {
