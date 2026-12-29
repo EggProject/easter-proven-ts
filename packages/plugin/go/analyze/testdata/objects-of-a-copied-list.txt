@@ -43,9 +43,6 @@ function store(i: P): void { kept.push(i); }
 export function all(l: P[]): PositiveOrZeroNumber { const c = [...l]; for (const i of c) { store(i); } for (const i of c) { i.price = 5; const k = kept[0]; if (k !== undefined) { k.price = 0; } if (i.price < 5) { return -1; } } return 0; }
 
 === two lists that copy each other
-end not proven: for the spread of second in module top level
-end not proven: for the spread of first in module top level
-end not proven: for the for...of over first in f
 export function store(n: number): void {}
 // @ts-ignore
 const first = [...second];
