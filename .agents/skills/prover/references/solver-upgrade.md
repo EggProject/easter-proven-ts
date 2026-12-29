@@ -6,18 +6,19 @@ A new release of z3 can change every answer: a proof can become unknown, a count
 flowchart TD
     A["New version, wheels and digests in binaries.json"] --> B["The old version replaced in every other place"]
     B --> C["npm run solvers:build"]
-    C --> D["npm test"]
-    D --> E{"A result changed?"}
+    C --> D["npm test, once"]
+    D --> E{"Is a changed result left?"}
     E -->|yes| F["Find the cause of each one"]
     F --> G["Repair the prover, or correct the expectation when both answers are right"]
-    G --> D
+    G --> N["Run by name the tests whose result changed, and those of the repaired function"]
+    N --> E
     E -->|no| H["Try the recorded limits of the old version again"]
     H --> I(["Done"])
 ```
 
 1. **The pins** are in `packages/plugin/go/solvers/binaries.json`: the version, and for each platform the address and the SHA-256 of the wheel and the SHA-256 of every file taken from it. PyPI publishes the digest of a wheel (`https://pypi.org/pypi/z3-solver/<version>/json`); the digest of a file is taken from a wheel whose own digest agreed.
 2. **The other places:** `git grep -n -F "<old version>"` finds the names of workflow steps, the descriptions in `packages/z3-*/package.json`, the README and the comments.
-3. **Build and test:** `npm run solvers:build` checks every digest, then `npm test`.
+3. **Build and test:** `npm run solvers:build` checks every digest, then `npm test`. This is the one run of the whole selection that "Checks" of the skill `pull-requests` asks for. After a repair, run by name only the tests whose result changed and those of the repaired function.
 4. **Every changed result is explained before an expectation is changed:**
 
    | What changed | What it was | What repaired it |
