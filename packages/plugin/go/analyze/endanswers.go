@@ -50,7 +50,7 @@ type endAnswers struct {
 	// namings are the places that name something in the whole project (placesNaming).
 	namings *namings
 	// excludedNames are the places of the other files with code, by their text (writtenNames).
-	excludedNames map[string][]*shimast.Node
+	excludedNames *namings
 	// bounds says for a write at an index whether it adds no element (staysInBounds).
 	bounds map[*shimast.Node]bool
 }

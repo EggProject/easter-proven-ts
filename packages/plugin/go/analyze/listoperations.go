@@ -471,7 +471,9 @@ func (analyzer *Analyzer) changeBy(node *shimast.Node, name string) listReplacem
 	}
 
 	if name == getterOfLegacy {
-		return analyzer.changeOf(node.Parent.Expression(), analyzer.namesOf(call.Arguments()[settings.FirstArgument]))
+		return analyzer.changeOf(
+			node.Parent.Expression(), withElements(analyzer.namesOf(call.Arguments()[settings.FirstArgument])),
+		)
 	}
 
 	return analyzer.changeOf(call.Arguments()[settings.FirstArgument], analyzer.namesWrittenBy(call, name))
@@ -487,11 +489,39 @@ func (analyzer *Analyzer) namesWrittenBy(call *shimast.Node, name string) []stri
 		return nil
 	case name == setterOfPrototype:
 		return namesInherited(others[settings.FirstElement])
-	case name == assignMethod || name == definePropertiesMethod:
+	case name == assignMethod:
 		return analyzer.namesGivenBy(analyzer.typesOf(others))
+	case name == definePropertiesMethod:
+		return withElements(analyzer.namesGivenBy(analyzer.typesOf(others)))
+	case name == definePropertyMethod &&
+		(len(others) == singleArgument || !givesOnlyData(others[settings.SecondArgument])):
+		return withElements(analyzer.namesOf(others[settings.FirstElement]))
 	default:
 		return analyzer.namesOf(others[settings.FirstElement])
 	}
+}
+
+// withElements gives nil when one of the names of getters can be the place of an element: code of
+// the program then runs at every read of the list, and can put more into it
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-ordinaryget).
+func withElements(names []string) []string {
+	if len(names) == settings.EmptyLength || slices.ContainsFunc(names, isNumberName) {
+		return nil
+	}
+
+	return names
+}
+
+// givesOnlyData reports whether a descriptor is a literal that has no getter and no setter.
+func givesOnlyData(descriptor *shimast.Node) bool {
+	descriptor = skipOuter(descriptor)
+
+	return descriptor.Kind == shimast.KindObjectLiteralExpression &&
+		!slices.ContainsFunc(descriptor.Properties(), func(property *shimast.Node) bool {
+			name, isKnown := propertyName(property)
+
+			return !isKnown || name == ancestorMember || name == "get" || name == "set"
+		})
 }
 
 // namesSpreadBy is namesWrittenBy for a call whose arguments stand behind a spread. Only the

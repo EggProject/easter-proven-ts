@@ -262,40 +262,20 @@ func (analyzer *Analyzer) canReplaceMethod(method *shimast.Node) bool {
 // those of a file that the configuration excludes.
 func (analyzer *Analyzer) writtenNames(text string) []*shimast.Node {
 	if analyzer.namings == nil {
-		analyzer.namings = analyzer.collectNamings()
+		analyzer.namings = analyzer.collectNamings(analyzer.isProjectFile)
 	}
 
 	if analyzer.excludedNames == nil {
-		analyzer.excludedNames = analyzer.collectExcludedNames()
+		analyzer.excludedNames = analyzer.collectNamings(func(file *shimast.SourceFile) bool {
+			return !file.IsDeclarationFile && !analyzer.isProjectFile(file)
+		})
 	}
 
-	names := slices.Clone(analyzer.excludedNames[text])
-	for _, place := range analyzer.namings.written[text] {
+	places := slices.Concat(analyzer.excludedNames.written[text], analyzer.namings.written[text])
+
+	names := make([]*shimast.Node, settings.EmptyLength, len(places))
+	for _, place := range places {
 		names = append(names, place.node)
-	}
-
-	return names
-}
-
-// collectExcludedNames reads the files that placesNaming does not: those with code that are no
-// files of the project.
-func (analyzer *Analyzer) collectExcludedNames() map[string][]*shimast.Node {
-	names := map[string][]*shimast.Node{}
-
-	var read func(node *shimast.Node) bool
-
-	read = func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindIdentifier || isWrittenText(node) {
-			names[node.Text()] = append(names[node.Text()], node)
-		}
-
-		return node.ForEachChild(read)
-	}
-
-	for _, file := range analyzer.program.SourceFiles() {
-		if !file.IsDeclarationFile && !analyzer.isProjectFile(file) {
-			file.AsNode().ForEachChild(read)
-		}
 	}
 
 	return names

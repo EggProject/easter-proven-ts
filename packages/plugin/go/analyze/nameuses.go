@@ -130,7 +130,7 @@ func (analyzer *Analyzer) placesNaming(symbol *shimast.Symbol) ([]*shimast.Node,
 // namingsUnder are the namings with a text, by what they name.
 func (analyzer *Analyzer) namingsUnder(text string) map[*shimast.Symbol][]naming {
 	if analyzer.namings == nil {
-		analyzer.namings = analyzer.collectNamings()
+		analyzer.namings = analyzer.collectNamings(analyzer.isProjectFile)
 	}
 
 	known, found := analyzer.namings.named[text]
@@ -151,7 +151,8 @@ func (analyzer *Analyzer) namingsUnder(text string) map[*shimast.Symbol][]naming
 	return known
 }
 
-func (analyzer *Analyzer) collectNamings() *namings {
+// collectNamings reads the names in some of the files of the program.
+func (analyzer *Analyzer) collectNamings(isRead func(file *shimast.SourceFile) bool) *namings {
 	collected := &namings{written: map[string][]naming{}, named: map[string]map[*shimast.Symbol][]naming{}}
 	order := settings.EmptyLength
 
@@ -169,7 +170,7 @@ func (analyzer *Analyzer) collectNamings() *namings {
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {
-		if analyzer.isProjectFile(file) {
+		if isRead(file) {
 			file.AsNode().ForEachChild(read)
 		}
 	}

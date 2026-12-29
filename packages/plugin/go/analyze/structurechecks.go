@@ -219,39 +219,44 @@ func (found *structures) writeLoopCheck(edits *fileEdits, loop *shimast.Node, wa
 		found.countWays(edits, loop, walked, rounds)
 	}
 
-	place, opening := roundOf(edits, loop, walked)
-	check := opening + "--" + rounds + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis +
+	round := roundOf(edits, loop, walked)
+	check := round.opening + "--" + rounds + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis +
 		javaScriptString(name) + argumentSeparator + javaScriptString(found.analyzer.location(edits.file, loop)) +
 		argumentSeparator + "\"the walk goes on for longer than the value was large\"); } "
 
 	if body := loop.Statement(); body.Kind == shimast.KindBlock {
-		edits.insert(place, check)
+		edits.insert(round.place, check)
 	} else {
 		edits.wrap(body, "{"+check, blockEnd)
 	}
 }
 
-// roundOf says where a round of a loop is counted, and how the check begins: behind the place that
-// takes the element of the round, when this element is an object.
-func roundOf(edits *fileEdits, loop *shimast.Node, walked loopStructure) (place int, opening string) {
+// countedRound says where a round of a loop is counted, and how the check begins.
+type countedRound struct {
+	opening string
+	place   int
+}
+
+// roundOf counts a round behind the place that takes its element, when this element is an object.
+func roundOf(edits *fileEdits, loop *shimast.Node, walked loopStructure) countedRound {
 	body := loop.Statement()
 	start := edits.startOf(body) + len("{")
 
 	if walked.taken == nil {
-		return start, " if ("
+		return countedRound{opening: " if (", place: start}
 	}
 
 	name := walked.taken.Name().Text()
-	opening = " if (((typeof " + name + " === \"object\" && " + name + " !== null) || typeof " + name +
+	opening := " if (((typeof " + name + " === \"object\" && " + name + " !== null) || typeof " + name +
 		" === \"function\") && "
 
 	switch {
 	case isInside(walked.taken, body):
-		return withOuter(walked.taken).Parent.Parent.End(), ";" + opening
+		return countedRound{opening: ";" + opening, place: withOuter(walked.taken).Parent.Parent.End()}
 	case body.Locals() != nil && body.Locals().Get(name) != nil:
-		return start, " if ("
+		return countedRound{opening: " if (", place: start}
 	default:
-		return start, opening
+		return countedRound{opening: opening, place: start}
 	}
 }
 

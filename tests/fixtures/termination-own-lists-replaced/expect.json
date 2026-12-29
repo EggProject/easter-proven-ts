@@ -4,6 +4,82 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for Object.defineProperty(prices, 0, { get(): number { prices.push(1); return 1; } }) in run."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 4,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:4, which can run after run returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the for loop in run."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 5,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:4, which can run after run returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 5,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:4, which can run after run returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for Object.defineProperty(prices, 0, { get(): number { prices.push(1); return 1; } }) in inList."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 10,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:10, which can run after inList returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over prices in inList."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 11,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:10, which can run after inList returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 11,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:10, which can run after inList returns."
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/the-program-replaces-get-of-map.ts",
         "line": 3,
         "contains": [
