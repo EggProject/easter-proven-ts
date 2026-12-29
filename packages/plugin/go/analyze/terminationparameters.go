@@ -220,8 +220,8 @@ func (analyzer *Analyzer) isOnlyCalled(function *shimast.Node, shows func(call *
 
 	name := declaration.Name()
 
-	return analyzer.everyNode(func(node *shimast.Node) bool {
-		return node == name || !isNamed(node, nameText(name)) || isCalledName(node, shows) || keepsName(node) ||
+	return analyzer.everyNaming(name, func(node *shimast.Node) bool {
+		return node == name || isCalledName(node, shows) || keepsName(node) ||
 			declaresName(node) ||
 			declaration.Kind != shimast.KindMethodDeclaration && !analyzer.canStandFor(node, declaration)
 	})
@@ -304,26 +304,29 @@ func (analyzer *Analyzer) namedSymbol(name *shimast.Node) *shimast.Symbol {
 	return analyzer.checker.GetSymbolAtLocation(name)
 }
 
-// everyNode reports whether a condition holds for every node of the program that is
-// no declaration, also of a file that the configuration excludes.
-func (analyzer *Analyzer) everyNode(accepts func(node *shimast.Node) bool) bool {
+// everyNaming reports whether a condition holds for every place that can name a member or a
+// variable: each identifier and each text that is equal to its name, also in a file that the
+// configuration excludes. Only the code of its class can name a member with a #.
+func (analyzer *Analyzer) everyNaming(name *shimast.Node, accepts func(node *shimast.Node) bool) bool {
+	if name.Kind != shimast.KindPrivateIdentifier {
+		return !slices.ContainsFunc(analyzer.writtenNames(nameText(name)), func(written *shimast.Node) bool {
+			return !accepts(written)
+		})
+	}
+
 	accepted := true
 
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if accepted = accepts(node); accepted {
-			node.ForEachChild(visit)
+		if node.Kind == shimast.KindPrivateIdentifier && node.Text() == name.Text() {
+			accepted = accepts(node)
 		}
 
-		return !accepted
+		return !accepted || node.ForEachChild(visit)
 	}
 
-	for _, file := range analyzer.program.SourceFiles() {
-		if accepted && !file.IsDeclarationFile {
-			file.AsNode().ForEachChild(visit)
-		}
-	}
+	name.Parent.Parent.ForEachChild(visit)
 
 	return accepted
 }
@@ -343,11 +346,10 @@ func (analyzer *Analyzer) ownMethod(callee *shimast.Node) *shimast.Node {
 	}
 
 	declaration := codeOfOverload(symbol.ValueDeclaration())
-	name := nameText(callee.Name())
 
 	if declaration.Kind != shimast.KindMethodDeclaration || !isCode(declaration) || !analyzer.isHiddenMember(declaration) ||
-		!analyzer.everyNode(func(node *shimast.Node) bool {
-			return !isNamed(node, name) || !givesMember(node) || !analyzer.canStandFor(node, declaration)
+		!analyzer.everyNaming(declaration.Name(), func(node *shimast.Node) bool {
+			return !givesMember(node) || !analyzer.canStandFor(node, declaration)
 		}) {
 		return nil
 	}
@@ -458,10 +460,8 @@ func (analyzer *Analyzer) ownListField(expression *shimast.Node) *shimast.Symbol
 // field of this, or calls a method of the library on it that does not give the list
 // away. A use under the same name that is something else counts as one that does.
 func (analyzer *Analyzer) keepsField(declaration *shimast.Node) bool {
-	name := declaration.Name()
-
-	return analyzer.everyNode(func(node *shimast.Node) bool {
-		return node == name || !isNamed(node, nameText(name)) || analyzer.keepsListOf(node, declaration)
+	return analyzer.everyNaming(declaration.Name(), func(node *shimast.Node) bool {
+		return node == declaration.Name() || analyzer.keepsListOf(node, declaration)
 	})
 }
 
