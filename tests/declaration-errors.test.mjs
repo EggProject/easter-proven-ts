@@ -28,11 +28,12 @@ const UNPROVEN = {
 export function smaller(amount: number): PositiveOrZeroNumber { return amount - 1; }
 `,
 };
-const UNNAMED_TYPES = ["src/main.ts:3:14 - error TS2883", "src/main.ts:4:107 - error TS4094"];
+const UNNAMED_CLASS = "src/main.ts:4:107 - error TS4094";
+const UNNAMED_TYPES = ["src/main.ts:3:14 - error TS2883", UNNAMED_CLASS];
 const MISSING_ANNOTATIONS = [
   "src/main.ts:3:14 - error TS2883",
   "src/main.ts:3:14 - error TS9010",
-  "src/main.ts:4:107 - error TS4094",
+  UNNAMED_CLASS,
   "src/main.ts:4:117 - error TS9022",
 ];
 
@@ -137,10 +138,10 @@ for (const { expected, options } of PROJECTS) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- each run of ttsc uses all processors
       const { output, places, status } = await resultOf(command, project);
       assert.deepEqual({ places, status }, { places: expected, status: withoutPlugin.status });
-      // TypeScript suggests a repair too.
+      // Below this error TypeScript suggests a repair.
       assert.equal(
         output.includes("Add a type annotation to the variable Counter."),
-        options.declaration ?? true,
+        expected.includes(UNNAMED_CLASS),
       );
     }
   });
