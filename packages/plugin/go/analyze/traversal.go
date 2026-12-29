@@ -64,7 +64,6 @@ func (analyzer *Analyzer) checkTraversals(file *shimast.SourceFile) {
 			analyzer.checkTraversal(file, found)
 		}
 
-		analyzer.checkClosing(file, node)
 		analyzer.checkStart(file, node)
 		analyzer.checkForever(file, node)
 
@@ -89,7 +88,7 @@ func (analyzer *Analyzer) checkStart(file *shimast.SourceFile, node *shimast.Nod
 
 	analyzer.reportRepetition(file, restart, &diagnostic.RepetitionReport{
 		Location: analyzer.location(file, restart), Function: functionName(node),
-		Repetition: "one step of " + functionName(node), State: "", MustWait: false,
+		Repetition: "one step of " + functionName(node), MustWait: false,
 		Reason: "the generator " + functionName(node) + " starts itself again here before it has given an element, " +
 			"and nothing proves that this recursion ends",
 		Suggestion: "give an element before the generator starts itself again, or stop the recursion on a value that " +
@@ -98,96 +97,15 @@ func (analyzer *Analyzer) checkStart(file *shimast.SourceFile, node *shimast.Nod
 }
 
 func (analyzer *Analyzer) checkTraversal(file *shimast.SourceFile, found *traversal) {
-	open := analyzer.judgeTraversal(found)
-	if open.reason == "" {
+	reason := analyzer.endOfTraversal(found)
+	if reason == "" || analyzer.endingLoops[found.whole] {
 		return
-	}
-
-	reason := open.reason
-	if open.state != "" {
-		reason = sameStateAgain
 	}
 
 	analyzer.reportRepetition(file, found.node, &diagnostic.RepetitionReport{
 		Location: analyzer.location(file, found.node), Function: enclosingName(found.node), Repetition: found.what,
-		State: open.state, MustWait: false, Reason: reason, Suggestion: suggestionFor(open.reason),
+		MustWait: false, Reason: reason, Suggestion: suggestionFor(reason),
 	})
-}
-
-// sameStateAgain is the reason for a repetition that never ends.
-const sameStateAgain = "the code comes back to a state that it had before, so the same steps follow again " +
-	"without an end"
-
-// openTraversal is what is known about a traversal that may not come to its end.
-type openTraversal struct {
-	// reason is why it may not, or "" when its end is proven.
-	reason string
-	// state is the one that comes back when it never ends, or "".
-	state string
-}
-
-// judgeTraversal decides whether a traversal comes to its end. Where the search
-// finds a reason the code is run: a run with known values can follow what the search
-// cannot, such as the value of a variable in a round.
-func (analyzer *Analyzer) judgeTraversal(found *traversal) openTraversal {
-	ended := openTraversal{reason: "", state: ""}
-
-	reason := analyzer.endOfTraversal(found)
-	if reason == "" {
-		return ended
-	}
-
-	if state := analyzer.endlessStateAt(found.node); state != "" {
-		return openTraversal{reason: reason, state: state}
-	}
-
-	// A run starts behind the parameters of a function, so it says nothing about a
-	// pattern in them.
-	if !isInParameter(found.node) && analyzer.executed(codeAround(found.node)).ends || analyzer.endsAlone(found) {
-		return ended
-	}
-
-	return openTraversal{reason: reason, state: ""}
-}
-
-// isInParameter reports whether a node stands in a parameter of the function around it.
-func isInParameter(node *shimast.Node) bool {
-	for parent := node; parent != nil && !shimast.IsFunctionLike(parent); parent = parent.Parent {
-		if parent.Kind == shimast.KindParameter {
-			return true
-		}
-	}
-
-	return false
-}
-
-// checkClosing reports a traversal that leaves a generator before its end, when
-// the finally block that runs then never ends.
-func (analyzer *Analyzer) checkClosing(file *shimast.SourceFile, node *shimast.Node) {
-	var place, iterable *shimast.Node
-
-	switch {
-	case node.Kind == shimast.KindForOfStatement && leavesFirstRound(node):
-		place, iterable = node.Expression(), node.Expression()
-	case node.Kind == shimast.KindArrayBindingPattern && len(patternTraversal(file, node)) == settings.EmptyLength &&
-		node.Parent.Initializer() != nil:
-		place, iterable = node, node.Parent.Initializer()
-	default:
-		return
-	}
-
-	// The steps of an array, a Set, a Map and a text run no code of the project.
-	if analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(iterable)) != noCollection {
-		return
-	}
-
-	if state := analyzer.endlessStateAt(place); state != "" {
-		analyzer.reportRepetition(file, place, &diagnostic.RepetitionReport{
-			Location: analyzer.location(file, place), Function: enclosingName(place),
-			Repetition: "a step or the return of " + nodeText(file, iterable), State: state, MustWait: false,
-			Reason: sameStateAgain, Suggestion: generatorSuggestion,
-		})
-	}
 }
 
 // suggestionFor names a way out: a copy for a collection that other code can
@@ -200,14 +118,13 @@ func suggestionFor(reason string) string {
 	return generatorSuggestion
 }
 
-// reportRepetition reports code that never comes to its end, or whose end is not
-// proven.
+// reportRepetition reports code whose end is not proven.
 func (analyzer *Analyzer) reportRepetition(
 	file *shimast.SourceFile,
 	node *shimast.Node,
 	report *diagnostic.RepetitionReport,
 ) {
-	analyzer.report(file, node, report.Code(), report.Format())
+	analyzer.report(file, node, diagnostic.Unproven, report.Format())
 }
 
 // enclosingName names the function around a node for a message.
@@ -241,8 +158,8 @@ func (analyzer *Analyzer) endOfTraversal(found *traversal) string {
 // forEach, may not come to its end, or "" when it is proven to.
 func (prover *prover) reasonOfTraversal(statement *shimast.Node) string {
 	for _, found := range prover.analyzer.traversalsOf(prover.file, statement) {
-		if open := prover.analyzer.judgeTraversal(found); open.reason != "" {
-			return open.reason
+		if reason := prover.analyzer.endOfTraversal(found); reason != "" {
+			return reason
 		}
 	}
 

@@ -4,6 +4,69 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for the for...of over digits() in untilThree.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for the for...of over digits() in breakAtThree.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 36,
+        "contains": [
+          "End not proven for the for...of over digits() in errorAtThree.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 46,
+        "contains": [
+          "End not proven for the for...of over zeros() in countsElements.",
+          "the generator zeros may never end: nothing proves that its loop at src/digits.ts:10 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 63,
+        "contains": [
+          "End not proven for the for...of over zeros() in countsInFunction.",
+          "the generator zeros may never end: nothing proves that its loop at src/digits.ts:10 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 76,
+        "contains": [
+          "End not proven for the call Array.from(...) in mapsFirstSix.",
+          "the generator zeros may never end: nothing proves that its loop at src/digits.ts:10 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 105,
+        "contains": [
+          "End not proven for the spread of passesOn() in allOfPassedOn.",
+          "the generator passesOn may never end: the generator countTo may never end: nothing proves that its loop at src/digits.ts:93 ends"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/unknown-code.ts",
         "line": 8,
         "contains": [

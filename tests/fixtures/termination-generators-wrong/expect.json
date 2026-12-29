@@ -9,30 +9,93 @@
         "contains": ["Contract not proven for end of the while loop in closes"]
       },
       {
-        "code": "CP100",
-        "file": "src/closing.ts",
-        "line": 13,
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 19,
         "contains": [
-          "Endless: a step or the return of closes() in endlessFinally never ends",
-          "isLeft = true at src/closing.ts:7, and the same again after a further round"
+          "End not proven for the for...of over resetsShared() in countOfModule.",
+          "the generator resetsShared may never end: nothing proves that its loop at src/counted-rounds.ts:11 ends"
         ]
       },
       {
-        "code": "CP100",
-        "file": "src/closing.ts",
-        "line": 21,
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 37,
         "contains": [
-          "Endless: a step or the return of closes() in endlessFinallyOfPattern never ends",
-          "isLeft = true at src/closing.ts:7, and the same again after a further round"
+          "End not proven for the for...of over resets() in countInStep.",
+          "the generator resets may never end: nothing proves that its loop at src/counted-rounds.ts:32 ends"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 56,
+        "contains": [
+          "End not proven for the for...of over made in countInStoredGenerator.",
+          "the generator resets may never end: nothing proves that its loop at src/counted-rounds.ts:50 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 79,
+        "contains": [
+          "End not proven for the for...of over source in countInIterator.",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 98,
+        "contains": [
+          "End not proven for the for...of over raises() in limitMoves.",
+          "the generator raises may never end: nothing proves that its loop at src/counted-rounds.ts:93 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 111,
+        "contains": [
+          "End not proven for the for...of over all in limitIsSize.",
+          "all.add(value + 1) at src/counted-rounds.ts:112 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 124,
+        "contains": [
+          "End not proven for the for...of over zeros() in finallyGoesOn.",
+          "the generator zeros may never end: nothing proves that its loop at src/counted-rounds.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 141,
+        "contains": [
+          "End not proven for the for...of over zeros() in limitIsInfinite.",
+          "the generator zeros may never end: nothing proves that its loop at src/counted-rounds.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 166,
+        "contains": [
+          "End not proven for the for...of over takesFive() in readerTakesBack.",
+          "the generator takesFive may never end: the generator zeros may never end: nothing proves that its loop at src/counted-rounds.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/delegation.ts",
         "line": 11,
         "contains": [
-          "Endless: the spread of passesOn() in spreadOfDelegation never ends",
-          "a round at src/delegation.ts:2, and nothing has changed after a further round"
+          "End not proven for the spread of passesOn() in spreadOfDelegation.",
+          "the generator passesOn may never end: the generator numbers may never end: nothing proves that its loop at src/delegation.ts:2 ends"
         ]
       },
       {
@@ -166,39 +229,39 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/digits.ts",
         "line": 11,
         "contains": [
-          "Endless: the for...of over digits() in untilEleven never ends",
-          "digit = 5 at src/digits.ts:3, and the same again after 10 further rounds"
+          "End not proven for the for...of over digits() in untilEleven.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/digits.ts",
         "line": 21,
         "contains": [
-          "Endless: the for...of over digits() in breakAtEleven never ends",
-          "digit = 5 at src/digits.ts:3, and the same again after 10 further rounds"
+          "End not proven for the for...of over digits() in breakAtEleven.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/digits.ts",
         "line": 29,
         "contains": [
-          "Endless: the spread of digits() in spread never ends",
-          "digit = 5 at src/digits.ts:3, and the same again after 10 further rounds"
+          "End not proven for the spread of digits() in spread.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/digits.ts",
         "line": 33,
         "contains": [
-          "Endless: the pattern [, ...others] in rest never ends",
-          "digit = 5 at src/digits.ts:3, and the same again after 10 further rounds"
+          "End not proven for the pattern [, ...others] in rest.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
         ]
       },
       {
@@ -211,12 +274,12 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/digits.ts",
         "line": 50,
         "contains": [
-          "Endless: the for...of over digits() in changesSign never ends",
-          "sign = -1, digit = 5 at src/digits.ts:3, and the same again after 10 further rounds"
+          "End not proven for the for...of over digits() in changesSign.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
         ]
       },
       {
@@ -229,12 +292,12 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/growing-reader.ts",
         "line": 18,
         "contains": [
-          "Endless: the call own.forEach(...) in forEachAdds never ends",
-          "own = {1} at src/growing-reader.ts:18, and the same again after a further round"
+          "End not proven for the call own.forEach(...) in forEachAdds.",
+          "own.add(item) at src/growing-reader.ts:20 can add an element to own during the traversal, and every added element is read too"
         ]
       },
       {
@@ -272,21 +335,93 @@
         "contains": ["Not proven that callerCanAdd goes on after this await"]
       },
       {
-        "code": "CP100",
-        "file": "src/readers.ts",
-        "line": 8,
+        "code": "CP200",
+        "file": "src/read-elsewhere.ts",
+        "line": 6,
         "contains": [
-          "Endless: new Set(...) in inSet never ends",
-          "a round at src/readers.ts:3, and nothing has changed after a further round"
+          "End not proven for the for...of over other(all) in readsAnImport",
+          "the generator renamed may never end: all.push(value) at src/read-elsewhere.ts:7 can add an element to all during the traversal, and every added element is read too"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "file": "src/read-elsewhere.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the for...of over inside[\"other\"](all) in readsThroughTheNamespace",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over values in aboveOne",
+          "code that the program does not show can run between two elements, such as a setter of another program, and it can add an element to values; the emitted code cannot count the elements here"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for the for...of over every(all) in readsEvery",
+          "the generator every may never end: all.push(value) at src/read-inside.ts:26 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 32,
+        "contains": [
+          "End not proven for the for...of over aboveOne(all) in readsSome",
+          "the generator aboveOne may never end: all.push(value) at src/read-inside.ts:33 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 40,
+        "contains": [
+          "End not proven for the for...of over make(all) in readsUnderAnotherName",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 47,
+        "contains": [
+          "End not proven for the call Array.from(...) in readsInACallback",
+          "the generator renamed may never end: all.push(value) at src/read-inside.ts:47 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 54,
+        "contains": [
+          "Contract not proven for end of the while loop in readsByHand",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for new Set(...) in inSet.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/readers.ts",
         "line": 9,
         "contains": [
-          "Endless: the call Array.from(...) in inArray never ends",
-          "a round at src/readers.ts:3, and nothing has changed after a further round"
+          "End not proven for the call Array.from(...) in inArray.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
         ]
       },
       {
@@ -299,12 +434,12 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/readers.ts",
         "line": 11,
         "contains": [
-          "Endless: the spread of numbers() in inArguments never ends",
-          "a round at src/readers.ts:3, and nothing has changed after a further round"
+          "End not proven for the spread of numbers() in inArguments.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
         ]
       },
       {
@@ -437,12 +572,12 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/readers.ts",
         "line": 44,
         "contains": [
-          "Endless: the pattern [, ...others] in inRest never ends",
-          "a round at src/readers.ts:3, and nothing has changed after a further round"
+          "End not proven for the pattern [, ...others] in inRest.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
         ]
       },
       {
@@ -464,21 +599,21 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/readers.ts",
         "line": 59,
         "contains": [
-          "Endless: the for...of over numbers() in inLoop never ends",
-          "a round at src/readers.ts:3, and nothing has changed after a further round"
+          "End not proven for the for...of over numbers() in inLoop.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/readers.ts",
         "line": 77,
         "contains": [
-          "Endless: the call Array.from(...) in inOwnIterator never ends",
-          "a round at src/readers.ts:77, and nothing has changed after a further round"
+          "End not proven for the call Array.from(...) in inOwnIterator.",
+          "the code that gives its elements is not known, so it may never say that it is done"
         ]
       },
       {
@@ -488,78 +623,6 @@
         "contains": [
           "End not proven for the call new Set([1]).union(...) in inUnion",
           "the code that gives its elements is not known, so it may never say that it is done"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/read-elsewhere.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the for...of over other(all) in readsAnImport",
-          "the generator renamed may never end: all.push(value) at src/read-elsewhere.ts:7 can add an element to all during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/read-elsewhere.ts",
-        "line": 13,
-        "contains": [
-          "End not proven for the for...of over inside[\"other\"](all) in readsThroughTheNamespace",
-          "the code that gives its elements is not known, so it may never say that it is done"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/read-inside.ts",
-        "line": 11,
-        "contains": [
-          "End not proven for the for...of over values in aboveOne",
-          "code that the program does not show can run between two elements, such as a setter of another program, and it can add an element to values; the emitted code cannot count the elements here"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/read-inside.ts",
-        "line": 25,
-        "contains": [
-          "End not proven for the for...of over every(all) in readsEvery",
-          "the generator every may never end: all.push(value) at src/read-inside.ts:26 can add an element to all during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/read-inside.ts",
-        "line": 32,
-        "contains": [
-          "End not proven for the for...of over aboveOne(all) in readsSome",
-          "the generator aboveOne may never end: all.push(value) at src/read-inside.ts:33 can add an element to all during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/read-inside.ts",
-        "line": 40,
-        "contains": [
-          "End not proven for the for...of over make(all) in readsUnderAnotherName",
-          "the code that gives its elements is not known, so it may never say that it is done"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/read-inside.ts",
-        "line": 47,
-        "contains": [
-          "End not proven for the call Array.from(...) in readsInACallback",
-          "the generator renamed may never end: all.push(value) at src/read-inside.ts:47 can add an element to all during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/read-inside.ts",
-        "line": 54,
-        "contains": [
-          "Contract not proven for end of the while loop in readsByHand",
-          "no number and no text of the loop is proven to rise or to fall in every round"
         ]
       }
     ]

@@ -3,39 +3,39 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/generator-spread.ts",
         "line": 9,
         "contains": [
-          "Endless: the spread of numbers() in generatorSpread never ends",
-          "a round at src/generator-spread.ts:4, and nothing has changed after a further round"
+          "End not proven for the spread of numbers() in generatorSpread.",
+          "the generator numbers may never end: nothing proves that its loop at src/generator-spread.ts:4 ends"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/growing-collections.ts",
         "line": 5,
         "contains": [
-          "Endless: the for...of over all in growingSet never ends",
-          "all = {1} at src/growing-collections.ts:5, and the same again after a further round"
+          "End not proven for the for...of over all in growingSet.",
+          "all.add(item) at src/growing-collections.ts:7 can add an element to all during the traversal, and every added element is read too"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/growing-collections.ts",
         "line": 14,
         "contains": [
-          "Endless: the for...of over values in growingMap never ends",
-          "values = {1 => 1} at src/growing-collections.ts:14, and the same again after a further round"
+          "End not proven for the for...of over values in growingMap.",
+          "values.set(key, 1) at src/growing-collections.ts:16 can add an element to values during the traversal, and every added element is read too"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/growing-collections.ts",
         "line": 23,
         "contains": [
-          "Endless: the for...of over all in clearedSet never ends",
-          "all = {1} at src/growing-collections.ts:23, and the same again after a further round"
+          "End not proven for the for...of over all in clearedSet.",
+          "all.add(item) at src/growing-collections.ts:25 can add an element to all during the traversal, and every added element is read too"
         ]
       },
       {
@@ -300,21 +300,21 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/own-iterator.ts",
         "line": 12,
         "contains": [
-          "Endless: the call Array.from(...) in ownIterator never ends",
-          "a round at src/own-iterator.ts:12, and nothing has changed after a further round"
+          "End not proven for the call Array.from(...) in ownIterator.",
+          "the code that gives its elements is not known, so it may never say that it is done"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/own-iterator.ts",
         "line": 16,
         "contains": [
-          "Endless: the for...of over endless in ownIteratorInLoop never ends",
-          "a round at src/own-iterator.ts:16, and nothing has changed after a further round"
+          "End not proven for the for...of over endless in ownIteratorInLoop.",
+          "the code that gives its elements is not known, so it may never say that it is done"
         ]
       },
       {

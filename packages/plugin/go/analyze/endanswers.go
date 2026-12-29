@@ -28,12 +28,11 @@ type endAnswers struct {
 	// listOperations are the places that replace an operation of a list, once
 	// searched (searchListReplacements).
 	listOperations *listReplacements
-	// executions are what the runs of functions and modules showed.
-	executions map[*shimast.Node]executionResult
 	// guards are the checks that keep code from outside of the program from making a
 	// loop endless.
 	guards *sizeGuards
-	// endingLoops are the loops of generators that end for every reader.
+	// endingLoops says for a loop of a generator, and for one whose elements may have no
+	// end, whether a value of its own ends it (noteEnd).
 	endingLoops map[*shimast.Node]bool
 	// functionMentions are the functions that code can run without naming them.
 	functionMentions *functionMentions
@@ -62,7 +61,6 @@ func newEndAnswers() endAnswers {
 		hiding:           map[*shimast.Node]bool{},
 		givenGlobals:     map[string]bool{},
 		listOperations:   nil,
-		executions:       map[*shimast.Node]executionResult{},
 		guards:           newSizeGuards(),
 		endingLoops:      map[*shimast.Node]bool{},
 		functionMentions: nil,

@@ -47,42 +47,6 @@ func (analyzer *Analyzer) neverGrows(symbol *shimast.Symbol) bool {
 	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool { return search.useOf(mention) == readsValue })
 }
 
-// neverChanges reports whether every mention of a constant in the project only
-// reads the elements or the fields of its value.
-func (analyzer *Analyzer) neverChanges(symbol *shimast.Symbol) bool {
-	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		node := withOuter(mention)
-
-		switch parent := node.Parent; parent.Kind {
-		case shimast.KindVariableDeclaration:
-			return parent.Name() == node
-		case shimast.KindImportSpecifier, shimast.KindExportSpecifier, shimast.KindForOfStatement:
-			return true
-		case shimast.KindSpreadElement:
-			return !isAssignmentTarget(parent.Parent)
-		case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-			return parent.Expression() == node && analyzer.onlyReadsMember(parent)
-		case shimast.KindCallExpression, shimast.KindNewExpression:
-			return parent.Expression() != node && analyzer.callsStandardLibrary(parent) &&
-				analyzer.newMentionSearch().useOfArgument(parent, node) == readsValue
-		default:
-			return false
-		}
-	})
-}
-
-// onlyReadsMember reports whether an access of a member, with the call of it,
-// changes nothing.
-func (analyzer *Analyzer) onlyReadsMember(access *shimast.Node) bool {
-	if analyzer.useOfMember(access) != readsValue {
-		return false
-	}
-
-	return callOf(access) == nil || !slices.Contains(
-		slices.Concat(growingMethods(), shrinkingMethods(), sameArrayMethods()), accessedName(access).Text(),
-	)
-}
-
 // holdsAlone reports whether nothing but a constant of a function holds its
 // value while the function waits: no function captured it, and no code got it
 // that can keep it.

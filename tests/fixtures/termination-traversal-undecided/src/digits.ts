@@ -12,7 +12,8 @@ function* zeros(): Generator<number, void> {
   }
 }
 
-// The generator never ends, and each of these readers does.
+// Every function of this file ends, and nothing proves it: the generator gives the number
+// that ends the traversal, or the count is compared with === or kept in another function.
 export function untilThree(): number {
   for (const value of digits()) {
     if (value === 3) {
@@ -68,12 +69,6 @@ export function countsInFunction(): number {
   return 1;
 }
 
-export function firstTwo(): number {
-  const [first, second] = zeros();
-
-  return (first ?? 1) + (second ?? 1);
-}
-
 // The callback gets the number of the element.
 export function mapsFirstSix(): number {
   let last = 0;
@@ -93,6 +88,7 @@ export function mapsFirstSix(): number {
   return 0;
 }
 
+// The type of the parameter allows Infinity, for which the loop never ends. The call gives 3.
 function* countTo(count: number): Generator<number, void> {
   for (let index = 0; index < count; index += 1) {
     yield index;
