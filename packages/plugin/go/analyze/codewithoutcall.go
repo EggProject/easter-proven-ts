@@ -117,41 +117,53 @@ func (analyzer *Analyzer) takenTypes(pattern *shimast.Node) []*shimchecker.Type 
 	switch parent.Kind {
 	case shimast.KindBinaryExpression:
 		value := parent.AsBinaryExpression().Right
+		given := analyzer.checker.GetTypeAtLocation(skipOuter(value))
+
 		if !isDefaultValue(value) {
-			return []*shimchecker.Type{analyzer.checker.GetTypeAtLocation(skipOuter(value))}
+			return []*shimchecker.Type{given}
 		}
 
-		return append(analyzer.takenTypes(parent), analyzer.checker.GetTypeAtLocation(skipOuter(value)))
+		return append(analyzer.takenTypes(parent), given)
 	case shimast.KindForOfStatement:
 		return []*shimchecker.Type{analyzer.elementOf(analyzer.checker.GetTypeAtLocation(skipOuter(parent.Expression())))}
 	case shimast.KindForInStatement:
 		return []*shimchecker.Type{analyzer.checker.GetStringType()}
 	case shimast.KindPropertyAssignment:
-		name, isKnown := analyzer.nameWritten(parent.Name())
-
-		return analyzer.partTypes(parent.Parent, func(outer *shimchecker.Type) *shimchecker.Type {
-			if !isKnown {
-				return nil
-			}
-
-			return shimchecker.Checker_getTypeOfPropertyOfType(analyzer.checker, outer, name)
-		})
+		return analyzer.memberTypes(parent)
 	case shimast.KindArrayLiteralExpression:
-		position := strconv.Itoa(slices.Index(parent.Elements(), pattern))
-
-		return analyzer.partTypes(parent, func(outer *shimchecker.Type) *shimchecker.Type {
-			if own := shimchecker.Checker_getTypeOfPropertyOfType(analyzer.checker, outer, position); own != nil {
-				return own
-			}
-
-			return analyzer.elementOf(outer)
-		})
+		return analyzer.elementTypes(parent, pattern)
 	case shimast.KindSpreadElement:
 		// The rest of the elements is a new array.
 		return analyzer.partTypes(parent.Parent, func(outer *shimchecker.Type) *shimchecker.Type { return outer })
 	default:
 		return nil
 	}
+}
+
+// memberTypes is takenTypes for the value of a property.
+func (analyzer *Analyzer) memberTypes(property *shimast.Node) []*shimchecker.Type {
+	name, isKnown := analyzer.nameWritten(property.Name())
+
+	return analyzer.partTypes(property.Parent, func(outer *shimchecker.Type) *shimchecker.Type {
+		if !isKnown {
+			return nil
+		}
+
+		return shimchecker.Checker_getTypeOfPropertyOfType(analyzer.checker, outer, name)
+	})
+}
+
+// elementTypes is takenTypes for an element of a pattern in brackets.
+func (analyzer *Analyzer) elementTypes(whole, pattern *shimast.Node) []*shimchecker.Type {
+	position := strconv.Itoa(slices.Index(whole.Elements(), pattern))
+
+	return analyzer.partTypes(whole, func(outer *shimchecker.Type) *shimchecker.Type {
+		if own := shimchecker.Checker_getTypeOfPropertyOfType(analyzer.checker, outer, position); own != nil {
+			return own
+		}
+
+		return analyzer.elementOf(outer)
+	})
 }
 
 // partTypes are the types that a part of a pattern takes out of each type of the whole one.

@@ -40,7 +40,7 @@ type silenceSearch struct {
 }
 
 // silenceOfRound is what is proven about the waits of a function that runForever calls.
-func (analyzer *Analyzer) silenceOfRound(round *shimast.Node) (*silenceSearch, silence) {
+func (analyzer *Analyzer) silenceOfRound(round *shimast.Node) silence {
 	search := &silenceSearch{analyzer: analyzer, known: map[*shimast.Node]silence{}, asked: nil}
 
 	for {
@@ -51,7 +51,7 @@ func (analyzer *Analyzer) silenceOfRound(round *shimast.Node) (*silenceSearch, s
 		answer := search.ofFunction(round)
 
 		if len(search.known) == before && sumOf(search.known) == known {
-			return search, answer
+			return answer
 		}
 	}
 }
@@ -131,11 +131,7 @@ func (search *silenceSearch) ofValue(expression *shimast.Node) silence {
 }
 
 func answerFor(isSilent bool) silence {
-	if isSilent {
-		return alwaysSilent
-	}
-
-	return mayWaitOutside
+	return map[bool]silence{true: alwaysSilent, false: mayWaitOutside}[isSilent]
 }
 
 // ofOperation is the answer for an operator that gives one of its sides.
@@ -257,7 +253,8 @@ func (search *silenceSearch) ofCall(call *shimast.Node) silence {
 // ofReaction is the answer for then, catch and finally: the Promise behind them has to settle,
 // and what their function gives.
 func (search *silenceSearch) ofReaction(call, promise *shimast.Node) silence {
-	answers := []silence{search.ofAwaited(promise)}
+	answers := make([]silence, singleMember, singleMember+len(call.Arguments()))
+	answers[settings.FirstElement] = search.ofAwaited(promise)
 
 	for _, argument := range call.Arguments() {
 		answers = append(answers, search.ofFunction(search.writtenFunction(argument)))
@@ -274,12 +271,8 @@ func (search *silenceSearch) ofPromiseCall(call *shimast.Node, name string) sile
 		return together(search.ofEach(arguments)...)
 	}
 
-	if len(arguments) != singleArgument {
-		return mayWaitOutside
-	}
-
-	list := skipOuter(arguments[settings.FirstArgument])
-	if list.Kind != shimast.KindArrayLiteralExpression {
+	list := onlyWrittenList(call)
+	if list == nil {
 		return mayWaitOutside
 	}
 
@@ -398,35 +391,26 @@ func (search *silenceSearch) waitIn(function, node *shimast.Node) (silence, bool
 		return alwaysSilent, false
 	}
 
-	switch node.Kind {
-	case shimast.KindAwaitExpression:
+	switch {
+	case node.Kind == shimast.KindYieldExpression && node.AsYieldExpression().AsteriskToken != nil, isForAwait(node):
+		return search.ofElements(node.Expression()), true
+	case node.Kind == shimast.KindAwaitExpression, node.Kind == shimast.KindYieldExpression:
 		return search.ofAwaited(node.Expression()), true
-	case shimast.KindYieldExpression:
-		if node.AsYieldExpression().AsteriskToken != nil {
-			return search.ofElements(node.Expression()), true
-		}
-
-		return search.ofAwaited(node.Expression()), true
-	case shimast.KindForOfStatement:
-		if isForAwait(node) {
-			return search.ofElements(node.Expression()), true
-		}
-	case shimast.KindVariableDeclarationList:
-		if node.Flags&shimast.NodeFlagsAwaitUsing == shimast.NodeFlagsAwaitUsing {
-			return search.ofDisposal(node), true
-		}
+	case node.Kind == shimast.KindVariableDeclarationList &&
+		node.Flags&shimast.NodeFlagsAwaitUsing == shimast.NodeFlagsAwaitUsing:
+		return search.ofDisposal(node), true
 	default:
+		return alwaysSilent, false
 	}
-
-	return alwaysSilent, false
 }
 
 // ofDisposal is the answer for await using: null and undefined have nothing to dispose
 // (https://tc39.es/proposal-explicit-resource-management/#sec-dispose).
 func (search *silenceSearch) ofDisposal(list *shimast.Node) silence {
-	var answers []silence
+	declarations := list.AsVariableDeclarationList().Declarations.Nodes
+	answers := make([]silence, settings.EmptyLength, len(declarations))
 
-	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
+	for _, declaration := range declarations {
 		answers = append(answers, answerFor(declaration.Initializer() != nil && all(
 			membersOf(search.analyzer.checker.GetTypeAtLocation(declaration.Initializer())),
 			func(part *shimchecker.Type) bool { return part.Flags()&absentFlags != noFlags })))
@@ -458,34 +442,21 @@ func (search *silenceSearch) ofExecutor(function *shimast.Node) silence {
 func (search *silenceSearch) settledIn(function, executor *shimast.Node) silence {
 	isSettledThere, isOpen := false, false
 
-	ends := func(node *shimast.Node) (silence, bool) {
-		if answer, isSettling := search.settling(node, executor); isSettling {
-			return answer, true
-		}
-
-		answer, isWait := search.waitIn(function, node)
-
-		return mayWaitOutside, isWait && answer == mayWaitOutside && node.Kind != shimast.KindReturnStatement
-	}
-
 	paths := search.analyzer.newPathSearch(func(node *shimast.Node) bool {
-		_, isEnd := ends(node)
+		_, isEnd := search.endOfPath(node, function, executor)
 
 		return isEnd
 	})
 	paths.reached = func(node *shimast.Node) {
-		if answer, isEnd := ends(node); isEnd {
+		if answer, isEnd := search.endOfPath(node, function, executor); isEnd {
 			isSettledThere = isSettledThere || answer != mayWaitOutside
 			isOpen = isOpen || answer != alwaysSilent
 		}
 	}
 
-	if body := function.Body(); body.Kind == shimast.KindBlock {
-		left := paths.in(body)
-		isOpen = isOpen || left.falls || left.returns
-	} else {
-		isOpen = !paths.always(body) || isOpen
-	}
+	// The two are read after the search has set them.
+	isThrough := goesThrough(paths, function.Body())
+	isOpen = isOpen || isThrough
 
 	switch {
 	case !isSettledThere:
@@ -497,11 +468,31 @@ func (search *silenceSearch) settledIn(function, executor *shimast.Node) silence
 	}
 }
 
+// endOfPath is the answer for a node of settledIn that ends a path, and whether it is one.
+func (search *silenceSearch) endOfPath(node, function, executor *shimast.Node) (silence, bool) {
+	if answer, isSettling := search.settling(node, executor); isSettling {
+		return answer, true
+	}
+
+	answer, isWait := search.waitIn(function, node)
+
+	return mayWaitOutside, isWait && answer == mayWaitOutside && node.Kind != shimast.KindReturnStatement
+}
+
+// goesThrough reports whether a path leads through the body of a function to its end.
+func goesThrough(paths *pathSearch, body *shimast.Node) bool {
+	if body.Kind != shimast.KindBlock {
+		return !paths.always(body)
+	}
+
+	left := paths.in(body)
+
+	return left.falls || left.returns
+}
+
 // settling is the answer for a node that settles the Promise of an executor, and whether it is
 // one: a call of a parameter, or queueMicrotask with it or with a function that calls it.
 func (search *silenceSearch) settling(node, executor *shimast.Node) (silence, bool) {
-	const deferring = "queueMicrotask"
-
 	if node.Kind != shimast.KindCallExpression {
 		return mayWaitOutside, false
 	}
@@ -515,8 +506,7 @@ func (search *silenceSearch) settling(node, executor *shimast.Node) (silence, bo
 		return together(search.ofEach(node.Arguments())...), true
 	}
 
-	if callee.Kind != shimast.KindIdentifier || callee.Text() != deferring || !search.analyzer.isPlatformName(callee) ||
-		len(node.Arguments()) != singleArgument {
+	if !search.queuesMicrotask(node, callee) {
 		return mayWaitOutside, false
 	}
 
@@ -532,6 +522,14 @@ func (search *silenceSearch) settling(node, executor *shimast.Node) (silence, bo
 	answer := search.settledIn(callback, executor)
 
 	return answer, answer != mayWaitOutside
+}
+
+// queuesMicrotask reports whether a call is one of queueMicrotask of the platform.
+func (search *silenceSearch) queuesMicrotask(call, callee *shimast.Node) bool {
+	const deferring = "queueMicrotask"
+
+	return callee.Kind == shimast.KindIdentifier && callee.Text() == deferring &&
+		search.analyzer.isPlatformName(callee) && len(call.Arguments()) == singleArgument
 }
 
 // parameterNamed is the position of the parameter that an expression names, or notFound.

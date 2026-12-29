@@ -176,9 +176,16 @@ func (search *mentionSearch) useOfParameter(parameter *shimast.Node) mentionUse 
 	}
 
 	search.parameters[symbol] = readsValue
+	search.parameters[symbol] = search.useOfNamed(symbol, parameter)
+
+	return search.parameters[symbol]
+}
+
+// useOfNamed is useOfParameter for a parameter with a name.
+func (search *mentionSearch) useOfNamed(symbol *shimast.Symbol, parameter *shimast.Node) mentionUse {
 	found := readsValue
 
-	isKept := !search.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+	isLent := search.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
 		if mention.Parent == parameter {
 			return true
 		}
@@ -192,11 +199,9 @@ func (search *mentionSearch) useOfParameter(parameter *shimast.Node) mentionUse 
 
 		return use < returnsValue && search.analyzer.runsWith(mention, parameter)
 	})
-	if isKept {
-		found = sharesValue
+	if !isLent {
+		return sharesValue
 	}
-
-	search.parameters[symbol] = found
 
 	return found
 }
@@ -230,30 +235,35 @@ func (analyzer *Analyzer) onlyReadsArgument(call, callee, argument *shimast.Node
 	position := slices.Index(call.Arguments(), argument)
 
 	if call.Kind == shimast.KindNewExpression {
-		return analyzer.isGlobalLibrary(callee) && position == settings.FirstArgument &&
-			slices.Contains(append(typedArrays(), setTypeName, mapTypeName), callee.Text())
+		return position == settings.FirstArgument && analyzer.copiesElements(callee)
 	}
 
-	name := accessedName(callee)
-	if name == nil || !analyzer.callsStandardLibrary(call) {
-		return false
-	}
+	method := analyzer.standardMethod(call)
 
-	switch method := name.Text(); {
+	switch {
 	case slices.Contains(readingAllArguments(), method):
 		return true
 	case method == concatMethod:
 		// Everything but an array becomes an element of the new one.
 		return analyzer.isAlwaysList(analyzer.checker.GetTypeAtLocation(skipOuter(argument)))
 	case method == stringifyMethod:
-		// A replacer gets the value itself.
-		return position == settings.FirstArgument && !slices.ContainsFunc(
-			call.Arguments()[singleArgument:], func(other *shimast.Node) bool {
-				return other.Kind == shimast.KindSpreadElement || analyzer.mayBeFunction(other)
-			})
+		return position == settings.FirstArgument && !analyzer.hasReplacer(call)
 	default:
 		return position == settings.FirstArgument && slices.Contains(readingFirstArgument(), method)
 	}
+}
+
+// copiesElements reports whether a constructor only reads the elements that it gets.
+func (analyzer *Analyzer) copiesElements(constructor *shimast.Node) bool {
+	return analyzer.isGlobalLibrary(constructor) &&
+		slices.Contains(append(typedArrays(), setTypeName, mapTypeName), constructor.Text())
+}
+
+// hasReplacer reports whether JSON.stringify can get a function, which then gets the value itself.
+func (analyzer *Analyzer) hasReplacer(call *shimast.Node) bool {
+	return slices.ContainsFunc(call.Arguments()[singleArgument:], func(other *shimast.Node) bool {
+		return other.Kind == shimast.KindSpreadElement || analyzer.mayBeFunction(other)
+	})
 }
 
 // isAssignedAnywhere reports whether code assigns a variable after its
@@ -280,10 +290,11 @@ func assignsAgain(mention *shimast.Node, symbol *shimast.Symbol) bool {
 		return false
 	}
 
-	if declaration != symbol.ValueDeclaration() {
-		return true
-	}
+	return declaration != symbol.ValueDeclaration() || isRepeatedVar(declaration)
+}
 
+// isRepeatedVar reports whether a declaration with var stands in a loop.
+func isRepeatedVar(declaration *shimast.Node) bool {
 	list := declaration.Parent
 	for list.Kind != shimast.KindVariableDeclarationList && !shimast.IsFunctionLike(list) {
 		list = list.Parent
@@ -293,18 +304,17 @@ func assignsAgain(mention *shimast.Node, symbol *shimast.Symbol) bool {
 		return false
 	}
 
-	around := list.Parent
-	if isLoop(around) {
+	return isInLoop(list.Parent)
+}
+
+// isInLoop reports whether a loop of the same function stands around a statement.
+func isInLoop(statement *shimast.Node) bool {
+	around := statement.Parent
+	for around != nil && !shimast.IsFunctionLike(around) && !isLoop(around) {
 		around = around.Parent
 	}
 
-	for ; around != nil && !shimast.IsFunctionLike(around); around = around.Parent {
-		if isLoop(around) {
-			return true
-		}
-	}
-
-	return false
+	return around != nil && isLoop(around)
 }
 
 // presentKeys are the variables of a for...of or of a callback that hold a key
@@ -340,7 +350,11 @@ func (analyzer *Analyzer) keysOfLoop(loop *shimast.Node) []*shimast.Node {
 	case elementIsKey:
 		return []*shimast.Node{name}
 	case firstPartIsKey, bothPartsAreKeys:
-		return entryNames(name, place == bothPartsAreKeys)
+		if place == bothPartsAreKeys {
+			return entryNames(name, entryParts)
+		}
+
+		return entryNames(name, singleMember)
 	default:
 		return nil
 	}
@@ -386,25 +400,7 @@ func (analyzer *Analyzer) collectionNames(current *shimchecker.Type) []string {
 	var names []string
 
 	for _, part := range analyzer.constituentsOf(current) {
-		name := ""
-
-		switch analyzer.collectionOf(part) {
-		case listCollection:
-			name = arrayTypeName
-		case fixedCollection:
-			// A text has no symbol.
-			name = stringTypeName
-			if part.Symbol() != nil {
-				name = part.Symbol().Name()
-			}
-		case keyedCollection:
-			name = setTypeName
-			if slices.Contains([]string{mapTypeName, readonlyMapTypeName}, part.Symbol().Name()) {
-				name = mapTypeName
-			}
-		default:
-		}
-
+		name := analyzer.collectionName(part)
 		if !slices.Contains(names, name) {
 			names = append(names, name)
 		}
@@ -413,21 +409,43 @@ func (analyzer *Analyzer) collectionNames(current *shimchecker.Type) []string {
 	return names
 }
 
-// entryNames are the names of the key in the pattern of an entry: its first part, or the first two.
-func entryNames(pattern *shimast.Node, isBoth bool) []*shimast.Node {
-	const entryParts = 2
+// collectionName is collectionNames for a type that is no union.
+func (analyzer *Analyzer) collectionName(part *shimchecker.Type) string {
+	switch analyzer.collectionOf(part) {
+	case listCollection:
+		return arrayTypeName
+	case fixedCollection:
+		// A text has no symbol.
+		if part.Symbol() == nil {
+			return stringTypeName
+		}
 
+		return part.Symbol().Name()
+	case keyedCollection:
+		if slices.Contains([]string{mapTypeName, readonlyMapTypeName}, part.Symbol().Name()) {
+			return mapTypeName
+		}
+
+		return setTypeName
+	default:
+		return ""
+	}
+}
+
+// entryParts is the number of the parts of an entry: its key and its value.
+const entryParts = 2
+
+// entryNames are the names of the key in the pattern of an entry, which stands in its first parts.
+func entryNames(pattern *shimast.Node, count int) []*shimast.Node {
 	if pattern.Kind != shimast.KindArrayBindingPattern {
 		return nil
 	}
 
 	var names []*shimast.Node
 
-	for position, element := range pattern.AsBindingPattern().Elements.Nodes {
-		if position == entryParts || position == singleMember && !isBoth {
-			break
-		}
+	parts := pattern.AsBindingPattern().Elements.Nodes
 
+	for _, element := range parts[:min(count, len(parts))] {
 		if element.Kind == shimast.KindBindingElement && element.AsBindingElement().DotDotDotToken == nil {
 			names = append(names, element.Name())
 		}

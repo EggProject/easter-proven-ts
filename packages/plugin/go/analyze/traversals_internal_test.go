@@ -82,6 +82,7 @@ function other(): never { if (given) { circle(); } return pretend(); }
 export function run(): void { while (true) { `+body+` } }
 const later = 1;
 `)
+		analyzer.recursion = newRecursionProof(analyzer)
 		loop := nodesOf(onlyFile(analyzer), isLoop)[settings.FirstElement]
 
 		found := analyzer.inEveryRound(loop, func(node *shimast.Node) bool {

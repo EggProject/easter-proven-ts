@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -46,8 +48,10 @@ func isDiscarded(call *shimast.Node) bool {
 // before the timer was started, and the code goes on behind it.
 func (flow *programFlow) timerSearch(function *shimast.Node, answers map[*shimast.Node]bool) *pathSearch {
 	return flow.graph.analyzer.newPathSearch(func(node *shimast.Node) bool {
-		return (node.Kind == shimast.KindReturnStatement || node.Kind == shimast.KindAwaitExpression && isAsync(function)) &&
-			node.Expression() != nil && !isTried(node, function) &&
+		isWait := node.Kind == shimast.KindReturnStatement ||
+			node.Kind == shimast.KindAwaitExpression && isAsync(function)
+
+		return isWait && node.Expression() != nil && !isTried(node, function) &&
 			flow.isMadeForTimer(skipOuter(node.Expression()), answers)
 	})
 }
@@ -69,8 +73,7 @@ func isTried(node, function *shimast.Node) bool {
 func (flow *programFlow) isMadeForTimer(made *shimast.Node, answers map[*shimast.Node]bool) bool {
 	switch made.Kind {
 	case shimast.KindNewExpression:
-		return flow.callsLibrary(made, promiseFunction) && len(made.Arguments()) == singleMember &&
-			flow.settlesInTimer(skipOuter(made.Arguments()[settings.FirstElement]))
+		return flow.isTimerPromise(made)
 	case shimast.KindConditionalExpression:
 		choice := made.AsConditionalExpression()
 
@@ -91,6 +94,12 @@ func (flow *programFlow) isMadeForTimer(made *shimast.Node, answers map[*shimast
 	default:
 		return false
 	}
+}
+
+// isTimerPromise reports whether a new makes a Promise that only a timer settles.
+func (flow *programFlow) isTimerPromise(made *shimast.Node) bool {
+	return flow.callsLibrary(made, promiseFunction) && len(made.Arguments()) == singleMember &&
+		flow.settlesInTimer(skipOuter(made.Arguments()[settings.FirstElement]))
 }
 
 // returnsTimer reports whether every path through a function waits for a new Promise that only a
@@ -153,20 +162,17 @@ func functionIn(initializer *shimast.Node) *shimast.Node {
 // settlesInTimer reports whether an executor hands the functions that settle the
 // Promise to timers only: directly, or inside of the function that a timer calls.
 func (flow *programFlow) settlesInTimer(executor *shimast.Node) bool {
-	if !isCode(executor) || isAsync(executor) || len(executor.Parameters()) == settings.EmptyLength {
+	const settlingFunctions = 2
+
+	if !isCode(executor) || isAsync(executor) || len(executor.Parameters()) == settings.EmptyLength ||
+		slices.ContainsFunc(executor.Parameters(), isPatternOrRest) {
 		return false
 	}
-
-	const settlingFunctions = 2
 
 	names := map[string]bool{}
 	reads := []*shimast.Node{executor.Body()}
 
 	for position, parameter := range executor.Parameters() {
-		if parameter.Name().Kind != shimast.KindIdentifier || parameter.AsParameterDeclaration().DotDotDotToken != nil {
-			return false
-		}
-
 		names[parameter.Name().Text()] = position < settlingFunctions
 
 		if parameter.Initializer() != nil {
@@ -175,6 +181,11 @@ func (flow *programFlow) settlesInTimer(executor *shimast.Node) bool {
 	}
 
 	return all(reads, func(code *shimast.Node) bool { return flow.usesInTimer(code, names) })
+}
+
+// isPatternOrRest reports whether a parameter has no name for one argument.
+func isPatternOrRest(parameter *shimast.Node) bool {
+	return parameter.Name().Kind != shimast.KindIdentifier || parameter.AsParameterDeclaration().DotDotDotToken != nil
 }
 
 // usesInTimer reports whether every use of some names stands in the arguments of

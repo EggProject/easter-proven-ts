@@ -54,6 +54,7 @@ func (growth *growthSearch) inHidden(function *shimast.Node, search func()) {
 	growth.isHidden = true
 
 	lent := maps.Clone(growth.lent)
+
 	if shimast.IsFunctionLike(function) {
 		for _, parameter := range function.Parameters() {
 			delete(lent, parameter.Symbol())
@@ -120,7 +121,7 @@ func (growth *growthSearch) lentTo(
 	lent := maps.Clone(growth.lent)
 	isFull := len(growth.functions[function])+len(growth.hidden[function]) >= contextLimit
 
-	var arguments []contextArgument
+	arguments := make([]contextArgument, settings.EmptyLength, len(function.Parameters()))
 
 	for _, parameter := range function.Parameters() {
 		symbol, argument := parameter.Symbol(), growth.argumentFor(call, parameter)
@@ -191,19 +192,21 @@ func (growth *growthSearch) resolved(expression *shimast.Node) *shimast.Node {
 // rootBehind is rootOf, through the parameters of the functions that the search
 // followed.
 func (growth *growthSearch) rootBehind(expression *shimast.Node) holderRoot {
-	return growth.analyzer.rootBehind(expression, growth.lent, growth.isHidden)
+	return growth.analyzer.rootBehind(expression, growth.lent, func(root holderRoot) bool {
+		return growth.isOfEarlierCall(root)
+	})
 }
 
-// rootBehind is rootOf, through parameters that stand for arguments. In code that an earlier call
-// can have made, a variable from outside is not the one of this call.
+// rootBehind is rootOf, through parameters that stand for arguments, up to the first variable
+// that isEarlier names: it is not the one of this call.
 func (analyzer *Analyzer) rootBehind(
-	expression *shimast.Node, lent map[*shimast.Symbol]*shimast.Node, isHidden bool,
+	expression *shimast.Node, lent map[*shimast.Symbol]*shimast.Node, isEarlier func(root holderRoot) bool,
 ) holderRoot {
 	root := analyzer.rootOf(expression)
 
 	for range len(lent) {
 		argument := lent[root.symbol]
-		if argument == nil || isHidden && root.isCaptured {
+		if argument == nil || isEarlier(root) {
 			break
 		}
 
@@ -213,11 +216,16 @@ func (analyzer *Analyzer) rootBehind(
 			break
 		}
 
-		behind := analyzer.rootOf(argument)
-		behind.isPath = behind.isPath || root.isPath
-		behind.isCaptured = behind.isCaptured || root.isCaptured
-		root = behind
+		root = analyzer.rootOf(argument).reachedFrom(root)
 	}
+
+	return root
+}
+
+// reachedFrom is the root of an argument for the parameter that stands for it.
+func (root holderRoot) reachedFrom(parameter holderRoot) holderRoot {
+	root.isPath = root.isPath || parameter.isPath
+	root.isCaptured = root.isCaptured || parameter.isCaptured
 
 	return root
 }

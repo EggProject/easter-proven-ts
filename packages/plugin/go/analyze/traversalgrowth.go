@@ -36,9 +36,6 @@ type growthSearch struct {
 	present map[*shimast.Symbol]bool
 	// lent are the arguments that the parameters of the called functions stand for.
 	lent map[*shimast.Symbol]*shimast.Node
-	// context is the number of the call whose code is searched, and contexts how many were.
-	context  int
-	contexts int
 	// functions are the arguments with which the code of a function was searched, and hidden the
 	// same for code of a value (inHidden). isHidden says that the search is there. running are the
 	// functions in whose code it is.
@@ -46,7 +43,10 @@ type growthSearch struct {
 	hidden    map[*shimast.Node][][]contextArgument
 	running   map[*shimast.Node]bool
 	root      holderRoot
-	isHidden  bool
+	// context is the number of the call whose code is searched, and contexts how many were.
+	context  int
+	contexts int
+	isHidden bool
 	// isAlone says that a variable of the function around the traversal is the only
 	// holder of the value.
 	isAlone bool
@@ -88,7 +88,7 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	read := held
 	held, isPath := search.lentValue(held)
 
-	root := analyzer.rootBehind(held, search.lent, false)
+	root := analyzer.rootBehind(held, search.lent, func(holderRoot) bool { return false })
 	root.isPath = root.isPath || isPath
 
 	if search.getsNoElement(held, root) {
@@ -427,19 +427,25 @@ func (growth *growthSearch) inNode(node *shimast.Node) {
 		growth.inMembers(node, node)
 	case shimast.KindObjectLiteralExpression:
 		growth.inLiteral(node)
-	case shimast.KindYieldExpression:
+	default:
+		growth.inOther(node)
+	}
+}
+
+// inOther is inNode for a node that is neither a call nor a use of a member.
+func (growth *growthSearch) inOther(node *shimast.Node) {
+	switch {
+	case node.Kind == shimast.KindYieldExpression:
 		// The traversal says itself that the reader runs at a yield, but yield* runs an iterator.
 		if growth.analyzer.runsOwnIterator(node) {
 			growth.inPlace(node, "")
 		}
-	case shimast.KindDeleteExpression, shimast.KindAwaitExpression:
+	case node.Kind == shimast.KindDeleteExpression, node.Kind == shimast.KindAwaitExpression:
 		// A deletion adds nothing, and the traversal says itself that others run.
+	case growth.analyzer.runsUnseenCode(node):
+		growth.inUnknown(node)
 	default:
-		if growth.analyzer.runsUnseenCode(node) {
-			growth.inUnknown(node)
-		} else {
-			growth.inConversion(node)
-		}
+		growth.inConversion(node)
 	}
 }
 

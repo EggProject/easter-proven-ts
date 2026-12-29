@@ -14,15 +14,22 @@ import (
 // and only what ECMAScript itself states is excepted.
 func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast.Node) []*traversal {
 	signature := analyzer.checker.GetResolvedSignature(call)
-	if signature != nil && signature.Declaration() != nil &&
-		analyzer.isProjectFile(sourceFileOf(signature.Declaration())) {
-		if analyzer.runsLibraryAsValue(call, signature.Declaration()) {
-			return analyzer.argumentTraversals(file, call, nil)
-		}
-
-		return nil
+	if signature == nil || signature.Declaration() == nil ||
+		!analyzer.isProjectFile(sourceFileOf(signature.Declaration())) {
+		return analyzer.libraryTraversals(file, call, signature)
 	}
 
+	if analyzer.runsLibraryAsValue(call, signature.Declaration()) {
+		return analyzer.argumentTraversals(file, call, nil)
+	}
+
+	return nil
+}
+
+// libraryTraversals is callTraversals for a function that the project does not declare.
+func (analyzer *Analyzer) libraryTraversals(
+	file *shimast.SourceFile, call *shimast.Node, signature *shimchecker.Signature,
+) []*traversal {
 	callee := skipOuter(call.Expression())
 	isStandard := analyzer.callsStandardLibrary(call)
 
@@ -69,21 +76,14 @@ func (analyzer *Analyzer) argumentTraversals(
 	call *shimast.Node,
 	signature *shimchecker.Signature,
 ) []*traversal {
-	what := nodeText(file, skipOuter(call.Expression())) + calledWithArguments
-	if call.Kind == shimast.KindNewExpression {
-		what = "new " + what
-	} else {
-		what = "the call " + what
-	}
+	what := callText(file, call)
 
 	var found []*traversal
 
 	method := analyzer.standardMethod(call)
-	isStandard := signature != nil && analyzer.callsStandardLibrary(call)
 
 	for position, argument := range call.Arguments() {
-		walks := !isStandard || analyzer.walksParameter(signature, position) || analyzer.canWalkUnknown(call, position)
-		if !walks || !analyzer.isReadArgument(argument, method) && !(isStandard && analyzer.hidesIterator(argument)) {
+		if !analyzer.walksArgument(call, position, signature) {
 			continue
 		}
 
@@ -97,38 +97,48 @@ func (analyzer *Analyzer) argumentTraversals(
 	return found
 }
 
+// walksArgument reports whether a call reads the elements of an argument, or can do it.
+func (analyzer *Analyzer) walksArgument(call *shimast.Node, position int, signature *shimchecker.Signature) bool {
+	argument := call.Arguments()[position]
+	isRead := analyzer.isReadArgument(argument, analyzer.standardMethod(call))
+
+	if signature == nil || !analyzer.callsStandardLibrary(call) {
+		return isRead
+	}
+
+	return (analyzer.walksParameter(signature, position) || analyzer.canWalkUnknown(call, position)) &&
+		(isRead || analyzer.hidesIterator(argument))
+}
+
+// callText is the text of a call in a message.
+func callText(file *shimast.SourceFile, call *shimast.Node) string {
+	text := nodeText(file, skipOuter(call.Expression())) + calledWithArguments
+	if call.Kind == shimast.KindNewExpression {
+		return "new " + text
+	}
+
+	return "the call " + text
+}
+
 // passedTraversals are the arguments that call, apply or Reflect.apply hands on to a function of
 // the library which reads them to the end. When they are not written there, the call itself
 // stands for them, because nothing says that they end.
 func (analyzer *Analyzer) passedTraversals(file *shimast.SourceFile, call, function *shimast.Node) []*traversal {
-	symbol := analyzer.checker.GetTypeAtLocation(function).Symbol()
-	if symbol == nil || !slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-		return isPlatformFile(sourceFileOf(declaration))
-	}) {
+	if !analyzer.isOfPlatform(function) {
 		return nil
-	}
-
-	what := "the call " + nodeText(file, skipOuter(call.Expression())) + calledWithArguments
-	arguments, isKnown := analyzer.argumentsGiven(call)
-
-	if name := accessedName(skipOuter(call.Expression())); !isKnown && name.Text() == callMethod {
-		// Whether the program can replace call is a question of the proof that calls end.
-		arguments, isKnown = behindThis(call.Arguments())
-	}
-
-	if !isKnown {
-		if !analyzer.walksAny(function, settings.FirstArgument) {
-			return nil
-		}
-
-		return []*traversal{traversalOf(call, function, what)}
 	}
 
 	var found []*traversal
 
+	what := callText(file, call)
+
+	arguments, isKnown := analyzer.argumentsPassed(call)
+	if !isKnown && analyzer.walksAny(function, settings.FirstArgument) {
+		found = append(found, traversalOf(call, function, what))
+	}
+
 	for position, argument := range arguments {
-		if argument.Kind != shimast.KindSpreadElement && analyzer.walksAny(function, position) &&
-			(analyzer.isIterable(argument) || analyzer.hidesIterator(argument)) {
+		if analyzer.walksAny(function, position) && analyzer.mayHaveIterator(argument) {
 			read := traversalOf(argument, argument, what)
 			read.whole, read.code = call, otherFunctions(arguments, argument)
 			found = append(found, read)
@@ -136,6 +146,34 @@ func (analyzer *Analyzer) passedTraversals(file *shimast.SourceFile, call, funct
 	}
 
 	return found
+}
+
+// isOfPlatform reports whether the platform declares the type of a function.
+func (analyzer *Analyzer) isOfPlatform(function *shimast.Node) bool {
+	symbol := analyzer.checker.GetTypeAtLocation(function).Symbol()
+
+	return symbol != nil && isPlatformSymbol(symbol)
+}
+
+// mayHaveIterator reports whether an argument that is no spread has elements, or can have them.
+func (analyzer *Analyzer) mayHaveIterator(argument *shimast.Node) bool {
+	return argument.Kind != shimast.KindSpreadElement &&
+		(analyzer.isIterable(argument) || analyzer.hidesIterator(argument))
+}
+
+// argumentsPassed are the arguments that call, apply or Reflect.apply hands on, or none and false.
+// Whether the program can replace call is a question of the proof that calls end.
+func (analyzer *Analyzer) argumentsPassed(call *shimast.Node) ([]*shimast.Node, bool) {
+	arguments, isKnown := analyzer.argumentsGiven(call)
+	if !isKnown && accessedName(skipOuter(call.Expression())).Text() == callMethod {
+		arguments, isKnown = behindThis(call.Arguments())
+	}
+
+	if !isKnown {
+		return nil, false
+	}
+
+	return arguments, true
 }
 
 // functionPassed is the function in front of call or apply, or the first argument of
@@ -371,7 +409,7 @@ func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, call
 		return nil
 	}
 
-	read := traversalOf(receiver, receiver, "the call "+nodeText(file, callee)+calledWithArguments)
+	read := traversalOf(receiver, receiver, callText(file, call))
 	read.whole, read.code = call, call.Arguments()
 
 	if kind == keyedCollection && len(call.Arguments()) != settings.EmptyLength {
@@ -384,10 +422,7 @@ func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, call
 // addCallback adds what the function that forEach of a Set or a Map runs gets: the element,
 // its key and the collection itself, in this order.
 func (analyzer *Analyzer) addCallback(read *traversal, given *shimast.Node, current *shimchecker.Type) {
-	const (
-		keyPosition        = 1
-		collectionPosition = 2
-	)
+	const collectionPosition = 2
 
 	callback := skipOuter(given)
 	if !isFunctionExpression(callback) {
@@ -397,24 +432,35 @@ func (analyzer *Analyzer) addCallback(read *traversal, given *shimast.Node, curr
 	}
 
 	parameters := callback.Parameters()
-	place := analyzer.keyPlaceOf(current, forEachMethod)
+	read.keys = append(read.keys, keyParameters(parameters, analyzer.keyPlaceOf(current, forEachMethod))...)
+
+	read.isShared = getsAllArguments(callback)
+
+	if len(parameters) <= collectionPosition {
+		return
+	}
+
+	if held := parameters[collectionPosition]; held.Name().Kind != shimast.KindIdentifier ||
+		analyzer.assignsParameter(held) {
+		read.isShared = true
+	} else {
+		read.values = []*shimast.Node{held}
+	}
+}
+
+// keyParameters are the names of the parameters of a callback of forEach that get a key.
+func keyParameters(parameters []*shimast.Node, place keyPlace) []*shimast.Node {
+	const keyPosition = 1
+
+	var names []*shimast.Node
 
 	for position, parameter := range parameters {
 		if place != noKey && position == keyPosition || place == bothPartsAreKeys && position < keyPosition {
-			read.keys = append(read.keys, parameter.Name())
+			names = append(names, parameter.Name())
 		}
 	}
 
-	switch {
-	case getsAllArguments(callback):
-		read.isShared = true
-	case len(parameters) <= collectionPosition:
-	case parameters[collectionPosition].Name().Kind == shimast.KindIdentifier &&
-		!analyzer.assignsParameter(parameters[collectionPosition]):
-		read.values = []*shimast.Node{parameters[collectionPosition]}
-	default:
-		read.isShared = true
-	}
+	return names
 }
 
 // canGetCollection reports whether a function that is written somewhere else can read the

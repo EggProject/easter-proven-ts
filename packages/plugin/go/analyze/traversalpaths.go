@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"maps"
+	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -183,25 +184,33 @@ func (search *pathSearch) inSwitch(statement *shimast.Node) exits {
 	clauses := statement.AsSwitchStatement().CaseBlock.AsCaseBlock().Clauses.Nodes
 	entered := search.enteredClauses(clauses, &found)
 	isUnmatched := found.falls && !search.analyzer.namesEveryValue(statement)
-	hasDefault := false
 	found.falls = false
 
-	for position, clause := range clauses {
-		isDefault := clause.Kind == shimast.KindDefaultClause
-		hasDefault = hasDefault || isDefault
-
-		// The statements of the clause before go on into this one.
-		if found.falls || entered[position] || isDefault && isUnmatched {
-			found.falls = false
-			found.add(search.inAll(clause.Statements()))
-		}
+	if position := slices.IndexFunc(clauses, isDefaultClause); isUnmatched && position != notFound {
+		entered[position] = true
+		isUnmatched = false
 	}
 
-	found.falls = found.falls || isUnmatched && !hasDefault || found.breaks[statement]
+	search.inClauses(clauses, entered, &found)
+
+	found.falls = found.falls || isUnmatched || found.breaks[statement]
 	delete(found.breaks, statement)
 
 	return found
 }
+
+// inClauses follows the statements of the clauses that are entered. Those of the clause before go
+// on into the next one.
+func (search *pathSearch) inClauses(clauses []*shimast.Node, entered []bool, found *exits) {
+	for position, clause := range clauses {
+		if found.falls || entered[position] {
+			found.falls = false
+			found.add(search.inAll(clause.Statements()))
+		}
+	}
+}
+
+func isDefaultClause(clause *shimast.Node) bool { return clause.Kind == shimast.KindDefaultClause }
 
 // enteredClauses says for each clause of a switch whether its expression can be the value, and
 // lets the exits go on as when no expression is.
@@ -236,34 +245,37 @@ func (analyzer *Analyzer) namesEveryValue(statement *shimast.Node) bool {
 		return false
 	}
 
-	named, namedAbsent := analyzer.valuesNamed(statement)
+	named := analyzer.valuesNamed(statement)
 
 	return all(analyzer.unionParts(current), func(part *shimchecker.Type) bool {
-		if part.Flags()&absentFlags != noFlags {
-			return part.Flags()&namedAbsent != noFlags
-		}
-
-		return part.Flags()&shimchecker.TypeFlagsUnit != noFlags &&
-			named[shimchecker.Checker_getRegularTypeOfLiteralType(analyzer.checker, part)]
+		return analyzer.isNamedValue(part, named)
 	})
 }
 
-// valuesNamed are the types of the values that the clauses of a switch name, and the flags of
-// undefined and null among them.
-func (analyzer *Analyzer) valuesNamed(statement *shimast.Node) (map[*shimchecker.Type]bool, shimchecker.TypeFlags) {
-	var namedAbsent shimchecker.TypeFlags
+// isNamedValue reports whether a type has one value, which is one of those that are named.
+func (analyzer *Analyzer) isNamedValue(part *shimchecker.Type, named []*shimchecker.Type) bool {
+	if part.Flags()&absentFlags != noFlags {
+		return slices.ContainsFunc(named, func(value *shimchecker.Type) bool {
+			return value.Flags()&part.Flags()&absentFlags != noFlags
+		})
+	}
 
-	named := map[*shimchecker.Type]bool{}
+	return part.Flags()&shimchecker.TypeFlagsUnit != noFlags &&
+		slices.Contains(named, shimchecker.Checker_getRegularTypeOfLiteralType(analyzer.checker, part))
+}
+
+// valuesNamed are the types of the values that the clauses of a switch name.
+func (analyzer *Analyzer) valuesNamed(statement *shimast.Node) []*shimchecker.Type {
+	var named []*shimchecker.Type
 
 	for _, clause := range statement.AsSwitchStatement().CaseBlock.AsCaseBlock().Clauses.Nodes {
 		if clause.Kind == shimast.KindCaseClause {
 			value := analyzer.checker.GetTypeAtLocation(clause.Expression())
-			named[shimchecker.Checker_getRegularTypeOfLiteralType(analyzer.checker, value)] = true
-			namedAbsent |= value.Flags() & absentFlags
+			named = append(named, shimchecker.Checker_getRegularTypeOfLiteralType(analyzer.checker, value))
 		}
 	}
 
-	return named, namedAbsent
+	return named
 }
 
 // inTry follows a try statement: an error of its block leads into the catch
