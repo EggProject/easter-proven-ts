@@ -51,11 +51,13 @@ const (
 	convertMethod = "toString"
 	// localeTextMethod is the method that converting an array for a reader runs.
 	localeTextMethod = "toLocaleString"
+	// isoStringMethod is the method of a Date that toJSON runs.
+	isoStringMethod = "toISOString"
 )
 
 func conversionNames() []string {
 	return []string{
-		symbolNameSign + "toPrimitive", convertMethod, valueOfMethod, localeTextMethod, "toISOString", joinMethod,
+		symbolNameSign + "toPrimitive", convertMethod, valueOfMethod, localeTextMethod, isoStringMethod, joinMethod,
 	}
 }
 

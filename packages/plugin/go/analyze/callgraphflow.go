@@ -3,6 +3,7 @@ package analyze
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -22,6 +23,12 @@ type programFlow struct {
 	classes     map[*shimast.Node]*classFlow
 	// subclasses are the classes whose heritage names a class of the project.
 	subclasses map[*shimast.Node][]*shimast.Node
+	// holders are the classes of the project that declare a member, by its name.
+	holders map[string][]*shimast.Node
+	// standing are the entities of the project that a value from outside can be.
+	standing       map[standingKey]*valueCell
+	standingShapes map[shapeKey]*valueCell
+	classShapes    map[string]*standingClasses
 	// made are the objects that the library makes in a call, by the call.
 	made  map[*shimast.Node]*entity
 	moves map[cellMove]bool
@@ -35,6 +42,12 @@ type programFlow struct {
 	// them: the base of a class without a constructor runs in its construction.
 	runners map[*shimast.Node]*shimast.Node
 	library map[*shimast.Node]*entity
+	// together are the calls of the groups whose functions run together.
+	together map[*entity]*togetherCalls
+	// keys are the names of the members that the keys in brackets give.
+	keys map[*shimast.Node]knownKey
+	// modules are the objects of the modules and the namespaces of the project.
+	modules map[*shimast.Symbol]*entity
 	// global is the object that globalThis names, nil until a file names it.
 	global *entity
 	// thrown is what a throw statement of the project throws.
@@ -64,6 +77,8 @@ type programFlow struct {
 	calls   []*callFlow
 	// trees are the calls of functions of the library that read whole trees.
 	trees []*shimast.Node
+	// hasElementGetter says that an accessor of the project stands under an index.
+	hasElementGetter bool
 	// ownLists says that a class of the project extends a list of the library.
 	ownLists bool
 	// reloads says that the project can change the cache of require.
@@ -98,38 +113,47 @@ type classFlow struct {
 
 func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.SourceFile) *programFlow {
 	flow := &programFlow{
-		graph:       graph,
-		expressions: map[*shimast.Node]*valueCell{},
-		variables:   map[*shimast.Symbol]*valueCell{},
-		functions:   map[*shimast.Node]*functionCells{},
-		classes:     map[*shimast.Node]*classFlow{},
-		subclasses:  map[*shimast.Node][]*shimast.Node{},
-		made:        map[*shimast.Node]*entity{},
-		moves:       map[cellMove]bool{},
-		waiting:     nil,
-		calls:       nil,
-		patterns:    map[*shimast.Node]*valueCell{},
-		kinds:       nil,
-		unknown:     newEntity(unknownEntity, nil),
-		outside:     newEntity(outsideEntity, nil),
-		anyLibrary:  newEntity(libraryEntity, nil),
-		library:     map[*shimast.Node]*entity{},
-		global:      nil,
-		thrown:      newCell(),
-		ignored:     newCell(),
-		handled:     map[handling]*valueCell{},
-		resolvers:   map[*shimast.Node]*entity{},
-		hidden:      map[hiddenName]*hiddenMember{},
-		ending:      endingFunctions(),
-		bounds:      map[*entity]*entity{},
-		callbacks:   map[*shimast.Node]*callbackRuns{},
-		given:       nil,
-		groups:      newValueGroups(),
-		ownLists:    false,
-		reloads:     false,
-		trees:       nil,
-		runners:     map[*shimast.Node]*shimast.Node{},
-		plain:       map[*shimchecker.Type]bool{},
+		graph:          graph,
+		expressions:    map[*shimast.Node]*valueCell{},
+		variables:      map[*shimast.Symbol]*valueCell{},
+		functions:      map[*shimast.Node]*functionCells{},
+		classes:        map[*shimast.Node]*classFlow{},
+		subclasses:     map[*shimast.Node][]*shimast.Node{},
+		holders:        map[string][]*shimast.Node{},
+		standing:       map[standingKey]*valueCell{},
+		standingShapes: map[shapeKey]*valueCell{},
+		classShapes:    map[string]*standingClasses{},
+		made:           map[*shimast.Node]*entity{},
+		moves:          map[cellMove]bool{},
+		waiting:        nil,
+		calls:          nil,
+		patterns:       map[*shimast.Node]*valueCell{},
+		kinds:          nil,
+		unknown:        newEntity(unknownEntity, nil),
+		outside:        newEntity(outsideEntity, nil),
+		anyLibrary:     newEntity(libraryEntity, nil),
+		library:        map[*shimast.Node]*entity{},
+		modules:        map[*shimast.Symbol]*entity{},
+		together:       map[*entity]*togetherCalls{},
+		keys:           map[*shimast.Node]knownKey{},
+
+		hasElementGetter: false,
+		global:           nil,
+		thrown:           newCell(),
+		ignored:          newCell(),
+		handled:          map[handling]*valueCell{},
+		resolvers:        map[*shimast.Node]*entity{},
+		hidden:           map[hiddenName]*hiddenMember{},
+		ending:           endingFunctions(),
+		bounds:           map[*entity]*entity{},
+		callbacks:        map[*shimast.Node]*callbackRuns{},
+		given:            nil,
+		groups:           newValueGroups(),
+		ownLists:         false,
+		reloads:          false,
+		trees:            nil,
+		runners:          map[*shimast.Node]*shimast.Node{},
+		plain:            map[*shimchecker.Type]bool{},
 	}
 	flow.put(flow.thrown, flow.outside)
 	flow.ownLists = analyzer.hasOwnLists(files)
@@ -196,7 +220,7 @@ func (flow *programFlow) expressionKinds() map[shimast.Kind]func(node *shimast.N
 		shimast.KindJsxElement:                    flow.jsx,
 		shimast.KindJsxSelfClosingElement:         flow.jsx,
 		shimast.KindJsxFragment:                   flow.jsx,
-		shimast.KindMetaProperty:                  nothing,
+		shimast.KindMetaProperty:                  flow.metaProperty,
 		shimast.KindStringLiteral:                 nothing,
 		shimast.KindNumericLiteral:                nothing,
 		shimast.KindBigIntLiteral:                 nothing,
@@ -207,7 +231,7 @@ func (flow *programFlow) expressionKinds() map[shimast.Kind]func(node *shimast.N
 		shimast.KindNullKeyword:                   nothing,
 		shimast.KindTypeOfExpression:              nothing,
 		shimast.KindVoidExpression:                nothing,
-		shimast.KindDeleteExpression:              nothing,
+		shimast.KindDeleteExpression:              flow.deletion,
 		shimast.KindOmittedExpression:             nothing,
 	}
 }
@@ -218,7 +242,7 @@ func (flow *programFlow) of(node *shimast.Node) *valueCell {
 		return cell
 	}
 
-	cell, all := newCell(), newCell()
+	cell, all := typedCell(node), newCell()
 	flow.expressions[node] = cell
 
 	flow.eachOrGroup(all, func(held *entity) {
@@ -248,9 +272,7 @@ func (flow *programFlow) pattern(node *shimast.Node, into *valueCell) {
 
 // identifier is a use of a variable, a function, a class or an import.
 func (flow *programFlow) identifier(node *shimast.Node, into *valueCell) {
-	checker := flow.graph.analyzer.checker
-
-	symbol := checker.GetSymbolAtLocation(node)
+	symbol := flow.graph.analyzer.valueSymbol(node)
 	if symbol == nil {
 		if node.Text() != undefinedName {
 			flow.put(into, flow.unknown)
@@ -260,7 +282,7 @@ func (flow *programFlow) identifier(node *shimast.Node, into *valueCell) {
 	}
 
 	if node.Text() == argumentsName && len(symbol.Declarations()) == settings.EmptyLength {
-		flow.put(into, flow.listOf(node, flow.function(nearestFunction(node)).passed))
+		flow.put(into, flow.listOf(node, flow.function(functionWithThis(node)).passed))
 
 		return
 	}
@@ -271,7 +293,7 @@ func (flow *programFlow) identifier(node *shimast.Node, into *valueCell) {
 		return
 	}
 
-	flow.symbolValue(node, checker.SkipAlias(symbol), into)
+	flow.symbolValue(node, symbol, into)
 }
 
 // globalValue is the object that holds Math, Set and everything else that every module
@@ -360,7 +382,75 @@ func (flow *programFlow) declaredValue(declaration *shimast.Node, into *valueCel
 		flow.put(into, flow.function(declaration).held)
 	case isClass(declaration):
 		flow.put(into, flow.class(declaration).held)
+	case declaration.Kind == shimast.KindModuleDeclaration || declaration.Kind == shimast.KindSourceFile:
+		flow.moduleValue(declaration, into)
 	default:
+	}
+}
+
+// moduleValue is the object of a module or a namespace. Its members are the variables that it
+// exports, so what the program writes to one of them is written to the variable
+// (https://tc39.es/ecma262/multipage/ecmascript-language-scripts-and-modules.html#sec-getmodulenamespace).
+func (flow *programFlow) moduleValue(declaration *shimast.Node, into *valueCell) {
+	symbol := declaration.Symbol()
+	if symbol == nil {
+		return
+	}
+
+	// What a package exports as a whole is the member default of the object that import() gives.
+	if whole := symbol.Exports().Get(exportEquals); whole != nil && !flow.isForeign(declaration) {
+		flow.symbolValue(declaration, flow.graph.analyzer.withoutAlias(whole), into)
+	}
+
+	module, found := flow.modules[symbol]
+	if found {
+		flow.put(into, module)
+
+		return
+	}
+
+	module = newEntity(objectEntity, declaration)
+	flow.modules[symbol] = module
+	flow.put(into, module)
+	flow.exportMembers(symbol, module)
+}
+
+// exportMembers gives the object of a module the variables that it exports.
+func (flow *programFlow) exportMembers(symbol *shimast.Symbol, module *entity) {
+	for _, exported := range exportsOf(flow.graph.analyzer.checker, symbol) {
+		target := flow.graph.analyzer.withoutAlias(exported)
+		if target == nil || target.ValueDeclaration() == nil {
+			continue
+		}
+
+		member := flow.variable(target)
+		module.members[nameOfKey(exported.Name())] = member
+		flow.move(member, module.every)
+		flow.symbolValue(target.ValueDeclaration(), target, member)
+	}
+}
+
+// metaProperty is import.meta, which the platform gives, or new.target: the class that is
+// constructed, or the function that new runs.
+func (flow *programFlow) metaProperty(node *shimast.Node, into *valueCell) {
+	function := functionWithThis(node)
+
+	switch {
+	case node.AsMetaProperty().KeywordToken == shimast.KindImportKeyword:
+		flow.put(into, flow.outside)
+	case function == nil:
+	case function.Kind == shimast.KindConstructor:
+		flow.move(flow.class(function.Parent).statics, into)
+	default:
+		flow.put(into, flow.function(function).held)
+	}
+}
+
+// deletion takes a member away, so that the inherited one shows, and converts its key.
+func (flow *programFlow) deletion(node *shimast.Node, _ *valueCell) {
+	if operand := skipOuter(node.Expression()); isMemberAccess(operand) {
+		flow.accessedName(operand)
+		flow.each(flow.objectOf(operand), func(held *entity) { flow.move(held.parents, held.uncovered) })
 	}
 }
 
@@ -379,14 +469,30 @@ func (flow *programFlow) variable(symbol *shimast.Symbol) *valueCell {
 // libraryValue is a function of the library that is used as a value, such as
 // values.map(String), or an object of the library, such as Math.
 func (flow *programFlow) libraryValue(node, declaration *shimast.Node, into *valueCell) {
-	used := flow.graph.analyzer.checker.GetTypeAtLocation(node)
+	flow.libraryTyped(flow.graph.analyzer.checker.GetTypeAtLocation(node), declaration, into)
+}
+
+// libraryTyped is libraryValue for a value of a type.
+func (flow *programFlow) libraryTyped(used *shimchecker.Type, declaration *shimast.Node, into *valueCell) {
 	if used == nil {
 		return
 	}
 
+	if isGlobalType(used) {
+		flow.put(into, flow.globalValue(declaration))
+
+		return
+	}
+
+	// What an object of the library keeps for the program, such as the value of an
+	// IteratorResult, has a type of the program: its value is what the object holds.
 	called := flow.calledDeclarations(used)
 	for _, function := range called {
-		flow.put(into, flow.libraryFunction(function))
+		if isPlatformFile(sourceFileOf(function)) {
+			flow.put(into, flow.libraryFunction(function))
+		} else {
+			flow.put(into, flow.outside)
+		}
 	}
 
 	if len(called) == settings.EmptyLength && used.Flags()&shimchecker.TypeFlagsObject != noFlags {
@@ -440,7 +546,9 @@ func (flow *programFlow) foreign(declaration *shimast.Node) *entity {
 // index is the same member for every index.
 func (flow *programFlow) memberName(name *shimast.Node) (string, bool) {
 	switch name.Kind {
-	case shimast.KindIdentifier, shimast.KindPrivateIdentifier:
+	case shimast.KindIdentifier:
+		return nameOfKey(name.Text()), true
+	case shimast.KindPrivateIdentifier:
 		return name.Text(), true
 	case shimast.KindComputedPropertyName:
 		return flow.keyName(name.Expression())
@@ -449,51 +557,130 @@ func (flow *programFlow) memberName(name *shimast.Node) (string, bool) {
 	}
 }
 
-// keyName is the name of a member that an expression gives, or false.
+// keyName is the name of a member that an expression gives, or false. A constant gives the
+// name of its initial value.
 func (flow *programFlow) keyName(key *shimast.Node) (string, bool) {
 	key = skipOuter(key)
 
+	known, found := flow.keys[key]
+	if !found {
+		// A constant that leads back to itself has no name.
+		flow.keys[key] = knownKey{name: "", isKnown: false}
+		known.name, known.isKnown = flow.findKeyName(key)
+		flow.keys[key] = known
+	}
+
+	return known.name, known.isKnown
+}
+
+func (flow *programFlow) findKeyName(key *shimast.Node) (string, bool) {
 	switch key.Kind {
 	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral, shimast.KindNumericLiteral:
-		if isNumber(key.Text()) {
-			return elementsName, true
-		}
-
-		return key.Text(), true
+		return nameOfKey(key.Text()), true
 	case shimast.KindPropertyAccessExpression:
-		if object := key.Expression(); object.Kind == shimast.KindIdentifier && object.Text() == symbolTypeName &&
-			flow.graph.analyzer.isGlobalLibrary(object) {
+		if flow.isSymbolLibrary(key.Expression()) {
 			return symbolMember(key.Name().Text()), true
 		}
+	case shimast.KindIdentifier:
+		symbol := flow.graph.analyzer.valueSymbol(key)
+		if symbol != nil && isNamedConstant(symbol.ValueDeclaration()) {
+			return flow.keyName(symbol.ValueDeclaration().Initializer())
+		}
 	default:
+	}
+
+	if flow.isNumber(key) {
+		return elementsName, true
 	}
 
 	return "", false
 }
 
-func isNumber(text string) bool {
-	_, parseError := strconv.ParseFloat(text, settings.DoubleBits)
-
-	return parseError == nil
+// isSymbolLibrary reports whether an object is Symbol, which has the well-known symbols.
+func (flow *programFlow) isSymbolLibrary(object *shimast.Node) bool {
+	return object.Kind == shimast.KindIdentifier && object.Text() == symbolTypeName &&
+		flow.graph.analyzer.isGlobalLibrary(object)
 }
+
+// knownKey is the name that a key gives, as far as it is known.
+type knownKey struct {
+	name    string
+	isKnown bool
+}
+
+// isNumber reports whether the value of a key is a number whatever comes from outside: then
+// it names an element, and no other member.
+func (flow *programFlow) isNumber(key *shimast.Node) bool {
+	current := flow.graph.analyzer.checker.GetTypeAtLocation(key)
+
+	return current != nil && current.Flags()&shimchecker.TypeFlagsNumberLike != noFlags && flow.isChecked(key)
+}
+
+// nameOfKey is the name of a member that a text as a key gives. The texts of numbers name an
+// element, because a key that is a number can be each of them
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-canonicalnumericindexstring).
+func nameOfKey(text string) string {
+	_, parseError := strconv.ParseFloat(text, settings.DoubleBits)
+	isNumber := parseError == nil
+
+	switch digits := strings.TrimPrefix(text, "-"); {
+	case digits == "Infinity" || digits == "NaN",
+		isNumber && digits != "" && isDigit(digits[settings.FirstElement]):
+		return elementsName
+	case strings.HasPrefix(text, symbolPrefix):
+		return hiddenPrefix + text
+	default:
+		return text
+	}
+}
+
+func isDigit(character byte) bool { return character >= '0' && character <= '9' }
 
 // symbolTypeName is the global object with the well-known symbols.
 const symbolTypeName = "Symbol"
 
-// symbolPrefix begins the name of every member with a well-known symbol.
-const symbolPrefix = "[" + symbolTypeName + "."
+// symbolPrefix begins the name of every member with a well-known symbol, and symbolSuffix
+// ends it.
+const (
+	symbolPrefix = "[" + symbolTypeName + "."
+	symbolSuffix = "]"
+)
 
 // symbolMember is the name of a member with a well-known symbol.
-func symbolMember(name string) string { return symbolPrefix + name + "]" }
+func symbolMember(name string) string { return symbolPrefix + name + symbolSuffix }
 
-// nearestFunction is the function whose this, arguments and return a node uses,
-// or nil at the top level.
+// isGlobalType reports whether a type is the one of globalThis. The library gives it to the
+// further names of this object: window, self and global.
+func isGlobalType(current *shimchecker.Type) bool {
+	if current.Flags()&shimchecker.TypeFlagsIntersection != noFlags {
+		return slices.ContainsFunc(current.Types(), isGlobalType)
+	}
+
+	return current.Symbol() != nil && current.Symbol().Name() == globalObject
+}
+
+// nearestFunction is the function whose return and yield a node uses, or nil at the top
+// level. The computed name and the decorators of a method run in the code around it.
 func nearestFunction(node *shimast.Node) *shimast.Node {
-	for parent := node.Parent; parent != nil; parent = parent.Parent {
-		if isCode(parent) {
+	child := node
+
+	for parent := node.Parent; parent != nil; child, parent = parent, parent.Parent {
+		if isCode(parent) && child != parent.Name() && child.Kind != shimast.KindDecorator {
 			return parent
 		}
 	}
 
 	return nil
+}
+
+// functionWithThis is the function whose arguments and new.target a node uses, or nil at the
+// top level: an arrow function has none of its own
+// (https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-arrow-function-definitions).
+func functionWithThis(node *shimast.Node) *shimast.Node {
+	function := nearestFunction(node)
+	for function != nil && function.Kind == shimast.KindArrowFunction {
+		function = nearestFunction(function)
+	}
+
+	return function
 }

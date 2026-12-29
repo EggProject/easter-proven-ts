@@ -249,7 +249,18 @@ func (flow *programFlow) closedGroup(group *entity) *entity {
 	closed := flow.groupOf(reached)
 	flow.groups.closed[group], flow.groups.closed[closed] = closed, closed
 	flow.move(group.held.cell, reached)
-	flow.each(reached, func(held *entity) { flow.membersOf(held, reached) })
+	flow.each(reached, func(held *entity) {
+		flow.membersOf(held, reached)
+
+		// Code that gets a function can call it, and code that gets a class can construct it.
+		switch held.kind {
+		case functionEntity:
+			flow.takeResult(flow.newGiving(held.node, reached), held)
+		case classEntity:
+			flow.put(reached, flow.class(held.node).instance)
+		default:
+		}
+	})
 
 	return closed
 }
@@ -366,6 +377,22 @@ func (flow *programFlow) share(calls *sharedCalls, function *entity, receivers *
 	flow.takeResult(call, function)
 }
 
+// shareClass adds the construction of a class.
+func (flow *programFlow) shareClass(calls *sharedCalls, class *entity) {
+	calls.runs.add(class.node)
+
+	passing := flow.newCall(class.node, newCell(), flow.ignored)
+	passing.arguments, passing.spread = calls.arguments, true
+	flow.passToClass(passing, class)
+}
+
+// joinCalls adds the functions of shared calls, which run already, to those of others.
+func (flow *programFlow) joinCalls(inner, outer *sharedCalls) {
+	inner.runs.join(outer.runs)
+	flow.move(inner.functions, outer.functions)
+	flow.move(inner.result, outer.result)
+}
+
 // runShared lets a place run the functions of shared calls. Where a call starts a new turn,
 // the function around it does not run itself, so that place has edges of its own.
 func (flow *programFlow) runShared(site *shimast.Node, calls *sharedCalls) {
@@ -377,7 +404,7 @@ func (flow *programFlow) runShared(site *shimast.Node, calls *sharedCalls) {
 		return
 	}
 
-	flow.graph.addShared(sharedRun{from: flow.runnerOf(site), site: site, runs: calls.runs})
+	flow.graph.addShared(sharedRun{from: flow.runnerOf(site), site: site, runs: calls.runs, isCall: false})
 }
 
 // groupMember is a member of the entities of a group that the language or the library runs.
@@ -402,15 +429,26 @@ func (flow *programFlow) memberOfGroup(group *entity, name string) *groupMember 
 	}
 	flow.groups.members[key] = found
 
-	flow.each(group.held.cell, func(held *entity) {
-		if held.kind == outsideEntity || held.kind == libraryEntity {
-			return
+	flow.eachOrGroup(group.held.cell, func(held *entity) {
+		switch held.kind {
+		case outsideEntity, libraryEntity:
+		case groupEntity:
+			flow.joinMembers(flow.memberOfGroup(held, name), found)
+		default:
+			flow.addToGroupMember(found, held, name)
 		}
-
-		flow.addToGroupMember(found, held, name)
 	})
 
 	return found
+}
+
+// joinMembers adds what an inner group has under a name to the group around it. Each entity
+// is looked at once for the innermost group, and not once for each cell that holds it.
+func (flow *programFlow) joinMembers(inner, outer *groupMember) {
+	flow.joinCalls(inner.methods, outer.methods)
+	flow.joinCalls(inner.getters, outer.getters)
+	flow.move(inner.functions, outer.functions)
+	flow.move(inner.others, outer.others)
 }
 
 // addToGroupMember adds what one entity of the group has under the name.
@@ -470,8 +508,12 @@ func (flow *programFlow) gettersOf(group *entity) *sharedCalls {
 
 	calls = newSharedCalls(noArguments())
 	flow.groups.getters[group] = calls
-	flow.each(group.held.cell, func(held *entity) {
-		flow.eachGetter(held, func(getter *entity) { flow.share(calls, getter, flow.only(held)) })
+	flow.eachOrGroup(group.held.cell, func(held *entity) {
+		if held.kind == groupEntity {
+			flow.joinCalls(flow.gettersOf(held), calls)
+		} else {
+			flow.eachGetter(held, func(getter *entity) { flow.share(calls, getter, flow.only(held)) })
+		}
 	})
 
 	return calls
@@ -486,8 +528,12 @@ func (flow *programFlow) handOver(site *shimast.Node, group *entity) {
 		calls = newSharedCalls(flow.giveBack())
 		flow.groups.handed[closed] = calls
 		flow.each(closed.held.cell, func(held *entity) {
-			if held.kind == functionEntity {
+			switch held.kind {
+			case functionEntity:
 				flow.share(calls, held, flow.only(flow.outside))
+			case classEntity:
+				flow.shareClass(calls, held)
+			default:
 			}
 		})
 	}

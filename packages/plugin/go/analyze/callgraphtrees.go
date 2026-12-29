@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -64,7 +65,7 @@ func (flow *programFlow) readResult(site, code *shimast.Node, codes []*shimast.N
 func (flow *programFlow) runsOn(tree *valueTree, site, code *shimast.Node) bool {
 	runs, found := flow.functions[code]
 
-	return found && (tree.holds[runs.held] || flow.isCallbackAt(site, runs.held))
+	return found && (tree.holds[runs.held] || tree.holds[flow.bounds[runs.held]] || flow.isCallbackAt(site, runs.held))
 }
 
 // valueTree is everything that a value holds, at any depth.
@@ -140,20 +141,43 @@ func (flow *programFlow) isMadeBy(code *shimast.Node, held *entity) bool {
 func (flow *programFlow) isCallbackAt(site *shimast.Node, function *entity) bool {
 	runs, found := flow.callbacks[site]
 
-	return found && runs.entered[function]
+	return found && (runs.entered[function] || runs.entered[flow.bounds[function]])
 }
 
 // flatten refuses a call of flat whose depth is no number of the source, unless
 // the type of the list shows how deep it is.
 func (flow *programFlow) flatten(site *shimast.Node) {
-	if site.Kind != shimast.KindCallExpression || len(site.Arguments()) == settings.EmptyLength ||
-		skipOuter(site.Arguments()[settings.FirstElement]).Kind == shimast.KindNumericLiteral {
+	if site.Kind != shimast.KindCallExpression || len(site.Arguments()) == settings.EmptyLength {
+		return
+	}
+
+	if _, isLimited := flow.graph.analyzer.finiteNumber(site.Arguments()[settings.FirstElement]); isLimited {
 		return
 	}
 
 	callee := skipOuter(site.Expression())
-	if callee.Kind != shimast.KindPropertyAccessExpression ||
-		!flow.isPlain(flow.graph.analyzer.checker.GetTypeAtLocation(callee.Expression())) {
+	if callee.Kind != shimast.KindPropertyAccessExpression || !flow.endsInDepth(skipOuter(callee.Expression())) {
 		flow.undecideOnce(site, false, flattening)
 	}
+}
+
+// endsInDepth reports whether the type of a list, as it is before each assertion, shows that no
+// list in it holds the outer one.
+func (flow *programFlow) endsInDepth(list *shimast.Node) bool {
+	current := flow.graph.analyzer.checker.GetTypeAtLocation(list)
+	if !flow.isPlain(current) || !flow.isChecked(list) {
+		return false
+	}
+
+	for seen := map[*shimchecker.Type]bool{}; !isPrimitiveType(current); {
+		inner := flow.graph.analyzer.typeArguments(current)
+		if seen[current] || len(inner) != singleMember {
+			return false
+		}
+
+		seen[current] = true
+		current = inner[settings.FirstElement]
+	}
+
+	return true
 }

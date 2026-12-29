@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -18,9 +19,13 @@ type memberUse struct {
 	into    *valueCell
 	written *valueCell
 	seen    map[*entity]bool
+	// inherited are the entities whose setters the write has looked at.
+	inherited map[*entity]bool
 	// found is set when the read is that of a hiddenMember, for no one place.
 	found *hiddenMember
 	name  string
+	// objects are the types of the object, or nil when they are not known.
+	objects []*shimchecker.Type
 	// named is false when the name is not known: then it can be every member.
 	named bool
 	// platform says that ECMAScript or the platform declares the member, so a value
@@ -33,22 +38,71 @@ type memberUse struct {
 func (*programFlow) newUse(site *shimast.Node, receivers, into *valueCell) *memberUse {
 	return &memberUse{
 		site: site, receivers: receivers, into: into, written: nil, name: "", named: false, platform: false,
-		hidden: false, found: nil, seen: map[*entity]bool{},
+		hidden: false, found: nil, seen: map[*entity]bool{}, inherited: map[*entity]bool{}, objects: nil,
 	}
 }
 
-// access is a read of a member. Its value is what was written to the member of
-// every entity that the object can hold, together with what the declaration of
-// the member itself gives, for an object that comes from outside.
+// access is a read of a member.
 func (flow *programFlow) access(node *shimast.Node, into *valueCell) {
-	if isAssigned(node) {
+	if !isAssigned(node) {
+		flow.reach(flow.useOf(node, into), flow.accessedSymbol(node))
+	}
+}
+
+// useOf is the read or the write of an access.
+func (flow *programFlow) useOf(node *shimast.Node, into *valueCell) *memberUse {
+	use := flow.newUse(node, flow.objectOf(node), into)
+	use.name, use.named = flow.accessedName(node)
+	use.objects = flow.statedTypes(node.Expression())
+
+	return use
+}
+
+// reach finds a member for a read or a write, whatever its syntax is. The value of a read is
+// what was written to the member of every entity that the object can hold, together with what
+// the declaration of the member itself gives, for an object that comes from outside.
+func (flow *programFlow) reach(use *memberUse, symbol *shimast.Symbol) {
+	flow.declaredMember(symbol, use)
+
+	if use.written == nil {
+		flow.eachOrGroup(use.receivers, func(held *entity) { flow.read(held, use) })
+	} else {
+		flow.each(use.receivers, func(held *entity) { flow.write(held, use) })
+	}
+
+	flow.eachStanding(use.receivers, use.objects, use.name, func(held *entity) {
+		switch {
+		case use.written != nil:
+			flow.each(flow.settersOf(held, use.name), func(owner *entity) { flow.runSetters(owner, use) })
+		case held.kind == groupEntity:
+			flow.readStanding(held, use)
+		default:
+			flow.read(held, use)
+		}
+	})
+}
+
+// readStanding is readGroup for a group of classes that a value from outside can be. The place
+// gets the methods as one group, because a call of it runs all of them in the same way.
+func (flow *programFlow) readStanding(group *entity, use *memberUse) {
+	if !use.named || use.found != nil {
+		flow.read(group, use)
+
 		return
 	}
 
-	use := flow.newUse(node, flow.objectOf(node), into)
-	use.name, use.named = flow.accessedName(node)
-	flow.declaredMember(node, use)
-	flow.eachOrGroup(use.receivers, func(held *entity) { flow.read(held, use) })
+	view := flow.groupView(group, use.name)
+
+	flow.each(view.whole, func(held *entity) { flow.readWhole(held, use) })
+
+	flow.each(view.getters, func(getter *entity) {
+		flow.runHidden(use.site, getter, use.receivers, nil, use.into)
+	})
+
+	methods := flow.groupOf(view.values)
+	methods.runsTogether = true
+
+	flow.eachOrGroup(flow.grouped(view.values), func(held *entity) { flow.put(use.into, held) })
 }
 
 // objectOf is what the object of an access can hold: for super the instances of
@@ -118,9 +172,12 @@ func (flow *programFlow) read(held *entity, use *memberUse) {
 	flow.useAccessors(accessors, use)
 	flow.eachCopy(held, use)
 
-	if !use.named || !held.declared[use.name] {
-		flow.each(held.parents, func(parent *entity) { flow.read(parent, use) })
+	inherited := flow.inheritedBy(held, use)
+	if inherited == held.parents {
+		flow.readRunning(held, use)
 	}
+
+	flow.each(inherited, func(parent *entity) { flow.read(parent, use) })
 }
 
 // useAccessors runs the getters that a use finds, or gives them to what it looks for.
@@ -247,22 +304,29 @@ func (flow *programFlow) write(held *entity, use *memberUse) {
 
 	use.seen[held] = true
 
-	flow.each(use.written, func(value *entity) {
-		// What another program or a package gives can replace a function of the library
-		// too. Into its own objects it could write this itself.
-		isGiven := value.kind == outsideEntity || value.kind == packageEntity
-		if (!isGiven || held.kind == libraryEntity) && !flow.isHandler(use) && !flow.addsGlobal(held, use) {
-			flow.refuseShared(use.site, held)
-		}
-	})
+	flow.each(use.written, func(value *entity) { flow.refuseWritten(held, value, use) })
 
-	name, accessors := anyMember, held.setters
+	if use.name == ancestorMember {
+		flow.move(use.written, held.parents)
+	}
+
+	name := anyMember
 	if use.named {
-		name, accessors = use.name, flow.member(held, setterPrefix+use.name)
+		name = use.name
 	}
 
 	flow.move(use.written, flow.member(held, name))
-	flow.runSetters(held, accessors, use)
+	flow.runSetters(held, use)
+}
+
+// refuseWritten refuses a value that is written to an object of other code. What another
+// program or a package gives can replace a function of the library too. Into its own objects
+// it could write this itself.
+func (flow *programFlow) refuseWritten(held, value *entity, use *memberUse) {
+	isGiven := value.kind == outsideEntity || value.kind == packageEntity
+	if (!isGiven || held.kind == libraryEntity) && !flow.isHandler(use) && !flow.addsGlobal(held, use) {
+		flow.refuseShared(use.site, held)
+	}
 }
 
 // isHandler reports whether a written member of the platform is a handler of an
@@ -288,29 +352,106 @@ func (flow *programFlow) refuseShared(site *shimast.Node, held *entity) {
 }
 
 // runSetters runs the setters of an entity and of the entities it inherits from.
-func (flow *programFlow) runSetters(held *entity, accessors *valueCell, use *memberUse) {
-	flow.each(accessors, func(accessor *entity) {
+func (flow *programFlow) runSetters(held *entity, use *memberUse) {
+	flow.eachSetter(held, use, func(accessor *entity) {
 		flow.runHidden(use.site, accessor, use.receivers, []*valueCell{use.written}, flow.ignored)
 	})
+}
 
-	if use.named && held.declared[use.name] {
+// eachSetter tells watch of the setters that a write to an entity runs.
+func (flow *programFlow) eachSetter(held *entity, use *memberUse, watch func(accessor *entity)) {
+	if use.inherited[held] {
 		return
 	}
 
-	flow.each(held.parents, func(parent *entity) {
-		if use.seen[parent] {
-			return
-		}
+	use.inherited[held] = true
 
-		use.seen[parent] = true
-		inherited := parent.setters
+	accessors := held.setters
+	if use.named {
+		accessors = flow.member(held, setterPrefix+use.name)
+	}
 
-		if use.named {
-			inherited = flow.member(parent, setterPrefix+use.name)
-		}
+	flow.each(accessors, watch)
+	flow.each(flow.inheritedBy(held, use), func(parent *entity) { flow.eachSetter(parent, use, watch) })
+}
 
-		flow.runSetters(parent, inherited, use)
+// settersOf are the entities that have a setter with a name, in one entity or in a group.
+func (flow *programFlow) settersOf(group *entity, name string) *valueCell {
+	if group.kind != groupEntity {
+		return flow.only(group)
+	}
+
+	key := hiddenName{owner: group, name: setterPrefix + name}
+	if view, found := flow.groups.views[key]; found {
+		return view.whole
+	}
+
+	view := &hiddenMember{values: newCell(), getters: newCell(), whole: newCell()}
+	flow.groups.views[key] = view
+
+	flow.each(group.held.cell, func(held *entity) {
+		use := flow.newUse(nil, newCell(), nil)
+		use.name, use.named = name, true
+		flow.eachSetter(held, use, func(*entity) { flow.put(view.whole, held) })
 	})
+
+	return view.whole
+}
+
+// inheritedBy are the entities that a use reaches behind an entity: those from which it
+// inherits, or none when it has a member of its own that nothing deletes.
+func (*programFlow) inheritedBy(held *entity, use *memberUse) *valueCell {
+	if use.named && held.declared[use.name] {
+		return held.uncovered
+	}
+
+	return held.parents
+}
+
+// runByMethods are the members that a method of the library runs or reads of its own object,
+// by the name of the method. The first word of a row is the method.
+func runByMethods() map[string][]string {
+	running := map[string][]string{}
+
+	for _, row := range []string{
+		"toString join name message source flags", "toJSON toISOString", "catch then", "finally then", "test exec",
+	} {
+		words := wordsOf(row)
+		running[words[settings.FirstElement]] = words[singleMember:]
+	}
+
+	return running
+}
+
+// readRunning gives a read of a method of the library also the members of the project that
+// this method runs, so that a call of the method runs them: toString of a list runs its join
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.tostring).
+func (flow *programFlow) readRunning(held *entity, use *memberUse) {
+	if !use.named || !flow.hasLibraryMethods(held) {
+		return
+	}
+
+	for _, name := range runByMethods()[use.name] {
+		running := *use
+		running.name, running.seen = name, map[*entity]bool{}
+		flow.read(held, &running)
+	}
+}
+
+// hasLibraryMethods reports whether an entity is an object with the methods of a class of the
+// library: the library made it, or its class extends such a class.
+func (flow *programFlow) hasLibraryMethods(held *entity) bool {
+	if held.kind != objectEntity || held.node == nil {
+		return false
+	}
+
+	switch held.node.Kind {
+	case shimast.KindArrayLiteralExpression, shimast.KindCallExpression, shimast.KindNewExpression,
+		shimast.KindRegularExpressionLiteral:
+		return true
+	default:
+		return isClass(held.node) && flow.extendsLibrary(held.node, map[*shimast.Node]bool{})
+	}
 }
 
 // undecideOnce records a place once.
@@ -320,105 +461,128 @@ func (flow *programFlow) undecideOnce(site *shimast.Node, waiting bool, reason s
 	}
 }
 
-// declaredMember adds what the declaration of a member gives: the object can come
-// from outside of the project, and then it is an object of the declared class or
-// of a class that extends it.
-func (flow *programFlow) declaredMember(node *shimast.Node, use *memberUse) {
-	symbol := flow.accessedSymbol(node)
+// declaredMember adds what the declaration of a member gives. A member of a module or a
+// namespace is a variable, which its own code reads by its name.
+func (flow *programFlow) declaredMember(symbol *shimast.Symbol, use *memberUse) {
 	if symbol == nil {
 		return
+	}
+
+	if use.written != nil {
+		flow.writeDeclared(symbol, use)
 	}
 
 	for _, declaration := range symbol.Declarations() {
-		switch {
-		case isPlatformFile(sourceFileOf(declaration)):
-			use.platform = true
+		isPlatform := isPlatformFile(sourceFileOf(declaration))
+		use.platform = use.platform || isPlatform
 
-			flow.libraryValue(node, declaration, use.into)
-		case flow.isForeign(declaration):
-			if !flow.graph.analyzer.isPrimitive(node) {
-				flow.put(use.into, flow.foreign(declaration))
-			}
-		default:
-			flow.move(flow.variable(symbol), use.into)
-			flow.declaredIn(declaration, use)
+		if use.written == nil {
+			flow.readDeclared(symbol, declaration, use)
 		}
 	}
 }
 
-// accessedSymbol is the member that an access names, or nil.
-func (flow *programFlow) accessedSymbol(access *shimast.Node) *shimast.Symbol {
-	checker := flow.graph.analyzer.checker
-
-	name := access.Name()
-	if access.Kind == shimast.KindElementAccessExpression {
-		name = access.AsElementAccessExpression().ArgumentExpression
+// writeDeclared gives a write to the variable of a module, or to a member that the platform
+// makes a text or a number of.
+func (flow *programFlow) writeDeclared(symbol *shimast.Symbol, use *memberUse) {
+	if symbol.Flags()&shimast.SymbolFlagsVariable != noFlags {
+		flow.move(use.written, flow.variable(symbol))
 	}
 
-	symbol := checker.GetSymbolAtLocation(name)
-	if symbol == nil {
-		return nil
+	isPlatform := slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return isPlatformFile(sourceFileOf(declaration))
+	})
+	if isPlatform && isPrimitiveType(flow.graph.analyzer.checker.GetTypeOfSymbol(symbol)) {
+		flow.convertValue(use.site, use.written)
 	}
-
-	return checker.SkipAlias(symbol)
 }
 
-// declaredIn adds a member that a declaration of the project describes, and what
-// overrides it when the object can come from outside.
-func (flow *programFlow) declaredIn(declaration *shimast.Node, use *memberUse) {
-	flow.ownMember(declaration, use)
+// readDeclared gives a read what one declaration of the member gives.
+func (flow *programFlow) readDeclared(symbol *shimast.Symbol, declaration *shimast.Node, use *memberUse) {
+	switch {
+	case isPlatformFile(sourceFileOf(declaration)):
+		flow.libraryMember(use, symbol, declaration)
+	case !flow.isForeign(declaration):
+		flow.move(flow.variable(symbol), use.into)
+		flow.ownMember(declaration, use)
 
-	class := declaration.Parent
-	if !isClass(class) || declaration.Name() == nil {
-		return
-	}
-
-	name, known := flow.memberName(declaration.Name())
-	if !known {
-		return
-	}
-
-	flow.each(use.receivers, func(held *entity) {
-		if held.kind == outsideEntity {
-			flow.overridden(class, name, use)
+		if flow.isWritable(declaration) {
+			flow.put(use.into, flow.outside)
 		}
+	case !flow.graph.analyzer.isPrimitive(use.site):
+		flow.put(use.into, flow.foreign(declaration))
+	default:
+	}
+}
+
+// isWritable reports whether code outside of the project can write a member: a field that is
+// neither private nor readonly, of a class that a file exports, also under another class.
+func (flow *programFlow) isWritable(declaration *shimast.Node) bool {
+	const closed = shimast.ModifierFlagsNonPublicAccessibilityModifier | shimast.ModifierFlagsReadonly
+
+	if declaration.Kind != shimast.KindPropertyDeclaration || declaration.ModifierFlags()&closed != noFlags ||
+		declaration.Name().Kind == shimast.KindPrivateIdentifier {
+		return false
+	}
+
+	classes := flow.withDescendants([]*shimast.Node{declaration.Parent})
+
+	return slices.ContainsFunc(classes, func(class *shimast.Node) bool {
+		return class.ModifierFlags()&shimast.ModifierFlagsExport != noFlags
 	})
 }
 
-// overridden adds the members of a name of all classes that extend a class.
-func (flow *programFlow) overridden(class *shimast.Node, name string, use *memberUse) {
-	for _, subclass := range flow.subclasses[class] {
-		flow.membersNamed(subclass, name, use)
-		flow.overridden(subclass, name, use)
+// libraryMember is libraryValue for the member that a use reads.
+func (flow *programFlow) libraryMember(use *memberUse, symbol *shimast.Symbol, declaration *shimast.Node) {
+	if isMemberAccess(use.site) {
+		flow.libraryValue(use.site, declaration, use.into)
+	} else {
+		flow.libraryTyped(flow.graph.analyzer.checker.GetTypeOfSymbol(symbol), declaration, use.into)
 	}
 }
 
-// membersNamed adds the members of a class with a name.
-func (flow *programFlow) membersNamed(class *shimast.Node, name string, use *memberUse) {
-	for _, member := range class.Members() {
-		if member.Name() == nil {
-			continue
-		}
-
-		if own, known := flow.memberName(member.Name()); known && own == name {
-			flow.ownMember(member, use)
-		}
+// accessedSymbol is the member that an access names, or nil. The symbol of a key such as name
+// in box[name] is the one of the key, so the member is looked for in the type of the object.
+func (flow *programFlow) accessedSymbol(access *shimast.Node) *shimast.Symbol {
+	checker := flow.graph.analyzer.checker
+	if access.Kind != shimast.KindElementAccessExpression {
+		return flow.graph.analyzer.withoutAlias(checker.GetSymbolAtLocation(access.Name()))
 	}
+
+	argument := access.AsElementAccessExpression().ArgumentExpression
+	if isWrittenText(argument) || argument.Kind == shimast.KindNumericLiteral {
+		return flow.graph.analyzer.withoutAlias(checker.GetSymbolAtLocation(argument))
+	}
+
+	name, isKnown := flow.keyName(argument)
+	if !isKnown {
+		return nil
+	}
+
+	return flow.memberOfType(checker.GetTypeAtLocation(access.Expression()), name)
 }
 
-// ownMember adds what one declaration of a member gives.
+// memberOfType is the member of a type with a name of the graph, or nil.
+func (flow *programFlow) memberOfType(current *shimchecker.Type, name string) *shimast.Symbol {
+	checker := flow.graph.analyzer.checker
+
+	if known, isSymbol := strings.CutPrefix(name, symbolPrefix); isSymbol {
+		name = shimchecker.Checker_getPropertyNameForKnownSymbolName(checker, strings.TrimSuffix(known, symbolSuffix))
+	}
+
+	for _, constituent := range flow.graph.analyzer.constituentsOf(current) {
+		if symbol := checker.GetPropertyOfType(constituent, name); symbol != nil {
+			return flow.graph.analyzer.withoutAlias(symbol)
+		}
+	}
+
+	return nil
+}
+
+// ownMember adds what one declaration of a member gives to a read.
 func (flow *programFlow) ownMember(declaration *shimast.Node, use *memberUse) {
-	if declaration.Kind == shimast.KindSetAccessor {
-		flow.ownSetter(declaration, use)
-
-		return
-	}
-
-	if use.into == nil {
-		return
-	}
-
 	switch declaration.Kind {
+	case shimast.KindSetAccessor:
 	case shimast.KindGetAccessor:
 		if isCode(declaration) {
 			flow.runHidden(use.site, flow.function(declaration).held, use.receivers, nil, use.into)
@@ -429,15 +593,6 @@ func (flow *programFlow) ownMember(declaration *shimast.Node, use *memberUse) {
 		}
 	default:
 		flow.declaredValue(declaration, use.into)
-	}
-}
-
-// ownSetter runs one declared setter for what is written.
-func (flow *programFlow) ownSetter(declaration *shimast.Node, use *memberUse) {
-	if isCode(declaration) && use.written != nil {
-		flow.runHidden(
-			use.site, flow.function(declaration).held, use.receivers, []*valueCell{use.written}, flow.ignored,
-		)
 	}
 }
 
@@ -471,30 +626,10 @@ func (flow *programFlow) assign(target *shimast.Node, value *valueCell) {
 
 // assignMember writes a member of every entity that the object can hold.
 func (flow *programFlow) assignMember(target *shimast.Node, value *valueCell) {
-	use := flow.newUse(target, flow.objectOf(target), nil)
+	use := flow.useOf(target, nil)
 	use.written = value
-	use.name, use.named = flow.accessedName(target)
-
-	flow.each(use.receivers, func(held *entity) { flow.write(held, use) })
-	flow.declaredSetter(target, use)
-}
-
-// declaredSetter runs the setter that the declaration of a written member names.
-func (flow *programFlow) declaredSetter(target *shimast.Node, use *memberUse) {
-	if target.Kind != shimast.KindPropertyAccessExpression {
-		return
-	}
-
-	symbol := flow.graph.analyzer.checker.GetSymbolAtLocation(target.Name())
-	if symbol == nil {
-		return
-	}
-
-	for _, declaration := range symbol.Declarations() {
-		if declaration.Kind == shimast.KindSetAccessor && flow.graph.analyzer.isProjectFile(sourceFileOf(declaration)) {
-			flow.declaredIn(declaration, use)
-		}
-	}
+	flow.refuseSymbol(target, use.name)
+	flow.reach(use, flow.accessedSymbol(target))
 }
 
 // assignElements is [first, second] = value.
@@ -546,14 +681,26 @@ func (flow *programFlow) assignShorthand(property *shimast.Node, value *valueCel
 func (flow *programFlow) memberOf(site, name *shimast.Node, value *valueCell) *valueCell {
 	use := flow.newUse(site, value, newCell())
 	use.name, use.named = flow.memberName(name)
+	object := flow.typeOfPattern(site.Parent)
+	use.objects = []*shimchecker.Type{object}
 
 	if !use.named {
 		flow.convert(site, name.Expression())
 	}
 
-	flow.eachOrGroup(value, func(held *entity) { flow.read(held, use) })
+	flow.reach(use, flow.memberOfType(object, use.name))
 
 	return use.into
+}
+
+// typeOfPattern is the type of the value that a pattern takes apart.
+func (flow *programFlow) typeOfPattern(pattern *shimast.Node) *shimchecker.Type {
+	checker := flow.graph.analyzer.checker
+	if pattern.Kind == shimast.KindObjectLiteralExpression || pattern.Kind == shimast.KindArrayLiteralExpression {
+		return checker.GetTypeOfAssignmentPattern(pattern)
+	}
+
+	return checker.GetTypeAtLocation(pattern)
 }
 
 // copyOf is a new object with the members of a value: { ...value }.
@@ -580,7 +727,7 @@ func (flow *programFlow) copyMembers(site *shimast.Node, copied *entity, value *
 func (flow *programFlow) bind(name *shimast.Node, value *valueCell) {
 	switch name.Kind {
 	case shimast.KindIdentifier:
-		if symbol := flow.graph.analyzer.checker.GetSymbolAtLocation(name); symbol != nil {
+		for _, symbol := range flow.symbolsOf(name) {
 			flow.move(value, flow.variable(symbol))
 		}
 	case shimast.KindArrayBindingPattern:
@@ -594,9 +741,30 @@ func (flow *programFlow) bind(name *shimast.Node, value *valueCell) {
 	}
 }
 
+// symbolsOf are the variables that a name declares. A parameter that declares a field has two
+// symbols: the field, and the variable that the constructor reads.
+func (flow *programFlow) symbolsOf(name *shimast.Node) []*shimast.Symbol {
+	var symbols []*shimast.Symbol
+
+	if symbol := flow.graph.analyzer.checker.GetSymbolAtLocation(name); symbol != nil {
+		symbols = append(symbols, symbol)
+	}
+
+	if isParameterProperty(name.Parent) {
+		variable := name.Parent.Parent.Locals().Get(name.Text())
+		if variable != nil && !slices.Contains(symbols, variable) {
+			symbols = append(symbols, variable)
+		}
+	}
+
+	return symbols
+}
+
 // bindElements binds the elements of an array pattern.
 func (flow *programFlow) bindElements(pattern *shimast.Node, value *valueCell) {
-	elements := flow.iterate(pattern.Parent, value)
+	typed := typedCell(pattern)
+	flow.move(value, typed)
+	elements := flow.iterate(pattern.Parent, typed)
 
 	for _, element := range pattern.Elements() {
 		if element.Kind == shimast.KindBindingElement && element.Name() != nil {

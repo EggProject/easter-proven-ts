@@ -1,0 +1,13 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/super-then.ts",
+        "line": 2
+      }
+    ]
+  }
+}
