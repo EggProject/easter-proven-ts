@@ -3,6 +3,342 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP201",
+        "file": "src/forever-by-assigned-pattern.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-by-assigned-pattern.ts",
+        "line": 14,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-assigned-pattern.ts",
+        "line": 15,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-assigned-shorthand.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-by-assigned-shorthand.ts",
+        "line": 14,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-assigned-shorthand.ts",
+        "line": 15,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-computed-pattern.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-by-computed-pattern.ts",
+        "line": 14,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-computed-pattern.ts",
+        "line": 15,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-constant-name.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-constant-name.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-by-constant-name.ts",
+        "line": 14,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-namespace-of-function.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-namespace-of-function.ts",
+        "line": 13,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-by-namespace-of-function.ts",
+        "line": 13,
+        "contains": [
+          "Wait not proven: a round of runForever in (anonymous function) may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-nested-pattern.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-by-nested-pattern.ts",
+        "line": 14,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-nested-pattern.ts",
+        "line": 16,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-shorthand-pattern.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-by-shorthand-pattern.ts",
+        "line": 13,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-shorthand-pattern.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-unknown-name.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-by-unknown-name.ts",
+        "line": 13,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-by-unknown-name.ts",
+        "line": 13,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-called-by-computed-name.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-called-by-computed-name.ts",
+        "line": 13,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-in-object.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-in-object.ts",
+        "line": 13,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-in-object.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-in-both-of-race.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-in-both-of-race.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-inner-in-both-of-race.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for a round of runForever in run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-in-both-of-race.ts",
+        "line": 16,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-in-both-of-race.ts",
+        "line": 19,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-in-then.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-in-then.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-inner-in-then.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for a round of runForever in run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-in-then.ts",
+        "line": 16,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-stored-twice.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-stored-twice.ts",
+        "line": 15,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/forever-inner-stored-twice.ts",
+        "line": 18,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-inner-stored-twice.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for a round of runForever in run."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-break-in-case.ts",
         "line": 9,
@@ -224,6 +560,1206 @@
         "line": 3,
         "contains": [
           "Contract not proven for end of the for loop in g."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-any.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-default-in-object.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-default-iterator.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-getter-in-for-head.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-getter-in-list.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/round-forever-by-computed-name.ts",
+        "line": 3,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/round-forever-by-computed-name.ts",
+        "line": 5,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/round-forever-by-pattern.ts",
+        "line": 2,
+        "contains": [
+          "Wait not proven: a round of runForever in module top level may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/round-forever-by-pattern.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that start goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/round-inner-forever-behind-function.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/round-inner-forever-behind-function.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for a round of runForever in run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/round-inner-forever-behind-function.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/round-inner-forever-behind-method.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/round-inner-forever-behind-method.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/round-inner-forever-behind-method.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for a round of runForever in Server.run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/round-inner-forever-stored.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/round-inner-forever-stored.ts",
+        "line": 13,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/round-inner-forever-stored.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for a round of runForever in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/target-iterator-in-a-nested-target.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/target-nested-array-target.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/target-nested-target-in-while.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for end of the while loop in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/target-target-of-for-of-plain.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/target-target-of-for-of-plain.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for end of the for...of loop in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/target-target-of-for-of.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/target-target-of-for-of.ts",
+        "line": 12,
+        "contains": [
+          "Contract not proven for end of the for...of loop in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/target-target-of-for-of.ts",
+        "line": 16,
+        "contains": [
+          "Contract not proven for return value of run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/timer-early-return-before-timer.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that early goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/timer-early-return-before-timer.ts",
+        "line": 13,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/timer-early-return-before-timer.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/timer-early-return-timer.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that pause goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/timer-early-return-timer.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/timer-early-return-timer.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/timer-executor-default.ts",
+        "line": 2,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/timer-executor-default.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/timer-throw-before-timer.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that early goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/timer-throw-before-timer.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/timer-throw-before-timer.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-caught-before-timer.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that fails goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-caught-before-timer.ts",
+        "line": 13,
+        "contains": [
+          "Not proven that early goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-caught-before-timer.ts",
+        "line": 17,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-caught-before-timer.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-helpers-in-a-circle.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that one goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-helpers-in-a-circle.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the recursion one -> two -> one."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-helpers-in-a-circle.ts",
+        "line": 11,
+        "contains": [
+          "Not proven that two goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-helpers-in-a-circle.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-helpers-in-a-circle.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-in-if-of-caller.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-in-if-of-caller.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-in-if-of-caller.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-loop.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-loop.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for end of the for...of loop in poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-loop.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-loop.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-plain-awaits-nothing.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-plain-awaits-nothing.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-returned-choice.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-returned-choice.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-switch-without-match.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-switch-without-match.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-switch-without-match.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-timer-behind-and.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-timer-behind-and.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-timer-behind-and.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-timer-in-one-branch.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that maybe goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/turn-timer-in-one-branch.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that poll goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-timer-in-one-branch.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-all-of-one-choice.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-all-of-one-choice.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-any-of-resolved.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-any-of-resolved.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-comma.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-comma.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-default-of-pattern.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-default-of-pattern.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-executor-behind-timer.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-executor-behind-timer.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-executor-by-name.ts",
+        "line": 10,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-executor-by-name.ts",
+        "line": 11,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-executor-in-microtask-callback.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-executor-in-microtask-callback.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-executor-on-one-path.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-executor-on-one-path.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-finally.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-finally.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-generator-passes-on.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that twice goes on after this yield*."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-generator-passes-on.ts",
+        "line": 11,
+        "contains": [
+          "Not proven that twice goes on after this yield*."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-generator-passes-on.ts",
+        "line": 14,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-generator-passes-on.ts",
+        "line": 15,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-generator-with-one-path.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that ticks goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-generator-with-one-path.ts",
+        "line": 13,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-generator-with-one-path.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-helper-with-loop.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over jobs in drain."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-helper-with-loop.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that drain goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-helper-with-loop.ts",
+        "line": 12,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-helper-with-loop.ts",
+        "line": 13,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-helpers-call-each-other.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that even goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-helpers-call-each-other.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the recursion even -> odd -> even."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-helpers-call-each-other.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that even goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-helpers-call-each-other.ts",
+        "line": 15,
+        "contains": [
+          "Not proven that odd goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-helpers-call-each-other.ts",
+        "line": 17,
+        "contains": [
+          "Not proven that odd goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-helpers-call-each-other.ts",
+        "line": 21,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-helpers-call-each-other.ts",
+        "line": 22,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-or.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-or.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-plain-helper.ts",
+        "line": 13,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-plain-helper.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-thenable-arrow.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/wait-thenable-arrow.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wait-wait-that-nobody-awaits.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-F9z-resolve.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in f may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-F9z-resolve.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-and.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-and.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-await-using-nothing.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-await-using-nothing.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-for-await-objects.ts",
+        "line": 4,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-for-await-objects.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-for-await-own-generator.ts",
+        "line": 7,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-for-await-own-generator.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-helper-calls-itself.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that down goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-helper-calls-itself.ts",
+        "line": 8,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-helper-calls-itself.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-helper-with-a-path-without-wait.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that maybe goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-helper-with-a-path-without-wait.ts",
+        "line": 12,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-helper-with-a-path-without-wait.ts",
+        "line": 13,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-new-promise-resolved.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-new-promise-resolved.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-on-one-path.ts",
+        "line": 7,
+        "contains": [
+          "Wait not proven: a round of runForever in onOnePath may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-on-one-path.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-queue-microtask.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in f may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-queue-microtask.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-race-of-resolved.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-race-of-resolved.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-race.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in f may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-race.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-resolved-at-once.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in f may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-resolved-at-once.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-set.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-set.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-settled-inside.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in settledInside may let no other code run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-then-of-resolved.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-then-of-resolved.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-then.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in f may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-then.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-thenable.ts",
+        "line": 3,
+        "contains": [
+          "Wait not proven: a round of runForever in f may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-thenable.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-wait-on-one-branch-in-the-body.ts",
+        "line": 7,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-wait-on-one-branch-in-the-body.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting-wait-on-one-branch.ts",
+        "line": 7,
+        "contains": [
+          "Wait not proven: a round of runForever in run may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/waiting-wait-on-one-branch.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
         ]
       }
     ]
