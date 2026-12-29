@@ -15,7 +15,7 @@ import (
 // The helpers of the check that a value has no cycle. walked checks a value. passes notes
 // that the next call gets a part of a value that was already checked, passing makes a
 // callback that notes this for each of its calls, and taken reads the note and deletes it.
-// The other three are what the module captures when it loads.
+// The last four are what the module captures when it loads.
 const (
 	walkedHelper     = "_walked"
 	passesHelper     = "_passes"
@@ -24,6 +24,7 @@ const (
 	passedNote       = "_passed"
 	descriptorHelper = "_descriptorOf"
 	prototypeHelper  = "_prototypeOf"
+	visitedHelper    = "_visited"
 )
 
 // structureChecks are the obligations that a function checks when it starts.
@@ -381,15 +382,15 @@ func (edits *fileEdits) cycleHelpersSource() string {
 		"...given: any[]): any { " + note + " = true; return callback.apply(this, given); }; } "
 }
 
-// capturedByCycles declares what the helpers need when the module loads.
-func (edits *fileEdits) capturedByCycles() string {
-	captured := "const " + edits.prefix + descriptorHelper + " = Object.getOwnPropertyDescriptor, " +
-		edits.prefix + prototypeHelper + " = Object.getPrototypeOf; "
-	if edits.notesParts {
-		captured += "let " + edits.prefix + passedNote + " = false; "
-	}
+// captureForCycles declares what the helpers need when the module loads.
+func (edits *fileEdits) captureForCycles() {
+	edits.capture(descriptorHelper, edits.global(objectTypeName)+".getOwnPropertyDescriptor")
+	edits.capture(prototypeHelper, edits.global(objectTypeName)+".getPrototypeOf")
+	edits.capture(visitedHelper, edits.global(mapTypeName))
 
-	return captured
+	if edits.notesParts {
+		edits.insert(edits.firstStatementPosition(), "let "+edits.prefix+passedNote+" = false; ")
+	}
 }
 
 // walkedSource is the helper that looks for a cycle. It goes down with a list of its own
@@ -407,7 +408,8 @@ func (edits *fileEdits) walkedSource() string {
 		"const isObject = (held: any): boolean => " +
 		"(typeof held === \"object\" && held !== null) || typeof held === \"function\"; " +
 		"if (!isObject(value)) { tell(1); return value; } " +
-		"const seen = new Map<any, number>([[value, 0]]), nodes: any[] = [value], next: number[] = [0], " +
+		"const seen = new " + edits.prefix + visitedHelper + "<any, number>([[value, 0]]), " +
+		"nodes: any[] = [value], next: number[] = [0], " +
 		"sizes: number[] = [], ways: number[] = [1]; " +
 		"const stop = (reason: string): never => { let place = path; " +
 		"for (let level = 0; level < nodes.length; level++) { " +
@@ -415,16 +417,17 @@ func (edits *fileEdits) walkedSource() string {
 		"const part = next[level]! - 1; " +
 		"if (part >= 0) { place += part < sizes[level]! ? \"[\" + part + \"]\" : " +
 		"\".\" + names[part - sizes[level]!]; } } " +
-		"const violation = new RangeError(\"" + settings.ViolationPrefix +
+		"const violation = new " + edits.global(rangeErrorTypeName) + "(\"" + settings.ViolationPrefix +
 		"contract value without a cycle violated at \" + " +
 		"place + \" (\" + location + \"): got \" + reason); " +
 		"violation.name = \"ContractViolation\"; throw violation; }; " +
 		"const read = (node: any, name: string | number): any => { let steps = 0; " +
 		"for (let holder = node; holder !== null; holder = " + edits.prefix + prototypeHelper + "(holder)) { " +
 		"const found = " + edits.prefix + descriptorHelper + "(holder, name); " +
-		"if (found !== undefined) { if (!(\"value\" in found)) { " +
+		"if (found !== " + edits.missing() + ") { if (!(\"value\" in found)) { " +
 		"stop(\"an accessor, which can give a new value at every read\"); } return found.value; } " +
-		"if (++steps > " + limit + ") { stop(\"more prototypes than can be checked\"); } } return undefined; }; " +
+		"if (++steps > " + limit + ") { stop(\"more prototypes than can be checked\"); } } " +
+		"return " + edits.missing() + "; }; " +
 		"const sizeOf = (node: any): number => " + edits.prefix + isArrayHelper + "(node) ? node.length : 0; " +
 		"sizes.push(sizeOf(value)); " +
 		"while (true) { const level = nodes.length - 1, node = nodes[level], part = next[level]!, " +
@@ -436,7 +439,7 @@ func (edits *fileEdits) walkedSource() string {
 		"next[level] = part + 1; const held = read(node, part < size ? part : names[part - size]!); " +
 		"if (!isObject(held)) { ways[level] = ways[level]! + repeats; continue; } const known = seen.get(held); " +
 		"if (known === 0) { stop(\"an object that contains itself\"); } " +
-		"if (known !== undefined) { ways[level] = ways[level]! + repeats * known; continue; } " +
+		"if (known !== " + edits.missing() + ") { ways[level] = ways[level]! + repeats * known; continue; } " +
 		"if (seen.size >= " + limit + ") { stop(\"more objects than can be checked\"); } " +
 		"seen.set(held, 0); nodes.push(held); next.push(0); sizes.push(sizeOf(held)); ways.push(1); } } "
 }

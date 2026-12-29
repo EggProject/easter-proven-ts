@@ -2,11 +2,8 @@ package analyze
 
 import (
 	"slices"
-	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // movedPlace is where the patterns of a declaration read their values, and the texts
@@ -23,26 +20,23 @@ type movedPlace struct {
 }
 
 // movePatterns gives the values of some patterns a name, and lets the patterns read them
-// behind the declaration.
+// behind the declaration. A pattern stands in front of those inside of it, because it declares
+// the names that these read.
 func (analyzer *Analyzer) movePatterns(edits *fileEdits, declaration *shimast.Node, patterns []*shimast.Node) {
-	slices.SortFunc(patterns, func(first, second *shimast.Node) int { return first.End() - second.End() })
+	slices.SortFunc(patterns, func(first, second *shimast.Node) int { return first.Pos() - second.Pos() })
 
 	place := edits.placeBehind(declaration)
-	values := make([]string, settings.EmptyLength, len(patterns))
 	before := place.start
 
 	for index, pattern := range patterns {
 		name := edits.stateName()
 		edits.replace(pattern, name)
 
-		value := analyzer.countedName(edits, name, analyzer.guards.steps[pattern])
-		values = append(values, value)
-
 		if place.isParameter {
 			before += javaScriptString(name) + ": "
 		}
 
-		behind := place.textBehind(value)
+		behind := place.textBehind(analyzer.countedName(edits, name, analyzer.guards.steps[pattern]))
 		if index == len(patterns)-singleArgument {
 			behind += place.end
 		}
@@ -52,21 +46,17 @@ func (analyzer *Analyzer) movePatterns(edits *fileEdits, declaration *shimast.No
 	}
 
 	if place.isInner {
-		edits.closeAt(declaration.Body(),
-			settings.CloseParenthesis+")("+strings.Join(values, argumentSeparator)+settings.CloseParenthesis)
+		edits.closeAt(declaration.Body(), "))()")
 	}
 }
 
 // textBehind is the text behind a moved pattern, which gives it the value.
 func (place *movedPlace) textBehind(value string) string {
-	switch {
-	case place.isParameter:
+	if place.isParameter {
 		return assignment + value
-	case place.isInner:
-		return anyType
-	default:
-		return anyType + assignment + value
 	}
+
+	return anyType + assignment + value
 }
 
 // placeBehind is where patterns stand behind their declaration: as further variables, or
@@ -89,14 +79,25 @@ func (edits *fileEdits) placeBehind(declaration *shimast.Node) movedPlace {
 // placeInLoop is the start of the body of a for...of statement.
 func (edits *fileEdits) placeInLoop(loop *shimast.Node) movedPlace {
 	body := loop.Statement()
-	initializer := nodeText(edits.file, loop.AsForInOrOfStatement().Initializer)
-	keyword, _, _ := strings.Cut(initializer, settings.Space)
 
 	edits.closeAt(body, blockEnd)
 
 	return movedPlace{
-		position: edits.startOf(body), start: "{ " + keyword + settings.Space, end: statementEnd,
-		isParameter: false, isInner: false,
+		position: edits.startOf(body), start: "{ " + keywordOf(loop.AsForInOrOfStatement().Initializer),
+		end: statementEnd, isParameter: false, isInner: false,
+	}
+}
+
+// keywordOf is the keyword of a declaration, with the space behind it. A pattern cannot stand
+// in a declaration with using.
+func keywordOf(list *shimast.Node) string {
+	switch {
+	case list.Flags&shimast.NodeFlagsConst != noFlags:
+		return "const "
+	case list.Flags&shimast.NodeFlagsLet != noFlags:
+		return "let "
+	default:
+		return "var "
 	}
 }
 

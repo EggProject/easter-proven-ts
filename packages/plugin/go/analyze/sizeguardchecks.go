@@ -33,10 +33,17 @@ const (
 	comparedHelper = "_compared"
 	// listIterator is the iterator of every array, captured when the module loads.
 	listIterator = "_listIterator"
+	// iteratorKey and isViewHelper are captured then too.
+	iteratorKey  = "_iteratorKey"
+	isViewHelper = "_isView"
 )
 
-// stateBase begins the names of the variables that the checks declare.
-const stateBase = "_state"
+// The names around code of the program: heldName is the value that is read, and
+// countingName the function that counts the calls of a callback.
+const (
+	heldName     = "_held"
+	countingName = "_counting"
+)
 
 // anyType is the type of the names in the checks: they hold values whose type may not be
 // true.
@@ -44,15 +51,14 @@ const anyType = ": any"
 
 // The parts of the emitted code that several checks share.
 const (
-	assignment    = " = "
-	blockEnd      = " }"
-	statementEnd  = "; "
-	valueStart    = "(("
-	parameterName = "held"
-	resultStart   = "): any { "
-	callEnd       = "), "
-	// namesHeld is the parameter list of a function that gets the value which is read.
-	namesHeld = settings.OpenParenthesis + parameterName + anyType + settings.CloseParenthesis + anyType
+	assignment   = " = "
+	blockEnd     = " }"
+	statementEnd = "; "
+	valueStart   = "(("
+	resultStart  = "): any { "
+	callEnd      = "), "
+	// givesHeld is a function that gives the value back that it gets.
+	givesHeld = "(held: any): any => held"
 )
 
 // longestArray is the largest length of an array, and more than an engine gives a Set or
@@ -175,11 +181,15 @@ func (analyzer *Analyzer) guardSteps(edits *fileEdits, node *shimast.Node, guard
 	case node.Kind == shimast.KindArrayBindingPattern:
 	case isArrayPattern(node):
 		edits.checksTargets = true
-		edits.wrap(node, edits.prefix+targetHelper+valueStart+parameterName+anyType+"): void => { (",
-			assignment+analyzer.countedName(edits, parameterName, guard)+"); }).value")
+		held := edits.prefix + heldName
+		edits.wrap(node, edits.prefix+targetHelper+valueStart+held+anyType+"): void => { (",
+			assignment+analyzer.countedName(edits, held, guard)+"); }).value")
 	default:
 		// The name of the method that gives the iterator stands behind the value.
-		view := callEnd + namesHeld + " => (" + parameterName
+		held := edits.prefix + heldName
+
+		view := callEnd + settings.OpenParenthesis + held + anyType + settings.CloseParenthesis + anyType +
+			" => (" + held
 		if guard.held != node {
 			view += chainText(guard.held)
 		}
@@ -191,8 +201,8 @@ func (analyzer *Analyzer) guardSteps(edits *fileEdits, node *shimast.Node, guard
 
 // countedName renders the counted elements of a value that has a name.
 func (analyzer *Analyzer) countedName(edits *fileEdits, name string, guard stepGuard) string {
-	return edits.noteSteps(guard) + settings.OpenParenthesis + name + argumentSeparator + namesHeld + " => " +
-		parameterName + argumentSeparator + analyzer.guardedPlace(edits, guard)
+	return edits.noteSteps(guard) + settings.OpenParenthesis + name + argumentSeparator + givesHeld +
+		argumentSeparator + analyzer.guardedPlace(edits, guard)
 }
 
 // noteSteps is the name of the helper that counts the elements of a value.
@@ -214,7 +224,7 @@ func (analyzer *Analyzer) guardedPlace(edits *fileEdits, guard stepGuard) string
 
 	switch {
 	case guard.lead > settings.EmptyLength:
-		return place + argumentSeparator + cmp.Or(guard.limit, undefinedText) + argumentSeparator +
+		return place + argumentSeparator + cmp.Or(guard.limit, missingValue) + argumentSeparator +
 			strconv.Itoa(guard.lead) + settings.CloseParenthesis
 	case guard.limit != "":
 		return place + argumentSeparator + guard.limit + settings.CloseParenthesis
@@ -324,7 +334,36 @@ func (analyzer *Analyzer) guardLimit(
 			settings.CloseParenthesis
 	}
 
+	if startsStatement(read) {
+		// Without a semicolon behind it, the statement in front would call its last value.
+		before = ";" + before
+	}
+
 	edits.wrap(read, before, after)
+}
+
+// startsStatement reports whether the text of an expression begins a statement that stands
+// behind other ones.
+func startsStatement(expression *shimast.Node) bool {
+	start := expression.Pos()
+	for around := expression.Parent; around.Pos() == start; around = around.Parent {
+		if around.Kind == shimast.KindExpressionStatement {
+			return holdsStatements(around.Parent)
+		}
+	}
+
+	return false
+}
+
+// holdsStatements reports whether a node has a list of statements.
+func holdsStatements(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindBlock, shimast.KindSourceFile, shimast.KindModuleBlock, shimast.KindCaseClause,
+		shimast.KindDefaultClause:
+		return true
+	default:
+		return false
+	}
 }
 
 // largestLimit is the text of what a read may be at most: the last value, or the length that
@@ -351,15 +390,15 @@ func (analyzer *Analyzer) largestLimit(
 func firstLimit(read *shimast.Node, direction limitGuard) string {
 	switch {
 	case direction == staysSame:
-		return undefinedText
+		return missingValue
 	case direction == fallsAlways:
-		return infinityName
+		return noLimit
 	case read.Name().Text() == lengthProperty:
 		return strconv.Itoa(longestArray)
 	case direction == neverRises:
-		return infinityName
+		return noLimit
 	default:
-		return "-Infinity"
+		return "-" + noLimit
 	}
 }
 
@@ -371,13 +410,15 @@ func (analyzer *Analyzer) guardCallback(edits *fileEdits, call *shimast.Node) {
 	held := skipOuter(call.Expression()).Expression()
 
 	edits.wrap(call, edits.prefix+callbackHelper+valueStart, callEnd+analyzer.guardedName(edits, held))
-	edits.closeAt(held, "), (held: any, counted: any): any => (held")
-	edits.wrap(callback, "counted(", settings.CloseParenthesis)
+
+	value, counting := edits.prefix+heldName, edits.prefix+countingName
+	edits.closeAt(held, "), ("+value+anyType+argumentSeparator+counting+anyType+"): any => ("+value)
+	edits.wrap(callback, counting+settings.OpenParenthesis, settings.CloseParenthesis)
 }
 
 // stateName is a new name for the state of a check.
 func (edits *fileEdits) stateName() string {
 	edits.states++
 
-	return edits.prefix + stateBase + strconv.Itoa(edits.states)
+	return edits.prefix + "_" + strconv.Itoa(edits.states) + "_state"
 }

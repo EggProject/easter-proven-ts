@@ -2,8 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -85,11 +83,9 @@ type fileEdits struct {
 }
 
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
-	sum := sha256.Sum256([]byte(file.FileName()))
-
 	return &fileEdits{
 		file:    file,
-		prefix:  settings.GeneratedNamePrefix + hex.EncodeToString(sum[:settings.GeneratedNameHashBytes]) + "_",
+		prefix:  generatedPrefix(string(file.FileName())),
 		helpers: map[string]*shape{}, lastNumbers: map[string]int{},
 		names: map[*shape]string{},
 		edits: nil,
@@ -115,7 +111,7 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 
 func (edits *fileEdits) insert(position int, text string) {
 	edits.edits = append(edits.edits, edit{
-		position: position, text: text, moved: nil, behind: "", replaced: nil, rank: insertsText,
+		position: position, text: edits.apart(position, text), moved: nil, behind: "", replaced: nil, rank: insertsText,
 		start: settings.EmptyLength, sequence: len(edits.edits),
 	})
 }
@@ -133,8 +129,9 @@ func (edits *fileEdits) insertClosing(start, position int, text string) {
 
 // replace puts a name in the place of a node, whose text then stands somewhere else.
 func (edits *fileEdits) replace(node *shimast.Node, name string) {
+	position := edits.startOf(node)
 	edits.edits = append(edits.edits, edit{
-		position: edits.startOf(node), text: name, moved: nil, behind: "", replaced: node,
+		position: position, text: edits.apart(position, name) + settings.Space, moved: nil, behind: "", replaced: node,
 		rank: insertsText, start: settings.EmptyLength, sequence: math.MaxInt,
 	})
 }
@@ -288,7 +285,8 @@ func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, 
 	}
 
 	if parameterDeclaration.QuestionToken != nil {
-		return settings.OpenParenthesis + parameterName + " === undefined || " + call + settings.CloseParenthesis, true
+		return settings.OpenParenthesis + parameterName + " === " + missingValue + orElse + call +
+			settings.CloseParenthesis, true
 	}
 
 	return call, true
@@ -458,17 +456,26 @@ func (edits *fileEdits) render() string {
 // first statement: a global that is replaced later cannot weaken a check.
 func (edits *fileEdits) captureLibrary() {
 	if edits.checksArrays || edits.asksSizes() {
-		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
+		edits.capture(isArrayHelper, edits.global(arrayTypeName)+".isArray")
+	}
+
+	if edits.checksTypes || edits.asksSizes() {
+		edits.capture(isViewHelper, edits.global(bufferTypeName)+".isView")
 	}
 
 	if edits.checksCycles {
-		edits.insert(edits.firstStatementPosition(), edits.capturedByCycles())
+		edits.captureForCycles()
 	}
 
 	if edits.copiesSteps {
-		edits.insert(edits.firstStatementPosition(),
-			"const "+edits.prefix+listIterator+" = Array.prototype[Symbol.iterator]; ")
+		edits.capture(iteratorKey, edits.global(symbolTypeName)+".iterator")
+		edits.capture(listIterator, edits.global(arrayTypeName)+".prototype["+edits.prefix+iteratorKey+"]")
 	}
+}
+
+// capture keeps a value under a generated name in front of the first statement.
+func (edits *fileEdits) capture(name, value string) {
+	edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+name+assignment+value+statementEnd)
 }
 
 // renderNode renders a node with the edits in it, and nothing without a node.

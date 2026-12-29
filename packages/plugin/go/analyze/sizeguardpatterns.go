@@ -1,10 +1,14 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // isArrayPattern reports whether a node is an array pattern: that of a declaration, or an array
@@ -70,7 +74,7 @@ func isOnlyReader(pattern *shimast.Node) bool {
 // the rest of the expression. It moves into a function, which cannot wait for the code
 // around it.
 func (search *traversalSearch) countsTarget(pattern, read *shimast.Node, guard stepGuard) bool {
-	if holdsPause(pattern) {
+	if holdsPause(pattern) || read == pattern && !search.analyzer.givesCollection(pattern) {
 		return false
 	}
 
@@ -79,6 +83,63 @@ func (search *traversalSearch) countsTarget(pattern, read *shimast.Node, guard s
 	}
 
 	return noteCount(search.analyzer.guards.steps, pattern, guard)
+}
+
+// givesCollection reports whether every value that a pattern inside another one gets is a list,
+// a Set, a Map, a text or a typed array, which have a size. The type of the pattern itself is that
+// of its targets and says nothing about it.
+func (analyzer *Analyzer) givesCollection(pattern *shimast.Node) bool {
+	holdsOnlyCollections := func(current *shimchecker.Type) bool {
+		constituents := analyzer.constituentsOf(current)
+
+		return len(constituents) > settings.EmptyLength && all(constituents, func(part *shimchecker.Type) bool {
+			return analyzer.collectionOf(part) != noCollection
+		})
+	}
+
+	if assignment := withOuter(pattern).Parent; isPlainAssignment(assignment) && isDefaultInPattern(assignment) &&
+		!holdsOnlyCollections(analyzer.checker.GetTypeAtLocation(assignment.AsBinaryExpression().Right)) {
+		return false
+	}
+
+	return holdsOnlyCollections(analyzer.typeGivenTo(pattern))
+}
+
+// typeGivenTo is the type of the value that a pattern of an assignment takes apart, or nil when
+// that is not known.
+func (analyzer *Analyzer) typeGivenTo(pattern *shimast.Node) *shimchecker.Type {
+	part := withOuter(pattern)
+	if isPlainAssignment(part.Parent) && isDefaultInPattern(part.Parent) {
+		part = withOuter(part.Parent)
+	} else if value := assignedValue(part); value != nil {
+		return analyzer.checker.GetTypeAtLocation(value)
+	}
+
+	switch around := part.Parent; around.Kind {
+	case shimast.KindPropertyAssignment:
+		return analyzer.typeOfField(analyzer.typeGivenTo(around.Parent), around.Name())
+	case shimast.KindArrayLiteralExpression:
+		if list := analyzer.typeGivenTo(around); list != nil && analyzer.isAlwaysList(list) {
+			return analyzer.checker.GetNumberIndexType(list)
+		}
+	default:
+	}
+
+	return nil
+}
+
+// typeOfField is the type of a field of a type, or nil when that is not known.
+func (analyzer *Analyzer) typeOfField(owner *shimchecker.Type, name *shimast.Node) *shimchecker.Type {
+	if owner == nil || name.Kind != shimast.KindIdentifier && name.Kind != shimast.KindStringLiteral {
+		return nil
+	}
+
+	field := analyzer.checker.GetPropertyOfType(owner, name.Text())
+	if field == nil {
+		return nil
+	}
+
+	return analyzer.checker.GetTypeOfSymbol(field)
 }
 
 // countsMoved notes the check for a pattern of a declaration that moves behind it.
@@ -185,7 +246,11 @@ func (analyzer *Analyzer) canRunBehind(pattern, declaration *shimast.Node) bool 
 // staysQuietBehind reports whether the parts behind a node, in the same part of a
 // declaration, stay quiet. The default value of the pattern itself runs before it.
 func (analyzer *Analyzer) staysQuietBehind(node *shimast.Node, names map[string]bool) bool {
-	isQuiet := true
+	isQuiet := node.Parent.Kind != shimast.KindArrayBindingPattern || !analyzer.runsIterator(node.Parent)
+
+	if !isQuiet {
+		return false
+	}
 
 	node.Parent.ForEachChild(func(part *shimast.Node) bool {
 		isQuiet = part.End() <= node.End() || part == defaultValueOf(node.Parent) || analyzer.staysQuiet(part, names)
@@ -219,8 +284,9 @@ func addDeclaredNames(names map[string]bool, pattern *shimast.Node) {
 	}
 }
 
-// staysQuiet reports whether the default values and the computed names of a part of a
-// declaration run no code that could see when a pattern in front of it is read.
+// staysQuiet reports whether a part of a declaration runs no code of the program that could see
+// when a pattern in front of it is read: a default value, a computed name, the iterator of an
+// object, or the getter of a field that the part reads.
 func (analyzer *Analyzer) staysQuiet(part *shimast.Node, names map[string]bool) bool {
 	if isTypeNode(part) {
 		return true
@@ -231,7 +297,7 @@ func (analyzer *Analyzer) staysQuiet(part *shimast.Node, names map[string]bool) 
 		value = part.Expression()
 	}
 
-	if value != nil && !analyzer.isQuietValue(value, names) {
+	if analyzer.readsWithCode(part) || value != nil && !analyzer.isQuietValue(value, names) {
 		return false
 	}
 
@@ -246,6 +312,29 @@ func (analyzer *Analyzer) staysQuiet(part *shimast.Node, names map[string]bool) 
 	})
 
 	return isQuiet
+}
+
+// readsWithCode reports whether a part of a pattern can read its value with code of the
+// program: an iterator or an accessor.
+func (analyzer *Analyzer) readsWithCode(part *shimast.Node) bool {
+	return part.Kind == shimast.KindArrayBindingPattern && analyzer.runsIterator(part) || analyzer.runsGetter(part)
+}
+
+// runsGetter reports whether a part of an object pattern can run an accessor of the program. A
+// rest element reads every field, and a computed name can be each of them.
+func (analyzer *Analyzer) runsGetter(part *shimast.Node) bool {
+	if part.Kind != shimast.KindBindingElement || part.Parent.Kind != shimast.KindObjectBindingPattern {
+		return false
+	}
+
+	name := cmp.Or(part.AsBindingElement().PropertyName, part.Name())
+	if part.AsBindingElement().DotDotDotToken != nil || name.Kind == shimast.KindComputedPropertyName {
+		accessors, isKnown := analyzer.accessorsOf(part.Parent, part.Parent)
+
+		return !isKnown || len(accessors) > settings.EmptyLength
+	}
+
+	return len(analyzer.accessorsNamed(name.Text(), readAccess, part.Parent)) > settings.EmptyLength
 }
 
 // isQuietValue reports whether an expression runs no code and reads none of the names.
