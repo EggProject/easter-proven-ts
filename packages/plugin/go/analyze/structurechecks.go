@@ -91,6 +91,10 @@ func (found *structures) entryChecks() map[*shimast.Node]*structureChecks {
 // isVisible reports whether something else than the calls that the program shows can run a
 // function.
 func (found *structures) isVisible(function *shimast.Node) bool {
+	if found.leaksInnerName(function) {
+		return true
+	}
+
 	if isFunctionExpression(function) {
 		if given := found.callbackCall(withOuter(function).Parent); given != nil {
 			return skipOuter(given.callback) != function
@@ -99,7 +103,20 @@ func (found *structures) isVisible(function *shimast.Node) bool {
 
 	symbol := found.analyzer.onlyNameOf(function)
 
-	return symbol == nil || !found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+	return symbol == nil || !found.isOnlyCalled(symbol)
+}
+
+// leaksInnerName reports whether a function expression gives itself away under the name that
+// only its own body knows.
+func (found *structures) leaksInnerName(function *shimast.Node) bool {
+	return function.Kind == shimast.KindFunctionExpression && function.Name() != nil &&
+		!found.isOnlyCalled(function.Symbol())
+}
+
+// isOnlyCalled reports whether every mention of a function calls it, or gives it to a method
+// of an array.
+func (found *structures) isOnlyCalled(symbol *shimast.Symbol) bool {
+	return found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
 		return declaresOrImports(mention) || found.isPlainUse(mention)
 	})
 }
@@ -160,15 +177,7 @@ func (found *structures) writeEntry(edits *fileEdits, check *structureChecks) {
 		return
 	}
 
-	position := edits.startOf(body) + len("{")
-
-	statements := body.AsBlock().Statements.Nodes
-	if check.function.Kind == shimast.KindConstructor && len(statements) > settings.EmptyLength &&
-		isSuperCall(statements[settings.FirstElement]) {
-		position = statements[settings.FirstElement].End()
-	}
-
-	edits.insertFirst(position, " "+text+";")
+	edits.insertFirst(entryPosition(check.function), " "+text+";")
 }
 
 // walkedPlace names a checked value and the place in a violation.
@@ -255,7 +264,7 @@ func (found *structures) writeNotes(
 
 	for _, run := range found.runsOf(part) {
 		check := checks[bodyOwner(run.code)]
-		if check == nil || sourceFileOf(run.site) != sourceFileOf(run.code) || !hasPlainParameters(check.function) ||
+		if check == nil || sourceFileOf(run.site) != sourceFileOf(run.code) || !startsWithBody(check.function) ||
 			!covered.givesParts(run, check.obligations) || len(found.edges.runsAt(run.site)) != singleMember {
 			continue
 		}
@@ -275,8 +284,19 @@ func bodyOwner(code *shimast.Node) *shimast.Node {
 	return code
 }
 
-// hasPlainParameters reports whether no code runs between a call and the body.
-func hasPlainParameters(function *shimast.Node) bool {
+// startsWithBody reports whether no code runs between a call and the check in the body. The
+// values of fields and the constructor of a base class run in front of it, and the body of a
+// generator waits for the first element.
+func startsWithBody(function *shimast.Node) bool {
+	if isGenerator(function) {
+		return false
+	}
+
+	if class := function.Parent; function.Kind == shimast.KindConstructor &&
+		(extendedBy(class) != nil || hasFieldValues(class) || hasDecorator(class)) {
+		return false
+	}
+
 	return !slices.ContainsFunc(function.Parameters(), func(parameter *shimast.Node) bool {
 		return parameter.Name().Kind != shimast.KindIdentifier || parameter.Initializer() != nil
 	})
@@ -393,21 +413,27 @@ func (edits *fileEdits) captureForCycles() {
 	}
 }
 
+// largestCount is the largest number that a loop can count down one by one: 2 ** 53 - 1 is the
+// last integer with a neighbour of its own on both sides
+// (https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-number.max_safe_integer).
+const largestCount = 1<<53 - 1
+
 // walkedSource is the helper that looks for a cycle. It goes down with a list of its own
 // and not with calls, so a deep value does not fill the stack. It visits every object once,
 // however many others hold it, and an object that it finds again below itself closes a
 // cycle: its number of ways is still 0. repeats is how often a walk takes each way. It reads
-// descriptors: an accessor is never called. A Proxy can give new objects without an end, so
-// the number of objects has a limit.
+// descriptors: an accessor is never called. A Proxy can give new objects and new elements
+// without an end, so the numbers of objects and of parts have a limit. So has the number of
+// ways that tell gets: above the largest safe integer a loop could not count it down.
 func (edits *fileEdits) walkedSource() string {
 	limit := strconv.Itoa(settings.StructureSizeLimit)
 
 	return functionKeyword + edits.prefix + walkedHelper +
 		"(value: any, names: readonly string[], path: string, location: string, " +
-		"repeats = 1, tell: (ways: number) => void = () => {}): any { " +
+		"repeats = 1, tell?: (ways: number) => void): any { " +
 		"const isObject = (held: any): boolean => " +
 		"(typeof held === \"object\" && held !== null) || typeof held === \"function\"; " +
-		"if (!isObject(value)) { tell(1); return value; } " +
+		"if (!isObject(value)) { tell?.(1); return value; } let parts = 0; " +
 		"const seen = new " + edits.prefix + visitedHelper + "<any, number>([[value, 0]]), " +
 		"nodes: any[] = [value], next: number[] = [0], " +
 		"sizes: number[] = [], ways: number[] = [1]; " +
@@ -434,8 +460,10 @@ func (edits *fileEdits) walkedSource() string {
 		"size = sizes[level]!; " +
 		"if (part === size + names.length) { const total = ways[level]!; seen.set(node, total); " +
 		"nodes.pop(); next.pop(); sizes.pop(); ways.pop(); " +
-		"if (level === 0) { tell(total); return value; } " +
+		"if (level === 0) { if (tell && total > " + strconv.Itoa(largestCount) + ") { " +
+		"stop(\"more ways to its parts than can be counted\"); } tell?.(total); return value; } " +
 		"ways[level - 1] = ways[level - 1]! + repeats * total; continue; } " +
+		"if (++parts > " + limit + ") { stop(\"more parts than can be checked\"); } " +
 		"next[level] = part + 1; const held = read(node, part < size ? part : names[part - size]!); " +
 		"if (!isObject(held)) { ways[level] = ways[level]! + repeats; continue; } const known = seen.get(held); " +
 		"if (known === 0) { stop(\"an object that contains itself\"); } " +

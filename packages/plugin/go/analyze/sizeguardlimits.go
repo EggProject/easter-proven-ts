@@ -133,14 +133,59 @@ func readsText(node *shimast.Node) func(part *shimast.Node) bool {
 	return func(part *shimast.Node) bool { return isMemberRead(part) && nodeText(file, part) == text }
 }
 
-// sideOfLength is how a length may move that a comparison reads, or staysSame.
-func (*growth) sideOfLength(node, smaller, larger *shimast.Node) limitGuard {
+// sideOfLength is how a length may move that a comparison reads, or staysSame. When the length
+// falls, the larger side may not rise: 100 / list.length does.
+func (found *growth) sideOfLength(node, smaller, larger *shimast.Node) limitGuard {
 	isRead := readsText(node)
-	if isRead(larger) || contains(larger, isRead) && !contains(smaller, isRead) {
+	if reads(larger, isRead) && !reads(smaller, isRead) && found.fallsWith(larger, isRead) {
 		return neverRises
 	}
 
 	return staysSame
+}
+
+// reads reports whether an expression is a part that is asked for, or has one.
+func reads(expression *shimast.Node, isRead func(part *shimast.Node) bool) bool {
+	return isRead(skipOuter(expression)) || contains(expression, isRead)
+}
+
+// fallsWith reports whether the number of an expression never rises while a value in it falls:
+// the value itself, a sum, a difference that takes away something else, or a multiple with a
+// number above zero. Rounding keeps this order
+// (https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-ecmascript-language-types-number-type).
+func (found *growth) fallsWith(expression *shimast.Node, isRead func(part *shimast.Node) bool) bool {
+	expression = skipOuter(expression)
+
+	switch {
+	case isRead(expression) || !reads(expression, isRead):
+		return true
+	case expression.Kind != shimast.KindBinaryExpression ||
+		!isNumberType(found.analyzer.checker.GetTypeAtLocation(expression)):
+		return false
+	}
+
+	operation := expression.AsBinaryExpression()
+
+	switch operation.OperatorToken.Kind {
+	case shimast.KindPlusToken:
+		return found.fallsWith(operation.Left, isRead) && found.fallsWith(operation.Right, isRead)
+	case shimast.KindMinusToken:
+		return found.fallsWith(operation.Left, isRead) && !reads(operation.Right, isRead)
+	case shimast.KindAsteriskToken:
+		return found.isFactor(operation.Left) && found.fallsWith(operation.Right, isRead) ||
+			found.isFactor(operation.Right) && found.fallsWith(operation.Left, isRead)
+	case shimast.KindSlashToken:
+		return found.isFactor(operation.Right) && found.fallsWith(operation.Left, isRead)
+	default:
+		return false
+	}
+}
+
+// isFactor reports whether an expression is a known number above zero.
+func (found *growth) isFactor(expression *shimast.Node) bool {
+	number, isKnown := found.analyzer.finiteNumber(expression)
+
+	return isKnown && number > settings.Zero
 }
 
 // sideOfNumber is how a number may move that is one side of a comparison, or staysSame.
@@ -150,9 +195,9 @@ func (found *growth) sideOfNumber(node, smaller, larger *shimast.Node) limitGuar
 	switch {
 	case !isNumberType(found.analyzer.checker.GetTypeAtLocation(node)):
 		return staysSame
-	case isRead(larger):
+	case isRead(larger) && !reads(smaller, isRead):
 		return neverRises
-	case isRead(smaller):
+	case isRead(smaller) && !reads(larger, isRead):
 		return neverFalls
 	default:
 		return staysSame
