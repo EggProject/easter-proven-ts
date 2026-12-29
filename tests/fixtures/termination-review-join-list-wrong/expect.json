@@ -294,6 +294,56 @@
       },
       {
         "code": "CP200",
+        "file": "src/step-done-only-once.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for Object.assign(Object.create(Iterator.prototype), { price: 5, next(): IteratorResult<number, undefined> { calls = calls + 1; if (calls < 0) { return { done: true, value: undefined }; } return { done: false, value: 1 }; } }) in make."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-done-only-once.ts",
+        "line": 4,
+        "contains": ["End not proven for Object.create(Iterator.prototype) in make."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-done-only-once.ts",
+        "line": 5,
+        "contains": ["End not proven for Iterator<number, undefined> in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-done-only-once.ts",
+        "line": 8,
+        "contains": ["End not proven for for (const one of items) { void one; } in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-done-only-once.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over items in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-of-class-replaced.ts",
+        "line": 2,
+        "contains": ["End not proven for Iterator<number, undefined> in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-of-class-replaced.ts",
+        "line": 5,
+        "contains": ["End not proven for for (const one of items) { void one; } in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-of-class-replaced.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over items in run."]
+      },
+      {
+        "code": "CP200",
         "file": "src/stringify-runs-list-length.ts",
         "line": 3,
         "contains": ["End not proven for the recursion Loud.length -> text -> Loud.length."]

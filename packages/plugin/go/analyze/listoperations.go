@@ -488,9 +488,13 @@ func (analyzer *Analyzer) namesWrittenBy(call *shimast.Node, name string) []stri
 	case len(others) == settings.EmptyLength:
 		return nil
 	case name == setterOfPrototype:
+		if analyzer.inheritsOwnStep(call.Arguments()[settings.FirstArgument], others[settings.FirstElement]) {
+			return []string{}
+		}
+
 		return namesInherited(others[settings.FirstElement])
 	case name == assignMethod:
-		return analyzer.namesGivenBy(analyzer.typesOf(others))
+		return withoutEndedStep(analyzer.namesGivenBy(analyzer.typesOf(others)), others)
 	case name == definePropertiesMethod:
 		return withElements(analyzer.namesGivenBy(analyzer.typesOf(others)))
 	case name == definePropertyMethod &&
@@ -752,6 +756,7 @@ func (analyzer *Analyzer) namesOfMembers(class *shimast.Node) []string {
 
 		switch {
 		case name == nil:
+		case endsAtFirstStep(member):
 		case name.Kind != shimast.KindComputedPropertyName:
 			found = append(found, nameText(name))
 		default:

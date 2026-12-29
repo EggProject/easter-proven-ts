@@ -65,12 +65,26 @@ func (graph *callGraph) runsBetween(codes []*shimast.Node) []codeRun {
 		inside[code] = true
 	}
 
-	between := make([][]codeRun, len(codes))
-	for index, code := range codes {
-		between[index] = graph.runsOf(code)
+	var between []codeRun
+
+	for _, code := range codes {
+		if graph.runsOneOf(code, inside) {
+			between = append(between, slices.DeleteFunc(graph.runsOf(code), func(run codeRun) bool {
+				return !inside[run.code]
+			})...)
+		}
 	}
 
-	return slices.DeleteFunc(slices.Concat(between...), func(run codeRun) bool { return !inside[run.code] })
+	return between
+}
+
+// runsOneOf reports whether a code has an edge to one of some codes. Most codes are alone in
+// their part and do not run themselves, so all their edges are not listed for the answer.
+func (graph *callGraph) runsOneOf(from *shimast.Node, inside map[*shimast.Node]bool) bool {
+	return slices.ContainsFunc(graph.runs[from], func(run codeRun) bool { return inside[run.code] }) ||
+		slices.ContainsFunc(graph.shared[from], func(shared sharedRun) bool {
+			return slices.ContainsFunc(shared.runs.codes, func(code *shimast.Node) bool { return inside[code] })
+		})
 }
 
 // changeArc relates a size of a code before a call with a size of the called

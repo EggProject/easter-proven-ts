@@ -149,13 +149,24 @@ func (flow *programFlow) read(held *entity, use *memberUse) {
 		return
 	}
 
-	use.seen[held] = true
-
 	if held.kind == groupEntity {
+		use.seen[held] = true
 		flow.readGroup(held, use)
 
 		return
 	}
+
+	flow.readOwn(held, use)
+	flow.eachCopy(held, use)
+}
+
+// readOwn is read without the entities whose members were copied to this one.
+func (flow *programFlow) readOwn(held *entity, use *memberUse) {
+	if use.seen[held] {
+		return
+	}
+
+	use.seen[held] = true
 
 	flow.readWhole(held, use)
 
@@ -170,7 +181,6 @@ func (flow *programFlow) read(held *entity, use *memberUse) {
 	}
 
 	flow.useAccessors(accessors, use)
-	flow.eachCopy(held, use)
 
 	inherited := flow.inheritedBy(held, use)
 	if inherited == held.parents {
@@ -196,11 +206,31 @@ func (flow *programFlow) useAccessors(accessors *valueCell, use *memberUse) {
 
 // eachCopy reads the entities whose members were copied to another one.
 func (flow *programFlow) eachCopy(held *entity, use *memberUse) {
-	if flow.standsForMany(held) && !use.hidden {
+	switch {
+	case flow.standsForMany(held) && !use.hidden:
 		flow.eachOrGroup(flow.grouped(held.copies), func(copied *entity) { flow.read(copied, use) })
-	} else {
+	case flow.given == nil:
+		flow.each(flow.copiedBy(held), func(copied *entity) { flow.readOwn(copied, use) })
+	default:
 		flow.each(held.copies, func(copied *entity) { flow.read(copied, use) })
 	}
+}
+
+// copiedBy holds the entities whose members an entity has through copies, and through copies of
+// copies. When Object.assign can write to every object, each one is a copy of each other one:
+// without this cell, a read walked every pair of them, and there is a read for each object.
+func (flow *programFlow) copiedBy(held *entity) *valueCell {
+	copied, found := flow.groups.copied[held]
+	if !found {
+		copied = newCell()
+		flow.groups.copied[held] = copied
+		flow.each(held.copies, func(inner *entity) {
+			flow.put(copied, inner)
+			flow.move(flow.copiedBy(inner), copied)
+		})
+	}
+
+	return copied
 }
 
 // hiddenName is a member that the language or the library reads of an entity, such as

@@ -88,9 +88,8 @@ type placeRun struct {
 // or toJSON of its own. What such code adds is counted while the loop runs, like
 // everything that only other code can do.
 func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
-	none := placeRun{runs: nil, library: nil}
 	if analyzer.recursion == nil || analyzer.isUndecidedCall(site) {
-		return none, false
+		return placeRun{runs: nil, library: nil}, false
 	}
 
 	graph := analyzer.recursion.graph
@@ -98,20 +97,33 @@ func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
 		analyzer.places = newRunIndex(graph, func(codeRun) bool { return false })
 	}
 
-	found := placeRun{runs: analyzer.places.runsAt(site), library: nil}
+	library, isKnown := analyzer.libraryAtPlace(site)
+
+	found := placeRun{runs: analyzer.places.runsAt(site), library: library}
 	for _, place := range conversionPlaces(site) {
 		found.runs = slices.Concat(found.runs, analyzer.places.runsAt(place))
 	}
 
-	calls := graph.calls[site]
-	if calls == nil {
-		return found, true
+	if calls := graph.calls[site]; calls != nil {
+		found.runs = analyzer.withoutElements(site, slices.Concat(found.runs, calls.turns))
 	}
 
-	found.library = slices.Sorted(maps.Keys(calls.library))
-	found.runs = analyzer.withoutElements(site, slices.Concat(found.runs, calls.turns))
+	return found, isKnown
+}
 
-	return found, !analyzer.callsUnknown(site, calls)
+// libraryAtPlace is runsAtPlace without the edges to the code of the project. A call of a member
+// with a usual name has an edge to each member of that name, and few questions need them.
+func (analyzer *Analyzer) libraryAtPlace(site *shimast.Node) ([]string, bool) {
+	if analyzer.recursion == nil || analyzer.isUndecidedCall(site) {
+		return nil, false
+	}
+
+	calls := analyzer.recursion.graph.calls[site]
+	if calls == nil {
+		return nil, true
+	}
+
+	return slices.Sorted(maps.Keys(calls.library)), !analyzer.callsUnknown(site, calls)
 }
 
 // withoutElements leaves out what a method of a list cannot run. The call graph keeps all

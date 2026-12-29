@@ -294,7 +294,8 @@ const foreverLibrary = "export declare function runForever(round: () => Promise<
 
 // TestRunForeverOfTheLibraryIsNotWarned verifies that an await of runForever
 // of the library gives no warning, also under another name, from an import of
-// the whole module and in parentheses, while the await in its round does.
+// the whole module and in parentheses, while the await in its round does, and so does a round that
+// gives a Promise which nobody is known to settle: the next round would never begin.
 func TestRunForeverOfTheLibraryIsNotWarned(test *testing.T) {
 	test.Parallel()
 
@@ -307,7 +308,8 @@ export async function renamedTerms(): Promise<void> { await serve((): Promise<vo
 export async function whole(): Promise<void> { await (library.runForever((): Promise<void> => waiting)); }
 `, foreverLibrary)
 
-	expected := []string{warningIn("(anonymous function)")}
+	round := "[CP201] Not proven that (anonymous function) goes on after this round."
+	expected := []string{warningIn("(anonymous function)"), round, round}
 	expectWarnings(test, warnings, expected)
 }
 

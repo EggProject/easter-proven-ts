@@ -62,9 +62,9 @@ func (analyzer *Analyzer) runsLibraryAsValue(call, declaration *shimast.Node) bo
 		return false
 	}
 
-	place, isKnown := analyzer.runsAtPlace(call)
+	library, isKnown := analyzer.libraryAtPlace(call)
 
-	return !isKnown && !analyzer.isUndecidedCall(call) || len(place.library) > settings.EmptyLength
+	return !isKnown && !analyzer.isUndecidedCall(call) || len(library) > settings.EmptyLength
 }
 
 // calledWithArguments follows the name of a called function in a message.

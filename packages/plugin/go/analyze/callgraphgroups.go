@@ -79,7 +79,9 @@ type valueGroups struct {
 	plain map[*valueCell]*valueCell
 	// families are the members of an entity, and accessors its getters, also those that it
 	// has from other entities.
-	families  map[*entity]*valueCell
+	families map[*entity]*valueCell
+	// copied are the entities that an entity copies, directly or through others.
+	copied    map[*entity]*valueCell
 	accessors map[*entity]*valueCell
 	// closed holds, for a group, everything that its entities hold at any depth, lists the
 	// same for the elements of the lists in it alone.
@@ -97,7 +99,8 @@ type valueGroups struct {
 func newValueGroups() *valueGroups {
 	return &valueGroups{
 		made: map[groupKey]*entity{}, wholes: map[*entity]*valueCell{}, shown: map[*valueCell]*valueCell{},
-		plain: map[*valueCell]*valueCell{}, families: map[*entity]*valueCell{}, accessors: map[*entity]*valueCell{},
+		plain: map[*valueCell]*valueCell{}, families: map[*entity]*valueCell{},
+		copied: map[*entity]*valueCell{}, accessors: map[*entity]*valueCell{},
 		closed: map[*entity]*entity{}, lists: map[*entity]*entity{}, contents: map[*entity]*valueCell{},
 		elements: map[*entity]*valueCell{}, views: map[hiddenName]*hiddenMember{},
 		members: map[hiddenName]*groupMember{}, getters: map[*entity]*sharedCalls{},
