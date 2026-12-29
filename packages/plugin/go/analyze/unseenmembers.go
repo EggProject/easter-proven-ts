@@ -9,10 +9,10 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// The shape of a type leaves out what the prover does not follow: an accessor, what a type
-// inherits from a generic one or from a list, and the members of Box<Item>. A function that
-// nobody can name reaches an object through them all the same, so the comparison of its
-// parameter with the argument asks TypeScript for the members that the shape leaves out.
+// The shape of a type leaves out what the prover does not follow: an accessor of a class and
+// what a type inherits from a list. A function that nobody can name reaches an object through
+// them all the same, so the comparison of its parameter with the argument asks TypeScript for
+// the members that the shape leaves out.
 
 // unseenMembers are the members of an object type that its shape leaves out.
 type unseenMembers struct {
