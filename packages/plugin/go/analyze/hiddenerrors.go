@@ -46,11 +46,9 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 		}), unusedExpectations(shown)...)
 	}
 
-	leftOver := slices.ContainsFunc(reported, func(one driver.Diagnostic) bool { return containsError(found, &one) })
-
-	if !leftOver {
-		reported = append(reported, analyzer.withoutForeignDeclarations(analyzer.declarationErrors())...)
-	}
+	analyzer.foundByTypeScript = slices.ContainsFunc(reported, func(one driver.Diagnostic) bool {
+		return containsError(found, &one)
+	})
 
 	return reported
 }
@@ -169,21 +167,20 @@ func hasErrorIn(reported []driver.Diagnostic, file *shimast.SourceFile) bool {
 	})
 }
 
-// declarationErrors returns the errors of the declaration files that TypeScript
-// would write, for a run that writes none: with "noEmit", or in ttsc check. In
-// ttsc check TypeScript does not look for them by itself, and with "noEmit" it
-// looks only when it has found no other error, so it has not looked when it
-// found one that stays hidden. ttsc build needs no search: its emit reports them,
-// or another error. The command of the bundlers writes no declaration file.
-func (analyzer *Analyzer) declarationErrors() []driver.Diagnostic {
-	options := analyzer.program.TSProgram.Options()
-	writes := analyzer.runtimeChecks && !options.NoEmit.IsTrue()
-
-	if writes || !options.GetEmitDeclarations() {
+// DeclarationErrors returns the errors of the declaration files that TypeScript
+// would write, for a run after which it writes none. TypeScript finds them only
+// while it writes, or with "noEmit" when it has found no other error, so it has
+// not looked when it found one that stays hidden. It has to be called after
+// TypeScriptDiagnostics.
+func (analyzer *Analyzer) DeclarationErrors() []driver.Diagnostic {
+	program := analyzer.program.TSProgram
+	if analyzer.foundByTypeScript || !program.Options().GetEmitDeclarations() {
 		return nil
 	}
 
-	return typeScriptDiagnostics(analyzer.program.TSProgram.GetDeclarationDiagnostics(context.Background(), nil))
+	return analyzer.withoutForeignDeclarations(
+		typeScriptDiagnostics(program.GetDeclarationDiagnostics(context.Background(), nil)),
+	)
 }
 
 // filesToAskAgain returns the files of the project that TypeScript is asked for

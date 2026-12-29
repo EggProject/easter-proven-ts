@@ -21,6 +21,8 @@ const (
 	checkedFile = "checked.ts"
 	plainFile   = "plain.ts"
 	foreignFile = "node_modules/market/index.d.ts"
+	// configurationFile is the configuration of each project.
+	configurationFile = "tsconfig.json"
 )
 
 // writtenProject writes the project and returns the flags of its build.
@@ -35,7 +37,7 @@ func writtenProject(test *testing.T) flags {
 	}
 
 	for name, text := range map[string]string{
-		"tsconfig.json": `{ "compilerOptions": { "strict": true, "skipLibCheck": true, "target": "ES2022",` +
+		configurationFile: `{ "compilerOptions": { "strict": true, "skipLibCheck": true, "target": "ES2022",` +
 			` "lib": ["ES2022"], "module": "preserve", "types": [] }, "files": ["checked.ts", "plain.ts"] }`,
 		checkedFile: "export function add(first: number, second: number): number { return first + second; }\n",
 		plainFile:   "import type { Price } from \"market\";\nexport const price: Price = 1;\n",
@@ -55,7 +57,7 @@ func writtenProject(test *testing.T) flags {
 	}
 
 	return flags{
-		workingDirectory: directory, configurationPath: filepath.Join(directory, "tsconfig.json"),
+		workingDirectory: directory, configurationPath: filepath.Join(directory, configurationFile),
 		pluginsJSON: "", outputDirectory: filepath.Join(directory, "output"), emit: true,
 	}
 }
@@ -108,5 +110,57 @@ func TestTheBuildParsesOnlyTheRewrittenFiles(test *testing.T) {
 		if isShared := files[name] == file; isShared == (name == checked) {
 			test.Errorf("%s: the build has the analysed file: %t", name, isShared)
 		}
+	}
+}
+
+// exitCodeOf runs a command on a project with one file and returns its exit code.
+func exitCodeOf(test *testing.T, command, compilerOptions string) int {
+	test.Helper()
+	testenvironment.Z3(test)
+
+	directory := test.TempDir()
+
+	for name, text := range map[string]string{
+		configurationFile: `{ "compilerOptions": { "strict": true, ` + compilerOptions + ` }, "files": ["main.ts"] }`,
+		"main.ts":         "export const Counter = class { private count = 0; };\n",
+	} {
+		writeError := os.WriteFile(filepath.Join(directory, name), []byte(text), settings.PrivateFileMode)
+		if writeError != nil {
+			test.Fatal(writeError)
+		}
+	}
+
+	linkError := os.Symlink(
+		filepath.Join(testenvironment.RepositoryRoot(), "node_modules"), filepath.Join(directory, "node_modules"),
+	)
+	if linkError != nil {
+		test.Fatal(linkError)
+	}
+
+	return run([]string{command, "--cwd=" + directory})
+}
+
+// TestTheBundlerCommandReportsDeclarationErrors verifies that transform, after which
+// nothing writes a declaration file, reports the errors of these files.
+func TestTheBundlerCommandReportsDeclarationErrors(test *testing.T) {
+	test.Parallel()
+
+	for options, want := range map[string]int{
+		`"declaration": false`: exitSuccess,
+		`"declaration": true`:  exitErrors,
+	} {
+		if code := exitCodeOf(test, transformCommand, options); code != want {
+			test.Errorf("%s: want exit code %d, got %d", options, want, code)
+		}
+	}
+}
+
+// TestAnErrorInTheConfigurationEndsTheRun verifies that a configuration without a
+// program is reported, and that closing the missing program does not panic.
+func TestAnErrorInTheConfigurationEndsTheRun(test *testing.T) {
+	test.Parallel()
+
+	if code := exitCodeOf(test, checkCommand, `"listFilesOnly": true`); code != exitErrors {
+		test.Errorf("want exit code %d, got %d", exitErrors, code)
 	}
 }

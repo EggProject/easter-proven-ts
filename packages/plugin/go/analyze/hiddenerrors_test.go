@@ -221,13 +221,14 @@ func unnamedType(source string) map[string]string {
 }
 
 // With "noEmit" TypeScript looks for the errors of the declaration files it would
-// write only when it has found no other error. A hidden error that stays hidden
-// must not keep it from looking.
+// write only when it has found no other error, and without it only while it writes
+// them. A hidden error that stays hidden must not keep the plugin from looking.
 func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
 	test.Parallel()
 
 	harmless := "export function count(): number {\n" + ignoredLine + "  const unused = 1;\n  return 2;\n}\n"
-	arguments := []string{noEmitArgument, "--declaration", "--noUnusedLocals"}
+	writing := []string{"--declaration", "--noUnusedLocals"}
+	arguments := slices.Concat(writing, []string{noEmitArgument})
 
 	alone := unnamedType(mainFile)
 	alone[mainFile] += harmless
@@ -240,6 +241,7 @@ func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
 		}
 
 		expectMessages(test, analyzeWithArguments(test, project, arguments...), unnamedTypeReport)
+		expectMessages(test, analyzeWithArguments(test, project, writing...), unnamedTypeReport)
 		expectMessages(test, analyzeWithArguments(
 			test, project, slices.Concat(arguments, []string{listOnlyArgument})...,
 		), unnamedTypeReport)

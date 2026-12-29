@@ -1,13 +1,13 @@
 // TypeScript finds an error of a declaration file only while it makes the file, or with noEmit. ttsc check makes none, so the plugin has to ask for these errors: it must report every one that ttsc check reports without the plugin.
 import { NODE_MODULES_PATH, PLUGIN_CACHE_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
+import { runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import { test } from "node:test";
 
-// The class has a private member and no name, and the type of the constant comes from a package that only another package can import.
+// The class has a private member and no name, and the type of the constant comes from a package that only another package can import. The plugin writes a runtime check in front of the class, in the same line.
 const PACKAGE = '{ "version": "1.0.0", "types": "index.d.ts" }';
 const FILES = {
   "node_modules/market/index.d.ts":
@@ -16,20 +16,34 @@ const FILES = {
     "export interface Shape {\n  readonly size: number;\n}\n",
   "node_modules/market/node_modules/inner/package.json": PACKAGE,
   "node_modules/market/package.json": PACKAGE,
-  "src/main.ts": `import { value } from "market";
+  "src/main.ts": `import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+import { value } from "market";
 export const shown = value;
-export const Counter = class {
-  private readonly count: number = 0;
-};
+export function price(amount: PositiveOrZeroNumber): PositiveOrZeroNumber { return amount; } export const Counter = class { private count = 0; };
 `,
 };
 const PLUGINS = [{ transform: `@${PROJECT_NAME}/plugin` }];
-const UNNAMED_TYPES = ["TS2883", "TS4094"];
-const MISSING_ANNOTATIONS = ["TS2883", "TS4094", "TS9010", "TS9022"];
+const UNPROVEN = {
+  "src/unproven.ts": `import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+export function smaller(amount: number): PositiveOrZeroNumber { return amount - 1; }
+`,
+};
+const UNNAMED_TYPES = ["src/main.ts:3:14 - error TS2883", "src/main.ts:4:107 - error TS4094"];
+const MISSING_ANNOTATIONS = [
+  "src/main.ts:3:14 - error TS2883",
+  "src/main.ts:3:14 - error TS9010",
+  "src/main.ts:4:107 - error TS4094",
+  "src/main.ts:4:117 - error TS9022",
+];
 
 /**
  * The options of one project.
  * @typedef {Readonly<Record<string, boolean>>} ProjectOptions
+ */
+
+/**
+ * One project: the text of each file, and what its configuration states.
+ * @typedef {{ readonly files: Readonly<Record<string, string>>, readonly options: ProjectOptions, readonly plugins: readonly Readonly<{ transform: string }>[] }} Project
  */
 
 /**
@@ -51,12 +65,11 @@ const PROJECTS = [
 /**
  * Writes the project into a directory.
  * @param {string} directory - The directory.
- * @param {ProjectOptions} options - The options of the project.
- * @param {readonly Readonly<{ transform: string }>[]} plugins - The plugins of the project.
+ * @param {Project} project - The project.
  */
-const writeProject = async (directory, options, plugins) => {
+const writeProject = async (directory, { files, options, plugins }) => {
   await Promise.all(
-    Object.entries(FILES).map(async ([name, text]) => {
+    Object.entries(files).map(async ([name, text]) => {
       const file = path.join(directory, name);
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, text);
@@ -90,24 +103,25 @@ const writeProject = async (directory, options, plugins) => {
 /**
  * Runs ttsc in a new project.
  * @param {readonly string[]} command - The command and its options.
- * @param {ProjectOptions} options - The options of the project.
- * @param {readonly Readonly<{ transform: string }>[]} plugins - The plugins of the project.
- * @returns {Promise<{ readonly status: number | null, readonly codes: readonly string[] }>} The exit code, and the code of each diagnostic.
+ * @param {Project} project - The project.
+ * @returns {Promise<{ readonly status: number, readonly places: readonly string[] }>} The exit code, and the place and the code of each error.
  */
-const resultOf = async (command, options, plugins) => {
+const resultOf = async (command, project) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-declaration-`));
   try {
-    await writeProject(directory, options, plugins);
+    await writeProject(directory, project);
     const { output, status } = await runTtsc(
       [...command, "--cwd", directory, "--cache-dir", PLUGIN_CACHE_PATH],
       directory,
     );
-    return {
-      codes: parseDiagnostics(output)
-        .map(({ code }) => code)
-        .toSorted((first, second) => first.localeCompare(second)),
-      status,
-    };
+    // Without the plugin ttsc prints "src/main.ts(3,14): error TS2883", because its output is no terminal.
+    const header =
+      /^(?<file>src\/[^\s(:]+)[(:](?<line>\d+)[,:](?<column>\d+)(?:\):| -) error (?<code>TS\d+)/gmu;
+    const places = output
+      .matchAll(header)
+      .map(([, file, line, column, code]) => `${file}:${line}:${column} - error ${code}`)
+      .toArray();
+    return { places, status };
   } finally {
     await rm(directory, { force: true, recursive: true });
   }
@@ -116,9 +130,23 @@ const resultOf = async (command, options, plugins) => {
 for (const { expected, options } of PROJECTS) {
   // oxlint-disable-next-line eslint/no-await-in-loop -- each test runs ttsc with all processors
   await test(`ttsc check reports the errors of declaration files with ${JSON.stringify(options)}`, async () => {
-    const withoutPlugin = await resultOf(["check"], options, []);
-    assert.deepEqual(withoutPlugin.codes, expected);
-    assert.deepEqual(await resultOf(["check"], options, PLUGINS), withoutPlugin);
-    assert.deepEqual(await resultOf(["build", "--emit"], options, PLUGINS), withoutPlugin);
+    const withoutPlugin = await resultOf(["check"], { files: FILES, options, plugins: [] });
+    const project = { files: FILES, options, plugins: PLUGINS };
+    assert.deepEqual(withoutPlugin.places, expected);
+    assert.deepEqual(await resultOf(["check"], project), withoutPlugin);
+    assert.deepEqual(await resultOf(["build", "--emit"], project), withoutPlugin);
+  });
+}
+
+for (const command of [["check"], ["build"], ["build", "--emit"]]) {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- each test runs ttsc with all processors
+  await test(`ttsc ${command.join(" ")} reports them beside an error of the plugin`, async () => {
+    const files = { ...FILES, ...UNPROVEN };
+    const { places } = await resultOf(command, {
+      files,
+      options: { declaration: true },
+      plugins: PLUGINS,
+    });
+    assert.deepEqual(places, [...UNNAMED_TYPES, "src/unproven.ts:2:72 - error TS100"]);
   });
 }

@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 
+	shimcompiler "github.com/microsoft/typescript-go/shim/compiler"
+	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
 
@@ -179,8 +181,13 @@ func loadProgram(commandFlags flags, options *driver.LoadProgramOptions) (*loade
 	return &loadedProgram{program: program, parseDiagnostics: parseDiagnostics}, true
 }
 
-// close releases the program; a failure to release it is reported on stderr.
+// close releases the program; a failure to release it is reported on stderr. An
+// error in the configuration leaves no program.
 func (loaded *loadedProgram) close() {
+	if loaded.program == nil {
+		return
+	}
+
 	closeError := loaded.program.Close()
 	if closeError != nil {
 		failureLog().Print(closeError)
@@ -222,6 +229,13 @@ func execute(command string, arguments []string) int {
 	typeScriptDiagnostics := analyzer.TypeScriptDiagnostics()
 	result, binary, analysisDiagnostics := analyzeProgram(analyzer, solver, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
+	stopping := driver.CountErrors(
+		stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics),
+	)
+
+	typeScriptDiagnostics = append(
+		typeScriptDiagnostics, unwrittenDeclarationErrors(command, loaded.program, analyzer, stopping)...,
+	)
 	all := slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
 
 	report.Report(
@@ -229,21 +243,31 @@ func execute(command string, arguments []string) int {
 		func(writer io.Writer) { driver.WritePrettyDiagnostics(writer, all, commandFlags.workingDirectory) },
 	)
 
-	stopping := stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics)
-	if driver.CountErrors(stopping) > noErrors {
+	if stopping > noErrors {
 		return exitErrors
 	}
 
 	code := write(command, commandFlags, loaded.program, result, binary)
-	if code != exitSuccess {
-		return code
-	}
-
-	if driver.CountErrors(typeScriptDiagnostics) > noErrors {
+	if code == exitSuccess && driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
 
-	return exitSuccess
+	return code
+}
+
+// unwrittenDeclarationErrors returns the errors of the declaration files when the
+// command does not go on to an emit, which reports them itself.
+func unwrittenDeclarationErrors(
+	command string,
+	program *driver.Program,
+	analyzer *analyze.Analyzer,
+	stopping int,
+) []driver.Diagnostic {
+	if stopping == noErrors && command == buildCommand && !program.TSProgram.Options().NoEmit.IsTrue() {
+		return nil
+	}
+
+	return analyzer.DeclarationErrors()
 }
 
 // analyzerFor makes the analyzer of a command insert runtime checks only when the
@@ -431,12 +455,37 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 	}
 
 	if len(emitDiagnostics) > settings.EmptyLength {
-		driver.WritePrettyDiagnostics(os.Stderr, emitDiagnostics, commandFlags.workingDirectory)
+		driver.WritePrettyDiagnostics(
+			os.Stderr, atSourcePlaces(analysed, emitDiagnostics), commandFlags.workingDirectory,
+		)
 
 		return exitErrors
 	}
 
 	return exitSuccess
+}
+
+// atSourcePlaces returns the errors of an emit at their places in the source of
+// the user: the emitted text has runtime checks, which move what follows them. The
+// analysed program finds the same errors when its own emit is thrown away. An
+// error that only the first emit has, such as a file that cannot be written, stays
+// as it is.
+func atSourcePlaces(analysed *driver.Program, emitted []driver.Diagnostic) []driver.Diagnostic {
+	_, placed, emitError := analysed.EmitAllRaw(discard)
+	if emitError != nil {
+		failureLog().Printf("emit failed: %v", emitError)
+	}
+
+	return slices.Concat(placed, slices.DeleteFunc(emitted, func(one driver.Diagnostic) bool {
+		return slices.ContainsFunc(placed, func(known driver.Diagnostic) bool {
+			return known.File == one.File && known.Code == one.Code && known.Message == one.Message
+		})
+	}))
+}
+
+// discard writes no file.
+func discard(shimtspath.RootedFilePath, string, *shimcompiler.WriteFileData) error {
+	return nil
 }
 
 // transform prints the source-to-source envelope used by bundler adapters. It
