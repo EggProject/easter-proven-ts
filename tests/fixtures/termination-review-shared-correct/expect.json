@@ -1,0 +1,16 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "own-methods.js",
+      "expression": "module.counted()",
+      "returns": 10
+    }
+  ]
+}

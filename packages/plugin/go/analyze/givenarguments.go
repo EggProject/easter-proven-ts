@@ -27,9 +27,9 @@ func (analyzer *Analyzer) argumentsGiven(call *shimast.Node) ([]*shimast.Node, b
 	callee := skipOuter(call.Expression())
 
 	switch {
-	case callee.Kind == shimast.KindCallExpression && analyzer.runsPlainly(callee, bindMethod):
-		return analyzer.argumentsBound(callee, call)
-	case call.Kind == shimast.KindNewExpression || callee.Kind != shimast.KindPropertyAccessExpression:
+	case callee.Kind == shimast.KindCallExpression:
+		return analyzer.argumentsOfResult(call, callee)
+	case call.Kind == shimast.KindNewExpression || !isMemberAccess(callee):
 		return call.Arguments(), true
 	default:
 		return analyzer.argumentsOfMethod(call, callee)
@@ -39,15 +39,42 @@ func (analyzer *Analyzer) argumentsGiven(call *shimast.Node) ([]*shimast.Node, b
 // argumentsOfMethod is argumentsGiven for a call of a member.
 func (analyzer *Analyzer) argumentsOfMethod(call, callee *shimast.Node) ([]*shimast.Node, bool) {
 	switch {
-	case analyzer.reflects(callee):
+	case callee.Kind == shimast.KindPropertyAccessExpression && analyzer.reflects(callee):
 		return argumentsInList(call, listOfApply)
 	case analyzer.runsPlainly(call, callMethod):
 		return behindThis(call.Arguments())
 	case analyzer.runsPlainly(call, applyMethod):
 		return argumentsInList(call, singleArgument)
 	default:
-		return call.Arguments(), true
+		return call.Arguments(), !analyzer.mayRunReceiver(call, callee, callMethod, applyMethod, bindMethod)
 	}
+}
+
+// argumentsOfResult is argumentsGiven for a call of what another call gives. A function that is
+// bound has arguments of its own.
+func (analyzer *Analyzer) argumentsOfResult(call, made *shimast.Node) ([]*shimast.Node, bool) {
+	if analyzer.runsPlainly(made, bindMethod) {
+		return analyzer.argumentsBound(made, call)
+	}
+
+	callee := skipOuter(made.Expression())
+
+	return call.Arguments(), !isMemberAccess(callee) || !analyzer.mayRunReceiver(made, callee, bindMethod)
+}
+
+// mayRunReceiver reports whether a call of a member can be one of the methods that hand the
+// arguments on to the function in front of them: it has the name of one, or a name that is not
+// known, and no code of the project declares it. The first argument is the value of this there
+// (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-function.prototype.call).
+func (analyzer *Analyzer) mayRunReceiver(call, callee *shimast.Node, methods ...string) bool {
+	name := accessedName(callee)
+	if name != nil && !slices.Contains(methods, name.Text()) {
+		return false
+	}
+
+	signature := analyzer.checker.GetResolvedSignature(call)
+
+	return signature == nil || signature.Declaration() == nil || isPlatformFile(sourceFileOf(signature.Declaration()))
 }
 
 // runsPlainly reports whether a call is one of a method that every function has from the
@@ -187,6 +214,90 @@ func (analyzer *Analyzer) givesByPosition(call, code *shimast.Node) bool {
 	rest := restPosition(code)
 
 	return spread == noPosition || rest != noPosition && rest <= spread
+}
+
+// valueGiven is the expression whose value a parameter has while the function that a call runs
+// works: the argument of the call, or the default of the parameter when the call gives none. The
+// function of the parameter has to be the one that the call runs itself, not one that a function
+// of the library calls back.
+//
+// The expression is nil when the parameter is undefined. False means that the value is not known:
+// call, apply or bind hide the arguments, a list is spread in front of the parameter or at it, the
+// parameter collects the rest or is this, its function assigns it, it gets the texts of a tagged
+// template, or it has a default and the argument can be undefined.
+func (analyzer *Analyzer) valueGiven(call, parameter *shimast.Node) (*shimast.Node, bool) {
+	arguments, isKnown := analyzer.argumentsGiven(call)
+	position := slices.Index(parametersOf(parameter.Parent), parameter)
+
+	if !isKnown || position == noPosition || isRestParameter(parameter) || spreadsBefore(arguments, position) ||
+		analyzer.assignsParameter(parameter) {
+		return nil, false
+	}
+
+	if position >= len(arguments) {
+		return parameter.Initializer(), true
+	}
+
+	argument := arguments[position]
+	if argument == nil || parameter.Initializer() != nil && !analyzer.isPresent(argument) {
+		return nil, false
+	}
+
+	return argument, true
+}
+
+// assignsParameter reports whether a function assigns one of its parameters. The parts of a
+// pattern are variables of their own.
+func (analyzer *Analyzer) assignsParameter(parameter *shimast.Node) bool {
+	return parameter.Name().Kind == shimast.KindIdentifier &&
+		analyzer.assignedAnywhere(parameter.Parent)[parameter.Name().Text()]
+}
+
+// isPresent reports whether the value of an expression is known not to be undefined.
+func (analyzer *Analyzer) isPresent(expression *shimast.Node) bool {
+	made := skipOuter(expression)
+
+	switch made.Kind {
+	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression, shimast.KindArrowFunction,
+		shimast.KindFunctionExpression, shimast.KindClassExpression, shimast.KindStringLiteral,
+		shimast.KindNoSubstitutionTemplateLiteral, shimast.KindTemplateExpression, shimast.KindNumericLiteral,
+		shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindTrueKeyword,
+		shimast.KindFalseKeyword, shimast.KindNullKeyword:
+		return true
+	case shimast.KindBinaryExpression:
+		if calculates(made.AsBinaryExpression().OperatorToken.Kind) {
+			return true
+		}
+	default:
+	}
+
+	return !analyzer.trustOf(expression).absent &&
+		analyzer.constituentsOf(analyzer.checker.GetTypeAtLocation(made)) != nil
+}
+
+// calculates reports whether an operator makes a value of its own, and gives none of its sides.
+func calculates(operator shimast.Kind) bool {
+	return operator != shimast.KindCommaToken && operator != shimast.KindEqualsToken && !skipsRightSide(operator)
+}
+
+// parameterGiven is the parameter of a code, a function or a class, that gets an argument which is
+// written in a call of it. It is nil when that is not known: call, apply or bind hide the
+// arguments, a list is spread in front of the argument or is the argument, a rest parameter or no
+// parameter gets it, or the code reads its arguments through the object with this name.
+func (analyzer *Analyzer) parameterGiven(call, code, argument *shimast.Node) *shimast.Node {
+	arguments, isKnown := analyzer.argumentsGiven(call)
+	position := slices.Index(arguments, argument)
+
+	if !isKnown || position == noPosition || spreadsBefore(arguments, position) || mentionsArguments(code) {
+		return nil
+	}
+
+	parameter := parameterAt(parametersOf(code), position)
+	if parameter == nil || isRestParameter(parameter) {
+		return nil
+	}
+
+	return parameter
 }
 
 // restPosition is the position of the rest parameter of a code, or -1.

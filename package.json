@@ -215,6 +215,8 @@
     "tests/fixtures/termination-recursion-hidden",
     "tests/fixtures/termination-recursion-undecided",
     "tests/fixtures/termination-recursion-wrong",
+    "tests/fixtures/termination-review-shared-correct",
+    "tests/fixtures/termination-review-shared-wrong",
     "tests/fixtures/termination-run-forever-rules",
     "tests/fixtures/termination-run-forever-runtime",
     "tests/fixtures/termination-shared-lists-correct",

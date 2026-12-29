@@ -48,6 +48,8 @@ type endAnswers struct {
 	declaredMembers map[string]bool
 	// assigned says whether code assigns a variable after its declaration (isAssignedAnywhere).
 	assigned map[*shimast.Symbol]bool
+	// namings are the places that name something in the whole project (placesNaming).
+	namings *namings
 }
 
 // newEndAnswers are the answers before the first question.
@@ -71,5 +73,6 @@ func newEndAnswers() endAnswers {
 		structures:       nil,
 		declaredMembers:  map[string]bool{},
 		assigned:         map[*shimast.Symbol]bool{},
+		namings:          nil,
 	}
 }

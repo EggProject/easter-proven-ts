@@ -1,8 +1,11 @@
 package analyze
 
 import (
+	"math"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -39,38 +42,13 @@ func (analyzer *Analyzer) builtInObject(node *shimast.Node) *shimast.Node {
 // no module shares its constants with other files.
 func (analyzer *Analyzer) isUnchanged(symbol *shimast.Symbol) bool {
 	file := sourceFileOf(symbol.ValueDeclaration())
-	if file == nil || analyzer.checker.GetSymbolAtLocation(file.AsNode()) == nil {
+	if file == nil || !analyzer.isProjectFile(file) || analyzer.checker.GetSymbolAtLocation(file.AsNode()) == nil {
 		return false
 	}
 
-	unchanged := true
+	places, isKnown := analyzer.placesNaming(symbol)
 
-	var visit func(node *shimast.Node) bool
-
-	visit = func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindIdentifier && node.Text() == symbol.Name() &&
-			analyzer.canName(node, symbol) && !analyzer.keepsObject(node) {
-			unchanged = false
-		}
-
-		node.ForEachChild(visit)
-
-		return !unchanged
-	}
-	file.AsNode().ForEachChild(visit)
-
-	return unchanged
-}
-
-// canName reports whether an identifier can name a constant. The checker gives
-// another symbol for a shorthand property and for an export.
-func (analyzer *Analyzer) canName(identifier *shimast.Node, symbol *shimast.Symbol) bool {
-	switch identifier.Parent.Kind {
-	case shimast.KindShorthandPropertyAssignment, shimast.KindExportSpecifier, shimast.KindExportAssignment:
-		return true
-	default:
-		return analyzer.checker.GetSymbolAtLocation(identifier) == symbol
-	}
+	return isKnown && all(places, analyzer.keepsObject)
 }
 
 // keepsObject reports whether a mention of a constant cannot change its object:
@@ -116,6 +94,85 @@ func (analyzer *Analyzer) isTextMethod(callee *shimast.Node) bool {
 	sort, found := analyzer.sortOfType(callee.Expression())
 
 	return found && sort == smt.String
+}
+
+// finiteNumber is the number that an expression of constants has, in the arithmetic of the
+// language: a literal, a constant with such a value under every name, a sign, or +, -, *, / and %
+// of two of them. False means that the value is not known, or that it is no finite number: 1e999 is
+// a literal and Infinity.
+func (analyzer *Analyzer) finiteNumber(expression *shimast.Node) (float64, bool) {
+	number := analyzer.constantNumber(expression, map[*shimast.Symbol]float64{})
+
+	return number, !math.IsNaN(number) && !math.IsInf(number, settings.EmptyLength)
+}
+
+// constantNumber is finiteNumber with NaN for a value that is not known. Each constant is read
+// once, and one that needs its own value has none.
+func (analyzer *Analyzer) constantNumber(expression *shimast.Node, known map[*shimast.Symbol]float64) float64 {
+	expression = skipOuter(expression)
+
+	switch expression.Kind {
+	case shimast.KindNumericLiteral:
+		if number, isNumber := literalNumber(expression); isNumber {
+			return number
+		}
+	case shimast.KindIdentifier:
+		return analyzer.numberOfConstant(expression, known)
+	case shimast.KindPrefixUnaryExpression:
+		operand := analyzer.constantNumber(expression.AsPrefixUnaryExpression().Operand, known)
+
+		switch expression.AsPrefixUnaryExpression().Operator {
+		case shimast.KindMinusToken:
+			return -operand
+		case shimast.KindPlusToken:
+			return operand
+		default:
+		}
+	case shimast.KindBinaryExpression:
+		operation := expression.AsBinaryExpression()
+
+		return calculated(
+			operation.OperatorToken.Kind,
+			analyzer.constantNumber(operation.Left, known), analyzer.constantNumber(operation.Right, known),
+		)
+	default:
+	}
+
+	return math.NaN()
+}
+
+func (analyzer *Analyzer) numberOfConstant(name *shimast.Node, known map[*shimast.Symbol]float64) float64 {
+	symbol := analyzer.valueSymbol(name)
+	if symbol == nil || !isNamedConstant(symbol.ValueDeclaration()) {
+		return math.NaN()
+	}
+
+	if number, found := known[symbol]; found {
+		return number
+	}
+
+	known[symbol] = math.NaN()
+	known[symbol] = analyzer.constantNumber(symbol.ValueDeclaration().Initializer(), known)
+
+	return known[symbol]
+}
+
+// calculated is what an operator gives for two numbers, or NaN for one that is not read.
+func calculated(operator shimast.Kind, left, right float64) float64 {
+	switch operator {
+	case shimast.KindPlusToken:
+		return left + right
+	case shimast.KindMinusToken:
+		return left - right
+	case shimast.KindAsteriskToken:
+		return left * right
+	case shimast.KindSlashToken:
+		return left / right
+	case shimast.KindPercentToken:
+		return math.Mod(left, right)
+	default:
+		return math.NaN()
+	}
 }
 
 // assignedAnywhere are the names that a function assigns, also in a nested one.

@@ -1,0 +1,43 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/borrowed-methods.ts",
+        "line": 20,
+        "contains": [
+          "End not proven for the recursion byCall -> byCall.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-methods.ts",
+        "line": 24,
+        "contains": [
+          "End not proven for the recursion byOptionalCall -> byOptionalCall.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-methods.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for the recursion byApply -> byApply.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-methods.ts",
+        "line": 32,
+        "contains": [
+          "End not proven for the recursion byBind -> byBind.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      }
+    ]
+  }
+}
