@@ -11,6 +11,7 @@ import (
 
 const (
 	execMethod    = "exec"
+	testMethod    = "test"
 	indexOfMethod = "indexOf"
 	// lastIndexField is where a regular expression with the flag g or y goes on.
 	lastIndexField = "lastIndex"
@@ -32,7 +33,14 @@ func (prover *prover) movesPosition(loop *shimast.Node, fact shownFact) bool {
 		}
 	}
 
-	return false
+	return fact.right == nil && prover.analyzer.testsBehind(loop, fact.left)
+}
+
+// testsBehind reports whether a condition is pattern.test(text), which searches as exec does and is
+// false when that gives null
+// (https://tc39.es/ecma262/multipage/text-processing.html#sec-regexp.prototype.test).
+func (analyzer *Analyzer) testsBehind(loop, call *shimast.Node) bool {
+	return isMethodCall(call, testMethod) && analyzer.isPlainSearch(call) && analyzer.matchesBehind(loop, call)
 }
 
 // writtenVariable is the variable that an expression reads, also behind the = that
@@ -67,8 +75,7 @@ func signedNumber(expression *shimast.Node) (float64, bool) {
 // loop has no other write of it and no other function writes it, or nil. The condition
 // asks for each result then, before the next one replaces it.
 func (analyzer *Analyzer) onlyWrite(loop *shimast.Node, variable *shimast.Symbol) *shimast.Node {
-	declaration := variable.ValueDeclaration()
-	if declaration == nil || !standsBeside(loop, declaration) || len(variable.Declarations()) != singleDeclaration {
+	if variable.ValueDeclaration() == nil || len(variable.Declarations()) != singleDeclaration {
 		return nil
 	}
 
@@ -78,19 +85,32 @@ func (analyzer *Analyzer) onlyWrite(loop *shimast.Node, variable *shimast.Symbol
 		return nil
 	}
 
-	call := skipOuter(search.AsBinaryExpression().Right)
-	if call.Kind != shimast.KindCallExpression || hidesArguments(call) || !analyzer.callsStandardLibrary(call) ||
-		analyzer.searchListReplacements().texts {
+	call := skipOuter(givenBy(search))
+	if !analyzer.isPlainSearch(call) {
 		return nil
 	}
 
 	return call
 }
 
-// onlyAssignment is the assignment with = in the rounds of a loop that gives a variable
-// its value, when no other code writes the variable while the loop runs, or nil.
+// isPlainSearch reports whether an expression calls a method of the library that nothing replaces.
+func (analyzer *Analyzer) isPlainSearch(call *shimast.Node) bool {
+	return call.Kind == shimast.KindCallExpression && !hidesArguments(call) && analyzer.callsStandardLibrary(call) &&
+		!analyzer.searchListReplacements().texts
+}
+
+// onlyAssignment is the assignment with =, or the declaration, in the rounds of a loop that
+// gives a variable its value, when no other code writes the variable while the loop runs, or nil.
 func (analyzer *Analyzer) onlyAssignment(loop *shimast.Node, variable *shimast.Symbol) *shimast.Node {
 	var search *shimast.Node
+
+	if declaration := variable.ValueDeclaration(); !standsBeside(loop, declaration) {
+		if !repeatsIn(loop, declaration) || givenBy(declaration) == nil {
+			return nil
+		}
+
+		search = declaration
+	}
 
 	for _, use := range analyzer.usesOf(variable) {
 		if !isWriteTarget(use) || standsBeside(loop, use) {
@@ -210,14 +230,14 @@ func (analyzer *Analyzer) staysText(loop, expression *shimast.Node) bool {
 		analyzer.growthIn(loop).isFixed(analyzer.variableOf(expression))
 }
 
-// matchesBehind reports whether a call is pattern.exec(text) for a text that stays the
+// matchesBehind reports whether a call is pattern.exec(text) or pattern.test(text) for a text that stays the
 // same and a constant regular expression of the same call of the function that nothing
 // else in the loop uses. With the flag g or y such a call begins at lastIndex, a match
 // sets lastIndex to its end, and a call without a match gives null
 // (https://tc39.es/ecma262/multipage/text-processing.html#sec-regexpbuiltinexec). A
 // match that is not empty ends behind the place where the search began.
 func (analyzer *Analyzer) matchesBehind(loop, call *shimast.Node) bool {
-	if !isMethodCall(call, execMethod) || len(call.Arguments()) != singleArgument ||
+	if !isMethodCall(call, execMethod) && !isMethodCall(call, testMethod) || len(call.Arguments()) != singleArgument ||
 		!analyzer.staysText(loop, call.Arguments()[settings.FirstArgument]) {
 		return false
 	}
@@ -260,5 +280,5 @@ func keepsPattern(use *shimast.Node) bool {
 
 	return access.Kind == shimast.KindPropertyAccessExpression && access.Expression() == withOuter(use) &&
 		(access.Name().Text() == lastIndexField && callOf(access) == nil ||
-			slices.Contains([]string{execMethod, "test"}, access.Name().Text()) && callOf(access) != nil)
+			slices.Contains([]string{execMethod, testMethod}, access.Name().Text()) && callOf(access) != nil)
 }

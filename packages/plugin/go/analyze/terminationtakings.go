@@ -56,6 +56,10 @@ func (taken *takenList) everyRound() bool {
 func (taken *takenList) checksFall(read *shimast.Node) bool {
 	clear(taken.found.limits)
 
+	if read.Kind == shimast.KindElementAccessExpression && isLengthRead(read) {
+		read = skipOuter(read.Expression())
+	}
+
 	return taken.found.checks(read, fallsAlways)
 }
 
@@ -90,17 +94,15 @@ func (prover *prover) takesFromPath(loop *shimast.Node, variable *shimast.Symbol
 // onlyTaking is the call of pop or shift that gives a variable its value, when nothing else
 // writes it in a loop and the call runs at most once in a round, or nil.
 func (analyzer *Analyzer) onlyTaking(loop *shimast.Node, variable *shimast.Symbol) *shimast.Node {
-	writes := slices.DeleteFunc(slices.Clone(analyzer.usesOf(variable)), func(use *shimast.Node) bool {
-		return !canWriteIn(use, loop)
-	})
+	writes := analyzer.writesIn(loop, variable)
 	if len(writes) != singleMember {
 		return nil
 	}
 
-	use := writes[settings.FirstElement]
+	write := writes[settings.FirstElement]
 
-	given := assignedValue(use)
-	if given == nil || outerFunction(use) != outerFunction(loop) || analyzer.loopAround(use) != loop {
+	given := givenBy(write)
+	if given == nil || outerFunction(write) != outerFunction(loop) || analyzer.loopAround(write) != loop {
 		return nil
 	}
 
@@ -131,7 +133,9 @@ func (analyzer *Analyzer) loopAround(node *shimast.Node) *shimast.Node {
 
 // isLengthRead reports whether an expression reads a member with the name length.
 func isLengthRead(expression *shimast.Node) bool {
-	return expression.Kind == shimast.KindPropertyAccessExpression && expression.Name().Text() == lengthProperty
+	name := accessedName(expression)
+
+	return name != nil && name.Text() == lengthProperty
 }
 
 // isAtLeast reports whether an expression is a number that does not change in a loop and
@@ -196,8 +200,16 @@ func (taken *takenList) getsNothing() bool {
 
 	return (found.keepsUnnamed() || found.enlargesOtherLists(taken.list)) &&
 		!slices.ContainsFunc(found.numbered, func(target *shimast.Node) bool {
-			return found.analyzer.canMeet(target.Expression(), taken.list)
+			return found.analyzer.canMeet(target.Expression(), taken.list) && !taken.isReplacedAt(target)
 		})
+}
+
+// isReplacedAt reports whether a write at a number only replaces an element of the list.
+func (taken *takenList) isReplacedAt(target *shimast.Node) bool {
+	variable := taken.prover.analyzer.variableOf(taken.list)
+
+	return variable != nil && taken.prover.analyzer.variableOf(target.Expression()) == variable &&
+		taken.prover.analyzer.replacesElement(target, variable)
 }
 
 // isTakenBy reports whether a node takes an element from the list whenever it has one.

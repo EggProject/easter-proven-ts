@@ -53,3 +53,206 @@ export function f(text: string, limit: number): number {
   }
   return count;
 }
+
+=== conditions not empty
+export function f(queue: number[]): void {
+  while (!(queue.length === 0)) {
+    queue.pop();
+  }
+}
+
+=== conditions key length
+export function f(queue: number[]): void {
+  while (queue["length"] > 0) {
+    queue.pop();
+  }
+}
+
+=== conditions key length own
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue["length"] > 0) {
+    queue.pop();
+  }
+}
+
+=== conditions write first
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    queue[0] = 1;
+    queue.shift();
+  }
+}
+
+=== conditions test
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  while (p.test(text)) {
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions leave exec
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  while (true) {
+    const m = p.exec(text);
+    if (m === null) {
+      break;
+    }
+    count = (count + m.index) % 7;
+  }
+  return count;
+}
+
+=== conditions leave exec return
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    if (!m) {
+      return count;
+    }
+    count = (count + m.index) % 7;
+  }
+}
+
+=== conditions leave exec else
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    if (m !== null) {
+      count = (count + m.index) % 7;
+    } else {
+      return count;
+    }
+  }
+}
+
+=== conditions leave outer
+export function f(text: string): number {
+  let count = 0;
+  outer: for (const part of text.split(",")) {
+    const p = /a/gu;
+    for (;;) {
+      const m = p.exec(part);
+      if (m === null) {
+        continue outer;
+      }
+      count = (count + 1) % 7;
+    }
+  }
+  return count;
+}
+
+=== conditions leave shift
+export function f(given: readonly number[]): number {
+  const queue: number[] = [...given];
+  let sum = 0;
+  while (true) {
+    const next = queue.shift();
+    if (next === undefined) {
+      break;
+    }
+    sum = (sum + next) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave shift parameter
+export function f(queue: number[]): number {
+  let sum = 0;
+  while (true) {
+    const next = queue.shift();
+    if (next === undefined) {
+      break;
+    }
+    sum = (sum + next) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave shift first
+export function f(given: readonly number[]): number {
+  const queue: number[] = [...given];
+  let next: number | undefined = queue.shift();
+  let sum = 0;
+  for (;;) {
+    if (next === undefined) {
+      return sum;
+    }
+    sum = (sum + next) % 7;
+    next = queue.shift();
+  }
+}
+
+=== conditions leave length
+export function f(queue: number[]): void {
+  while (true) {
+    if (queue.length === 0) {
+      return;
+    }
+    queue.pop();
+  }
+}
+
+=== conditions leave length own
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (true) {
+    if (queue.length === 0) {
+      return;
+    }
+    queue.pop();
+  }
+}
+
+=== conditions leave length own behind
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (true) {
+    queue.pop();
+    if (queue.length === 0) {
+      return;
+    }
+  }
+}
+
+=== conditions leave fill
+export function f(): number {
+  const list: number[] = [];
+  while (true) {
+    if (list.length >= 10) {
+      return list.length;
+    }
+    list.push(1);
+  }
+}
+
+=== conditions fallback index
+export function f(text: string): void {
+  let at = text.indexOf("a");
+  while (!(at < 0)) {
+    at = text.indexOf("a", at + 1);
+  }
+}
+
+=== conditions leave search
+export function f(text: string): number {
+  let at = -1;
+  let count = 0;
+  while (true) {
+    at = text.indexOf("a", at + 1);
+    if (at === -1) {
+      break;
+    }
+    count = (count + 1) % 7;
+  }
+  return count;
+}

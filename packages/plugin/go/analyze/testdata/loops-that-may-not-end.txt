@@ -225,3 +225,306 @@ export function f(text: string): void {
     }
   }
 }
+
+=== conditions key length
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue["length"] > 0) {
+    queue.pop();
+    queue.push(1);
+  }
+}
+
+=== conditions write behind
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    queue.shift();
+    queue[0] = 1;
+  }
+}
+
+=== conditions write second
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    queue[1] = 1;
+    queue.shift();
+  }
+}
+
+=== conditions write other name
+want: [CP200] Contract not proven for end of the while loop in h
+const h = (queue: number[], other: number[]): void => {
+  while (queue.length > 0) {
+    queue.shift();
+    if (other.length > 0) {
+      console.log(1);
+    }
+    other[0] = 1;
+  }
+};
+export function g(q: number[]): void {
+  h(q, q);
+}
+
+=== conditions test without flag
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a/u;
+  let count = 0;
+  while (p.test(text)) {
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions test empty
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a*/gu;
+  let count = 0;
+  while (p.test(text)) {
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions test index back
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  while (p.test(text)) {
+    p.lastIndex = 0;
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions test other text
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  let now = text;
+  while (p.test(now)) {
+    now = "b" + now;
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions test negated
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  while (!p.test(text)) {
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions leave exec continue
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    if (m === null) {
+      count = (count + 1) % 7;
+      continue;
+    }
+    count = (count + m.index) % 7;
+  }
+}
+
+=== conditions leave exec behind continue
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string, skip: boolean): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    if (skip) {
+      count = (count + 1) % 7;
+      continue;
+    }
+    if (m === null) {
+      return count;
+    }
+  }
+}
+
+=== conditions leave inner
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    for (const one of [1]) {
+      if (m === null) {
+        break;
+      }
+      count = (count + one) % 7;
+    }
+  }
+}
+
+=== conditions leave caught
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    try {
+      if (m === null) {
+        throw new Error("x");
+      }
+    } catch {
+      count = (count + 1) % 7;
+    }
+  }
+}
+
+=== conditions leave finally
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    try {
+      if (m === null) {
+        break;
+      }
+    } finally {
+      count = (count + 1) % 7;
+      continue;
+    }
+  }
+  return count;
+}
+
+=== conditions leave label
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    one: {
+      if (m === null) {
+        break one;
+      }
+      count = (count + 1) % 7;
+    }
+  }
+}
+
+=== conditions leave shift other
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], other: number | undefined): number {
+  const queue: number[] = [...given];
+  let sum = 0;
+  while (true) {
+    const next = queue.shift();
+    if (other === undefined) {
+      break;
+    }
+    sum = (sum + (next ?? 0)) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave shift default
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[]): number {
+  const queue: number[] = [...given];
+  let sum = 0;
+  while (true) {
+    const next: number | undefined = queue.shift() ?? 1;
+    if (next === undefined) {
+      break;
+    }
+    sum = (sum + next) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave shift filled
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[]): number {
+  const queue: number[] = [...given];
+  let sum = 0;
+  while (true) {
+    const next = queue.shift();
+    if (next === undefined) {
+      break;
+    }
+    queue.push(next);
+    sum = (sum + next) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave length one
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (true) {
+    if (queue.length === 1) {
+      return;
+    }
+    queue.splice(0, 2);
+  }
+}
+
+=== conditions leave fill
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number {
+  const list: number[] = [];
+  while (true) {
+    if (list.length >= 10) {
+      list.length = 0;
+    }
+    list.push(1);
+  }
+}
+
+=== conditions leave longer text
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(start: string): number {
+  let text = start;
+  let count = 0;
+  while (true) {
+    const old = text;
+    text = "";
+    if (text.length > 5) {
+      return count;
+    }
+    text = old + "x";
+    count = (count + 1) % 7;
+    if (text.length > 1000) {
+      text = text.slice(0, 3);
+    }
+  }
+}
+
+=== conditions leave search same
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  let at = -1;
+  let count = 0;
+  while (true) {
+    at = text.indexOf("a", at);
+    if (at === -1) {
+      break;
+    }
+    count = (count + 1) % 7;
+  }
+  return count;
+}

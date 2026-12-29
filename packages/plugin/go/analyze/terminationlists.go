@@ -17,12 +17,7 @@ import (
 // spread can add nothing
 // (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.pop).
 func (prover *prover) movesList(loop *shimast.Node) bool {
-	condition := goesOnWhile(loop)
-	if condition == nil {
-		return false
-	}
-
-	return slices.ContainsFunc(factsWhile(condition), func(fact shownFact) bool {
+	return slices.ContainsFunc(prover.analyzer.factsOfRound(loop), func(fact shownFact) bool {
 		return prover.movesPosition(loop, fact) || prover.movesToward(loop, fact) || prover.takesFromList(loop, fact)
 	})
 }
@@ -68,7 +63,7 @@ func (prover *prover) takesElements(loop *shimast.Node, variable *shimast.Symbol
 
 	return list != nil && analyzer.isOnlyHolder(list, loop) && found.keepsEmptied(list) &&
 		analyzer.everyRound(loop, func(node *shimast.Node) bool {
-			return analyzer.takenFrom(node) == list && analyzer.variableOf(node.AsBinaryExpression().Left) == variable
+			return analyzer.takenFrom(node) == list && analyzer.writtenBy(node) == variable
 		})
 }
 
@@ -77,13 +72,9 @@ func (prover *prover) takesElements(loop *shimast.Node, variable *shimast.Symbol
 func (analyzer *Analyzer) onlySource(loop *shimast.Node, variable *shimast.Symbol) *shimast.Symbol {
 	var list *shimast.Symbol
 
-	for _, use := range analyzer.usesOf(variable) {
-		if !canWriteIn(use, loop) {
-			continue
-		}
-
-		taken := analyzer.takenFrom(withOuter(use).Parent)
-		if taken == nil || outerFunction(use) != outerFunction(loop) || list != nil && taken != list {
+	for _, write := range analyzer.writesIn(loop, variable) {
+		taken := analyzer.takenFrom(write)
+		if taken == nil || outerFunction(write) != outerFunction(loop) || list != nil && taken != list {
 			return nil
 		}
 
@@ -93,20 +84,62 @@ func (analyzer *Analyzer) onlySource(loop *shimast.Node, variable *shimast.Symbo
 	return list
 }
 
+// writesIn are the places that can write a variable in a loop: the parents of the names that are
+// written, and its declaration when each round runs it.
+func (analyzer *Analyzer) writesIn(loop *shimast.Node, variable *shimast.Symbol) []*shimast.Node {
+	var writes []*shimast.Node
+
+	for _, declaration := range variable.Declarations() {
+		if repeatsIn(loop, declaration) {
+			writes = append(writes, declaration)
+		}
+	}
+
+	for _, use := range analyzer.usesOf(variable) {
+		if canWriteIn(use, loop) {
+			writes = append(writes, withOuter(use).Parent)
+		}
+	}
+
+	return writes
+}
+
 // canWriteIn reports whether a use of a variable writes it, in a loop or in a function
 // that can run during the loop.
 func canWriteIn(use, loop *shimast.Node) bool {
 	return isWriteTarget(use) && (outerFunction(use) != outerFunction(loop) || isInside(use, loop))
 }
 
-// takenFrom is the list whose element an assignment such as next = queue.shift()
+// givenBy is the value that an assignment with = or a declaration gives to a variable, or nil.
+func givenBy(write *shimast.Node) *shimast.Node {
+	switch {
+	case write.Kind == shimast.KindVariableDeclaration && write.Name().Kind == shimast.KindIdentifier:
+		return write.Initializer()
+	case isPlainAssignment(write) && !isDefaultInPattern(write):
+		return write.AsBinaryExpression().Right
+	default:
+		return nil
+	}
+}
+
+// writtenBy is the variable to which givenBy gives a value, or nil.
+func (analyzer *Analyzer) writtenBy(write *shimast.Node) *shimast.Symbol {
+	if write.Kind == shimast.KindVariableDeclaration {
+		return analyzer.variableOf(write.Name())
+	}
+
+	return analyzer.variableOf(write.AsBinaryExpression().Left)
+}
+
+// takenFrom is the list whose element next = queue.shift(), or a declaration with this value,
 // takes, or nil.
-func (analyzer *Analyzer) takenFrom(assignment *shimast.Node) *shimast.Symbol {
-	if !isPlainAssignment(assignment) || isDefaultInPattern(assignment) {
+func (analyzer *Analyzer) takenFrom(write *shimast.Node) *shimast.Symbol {
+	given := givenBy(write)
+	if given == nil {
 		return nil
 	}
 
-	call := skipOuter(assignment.AsBinaryExpression().Right)
+	call := skipOuter(given)
 	if call.Kind != shimast.KindCallExpression || accessedName(skipOuter(call.Expression())) == nil {
 		return nil
 	}

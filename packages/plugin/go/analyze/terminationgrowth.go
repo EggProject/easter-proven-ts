@@ -650,7 +650,7 @@ func lessThan(comparison *shimast.Node) orderedSides {
 // lengthOwner is the variable whose length an expression reads, or nil.
 func (analyzer *Analyzer) lengthOwner(expression *shimast.Node) *shimast.Symbol {
 	expression = skipOuter(expression)
-	if expression.Kind != shimast.KindPropertyAccessExpression || expression.Name().Text() != lengthProperty {
+	if !isLengthRead(expression) {
 		return nil
 	}
 
