@@ -165,7 +165,9 @@ func hasErrorIn(reported []driver.Diagnostic, file *shimast.SourceFile) bool {
 
 // DeclarationErrors returns the errors of the declaration files that TypeScript
 // would write and that are not among the known ones. TypeScript finds them only
-// while it writes, or with "noEmit" when it has found no other error.
+// while it writes, or with "noEmit" when it has found no other error, and then all
+// of them. So the place does not count: ttsc gives the known errors another one
+// when a plugin puts text before a file.
 func (analyzer *Analyzer) DeclarationErrors(known []driver.Diagnostic) []driver.Diagnostic {
 	program := analyzer.program.TSProgram
 	if !program.Options().GetEmitDeclarations() {
@@ -174,18 +176,15 @@ func (analyzer *Analyzer) DeclarationErrors(known []driver.Diagnostic) []driver.
 
 	found := typeScriptDiagnostics(program.GetDeclarationDiagnostics(context.Background(), nil))
 
-	type place struct {
-		file, message string
-		line, column  int
-	}
+	type errorOfFile struct{ file, message string }
 
-	reported := make(map[place]bool, len(known))
+	reported := make(map[errorOfFile]bool, len(known))
 	for _, one := range known {
-		reported[place{file: one.File, message: one.Message, line: one.Line, column: one.Column}] = true
+		reported[errorOfFile{file: one.File, message: one.Message}] = true
 	}
 
 	return slices.DeleteFunc(analyzer.withoutForeignDeclarations(found), func(one driver.Diagnostic) bool {
-		return reported[place{file: one.File, message: one.Message, line: one.Line, column: one.Column}]
+		return reported[errorOfFile{file: one.File, message: one.Message}]
 	})
 }
 
