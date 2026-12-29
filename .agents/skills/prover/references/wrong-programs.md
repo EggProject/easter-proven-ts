@@ -20,7 +20,7 @@ flowchart TD
     L --> D
     J -->|no| M["Give it an issue"]
     M --> K
-    I -->|no| K(["Delete the project from both checkouts, write the numbers into the pull request, and go on with npm test"])
+    I -->|no| K(["Delete the project from both checkouts, write the numbers into the pull request, and go on with the tests that step 5 of SKILL.md names"])
 ```
 
 1. **The list comes from the compiler, never from memory.** A list made by hand lacks exactly the form that nobody thought of, and then every test made from it lacks the form too. [docs/coverage-elements/syntax-kinds.md](../../../../docs/coverage-elements/syntax-kinds.md) has every kind of `SyntaxKind` of the installed TypeScript with a probe, or with the reason why no program contains it, and `tests/elements.test.mjs` fails when one is missing. When the change is about built-in functions, also take [the list of these](../../../../docs/coverage-elements/built-in-functions-and-values.md).
