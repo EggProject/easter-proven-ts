@@ -36,6 +36,14 @@ func chainedPrograms() []growingProgram {
 			end: "function last(box: Box, depth: PositiveOrZeroInteger): void { call#(box, depth); }\n",
 		},
 		{
+			name: "walks through a tree that hand on a list", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "interface Tree { readonly children: readonly Tree[] }\n",
+			step: "function call#(tree: Tree, seen: Tree[]): void {\n  seen.push({ children: [] });\n" +
+				"  for (const child of tree.children) { call#(child, seen); }\n}\n" +
+				"export function run#(tree: Tree): void { const seen: Tree[] = []; call#(tree, seen); }\n",
+			end: "",
+		},
+		{
 			name: "functions that lend an object to the one before", steps: settings.GrowthStepsOfUsualPrograms,
 			start: "interface Cell { value: number }\ninterface Seen { readonly value: number }\n" +
 				"export function call0(cell: Seen, depth: number): number { return cell.value + depth; }\n",

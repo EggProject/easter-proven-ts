@@ -58,8 +58,8 @@ type givenKey struct {
 type givenValues struct {
 	roots map[any]*entity
 	parts map[givenKey]*entity
-	// families are all values that start from one root.
-	families map[any]*valueCell
+	// families are the values that start from one root, by their ways.
+	families map[wayKey]*valueCell
 	// views are what a read of a member of such a value can give.
 	views map[givenKey]*valueCell
 	// contents are the cells of contentsOf.
@@ -104,7 +104,7 @@ func (flow *programFlow) followGiven() {
 	flow.given = &givenValues{
 		roots:       map[any]*entity{},
 		parts:       map[givenKey]*entity{},
-		families:    map[any]*valueCell{},
+		families:    map[wayKey]*valueCell{},
 		views:       map[givenKey]*valueCell{},
 		contents:    map[*entity]*valueCell{},
 		handed:      map[*valueCell]*valueCell{},
@@ -257,13 +257,9 @@ func (flow *programFlow) newGiven(origin *givenOrigin) *entity {
 	made.getters, made.setters = flow.outside.getters, flow.outside.setters
 	made.parents, made.copies = flow.outside.parents, flow.outside.copies
 
-	family, found := flow.given.families[origin.root]
-	if !found {
-		family = newCell()
-		flow.given.families[origin.root] = family
+	for _, key := range origin.keysOf() {
+		flow.put(flow.waysAt(key), made)
 	}
-
-	flow.put(family, made)
 
 	return made
 }
@@ -368,11 +364,14 @@ func (flow *programFlow) viewOf(owner *entity, name string, cellOf func(other *e
 	view := newCell()
 	flow.given.views[key] = view
 	flow.move(flow.handedBack(cellOf(flow.given.answers)), view)
-	flow.each(flow.given.families[owner.origin.root], func(other *entity) {
-		if owner.origin.leadsTo(other.origin) {
-			flow.move(cellOf(other), view)
-		}
-	})
+
+	for _, key := range owner.origin.keysLedTo() {
+		flow.each(flow.waysAt(key), func(other *entity) {
+			if owner.origin.leadsTo(other.origin) {
+				flow.move(cellOf(other), view)
+			}
+		})
+	}
 
 	return view
 }

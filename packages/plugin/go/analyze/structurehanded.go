@@ -56,10 +56,22 @@ func valuesInLiteral(literal *shimast.Node) []*shimast.Node {
 func (found *structures) isHandedBefore(place, declaration *shimast.Node) bool {
 	function := outerFunction(declaration)
 
-	return slices.ContainsFunc(found.partsIndex().handed, func(value *shimast.Node) bool {
-		return found.runsBefore(value, place, function) && found.reachesOutside(value) &&
-			found.isPartOf(value, place)
+	return slices.ContainsFunc(found.givenOutside(), func(value *shimast.Node) bool {
+		return found.runsBefore(value, place, function) && found.isPartOf(value, place)
 	})
+}
+
+// givenOutside are the values that calls give to code from outside. Every walk of the program
+// asks for them, and most programs give away few.
+func (found *structures) givenOutside() []*shimast.Node {
+	index := found.partsIndex()
+	if index.givenOutside == nil {
+		index.givenOutside = slices.DeleteFunc(slices.Clone(index.handed), func(value *shimast.Node) bool {
+			return !found.reachesOutside(value)
+		})
+	}
+
+	return index.givenOutside
 }
 
 // runsBefore reports whether a value stands in front of a place in a function, or in other code
