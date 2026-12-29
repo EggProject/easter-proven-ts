@@ -78,16 +78,37 @@ func (analyzer *Analyzer) primitiveType(current *shimchecker.Type) *shape {
 		return analyzer.unionOf(members)
 	}
 
+	if keyword, isScalar := scalarKeyword(current.Flags()); isScalar {
+		return analyzer.keywordShape(keyword)
+	}
+
+	return otherPrimitiveType(current.Flags())
+}
+
+// scalarKeyword is the keyword of a number, a string or a boolean, or false.
+func scalarKeyword(flags shimchecker.TypeFlags) (shimast.Kind, bool) {
 	switch {
-	case current.Flags()&shimchecker.TypeFlagsNumberLike != noFlags:
-		return analyzer.keywordShape(shimast.KindNumberKeyword)
-	case current.Flags()&shimchecker.TypeFlagsStringLike != noFlags:
-		return analyzer.keywordShape(shimast.KindStringKeyword)
-	case current.Flags()&shimchecker.TypeFlagsBooleanLike != noFlags:
-		return analyzer.keywordShape(shimast.KindBooleanKeyword)
-	case current.Flags()&shimchecker.TypeFlagsNull != noFlags:
+	case flags&shimchecker.TypeFlagsNumberLike != noFlags:
+		return shimast.KindNumberKeyword, true
+	case flags&shimchecker.TypeFlagsStringLike != noFlags:
+		return shimast.KindStringKeyword, true
+	case flags&shimchecker.TypeFlagsBooleanLike != noFlags:
+		return shimast.KindBooleanKeyword, true
+	default:
+		return shimast.KindUnknown, false
+	}
+}
+
+// otherPrimitiveType is a primitive type that has no conditions in the library.
+func otherPrimitiveType(flags shimchecker.TypeFlags) *shape {
+	switch {
+	case flags&shimchecker.TypeFlagsBigIntLike != noFlags:
+		return typeofShape(bigIntegerName)
+	case flags&shimchecker.TypeFlagsESSymbolLike != noFlags:
+		return typeofShape(symbolName)
+	case flags&shimchecker.TypeFlagsNull != noFlags:
 		return literalShape("null")
-	case current.Flags()&(shimchecker.TypeFlagsUndefined|shimchecker.TypeFlagsVoid) != noFlags:
+	case flags&(shimchecker.TypeFlagsUndefined|shimchecker.TypeFlagsVoid) != noFlags:
 		return literalShape(undefinedText)
 	default:
 		return freeShape()

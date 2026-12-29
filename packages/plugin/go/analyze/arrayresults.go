@@ -83,7 +83,7 @@ func (prover *prover) resultOfCallback(call *shimast.Node) *shape {
 		return nil
 	}
 
-	result, known := prover.analyzer.functionResult(callback)
+	result, known := prover.analyzer.resultWhenCalled(callback)
 	if !known {
 		return nil
 	}

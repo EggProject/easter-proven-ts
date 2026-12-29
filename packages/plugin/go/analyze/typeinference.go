@@ -294,7 +294,7 @@ func (analyzer *Analyzer) collectedLike(written *shimast.Node, passed *shape) ([
 // fromFunction compares what a function returns. What it takes is no source of a value.
 func (inference *typeInference) fromFunction(written *shimast.Node, passed *shape) bool {
 	return passed.kind == shapeFunction && all(functionsIn(passed), func(function *shape) bool {
-		result, known := inference.analyzer.functionResult(function)
+		result, known := inference.analyzer.resultWhenCalled(function)
 
 		return known && inference.from(written.Type(), result)
 	})

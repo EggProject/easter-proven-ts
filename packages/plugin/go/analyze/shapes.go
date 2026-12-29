@@ -249,14 +249,6 @@ func (analyzer *Analyzer) resolveShape(typeNode *shimast.Node) *shape {
 // shapeResolvers resolves each kind of type annotation the plugin checks
 // structurally.
 func (analyzer *Analyzer) shapeResolvers() map[shimast.Kind]func(typeNode *shimast.Node) *shape {
-	typeofShape := func(name string) func(*shimast.Node) *shape {
-		return func(*shimast.Node) *shape {
-			resolved := newShape(shapeTypeof, name)
-			resolved.literal = name
-
-			return resolved
-		}
-	}
 	undefinedShape := func(*shimast.Node) *shape { return literalShape(undefinedText) }
 	voidShape := func(*shimast.Node) *shape {
 		resolved := literalShape(undefinedText)
@@ -279,8 +271,8 @@ func (analyzer *Analyzer) shapeResolvers() map[shimast.Kind]func(typeNode *shima
 		shimast.KindUndefinedKeyword: undefinedShape,
 		shimast.KindVoidKeyword:      voidShape,
 		shimast.KindNullKeyword:      func(*shimast.Node) *shape { return literalShape("null") },
-		shimast.KindBigIntKeyword:    typeofShape(bigIntegerName),
-		shimast.KindSymbolKeyword:    typeofShape(symbolName),
+		shimast.KindBigIntKeyword:    func(*shimast.Node) *shape { return typeofShape(bigIntegerName) },
+		shimast.KindSymbolKeyword:    func(*shimast.Node) *shape { return typeofShape(symbolName) },
 		shimast.KindObjectKeyword: func(*shimast.Node) *shape {
 			return newShape(shapeNonPrimitive, "object")
 		},
@@ -312,6 +304,14 @@ func (analyzer *Analyzer) scalarShape(contract *Contract) *shape {
 	resolved := newShape(shapeScalar, contract.Name)
 	resolved.contract = contract
 	analyzer.scalarShapes[contract.Name] = resolved
+
+	return resolved
+}
+
+// typeofShape is a primitive type that only typeof tells: bigint or symbol.
+func typeofShape(name string) *shape {
+	resolved := newShape(shapeTypeof, name)
+	resolved.literal = name
 
 	return resolved
 }

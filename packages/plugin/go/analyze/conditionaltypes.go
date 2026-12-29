@@ -799,6 +799,16 @@ func (analyzer *Analyzer) receiverShape(function *shape) *shape {
 	return anythingShape()
 }
 
+// resultWhenCalled is functionResult for a function that another one calls. What a function with
+// type parameters of its own returns depends on what it gets.
+func (analyzer *Analyzer) resultWhenCalled(function *shape) (*shape, bool) {
+	if len(function.signature.TypeParameters()) > settings.EmptyLength {
+		return nil, false
+	}
+
+	return analyzer.functionResult(function)
+}
+
 // functionResult is what a function returns, or the instance a class makes.
 func (analyzer *Analyzer) functionResult(function *shape) (*shape, bool) {
 	signature := function.signature

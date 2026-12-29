@@ -348,3 +348,18 @@ export function f(value: Good | Good[]): void { const all = asList(value); if (a
 want: Contract violated: value assigned to all[0]!.price in f
 function asList<Type>(value: Type | Type[]): Type[] { return Array.isArray(value) ? value : [value]; }
 export function f(value: Item | Good[]): void { const all = asList(value); if (all.length > 0) { all[0]!.price = -2; } }
+
+=== map with a generic function kept in a constant
+want: Contract violated: value assigned to items.map(same)[0]!.price in f
+const same = <Type extends { price: number }>(one: Type): Type => one;
+export function f(items: Good[]): void { items.map(same)[0]!.price = -1; }
+
+=== map with a generic function kept in a constant, correct
+const same = <Type extends { price: number }>(one: Type): Type => one;
+export function f(items: Good[]): void { items.map(same)[0]!.price = 1; }
+
+=== generic function given to another one
+want: Contract violated: value assigned to run(item, same).price in f
+const same = <Type extends { price: number }>(one: Type): Type => one;
+function run<From, To>(one: From, change: (one: From) => To): To { return change(one); }
+export function f(item: Good): void { run(item, same).price = -1; }

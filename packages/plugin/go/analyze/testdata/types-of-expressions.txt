@@ -573,3 +573,16 @@ export function write(item: Good[], weak: Item[], raw: number): void { let one =
 
 === a part of a variable with a later value that is right
 export function write(item: Good[], weak: Item[], raw: PositiveOrZeroNumber): void { let one = weak; one = item; one[0]!.price = raw; for (const each of one) { each.price = raw; } }
+
+=== object beside a bigint
+want: value assigned to part.value in f
+interface Box { value: PositiveOrZeroNumber }
+export function f(isOther: boolean, box: Box, other: bigint): void { const part = isOther ? other : box; if (typeof part === "object") { part.value = -5; } }
+
+=== object beside a bigint, correct
+interface Box { value: PositiveOrZeroNumber }
+export function f(isOther: boolean, box: Box, other: bigint): void { const part = isOther ? other : box; if (typeof part === "object") { part.value = 5; } }
+
+=== object beside a symbol, correct
+interface Box { value: PositiveOrZeroNumber }
+export function f(isOther: boolean, box: Box, other: symbol): void { const part = isOther ? other : box; if (typeof part === "object") { part.value = 5; } }
