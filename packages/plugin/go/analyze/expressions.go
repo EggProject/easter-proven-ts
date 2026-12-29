@@ -56,23 +56,37 @@ func skipOuter(node *shimast.Node) *shimast.Node {
 func (prover *prover) condition(node *shimast.Node) smt.Term {
 	result := prover.value(node)
 
-	switch {
-	case result.isScalar() && result.term.Sort == smt.Boolean:
-		return smt.And(smt.Not(absentTerm(result)), result.term)
-	case result.isScalar() && result.term.Sort == smt.Float:
-		nothing := smt.Number(settings.Zero)
-
-		return smt.And(smt.Not(absentTerm(result)), smt.Or(
-			smt.Compare(settings.LessThan, result.term, nothing),
-			smt.Compare(settings.GreaterThan, result.term, nothing),
-		))
-	case result.isScalar() && result.term.Sort == smt.String:
-		return smt.And(smt.Not(absentTerm(result)), smt.IsNotEmpty(result.term))
-	case (result.object != nil || result.array != nil) && !prover.analyzer.canBePrimitive(node):
+	if (result.object != nil || result.array != nil) && !prover.analyzer.canBePrimitive(node) {
 		// An object or array is truthy; undefined is not.
 		return smt.Not(absentTerm(result))
+	}
+
+	if result.isScalar() {
+		if isTrue, isKnown := truthOfScalar(result.term); isKnown {
+			return smt.And(smt.Not(absentTerm(result)), isTrue)
+		}
+	}
+
+	return prover.opaqueValue(smt.Boolean, "truthiness of "+nodeText(prover.file, node)).term
+}
+
+// truthOfScalar is whether a present value counts as true in a condition. False means that its
+// sort does not say it.
+func truthOfScalar(value smt.Term) (smt.Term, bool) {
+	switch value.Sort {
+	case smt.Boolean:
+		return value, true
+	case smt.Float:
+		nothing := smt.Number(settings.Zero)
+
+		return smt.Or(
+			smt.Compare(settings.LessThan, value, nothing),
+			smt.Compare(settings.GreaterThan, value, nothing),
+		), true
+	case smt.String:
+		return smt.IsNotEmpty(value), true
 	default:
-		return prover.opaqueValue(smt.Boolean, "truthiness of "+nodeText(prover.file, node)).term
+		return smt.Term{}, false
 	}
 }
 
@@ -83,7 +97,7 @@ func (analyzer *Analyzer) canBePrimitive(expression *shimast.Node) bool {
 	checker := analyzer.checker
 
 	if symbol := analyzer.namedVariable(expression); symbol != nil && symbol.ValueDeclaration() != nil &&
-		symbol.ValueDeclaration().Kind == shimast.KindParameter && !analyzer.isAssignedAnywhere(symbol) {
+		symbol.ValueDeclaration().Kind == shimast.KindParameter && !analyzer.isGivenAgain(symbol) {
 		return false
 	}
 
@@ -386,7 +400,8 @@ func (prover *prover) lengthOf(node *shimast.Node, object value) value {
 	case object.array != nil:
 		return scalarValue(prover.snapshotOf(object.array).length)
 	case prover.analyzer.isCertainList(node.Expression()):
-		// The elements are not known. The type of the length can be a union such as 0 | 2, which has no sort of its own.
+		// The elements are not known. The type of the length can be a union such as 0 | 2,
+		// which has no sort of its own.
 		length := prover.opaqueValue(smt.Float, nodeText(prover.file, node))
 		prover.assume([]smt.Term{textLengthFact(length.term)}, nodeText(prover.file, node)+": a length")
 

@@ -119,17 +119,21 @@ func (analyzer *Analyzer) typeGivenTo(pattern *shimast.Node) *shimchecker.Type {
 	case shimast.KindPropertyAssignment:
 		return analyzer.typeOfField(analyzer.typeGivenTo(around.Parent), around.Name())
 	case shimast.KindForOfStatement:
-		if list := analyzer.checker.GetTypeAtLocation(around.Expression()); analyzer.isAlwaysList(list) {
-			return analyzer.checker.GetNumberIndexType(list)
-		}
+		return analyzer.elementOfList(analyzer.checker.GetTypeAtLocation(around.Expression()))
 	case shimast.KindArrayLiteralExpression:
-		if list := analyzer.typeGivenTo(around); list != nil && analyzer.isAlwaysList(list) {
-			return analyzer.checker.GetNumberIndexType(list)
-		}
+		return analyzer.elementOfList(analyzer.typeGivenTo(around))
 	default:
+		return nil
+	}
+}
+
+// elementOfList is the type of an element of a list, or nil when the type can be no list.
+func (analyzer *Analyzer) elementOfList(list *shimchecker.Type) *shimchecker.Type {
+	if list == nil || !analyzer.isAlwaysList(list) {
+		return nil
 	}
 
-	return nil
+	return analyzer.checker.GetNumberIndexType(list)
 }
 
 // typeOfField is the type of a field of a type, or nil when that is not known.

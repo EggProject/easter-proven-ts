@@ -61,13 +61,14 @@ func (search *originSearch) isCertainCall(call *shimast.Node) bool {
 	}
 
 	receiver := skipOuter(call.Expression()).Expression()
+	given := search.analyzer.checker.GetTypeAtLocation(receiver)
 
-	return !search.analyzer.isArrayLike(search.analyzer.checker.GetTypeAtLocation(receiver)) || search.isCertain(receiver)
+	return !search.analyzer.isArrayLike(given) || search.isCertain(receiver)
 }
 
 func (search *originSearch) isCertainName(name *shimast.Node) bool {
 	symbol := search.analyzer.namedVariable(name)
-	if symbol == nil || symbol.ValueDeclaration() == nil || search.analyzer.isAssignedAnywhere(symbol) {
+	if symbol == nil || symbol.ValueDeclaration() == nil || search.analyzer.isGivenAgain(symbol) {
 		return false
 	}
 
@@ -79,6 +80,17 @@ func (search *originSearch) isCertainName(name *shimast.Node) bool {
 	// The value stands in front of the name, so the search goes only back.
 	return isNamedConstant(declaration) && sourceFileOf(declaration) == sourceFileOf(name) &&
 		declaration.End() <= name.Pos() && search.isCertain(declaration.Initializer())
+}
+
+// isGivenAgain reports whether something can give a variable another value after its declaration.
+// It asks the index of the names, so many lengths in one file cost one walk through the project.
+func (analyzer *Analyzer) isGivenAgain(symbol *shimast.Symbol) bool {
+	places, isKnown := analyzer.placesNaming(symbol)
+
+	return !isKnown || len(symbol.Declarations()) != singleDeclaration ||
+		slices.ContainsFunc(places, func(place *shimast.Node) bool {
+			return place.Parent != symbol.ValueDeclaration() && isWriteTarget(place)
+		})
 }
 
 // isCertainField is isCertain for this.name, with a field that only the program writes: every

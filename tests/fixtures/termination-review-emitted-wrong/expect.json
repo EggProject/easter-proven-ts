@@ -210,6 +210,30 @@
       },
       {
         "code": "CP200",
+        "file": "src/given-again.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of shorthand."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-again.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of again."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-again.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of plain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-again.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of loop."]
+      },
+      {
+        "code": "CP200",
         "file": "src/key-in-a-loop.ts",
         "line": 3,
         "contains": ["Contract not proven for end of the while loop in runAll."]

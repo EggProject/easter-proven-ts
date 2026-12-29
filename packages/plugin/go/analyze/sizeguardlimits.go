@@ -164,21 +164,32 @@ func (found *growth) fallsWith(expression *shimast.Node, isRead func(part *shima
 		return false
 	}
 
-	operation := expression.AsBinaryExpression()
+	return found.operationFallsWith(expression.AsBinaryExpression(), isRead)
+}
 
+// operationFallsWith is fallsWith for a sum, a difference or a multiple.
+func (found *growth) operationFallsWith(
+	operation *shimast.BinaryExpression,
+	isRead func(part *shimast.Node) bool,
+) bool {
 	switch operation.OperatorToken.Kind {
 	case shimast.KindPlusToken:
 		return found.fallsWith(operation.Left, isRead) && found.fallsWith(operation.Right, isRead)
 	case shimast.KindMinusToken:
 		return found.fallsWith(operation.Left, isRead) && !reads(operation.Right, isRead)
 	case shimast.KindAsteriskToken:
-		return found.isFactor(operation.Left) && found.fallsWith(operation.Right, isRead) ||
-			found.isFactor(operation.Right) && found.fallsWith(operation.Left, isRead)
+		return found.isMultiple(operation.Left, operation.Right, isRead) ||
+			found.isMultiple(operation.Right, operation.Left, isRead)
 	case shimast.KindSlashToken:
-		return found.isFactor(operation.Right) && found.fallsWith(operation.Left, isRead)
+		return found.isMultiple(operation.Right, operation.Left, isRead)
 	default:
 		return false
 	}
+}
+
+// isMultiple reports whether one side is a known number above zero, and the other one falls.
+func (found *growth) isMultiple(factor, other *shimast.Node, isRead func(part *shimast.Node) bool) bool {
+	return found.isFactor(factor) && found.fallsWith(other, isRead)
 }
 
 // isFactor reports whether an expression is a known number above zero.

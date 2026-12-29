@@ -445,24 +445,27 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 	}
 	defer loaded.close()
 
-	if status := writeOutput(commandFlags, loaded.program, false); status != exitSuccess ||
-		!analysed.ParsedConfig.CompilerOptions().GetEmitDeclarations() {
+	status := writeOutput(commandFlags, loaded.program, func(name string) bool { return !isDeclarationOutput(name) })
+	options := analysed.ParsedConfig.CompilerOptions()
+
+	if status != exitSuccess || !options.GetEmitDeclarations() {
 		return status
 	}
 
 	// The checks have types of their own, and a declaration of an exported value would show
 	// them, so the declarations come from the source as it is written.
-	return writeOutput(commandFlags, analysed, true)
+	return writeOutput(commandFlags, analysed, isDeclarationOutput)
 }
 
-// writeOutput writes the declaration files of a program, or all its other files.
-func writeOutput(commandFlags flags, program *driver.Program, declarations bool) int {
-	writeFile := func(name tspath.RootedFilePath, text string, data *shimcompiler.WriteFileData) error {
-		if isDeclarationOutput(string(name)) != declarations {
+// writeOutput writes the files of a program that belong to an output.
+func writeOutput(commandFlags flags, program *driver.Program, belongs func(name string) bool) int {
+	writeFile := func(name tspath.RootedFilePath, text string, _ *shimcompiler.WriteFileData) error {
+		if !belongs(string(name)) {
 			return nil
 		}
 
-		if writeError := driver.DefaultWriteFile(string(name), text); writeError != nil {
+		writeError := driver.DefaultWriteFile(string(name), text)
+		if writeError != nil {
 			return fmt.Errorf("write %s: %w", name, writeError)
 		}
 

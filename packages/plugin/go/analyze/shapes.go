@@ -651,15 +651,8 @@ func (analyzer *Analyzer) standardLibraryShape(typeNode *shimast.Node, name stri
 		return resolved
 	}
 
-	if len(members) == singleMember && members[elementMember].kind == shapeArray {
-		// The compiler gives both the type of the list itself.
-		switch name {
-		case "NonNullable":
-			return members[elementMember]
-		case "Readonly":
-			return readonlyOf(members[elementMember], nodeText(sourceFileOf(typeNode), typeNode))
-		default:
-		}
+	if list := sameListShape(name, members, nodeText(sourceFileOf(typeNode), typeNode)); list != nil {
+		return list
 	}
 
 	build, found := standardLibraryShapes()[name]
@@ -668,6 +661,23 @@ func (analyzer *Analyzer) standardLibraryShape(typeNode *shimast.Node, name stri
 	}
 
 	return build.shape(nodeText(sourceFileOf(typeNode), typeNode), members)
+}
+
+// sameListShape is the shape of Readonly or NonNullable of a list, or nil: the compiler gives
+// both the type of the list itself.
+func sameListShape(name string, members []*shape, text string) *shape {
+	if len(members) != singleMember || members[elementMember].kind != shapeArray {
+		return nil
+	}
+
+	switch name {
+	case "NonNullable":
+		return members[elementMember]
+	case "Readonly":
+		return readonlyOf(members[elementMember], text)
+	default:
+		return nil
+	}
 }
 
 // standardLibraryBuilder builds the shape of a generic type of the standard

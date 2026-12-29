@@ -520,16 +520,7 @@ func (edits *fileEdits) renderBetween(start, end int, belongs func(change edit) 
 	text := edits.file.Text()
 	written := start
 
-	// Only the edits of this text are looked at: every moved node asks for its own.
-	first, _ := slices.BinarySearchFunc(edits.edits, start, func(change edit, position int) int {
-		return cmp.Compare(change.position, position)
-	})
-
-	for _, change := range edits.edits[first:] {
-		if change.position > end {
-			break
-		}
-
+	for _, change := range edits.placedBetween(start, end) {
 		if change.position < written || !belongs(change) {
 			continue
 		}
@@ -549,6 +540,22 @@ func (edits *fileEdits) renderBetween(start, end int, belongs func(change edit) 
 	rendered.WriteString(text[written:end])
 
 	return rendered.String()
+}
+
+// placedBetween are the edits of a part of the text, found without a look at the other ones,
+// because every moved node asks for its own.
+func (edits *fileEdits) placedBetween(start, end int) []edit {
+	first, _ := slices.BinarySearchFunc(edits.edits, start, func(change edit, position int) int {
+		return cmp.Compare(change.position, position)
+	})
+	inside := edits.edits[first:]
+
+	behind := slices.IndexFunc(inside, func(change edit) bool { return change.position > end })
+	if behind < settings.Zero {
+		return inside
+	}
+
+	return inside[:behind]
 }
 
 // firstStatementPosition is where the first statement after the directive

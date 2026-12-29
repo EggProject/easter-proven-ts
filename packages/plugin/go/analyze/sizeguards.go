@@ -192,7 +192,9 @@ func (analyzer *Analyzer) isCheckedText(expression *shimast.Node) bool {
 		return false
 	}
 
-	return analyzer.isCheckedParameter(symbol.ValueDeclaration()) && runsBehindEntry(expression, symbol.ValueDeclaration()) &&
+	parameter := symbol.ValueDeclaration()
+
+	return analyzer.isCheckedParameter(parameter) && runsBehindEntry(expression, parameter) &&
 		!analyzer.isAssignedAnywhere(symbol)
 }
 
@@ -202,7 +204,8 @@ func (analyzer *Analyzer) isCheckedText(expression *shimast.Node) bool {
 func runsBehindEntry(expression, parameter *shimast.Node) bool {
 	function := parameter.Parent
 
-	return function.Body() != nil && expression.Pos() >= entryPosition(function) && expression.End() <= function.Body().End()
+	return function.Body() != nil && expression.Pos() >= entryPosition(function) &&
+		expression.End() <= function.Body().End()
 }
 
 // isCheckedParameter reports whether the check at the entry of a function makes sure that a
@@ -409,10 +412,9 @@ func (analyzer *Analyzer) knownReadersEnd(generator *shimast.Node) bool {
 	}
 
 	analyzer.guards.readers[generator] = true
+
 	ends := analyzer.everyReaderEnds(generator, map[*shimast.Node]bool{})
-	if ends {
-		analyzer.guards.readers[generator] = true
-	} else {
+	if !ends {
 		// A loop that is not judged yet can still turn out to end, so this is no final answer.
 		delete(analyzer.guards.readers, generator)
 	}
