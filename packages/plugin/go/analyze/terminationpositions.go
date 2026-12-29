@@ -19,14 +19,14 @@ const (
 // movesPosition reports whether every round of a loop searches the same text for the
 // next place behind the last one, and the condition asks whether one was found. The
 // position is an integer below the length of the text, and it rises in every round.
-func (prover *prover) movesPosition(loop, part *shimast.Node) bool {
-	if variable := prover.askedPosition(part); variable != nil {
+func (prover *prover) movesPosition(loop *shimast.Node, fact shownFact) bool {
+	if variable := prover.analyzer.foundPosition(fact); variable != nil {
 		if search := prover.analyzer.onlyWrite(loop, variable); search != nil {
 			return prover.analyzer.searchesBehind(loop, search, variable)
 		}
 	}
 
-	if variable := prover.askedMatch(part); variable != nil {
+	if variable := prover.givenVariable(fact, isNullKeyword); variable != nil {
 		if search := prover.analyzer.onlyWrite(loop, variable); search != nil {
 			return prover.analyzer.matchesBehind(loop, search)
 		}
@@ -47,71 +47,8 @@ func (analyzer *Analyzer) writtenVariable(expression *shimast.Node) *shimast.Sym
 	return analyzer.variableOf(expression)
 }
 
-// askedPosition is the variable that a condition asks for a position: it is false for
-// -1, which indexOf gives when it finds nothing. It is nil for any other condition.
-func (prover *prover) askedPosition(condition *shimast.Node) *shimast.Symbol {
-	if sides := lessThan(condition); sides.smaller != nil {
-		least, isNumber := signedNumber(sides.smaller)
-		if isNumber && (least > nothingFound || least == nothingFound && !sides.canBeEqual) {
-			return prover.analyzer.writtenVariable(sides.larger)
-		}
-
-		return nil
-	}
-
-	return prover.analyzer.differentFromNothingFound(condition)
-}
-
-// differentFromNothingFound is the variable that a condition compares with -1 by !== or
-// !=, or nil.
-func (analyzer *Analyzer) differentFromNothingFound(condition *shimast.Node) *shimast.Symbol {
-	for _, pair := range differentSides(condition) {
-		if number, isNumber := signedNumber(pair[settings.SecondArgument]); isNumber && number == nothingFound {
-			return analyzer.writtenVariable(pair[settings.FirstArgument])
-		}
-	}
-
-	return nil
-}
-
 // nothingFound is what indexOf gives when the text does not contain the other one.
 const nothingFound = -1
-
-// askedMatch is the variable that a condition asks for a match: it is false for null,
-// which exec gives when it finds nothing. It is nil for any other condition.
-func (prover *prover) askedMatch(condition *shimast.Node) *shimast.Symbol {
-	condition = skipOuter(condition)
-
-	for _, pair := range differentSides(condition) {
-		none := skipOuter(pair[settings.SecondArgument])
-		isLoose := condition.AsBinaryExpression().OperatorToken.Kind == shimast.KindExclamationEqualsToken
-
-		if none.Kind == shimast.KindNullKeyword ||
-			isLoose && none.Kind == shimast.KindIdentifier && prover.isUndefinedIdentifier(none) {
-			return prover.analyzer.writtenVariable(pair[settings.FirstArgument])
-		}
-	}
-
-	if condition.Kind == shimast.KindIdentifier || condition.Kind == shimast.KindBinaryExpression {
-		return prover.analyzer.writtenVariable(condition)
-	}
-
-	return nil
-}
-
-// differentSides are the two sides of a comparison with !== or !=, in both orders.
-func differentSides(condition *shimast.Node) [][]*shimast.Node {
-	condition = skipOuter(condition)
-	if condition.Kind != shimast.KindBinaryExpression || !slices.Contains([]shimast.Kind{
-		shimast.KindExclamationEqualsEqualsToken, shimast.KindExclamationEqualsToken,
-	}, condition.AsBinaryExpression().OperatorToken.Kind) {
-		return nil
-	}
-
-	sides := condition.AsBinaryExpression()
-
-	return [][]*shimast.Node{{sides.Left, sides.Right}, {sides.Right, sides.Left}}
-}
 
 // signedNumber is the number of a literal, also of one with a minus in front of it.
 func signedNumber(expression *shimast.Node) (float64, bool) {
@@ -159,14 +96,11 @@ func (analyzer *Analyzer) onlyAssignment(loop *shimast.Node, variable *shimast.S
 			continue
 		}
 
-		assignment := withOuter(use).Parent
-		if outerFunction(use) != outerFunction(loop) || search != nil ||
-			assignment.Kind != shimast.KindBinaryExpression ||
-			assignment.AsBinaryExpression().OperatorToken.Kind != shimast.KindEqualsToken {
+		if outerFunction(use) != outerFunction(loop) || search != nil || assignedValue(use) == nil {
 			return nil
 		}
 
-		search = assignment
+		search = withOuter(use).Parent
 	}
 
 	return search

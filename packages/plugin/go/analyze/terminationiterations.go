@@ -86,7 +86,7 @@ func (prover *prover) endOfTraversal(loop *shimast.Node) loopEnd {
 // a field.
 func (prover *prover) endOfKeys(loop, iterated *shimast.Node) loopEnd {
 	found := prover.analyzer.growthIn(loop)
-	if found.keepsList(iterated) && !found.elements && len(found.written) == settings.EmptyLength {
+	if found.keepsList(iterated) && len(found.written) == settings.EmptyLength {
 		return provenEnd()
 	}
 

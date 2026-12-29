@@ -218,13 +218,40 @@ func conversionPlaces(node *shimast.Node) []*shimast.Node {
 
 // callsMethodOfClass reports whether a class of the project declares the function that a
 // call runs: with its body, or as an abstract method, whose bodies the graph finds in the
-// classes that extend the class.
+// classes that extend the class. A write can give the object another function.
 func (analyzer *Analyzer) callsMethodOfClass(call *shimast.Node) bool {
 	declaration := analyzer.declarationOfCall(call)
 
 	return declaration != nil && isClass(declaration.Parent) &&
-		(isCode(declaration) || declaration.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags) &&
-		analyzer.isProjectFile(sourceFileOf(declaration))
+		(isCode(codeOfOverload(declaration)) || declaration.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags) &&
+		analyzer.isProjectFile(sourceFileOf(declaration)) && !analyzer.canReplaceMethod(declaration)
+}
+
+// canReplaceMethod reports whether the program can give an object of a class another value
+// for a method: it writes a member with this name, or a value that the program does not show
+// comes to the objects of the class under this name or under one that is not known.
+func (analyzer *Analyzer) canReplaceMethod(method *shimast.Node) bool {
+	name := nameText(method.Name())
+	for _, place := range analyzer.writtenNames(name) {
+		if access := place.node.Parent; isMemberAccess(access) && accessedName(access) == place.node && isWriteTarget(access) {
+			return true
+		}
+	}
+
+	members := analyzer.givenFlow().class(method.Parent).instance.members
+
+	return slices.ContainsFunc([]string{name, anyMember}, func(written string) bool {
+		return members[written] != nil && slices.ContainsFunc(members[written].inOrder, (*entity).isGiven)
+	})
+}
+
+// writtenNames are the names and the texts of the project with a text.
+func (analyzer *Analyzer) writtenNames(text string) []naming {
+	if analyzer.namings == nil {
+		analyzer.namings = analyzer.collectNamings()
+	}
+
+	return analyzer.namings.written[text]
 }
 
 // declarationOfCall is the declaration of the function that the checker finds for a call,
@@ -323,8 +350,13 @@ func (analyzer *Analyzer) belongsToOwner(callee *shimast.Node, name string) bool
 func (analyzer *Analyzer) isReplacedCallee(callee *shimast.Node) bool {
 	callee = skipOuter(callee)
 
-	if callee.Kind == shimast.KindIdentifier {
+	switch {
+	case callee.Kind == shimast.KindIdentifier:
 		return !analyzer.isPlatformName(callee)
+	case !isMemberAccess(callee):
+		// Such as (up ? Math.ceil : Math.floor)(value).
+		return true
+	default:
 	}
 
 	name, object := accessedName(callee), skipOuter(callee.Expression())

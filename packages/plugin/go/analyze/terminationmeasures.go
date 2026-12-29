@@ -215,11 +215,9 @@ func (prover *prover) isKeptShort(loop *shimast.Node, text *shimast.Symbol) bool
 		return false
 	}
 
-	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
-		sides := lessThan(part)
-
-		return sides.smaller != nil && prover.analyzer.lengthOwner(sides.smaller) == text &&
-			prover.isReachable(prover.analyzer.growthIn(loop), sides.larger)
+	return slices.ContainsFunc(factsWhile(condition), func(fact shownFact) bool {
+		return fact.compares() && prover.analyzer.lengthOwner(fact.left) == text &&
+			prover.isReachable(prover.analyzer.growthIn(loop), fact.right, smt.LongestText)
 	})
 }
 

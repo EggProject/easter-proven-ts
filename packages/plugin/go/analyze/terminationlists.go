@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -23,30 +22,31 @@ func (prover *prover) movesList(loop *shimast.Node) bool {
 		return false
 	}
 
-	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
-		return prover.movesPosition(loop, part) || prover.movesToward(loop, part) || prover.takesFromList(loop, part)
+	return slices.ContainsFunc(factsWhile(condition), func(fact shownFact) bool {
+		return prover.movesPosition(loop, fact) || prover.movesToward(loop, fact) || prover.takesFromList(loop, fact)
 	})
 }
 
 // movesToward reports whether every round of a loop brings a list closer to the state
-// in which a part of its condition is false.
-func (prover *prover) movesToward(loop, part *shimast.Node) bool {
-	if list := prover.analyzer.askedElement(part); list != nil {
-		return prover.emptiesList(loop, list)
+// in which a fact of its condition does not hold.
+func (prover *prover) movesToward(loop *shimast.Node, fact shownFact) bool {
+	if read := fact.lengthAbove(settings.Zero, isLiteralAtLeast); read != nil {
+		list := prover.analyzer.lengthOwner(read)
+
+		return list != nil && prover.emptiesList(loop, list)
 	}
 
-	if variable := prover.askedVariable(part); variable != nil {
+	if variable := prover.givenVariable(fact, prover.isUndefinedName); variable != nil {
 		return prover.takesElements(loop, variable) || prover.takesFromPath(loop, variable)
 	}
 
-	sides := lessThan(part)
-	if sides.smaller == nil {
+	if !fact.compares() {
 		return false
 	}
 
-	list := prover.analyzer.lengthOwner(sides.smaller)
+	list := prover.analyzer.lengthOwner(fact.left)
 
-	return list != nil && prover.fillsList(loop, list, sides.larger)
+	return list != nil && prover.fillsList(loop, list, fact.right)
 }
 
 // goesOnWhile is the condition under which a loop goes on, or nil.
@@ -56,73 +56,6 @@ func goesOnWhile(loop *shimast.Node) *shimast.Node {
 	}
 
 	return guardOf(loop)
-}
-
-// askedElement is the list that a condition asks for an element: values.length, or
-// a comparison that is false for the length zero. It is nil for any other condition.
-func (analyzer *Analyzer) askedElement(condition *shimast.Node) *shimast.Symbol {
-	return cmp.Or(
-		analyzer.lengthOwner(condition), analyzer.lengthAboveZero(condition), analyzer.lengthOtherThanZero(condition),
-	)
-}
-
-// lengthAboveZero is the list that a comparison with <, <=, > or >= asks for an element.
-func (analyzer *Analyzer) lengthAboveZero(condition *shimast.Node) *shimast.Symbol {
-	sides := lessThan(condition)
-	if sides.smaller == nil {
-		return nil
-	}
-
-	least, isNumber := literalNumber(sides.smaller)
-	if !isNumber || least < settings.Zero || least == settings.Zero && sides.canBeEqual {
-		return nil
-	}
-
-	return analyzer.lengthOwner(sides.larger)
-}
-
-// lengthOtherThanZero is the list that a comparison with !== asks for an element.
-func (analyzer *Analyzer) lengthOtherThanZero(condition *shimast.Node) *shimast.Symbol {
-	condition = skipOuter(condition)
-	if condition.Kind != shimast.KindBinaryExpression ||
-		condition.AsBinaryExpression().OperatorToken.Kind != shimast.KindExclamationEqualsEqualsToken {
-		return nil
-	}
-
-	for _, pair := range differentSides(condition) {
-		number, isNumber := literalNumber(pair[settings.SecondArgument])
-		if list := analyzer.lengthOwner(pair[settings.FirstArgument]); list != nil && isNumber &&
-			number == settings.Zero {
-			return list
-		}
-	}
-
-	return nil
-}
-
-// askedVariable is the variable that a condition asks for a value other than
-// undefined, also where it assigns the variable, or nil.
-func (prover *prover) askedVariable(condition *shimast.Node) *shimast.Symbol {
-	condition = skipOuter(condition)
-	if condition.Kind != shimast.KindBinaryExpression {
-		return prover.analyzer.variableOf(condition)
-	}
-
-	sides := condition.AsBinaryExpression()
-
-	switch sides.OperatorToken.Kind {
-	case shimast.KindEqualsToken:
-		return prover.analyzer.variableOf(sides.Left)
-	case shimast.KindExclamationEqualsToken, shimast.KindExclamationEqualsEqualsToken:
-		right := skipOuter(sides.Right)
-		if right.Kind == shimast.KindIdentifier && prover.isUndefinedIdentifier(right) ||
-			right.Kind == shimast.KindNullKeyword && sides.OperatorToken.Kind == shimast.KindExclamationEqualsToken {
-			return prover.askedVariable(sides.Left)
-		}
-	default:
-	}
-
-	return nil
 }
 
 // takesElements reports whether a variable that a condition asks for a value gets
@@ -169,8 +102,7 @@ func canWriteIn(use, loop *shimast.Node) bool {
 // takenFrom is the list whose element an assignment such as next = queue.shift()
 // takes, or nil.
 func (analyzer *Analyzer) takenFrom(assignment *shimast.Node) *shimast.Symbol {
-	if assignment.Kind != shimast.KindBinaryExpression ||
-		assignment.AsBinaryExpression().OperatorToken.Kind != shimast.KindEqualsToken {
+	if !isPlainAssignment(assignment) || isDefaultInPattern(assignment) {
 		return nil
 	}
 
@@ -205,7 +137,7 @@ func (prover *prover) fillsList(loop *shimast.Node, list *shimast.Symbol, limit 
 	found := prover.analyzer.growthIn(loop)
 
 	return prover.analyzer.isOnlyHolder(list, loop) && !found.shortened[list] && !found.isAssigned(list) &&
-		prover.isReachable(found, limit) &&
+		prover.isReachable(found, limit, longestLength) &&
 		everyRound(loop, func(node *shimast.Node) bool {
 			return (prover.analyzer.isListCall(node, list, pushMethod) ||
 				prover.analyzer.isListCall(node, list, unshiftMethod)) &&
@@ -216,11 +148,12 @@ func (prover *prover) fillsList(loop *shimast.Node, list *shimast.Symbol, limit 
 }
 
 // isReachable reports whether a limit is a number that does not change in the loop
-// and is at most 2 ** 53 - 1, so that a length reaches it: such a literal, the
-// length of a value that gets no larger, or a variable that is proven to hold one.
-func (prover *prover) isReachable(found *growth, limit *shimast.Node) bool {
+// and is at most the longest length of what the loop fills, so that the length reaches it:
+// such a literal, the length of a value that gets no larger, or a variable that is proven to
+// hold one.
+func (prover *prover) isReachable(found *growth, limit *shimast.Node, longest float64) bool {
 	if number, isNumber := literalNumber(limit); isNumber {
-		return number <= smt.LargestSafeInteger
+		return number <= longest
 	}
 
 	if prover.analyzer.readsSize(limit) {
@@ -236,7 +169,7 @@ func (prover *prover) isReachable(found *growth, limit *shimast.Node) bool {
 
 	return isKnown && known.isScalar() && !known.mayBeAbsent() && known.term.Sort == smt.Float &&
 		prover.proves(prover.allPositions(), prover.path,
-			smt.Compare(settings.LessOrEqual, known.term, smt.Number(smt.LargestSafeInteger)))
+			smt.Compare(settings.LessOrEqual, known.term, smt.Number(longest)))
 }
 
 // readsSize reports whether an expression reads the length of a text or of a list.
@@ -333,17 +266,15 @@ func continues(statement, loop *shimast.Node) bool {
 }
 
 // mayNotRun reports whether the parts of an expression need not run although the
-// expression is evaluated: those of a function, of a class, of an optional chain and of
-// a pattern, whose default value runs only for undefined.
+// expression is evaluated: those of a function, of a class and of an optional chain.
 func mayNotRun(expression *shimast.Node) bool {
 	return shimast.IsFunctionLike(expression) || isClass(expression) ||
-		expression.Kind == shimast.KindBindingElement ||
 		expression.Flags&shimast.NodeFlagsOptionalChain != noFlags
 }
 
 // evaluates reports whether an expression evaluates a node that is asked for
 // whatever its values are: not only on the right side of &&, || or ??, in a branch of
-// ?:, behind ?. or in a function that is written there.
+// ?:, behind ?., in a function that is written there or as a default value.
 func evaluates(expression *shimast.Node, asked func(node *shimast.Node) bool) bool {
 	if asked(expression) {
 		return true
@@ -363,7 +294,7 @@ func evaluates(expression *shimast.Node, asked func(node *shimast.Node) bool) bo
 	found := false
 
 	expression.ForEachChild(func(part *shimast.Node) bool {
-		found = evaluates(part, asked)
+		found = !isDefaultValue(part) && evaluates(part, asked)
 
 		return found
 	})

@@ -38,9 +38,11 @@ type growth struct {
 	ownFields []*shimast.Node
 	// shortened are the variables whose value can lose an element.
 	shortened map[*shimast.Symbol]bool
-	// inBounds are the variables whose elements are written only at an index
-	// that the condition of a loop keeps below the length.
-	inBounds map[*shimast.Symbol]bool
+	// lostBy are the expressions of all lists that can lose an element.
+	lostBy []*shimast.Node
+	// inBounds are the expressions of the lists that get an element at an index which the
+	// condition of a loop keeps below the length.
+	inBounds []*shimast.Node
 	// atNumber are the writes to elements of a variable at a number that the code names.
 	// They make a list at most as long as this number says, but put an element back into
 	// one that lost it (keepsEmptied).
@@ -48,8 +50,8 @@ type growth struct {
 	// numbered are all writes to elements at a number that the code names, also those to a
 	// list that no variable holds.
 	numbered []*shimast.Node
-	// written are the names of the fields that get another text, list or object.
-	written map[string]bool
+	// written are the places that the loop gives another value (terminationwrites.go).
+	written []writtenPlace
 	// limits are the values that the emitted code checks in every round, because the
 	// loop ends only when this code does not move them.
 	limits map[*shimast.Node]limitGuard
@@ -66,8 +68,6 @@ type growth struct {
 	// basket.prices or groups[key].
 	reached  []*shimast.Node
 	isHidden bool
-	// elements says that an element gets another text, list or object.
-	elements bool
 	// replaced says that a variable, a Set or a Map can get larger, so that a
 	// result calculated from it can too.
 	replaced bool
@@ -102,13 +102,13 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 		fields:       map[*shimast.Symbol]bool{},
 		ownFields:    nil,
 		shortened:    map[*shimast.Symbol]bool{},
-		inBounds:     map[*shimast.Symbol]bool{},
+		lostBy:       nil,
+		inBounds:     nil,
 		atNumber:     map[*shimast.Symbol][]*shimast.Node{},
 		numbered:     nil,
-		written:      map[string]bool{},
+		written:      nil,
 
 		isShorteningPath: false,
-		elements:         false,
 		replaced:         false,
 		unknown:          false,
 		foreign:          !analyzer.runsNoOtherCode(loop),
@@ -121,10 +121,9 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 		found.search(loop)
 	}
 
-	for symbol := range found.inBounds {
-		if found.unknown || found.isShorteningPath || found.shortened[symbol] || analyzer.isAssignedIn(symbol, loop) {
-			found.enlarged[symbol] = true
-			delete(found.places, symbol)
+	for _, list := range found.inBounds {
+		if found.unknown || analyzer.isAssignedIn(analyzer.variableOf(list), loop) || found.canLoseElement(list) {
+			found.enlarge(list)
 		}
 	}
 
@@ -135,7 +134,7 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 
 // isNone reports whether nothing at all gets larger in the loop.
 func (found *growth) isNone() bool {
-	return !found.unknown && !found.replaced && !found.elements &&
+	return !found.unknown && !found.replaced &&
 		len(found.enlarged) == settings.EmptyLength && len(found.fields) == settings.EmptyLength &&
 		len(found.unnamed) == settings.EmptyLength && len(found.reached) == settings.EmptyLength &&
 		len(found.written) == settings.EmptyLength
@@ -293,11 +292,7 @@ func (found *growth) inConversion(node *shimast.Node) {
 // stand there. The access searches a Proxy
 // (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-delete-operator).
 func (found *growth) inDeletion(node *shimast.Node) {
-	if name := accessedName(skipOuter(node.Expression())); name != nil {
-		found.written[name.Text()] = true
-	} else {
-		found.elements = true
-	}
+	found.writes(skipOuter(node.Expression()))
 }
 
 // inLiteral searches the getters that a pattern such as ({ price: last } = box) runs.
@@ -507,19 +502,17 @@ func (analyzer *Analyzer) makesPlainObject(node *shimast.Node) bool {
 
 // inTarget records a variable, a field or an element that is assigned.
 func (found *growth) inTarget(target *shimast.Node) {
-	fixed := hasFixedSize(found.analyzer.checker.GetTypeAtLocation(target))
-
 	switch target.Kind {
 	case shimast.KindIdentifier:
-		found.replaced = found.replaced || !fixed
+		found.replaced = found.replaced || !hasFixedSize(found.analyzer.checker.GetTypeAtLocation(target))
 	case shimast.KindPropertyAccessExpression:
-		if name := target.Name().Text(); name == lengthProperty {
+		if target.Name().Text() == lengthProperty {
 			found.inLength(target)
-		} else if !fixed {
-			found.written[name] = true
 		}
+
+		found.writes(target)
 	case shimast.KindElementAccessExpression:
-		found.elements = found.elements || !fixed
+		found.writes(target)
 		found.inElement(target)
 	default:
 		found.unknown = true
@@ -539,11 +532,8 @@ func (found *growth) inLength(target *shimast.Node) {
 	case shimast.KindPostfixUnaryExpression:
 		isLess = assignment.AsPostfixUnaryExpression().Operator == shimast.KindMinusMinusToken
 	case shimast.KindBinaryExpression:
-		text := nodeText(sourceFileOf(target), target)
-		isLess = keepsText(target) && lessensLength(assignment, func(expression *shimast.Node) bool {
-			read := skipOuter(expression)
-
-			return isLengthRead(read) && nodeText(sourceFileOf(read), read) == text
+		isLess = lessensLength(assignment, func(expression *shimast.Node) bool {
+			return found.analyzer.isSamePath(expression, target)
 		})
 	default:
 	}
@@ -553,17 +543,6 @@ func (found *growth) inLength(target *shimast.Node) {
 	} else {
 		found.changes(target.Expression())
 	}
-}
-
-// keepsText reports whether an expression with the text of a length gives the same length
-// a second time in one assignment: only names and this lead to its list.
-func keepsText(length *shimast.Node) bool {
-	path := skipOuter(length.Expression())
-	for path.Kind == shimast.KindPropertyAccessExpression {
-		path = skipOuter(path.Expression())
-	}
-
-	return path.Kind == shimast.KindIdentifier || path.Kind == shimast.KindThisKeyword
 }
 
 // hasFixedSize reports whether every value of a type has the same size: a number,
@@ -602,7 +581,7 @@ func (found *growth) inElement(target *shimast.Node) {
 	case !found.analyzer.givesNumber(index):
 		found.changes(target.Expression())
 	case list != nil && !found.isHidden && found.analyzer.isBelowLength(target, index, list):
-		found.inBounds[list] = true
+		found.inBounds = append(found.inBounds, target.Expression())
 	default:
 		found.enlarge(target.Expression())
 	}
@@ -744,6 +723,8 @@ func (found *growth) enlarge(list *shimast.Node) {
 }
 
 func (found *growth) shorten(list *shimast.Node) {
+	found.lostBy = append(found.lostBy, list)
+
 	if symbol := found.analyzer.variableOf(list); symbol != nil {
 		found.shortened[symbol] = true
 	} else {
@@ -826,7 +807,9 @@ func (found *growth) inLibrary(call, callee *shimast.Node) {
 // gets the arguments.
 func (found *growth) inRuns(site *shimast.Node, place placeRun) {
 	if slices.ContainsFunc(place.library, movesLastIndex) {
-		found.written[lastIndexField] = true
+		found.written = append(found.written, writtenPlace{
+			object: nil, key: writtenKey{name: lastIndexField, isElement: false, isUnknown: false}, isNumber: false,
+		})
 	}
 
 	wasHidden := found.isHidden
@@ -1745,14 +1728,14 @@ func (found *growth) changesStep(access *shimast.Node) bool {
 
 // changesMember reports whether a field can have another value in the next round.
 func (found *growth) changesMember(access *shimast.Node) bool {
-	return found.unknown || found.written[access.Name().Text()] ||
+	return found.unknown || found.isWritten(access) ||
 		found.analyzer.canRunAccessor(access.Name(), readAccess)
 }
 
 // changesElement reports whether an access of an element can give another value in the
 // next round.
 func (found *growth) changesElement(access *shimast.Node) bool {
-	return found.unknown || found.elements || found.analyzer.holdsAccessor(access) || !found.keepsIndex(access) ||
+	return found.unknown || found.isWritten(access) || found.analyzer.holdsAccessor(access) || !found.keepsIndex(access) ||
 		found.movesElementsOf(access.Expression())
 }
 
