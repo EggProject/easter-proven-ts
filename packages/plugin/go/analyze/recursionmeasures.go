@@ -84,14 +84,32 @@ func (prover *prover) sizedArgument(argument *shimast.Node, current value) sized
 	return result
 }
 
-// startCode notes the function that the prover executes, and the values that its
-// parameters have at the start, when the function can run itself again.
-func (prover *prover) startCode(function *shimast.Node) {
-	code := function
+// codeOf is the function, or the class of a constructor: the call graph names a class.
+func codeOf(function *shimast.Node) *shimast.Node {
 	if function.Kind == shimast.KindConstructor {
-		code = function.Parent
+		return function.Parent
 	}
 
+	return function
+}
+
+// entryOf is the value that a parameter has when it was just bound, for a function that can run
+// itself again. An argument is compared with it, so the code that runs between the call and the
+// body does not belong to it.
+func (prover *prover) entryOf(function, parameter *shimast.Node) sizedValue {
+	name := parameter.Name()
+	if name.Kind != shimast.KindIdentifier || prover.analyzer.recursion.graph.component(codeOf(function)) == nil {
+		return prover.sized(unknownValue())
+	}
+
+	return prover.sized(prover.state.at(prover.symbolOf(name)))
+}
+
+// startCode notes the function that the prover executes, and the values that its
+// parameters got (entryOf), when the function can run itself again. Where code in front of the
+// body can change an object, nobody knows how long a list was when the call gave it.
+func (prover *prover) startCode(function *shimast.Node, entries []sizedValue) {
+	code := codeOf(function)
 	prover.code = code
 
 	proof := prover.analyzer.recursion
@@ -99,25 +117,34 @@ func (prover *prover) startCode(function *shimast.Node) {
 		return
 	}
 
-	entries := make([]sizedValue, settings.EmptyLength, len(function.Parameters()))
-
-	for _, parameter := range function.Parameters()[leadingThisParameters(function):] {
-		entry := unknownValue()
-		length := prover.lengthOfPattern(parameter)
-
-		if name := parameter.Name(); name.Kind == shimast.KindIdentifier {
-			entry = prover.state.at(prover.symbolOf(name))
+	changes := slices.ContainsFunc(codeInFront(function), prover.analyzer.canChange)
+	for index, parameter := range function.Parameters() {
+		if length := prover.lengthOfPattern(parameter); length.Text != "" {
+			entries[index].length = length
 		}
 
-		sized := prover.sized(entry)
-		if length.Text != "" {
-			sized.length = length
+		if changes {
+			entries[index].length = unknownValue().term
 		}
-
-		entries = append(entries, sized)
 	}
 
-	proof.entries[code] = entries
+	proof.entries[code] = entries[leadingThisParameters(function):]
+}
+
+// codeInFront is the code that a call runs in front of the body: the defaults of the parameters,
+// and the values that the fields of a class get.
+func codeInFront(function *shimast.Node) []*shimast.Node {
+	code := parameterCode(function)
+
+	if function.Kind == shimast.KindConstructor {
+		for _, member := range function.Parent.Members() {
+			if member.Kind == shimast.KindPropertyDeclaration && !isStatic(member) {
+				code = append(code, member.Initializer())
+			}
+		}
+	}
+
+	return slices.DeleteFunc(code, func(part *shimast.Node) bool { return part == nil })
 }
 
 // recordCall keeps the arguments of a call that stays inside of a strongly
@@ -236,7 +263,8 @@ func (proof *recursionProof) relationOf(run codeRun, kept map[int]bool, compared
 
 	for _, call := range proof.calls[run.site] {
 		before, after := &proof.entries[run.from][compared.from], call.given(run.code, compared.into)
-		if after == nil || proof.trustsForeignList(run, before, after) {
+		if after == nil || proof.trustsForeignList(run, before, after) ||
+			after.length.Text != "" && proof.changesBeforeStart(run, compared.into) {
 			return unrelatedSizes
 		}
 
@@ -255,6 +283,36 @@ func (proof *recursionProof) relationOf(run codeRun, kept map[int]bool, compared
 func (proof *recursionProof) trustsForeignList(run codeRun, before, after *sizedValue) bool {
 	return after.length.Text != "" && !after.isMade && !isSameValue(before, after) &&
 		proof.graph.component(run.from).leavesStack()
+}
+
+// changesBeforeStart reports whether a list can get longer between a call that makes a generator and
+// its first step, which is the first code that reads the list.
+func (proof *recursionProof) changesBeforeStart(run codeRun, position int) bool {
+	parameters := parametersOf(run.code)
+	if !makesGenerator(run.code) || isReadAtOnce(run.site) {
+		return false
+	}
+
+	if position >= len(parameters) || isRestParameter(parameters[position]) {
+		return position >= len(parameters)
+	}
+
+	list := proof.analyzer.structures.argumentOf(run, parameters[position]).value
+
+	return list == nil || !proof.analyzer.isMadeHere(list) || proof.analyzer.canGetLonger(list)
+}
+
+// canGetLonger reports whether code can add an element to a new list after it was given to a call.
+func (analyzer *Analyzer) canGetLonger(list *shimast.Node) bool {
+	symbol := analyzer.variableOf(skipOuter(list))
+	if symbol == nil {
+		// Nothing but the call has the new list.
+		return false
+	}
+
+	places, isKnown := analyzer.placesNaming(symbol)
+
+	return !isKnown || analyzer.structures.changesList(symbol, usesAmong(places), true, nil) != nil
 }
 
 // relation relates the value of a parameter with an argument: the value itself,

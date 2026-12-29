@@ -142,6 +142,8 @@ func (prover *prover) listSource(source *partSource, receiver value) *partSource
 
 	length, isKnown := prover.lengthOfList(list, receiver)
 	if !isKnown || !slices.Contains(append(listsOfParts(), popMethod, shiftMethod), source.method) ||
+		// A list of which only the first length is known does not show how long it is after the call.
+		source.takesElement() && source.list == nil ||
 		prover.analyzer.replacedOperationOf(list) != "" {
 		return nil
 	}
@@ -238,9 +240,10 @@ func (prover *prover) noteElement(symbol *shimast.Symbol, access *shimast.Node) 
 
 // notePattern compares the list that a pattern takes apart with what the names of the
 // pattern get: a name gets undefined behind the end of the list, and the names in front of
-// a rest element take the first elements out of it
+// a rest element take the first elements out of it. A name that is undefined does not show that the
+// list has ended: an element can be undefined, and new Array(2) has none at its places
 // (https://tc39.es/ecma262/#sec-runtime-semantics-iteratorbindinginitialization).
-func (prover *prover) notePattern(pattern *shimast.Node, length smt.Term, list *shimchecker.Type) {
+func (prover *prover) notePattern(pattern *shimast.Node, length smt.Term) {
 	holdsNull := prover.analyzer.holdsNull(prover.analyzer.checker.GetTypeAtLocation(pattern))
 
 	for position, element := range pattern.Elements() {
@@ -248,19 +251,12 @@ func (prover *prover) notePattern(pattern *shimast.Node, length smt.Term, list *
 		if symbol != nil && element.AsBindingElement().DotDotDotToken != nil {
 			prover.noteRest(symbol, length, position)
 		} else if symbol != nil && !holdsNull {
-			absent := smt.Not(smt.Compare(settings.GreaterThan, length, smt.Number(float64(position))))
-			prover.noteTaken(symbol, element.Name(), prover.orUndefined(absent, list))
+			prover.noteTaken(symbol, element.Name(), smt.Or(
+				smt.Not(smt.Compare(settings.GreaterThan, length, smt.Number(float64(position)))),
+				prover.freshVariable(smt.Boolean),
+			))
 		}
 	}
-}
-
-// orUndefined is when a name has no value that a list gives, which can hold undefined itself.
-func (prover *prover) orUndefined(absent smt.Term, list *shimchecker.Type) smt.Term {
-	if !prover.analyzer.mayHoldUndefined(list) {
-		return absent
-	}
-
-	return smt.Or(absent, prover.freshVariable(smt.Boolean))
 }
 
 // namedByPattern is the variable of an element of a pattern that gets exactly what the list
@@ -377,7 +373,7 @@ func (prover *prover) declaredPattern(variable *shimast.VariableDeclaration, ini
 	}
 
 	if length, isKnown := prover.lengthOfList(variable.Initializer, initial); isKnown {
-		prover.notePattern(variable.Name(), length, prover.analyzer.presentType(skipOuter(variable.Initializer)))
+		prover.notePattern(variable.Name(), length)
 	}
 }
 
@@ -394,24 +390,14 @@ func (prover *prover) lengthOfPattern(parameter *shimast.Node) smt.Term {
 
 	length := prover.freshVariable(smt.Float)
 	prover.assume([]smt.Term{lengthFact(length)}, nodeText(prover.file, pattern)+".length: the length of an array")
-	prover.notePattern(pattern, length, analyzer.checker.GetTypeAtLocation(parameter.Type()))
+	prover.notePattern(pattern, length)
 
 	return length
 }
 
-// mayHoldUndefined reports whether an element of a list can be undefined by its type.
-func (analyzer *Analyzer) mayHoldUndefined(list *shimchecker.Type) bool {
-	return analyzer.mayHold(list, shimchecker.TypeFlagsUndefined|shimchecker.TypeFlagsVoid)
-}
-
-// holdsNull reports whether an element of a list can be null by its type.
+// holdsNull reports whether an element of a list can be null, which it also can when its type
+// does not say what it is, such as unknown and a type parameter.
 func (analyzer *Analyzer) holdsNull(list *shimchecker.Type) bool {
-	return analyzer.mayHold(list, shimchecker.TypeFlagsNull)
-}
-
-// mayHold reports whether an element of a list can have one of these types, which it also can
-// when its type does not say what it is, such as unknown and a type parameter.
-func (analyzer *Analyzer) mayHold(list *shimchecker.Type, wanted shimchecker.TypeFlags) bool {
 	if list == nil || shimchecker.IsTupleType(list) {
 		return true
 	}
@@ -420,7 +406,7 @@ func (analyzer *Analyzer) mayHold(list *shimchecker.Type, wanted shimchecker.Typ
 
 	return len(elements) != singleArgument ||
 		slices.ContainsFunc(analyzer.unionParts(elements[settings.FirstElement]), func(part *shimchecker.Type) bool {
-			return part.Flags()&wanted != noFlags ||
+			return part.Flags()&shimchecker.TypeFlagsNull != noFlags ||
 				part.Flags()&shimchecker.TypeFlagsObject == noFlags && !isPrimitiveType(part)
 		})
 }

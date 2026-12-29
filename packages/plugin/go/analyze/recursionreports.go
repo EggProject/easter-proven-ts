@@ -112,7 +112,7 @@ func (proof *recursionProof) falls(part *recursivePart) bool {
 // the call that has the message.
 func (proof *recursionProof) reportRecursion(part *recursivePart, first codeRun, missing *obstacle) codeRun {
 	report := diagnostic.RecursionReport{
-		Location: "", Function: codeName(first.from), Chain: part.chain(first), Repeated: "",
+		Location: "", Function: codeName(first.from), Chain: part.chain(first), IsEndless: false, Repeated: "",
 		Structure: "",
 	}
 
@@ -125,7 +125,7 @@ func (proof *recursionProof) reportRecursion(part *recursivePart, first codeRun,
 	if repeated := proof.repeated(part); repeated != nil {
 		start := repeated.chain[settings.FirstElement]
 		first, site, code = start, start.site, diagnostic.Disproved
-		report.Function, report.Repeated = codeName(start.from), repeated.arguments
+		report.Function, report.Repeated, report.IsEndless = codeName(start.from), repeated.arguments, true
 		report.Chain = []string{codeName(start.from)}
 
 		for _, run := range repeated.chain {
@@ -266,7 +266,7 @@ func (analyzer *Analyzer) isExportedFunction(code *shimast.Node) bool {
 // repeats asks z3 for arguments with which a chain of calls comes back to its
 // first function with the arguments that it started with.
 func (proof *recursionProof) repeats(chain []codeRun) *repeatedCall {
-	if slices.ContainsFunc(chain, proof.isReachedDifferently) {
+	if slices.ContainsFunc(chain, proof.isReachedDifferently) || slices.ContainsFunc(chain, proof.reliesOnUnknown) {
 		return nil
 	}
 
@@ -279,13 +279,7 @@ func (proof *recursionProof) repeats(chain []codeRun) *repeatedCall {
 		}
 	}
 
-	names := proof.namesAt(chain, settings.FirstElement)
-
-	for index, parameter := range start.Parameters() {
-		query.Observe = append(query.Observe, smt.Observed{
-			Label: parameter.Name().Text(), Term: smt.Substitute(proof.entries[start][index].value.term, names),
-		})
-	}
+	query.Observe = proof.observed(start, proof.namesAt(chain, settings.FirstElement))
 
 	result, solveError := proof.analyzer.solver.Check(&query)
 	if solveError != nil || result.Status != smt.Disproved {
@@ -293,6 +287,20 @@ func (proof *recursionProof) repeats(chain []codeRun) *repeatedCall {
 	}
 
 	return &repeatedCall{chain: chain, arguments: renderModel(result.Model, "")}
+}
+
+// observed are the parameters of a function whose values a counterexample shows.
+func (proof *recursionProof) observed(start *shimast.Node, names map[string]smt.Term) []smt.Observed {
+	parameters := parametersOf(start)
+	observed := make([]smt.Observed, settings.EmptyLength, len(parameters))
+
+	for index, parameter := range parameters {
+		observed = append(observed, smt.Observed{
+			Label: parameter.Name().Text(), Term: smt.Substitute(proof.entries[start][index].value.term, names),
+		})
+	}
+
+	return observed
 }
 
 // addCall adds what holds at one call of a chain, and that its arguments are the values
@@ -341,6 +349,21 @@ func (proof *recursionProof) isReachedDifferently(run codeRun) bool {
 		len(calls[settings.FirstElement].arguments) != len(proof.entries[run.code])
 }
 
+// reliesOnUnknown reports whether a call, or one of its arguments, depends on a value of which the
+// prover knows only the type, such as the result of a call. The solver can give such a value one
+// that it never has.
+func (proof *recursionProof) reliesOnUnknown(run codeRun) bool {
+	call := proof.calls[run.site][settings.FirstElement]
+
+	return slices.ContainsFunc(append(slices.Clone(call.arguments), proof.entries[run.from]...),
+		func(given sizedValue) bool {
+			return len(call.prover.unknownValues(&question{
+				replacements: nil, known: call.known, path: call.path, observe: nil, goal: smt.BooleanLiteral(true),
+				shown: given.value.term,
+			})) > settings.EmptyLength
+		})
+}
+
 // renamedTerms gives the constants of the prover at a position of a chain names of
 // their own.
 func renamedTerms(declarations []smt.Declaration, position int) map[string]smt.Term {
@@ -364,7 +387,7 @@ func (proof *recursionProof) isRepeatable(code *shimast.Node) bool {
 		return false
 	}
 
-	if len(proof.entries[code]) != len(code.Parameters()) ||
+	if len(proof.entries[code]) != len(parametersOf(code)) ||
 		slices.ContainsFunc(proof.entries[code], func(entry sizedValue) bool {
 			return !entry.value.isScalar() || entry.value.mayBeAbsent()
 		}) {

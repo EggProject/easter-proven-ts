@@ -310,15 +310,19 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 	code := append(parameterCode(function), function.Body())
 	prover := analyzer.newProver(file, functionName(function), function, code...)
 
+	entries := make([]sizedValue, settings.EmptyLength, len(function.Parameters()))
+
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
 	for _, parameter := range function.Parameters() {
 		prover.bindParameter(parameter)
 		prover.followParameter(parameter)
+		// The default of a later parameter can change this one.
+		entries = append(entries, prover.entryOf(function, parameter))
 	}
 
 	prover.inputs = len(prover.declarations)
 	prover.followFields(code)
-	prover.startCode(function)
+	prover.startCode(function, entries)
 
 	body := function.Body()
 	if body.Kind != shimast.KindBlock {

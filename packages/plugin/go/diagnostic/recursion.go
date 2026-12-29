@@ -15,14 +15,16 @@ const chainArrow = " -> "
 type RecursionReport struct {
 	Location string
 	Function string
-	// Repeated are the arguments with which every call of the chain is made again,
-	// or empty when the end is only not proven.
+	// Repeated are the arguments with which every call of the chain is made again, or "" when the
+	// function has none.
 	Repeated string
 	// Structure is what keeps a walk along the parts of a value from being proven, or ""
 	// when the recursion is none.
 	Structure string
 	// Chain are the functions from the first one back to itself.
 	Chain []string
+	// IsEndless says that the recursion provably never ends.
+	IsEndless bool
 }
 
 // Format renders the message.
@@ -31,11 +33,15 @@ func (right *RecursionReport) Format() string {
 
 	chain := strings.Join(right.Chain, chainArrow)
 
-	if right.Repeated != "" {
+	if right.IsEndless {
 		fmt.Fprintf(&builder, "Endless recursion: %s calls itself again with the same arguments.\n", chain)
 		fmt.Fprintf(&builder, "  at:              %s\n", right.Location)
 		fmt.Fprintf(&builder, "  function:        %s\n", right.Function)
-		fmt.Fprintf(&builder, "  counterexample:  %s\n", right.Repeated)
+
+		if right.Repeated != "" {
+			fmt.Fprintf(&builder, "  counterexample:  %s\n", right.Repeated)
+		}
+
 		fmt.Fprintf(
 			&builder,
 			"  suggestion:      let an argument fall in every call and stop below a limit; %s",
