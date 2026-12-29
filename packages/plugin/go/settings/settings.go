@@ -315,7 +315,15 @@ const (
 	// ReadsOfOneObject is how often a function of a test reads one object, and
 	// LengthOfAChain how many constants a chain of hypotheses connects.
 	ReadsOfOneObject = 50
-	LengthOfAChain   = 40
+	// GraphsOfVariables are the random graphs in which variables have each other as values,
+	// VariablesOfGraph the most variables of one, and ValuesOfVariable a number above the
+	// most values of one variable.
+	GraphsOfVariables = 20000
+	VariablesOfGraph  = 9
+	ValuesOfVariable  = 4
+	// SeedOfGraphs makes every run of the test ask the same graphs.
+	SeedOfGraphs   = 47
+	LengthOfAChain = 40
 	// KeysOfASharedMap are more than 256: from there on three levels of a map with
 	// sixteen branches are used. ChangesOfASharedMap is how often a test changes it.
 	KeysOfASharedMap    = 600

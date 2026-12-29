@@ -51,13 +51,9 @@ func (analyzer *Analyzer) usesOfName(name *shimast.Node) []*shimast.Node {
 		return nil
 	}
 
-	symbol := analyzer.checker.GetSymbolAtLocation(name)
-
-	return slices.DeleteFunc(slices.Clone(analyzer.usesIn(sourceFileOf(name)).written[name.Text()]),
-		func(use *shimast.Node) bool {
-			return use == name || isNameOfMember(use) || analyzer.checker.GetSymbolAtLocation(use) != symbol &&
-				use.Parent.Kind != shimast.KindShorthandPropertyAssignment
-		})
+	return slices.DeleteFunc(slices.Clone(analyzer.usesOfVariable(name)), func(use *shimast.Node) bool {
+		return use == name
+	})
 }
 
 // changeOfMembers is a use of a member with one of some names, in any file, that can

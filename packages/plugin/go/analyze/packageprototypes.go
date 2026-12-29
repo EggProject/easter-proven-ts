@@ -108,8 +108,6 @@ func isOnlyKey(text *shimast.Node) bool {
 // keptPrototype follows a value that is a prototype, or can be one, to the places that get it.
 type keptPrototype struct {
 	analyzer *Analyzer
-	// asked are the variables on the way, because two of them can have each other as a value.
-	asked map[*shimast.Symbol]bool
 	// mayLeave says that only a call of the value counts, and not that another function, a
 	// member or the caller gets it.
 	mayLeave bool
@@ -118,7 +116,7 @@ type keptPrototype struct {
 // keepsPrototype reports whether a prototype stays where a file reads it: the file asks what
 // it is, uses a member of it, or gives it to a function of JavaScript that writes nothing.
 func (analyzer *Analyzer) keepsPrototype(node *shimast.Node) bool {
-	kept := &keptPrototype{analyzer: analyzer, mayLeave: false, asked: map[*shimast.Symbol]bool{}}
+	kept := &keptPrototype{analyzer: analyzer, mayLeave: false}
 
 	return kept.stays(node)
 }
@@ -232,26 +230,18 @@ func (kept *keptPrototype) staysInVariable(name *shimast.Node) bool {
 		return kept.mayLeave
 	}
 
-	symbol := kept.analyzer.checker.GetSymbolAtLocation(name)
-	if symbol == nil {
+	symbol, common := kept.analyzer.checker.GetSymbolAtLocation(name), kept.analyzer.common
+	if symbol == nil || !kept.mayLeave && common.usesOfTextOf(name).isExported {
 		return false
 	}
 
-	if kept.asked[symbol] {
-		return true
-	}
+	// Two variables can have each other as a value.
+	return common.keeping[kept.mayLeave].answer(symbol, func() bool {
+		return !slices.ContainsFunc(common.usesOfTextOf(name).ofSymbol[symbol], func(use *shimast.Node) bool {
+			isDeclared := use.Parent.Kind == shimast.KindVariableDeclaration && use.Parent.Name() == use
 
-	kept.asked[symbol] = true
-	uses := kept.analyzer.usesIn(sourceFileOf(name)).written[name.Text()]
-
-	return !slices.ContainsFunc(uses, func(use *shimast.Node) bool {
-		if use.Parent.Kind == shimast.KindExportSpecifier {
-			return !kept.mayLeave
-		}
-
-		isDeclared := use.Parent.Kind == shimast.KindVariableDeclaration && use.Parent.Name() == use
-
-		return kept.analyzer.symbolOfUse(use) == symbol && !isDeclared && !isWritten(use) && !kept.stays(use)
+			return !isDeclared && !isWritten(use) && !kept.stays(use)
+		})
 	})
 }
 
@@ -289,8 +279,7 @@ func (analyzer *Analyzer) writtenKey(key *shimast.Node) string {
 		return text
 	}
 
-	texts := &writtenTexts{analyzer: analyzer, known: map[*shimast.Node]*string{}}
-	if text := texts.textOf(key); text != nil {
+	if text := analyzer.common.texts.textOf(key); text != nil {
 		return *text
 	}
 

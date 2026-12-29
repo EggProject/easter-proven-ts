@@ -253,14 +253,9 @@ func (analyzer *Analyzer) nameOnlyReads(declaration *shimast.Node) bool {
 
 // everyUse reports whether every use of a variable behind its declaration has a property.
 func (analyzer *Analyzer) everyUse(declaration *shimast.Node, has func(use *shimast.Node) bool) bool {
-	symbol := analyzer.checker.GetSymbolAtLocation(declaration.Name())
-
-	return !slices.ContainsFunc(analyzer.usesIn(sourceFileOf(declaration)).written[declaration.Name().Text()],
-		func(use *shimast.Node) bool {
-			return use != declaration.Name() && !isNameOfMember(use) &&
-				(analyzer.checker.GetSymbolAtLocation(use) == symbol ||
-					use.Parent.Kind == shimast.KindShorthandPropertyAssignment) && !has(use)
-		})
+	return !slices.ContainsFunc(analyzer.usesOfVariable(declaration.Name()), func(use *shimast.Node) bool {
+		return use != declaration.Name() && !has(use)
+	})
 }
 
 // isReadOfExports reports whether a use of the exports of another file reads a name, or

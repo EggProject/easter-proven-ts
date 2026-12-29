@@ -5,6 +5,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -192,10 +193,9 @@ const notRepeated = 0
 // holds reports whether the function names a variable before its declaration, so that
 // it can have a value there.
 func (evaluator *packageEvaluator) holds(name *shimast.Node) bool {
-	return slices.ContainsFunc(evaluator.analyzer.usesIn(evaluator.prover.file).written[name.Text()],
-		func(identifier *shimast.Node) bool {
-			return isInside(identifier, evaluator.function) && identifier.End() < name.End()
-		})
+	uses := evaluator.analyzer.usesInside(evaluator.function, name.Text())
+
+	return len(uses) > settings.EmptyLength && uses[settings.FirstElement].End() < name.End()
 }
 
 // executeIf follows both branches of an if statement. The path behind it says which of

@@ -236,7 +236,8 @@ func numericMethods() []string {
 func (evaluator *packageEvaluator) methodCall(node, object *shimast.Node, method string) packageValue {
 	owner := evaluator.evaluate(object)
 	if !owner.isScalar() {
-		return evaluator.skip(node)
+		// The object, which can be a long chain of calls, was followed already.
+		return evaluator.skipArguments(node)
 	}
 
 	given := evaluator.arguments(node)

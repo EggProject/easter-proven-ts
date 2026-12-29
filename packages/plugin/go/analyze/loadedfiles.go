@@ -326,9 +326,7 @@ func (manifests *packageManifests) importedModules(
 		}
 
 		around := nearestManifest(manifests.program, folder)
-		for _, target := range manifests.targetsOf(
-			around, manifests.fields(around)["imports"], specifier, isConditionOfRunners,
-		) {
+		for _, target := range manifests.targetsOf(around, manifests.fields(around)["imports"], specifier) {
 			module := newImportedModule(around, target)
 			module.isEntry = true
 			modules = append(modules, module)

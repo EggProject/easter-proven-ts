@@ -17,6 +17,8 @@ import (
 type exportedMethods struct {
 	// ofFile is what the names of the exports of a file stand for.
 	ofFile map[*shimast.SourceFile]exportedMethod
+	// changing are the answers of methodThatChanges.
+	changing map[*shimast.SourceFile]*shimast.Node
 	// handing is, for each function of a file, a place where it hands its this on.
 	handing map[*shimast.SourceFile]map[*shimast.Node]*shimast.Node
 	// added are, for each function, the values that it gives to members of its this.
@@ -35,7 +37,7 @@ type exportedMethod struct {
 
 func newExportedMethods() *exportedMethods {
 	return &exportedMethods{
-		ofFile:  map[*shimast.SourceFile]exportedMethod{},
+		ofFile: map[*shimast.SourceFile]exportedMethod{}, changing: map[*shimast.SourceFile]*shimast.Node{},
 		handing: map[*shimast.SourceFile]map[*shimast.Node]*shimast.Node{},
 		added:   map[*shimast.Node][]*shimast.Node{}, anywhere: nil, hasAnywhere: false,
 	}
@@ -44,17 +46,34 @@ func newExportedMethods() *exportedMethods {
 // methodThatChanges is a place where a function that a file exports, itself or from
 // another file, hands on the exports that it gets as this, or nil.
 func (analyzer *Analyzer) methodThatChanges(file *shimast.SourceFile) *shimast.Node {
+	changing := analyzer.common.changes.methods.changing
+
+	change, isKnown := changing[file]
+	if !isKnown {
+		change = analyzer.firstMethodThatChanges(file)
+		changing[file] = change
+	}
+
+	return change
+}
+
+func (analyzer *Analyzer) firstMethodThatChanges(file *shimast.SourceFile) *shimast.Node {
 	files := []*shimast.SourceFile{file}
+	read := map[*shimast.SourceFile]bool{}
 
 	for index := settings.FirstElement; index < len(files); index++ {
+		if read[files[index]] {
+			continue
+		}
+
+		read[files[index]] = true
+
 		method := analyzer.exportedMethodsOf(files[index])
 		if method.hands != nil {
 			return method.hands
 		}
 
-		files = append(files, slices.DeleteFunc(slices.Clone(method.files), func(other *shimast.SourceFile) bool {
-			return slices.Contains(files, other)
-		})...)
+		files = append(files, method.files...)
 	}
 
 	return nil

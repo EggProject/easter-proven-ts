@@ -61,6 +61,12 @@ type packageFunction struct {
 	hasUnread bool
 }
 
+// packageFunctionName is the signature and the name of a function of a package.
+type packageFunctionName struct {
+	declaration  *shimast.Node
+	name, member string
+}
+
 // otherFiles says which files of a package can run in the place of the loaded ones.
 type otherFiles struct {
 	// unread is why nobody can tell what the loaded files show, or "".
@@ -71,6 +77,8 @@ type otherFiles struct {
 
 // packageCode holds the functions of installed packages that a project calls.
 type packageCode struct {
+	// named are the functions by their signature, so that add compares only those of one name.
+	named map[packageFunctionName][]*packageFunction
 	// called are the functions by their call.
 	called map[*shimast.Node]*packageFunction
 	// digests are the SHA-256 digests of the files of the packages that the proofs rest
@@ -261,6 +269,7 @@ func newPackageCode() *packageCode {
 	return &packageCode{
 		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, unproven: nil,
 		otherFiles: map[string]otherFiles{}, changeable: map[string]bool{}, misread: map[string]bool{},
+		named: map[packageFunctionName][]*packageFunction{},
 	}
 }
 
@@ -343,17 +352,18 @@ func namesInBraces(elements []*shimast.Node) []importedName {
 
 // add adds a function, or returns the same one that files of another folder import.
 func (code *packageCode) add(function *packageFunction) *packageFunction {
-	same := slices.IndexFunc(code.functions, func(known *packageFunction) bool {
-		return known.declaration == function.declaration &&
-			known.name == function.name && known.member == function.member &&
-			known.unread == function.unread && known.missing == function.missing &&
+	name := packageFunctionName{declaration: function.declaration, name: function.name, member: function.member}
+
+	same := slices.IndexFunc(code.named[name], func(known *packageFunction) bool {
+		return known.unread == function.unread && known.missing == function.missing &&
 			slices.Equal(known.running, function.running)
 	})
 	if same != notFound {
-		return code.functions[same]
+		return code.named[name][same]
 	}
 
 	code.functions = append(code.functions, function)
+	code.named[name] = append(code.named[name], function)
 
 	return function
 }
@@ -520,9 +530,7 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 	fields := manifests.fields(folder)
 
 	if hasExports(fields) {
-		for _, target := range manifests.targetsOf(
-			folder, fields["exports"], entryOf(module.inPackage), isConditionOfRunners,
-		) {
+		for _, target := range manifests.targetsOf(folder, fields["exports"], entryOf(module.inPackage)) {
 			files = append(files, path.Join(folder, target))
 		}
 	} else {

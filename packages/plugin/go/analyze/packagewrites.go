@@ -200,7 +200,7 @@ func (analyzer *Analyzer) canWriteBuiltIn(access *shimast.Node) bool {
 // object such as Math, as in const round = Math[method], a function that writes has no object
 // and throws.
 func (analyzer *Analyzer) isNeverRun(access *shimast.Node) bool {
-	kept := &keptPrototype{analyzer: analyzer, mayLeave: true, asked: map[*shimast.Symbol]bool{}}
+	kept := &keptPrototype{analyzer: analyzer, mayLeave: true}
 
 	return analyzer.isMemberOfBuiltIn(access) || kept.stays(access)
 }

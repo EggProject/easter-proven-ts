@@ -35,24 +35,11 @@ func textOfKey(key *shimast.Node) string {
 	}
 }
 
-// keysOfPackage finds the names that end with a number.
-type keysOfPackage struct {
-	analyzer *Analyzer
-	// asked are the variables on the way, because a counter can be made from itself.
-	asked map[*shimast.Symbol]bool
-}
-
 // endsWithNumber reports whether a key is a number, or a text with a number at its end.
 // Among the objects whose functions the proofs know, only Math has such names, and no use
 // of Math that can write a member is harmless.
 func (analyzer *Analyzer) endsWithNumber(key *shimast.Node) bool {
-	keys := &keysOfPackage{analyzer: analyzer, asked: map[*shimast.Symbol]bool{}}
-
-	return keys.isNumber(key)
-}
-
-func (keys *keysOfPackage) isNumber(node *shimast.Node) bool {
-	node = skipOuter(node)
+	node := skipOuter(key)
 
 	switch node.Kind {
 	case shimast.KindNumericLiteral, shimast.KindPostfixUnaryExpression:
@@ -60,62 +47,55 @@ func (keys *keysOfPackage) isNumber(node *shimast.Node) bool {
 	case shimast.KindPrefixUnaryExpression:
 		return node.AsPrefixUnaryExpression().Operator != shimast.KindExclamationToken
 	case shimast.KindBinaryExpression:
-		return keys.isCalculated(node.AsBinaryExpression())
+		return analyzer.isCalculated(node.AsBinaryExpression())
 	case shimast.KindIdentifier:
-		return keys.isCounter(node)
+		return analyzer.isCounter(node)
 	default:
 		return false
 	}
 }
 
-func (keys *keysOfPackage) isCalculated(expression *shimast.BinaryExpression) bool {
+func (analyzer *Analyzer) isCalculated(expression *shimast.BinaryExpression) bool {
 	switch expression.OperatorToken.Kind {
 	case shimast.KindMinusToken, shimast.KindAsteriskToken, shimast.KindSlashToken, shimast.KindPercentToken,
 		shimast.KindAmpersandToken, shimast.KindBarToken, shimast.KindLessThanLessThanToken,
 		shimast.KindGreaterThanGreaterThanToken, shimast.KindGreaterThanGreaterThanGreaterThanToken:
 		return true
 	case shimast.KindPlusToken, shimast.KindEqualsToken, shimast.KindPlusEqualsToken:
-		return keys.isNumber(expression.Right)
+		return analyzer.endsWithNumber(expression.Right)
 	default:
 		return false
 	}
 }
 
-// isCounter reports whether a variable has only numbers as its values.
-func (keys *keysOfPackage) isCounter(name *shimast.Node) bool {
-	symbol := keys.analyzer.checker.GetSymbolAtLocation(name)
+// isCounter reports whether a variable has only numbers as its values. A counter can be made
+// from itself.
+func (analyzer *Analyzer) isCounter(name *shimast.Node) bool {
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
 	if symbol == nil {
 		return false
 	}
 
-	if keys.asked[symbol] {
-		return true
-	}
+	return analyzer.common.numbers.answer(symbol, func() bool {
+		declaration := onlyDeclarationIn(sourceFileOf(name), symbol)
 
-	keys.asked[symbol] = true
-
-	declaration := onlyDeclarationIn(sourceFileOf(name), symbol)
-	if declaration == nil || !keys.beginsAsNumber(declaration) {
-		return false
-	}
-
-	uses := keys.analyzer.usesIn(sourceFileOf(name)).written[name.Text()]
-
-	return !slices.ContainsFunc(uses, func(use *shimast.Node) bool {
-		return use != declaration.Name() && keys.analyzer.symbolOfUse(use) == symbol &&
-			isWritten(use) && !keys.isNumber(uncastPlace(use).parent)
+		return declaration != nil && analyzer.beginsAsNumber(declaration) &&
+			!slices.ContainsFunc(analyzer.usesOfVariable(declaration.Name()), func(use *shimast.Node) bool {
+				return use != declaration.Name() && isWritten(use) &&
+					!analyzer.endsWithNumber(uncastPlace(use).parent)
+			})
 	})
 }
 
 // beginsAsNumber reports whether the declaration of a variable gives it a number, or no
 // value, which is no name of a member either.
-func (keys *keysOfPackage) beginsAsNumber(declaration *shimast.Node) bool {
+func (analyzer *Analyzer) beginsAsNumber(declaration *shimast.Node) bool {
 	if declaration.Kind != shimast.KindVariableDeclaration {
 		return false
 	}
 
 	if declaration.Initializer() != nil {
-		return keys.isNumber(declaration.Initializer())
+		return analyzer.endsWithNumber(declaration.Initializer())
 	}
 
 	return declaration.Parent.Parent.Kind != shimast.KindForInStatement &&

@@ -104,8 +104,6 @@ func orderedParts(text []byte) any {
 // entryReader collects the targets that a runner can take for one entry of "exports" or
 // "imports", whatever conditions it sets.
 type entryReader struct {
-	// isFollowed says which conditions count.
-	isFollowed func(condition string) bool
 	// isThere reports whether a target is a file of the package that every runner takes.
 	isThere func(target string) bool
 	// starred is the text for each * in a target, or "*".
@@ -114,11 +112,9 @@ type entryReader struct {
 }
 
 // targetsOf returns the files and packages that "exports" or "imports" of the package.json
-// in a folder gives for a name, under every condition that isFollowed accepts, because the
-// options of whoever runs the program choose the conditions.
-func (manifests *packageManifests) targetsOf(
-	folder string, entries any, name string, isFollowed func(condition string) bool,
-) []string {
+// in a folder gives for a name, under every condition of isConditionOfRunners, because
+// the options of whoever runs the program choose the conditions.
+func (manifests *packageManifests) targetsOf(folder string, entries any, name string) []string {
 	mapped, isMap := entries.(*orderedEntries)
 	if !isMap || !slices.ContainsFunc(mapped.keys, isEntryName) {
 		mapped = &orderedEntries{keys: []string{wholePackage}, values: map[string]any{wholePackage: entries}}
@@ -126,7 +122,7 @@ func (manifests *packageManifests) targetsOf(
 
 	match := matchEntry(mapped.keys, name)
 	reader := &entryReader{
-		isFollowed: isFollowed, starred: anyText, targets: nil,
+		starred: anyText, targets: nil,
 		isThere: func(target string) bool {
 			return isTakenByEveryRunner(target) && fileExists(manifests.program, path.Join(folder, target))
 		},
@@ -195,7 +191,7 @@ func (reader *entryReader) readConditions(entries *orderedEntries) bool {
 	certain := map[string]bool{}
 
 	for _, condition := range entries.keys {
-		if !reader.isFollowed(condition) {
+		if !isConditionOfRunners(condition) {
 			continue
 		}
 

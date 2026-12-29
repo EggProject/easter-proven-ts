@@ -396,7 +396,7 @@ func (analyzer *Analyzer) declaresFunctionOfVariable(function *shimast.Node) boo
 
 	return slices.ContainsFunc(body.AsBlock().Statements.Nodes, func(statement *shimast.Node) bool {
 		return statement.Kind == shimast.KindFunctionDeclaration && slices.ContainsFunc(
-			analyzer.usesIn(sourceFileOf(function)).written[statement.Name().Text()],
+			analyzer.usesInside(function, statement.Name().Text()),
 			func(name *shimast.Node) bool { return isVariableOf(function, name) })
 	})
 }

@@ -30,19 +30,34 @@ func (analyzer *Analyzer) ownValue(node *shimast.Node) *shimast.Node {
 }
 
 // originOf follows an expression through assignments, through the names that keep the value
-// of their declaration, and through the exports of the files of the package.
+// of their declaration, and through the exports of the files of the package. Everything on the
+// way has the same origin, so that a long chain of names is followed once.
 func (analyzer *Analyzer) originOf(node *shimast.Node) *shimast.Node {
-	for followed := map[*shimast.Node]bool{}; ; {
-		node = skipOuter(node)
+	followed := map[*shimast.Node]bool{}
+	node = skipOuter(node)
 
-		next := analyzer.keptValue(node)
-		if next == nil || followed[next] {
-			return node
-		}
-
-		followed[next] = true
-		node = next
+	for next := analyzer.nextOrigin(node); next != nil && !followed[node]; next = analyzer.nextOrigin(node) {
+		followed[node] = true
+		node = skipOuter(next)
 	}
+
+	for passed := range followed {
+		if passed != node {
+			analyzer.common.origins[passed] = node
+		}
+	}
+
+	return node
+}
+
+// nextOrigin is the known origin of an expression, or the value that it takes from another
+// place, or nil.
+func (analyzer *Analyzer) nextOrigin(node *shimast.Node) *shimast.Node {
+	if origin := analyzer.common.origins[node]; origin != nil {
+		return origin
+	}
+
+	return analyzer.keptValue(node)
 }
 
 // keptValue is the value that an expression takes from another place, or nil.
@@ -169,7 +184,19 @@ func (analyzer *Analyzer) givesNewObject(call *shimast.Node) bool {
 func (analyzer *Analyzer) isOwnPrototype(node *shimast.Node) bool {
 	return node.Name().Text() == prototypeMember && node.Expression().Kind == shimast.KindIdentifier &&
 		analyzer.isOwnObject(node.Expression()) &&
-		!slices.ContainsFunc(analyzer.usesIn(sourceFileOf(node)).written[prototypeMember], analyzer.isForeignPrototype)
+		!analyzer.givesForeignPrototype(sourceFileOf(node))
+}
+
+// givesForeignPrototype reports whether a file gives a function a prototype that it does not
+// make.
+func (analyzer *Analyzer) givesForeignPrototype(file *shimast.SourceFile) bool {
+	foreign, isKnown := analyzer.common.foreign[file]
+	if !isKnown {
+		foreign = slices.ContainsFunc(analyzer.usesIn(file).written[prototypeMember], analyzer.isForeignPrototype)
+		analyzer.common.foreign[file] = foreign
+	}
+
+	return foreign
 }
 
 // isForeignPrototype reports whether a use of the name prototype gives a function an object

@@ -113,12 +113,17 @@ func writesPrototype(text *shimast.Node) bool {
 // isUseOfGlobal reports whether a name stands for a global value and for no variable of the
 // file. The types of Node.js are not there, so global has no declaration.
 func (analyzer *Analyzer) isUseOfGlobal(use *shimast.Node) bool {
+	if isNameOfMember(use) {
+		// The checker would find the types of all that stands before the member.
+		return false
+	}
+
 	symbol := analyzer.symbolOfUse(use)
 
-	return !isNameOfMember(use) && (symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
+	return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
 		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
 			return isStandardLibraryFile(sourceFileOf(declaration))
-		}))
+		})
 }
 
 // symbolOfUse is the symbol of the value that a name stands for. In { price } the name also

@@ -26,6 +26,18 @@ type commonFiles struct {
 	changes *changesOfExports
 	// builtIns is what namesOfBuiltIns found, or nil until it is asked.
 	builtIns map[string]bool
+	// uses are the uses of the texts that a question about a variable asked for.
+	uses map[nameInFile]*usesOfText
+	// numbers are the answers of isCounter.
+	numbers *variableAnswers
+	// keeping are the answers of staysInVariable, by whether the value may leave.
+	keeping map[bool]*variableAnswers
+	// foreign are the files that give a function the prototype of another file.
+	foreign map[*shimast.SourceFile]bool
+	// origins are the answers of originOf, without those that are the node itself.
+	origins map[*shimast.Node]*shimast.Node
+	// texts are the texts that textOf read.
+	texts *writtenTexts
 }
 
 func newCommonFiles(analyzer *Analyzer) *commonFiles {
@@ -33,7 +45,10 @@ func newCommonFiles(analyzer *Analyzer) *commonFiles {
 		analyzer: analyzer,
 		exports:  map[*shimast.SourceFile]*commonExports{}, required: map[*shimast.Node]*shimast.SourceFile{},
 		assigned: map[*shimast.SourceFile]map[string]bool{}, helpers: map[*shimast.SourceFile]map[string]int{},
-		changes: nil, builtIns: nil,
+		changes: nil, builtIns: nil, uses: map[nameInFile]*usesOfText{}, numbers: newVariableAnswers(),
+		keeping: map[bool]*variableAnswers{true: newVariableAnswers(), false: newVariableAnswers()},
+		foreign: map[*shimast.SourceFile]bool{}, origins: map[*shimast.Node]*shimast.Node{},
+		texts: &writtenTexts{analyzer: analyzer, known: map[*shimast.Node]*string{}},
 	}
 }
 

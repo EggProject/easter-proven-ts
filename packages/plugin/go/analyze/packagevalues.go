@@ -151,6 +151,17 @@ func (evaluator *packageEvaluator) skip(node *shimast.Node) packageValue {
 	return evaluator.unknown(node)
 }
 
+// skipArguments gives an unknown value for a call whose callee was followed already.
+func (evaluator *packageEvaluator) skipArguments(call *shimast.Node) packageValue {
+	for _, argument := range call.Arguments() {
+		evaluator.forget(argument)
+	}
+
+	evaluator.doubt()
+
+	return evaluator.unknown(call)
+}
+
 // forget makes every variable that a node assigns or declares unknown.
 func (evaluator *packageEvaluator) forget(node *shimast.Node) {
 	for name := range evaluator.analyzer.assignedNames(node) {
