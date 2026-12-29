@@ -333,7 +333,8 @@ func (analyzer *Analyzer) isNewNumberFormat(object *shimast.Node) bool {
 
 	name := skipOuter(made.Expression()).AsPropertyAccessExpression().Name()
 
-	return name.Text() == numberFormatName && analyzer.isGlobalLibrary(name)
+	return name.Text() == numberFormatName && analyzer.isGlobalLibrary(name) &&
+		analyzer.namesLibraryClass(skipOuter(made.Expression()))
 }
 
 // isNumberFormatMember reports whether a name is a member of the interface

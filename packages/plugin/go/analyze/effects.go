@@ -748,25 +748,19 @@ func settledPlace(before, place *keptPlace) *keptPlace {
 // visibleBody reports whether the body of a function of the project is
 // known. A decorator can put another function in its place.
 func (analyzer *Analyzer) visibleBody(declaration *shimast.Node) bool {
-	if isClass(declaration) || declaration.Kind == shimast.KindConstructor {
-		// A class stands for the values of its fields.
-		class := classOrOwn(declaration)
+	if isClass(declaration) {
+		// It stands for the values of its fields, which run also when a decorator
+		// adds other code to them (fieldEffects).
+		return analyzer.isProjectFile(sourceFileOf(declaration))
+	}
 
-		return analyzer.isProjectFile(sourceFileOf(class)) && !hasDecorator(class) &&
-			(class == declaration || declaration.Body() != nil)
+	if declaration.Kind == shimast.KindConstructor {
+		return analyzer.isProjectFile(sourceFileOf(declaration)) && !hasDecorator(declaration.Parent) &&
+			declaration.Body() != nil
 	}
 
 	return shimast.IsFunctionLike(declaration) && declaration.Body() != nil && !isDecorated(declaration) &&
 		analyzer.isProjectFile(sourceFileOf(declaration))
-}
-
-// classOrOwn is the class a constructor belongs to, or the class itself.
-func classOrOwn(declaration *shimast.Node) *shimast.Node {
-	if isClass(declaration) {
-		return declaration
-	}
-
-	return declaration.Parent
 }
 
 // isDecorated reports whether a decorator is written on a member of a class
@@ -806,7 +800,8 @@ func (analyzer *Analyzer) walkedEffects(declaration *shimast.Node) *functionEffe
 	return walker.summary
 }
 
-// fieldEffects are the effects of the values a class writes into its fields.
+// fieldEffects are the effects of the values a class writes into its fields. A
+// decorator can add code nobody sees to them.
 func (analyzer *Analyzer) fieldEffects(class *shimast.Node) *functionEffects {
 	walker := analyzer.newOwnershipWalker(sourceFileOf(class), nil)
 	walker.function, walker.summary = class, noEffects(class)
@@ -815,6 +810,10 @@ func (analyzer *Analyzer) fieldEffects(class *shimast.Node) *functionEffects {
 	reader := analyzer.groupsOf(class)
 	walker.summary.disturbed, walker.summary.byLibrary = reader.disturbance(), reader.byLibrary()
 	walker.followed(reader)
+
+	if hasDecorator(class) {
+		walker.summary.include(analyzer.invisibleEffects(class))
+	}
 
 	return walker.summary
 }
