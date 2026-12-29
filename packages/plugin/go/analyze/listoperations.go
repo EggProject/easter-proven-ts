@@ -354,14 +354,19 @@ func (analyzer *Analyzer) namesOf(key *shimast.Node) []string {
 	switch {
 	case isWrittenText(key):
 		return []string{key.Text()}
-	case key.Kind == shimast.KindPropertyAccessExpression && analyzer.isGlobalLibrary(skipOuter(key.Expression())) &&
-		skipOuter(key.Expression()).Text() == "Symbol":
+	case analyzer.namesSymbol(key):
 		return []string{symbolNameSign + key.Name().Text()}
 	case isNumberLike(analyzer.checker.GetTypeAtLocation(key)):
 		return []string{}
 	default:
 		return nil
 	}
+}
+
+// namesSymbol reports whether a key is a symbol of the language, such as Symbol.hasInstance.
+func (analyzer *Analyzer) namesSymbol(key *shimast.Node) bool {
+	return key.Kind == shimast.KindPropertyAccessExpression &&
+		analyzer.isGlobalLibrary(skipOuter(key.Expression())) && skipOuter(key.Expression()).Text() == "Symbol"
 }
 
 // getterOfLegacy defines a getter of the object that it is called on.
@@ -416,7 +421,8 @@ func (analyzer *Analyzer) canNameWriter(access *shimast.Node) bool {
 	object := analyzer.checker.GetTypeAtLocation(access.Expression())
 
 	return !isWrittenText(index) && !isNumberLike(analyzer.checker.GetTypeAtLocation(index)) &&
-		!saysNothing(object) && analyzer.checker.GetPropertyOfType(object, setterOfPrototype) != nil
+		!analyzer.namesSymbol(index) && !saysNothing(object) &&
+		analyzer.checker.GetPropertyOfType(object, setterOfPrototype) != nil
 }
 
 // isOfLibrary reports whether a name can be that of a member of the library, also in a pattern
@@ -456,8 +462,12 @@ func (analyzer *Analyzer) changeBy(node *shimast.Node, name string) listReplacem
 	}
 
 	call := listedCallOf(node.Parent)
-	if call == nil || hidesArguments(call) || len(call.Arguments()) == settings.EmptyLength {
+	if call == nil || len(call.Arguments()) == settings.EmptyLength {
 		return analyzer.changeOf(nil, nil)
+	}
+
+	if hidesArguments(call) {
+		return analyzer.changeOf(nil, analyzer.namesSpreadBy(call, name))
 	}
 
 	if name == getterOfLegacy {
@@ -473,22 +483,81 @@ func (analyzer *Analyzer) namesWrittenBy(call *shimast.Node, name string) []stri
 	others := call.Arguments()[settings.SecondArgument:]
 
 	switch {
-	case name == setterOfPrototype || len(others) == settings.EmptyLength:
+	case len(others) == settings.EmptyLength:
 		return nil
+	case name == setterOfPrototype:
+		return namesInherited(others[settings.FirstElement])
 	case name == assignMethod || name == definePropertiesMethod:
-		return analyzer.namesGivenBy(others)
+		return analyzer.namesGivenBy(analyzer.typesOf(others))
 	default:
 		return analyzer.namesOf(others[settings.FirstElement])
 	}
 }
 
-// namesGivenBy are the names of the members that some objects have, or nil when a type does not
-// name all that can be a function. What a list itself has are its elements.
-func (analyzer *Analyzer) namesGivenBy(objects []*shimast.Node) []string {
+// namesSpreadBy is namesWrittenBy for a call whose arguments stand behind a spread. Only the
+// type of the list says what Object.assign gets from it.
+func (analyzer *Analyzer) namesSpreadBy(call *shimast.Node, name string) []string {
+	if name != assignMethod {
+		return nil
+	}
+
+	var given []*shimchecker.Type
+
+	for _, argument := range call.Arguments() {
+		if argument.Kind != shimast.KindSpreadElement {
+			given = append(given, analyzer.checker.GetTypeAtLocation(argument))
+
+			continue
+		}
+
+		list := analyzer.checker.GetTypeAtLocation(argument.Expression())
+		if !analyzer.isArrayLike(list) || len(analyzer.typeArguments(list)) == settings.EmptyLength {
+			return nil
+		}
+
+		given = append(given, analyzer.typeArguments(list)...)
+	}
+
+	return analyzer.namesGivenBy(given)
+}
+
+// namesInherited are the names of the members that an object gets with a new prototype, or nil
+// when the prototype can have every one. What the object loses with the old prototype is no
+// operation that runs without an end: a call of it throws.
+func namesInherited(prototype *shimast.Node) []string {
+	if prototype.Kind != shimast.KindObjectLiteralExpression {
+		return nil
+	}
+
 	names := []string{}
 
-	for _, object := range objects {
-		current := analyzer.checker.GetTypeAtLocation(object)
+	for _, member := range prototype.Properties() {
+		if member.Name() == nil || member.Name().Kind == shimast.KindComputedPropertyName ||
+			nameText(member.Name()) == ancestorMember {
+			return nil
+		}
+
+		names = append(names, nameText(member.Name()))
+	}
+
+	return names
+}
+
+func (analyzer *Analyzer) typesOf(expressions []*shimast.Node) []*shimchecker.Type {
+	types := make([]*shimchecker.Type, settings.EmptyLength, len(expressions))
+	for _, expression := range expressions {
+		types = append(types, analyzer.checker.GetTypeAtLocation(expression))
+	}
+
+	return types
+}
+
+// namesGivenBy are the names of the members that objects of some types have, or nil when a type
+// does not name all that can be a function. What a list itself has are its elements.
+func (analyzer *Analyzer) namesGivenBy(objects []*shimchecker.Type) []string {
+	names := []string{}
+
+	for _, current := range objects {
 		if analyzer.hasUnknownNames(current) {
 			return nil
 		}

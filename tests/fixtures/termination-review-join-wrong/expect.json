@@ -4,6 +4,30 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/assign-gives-cycle.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assign-hidden-part.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assign-pair-gives-cycle.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-given-away-adds.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over shared in collect."]
+      },
+      {
+        "code": "CP200",
         "file": "src/collection-adds-itself.ts",
         "line": 1,
         "contains": ["End not proven for the recursion new Names -> Names.add -> new Names."]
@@ -75,6 +99,32 @@
         "contains": ["End not proven for the recursion again -> (anonymous function) -> again."]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/resolver-gives-function.ts",
+        "line": 7,
+        "contains": ["Not proven that outer goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/resolver-gives-function.ts",
+        "line": 9,
+        "contains": ["Not proven that outer goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/resolver-gives-function.ts",
+        "line": 9,
+        "contains": ["End not proven for the recursion outer -> outer."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/resolver-runs-then.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion then -> again -> then."]
+      },
+      {
         "code": "CP200",
         "file": "src/static-block-endless.ts",
         "line": 4,
@@ -107,6 +157,12 @@
         "file": "src/static-block-traversal.ts",
         "line": 4,
         "contains": ["End not proven for the for...of over Table.names in (anonymous function)."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stringify-nested-member.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion Loud.toJSON -> text -> Loud.toJSON."]
       }
     ]
   },

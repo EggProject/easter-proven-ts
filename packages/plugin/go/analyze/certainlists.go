@@ -14,13 +14,17 @@ type originSearch struct {
 	// fields are the fields that are looked at: one that gets a value made from its own one
 	// is as certain as its other values.
 	fields map[*shimast.Symbol]bool
+	// parameters are the parameters that are looked at, in the same way.
+	parameters map[*shimast.Symbol]bool
 }
 
 // isCertainList reports whether an expression gives a list or a text of the language, and not
 // only a value with the type of one: a class of the program can have that type and a length of
 // its own. The library or a literal makes it, or the function checks it at its entry.
 func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
-	search := &originSearch{analyzer: analyzer, fields: map[*shimast.Symbol]bool{}}
+	search := &originSearch{
+		analyzer: analyzer, fields: map[*shimast.Symbol]bool{}, parameters: map[*shimast.Symbol]bool{},
+	}
 
 	return analyzer.hasLengthOfList(expression) && search.isCertain(expression)
 }
@@ -32,20 +36,28 @@ func (search *originSearch) isCertain(expression *shimast.Node) bool {
 
 	expression = skipOuter(expression)
 
+	return isWrittenList(expression.Kind) || search.isCertainRead(expression)
+}
+
+// isWrittenList reports whether an expression of a kind writes a list or a text in the code.
+func isWrittenList(kind shimast.Kind) bool {
+	return kind == shimast.KindArrayLiteralExpression || kind == shimast.KindTemplateExpression ||
+		kind == shimast.KindStringLiteral || kind == shimast.KindNoSubstitutionTemplateLiteral
+}
+
+// isCertainRead is isCertain for an expression that is no list written in the code.
+func (search *originSearch) isCertainRead(expression *shimast.Node) bool {
 	switch expression.Kind {
-	case shimast.KindArrayLiteralExpression, shimast.KindTemplateExpression, shimast.KindStringLiteral,
-		shimast.KindNoSubstitutionTemplateLiteral:
-		return true
 	case shimast.KindNewExpression:
 		return search.analyzer.isPlainList(expression)
 	case shimast.KindCallExpression:
-		return search.isCertainCall(expression)
+		return search.isCertainCall(expression) || search.analyzer.readsGroup(expression)
 	case shimast.KindConditionalExpression:
 		branches := expression.AsConditionalExpression()
 
 		return search.isCertain(branches.WhenTrue) && search.isCertain(branches.WhenFalse)
 	case shimast.KindPropertyAccessExpression:
-		return search.isCertainField(expression)
+		return search.isCertainField(expression) || search.analyzer.readsNewValue(expression)
 	case shimast.KindIdentifier:
 		return search.isCertainName(expression)
 	default:
@@ -74,12 +86,117 @@ func (search *originSearch) isCertainName(name *shimast.Node) bool {
 
 	declaration := symbol.ValueDeclaration()
 	if declaration.Kind == shimast.KindParameter {
-		return search.analyzer.checksList(declaration) && runsBehindEntry(name, declaration)
+		return search.analyzer.checksList(declaration) && runsBehindEntry(name, declaration) ||
+			search.isCertainParameter(symbol)
 	}
 
 	// The value stands in front of the name, so the search goes only back.
 	return isNamedConstant(declaration) && sourceFileOf(declaration) == sourceFileOf(name) &&
 		declaration.End() <= name.Pos() && search.isCertain(declaration.Initializer())
+}
+
+// isCertainParameter reports whether every call of a function gives a parameter a certain list,
+// and no other program can call it.
+func (search *originSearch) isCertainParameter(parameter *shimast.Symbol) bool {
+	if functionOfParameter(parameter) == nil {
+		return false
+	}
+
+	if search.parameters[parameter] {
+		return true
+	}
+
+	search.parameters[parameter] = true
+
+	return search.analyzer.everyCall(parameter, func(call *shimast.Node) bool {
+		argument := argumentFor(call, parameter)
+
+		return argument != nil && !hidesArguments(call) && search.isCertain(argument)
+	})
+}
+
+// readsGroup reports whether a call reads a list of a Map that Map.groupBy made, and that
+// nothing but such calls uses: the library makes each list in it
+// (https://tc39.es/ecma262/multipage/keyed-collections.html#sec-map.groupby).
+func (analyzer *Analyzer) readsGroup(call *shimast.Node) bool {
+	receiver := analyzer.receiverOf(call, getMethod)
+	if receiver == nil {
+		return false
+	}
+
+	groups := analyzer.namedVariable(receiver)
+	if groups == nil || !isConstant(groups) || analyzer.replacedOperationOf(receiver, getMethod) != "" {
+		return false
+	}
+
+	return analyzer.makesGroups(groups.ValueDeclaration().Initializer()) &&
+		analyzer.everyUse(groups, func(mention *shimast.Node) bool {
+			return mention.Parent == groups.ValueDeclaration() || analyzer.onlyReadsMap(mention)
+		})
+}
+
+// makesGroups reports whether an expression is a call of Map.groupBy.
+func (analyzer *Analyzer) makesGroups(made *shimast.Node) bool {
+	if made == nil || outerAssertion(made) != nil {
+		return false
+	}
+
+	source := analyzer.receiverOf(skipOuter(made), groupByMethod)
+
+	return source != nil && accessedNameIsOf(source, mapTypeName) && analyzer.isGlobalLibrary(source)
+}
+
+// receiverOf is the object of a call of a method of the library with a name, or nil.
+func (analyzer *Analyzer) receiverOf(call *shimast.Node, method string) *shimast.Node {
+	if call.Kind != shimast.KindCallExpression {
+		return nil
+	}
+
+	callee := skipOuter(call.Expression())
+	if callee.Kind != shimast.KindPropertyAccessExpression || callee.Name().Text() != method ||
+		!analyzer.callsStandardLibrary(call) {
+		return nil
+	}
+
+	return skipOuter(callee.Expression())
+}
+
+// onlyReadsMap reports whether a mention of a Map calls a method that puts nothing into it and
+// hands it to nobody, or reads its size.
+func (*Analyzer) onlyReadsMap(mention *shimast.Node) bool {
+	access := mention.Parent
+
+	return access.Kind == shimast.KindPropertyAccessExpression && access.Expression() == mention &&
+		!isWriteTarget(access) && slices.Contains([]string{
+		getMethod, hasMethod, keysMethod, valuesMethod, entriesMethod, sizeName,
+	}, access.Name().Text())
+}
+
+// readsNewValue reports whether an expression reads a member of a value that it makes itself:
+// the list errors of a new AggregateError, or a text of what a function of a package gives. No
+// other code had the value in between, and no object of the program has the type of a text.
+func (analyzer *Analyzer) readsNewValue(access *shimast.Node) bool {
+	symbol := analyzer.checker.GetSymbolAtLocation(access.Name())
+	made := skipOuter(access.Expression())
+
+	switch {
+	case symbol == nil || outerAssertion(access.Expression()) != nil:
+		return false
+	case made.Kind == shimast.KindNewExpression:
+		return isPlatformSymbol(symbol) && analyzer.isGlobalLibrary(skipOuter(made.Expression()))
+	case made.Kind == shimast.KindCallExpression:
+		return isDeclaredOutside(symbol) && !isPlatformSymbol(symbol) &&
+			analyzer.isPrimitive(access) && analyzer.runsOutside(made)
+	default:
+		return false
+	}
+}
+
+// runsOutside reports whether a call runs a function that no file of the project declares.
+func (analyzer *Analyzer) runsOutside(call *shimast.Node) bool {
+	declaration := analyzer.declarationOfCall(call)
+
+	return declaration != nil && !analyzer.isProjectFile(sourceFileOf(declaration))
 }
 
 // isGivenAgain reports whether something can give a variable another value after its declaration.

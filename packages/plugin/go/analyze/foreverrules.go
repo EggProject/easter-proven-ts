@@ -263,18 +263,24 @@ func (analyzer *Analyzer) looksLikeRunForever(call *shimast.Node) bool {
 // isHiddenMention reports whether a node stands for runForever in a place that is
 // neither its call nor an import or an export of it.
 func (analyzer *Analyzer) isHiddenMention(node *shimast.Node) bool {
-	switch parent := node.Parent; {
-	case isModuleName(node), parent.Kind == shimast.KindBindingElement && parent.PropertyName() == node:
-		return false
-	case parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == node && isAssignmentTarget(parent):
-		// The name on the left of an assignment gets the function. In JavaScript, TypeScript takes
-		// exports.run = library.runForever for an export of the function under another name.
-		return false
-	case parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == node:
-		return !isCalleeOfCall(withOuter(parent)) && analyzer.standsForRunForever(node)
-	default:
-		return !isCalleeOfCall(withOuter(node)) && analyzer.standsForRunForever(node)
+	parent := node.Parent
+	used := node
+
+	if parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == node {
+		used = parent
 	}
+
+	return !onlyNames(node) && !isCalleeOfCall(withOuter(used)) && analyzer.standsForRunForever(node)
+}
+
+// onlyNames reports whether a node gives no value where it stands. The name on the left of an
+// assignment gets the function: in JavaScript, TypeScript takes exports.run = library.runForever
+// for an export of the function under another name.
+func onlyNames(node *shimast.Node) bool {
+	parent := node.Parent
+
+	return isModuleName(node) || parent.Kind == shimast.KindBindingElement && parent.PropertyName() == node ||
+		parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == node && isAssignmentTarget(parent)
 }
 
 // standsForRunForever reports whether what a node names is, or can be, runForever of the

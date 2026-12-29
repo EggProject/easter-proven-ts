@@ -232,7 +232,7 @@ func (found *structures) noteAccess(access *shimast.Node) {
 	}
 
 	if found.changesObjects(access, name) {
-		found.noteGeneral(access)
+		found.noteLibraryWrite(access, name)
 
 		return
 	}
@@ -246,6 +246,194 @@ func (found *structures) noteAccess(access *shimast.Node) {
 	}
 
 	found.index.reads[name] = append(found.index.reads[name], access)
+}
+
+// assignedPart is a part that a function of the library writes into an object. The value is
+// nil when it is not known.
+type assignedPart struct {
+	value *shimast.Node
+	name  string
+}
+
+// noteLibraryWrite records what a function of the library writes: the members that stand in the
+// call itself, or any field of any object.
+func (found *structures) noteLibraryWrite(access *shimast.Node, name string) {
+	if list := found.listFilledBy(listedCallOf(access), access, name); list != nil {
+		found.index.grown = append(found.index.grown, list)
+
+		return
+	}
+
+	members, isKnown := found.membersWrittenBy(listedCallOf(access), access, name)
+	if !isKnown {
+		found.noteGeneral(access)
+
+		return
+	}
+
+	for _, member := range members {
+		if member.value == nil || !found.arePlain(member.value) {
+			found.index.writes[member.name] = append(found.index.writes[member.name], access)
+		}
+	}
+}
+
+// listFilledBy is the list into which Object.assign(list, [1]) puts values that have no parts, or
+// nil for every other call.
+func (found *structures) listFilledBy(call, access *shimast.Node, name string) *shimast.Node {
+	if call == nil || name != assignMethod || !accessedNameIsOf(skipOuter(access.Expression()), objectTypeName) ||
+		len(call.Arguments()) != assignedPair || isSpread(call.Arguments()[settings.FirstArgument]) {
+		return nil
+	}
+
+	list := skipOuter(call.Arguments()[settings.SecondArgument])
+	if list.Kind != shimast.KindArrayLiteralExpression || slices.ContainsFunc(list.Elements(), isSpread) ||
+		!found.arePlain(list.Elements()...) {
+		return nil
+	}
+
+	return call.Arguments()[settings.FirstArgument]
+}
+
+// assignedPair is how many arguments Object.assign has with one source.
+const assignedPair = 2
+
+// membersWrittenBy are the members that Object.assign(item, { price: 1 }) or
+// Reflect.set(item, "price", 1) writes, when literals in the call name all of them
+// (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.assign).
+func (found *structures) membersWrittenBy(call, access *shimast.Node, name string) ([]assignedPart, bool) {
+	if call == nil || call.Kind != shimast.KindCallExpression {
+		return nil, false
+	}
+
+	arguments, isKnown := found.analyzer.argumentsBehindSpread(call)
+	if !isKnown || len(arguments) == settings.EmptyLength {
+		return nil, false
+	}
+
+	switch object := skipOuter(access.Expression()); {
+	case accessedNameIsOf(object, objectTypeName) && name == assignMethod:
+		return membersOfLiterals(arguments[settings.SecondArgument:])
+	case accessedNameIsOf(object, reflectObject) && name == setMethod:
+		return memberSet(arguments)
+	default:
+		return nil, false
+	}
+}
+
+// memberSet is the member that Reflect.set writes, when a text in the call names it.
+func memberSet(arguments []*shimast.Node) ([]assignedPart, bool) {
+	if len(arguments) != reflectSetArguments {
+		return nil, false
+	}
+
+	key := skipOuter(arguments[settings.SecondArgument])
+	if !isWrittenText(key) || !isFieldName(nameText(key)) {
+		return nil, false
+	}
+
+	return []assignedPart{{name: nameText(key), value: arguments[reflectSetArguments-singleArgument]}}, true
+}
+
+// reflectSetArguments is how many arguments Reflect.set has without a receiver of its own.
+const reflectSetArguments = 3
+
+func accessedNameIsOf(object *shimast.Node, name string) bool {
+	return object.Kind == shimast.KindIdentifier && object.Text() == name
+}
+
+// argumentsBehindSpread are the arguments of a call. A spread is followed to the list literal of
+// a constant that nothing else uses.
+func (analyzer *Analyzer) argumentsBehindSpread(call *shimast.Node) ([]*shimast.Node, bool) {
+	var arguments []*shimast.Node
+
+	for _, argument := range call.Arguments() {
+		if !isSpread(argument) {
+			arguments = append(arguments, argument)
+
+			continue
+		}
+
+		list := analyzer.listSpreadHere(skipOuter(argument.Expression()))
+		if list.Kind != shimast.KindArrayLiteralExpression || slices.ContainsFunc(list.Elements(), isSpread) {
+			return nil, false
+		}
+
+		arguments = append(arguments, list.Elements()...)
+	}
+
+	return arguments, true
+}
+
+// listSpreadHere is the value of a constant that nothing uses but one place, and otherwise the
+// expression in that place.
+func (analyzer *Analyzer) listSpreadHere(list *shimast.Node) *shimast.Node {
+	symbol := analyzer.namedVariable(list)
+	if symbol == nil || !isConstant(symbol) || symbol.ValueDeclaration().Initializer() == nil ||
+		!analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+			return mention == list || mention.Parent == symbol.ValueDeclaration()
+		}) {
+		return list
+	}
+
+	return skipOuter(symbol.ValueDeclaration().Initializer())
+}
+
+// membersOfLiterals are the members of some object literals and of lists of them, or false when
+// one of them can have others: a type does not name all members of its values.
+func membersOfLiterals(objects []*shimast.Node) ([]assignedPart, bool) {
+	var members []assignedPart
+
+	for _, object := range objects {
+		if skipOuter(object).Kind != shimast.KindObjectLiteralExpression {
+			return nil, false
+		}
+
+		properties := skipOuter(object).Properties()
+		if !slices.ContainsFunc(properties, hasUnknownName) {
+			members = append(members, membersOfLiteral(properties)...)
+
+			continue
+		}
+
+		return nil, false
+	}
+
+	return members, true
+}
+
+func membersOfLiteral(properties []*shimast.Node) []assignedPart {
+	members := make([]assignedPart, settings.EmptyLength, len(properties))
+	for _, property := range properties {
+		members = append(members, assignedPart{name: nameText(property.Name()), value: assignedInLiteral(property)})
+	}
+
+	return members
+}
+
+// hasUnknownName reports whether the name of a property is not that of one field.
+func hasUnknownName(property *shimast.Node) bool {
+	name := property.Name()
+
+	return name == nil || name.Kind == shimast.KindComputedPropertyName || !isFieldName(nameText(name))
+}
+
+// isFieldName reports whether a name is that of a field: neither the place of an element, nor
+// the length of a list, nor the prototype.
+func isFieldName(name string) bool {
+	return !isNumberName(name) && name != lengthProperty && name != ancestorMember
+}
+
+// assignedInLiteral is the value that a literal gives a member, or nil for an accessor.
+func assignedInLiteral(property *shimast.Node) *shimast.Node {
+	switch property.Kind {
+	case shimast.KindPropertyAssignment:
+		return property.Initializer()
+	case shimast.KindShorthandPropertyAssignment:
+		return property.Name()
+	default:
+		return nil
+	}
 }
 
 // noteWrite records a write into a field with a known name.

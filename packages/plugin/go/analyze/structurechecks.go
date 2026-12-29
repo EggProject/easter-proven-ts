@@ -362,7 +362,9 @@ func (covered *coverage) isChecked(parameter *shimast.Node, names []string) bool
 
 	callers := covered.found.edges.callersOf(parameter.Parent)
 	isCovered := len(callers) > settings.EmptyLength && !slices.ContainsFunc(callers, func(run codeRun) bool {
-		return !covered.givesParts(run, []*structureObligation{{parameter: parameter, names: names}})
+		return !covered.givesParts(run, []*structureObligation{{
+			parameter: parameter, names: names, isCounted: false,
+		}})
 	})
 	covered.seen[parameter] = isCovered
 

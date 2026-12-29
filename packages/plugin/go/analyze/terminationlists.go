@@ -174,7 +174,8 @@ func (prover *prover) isReachable(found *growth, limit *shimast.Node, longest fl
 
 // canBeReached reports whether a limit that does not change in the loop is a safe integer that a
 // list can reach in some runs. In the other ones push throws a RangeError, because no list gets
-// longer than 2 ** 32 - 1 (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraysetlength),
+// longer than 2 ** 32 - 1
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraysetlength),
 // so the loop ends there too. A limit that no list can reach is a loop that ends only by this
 // error, and it counts as endless.
 func (prover *prover) canBeReached(found *growth, limit *shimast.Node) bool {

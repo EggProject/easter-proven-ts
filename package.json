@@ -219,6 +219,7 @@
     "tests/fixtures/termination-review-emitted-correct",
     "tests/fixtures/termination-review-emitted-wrong",
     "tests/fixtures/termination-review-join-correct",
+    "tests/fixtures/termination-review-join-list-wrong",
     "tests/fixtures/termination-review-join-wrong",
     "tests/fixtures/termination-review-loops-correct",
     "tests/fixtures/termination-review-loops-wrong",

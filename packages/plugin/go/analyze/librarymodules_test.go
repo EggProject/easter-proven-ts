@@ -18,8 +18,9 @@ func TestLibraryInEveryKindOfModule(test *testing.T) {
 		importOfTypes      = "import type { PositiveNumber } from \"" + settings.LibraryPackage + endOfImport +
 			"export type Price = PositiveNumber;\n"
 		required = "import library = require(\"" + settings.LibraryPackage + "\");\n"
-		called   = required + "export const start = (): Promise<never> => library.runForever(async (): Promise<void> => " +
-			"{ await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 1); }); });\n"
+		called   = required + "export const start = (): Promise<never> => " +
+			"library.runForever(async (): Promise<void> => { " +
+			"await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 1); }); });\n"
 		taken = required + "export const start = library.runForever;\n"
 	)
 
