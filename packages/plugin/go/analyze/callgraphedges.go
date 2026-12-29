@@ -58,7 +58,7 @@ func (index *runIndex) callersOf(code *shimast.Node) []codeRun {
 	for place, group := range index.graph.places {
 		if group.known[code] {
 			for _, shared := range index.sharedCallers[place] {
-				runs = append(runs, shared.to(code))
+				runs = append(runs, index.graph.edge(shared, code))
 			}
 		}
 	}
@@ -80,7 +80,7 @@ func (index *runIndex) runsAt(site *shimast.Node) []codeRun {
 
 	for _, shared := range index.sharedSites[site] {
 		for _, code := range shared.runs.codes {
-			runs = append(runs, shared.to(code))
+			runs = append(runs, index.graph.edge(shared, code))
 		}
 	}
 

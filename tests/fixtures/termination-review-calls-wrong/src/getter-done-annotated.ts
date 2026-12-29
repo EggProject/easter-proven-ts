@@ -1,0 +1,1 @@
+const it = (): any => ({ [Symbol.iterator](): any { return { next: (): any => ({ get done(): boolean { return f() > 0; }, value: 1 }) }; } }); export function f(): number { const [a] = it(); return a; }

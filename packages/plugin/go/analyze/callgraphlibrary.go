@@ -49,6 +49,12 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 		flow.mix(call)
 	}
 
+	if run.throws() {
+		for _, argument := range call.arguments {
+			flow.move(argument, flow.thrown)
+		}
+	}
+
 	if flow.runCollection(run) {
 		return
 	}
@@ -59,6 +65,8 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	flow.storeEntries(run)
 	flow.runGiven(run)
 	flow.runOwn(call, run.behaviour, run.contents)
+	flow.runEntries(run)
+	flow.passLater(run)
 	flow.noteTrees(run)
 
 	flow.writeUnlisted(run, owner)
@@ -69,6 +77,39 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 		flow.put(call.result, flow.madeBy(call.site))
 	default:
 		flow.move(run.contents, call.result)
+	}
+}
+
+// runEntries runs the method with which a constructor of a collection adds each entry: a class
+// that extends the collection can have its own
+// (https://tc39.es/ecma262/multipage/keyed-collections.html#sec-map-iterable).
+func (flow *programFlow) runEntries(run *libraryRun) {
+	owner, _, _ := strings.Cut(run.name, memberSeparator)
+	adding, isCollection := map[string]string{
+		"MapConstructor": "set", "WeakMapConstructor": "set", "SetConstructor": "add", "WeakSetConstructor": "add",
+	}[owner]
+
+	if isCollection && run.call.constructs {
+		flow.runMember(run.call.site, run.call.receiver, adding, []*valueCell{run.contents, run.contents}, flow.ignored)
+	}
+}
+
+// passLater gives the callback of a timer the arguments behind the time
+// (https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#dom-settimeout).
+func (flow *programFlow) passLater(run *libraryRun) {
+	if run.behaviour.callbacks != defersCallbacks {
+		return
+	}
+
+	passing := *run.call
+	passing.spread, passing.receiver = true, newCell()
+
+	for _, argument := range run.call.arguments {
+		flow.each(argument, func(held *entity) {
+			if held.kind == functionEntity {
+				flow.pass(&passing, flow.function(held.node))
+			}
+		})
 	}
 }
 
@@ -114,6 +155,12 @@ type libraryRun struct {
 	isListed bool
 }
 
+// throws reports whether the function throws its argument at a place of the program: in a
+// generator, or where a Promise is awaited.
+func (run *libraryRun) throws() bool {
+	return run.name == "PromiseConstructor.reject" || strings.HasSuffix(run.name, memberSeparator+throwMember)
+}
+
 // libraryRun finds how a function of the library behaves. One that is not in the list can
 // do everything, and nothing shows that it ends.
 func (flow *programFlow) libraryRun(call *callFlow, target *entity, name string) *libraryRun {
@@ -146,8 +193,16 @@ func (flow *programFlow) makeResult(run *libraryRun) {
 
 // giveCallbacks is what the callbacks of the call get beside of its contents.
 func (flow *programFlow) giveCallbacks(run *libraryRun) {
+	if run.name == promiseFunction {
+		// The function that makes a Promise gets nothing but the functions that settle it
+		// (https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise-executor).
+		flow.put(flow.callbacksGetting(run.call.site, run.contents, newCell()).given, flow.resolver(run.call.site, run.contents))
+
+		return
+	}
+
 	given := flow.callbacksAt(run.call.site, run.contents).given
-	if run.name == promiseFunction || !run.isListed {
+	if !run.isListed {
 		flow.put(given, flow.resolver(run.call.site, run.contents))
 	}
 
@@ -175,12 +230,15 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 		return
 	}
 
-	if flow.given == nil {
+	switch {
+	case run.name == promiseFunction:
+		// The constructor gives the new object to nobody.
+	case flow.given == nil:
 		flow.gather(call.receiver, contents, run.behaviour)
 		flow.moveFiltered(call.receiver, contents, groupFilter{
 			outside: false, library: false, packages: false, functions: false, methods: true,
 		})
-	} else {
+	default:
 		flow.each(call.receiver, func(held *entity) { flow.gatherReceiver(run, held) })
 	}
 
@@ -232,8 +290,7 @@ func (flow *programFlow) runGiven(run *libraryRun) {
 
 	if run.behaviour.held {
 		flow.runCallbacks(call, contents, []*valueCell{contents})
-		flow.runMember(call.site, contents, symbolMember("dispose"), noArguments(), flow.ignored)
-		flow.runMember(call.site, contents, symbolMember("asyncDispose"), noArguments(), flow.ignored)
+		flow.dispose(call.site, contents)
 	}
 }
 
@@ -263,6 +320,10 @@ const (
 // runs the setters of the first one.
 func (flow *programFlow) mix(call *callFlow) {
 	for _, argument := range call.arguments {
+		given := newCell()
+		flow.put(given, flow.outside)
+		flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, given) })
+
 		flow.each(call.arguments[settings.FirstArgument], func(target *entity) {
 			flow.refuseShared(call.site, target)
 			flow.each(argument, func(held *entity) { flow.put(target.copies, held) })
@@ -271,8 +332,8 @@ func (flow *programFlow) mix(call *callFlow) {
 					call.site,
 					accessor,
 					call.arguments[settings.FirstArgument],
-					[]*valueCell{flow.only(flow.outside)},
-					newCell(),
+					[]*valueCell{given},
+					flow.ignored,
 				)
 			})
 		})
@@ -389,6 +450,11 @@ func (flow *programFlow) keepArgument(call *callFlow, argument *valueCell) {
 
 // callbacksAt are the calls of callbacks at a place.
 func (flow *programFlow) callbacksAt(site *shimast.Node, contents *valueCell) *callbackRuns {
+	return flow.callbacksGetting(site, contents, contents)
+}
+
+// callbacksGetting are calls of callbacks that get what given holds.
+func (flow *programFlow) callbacksGetting(site *shimast.Node, contents, given *valueCell) *callbackRuns {
 	runs, found := flow.callbacks[site]
 	if found {
 		return runs
@@ -396,7 +462,7 @@ func (flow *programFlow) callbacksAt(site *shimast.Node, contents *valueCell) *c
 
 	runs = &callbackRuns{given: newCell(), returned: newCell(), entered: map[*entity]bool{}}
 	flow.callbacks[site] = runs
-	flow.move(contents, runs.given)
+	flow.move(given, runs.given)
 	flow.move(flow.settle(site, runs.returned), contents)
 
 	return runs
@@ -451,7 +517,16 @@ func (flow *programFlow) isCallable(site *shimast.Node, held *entity) bool {
 
 	checker := flow.graph.analyzer.checker
 
+	// A class without a constructor passes on arguments that are not written at the place.
+	if site.Kind != shimast.KindCallExpression && site.Kind != shimast.KindNewExpression {
+		return true
+	}
+
 	return slices.ContainsFunc(site.Arguments(), func(argument *shimast.Node) bool {
+		if argument.Kind == shimast.KindSpreadElement {
+			return true
+		}
+
 		given := checker.GetTypeAtLocation(argument)
 		if !slices.Contains(flow.of(argument).expanded(), held) {
 			return false
@@ -467,6 +542,13 @@ func (flow *programFlow) isCallable(site *shimast.Node, held *entity) bool {
 // what it gets: conversions, accessors, iterators, and what a class that extends
 // a class of the library overrides.
 func (flow *programFlow) runOwn(call *callFlow, behaviour endingFunction, contents *valueCell) {
+	if callsSuper(call.site) {
+		flow.touchArguments(call)
+		flow.runBySuper(call, behaviour)
+
+		return
+	}
+
 	if behaviour.converts {
 		flow.touch(call.site, contents)
 		flow.touchArguments(call)
@@ -487,12 +569,49 @@ func (flow *programFlow) runOwn(call *callFlow, behaviour endingFunction, conten
 	}
 }
 
+// callsSuper reports whether a call is super.method(): it runs the method of the library, and
+// not the one of the class around it.
+func callsSuper(site *shimast.Node) bool {
+	if site.Kind != shimast.KindCallExpression {
+		return false
+	}
+
+	callee := skipOuter(site.Expression())
+
+	return isMemberAccess(callee) && callee.Expression().Kind == shimast.KindSuperKeyword
+}
+
+// runBySuper runs what the called method of the library runs of its own object, and makes the
+// object that the method constructs.
+func (flow *programFlow) runBySuper(call *callFlow, behaviour endingFunction) {
+	name, _ := flow.accessedName(skipOuter(call.site.Expression()))
+	running := runByMethods()[name]
+	behaviour.overrides = behaviour.overrides && len(running) == settings.EmptyLength && !runsNoOther()[name]
+
+	flow.each(call.receiver, func(held *entity) {
+		for _, member := range running {
+			flow.runMemberOf(call.site, held, member, noArguments(), flow.ignored)
+		}
+
+		flow.runOverridden(call.site, behaviour, held)
+	})
+}
+
+// runsNoOther are the methods of the library that a class can override and that run no other
+// method of their own object: exec of a pattern
+// (https://tc39.es/ecma262/multipage/text-processing.html#sec-regexp.prototype.exec), then, and
+// the text of a Date.
+func runsNoOther() map[string]bool {
+	return map[string]bool{execMethod: true, thenMethod: true, "toISOString": true, valueOfMember: true}
+}
+
 // touchArguments runs what the library runs on the arguments themselves: contents has only
 // what is in them when the function calls its callbacks at once.
 func (flow *programFlow) touchArguments(call *callFlow) {
 	for _, argument := range call.arguments {
 		touched, isNew := flow.result(call.site, argument, "touched")
 		if isNew {
+			touched.source = argument.source
 			flow.move(argument, touched)
 			flow.touch(call.site, touched)
 		}
@@ -584,18 +703,32 @@ func (flow *programFlow) belongsToLibrary(held *entity) bool {
 }
 
 // runOverriding runs the members of a class, or of one of its objects, that override a
-// member of the class of the library that it extends.
+// member of the class of the library behind it, also those that it inherits.
 func (flow *programFlow) runOverriding(site *shimast.Node, held *entity) {
 	isStatic := held.kind == classEntity
-
-	for _, member := range held.node.Members() {
-		if isStaticMember(member) == isStatic && flow.overridesLibrary(held.node, member) {
-			flow.runHidden(
-				site, flow.function(member).held, flow.only(held),
-				[]*valueCell{flow.only(flow.outside)}, flow.ignored,
-			)
-		}
+	run := func(target *entity) {
+		flow.runHidden(site, target, flow.only(held), []*valueCell{flow.only(flow.outside)}, flow.ignored)
 	}
+
+	flow.family(held, map[*entity]bool{}, func(owner *entity) {
+		if owner.node == nil || !isClass(owner.node) || !flow.belongsToLibrary(owner) {
+			return
+		}
+
+		for _, member := range owner.node.Members() {
+			switch {
+			case isStaticMember(member) != isStatic || !flow.overridesLibrary(owner.node, member):
+			case isCode(member):
+				run(flow.function(member).held)
+			default:
+				flow.each(flow.of(member.Initializer()), func(target *entity) {
+					if target.kind == functionEntity {
+						run(target)
+					}
+				})
+			}
+		}
+	})
 }
 
 // extendsLibrary reports whether a class extends, at any distance, a class of the
@@ -619,7 +752,8 @@ func (flow *programFlow) extendsLibrary(class *shimast.Node, seen map[*shimast.N
 // overridesLibrary reports whether a member of a class has the name of a member
 // of the class that it extends.
 func (flow *programFlow) overridesLibrary(class, member *shimast.Node) bool {
-	if !isCode(member) || member.Kind == shimast.KindConstructor {
+	isField := member.Kind == shimast.KindPropertyDeclaration && member.Initializer() != nil
+	if !isField && !isCode(member) || member.Kind == shimast.KindConstructor {
 		return false
 	}
 

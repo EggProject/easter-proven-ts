@@ -907,23 +907,30 @@ func (flow *programFlow) familyOfAll(objects []*entity) []*entity {
 // handedOver are the values that other code gets with a call: the arguments, and the
 // object whose method it is.
 func (flow *programFlow) handedOver(call *callFlow) []*valueCell {
-	if flow.given == nil {
+	if flow.given == nil && !flow.takesThis(call.site) {
 		return call.arguments
 	}
 
 	return append(slices.Clone(call.arguments), call.receiver)
 }
 
+// takesThis reports whether the function that a call runs states that it reads its this.
+func (flow *programFlow) takesThis(site *shimast.Node) bool {
+	if site.Kind != shimast.KindCallExpression {
+		return false
+	}
+
+	signature := flow.graph.analyzer.checker.GetResolvedSignature(site)
+
+	return signature != nil && signature.ThisParameter() != nil
+}
+
 // stepsThrough gives a call such as Iterator.from(lists).next() what the object of the call
 // holds: the library can have made this iterator over lists of the program.
 func (flow *programFlow) stepsThrough(call *callFlow) {
-	if flow.given == nil {
-		return
-	}
-
 	step := flow.madeBy(call.site)
 	flow.put(call.result, step)
-	flow.each(call.receiver, func(held *entity) { flow.membersOf(held, flow.member(step, elementsName)) })
+	flow.eachOrGroup(call.receiver, func(held *entity) { flow.membersOf(held, flow.member(step, elementsName)) })
 }
 
 // attributes is what a component gets from the package that renders it. The flow does not

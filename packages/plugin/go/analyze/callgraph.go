@@ -69,16 +69,32 @@ type sharedRuns struct {
 	place *shimast.Node
 	known map[*shimast.Node]bool
 	codes []*shimast.Node
+	// outer are the shared edges that run these codes too.
+	outer []*sharedRuns
 }
 
 func newSharedRuns() *sharedRuns {
-	return &sharedRuns{place: new(shimast.Node), codes: nil, known: map[*shimast.Node]bool{}}
+	return &sharedRuns{place: new(shimast.Node), codes: nil, known: map[*shimast.Node]bool{}, outer: nil}
 }
 
 func (runs *sharedRuns) add(code *shimast.Node) {
 	if !runs.known[code] {
 		runs.known[code] = true
 		runs.codes = append(runs.codes, code)
+
+		for _, outer := range runs.outer {
+			outer.add(code)
+		}
+	}
+}
+
+// join adds the codes, also the later ones, to other shared edges.
+func (runs *sharedRuns) join(outer *sharedRuns) {
+	if runs != outer && !slices.Contains(runs.outer, outer) {
+		runs.outer = append(runs.outer, outer)
+		for _, code := range runs.codes {
+			outer.add(code)
+		}
 	}
 }
 
@@ -87,11 +103,15 @@ type sharedRun struct {
 	from *shimast.Node
 	site *shimast.Node
 	runs *sharedRuns
+	// isCall says that site is a call or a new expression that runs the codes itself.
+	isCall bool
 }
 
-// to is the edge to one of the codes.
-func (shared sharedRun) to(code *shimast.Node) codeRun {
-	return codeRun{from: shared.from, code: code, site: shared.site, direct: false}
+// edge is the edge of a shared one to one of its codes.
+func (graph *callGraph) edge(shared sharedRun, code *shimast.Node) codeRun {
+	isDirect := shared.isCall && graph.analyzer.givesByPosition(shared.site, code)
+
+	return codeRun{from: shared.from, code: code, site: shared.site, direct: isDirect}
 }
 
 // codeRun is an edge of the graph: from can run code at site.
@@ -177,8 +197,13 @@ func (graph *callGraph) addShared(run sharedRun) {
 
 // has reports whether the graph has an edge, also as a shared one.
 func (graph *callGraph) has(run codeRun) bool {
-	return graph.known[run] || !run.direct && slices.ContainsFunc(graph.shared[run.from], func(shared sharedRun) bool {
-		return shared.site == run.site && shared.runs.known[run.code]
+	return graph.known[run] || graph.isShared(graph.shared[run.from], run)
+}
+
+// isShared reports whether one of some shared edges is an edge.
+func (graph *callGraph) isShared(shared []sharedRun, run codeRun) bool {
+	return slices.ContainsFunc(shared, func(each sharedRun) bool {
+		return each.site == run.site && each.runs.known[run.code] && graph.edge(each, run.code) == run
 	})
 }
 
@@ -221,14 +246,17 @@ func (graph *callGraph) runningCodes() []*shimast.Node {
 
 // runsOf are the edges that start from a code, in the order of the source.
 func (graph *callGraph) runsOf(code *shimast.Node) []codeRun {
-	runs := slices.Clone(graph.runs[code])
-	added := map[codeRun]bool{}
+	shared, count := graph.shared[code], len(graph.runs[code])
+	for _, each := range shared {
+		count += len(each.runs.codes)
+	}
 
-	for _, shared := range graph.shared[code] {
-		for _, target := range shared.runs.codes {
-			run := shared.to(target)
-			if !graph.known[run] && !added[run] {
-				added[run] = true
+	runs := append(make([]codeRun, settings.EmptyLength, count), graph.runs[code]...)
+
+	for index, each := range shared {
+		for _, target := range each.runs.codes {
+			run := graph.edge(each, target)
+			if !graph.known[run] && !graph.isShared(shared[:index], run) {
 				runs = append(runs, run)
 			}
 		}
@@ -269,7 +297,7 @@ func (graph *callGraph) codeOf(parent, child *shimast.Node) *shimast.Node {
 		return nil
 	case parent.Kind == shimast.KindConstructor:
 		return parent.Parent
-	case graph.analyzer.isInlinedForEachCallback(parent):
+	case graph.analyzer.isInlinedForEachCallback(parent) && parent.Name() == nil:
 		return nil
 	default:
 		return parent

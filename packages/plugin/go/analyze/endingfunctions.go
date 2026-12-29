@@ -572,7 +572,6 @@ func protocols() map[string]bool {
 		"AsyncIterableIterator": true,
 		"Disposable":            true,
 		"AsyncDisposable":       true,
-		"PromiseLike":           true,
 	}
 }
 

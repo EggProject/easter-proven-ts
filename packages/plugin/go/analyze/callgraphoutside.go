@@ -20,7 +20,9 @@ func (flow *programFlow) isExcluded(expression *shimast.Node, held *entity) bool
 	case held.kind == outsideEntity:
 		return flow.isPlain(flow.graph.analyzer.checker.GetTypeAtLocation(expression)) && flow.isChecked(expression)
 	case held.kind == libraryEntity || held.mixed:
-		return flow.graph.analyzer.isPrimitive(expression) && flow.isChecked(expression)
+		// Nothing checks a member again where it is read, and an assertion can stand where it
+		// was written, so what the project itself put there stays.
+		return !isMemberAccess(skipOuter(expression)) && flow.graph.analyzer.isPrimitive(expression) && flow.isChecked(expression)
 	default:
 		return false
 	}

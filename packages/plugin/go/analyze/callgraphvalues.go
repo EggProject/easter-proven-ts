@@ -11,14 +11,16 @@ import (
 
 // The members of an entity that have no name of their own.
 const (
+	// hiddenPrefix begins these names, so that no key of the program is one of them.
+	hiddenPrefix = "\x00"
 	// elementsName holds the elements of an array, a Map, a Set or a generator.
-	elementsName = "[elements]"
+	elementsName = hiddenPrefix + "elements"
 	// anyMember holds what is written under a name that is not known: every
 	// member read can give it.
-	anyMember = "[any]"
+	anyMember = hiddenPrefix + "any"
 	// getterPrefix and setterPrefix stand before the name of an accessor.
-	getterPrefix = "get "
-	setterPrefix = "set "
+	getterPrefix = hiddenPrefix + "get "
+	setterPrefix = hiddenPrefix + "set "
 )
 
 // entityKind says what a value of the program is for the call graph.
@@ -58,6 +60,8 @@ type entity struct {
 	setters *valueCell
 	// parents are the entities whose members it has too, unless it declares its own.
 	parents *valueCell
+	// uncovered are the parents of an entity of which the program deletes a member.
+	uncovered *valueCell
 	// copies are the entities whose members were copied to it: { ...value }.
 	copies   *valueCell
 	declared map[string]bool
@@ -70,6 +74,8 @@ type entity struct {
 	// held is what a groupEntity stands for.
 	held groupKey
 	kind entityKind
+	// runsTogether says that a call runs the functions of this group by shared edges.
+	runsTogether bool
 	// overrides says that its class extends a class of the library.
 	overrides bool
 	// bound says that it is a function after bind, whose first arguments are fixed.
@@ -87,7 +93,10 @@ type valueCell struct {
 	holds    map[*entity]bool
 	inOrder  []*entity
 	watchers []*cellWatcher
-	queued   bool
+	// source is the expression or the pattern whose type says what a value from outside in
+	// the cell can be, or nil.
+	source *shimast.Node
+	queued bool
 }
 
 // cellWatcher is told once of every entity of a cell, in the order of arrival.
@@ -107,15 +116,23 @@ type cellMove struct {
 }
 
 func newCell() *valueCell {
-	return &valueCell{holds: map[*entity]bool{}, inOrder: nil, watchers: nil, queued: false}
+	return &valueCell{holds: map[*entity]bool{}, inOrder: nil, watchers: nil, source: nil, queued: false}
+}
+
+// typedCell is a new cell for values that have the type of an expression or of a pattern.
+func typedCell(source *shimast.Node) *valueCell {
+	cell := newCell()
+	cell.source = source
+
+	return cell
 }
 
 func newEntity(kind entityKind, node *shimast.Node) *entity {
 	return &entity{
 		node: node, members: map[string]*valueCell{}, every: newCell(), getters: newCell(), setters: newCell(),
-		parents: newCell(), copies: newCell(), declared: map[string]bool{}, settles: nil, alone: nil, origin: nil,
+		parents: newCell(), uncovered: newCell(), copies: newCell(), declared: map[string]bool{}, settles: nil, alone: nil, origin: nil,
 		kind: kind, held: groupKey{cell: nil, filter: keepsEverything()},
-		overrides: false, bound: false, mixed: false, named: false,
+		overrides: false, runsTogether: false, bound: false, mixed: false, named: false,
 	}
 }
 

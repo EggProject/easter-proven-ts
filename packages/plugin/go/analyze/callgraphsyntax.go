@@ -16,6 +16,8 @@ const (
 	valueOfMember   = "valueOf"
 	toJSONMember    = "toJSON"
 	nextName        = "next"
+	throwMember     = "throw"
+	doneMember      = "done"
 	returnMember    = "return"
 	doneValueMember = "value"
 	ancestorMember  = "__proto__"
@@ -83,8 +85,9 @@ func (flow *programFlow) superValue(node *shimast.Node, into *valueCell) {
 			flow.move(flow.class(parent).instance.parents, into)
 
 			return
-		case parent.Kind == shimast.KindObjectLiteralExpression:
-			flow.put(into, flow.unknown)
+		case parent.Kind == shimast.KindObjectLiteralExpression && isCode(child):
+			flow.of(parent)
+			flow.move(flow.made[parent].parents, into)
 
 			return
 		default:
@@ -99,6 +102,7 @@ func (flow *programFlow) objectLiteral(node *shimast.Node, into *valueCell) {
 	}
 
 	held := newEntity(objectEntity, node)
+	flow.made[node] = held
 	flow.put(into, held)
 
 	for _, property := range node.Properties() {
@@ -106,10 +110,7 @@ func (flow *programFlow) objectLiteral(node *shimast.Node, into *valueCell) {
 		case shimast.KindSpreadAssignment:
 			flow.copyMembers(property, held, flow.of(property.Expression()))
 		case shimast.KindShorthandPropertyAssignment:
-			value := flow.member(held, property.Name().Text())
-			if symbol := flow.graph.analyzer.checker.GetShorthandAssignmentValueSymbol(property); symbol != nil {
-				flow.symbolValue(property.Name(), flow.graph.analyzer.checker.SkipAlias(symbol), value)
-			}
+			flow.identifier(property.Name(), flow.memberCell(held, property, ""))
 		case shimast.KindPropertyAssignment:
 			flow.move(flow.of(property.Initializer()), flow.memberCell(held, property, ""))
 		default:
@@ -137,11 +138,30 @@ func (flow *programFlow) memberCell(held *entity, declaration *shimast.Node, pre
 		return held.parents
 	}
 
-	if strings.HasPrefix(name, symbolPrefix) && !followedSymbols()[name] {
-		flow.undecideOnce(declaration, false, "the library runs "+name+" where the call graph does not follow it")
+	if !flow.isPlainMember(declaration) {
+		flow.refuseSymbol(declaration, name)
 	}
 
 	return flow.member(held, prefix+name)
+}
+
+// isPlainMember reports whether a member of a literal or a field holds no object.
+func (flow *programFlow) isPlainMember(declaration *shimast.Node) bool {
+	if declaration.Kind != shimast.KindPropertyAssignment && declaration.Kind != shimast.KindPropertyDeclaration {
+		return false
+	}
+
+	initial := declaration.Initializer()
+
+	return initial != nil && flow.graph.analyzer.isPrimitive(initial) && flow.isChecked(initial)
+}
+
+// refuseSymbol refuses a member with a well-known symbol that the graph does not run where the
+// library does. A constant such as true is no code.
+func (flow *programFlow) refuseSymbol(site *shimast.Node, name string) {
+	if strings.HasPrefix(name, symbolPrefix) && !followedSymbols()[name] {
+		flow.undecideOnce(site, false, "the library runs "+name+" where the call graph does not follow it")
+	}
 }
 
 // method adds a method or an accessor to an entity; this holds its receivers.
@@ -268,8 +288,9 @@ func (flow *programFlow) convertValue(site *shimast.Node, value *valueCell) {
 		converted = flow.listGroup(flow.groupOf(value)).held.cell
 	}
 
-	for _, name := range []string{toStringMember, valueOfMember, symbolMember("toPrimitive")} {
+	for _, name := range []string{toStringMember, valueOfMember, symbolMember("toPrimitive"), symbolMember("toStringTag")} {
 		flow.runMember(site, converted, name, noArguments(), flow.ignored)
+		flow.runStanding(site, value, name, noArguments(), flow.ignored)
 	}
 
 	if flow.given == nil {
@@ -315,18 +336,44 @@ func (flow *programFlow) iterate(site *shimast.Node, value *valueCell) *valueCel
 		return elements
 	}
 
-	iterators := newCell()
-
 	if flow.given == nil {
 		flow.move(flow.groupElements(flow.groupOf(value)), elements)
 	} else {
 		flow.each(value, func(held *entity) { flow.elementsOf(held, elements) })
 	}
 
-	flow.runMember(site, value, symbolMember("iterator"), noArguments(), iterators)
-	flow.runMember(site, value, symbolMember("asyncIterator"), noArguments(), iterators)
-	flow.eachOrGroup(iterators, func(held *entity) { flow.elementsOf(held, elements) })
-	flow.runIterator(site, iterators, elements)
+	if flow.hasElementGetter {
+		flow.each(value, func(held *entity) {
+			flow.each(flow.hiddenMember(held, elementsName).getters, func(getter *entity) {
+				flow.runHidden(site, getter, flow.only(held), nil, elements)
+			})
+		})
+	}
+
+	for _, name := range iteratorMembers() {
+		iterators, _ := flow.result(site, value, name)
+		flow.runMember(site, value, name, noArguments(), iterators)
+		flow.eachOrGroup(iterators, func(held *entity) { flow.elementsOf(held, elements) })
+		flow.runIterator(site, iterators, name, []string{nextName, returnMember}, elements)
+	}
+
+	return elements
+}
+
+// iteratorMembers are the methods that give an iterator.
+func iteratorMembers() []string {
+	return []string{symbolMember("iterator"), symbolMember("asyncIterator")}
+}
+
+// delegate is yield*: it is an iteration, and what throw gives the generator goes to the
+// throw of the iterator (https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-generator-function-definitions-runtime-semantics-evaluation).
+func (flow *programFlow) delegate(node *shimast.Node, value *valueCell) *valueCell {
+	elements := flow.iterate(node, value)
+
+	for _, name := range iteratorMembers() {
+		iterators, _ := flow.result(node, value, name)
+		flow.runIterator(node, iterators, name, []string{throwMember}, elements)
+	}
 
 	return elements
 }
@@ -350,17 +397,43 @@ func (flow *programFlow) elementsOf(held *entity, elements *valueCell) {
 	flow.move(flow.readable(held, anyMember), elements)
 }
 
-// runIterator runs next and return of iterators, and adds the values that they
-// give to elements.
-func (flow *programFlow) runIterator(site *shimast.Node, iterators, elements *valueCell) {
+// runIterator runs methods of iterators, and adds the values that they give to elements. The
+// language awaits what an asynchronous iterator gives, and reads done and value of it
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-operations-on-iterator-objects).
+func (flow *programFlow) runIterator(
+	site *shimast.Node, iterators *valueCell, kind string, methods []string, elements *valueCell,
+) {
 	rounds := newCell()
-	flow.runMember(site, iterators, nextName, noArguments(), rounds)
-	flow.runMember(site, iterators, returnMember, noArguments(), rounds)
 
-	use := flow.newUse(site, rounds, elements)
-	use.name, use.named = doneValueMember, true
+	for _, method := range methods {
+		arguments := noArguments()
+		if method == throwMember {
+			arguments = []*valueCell{flow.grouped(flow.thrown)}
+		}
 
-	flow.eachOrGroup(rounds, func(held *entity) { flow.read(held, use) })
+		flow.runMember(site, iterators, method, arguments, rounds)
+	}
+
+	if kind == symbolMember("asyncIterator") {
+		rounds = flow.settle(site, rounds)
+	}
+
+	for name, into := range map[string]*valueCell{doneMember: flow.ignored, doneValueMember: elements} {
+		use := flow.newUse(site, rounds, into)
+		use.name, use.named = name, true
+
+		flow.eachOrGroup(rounds, func(held *entity) { flow.read(held, use) })
+	}
+}
+
+// dispose runs what leaving the block of a using declaration runs, and awaits what an
+// asynchronous disposal gives
+// (https://tc39.es/proposal-explicit-resource-management/#sec-dispose).
+func (flow *programFlow) dispose(site *shimast.Node, value *valueCell) {
+	disposed, _ := flow.result(site, value, symbolMember("asyncDispose"))
+	flow.runMember(site, value, symbolMember("dispose"), noArguments(), flow.ignored)
+	flow.runMember(site, value, symbolMember("asyncDispose"), noArguments(), disposed)
+	flow.settle(site, disposed)
 }
 
 // settle is what awaiting a value gives. The method then of an object of the
@@ -411,7 +484,7 @@ func (flow *programFlow) yield(node *shimast.Node, into *valueCell) {
 	switch {
 	case operand == nil:
 	case node.AsYieldExpression().AsteriskToken != nil:
-		flow.move(flow.iterate(node, flow.of(operand)), made.yields)
+		flow.move(flow.delegate(node, flow.of(operand)), made.yields)
 	case isAsync(function):
 		flow.move(flow.settle(node, flow.of(operand)), made.yields)
 	default:
@@ -565,8 +638,7 @@ func (flow *programFlow) variableDeclaration(node *shimast.Node) {
 	flow.bind(node.Name(), value)
 
 	if node.Parent != nil && node.Parent.Flags&shimast.NodeFlagsUsing != noFlags {
-		flow.runMember(node, value, symbolMember("dispose"), noArguments(), flow.ignored)
-		flow.runMember(node, value, symbolMember("asyncDispose"), noArguments(), flow.ignored)
+		flow.dispose(node, value)
 	}
 }
 
@@ -583,6 +655,10 @@ func (flow *programFlow) forOf(node *shimast.Node) {
 		flow.assign(loop.Initializer, elements)
 
 		return
+	}
+
+	if loop.Initializer.Flags&shimast.NodeFlagsUsing != noFlags {
+		flow.dispose(node, elements)
 	}
 
 	for _, declaration := range loop.Initializer.AsVariableDeclarationList().Declarations.Nodes {

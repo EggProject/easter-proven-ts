@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -63,12 +64,14 @@ func (flow *programFlow) runnerOf(site *shimast.Node) *shimast.Node {
 func (flow *programFlow) callExpression(node *shimast.Node, into *valueCell) {
 	callee := skipOuter(node.Expression())
 	if callee.Kind == shimast.KindImportKeyword {
-		flow.importCall(node)
+		flow.importCall(node, into)
 
 		return
 	}
 
 	if flow.isRequire(node, callee) {
+		flow.loadedModule(node, into)
+
 		return
 	}
 
@@ -91,17 +94,42 @@ func (flow *programFlow) callExpression(node *shimast.Node, into *valueCell) {
 	}
 
 	flow.writeUnnamed(call, callee)
-	flow.each(flow.of(callee), func(target *entity) { flow.enter(call, target) })
+	flow.enterAll(call, flow.of(callee))
 	flow.declaredCallee(call)
+
+	if call.constructs {
+		flow.eachStanding(flow.of(callee), flow.statedTypes(callee), constructorMember, func(target *entity) {
+			if target.kind == classEntity {
+				flow.enter(call, target)
+			}
+		})
+	}
 }
 
 // importCall is a call of import(). A name with another query runs the code of the same
 // module once more.
-func (flow *programFlow) importCall(node *shimast.Node) {
+func (flow *programFlow) importCall(node *shimast.Node, into *valueCell) {
 	if arguments := node.Arguments(); len(arguments) == settings.EmptyLength ||
 		!isWrittenText(arguments[settings.FirstElement]) {
 		flow.undecideOnce(node, false, "the module that it loads is not known")
+		flow.put(into, flow.unknown)
+
+		return
 	}
+
+	flow.loadedModule(node, into)
+}
+
+// loadedModule gives the object of the module that a call names.
+func (flow *programFlow) loadedModule(node *shimast.Node, into *valueCell) {
+	module := flow.graph.analyzer.checker.GetSymbolAtLocation(node.Arguments()[settings.FirstElement])
+	if module == nil {
+		flow.put(into, flow.unknown)
+
+		return
+	}
+
+	flow.symbolValue(node, flow.graph.analyzer.withoutAlias(module), into)
 }
 
 // passArguments are the values of the arguments of a call. After a spread the
@@ -191,18 +219,21 @@ func (flow *programFlow) declaredCallee(call *callFlow) {
 func (flow *programFlow) isForeign(declaration *shimast.Node) bool {
 	file := sourceFileOf(declaration)
 
-	return !flow.graph.analyzer.isProjectFile(file) || file.IsDeclarationFile || isAmbient(declaration)
+	return !flow.graph.analyzer.isProjectFile(file) || file.IsDeclarationFile ||
+		isAmbient(declaration) && !flow.isDeclaredField(declaration)
+}
+
+// isDeclaredField reports whether a declaration is a field with the word declare in a class of
+// the project: it states a type for a member that the class gets from another one.
+func (*programFlow) isDeclaredField(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindPropertyDeclaration && !isAmbient(declaration.Parent)
 }
 
 // callsThrough follows call, apply and bind of a function: the target is the
 // receiver, and every argument can go to every parameter and to this.
 func (flow *programFlow) callsThrough(call *callFlow, callee *shimast.Node) bool {
-	if callee.Kind != shimast.KindPropertyAccessExpression || !flow.graph.analyzer.callsPlatform(call.site) {
-		return false
-	}
-
-	binds := callee.Name().Text() == bindMethod
-	if !binds && callee.Name().Text() != callMethod && callee.Name().Text() != applyMethod {
+	method := flow.functionMethod(call.site, callee)
+	if method == "" {
 		return false
 	}
 
@@ -212,20 +243,61 @@ func (flow *programFlow) callsThrough(call *callFlow, callee *shimast.Node) bool
 
 	for _, argument := range call.arguments {
 		flow.move(argument, given)
-		flow.move(flow.iterate(call.site, argument), given)
+
+		// Only apply reads a list
+		// (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-function.prototype.call).
+		if method == applyMethod {
+			flow.move(flow.iterate(call.site, argument), given)
+		}
 	}
 
 	call.arguments = []*valueCell{given}
 
 	flow.each(targets, func(target *entity) {
-		if binds {
+		if method == bindMethod {
 			flow.bindFunction(call, target)
 		} else {
 			flow.enter(call, target)
+			flow.touchBorrowing(call, target)
 		}
 	})
 
 	return true
+}
+
+// functionMethod is call, apply or bind when a call runs one of these methods of a function,
+// or nothing. An object such as the handler of a Proxy can have an apply of its own.
+func (flow *programFlow) functionMethod(site, callee *shimast.Node) string {
+	if callee.Kind != shimast.KindPropertyAccessExpression || !flow.graph.analyzer.callsPlatform(site) {
+		return ""
+	}
+
+	signature := flow.graph.analyzer.checker.GetResolvedSignature(site)
+	owner, method, _ := strings.Cut(libraryName(signature.Declaration()), memberSeparator)
+
+	if slices.Contains(functionOwners(), owner) && slices.Contains([]string{callMethod, applyMethod, bindMethod}, method) {
+		return method
+	}
+
+	return ""
+}
+
+// touchBorrowing runs what a function of the library reads of an object that is not its own:
+// map reads the length and the elements of every object
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.map).
+func (flow *programFlow) touchBorrowing(call *callFlow, target *entity) {
+	if !target.isMethod() {
+		return
+	}
+
+	borrowed, isNew := flow.result(call.site, call.receiver, "borrowed")
+	if !isNew {
+		return
+	}
+
+	flow.move(call.receiver, borrowed)
+	flow.eachOrGroup(call.receiver, func(held *entity) { flow.membersOf(held, borrowed) })
+	flow.touch(call.site, borrowed)
 }
 
 // callsIndirectly follows a call whose function is an argument or the receiver of another
@@ -326,6 +398,7 @@ func (flow *programFlow) bindFunction(call *callFlow, target *entity) {
 		flow.put(call.result, flow.boundOf(target))
 	default:
 		flow.put(call.result, target)
+		flow.touchBorrowing(call, target)
 		flow.bindUnfollowed(call)
 
 		// A function of the library hands what it gets to no other code.
@@ -339,7 +412,9 @@ func (flow *programFlow) bindFunction(call *callFlow, target *entity) {
 // its this, whatever bind gets for it.
 func (flow *programFlow) passToClass(call *callFlow, target *entity) {
 	made := flow.class(target.node)
-	flow.move(call.receiver, made.passed)
+	for _, argument := range append([]*valueCell{call.receiver}, call.arguments...) {
+		flow.move(argument, made.passed)
+	}
 
 	if constructor := constructorOf(target.node); constructor != nil {
 		passing := *call
@@ -414,6 +489,8 @@ func (flow *programFlow) enterResolver(call *callFlow, target *entity) {
 
 	for _, argument := range call.arguments {
 		flow.move(flow.settle(call.site, argument), target.settles)
+		// The function that rejects a Promise throws at each await of it.
+		flow.move(argument, flow.thrown)
 	}
 }
 
@@ -583,6 +660,117 @@ func (flow *programFlow) runMember(
 	} else {
 		flow.each(receivers, func(held *entity) { flow.runMemberOf(site, held, name, arguments, result) })
 	}
+
+	flow.runStanding(site, receivers, name, arguments, result)
+}
+
+// runStanding is runMember for what a value from outside can be by the type of its place: the
+// member that the type declares, and those of the classes with this type.
+func (flow *programFlow) runStanding(
+	site *shimast.Node, receivers *valueCell, name string, arguments []*valueCell, result *valueCell,
+) {
+	if receivers.source == nil || len(flow.holders[name]) == settings.EmptyLength {
+		return
+	}
+
+	stated := flow.statedTypes(receivers.source)
+
+	for _, current := range stated {
+		symbol := flow.memberOfType(current, name)
+		if symbol == nil {
+			continue
+		}
+
+		use := flow.newUse(site, receivers, newCell())
+
+		for _, declaration := range symbol.Declarations() {
+			if !flow.isForeign(declaration) {
+				flow.ownMember(declaration, use)
+			}
+		}
+
+		flow.each(use.into, func(target *entity) { flow.runHidden(site, target, receivers, arguments, result) })
+	}
+
+	flow.eachStanding(receivers, stated, name, func(held *entity) {
+		if held.kind == groupEntity {
+			flow.runGroupMember(site, held, name, arguments, result)
+		} else {
+			flow.runMemberOf(site, held, name, arguments, result)
+		}
+	})
+}
+
+// enterAll lets a call run every value of its callee.
+func (flow *programFlow) enterAll(call *callFlow, callees *valueCell) {
+	others := newCell()
+
+	flow.eachOrGroup(callees, func(target *entity) {
+		if target.runsTogether && !call.spread && !call.constructs {
+			flow.enterTogether(call, target)
+		} else {
+			flow.put(others, target)
+		}
+	})
+	flow.each(others, func(target *entity) {
+		if target.kind == classEntity && isPlainCall(call.site) {
+			call.known = true
+
+			return
+		}
+
+		flow.enter(call, target)
+	})
+}
+
+// isPlainCall reports whether a site is a call without new and no super(): with a class it
+// throws, and runs nothing of it
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-ecmascript-function-objects-call-thisargument-argumentslist).
+func isPlainCall(site *shimast.Node) bool {
+	return site.Kind == shimast.KindCallExpression && site.Expression().Kind != shimast.KindSuperKeyword
+}
+
+// togetherCalls are the calls of a group whose functions run together. A function has the same
+// parameters for each of its calls, so the calls give their arguments once to all functions.
+type togetherCalls struct {
+	calls *sharedCalls
+	// others are the values that are no function of the project.
+	others *valueCell
+}
+
+// enterTogether lets a call run the functions of a group with one shared edge.
+func (flow *programFlow) enterTogether(call *callFlow, group *entity) {
+	together, found := flow.together[group]
+	if !found {
+		together = &togetherCalls{calls: newSharedCalls(noArguments()), others: newCell()}
+		flow.together[group] = together
+		flow.each(group.held.cell, func(target *entity) {
+			if target.kind == functionEntity && !target.bound {
+				flow.share(together.calls, target, newCell())
+			} else {
+				flow.put(together.others, target)
+			}
+		})
+	}
+
+	calls := together.calls
+	for len(calls.arguments) < len(call.arguments) {
+		calls.arguments = append(calls.arguments, newCell())
+		flow.each(calls.functions, func(target *entity) {
+			passing := flow.newGiving(target.node, flow.ignored)
+			passing.arguments = calls.arguments
+			flow.pass(passing, flow.function(target.node))
+		})
+	}
+
+	for position, argument := range call.arguments {
+		flow.move(argument, calls.arguments[position])
+	}
+
+	flow.each(calls.functions, func(*entity) { call.known = true })
+	flow.move(calls.result, call.result)
+	flow.each(together.others, func(target *entity) { flow.enter(call, target) })
+	flow.graph.addShared(sharedRun{from: call.runner, site: call.site, runs: calls.runs, isCall: call.direct})
 }
 
 // runMemberOf is runMember for one entity.
@@ -728,11 +916,14 @@ const globalScope = "global"
 // ownerPrefix is the name of the interface, the class or the object type around a
 // declaration, followed by a point, or nothing.
 func ownerPrefix(owner *shimast.Node) string {
-	if name := ownerName(owner); name != nil {
+	switch name := ownerName(owner); {
+	case name == nil:
+		return ""
+	case name.Kind == shimast.KindIdentifier || name.Kind == shimast.KindStringLiteral:
 		return name.Text() + memberSeparator
+	default:
+		return nodeText(sourceFileOf(name), name) + memberSeparator
 	}
-
-	return ""
 }
 
 func ownerName(owner *shimast.Node) *shimast.Node {
