@@ -140,7 +140,7 @@ for (const { expected, options } of PROJECTS) {
       // TypeScript suggests a repair too.
       assert.equal(
         output.includes("Add a type annotation to the variable Counter."),
-        options.declaration !== false,
+        options.declaration ?? true,
       );
     }
   });
