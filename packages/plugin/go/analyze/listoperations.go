@@ -226,19 +226,24 @@ func (analyzer *Analyzer) assignsUnknownMethods(call *shimast.Node, given map[st
 }
 
 // noteNames notes the names of the members that a value of a type has, and reports whether
-// the type shows them all. What a list itself has are its elements.
+// these are all that can be a function. What a list itself has are its elements, and a member
+// with a symbol as its key can be the iterator, which every traversal runs.
 func (analyzer *Analyzer) noteNames(current *shimchecker.Type, given map[string]bool) bool {
-	if saysNothing(current) || analyzer.checker.GetStringIndexType(current) != nil {
+	if saysNothing(current) {
 		return false
 	}
+
+	others := analyzer.checker.GetStringIndexType(current)
+	isWhole := others == nil || isPrimitiveType(others)
 
 	if !analyzer.isArrayLike(current) {
 		for _, member := range analyzer.checker.GetPropertiesOfType(current) {
 			given[member.Name()] = true
+			isWhole = isWhole && !isSymbolName(member.Name())
 		}
 	}
 
-	return true
+	return isWhole
 }
 
 // givesMethod reports whether the program gives the object of a call another method with the
