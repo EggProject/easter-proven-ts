@@ -404,7 +404,9 @@ func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, call
 	current := analyzer.checker.GetTypeAtLocation(receiver)
 	kind := analyzer.collectionOf(current)
 	isIterator := kind == noCollection && analyzer.isIterable(receiver) &&
-		(!isNamed || slices.Contains([]string{forEachMethod, "toArray", reduceMethod, someMethod, everyMethod, findMethod}, name))
+		(!isNamed || slices.Contains([]string{
+			forEachMethod, "toArray", reduceMethod, someMethod, everyMethod, findMethod,
+		}, name))
 
 	if !isIterator && (kind != keyedCollection || name != forEachMethod) {
 		return nil

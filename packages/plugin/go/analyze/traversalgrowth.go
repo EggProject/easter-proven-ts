@@ -1110,7 +1110,8 @@ func (growth *growthSearch) isOlder(parameter, constant holderRoot) bool {
 	home := outerFunction(constant.symbol.ValueDeclaration())
 
 	return isInside(constant.symbol.ValueDeclaration(), function) ||
-		home != nil && (len(growth.functions[home])+len(growth.hidden[home]) > settings.EmptyLength) && !isInside(function, home)
+		home != nil && len(growth.functions[home])+len(growth.hidden[home]) > settings.EmptyLength &&
+			!isInside(function, home)
 }
 
 // isHeldOnce reports whether nothing but a variable holds its value while the

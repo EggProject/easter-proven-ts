@@ -125,7 +125,9 @@ func (analyzer *Analyzer) takenTypes(pattern *shimast.Node) []*shimchecker.Type 
 
 		return append(analyzer.takenTypes(parent), given)
 	case shimast.KindForOfStatement:
-		return []*shimchecker.Type{analyzer.elementOf(analyzer.checker.GetTypeAtLocation(skipOuter(parent.Expression())))}
+		read := analyzer.checker.GetTypeAtLocation(skipOuter(parent.Expression()))
+
+		return []*shimchecker.Type{analyzer.elementOf(read)}
 	case shimast.KindForInStatement:
 		return []*shimchecker.Type{analyzer.checker.GetStringType()}
 	case shimast.KindPropertyAssignment:

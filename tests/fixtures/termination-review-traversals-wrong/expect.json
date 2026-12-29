@@ -6,41 +6,31 @@
         "code": "CP200",
         "file": "src/calls-array-from-call.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the call Array.from.call(...) in all."
-        ]
+        "contains": ["End not proven for the call Array.from.call(...) in all."]
       },
       {
         "code": "CP200",
         "file": "src/calls-behind-any.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the call Array.from(...) in all."
-        ]
+        "contains": ["End not proven for the call Array.from(...) in all."]
       },
       {
         "code": "CP200",
         "file": "src/calls-computed-name.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the call ones()[name](...) in all."
-        ]
+        "contains": ["End not proven for the call ones()[name](...) in all."]
       },
       {
         "code": "CP200",
         "file": "src/calls-constructor-returns-another.ts",
         "line": 18,
-        "contains": [
-          "End not proven for the spread of new Own(new Endless()) in run."
-        ]
+        "contains": ["End not proven for the spread of new Own(new Endless()) in run."]
       },
       {
         "code": "CP200",
         "file": "src/calls-drop-infinity.ts",
         "line": 6,
-        "contains": [
-          "End not proven for one step of ones().drop(1e999) in dropped."
-        ]
+        "contains": ["End not proven for one step of ones().drop(1e999) in dropped."]
       },
       {
         "code": "CP401",
@@ -54,9 +44,7 @@
         "code": "CP200",
         "file": "src/calls-generator-yields-its-list.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over read([1]) in run."
-        ]
+        "contains": ["End not proven for the for...of over read([1]) in run."]
       },
       {
         "code": "CP401",
@@ -70,25 +58,19 @@
         "code": "CP200",
         "file": "src/calls-head-of-loop-in-generator.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the spread of read([[]]) in all."
-        ]
+        "contains": ["End not proven for the spread of read([[]]) in all."]
       },
       {
         "code": "CP200",
         "file": "src/calls-library-function-in-a-value-called-right.ts",
         "line": 16,
-        "contains": [
-          "End not proven for the call from(...) in all."
-        ]
+        "contains": ["End not proven for the call from(...) in all."]
       },
       {
         "code": "CP200",
         "file": "src/calls-library-function-in-a-value.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the call collect(...) in all."
-        ]
+        "contains": ["End not proven for the call collect(...) in all."]
       },
       {
         "code": "CP200",
@@ -118,9 +100,7 @@
         "code": "CP200",
         "file": "src/calls-shared-list-in-recursion-loop.ts",
         "line": 14,
-        "contains": [
-          "End not proven for the for...of over read([1], 1) in run."
-        ]
+        "contains": ["End not proven for the for...of over read([1], 1) in run."]
       },
       {
         "code": "CP402",
@@ -142,9 +122,7 @@
         "code": "CP200",
         "file": "src/calls-shared-list-in-recursion.ts",
         "line": 12,
-        "contains": [
-          "End not proven for the for...of over read([1], 1) in run."
-        ]
+        "contains": ["End not proven for the for...of over read([1], 1) in run."]
       },
       {
         "code": "CP402",
@@ -158,9 +136,7 @@
         "code": "CP200",
         "file": "src/calls-spread-argument-of-generator.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over read(...pair, []) in run."
-        ]
+        "contains": ["End not proven for the for...of over read(...pair, []) in run."]
       },
       {
         "code": "CP401",
@@ -174,17 +150,13 @@
         "code": "CP200",
         "file": "src/calls-take-infinity.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the call ones().take(1e999).toArray(...) in taken."
-        ]
+        "contains": ["End not proven for the call ones().take(1e999).toArray(...) in taken."]
       },
       {
         "code": "CP200",
         "file": "src/calls-this-parameter-as-in-the-finding.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over read(grown, []) in run."
-        ]
+        "contains": ["End not proven for the for...of over read(grown, []) in run."]
       },
       {
         "code": "CP401",
@@ -198,9 +170,7 @@
         "code": "CP200",
         "file": "src/calls-this-parameter-of-generator.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over read(grown, []) in run."
-        ]
+        "contains": ["End not proven for the for...of over read(grown, []) in run."]
       },
       {
         "code": "CP401",
@@ -214,81 +184,61 @@
         "code": "CP200",
         "file": "src/count-break-inside-closure-of-switch.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-break-of-inner-loop.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-called-code-raises-limit.ts",
         "line": 12,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-called-code-writes.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-continue-passes-by.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-counter-made-in-round.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-finally-continues.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-generator-reset-by-reader.ts",
         "line": 13,
-        "contains": [
-          "End not proven for the for...of over limited() in run."
-        ]
+        "contains": ["End not proven for the for...of over limited() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-limit-rises-too.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-list-grows-with-rising-limit.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP401",
@@ -310,163 +260,125 @@
         "code": "CP200",
         "file": "src/count-nan.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-not-equal-passes-by.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-reset-in-branch.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-small-step.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP200",
         "file": "src/count-target-in-head-resets.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over ones() in run."
-        ]
+        "contains": ["End not proven for the for...of over ones() in run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-assigned-pattern.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-by-assigned-pattern.ts",
         "line": 14,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-assigned-pattern.ts",
         "line": 15,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-assigned-shorthand.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-by-assigned-shorthand.ts",
         "line": 14,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-assigned-shorthand.ts",
         "line": 15,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-computed-pattern.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-by-computed-pattern.ts",
         "line": 14,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-computed-pattern.ts",
         "line": 15,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-constant-name.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-constant-name.ts",
         "line": 14,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-by-constant-name.ts",
         "line": 14,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-namespace-of-function.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-namespace-of-function.ts",
         "line": 13,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP200",
@@ -481,235 +393,181 @@
         "severity": "warning",
         "file": "src/forever-by-nested-pattern.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-by-nested-pattern.ts",
         "line": 14,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-nested-pattern.ts",
         "line": 16,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-shorthand-pattern.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-by-shorthand-pattern.ts",
         "line": 13,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-shorthand-pattern.ts",
         "line": 14,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-unknown-name.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-by-unknown-name.ts",
         "line": 13,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-by-unknown-name.ts",
         "line": 13,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-called-by-computed-name.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-called-by-computed-name.ts",
         "line": 13,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-in-object.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-in-object.ts",
         "line": 13,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-in-object.ts",
         "line": 14,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-in-both-of-race.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-in-both-of-race.ts",
         "line": 14,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-inner-in-both-of-race.ts",
         "line": 15,
-        "contains": [
-          "End not proven for a round of runForever in run."
-        ]
+        "contains": ["End not proven for a round of runForever in run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-in-both-of-race.ts",
         "line": 16,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-in-both-of-race.ts",
         "line": 19,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-in-then.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-in-then.ts",
         "line": 14,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-inner-in-then.ts",
         "line": 14,
-        "contains": [
-          "End not proven for a round of runForever in run."
-        ]
+        "contains": ["End not proven for a round of runForever in run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-in-then.ts",
         "line": 16,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-stored-twice.ts",
         "line": 9,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-stored-twice.ts",
         "line": 15,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/forever-inner-stored-twice.ts",
         "line": 18,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/forever-inner-stored-twice.ts",
         "line": 18,
-        "contains": [
-          "End not proven for a round of runForever in run."
-        ]
+        "contains": ["End not proven for a round of runForever in run."]
       },
       {
         "code": "CP401",
@@ -723,17 +581,13 @@
         "code": "CP200",
         "file": "src/growth-argument-of-generator.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over grow([1]) in run."
-        ]
+        "contains": ["End not proven for the for...of over grow([1]) in run."]
       },
       {
         "code": "CP200",
         "file": "src/growth-assigned-parameter-inside.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -763,9 +617,7 @@
         "code": "CP200",
         "file": "src/growth-assigned-parameter-set.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -795,9 +647,7 @@
         "code": "CP200",
         "file": "src/growth-assigned-parameter.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -819,9 +669,7 @@
         "code": "CP200",
         "file": "src/growth-callback-after-direct-call.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -859,9 +707,7 @@
         "code": "CP200",
         "file": "src/growth-callback-module.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over lists[0] ?? [] in run."
-        ]
+        "contains": ["End not proven for the for...of over lists[0] ?? [] in run."]
       },
       {
         "code": "CP402",
@@ -915,9 +761,7 @@
         "code": "CP200",
         "file": "src/growth-callback-set.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -939,9 +783,7 @@
         "code": "CP200",
         "file": "src/growth-concat-set.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the for...of over all in run."
-        ]
+        "contains": ["End not proven for the for...of over all in run."]
       },
       {
         "code": "CP402",
@@ -979,9 +821,7 @@
         "code": "CP200",
         "file": "src/growth-default-that-adds-to-a-set.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP402",
@@ -995,9 +835,7 @@
         "code": "CP200",
         "file": "src/growth-delegated-own-iterator-module.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over list in grow."
-        ]
+        "contains": ["End not proven for the for...of over list in grow."]
       },
       {
         "code": "CP402",
@@ -1011,9 +849,7 @@
         "code": "CP200",
         "file": "src/growth-delegated-own-iterator-module.ts",
         "line": 14,
-        "contains": [
-          "End not proven for the for...of over grow() in run."
-        ]
+        "contains": ["End not proven for the for...of over grow() in run."]
       },
       {
         "code": "CP402",
@@ -1035,9 +871,7 @@
         "code": "CP200",
         "file": "src/growth-delegated-own-iterator-set.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over list in grow."
-        ]
+        "contains": ["End not proven for the for...of over list in grow."]
       },
       {
         "code": "CP402",
@@ -1051,17 +885,13 @@
         "code": "CP200",
         "file": "src/growth-delegated-own-iterator-set.ts",
         "line": 14,
-        "contains": [
-          "End not proven for the for...of over grow() in run."
-        ]
+        "contains": ["End not proven for the for...of over grow() in run."]
       },
       {
         "code": "CP200",
         "file": "src/growth-delegated-own-iterator.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in grow."
-        ]
+        "contains": ["End not proven for the for...of over values in grow."]
       },
       {
         "code": "CP401",
@@ -1075,17 +905,13 @@
         "code": "CP200",
         "file": "src/growth-delegated-own-iterator.ts",
         "line": 14,
-        "contains": [
-          "End not proven for the for...of over grow(start) in run."
-        ]
+        "contains": ["End not proven for the for...of over grow(start) in run."]
       },
       {
         "code": "CP200",
         "file": "src/growth-exported-type-parameter-entry.ts",
         "line": 2,
-        "contains": [
-          "End not proven for the for...of over all in entries."
-        ]
+        "contains": ["End not proven for the for...of over all in entries."]
       },
       {
         "code": "CP401",
@@ -1123,9 +949,7 @@
         "code": "CP200",
         "file": "src/growth-first-part-of-map-values.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over graph.values() in run."
-        ]
+        "contains": ["End not proven for the for...of over graph.values() in run."]
       },
       {
         "code": "CP402",
@@ -1155,9 +979,7 @@
         "code": "CP200",
         "file": "src/growth-length-in-head.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -1187,9 +1009,7 @@
         "code": "CP200",
         "file": "src/growth-match-all-own-pattern.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the recursion Again.exec -> Again.exec."
-        ]
+        "contains": ["End not proven for the recursion Again.exec -> Again.exec."]
       },
       {
         "code": "CP200",
@@ -1203,9 +1023,7 @@
         "code": "CP200",
         "file": "src/growth-new-object.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the for...of over view in run."
-        ]
+        "contains": ["End not proven for the for...of over view in run."]
       },
       {
         "code": "CP402",
@@ -1235,9 +1053,7 @@
         "code": "CP200",
         "file": "src/growth-new-set-for-each.ts",
         "line": 2,
-        "contains": [
-          "End not proven for the call new Set<number>([1]).forEach(...) in run."
-        ]
+        "contains": ["End not proven for the call new Set<number>([1]).forEach(...) in run."]
       },
       {
         "code": "CP402",
@@ -1251,9 +1067,7 @@
         "code": "CP200",
         "file": "src/growth-second-call-module.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over lists[0] ?? [] in run."
-        ]
+        "contains": ["End not proven for the for...of over lists[0] ?? [] in run."]
       },
       {
         "code": "CP402",
@@ -1315,9 +1129,7 @@
         "code": "CP200",
         "file": "src/growth-second-call-set-alone.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -1355,9 +1167,7 @@
         "code": "CP200",
         "file": "src/growth-second-call-set.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -1387,9 +1197,7 @@
         "code": "CP200",
         "file": "src/growth-second-call.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -1427,9 +1235,7 @@
         "code": "CP200",
         "file": "src/growth-spread-argument-one-holder.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -1459,9 +1265,7 @@
         "code": "CP200",
         "file": "src/growth-spread-argument-only-reads.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP402",
@@ -1515,9 +1319,7 @@
         "code": "CP200",
         "file": "src/growth-spread-argument-set-only-reads.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP402",
@@ -1563,9 +1365,7 @@
         "code": "CP200",
         "file": "src/growth-spread-argument-set.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -1595,9 +1395,7 @@
         "code": "CP200",
         "file": "src/growth-spread-argument.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP403",
@@ -1643,9 +1441,7 @@
         "code": "CP200",
         "file": "src/growth-stringify-replacer-set.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP401",
@@ -1699,9 +1495,7 @@
         "code": "CP200",
         "file": "src/growth-stringify-replacer.ts",
         "line": 10,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP401",
@@ -1731,9 +1525,7 @@
         "code": "CP200",
         "file": "src/growth-take-infinity.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over naturals().take(1e309) in run."
-        ]
+        "contains": ["End not proven for the for...of over naturals().take(1e309) in run."]
       },
       {
         "code": "CP401",
@@ -1755,9 +1547,7 @@
         "code": "CP200",
         "file": "src/growth-target-in-head-of-set-in-generator.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the spread of read([1]) in run."
-        ]
+        "contains": ["End not proven for the spread of read([1]) in run."]
       },
       {
         "code": "CP401",
@@ -1779,9 +1569,7 @@
         "code": "CP200",
         "file": "src/growth-target-in-head.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -1811,17 +1599,13 @@
         "code": "CP200",
         "file": "src/growth-target-that-adds-to-a-set.ts",
         "line": 5,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP200",
         "file": "src/growth-this-parameter-lend.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -1843,9 +1627,7 @@
         "code": "CP200",
         "file": "src/growth-this-parameter-only-reads.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP402",
@@ -1883,9 +1665,7 @@
         "code": "CP200",
         "file": "src/growth-this-parameter-set-lend.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -1923,9 +1703,7 @@
         "code": "CP200",
         "file": "src/growth-this-parameter-set-only-reads.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP402",
@@ -1947,9 +1725,7 @@
         "code": "CP200",
         "file": "src/growth-type-parameter-entry.ts",
         "line": 2,
-        "contains": [
-          "End not proven for the for...of over all in entries."
-        ]
+        "contains": ["End not proven for the for...of over all in entries."]
       },
       {
         "code": "CP401",
@@ -1971,9 +1747,7 @@
         "code": "CP200",
         "file": "src/growth-type-parameter-map.ts",
         "line": 2,
-        "contains": [
-          "End not proven for the for...of over source in fill."
-        ]
+        "contains": ["End not proven for the for...of over source in fill."]
       },
       {
         "code": "CP401",
@@ -1995,17 +1769,13 @@
         "code": "CP200",
         "file": "src/limit-take-infinity.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the call from(1).take(count).toArray(...) in first."
-        ]
+        "contains": ["End not proven for the call from(1).take(count).toArray(...) in first."]
       },
       {
         "code": "CP200",
         "file": "src/path-break-in-case.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2019,9 +1789,7 @@
         "code": "CP200",
         "file": "src/path-case-second-throws.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2035,17 +1803,13 @@
         "code": "CP200",
         "file": "src/path-cast-to-never-twice.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the recursion first -> second -> first."
-        ]
+        "contains": ["End not proven for the recursion first -> second -> first."]
       },
       {
         "code": "CP200",
         "file": "src/path-cast-to-never-twice.ts",
         "line": 12,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2059,9 +1823,7 @@
         "code": "CP200",
         "file": "src/path-cast-to-never.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2075,9 +1837,7 @@
         "code": "CP200",
         "file": "src/path-catch-pattern-default-throws.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2091,9 +1851,7 @@
         "code": "CP200",
         "file": "src/path-discriminant-throws.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2107,9 +1865,7 @@
         "code": "CP200",
         "file": "src/path-exhaustive-by-cast.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2123,9 +1879,7 @@
         "code": "CP200",
         "file": "src/path-finally-continues.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2139,9 +1893,7 @@
         "code": "CP200",
         "file": "src/path-finally-throws.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2155,9 +1907,7 @@
         "code": "CP200",
         "file": "src/path-for-of-default-throws.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2171,9 +1921,7 @@
         "code": "CP200",
         "file": "src/path-for-using-throws.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2187,9 +1935,7 @@
         "code": "CP200",
         "file": "src/path-no-default.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2203,9 +1949,7 @@
         "code": "CP200",
         "file": "src/path-not-exhaustive.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2219,41 +1963,31 @@
         "code": "CP200",
         "file": "src/path-restart-behind-and.ts",
         "line": 2,
-        "contains": [
-          "End not proven for one step of walk in walk."
-        ]
+        "contains": ["End not proven for one step of walk in walk."]
       },
       {
         "code": "CP200",
         "file": "src/path-restart-behind-and.ts",
         "line": 2,
-        "contains": [
-          "End not proven for the recursion walk -> walk."
-        ]
+        "contains": ["End not proven for the recursion walk -> walk."]
       },
       {
         "code": "CP200",
         "file": "src/path-restart-in-yield.ts",
         "line": 2,
-        "contains": [
-          "End not proven for one step of walk in walk."
-        ]
+        "contains": ["End not proven for one step of walk in walk."]
       },
       {
         "code": "CP200",
         "file": "src/path-restart-in-yield.ts",
         "line": 2,
-        "contains": [
-          "End not proven for the recursion walk -> walk."
-        ]
+        "contains": ["End not proven for the recursion walk -> walk."]
       },
       {
         "code": "CP200",
         "file": "src/path-target-throws.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2275,9 +2009,7 @@
         "code": "CP200",
         "file": "src/path-template-converts.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2291,9 +2023,7 @@
         "code": "CP200",
         "file": "src/path-throw-in-case.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2307,9 +2037,7 @@
         "code": "CP200",
         "file": "src/path-throw-in-catch-pattern.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2323,17 +2051,13 @@
         "code": "CP200",
         "file": "src/path-throw-then-yield.ts",
         "line": 2,
-        "contains": [
-          "Contract not proven for end of the while loop in step."
-        ]
+        "contains": ["Contract not proven for end of the while loop in step."]
       },
       {
         "code": "CP200",
         "file": "src/path-too-early.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP402",
@@ -2355,9 +2079,7 @@
         "code": "CP200",
         "file": "src/path-using.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over values in run."
-        ]
+        "contains": ["End not proven for the for...of over values in run."]
       },
       {
         "code": "CP401",
@@ -2371,9 +2093,7 @@
         "code": "CP200",
         "file": "src/path-yield-behind-optional-chain.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for end of the while loop in step."
-        ]
+        "contains": ["Contract not proven for end of the while loop in step."]
       },
       {
         "code": "CP401",
@@ -2387,17 +2107,13 @@
         "code": "CP200",
         "file": "src/path-yield-in-case.ts",
         "line": 2,
-        "contains": [
-          "Contract not proven for end of the while loop in step."
-        ]
+        "contains": ["Contract not proven for end of the while loop in step."]
       },
       {
         "code": "CP200",
         "file": "src/path-yield-in-default.ts",
         "line": 3,
-        "contains": [
-          "Contract not proven for end of the for loop in g."
-        ]
+        "contains": ["Contract not proven for end of the for loop in g."]
       },
       {
         "code": "CP401",
@@ -2427,9 +2143,7 @@
         "code": "CP200",
         "file": "src/pattern-any.ts",
         "line": 17,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -2459,9 +2173,7 @@
         "code": "CP200",
         "file": "src/pattern-default-in-object.ts",
         "line": 17,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -2491,9 +2203,7 @@
         "code": "CP200",
         "file": "src/pattern-default-iterator.ts",
         "line": 17,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -2523,9 +2233,7 @@
         "code": "CP200",
         "file": "src/pattern-getter-in-for-head.ts",
         "line": 17,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -2555,9 +2263,7 @@
         "code": "CP200",
         "file": "src/pattern-getter-in-list.ts",
         "line": 17,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -2572,17 +2278,13 @@
         "severity": "warning",
         "file": "src/round-forever-by-computed-name.ts",
         "line": 3,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/round-forever-by-computed-name.ts",
         "line": 5,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP200",
@@ -2597,53 +2299,41 @@
         "severity": "warning",
         "file": "src/round-forever-by-pattern.ts",
         "line": 4,
-        "contains": [
-          "Not proven that start goes on after this await."
-        ]
+        "contains": ["Not proven that start goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/round-inner-forever-behind-function.ts",
         "line": 8,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/round-inner-forever-behind-function.ts",
         "line": 8,
-        "contains": [
-          "End not proven for a round of runForever in run."
-        ]
+        "contains": ["End not proven for a round of runForever in run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/round-inner-forever-behind-function.ts",
         "line": 10,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/round-inner-forever-behind-method.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/round-inner-forever-behind-method.ts",
         "line": 14,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP402",
@@ -2657,43 +2347,33 @@
         "code": "CP200",
         "file": "src/round-inner-forever-behind-method.ts",
         "line": 14,
-        "contains": [
-          "End not proven for a round of runForever in Server.run."
-        ]
+        "contains": ["End not proven for a round of runForever in Server.run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/round-inner-forever-stored.ts",
         "line": 10,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/round-inner-forever-stored.ts",
         "line": 13,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/round-inner-forever-stored.ts",
         "line": 13,
-        "contains": [
-          "End not proven for a round of runForever in run."
-        ]
+        "contains": ["End not proven for a round of runForever in run."]
       },
       {
         "code": "CP200",
         "file": "src/runs-state-of-set.ts",
         "line": 17,
-        "contains": [
-          "End not proven for the call new Set<number>([0]).forEach(...) in program."
-        ]
+        "contains": ["End not proven for the call new Set<number>([0]).forEach(...) in program."]
       },
       {
         "code": "CP200",
@@ -2723,9 +2403,7 @@
         "code": "CP200",
         "file": "src/target-iterator-in-a-nested-target.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -2755,9 +2433,7 @@
         "code": "CP200",
         "file": "src/target-nested-array-target.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -2787,9 +2463,7 @@
         "code": "CP200",
         "file": "src/target-nested-target-in-while.ts",
         "line": 11,
-        "contains": [
-          "Contract not proven for end of the while loop in run."
-        ]
+        "contains": ["Contract not proven for end of the while loop in run."]
       },
       {
         "code": "CP402",
@@ -2819,9 +2493,7 @@
         "code": "CP200",
         "file": "src/target-target-of-for-of-plain.ts",
         "line": 10,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -2835,9 +2507,7 @@
         "code": "CP200",
         "file": "src/target-target-of-for-of-plain.ts",
         "line": 11,
-        "contains": [
-          "Contract not proven for end of the for...of loop in run."
-        ]
+        "contains": ["Contract not proven for end of the for...of loop in run."]
       },
       {
         "code": "CP401",
@@ -2867,9 +2537,7 @@
         "code": "CP200",
         "file": "src/target-target-of-for-of.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -2883,9 +2551,7 @@
         "code": "CP200",
         "file": "src/target-target-of-for-of.ts",
         "line": 12,
-        "contains": [
-          "Contract not proven for end of the for...of loop in run."
-        ]
+        "contains": ["Contract not proven for end of the for...of loop in run."]
       },
       {
         "code": "CP401",
@@ -2899,120 +2565,92 @@
         "code": "CP200",
         "file": "src/target-target-of-for-of.ts",
         "line": 16,
-        "contains": [
-          "Contract not proven for return value of run."
-        ]
+        "contains": ["Contract not proven for return value of run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/timer-early-return-before-timer.ts",
         "line": 10,
-        "contains": [
-          "Not proven that early goes on after this await."
-        ]
+        "contains": ["Not proven that early goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/timer-early-return-before-timer.ts",
         "line": 13,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/timer-early-return-before-timer.ts",
         "line": 14,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/timer-early-return-timer.ts",
         "line": 5,
-        "contains": [
-          "Not proven that pause goes on after this await."
-        ]
+        "contains": ["Not proven that pause goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/timer-early-return-timer.ts",
         "line": 10,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/timer-early-return-timer.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/timer-executor-default.ts",
         "line": 2,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/timer-executor-default.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/timer-throw-before-timer.ts",
         "line": 10,
-        "contains": [
-          "Not proven that early goes on after this await."
-        ]
+        "contains": ["Not proven that early goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/timer-throw-before-timer.ts",
         "line": 14,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/timer-throw-before-timer.ts",
         "line": 16,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP200",
         "file": "src/traversal-apply-from-library.ts",
         "line": 7,
-        "contains": [
-          "End not proven for Reflect.apply(Array.from, Array, [ones()]) in run."
-        ]
+        "contains": ["End not proven for Reflect.apply(Array.from, Array, [ones()]) in run."]
       },
       {
         "code": "CP200",
         "file": "src/traversal-apply-from-library.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the call Reflect.apply(...) in run."
-        ]
+        "contains": ["End not proven for the call Reflect.apply(...) in run."]
       },
       {
         "code": "CP402",
@@ -3034,9 +2672,7 @@
         "code": "CP200",
         "file": "src/traversal-assigned-by-for-var.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3066,9 +2702,7 @@
         "code": "CP200",
         "file": "src/traversal-assigned-by-pattern.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3098,9 +2732,7 @@
         "code": "CP200",
         "file": "src/traversal-assigned-by-shorthand-default.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3138,9 +2770,7 @@
         "code": "CP200",
         "file": "src/traversal-assigned-by-shorthand.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3170,9 +2800,7 @@
         "code": "CP200",
         "file": "src/traversal-assigned-by-var.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3194,9 +2822,7 @@
         "code": "CP200",
         "file": "src/traversal-bound-argument.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3242,9 +2868,7 @@
         "code": "CP200",
         "file": "src/traversal-class-returns-shared.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3258,9 +2882,7 @@
         "code": "CP200",
         "file": "src/traversal-constant-of-map-from-this.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP401",
@@ -3290,9 +2912,7 @@
         "code": "CP200",
         "file": "src/traversal-default-of-parameter.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3306,9 +2926,7 @@
         "code": "CP200",
         "file": "src/traversal-entries-of-map-second.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over all.entries() in run."
-        ]
+        "contains": ["End not proven for the for...of over all.entries() in run."]
       },
       {
         "code": "CP401",
@@ -3322,9 +2940,7 @@
         "code": "CP200",
         "file": "src/traversal-for-each-map-value.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the call all.forEach(...) in run."
-        ]
+        "contains": ["End not proven for the call all.forEach(...) in run."]
       },
       {
         "code": "CP401",
@@ -3354,9 +2970,7 @@
         "code": "CP200",
         "file": "src/traversal-generator-default.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over read() in run."
-        ]
+        "contains": ["End not proven for the for...of over read() in run."]
       },
       {
         "code": "CP401",
@@ -3394,17 +3008,13 @@
         "code": "CP200",
         "file": "src/traversal-head-writes-length.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP200",
         "file": "src/traversal-helper-behind-helper.ts",
         "line": 10,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3434,9 +3044,7 @@
         "code": "CP200",
         "file": "src/traversal-kept-by-function.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP401",
@@ -3459,17 +3067,13 @@
         "severity": "warning",
         "file": "src/traversal-kept-by-function.ts",
         "line": 11,
-        "contains": [
-          "Not proven that run goes on after this await."
-        ]
+        "contains": ["Not proven that run goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/traversal-key-assigned-in-helper.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over all in run."
-        ]
+        "contains": ["End not proven for the for...of over all in run."]
       },
       {
         "code": "CP401",
@@ -3483,9 +3087,7 @@
         "code": "CP200",
         "file": "src/traversal-key-deleted-in-helper.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over all in run."
-        ]
+        "contains": ["End not proven for the for...of over all in run."]
       },
       {
         "code": "CP401",
@@ -3507,9 +3109,7 @@
         "code": "CP200",
         "file": "src/traversal-key-of-other-value.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the for...of over all in run."
-        ]
+        "contains": ["End not proven for the for...of over all in run."]
       },
       {
         "code": "CP401",
@@ -3531,9 +3131,7 @@
         "code": "CP200",
         "file": "src/traversal-list-entry-value.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over list.entries() in run."
-        ]
+        "contains": ["End not proven for the for...of over list.entries() in run."]
       },
       {
         "code": "CP401",
@@ -3555,9 +3153,7 @@
         "code": "CP200",
         "file": "src/traversal-list-kept-by-generator.ts",
         "line": 10,
-        "contains": [
-          "End not proven for the for...of over read([1]) in run."
-        ]
+        "contains": ["End not proven for the for...of over read([1]) in run."]
       },
       {
         "code": "CP402",
@@ -3579,17 +3175,13 @@
         "code": "CP200",
         "file": "src/traversal-list-made-for-inner-generator.ts",
         "line": 12,
-        "contains": [
-          "End not proven for the for...of over outer() in run."
-        ]
+        "contains": ["End not proven for the for...of over outer() in run."]
       },
       {
         "code": "CP200",
         "file": "src/traversal-list-value.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP401",
@@ -3603,9 +3195,7 @@
         "code": "CP200",
         "file": "src/traversal-map-or-set.ts",
         "line": 2,
-        "contains": [
-          "End not proven for the for...of over all in grow."
-        ]
+        "contains": ["End not proven for the for...of over all in grow."]
       },
       {
         "code": "CP401",
@@ -3643,9 +3233,7 @@
         "code": "CP200",
         "file": "src/traversal-name-in-default-array.ts",
         "line": 5,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -3675,9 +3263,7 @@
         "code": "CP200",
         "file": "src/traversal-name-in-default.ts",
         "line": 5,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP402",
@@ -3707,9 +3293,7 @@
         "code": "CP200",
         "file": "src/traversal-named-callback.ts",
         "line": 5,
-        "contains": [
-          "End not proven for the call new Set<number>([1]).forEach(...) in run."
-        ]
+        "contains": ["End not proven for the call new Set<number>([1]).forEach(...) in run."]
       },
       {
         "code": "CP402",
@@ -3723,17 +3307,13 @@
         "code": "CP200",
         "file": "src/traversal-recursion-other-list.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the recursion fill -> fill."
-        ]
+        "contains": ["End not proven for the recursion fill -> fill."]
       },
       {
         "code": "CP200",
         "file": "src/traversal-recursion-other-list.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3747,9 +3327,7 @@
         "code": "CP200",
         "file": "src/traversal-recursion-swaps.ts",
         "line": 5,
-        "contains": [
-          "End not proven for the recursion fill -> fill."
-        ]
+        "contains": ["End not proven for the recursion fill -> fill."]
       },
       {
         "code": "CP401",
@@ -3763,9 +3341,7 @@
         "code": "CP200",
         "file": "src/traversal-recursion-swaps.ts",
         "line": 10,
-        "contains": [
-          "End not proven for the for...of over shared in run."
-        ]
+        "contains": ["End not proven for the for...of over shared in run."]
       },
       {
         "code": "CP402",
@@ -3795,9 +3371,7 @@
         "code": "CP200",
         "file": "src/traversal-rest-callback.ts",
         "line": 2,
-        "contains": [
-          "End not proven for the call new Set<number>([1]).forEach(...) in run."
-        ]
+        "contains": ["End not proven for the call new Set<number>([1]).forEach(...) in run."]
       },
       {
         "code": "CP401",
@@ -3819,9 +3393,7 @@
         "code": "CP200",
         "file": "src/traversal-stringify-replacer.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over list in run."
-        ]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP401",
@@ -3851,25 +3423,19 @@
         "code": "CP200",
         "file": "src/traversal-take-assigned-count.ts",
         "line": 10,
-        "contains": [
-          "End not proven for the call ones().take(limit).toArray(...) in run."
-        ]
+        "contains": ["End not proven for the call ones().take(limit).toArray(...) in run."]
       },
       {
         "code": "CP200",
         "file": "src/traversal-take-calculated-infinity.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the call ones().take(limit).toArray(...) in run."
-        ]
+        "contains": ["End not proven for the call ones().take(limit).toArray(...) in run."]
       },
       {
         "code": "CP200",
         "file": "src/traversal-take-number-of-caller.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the call ones().take(count).toArray(...) in run."
-        ]
+        "contains": ["End not proven for the call ones().take(count).toArray(...) in run."]
       },
       {
         "code": "CP200",
@@ -3884,772 +3450,592 @@
         "severity": "warning",
         "file": "src/turn-caught-before-timer.ts",
         "line": 9,
-        "contains": [
-          "Not proven that fails goes on after this await."
-        ]
+        "contains": ["Not proven that fails goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-caught-before-timer.ts",
         "line": 13,
-        "contains": [
-          "Not proven that early goes on after this await."
-        ]
+        "contains": ["Not proven that early goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-caught-before-timer.ts",
         "line": 17,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-caught-before-timer.ts",
         "line": 18,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-helpers-in-a-circle.ts",
         "line": 7,
-        "contains": [
-          "Not proven that one goes on after this await."
-        ]
+        "contains": ["Not proven that one goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-helpers-in-a-circle.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the recursion one -> two -> one."
-        ]
+        "contains": ["End not proven for the recursion one -> two -> one."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-helpers-in-a-circle.ts",
         "line": 11,
-        "contains": [
-          "Not proven that two goes on after this await."
-        ]
+        "contains": ["Not proven that two goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-helpers-in-a-circle.ts",
         "line": 14,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-helpers-in-a-circle.ts",
         "line": 15,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-in-if-of-caller.ts",
         "line": 7,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-in-if-of-caller.ts",
         "line": 9,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-in-if-of-caller.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-loop.ts",
         "line": 7,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-loop.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for end of the for...of loop in poll."
-        ]
+        "contains": ["Contract not proven for end of the for...of loop in poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-loop.ts",
         "line": 9,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-loop.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-plain-awaits-nothing.ts",
         "line": 10,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-plain-awaits-nothing.ts",
         "line": 11,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-returned-choice.ts",
         "line": 9,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-returned-choice.ts",
         "line": 10,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-switch-without-match.ts",
         "line": 7,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-switch-without-match.ts",
         "line": 10,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-switch-without-match.ts",
         "line": 12,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-timer-behind-and.ts",
         "line": 7,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-timer-behind-and.ts",
         "line": 8,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-timer-behind-and.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-timer-in-one-branch.ts",
         "line": 6,
-        "contains": [
-          "Not proven that maybe goes on after this await."
-        ]
+        "contains": ["Not proven that maybe goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/turn-timer-in-one-branch.ts",
         "line": 9,
-        "contains": [
-          "Not proven that poll goes on after this await."
-        ]
+        "contains": ["Not proven that poll goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/turn-timer-in-one-branch.ts",
         "line": 10,
-        "contains": [
-          "End not proven for the recursion poll -> poll."
-        ]
+        "contains": ["End not proven for the recursion poll -> poll."]
       },
       {
         "code": "CP200",
         "file": "src/wait-all-of-one-choice.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-all-of-one-choice.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-any-of-resolved.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-any-of-resolved.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-comma.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-comma.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-default-of-pattern.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-default-of-pattern.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-executor-behind-timer.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-executor-behind-timer.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-executor-by-name.ts",
         "line": 10,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-executor-by-name.ts",
         "line": 11,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-executor-in-microtask-callback.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-executor-in-microtask-callback.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-executor-on-one-path.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-executor-on-one-path.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-finally.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-finally.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-generator-passes-on.ts",
         "line": 10,
-        "contains": [
-          "Not proven that twice goes on after this yield*."
-        ]
+        "contains": ["Not proven that twice goes on after this yield*."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-generator-passes-on.ts",
         "line": 11,
-        "contains": [
-          "Not proven that twice goes on after this yield*."
-        ]
+        "contains": ["Not proven that twice goes on after this yield*."]
       },
       {
         "code": "CP200",
         "file": "src/wait-generator-passes-on.ts",
         "line": 14,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-generator-passes-on.ts",
         "line": 15,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-generator-with-one-path.ts",
         "line": 8,
-        "contains": [
-          "Not proven that ticks goes on after this await."
-        ]
+        "contains": ["Not proven that ticks goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-generator-with-one-path.ts",
         "line": 13,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-generator-with-one-path.ts",
         "line": 14,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-helper-with-loop.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over jobs in drain."
-        ]
+        "contains": ["End not proven for the for...of over jobs in drain."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-helper-with-loop.ts",
         "line": 8,
-        "contains": [
-          "Not proven that drain goes on after this await."
-        ]
+        "contains": ["Not proven that drain goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-helper-with-loop.ts",
         "line": 12,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-helper-with-loop.ts",
         "line": 13,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-helpers-call-each-other.ts",
         "line": 8,
-        "contains": [
-          "Not proven that even goes on after this await."
-        ]
+        "contains": ["Not proven that even goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-helpers-call-each-other.ts",
         "line": 8,
-        "contains": [
-          "End not proven for the recursion even -> odd -> even."
-        ]
+        "contains": ["End not proven for the recursion even -> odd -> even."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-helpers-call-each-other.ts",
         "line": 10,
-        "contains": [
-          "Not proven that even goes on after this await."
-        ]
+        "contains": ["Not proven that even goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-helpers-call-each-other.ts",
         "line": 15,
-        "contains": [
-          "Not proven that odd goes on after this await."
-        ]
+        "contains": ["Not proven that odd goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-helpers-call-each-other.ts",
         "line": 17,
-        "contains": [
-          "Not proven that odd goes on after this await."
-        ]
+        "contains": ["Not proven that odd goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-helpers-call-each-other.ts",
         "line": 21,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-helpers-call-each-other.ts",
         "line": 22,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-or.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-or.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-plain-helper.ts",
         "line": 13,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-plain-helper.ts",
         "line": 14,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-thenable-arrow.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/wait-thenable-arrow.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/wait-wait-that-nobody-awaits.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-F9z-resolve.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in f may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in f may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-F9z-resolve.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-and.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-and.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-await-using-nothing.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-await-using-nothing.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-for-await-objects.ts",
         "line": 4,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-for-await-objects.ts",
         "line": 5,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-for-await-own-generator.ts",
         "line": 7,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-for-await-own-generator.ts",
         "line": 8,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-helper-calls-itself.ts",
         "line": 4,
-        "contains": [
-          "Not proven that down goes on after this await."
-        ]
+        "contains": ["Not proven that down goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-helper-calls-itself.ts",
         "line": 8,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-helper-calls-itself.ts",
         "line": 9,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-helper-with-a-path-without-wait.ts",
         "line": 8,
-        "contains": [
-          "Not proven that maybe goes on after this await."
-        ]
+        "contains": ["Not proven that maybe goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-helper-with-a-path-without-wait.ts",
         "line": 12,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-helper-with-a-path-without-wait.ts",
         "line": 13,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-new-promise-resolved.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-new-promise-resolved.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
@@ -4664,94 +4050,72 @@
         "severity": "warning",
         "file": "src/waiting-on-one-path.ts",
         "line": 8,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-queue-microtask.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in f may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in f may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-queue-microtask.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-race-of-resolved.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-race-of-resolved.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-race.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in f may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in f may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-race.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-resolved-at-once.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in f may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in f may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-resolved-at-once.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-set.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-set.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
@@ -4765,118 +4129,90 @@
         "code": "CP200",
         "file": "src/waiting-then-of-resolved.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-then-of-resolved.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-then.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in f may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in f may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-then.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-thenable.ts",
         "line": 3,
-        "contains": [
-          "Wait not proven: a round of runForever in f may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in f may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-thenable.ts",
         "line": 4,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-wait-on-one-branch-in-the-body.ts",
         "line": 7,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-wait-on-one-branch-in-the-body.ts",
         "line": 7,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/waiting-wait-on-one-branch.ts",
         "line": 7,
-        "contains": [
-          "Wait not proven: a round of runForever in run may let no other code run."
-        ]
+        "contains": ["Wait not proven: a round of runForever in run may let no other code run."]
       },
       {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting-wait-on-one-branch.ts",
         "line": 8,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ]
+        "contains": ["Not proven that (anonymous function) goes on after this await."]
       },
       {
         "code": "CP200",
         "file": "src/whole-array-from-any.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the call Array.from(...) in f."
-        ]
+        "contains": ["End not proven for the call Array.from(...) in f."]
       },
       {
         "code": "CP200",
         "file": "src/whole-drop-infinity.ts",
         "line": 7,
-        "contains": [
-          "End not proven for one step of g().drop(1e999) in f."
-        ]
+        "contains": ["End not proven for one step of g().drop(1e999) in f."]
       },
       {
         "code": "CP200",
         "file": "src/whole-from-entries.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the call Object.fromEntries(...) in f."
-        ]
+        "contains": ["End not proven for the call Object.fromEntries(...) in f."]
       },
       {
         "code": "CP200",
         "file": "src/whole-lend.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the for...of over values in f."
-        ]
+        "contains": ["End not proven for the for...of over values in f."]
       },
       {
         "code": "CP401",
@@ -4898,9 +4234,7 @@
         "code": "CP200",
         "file": "src/whole-new-object-of-a-parameter.ts",
         "line": 2,
-        "contains": [
-          "End not proven for the for...of over values in f."
-        ]
+        "contains": ["End not proven for the for...of over values in f."]
       },
       {
         "code": "CP401",
@@ -4914,9 +4248,7 @@
         "code": "CP200",
         "file": "src/whole-new-object.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the for...of over all in f."
-        ]
+        "contains": ["End not proven for the for...of over all in f."]
       },
       {
         "code": "CP402",
@@ -4946,33 +4278,25 @@
         "code": "CP200",
         "file": "src/whole-new-set-any.ts",
         "line": 8,
-        "contains": [
-          "End not proven for new Set(...) in f."
-        ]
+        "contains": ["End not proven for new Set(...) in f."]
       },
       {
         "code": "CP200",
         "file": "src/whole-promise-all.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the call Promise.all(...) in f."
-        ]
+        "contains": ["End not proven for the call Promise.all(...) in f."]
       },
       {
         "code": "CP200",
         "file": "src/whole-take-infinity.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the call g().take(1e999).toArray(...) in f."
-        ]
+        "contains": ["End not proven for the call g().take(1e999).toArray(...) in f."]
       },
       {
         "code": "CP200",
         "file": "src/whole-this-in-the-run.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the for...of over all in f."
-        ]
+        "contains": ["End not proven for the for...of over all in f."]
       },
       {
         "code": "CP401",
@@ -4986,9 +4310,7 @@
         "code": "CP200",
         "file": "src/whole-this-parameter-only-reads.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over all in f."
-        ]
+        "contains": ["End not proven for the for...of over all in f."]
       },
       {
         "code": "CP402",
@@ -5010,17 +4332,13 @@
         "code": "CP200",
         "file": "src/whole-uint8array.ts",
         "line": 7,
-        "contains": [
-          "End not proven for new Uint8Array(...) in f."
-        ]
+        "contains": ["End not proven for new Uint8Array(...) in f."]
       },
       {
         "code": "CP200",
         "file": "src/whole-without-this.ts",
         "line": 7,
-        "contains": [
-          "End not proven for the for...of over all in f."
-        ]
+        "contains": ["End not proven for the for...of over all in f."]
       },
       {
         "code": "CP402",
