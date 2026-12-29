@@ -12,23 +12,26 @@ import (
 // The members of the project that syntax and the library run without a call in
 // the source.
 const (
-	toStringMember  = "toString"
-	valueOfMember   = "valueOf"
-	toJSONMember    = "toJSON"
-	nextName        = "next"
-	throwMember     = "throw"
-	doneMember      = "done"
-	returnMember    = "return"
-	doneValueMember = "value"
-	ancestorMember  = "__proto__"
+	toStringMember = "toString"
+	valueOfMember  = "valueOf"
+	toJSONMember   = "toJSON"
+	nextName       = "next"
+	throwMember    = "throw"
+	doneMember     = "done"
+	// asyncDisposeName and asyncIteratorName name well-known symbols.
+	asyncDisposeName  = "asyncDispose"
+	asyncIteratorName = "asyncIterator"
+	returnMember      = "return"
+	doneValueMember   = "value"
+	ancestorMember    = "__proto__"
 )
 
 // followedSymbols are the well-known symbols whose members the graph runs where
 // the language runs them, except toStringTag, which is only read.
 func followedSymbols() map[string]bool {
 	return map[string]bool{
-		symbolMember("iterator"): true, symbolMember("asyncIterator"): true, symbolMember("hasInstance"): true,
-		symbolMember("toPrimitive"): true, symbolMember("dispose"): true, symbolMember("asyncDispose"): true,
+		symbolMember("iterator"): true, symbolMember(asyncIteratorName): true, symbolMember("hasInstance"): true,
+		symbolMember("toPrimitive"): true, symbolMember("dispose"): true, symbolMember(asyncDisposeName): true,
 		symbolMember("toStringTag"): true,
 	}
 }
@@ -288,7 +291,7 @@ func (flow *programFlow) convertValue(site *shimast.Node, value *valueCell) {
 		converted = flow.listGroup(flow.groupOf(value)).held.cell
 	}
 
-	for _, name := range []string{toStringMember, valueOfMember, symbolMember("toPrimitive"), symbolMember("toStringTag")} {
+	for _, name := range conversionMembers() {
 		flow.runMember(site, converted, name, noArguments(), flow.ignored)
 		flow.runStanding(site, value, name, noArguments(), flow.ignored)
 	}
@@ -302,6 +305,11 @@ func (flow *programFlow) convertValue(site *shimast.Node, value *valueCell) {
 			flow.convertValue(site, flow.member(held, elementsName))
 		}
 	})
+}
+
+// conversionMembers are the members that a conversion of an object runs.
+func conversionMembers() []string {
+	return []string{toStringMember, valueOfMember, symbolMember("toPrimitive"), symbolMember("toStringTag")}
 }
 
 // convertsElements reports whether the conversion of an object converts its elements too.
@@ -342,13 +350,7 @@ func (flow *programFlow) iterate(site *shimast.Node, value *valueCell) *valueCel
 		flow.each(value, func(held *entity) { flow.elementsOf(held, elements) })
 	}
 
-	if flow.hasElementGetter {
-		flow.each(value, func(held *entity) {
-			flow.each(flow.hiddenMember(held, elementsName).getters, func(getter *entity) {
-				flow.runHidden(site, getter, flow.only(held), nil, elements)
-			})
-		})
-	}
+	flow.readElements(site, value, elements)
 
 	for _, name := range iteratorMembers() {
 		iterators, _ := flow.result(site, value, name)
@@ -360,13 +362,27 @@ func (flow *programFlow) iterate(site *shimast.Node, value *valueCell) *valueCel
 	return elements
 }
 
+// readElements runs the getters that stand under an index.
+func (flow *programFlow) readElements(site *shimast.Node, value, elements *valueCell) {
+	if !flow.hasElementGetter {
+		return
+	}
+
+	flow.each(value, func(held *entity) {
+		flow.each(flow.hiddenMember(held, elementsName).getters, func(getter *entity) {
+			flow.runHidden(site, getter, flow.only(held), nil, elements)
+		})
+	})
+}
+
 // iteratorMembers are the methods that give an iterator.
 func iteratorMembers() []string {
-	return []string{symbolMember("iterator"), symbolMember("asyncIterator")}
+	return []string{symbolMember("iterator"), symbolMember(asyncIteratorName)}
 }
 
 // delegate is yield*: it is an iteration, and what throw gives the generator goes to the
-// throw of the iterator (https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-generator-function-definitions-runtime-semantics-evaluation).
+// throw of the iterator
+// (https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-generator-function-definitions)
 func (flow *programFlow) delegate(node *shimast.Node, value *valueCell) *valueCell {
 	elements := flow.iterate(node, value)
 
@@ -414,7 +430,7 @@ func (flow *programFlow) runIterator(
 		flow.runMember(site, iterators, method, arguments, rounds)
 	}
 
-	if kind == symbolMember("asyncIterator") {
+	if kind == symbolMember(asyncIteratorName) {
 		rounds = flow.settle(site, rounds)
 	}
 
@@ -430,9 +446,9 @@ func (flow *programFlow) runIterator(
 // asynchronous disposal gives
 // (https://tc39.es/proposal-explicit-resource-management/#sec-dispose).
 func (flow *programFlow) dispose(site *shimast.Node, value *valueCell) {
-	disposed, _ := flow.result(site, value, symbolMember("asyncDispose"))
+	disposed, _ := flow.result(site, value, symbolMember(asyncDisposeName))
 	flow.runMember(site, value, symbolMember("dispose"), noArguments(), flow.ignored)
-	flow.runMember(site, value, symbolMember("asyncDispose"), noArguments(), disposed)
+	flow.runMember(site, value, symbolMember(asyncDisposeName), noArguments(), disposed)
 	flow.settle(site, disposed)
 }
 

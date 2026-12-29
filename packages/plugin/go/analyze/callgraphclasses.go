@@ -45,13 +45,24 @@ func (flow *programFlow) noteHeritage(heir *shimast.Node, clauses *shimast.NodeL
 
 	for _, clause := range clauses.Nodes {
 		for _, heritage := range clause.AsHeritageClause().Types.Nodes {
-			for _, declaration := range flow.declarationsOf(namedInHeritage(heritage)) {
-				if base := declaredBase(declaration); base != nil {
-					flow.subclasses[base] = append(flow.subclasses[base], heir)
-				}
+			for _, base := range flow.basesNamed(heritage) {
+				flow.subclasses[base] = append(flow.subclasses[base], heir)
 			}
 		}
 	}
+}
+
+// basesNamed are the classes and the interfaces that a part of a heritage names.
+func (flow *programFlow) basesNamed(heritage *shimast.Node) []*shimast.Node {
+	var bases []*shimast.Node
+
+	for _, declaration := range flow.declarationsOf(namedInHeritage(heritage)) {
+		if base := declaredBase(declaration); base != nil {
+			bases = append(bases, base)
+		}
+	}
+
+	return bases
 }
 
 // namedInHeritage is what names the class or the interface in a clause: an expression after
@@ -69,18 +80,30 @@ func (flow *programFlow) noteMembers(class *shimast.Node) {
 	flow.noteHolder(constructorMember, class)
 
 	for _, member := range class.Members() {
-		if member.Kind == shimast.KindConstructor {
-			for _, parameter := range member.Parameters() {
-				if isParameterProperty(parameter) {
-					flow.noteHolder(parameter.Name().Text(), class)
-				}
-			}
-		} else if member.Name() != nil {
-			if name, isKnown := flow.memberName(member.Name()); isKnown {
-				flow.noteHolder(name, class)
+		for _, name := range namesDeclared(member) {
+			if known, isKnown := flow.memberName(name); isKnown {
+				flow.noteHolder(known, class)
 			}
 		}
 	}
+}
+
+// namesDeclared are the names that a member of a class declares: its own, or those of the
+// parameters of the constructor that are fields.
+func namesDeclared(member *shimast.Node) []*shimast.Node {
+	var names []*shimast.Node
+
+	if member.Kind == shimast.KindConstructor {
+		for _, parameter := range member.Parameters() {
+			if isParameterProperty(parameter) {
+				names = append(names, parameter.Name())
+			}
+		}
+	} else if member.Name() != nil {
+		names = append(names, member.Name())
+	}
+
+	return names
 }
 
 func (flow *programFlow) noteHolder(name string, class *shimast.Node) {
@@ -154,21 +177,23 @@ func (flow *programFlow) standingFor(current *shimchecker.Type, name string) *va
 	}
 
 	for _, constituent := range flow.graph.analyzer.constituentsOf(current) {
-		if constituent.Flags()&shimchecker.TypeFlagsObject == noFlags || flow.isShapeless(constituent) {
-			continue
-		}
-
-		shared := flow.standingShape(constituent, name)
-		flow.move(flow.grouped(shared), standing)
-
-		for _, class := range flow.namedBy(constituent) {
-			if held := flow.class(class).instance; !shared.holds[held] && flow.holds(class, name) {
-				flow.put(standing, held)
-			}
+		if constituent.Flags()&shimchecker.TypeFlagsObject != noFlags && !flow.isShapeless(constituent) {
+			flow.addStanding(standing, constituent, name)
 		}
 	}
 
 	return standing
+}
+
+func (flow *programFlow) addStanding(standing *valueCell, current *shimchecker.Type, name string) {
+	shared := flow.standingShape(current, name)
+	flow.move(flow.grouped(shared), standing)
+
+	for _, class := range flow.namedBy(current) {
+		if held := flow.class(class).instance; !shared.holds[held] && flow.holds(class, name) {
+			flow.put(standing, held)
+		}
+	}
 }
 
 // holds reports whether a class, or one that it extends, declares a member.
@@ -260,9 +285,8 @@ func (flow *programFlow) shapeOf(current *shimchecker.Type) string {
 	own := typeText(current)
 
 	if len(shimchecker.Checker_getIndexInfosOfType(checker, current)) > settings.EmptyLength ||
-		len(shimchecker.Checker_getSignaturesOfType(checker, current, shimchecker.SignatureKindCall)) > settings.EmptyLength ||
-		len(shimchecker.Checker_getSignaturesOfType(checker, current, shimchecker.SignatureKindConstruct)) >
-			settings.EmptyLength {
+		flow.countSignatures(current, shimchecker.SignatureKindCall) > settings.EmptyLength ||
+		flow.countSignatures(current, shimchecker.SignatureKindConstruct) > settings.EmptyLength {
 		return own
 	}
 
@@ -289,26 +313,28 @@ func typeText(current *shimchecker.Type) string {
 	return strconv.FormatUint(uint64(current.Id()), settings.DecimalBase)
 }
 
+// countSignatures is how many ways a type has to be called, or to be constructed.
+func (flow *programFlow) countSignatures(current *shimchecker.Type, kind shimchecker.SignatureKind) int {
+	return len(shimchecker.Checker_getSignaturesOfType(flow.graph.analyzer.checker, current, kind))
+}
+
 // memberText names the type of a member: a method of one signature by the types in it.
 func (flow *programFlow) memberText(current *shimchecker.Type) string {
 	checker := flow.graph.analyzer.checker
-	signatures := shimchecker.Checker_getSignaturesOfType(checker, current, shimchecker.SignatureKindCall)
 
-	if len(signatures) != singleMember || current.Symbol() == nil ||
-		len(shimchecker.Checker_getPropertiesOfType(checker, current)) > settings.EmptyLength ||
-		len(shimchecker.Checker_getSignaturesOfType(checker, current, shimchecker.SignatureKindConstruct)) > settings.EmptyLength {
+	if current.Symbol() == nil || flow.countSignatures(current, shimchecker.SignatureKindCall) != singleMember ||
+		flow.countSignatures(current, shimchecker.SignatureKindConstruct) > settings.EmptyLength ||
+		len(shimchecker.Checker_getPropertiesOfType(checker, current)) > settings.EmptyLength {
 		return typeText(current)
 	}
 
-	signature := signatures[settings.FirstElement]
-	if len(signature.TypeParameters()) > settings.EmptyLength || signature.ThisParameter() != nil ||
-		signature.HasRestParameter() || signature.MinArgumentCount() != len(signature.Parameters()) {
-		return typeText(current)
-	}
-
+	signature := shimchecker.Checker_getSignaturesOfType(
+		checker, current, shimchecker.SignatureKindCall,
+	)[settings.FirstElement]
 	result := checker.GetReturnTypeOfSignature(signature)
-	if result.Flags()&shimchecker.TypeFlagsBooleanLike != noFlags {
-		// The type of a predicate is boolean.
+
+	if !isPlainSignature(signature) || result.Flags()&shimchecker.TypeFlagsBooleanLike != noFlags {
+		// The type that a predicate gives is boolean too.
 		return typeText(current)
 	}
 
@@ -318,6 +344,13 @@ func (flow *programFlow) memberText(current *shimchecker.Type) string {
 	}
 
 	return strings.Join(texts, " ")
+}
+
+// isPlainSignature reports whether a signature is told by the types of its parameters and its
+// result alone.
+func isPlainSignature(signature *shimchecker.Signature) bool {
+	return len(signature.TypeParameters()) == settings.EmptyLength && signature.ThisParameter() == nil &&
+		!signature.HasRestParameter() && signature.MinArgumentCount() == len(signature.Parameters())
 }
 
 // namedBy are the classes whose heritage leads to the class or the interface of a type.

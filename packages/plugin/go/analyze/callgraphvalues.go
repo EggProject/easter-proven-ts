@@ -90,13 +90,13 @@ type entity struct {
 // valueCell is a place that holds entities: an expression, a variable, a member,
 // the result of a function.
 type valueCell struct {
-	holds    map[*entity]bool
-	inOrder  []*entity
-	watchers []*cellWatcher
+	holds map[*entity]bool
 	// source is the expression or the pattern whose type says what a value from outside in
 	// the cell can be, or nil.
-	source *shimast.Node
-	queued bool
+	source   *shimast.Node
+	inOrder  []*entity
+	watchers []*cellWatcher
+	queued   bool
 }
 
 // cellWatcher is told once of every entity of a cell, in the order of arrival.
@@ -130,7 +130,8 @@ func typedCell(source *shimast.Node) *valueCell {
 func newEntity(kind entityKind, node *shimast.Node) *entity {
 	return &entity{
 		node: node, members: map[string]*valueCell{}, every: newCell(), getters: newCell(), setters: newCell(),
-		parents: newCell(), uncovered: newCell(), copies: newCell(), declared: map[string]bool{}, settles: nil, alone: nil, origin: nil,
+		parents: newCell(), uncovered: newCell(), copies: newCell(), declared: map[string]bool{},
+		settles: nil, alone: nil, origin: nil,
 		kind: kind, held: groupKey{cell: nil, filter: keepsEverything()},
 		overrides: false, runsTogether: false, bound: false, mixed: false, named: false,
 	}

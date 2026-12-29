@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,7 +42,7 @@ func operations() []operation {
 			name:   "a template",
 			member: `toString(): string { BODY return ""; }`,
 			stated: `toString(): string`,
-			use:    `void ` + "`" + `${object}` + "`" + `;`,
+			use:    "void `${object}`;",
 		},
 		{
 			name:   "a sum",
@@ -59,8 +60,14 @@ func operations() []operation {
 			name:   "the name of an object",
 			member: `get [Symbol.toStringTag](): string { BODY return ""; }`,
 			stated: `readonly [Symbol.toStringTag]: string`,
-			use:    `void ` + "`" + `${object}` + "`" + `;`,
+			use:    "void `${object}`;",
 		},
+	}
+}
+
+// protocolOperations run a member that a protocol of the language names.
+func protocolOperations() []operation {
+	return []operation{
 		{
 			name:   "a loop over elements",
 			member: `*[Symbol.iterator](): Generator<number, void> { BODY yield 1; }`,
@@ -68,7 +75,7 @@ func operations() []operation {
 			use:    `for (const one of object) { void one; }`,
 		},
 		{
-			name:   "a spread",
+			name:   "a spread into a list",
 			member: `*[Symbol.iterator](): Generator<number, void> { BODY yield 1; }`,
 			stated: `[Symbol.iterator](): Generator<number, void>`,
 			use:    `void [...object];`,
@@ -86,7 +93,7 @@ func operations() []operation {
 			use:    `void ({} instanceof (object as unknown as new () => object));`,
 		},
 		{
-			name:   "JSON",
+			name:   "a conversion to JSON",
 			member: `toJSON(): number { BODY return 1; }`,
 			stated: `toJSON(): number`,
 			use:    `void JSON.stringify(object);`,
@@ -130,7 +137,7 @@ func holders() []holder {
 				"export class Item { constructor(private readonly other: Shape) {} MEMBER }\n",
 		},
 		{
-			name: "a constant", body: "const object: Item = shared; USE",
+			name: "a constant of the file", body: "const object: Item = shared; USE",
 			text: "class Item { MEMBER }\nconst shared: Item = new Item();\n" +
 				"export function use(): void { const object: Item = shared; USE }\n",
 		},
@@ -151,7 +158,7 @@ func (current *operation) fill(place *holder) string {
 func TestEveryOperationRunsItsMember(test *testing.T) {
 	test.Parallel()
 
-	for _, current := range operations() {
+	for _, current := range slices.Concat(operations(), protocolOperations()) {
 		for _, place := range holders() {
 			test.Run(current.name+" of "+place.name, func(test *testing.T) {
 				test.Parallel()
@@ -184,13 +191,11 @@ func expectNoMessage(test *testing.T, program string) {
 	}
 }
 
-// TestCallsOfOneFile verifies programs that only stand alone: beside others their objects get
-// further messages about sharing.
-func TestCallsOfOneFile(test *testing.T) {
-	test.Parallel()
-
-	for name, program := range map[string]string{
-		"a write through a namespace": `namespace Registry { export let action: () => void = (): void => {}; export function run(): void { action(); } }
+// endlessPrograms run a function of their own again and again.
+func endlessPrograms() map[string]string {
+	return map[string]string{
+		"a write through a namespace": `namespace Registry { export let action: () => void = (): void => {};
+  export function run(): void { action(); } }
 Registry.action = (): void => { Registry.run(); };
 Registry.run();
 export {};
@@ -207,19 +212,32 @@ step.run = start;
 export function start(): number { return short.run(); }
 `,
 		"super in an object literal": `const base: { run(): number } = { run(): number { return start(); } };
-const own: { run(): number } = { __proto__: base, run(): number { return super.run(); } } as { run(): number };
+const own: { run(): number } = { __proto__: base,
+  run(): number { return super.run(); } } as { run(): number };
 export function start(): number { return own.run(); }
 `,
-		"throw of a generator": `class Again extends Error { public again: () => void; public constructor(again: () => void) { super("a"); this.again = again; } }
-function* take(): Generator<number, void> { try { yield 1; } catch (error) { if (error instanceof Again) { error.again(); } } }
-export function run(): void { const steps: Generator<number, void> = take(); steps.next(); steps.throw(new Again(run)); }
+		"throw of a generator": `class Again extends Error { public again: () => void;
+  public constructor(again: () => void) { super("a"); this.again = again; } }
+function* take(): Generator<number, void> { try { yield 1; }
+  catch (error) { if (error instanceof Again) { error.again(); } } }
+export function run(): void { const steps: Generator<number, void> = take();
+  steps.next(); steps.throw(new Again(run)); }
 `,
-		"a rejected Promise": `class Again extends Error { public again: () => Promise<void>; public constructor(again: () => Promise<void>) { super("a"); this.again = again; } }
+		"a rejected Promise": `class Again extends Error { public again: () => Promise<void>;
+  public constructor(again: () => Promise<void>) { super("a"); this.again = again; } }
 export async function run(): Promise<void> {
   try { await Promise.reject(new Again(run)); } catch (error) { if (error instanceof Again) { await error.again(); } }
 }
 `,
-	} {
+	}
+}
+
+// TestCallsOfOneFile verifies programs that only stand alone: beside others their objects get
+// further messages about sharing.
+func TestCallsOfOneFile(test *testing.T) {
+	test.Parallel()
+
+	for name, program := range endlessPrograms() {
 		test.Run("wrong "+name, func(test *testing.T) {
 			test.Parallel()
 			expectUndecided(test, program)
@@ -228,7 +246,8 @@ export async function run(): Promise<void> {
 
 	for name, program := range map[string]string{
 		"super in an object literal": `const base: { run(): number } = { run(): number { return 1; } };
-const own: { run(): number } = { __proto__: base, run(): number { return super.run(); } } as { run(): number };
+const own: { run(): number } = { __proto__: base,
+  run(): number { return super.run(); } } as { run(): number };
 export function start(): number { return own.run(); }
 `,
 		"super with a label": `const base: { go(): string } = { go(): string { return "a"; } };

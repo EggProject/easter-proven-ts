@@ -254,15 +254,23 @@ func (graph *callGraph) runsOf(code *shimast.Node) []codeRun {
 	runs := append(make([]codeRun, settings.EmptyLength, count), graph.runs[code]...)
 
 	for index, each := range shared {
-		for _, target := range each.runs.codes {
-			run := graph.edge(each, target)
-			if !graph.known[run] && !graph.isShared(shared[:index], run) {
-				runs = append(runs, run)
-			}
-		}
+		runs = graph.withShared(runs, shared[:index], each)
 	}
 
 	slices.SortStableFunc(runs, func(left, right codeRun) int { return graph.order(left.site, right.site) })
+
+	return runs
+}
+
+// withShared adds the edges of a shared one that are neither known nor among the shared ones
+// before it.
+func (graph *callGraph) withShared(runs []codeRun, before []sharedRun, shared sharedRun) []codeRun {
+	for _, target := range shared.runs.codes {
+		run := graph.edge(shared, target)
+		if !graph.known[run] && !graph.isShared(before, run) {
+			runs = append(runs, run)
+		}
+	}
 
 	return runs
 }
@@ -297,11 +305,17 @@ func (graph *callGraph) codeOf(parent, child *shimast.Node) *shimast.Node {
 		return nil
 	case parent.Kind == shimast.KindConstructor:
 		return parent.Parent
-	case graph.analyzer.isInlinedForEachCallback(parent) && parent.Name() == nil:
+	case graph.isInlined(parent):
 		return nil
 	default:
 		return parent
 	}
+}
+
+// isInlined reports whether the prover executes a function as a loop of the code around it.
+// One with a name can call itself, so it is a code of its own.
+func (graph *callGraph) isInlined(function *shimast.Node) bool {
+	return function.Name() == nil && graph.analyzer.isInlinedForEachCallback(function)
 }
 
 // isCode reports whether a node is a function with a body of its own.
