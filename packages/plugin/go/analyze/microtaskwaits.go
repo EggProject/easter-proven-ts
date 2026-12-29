@@ -35,19 +35,31 @@ const (
 // still looked for is that nothing is proven, so a round of questions follows each new fact.
 type silenceSearch struct {
 	analyzer *Analyzer
-	known    map[*shimast.Node]silence
-	asked    map[*shimast.Node]bool
+	// round is the function that runForever calls.
+	round *shimast.Node
+	known map[silenceQuestion]silence
+	asked map[silenceQuestion]bool
+	// isRace is set for the promises of a race: a round can end before each of them settles.
+	isRace bool
+}
+
+// silenceQuestion is a function or a constant that a wait leads to, and whether in a race.
+type silenceQuestion struct {
+	node   *shimast.Node
+	isRace bool
 }
 
 // silenceOfRound is what is proven about the waits of a function that runForever calls.
 func (analyzer *Analyzer) silenceOfRound(round *shimast.Node) silence {
-	search := &silenceSearch{analyzer: analyzer, known: map[*shimast.Node]silence{}, asked: nil}
+	search := &silenceSearch{
+		analyzer: analyzer, round: round, known: map[silenceQuestion]silence{}, asked: nil, isRace: false,
+	}
 
 	for {
 		before := len(search.known)
 		known := sumOf(search.known)
 
-		search.asked = map[*shimast.Node]bool{}
+		search.asked = map[silenceQuestion]bool{}
 		answer := search.ofFunction(round)
 
 		if len(search.known) == before && sumOf(search.known) == known {
@@ -56,7 +68,7 @@ func (analyzer *Analyzer) silenceOfRound(round *shimast.Node) silence {
 	}
 }
 
-func sumOf(known map[*shimast.Node]silence) silence {
+func sumOf(known map[silenceQuestion]silence) silence {
 	sum := mayWaitOutside
 	for _, answer := range known {
 		sum += answer
@@ -116,13 +128,70 @@ func (search *silenceSearch) ofAwaited(expression *shimast.Node) silence {
 		return search.ofNew(expression)
 	case shimast.KindCallExpression:
 		return search.ofCall(expression)
+	case shimast.KindIdentifier:
+		return search.ofName(expression)
 	default:
 		return search.ofValue(expression)
 	}
 }
 
-// ofValue is the answer for a value that is written there or that only its type describes. A
-// Promise that is stored can wait for everything.
+// ofName is the answer for a variable. A round begins again only when the waits of the one before
+// are over. So a Promise that every round finds in the same variable is settled from the second
+// round on, whatever it waited for in the first one, and an await of it then waits only for the
+// microtasks (https://tc39.es/ecma262/#sec-performpromisethen). Every other constant is what its
+// declaration makes.
+func (search *silenceSearch) ofName(name *shimast.Node) silence {
+	answer := search.ofValue(name)
+	if answer == alwaysSilent {
+		return answer
+	}
+
+	symbol := search.analyzer.valueSymbol(name)
+	if symbol == nil || symbol.ValueDeclaration() == nil || search.analyzer.isAssignedAnywhere(symbol) {
+		return answer
+	}
+
+	declaration := symbol.ValueDeclaration()
+	if search.isBeforeRounds(declaration) && search.analyzer.isLibraryPromise(name) {
+		return alwaysSilent
+	}
+
+	question := silenceQuestion{node: declaration, isRace: search.isRace}
+	if search.asked[question] || declaration.Kind != shimast.KindVariableDeclaration ||
+		!isConstantDeclaration(declaration) || declaration.Initializer() == nil {
+		return search.known[question]
+	}
+
+	search.asked[question] = true
+
+	if answer = search.ofAwaited(declaration.Initializer()); answer != mayWaitOutside {
+		search.known[question] = answer
+	}
+
+	return answer
+}
+
+// isBeforeRounds reports whether a variable has its value before the first round, and the same
+// one in all of them.
+func (search *silenceSearch) isBeforeRounds(declaration *shimast.Node) bool {
+	around := outerFunction(declaration)
+
+	return !search.isRace && (around == nil || around != search.round && isInside(search.round, around)) &&
+		!isInside(declaration, search.round)
+}
+
+// isLibraryPromise reports whether the type of an expression is the Promise of the library. An
+// object that only has a method then can wait again each time.
+func (analyzer *Analyzer) isLibraryPromise(expression *shimast.Node) bool {
+	return all(membersOf(analyzer.checker.GetTypeAtLocation(expression)), func(part *shimchecker.Type) bool {
+		symbol := part.Symbol()
+
+		return isSettled(part) || symbol != nil && symbol.Name() == promiseTypeName &&
+			isStandardLibraryFile(sourceFileOf(symbol.Declarations()[settings.FirstElement]))
+	})
+}
+
+// ofValue is the answer for a value that is written there or that only its type describes.
 func (search *silenceSearch) ofValue(expression *shimast.Node) silence {
 	isWritten := expression.Kind == shimast.KindArrayLiteralExpression || isFunctionExpression(expression) ||
 		expression.Kind == shimast.KindRegularExpressionLiteral
@@ -276,7 +345,10 @@ func (search *silenceSearch) ofPromiseCall(call *shimast.Node, name string) sile
 		return mayWaitOutside
 	}
 
+	isRace := search.isRace
+	search.isRace = isRace || name == raceOfPromises || name == anyOfPromises
 	answers := search.ofEach(list.Elements())
+	search.isRace = isRace
 
 	switch name {
 	case allMethod, allSettledMethod:
@@ -328,15 +400,16 @@ func (search *silenceSearch) ofFunction(function *shimast.Node) silence {
 		return mayWaitOutside
 	}
 
-	if search.asked[function] {
-		return search.known[function]
+	question := silenceQuestion{node: function, isRace: search.isRace}
+	if search.asked[question] {
+		return search.known[question]
 	}
 
-	search.asked[function] = true
+	search.asked[question] = true
 
 	answer := search.ofBody(function)
 	if answer != mayWaitOutside {
-		search.known[function] = answer
+		search.known[question] = answer
 	}
 
 	return answer
