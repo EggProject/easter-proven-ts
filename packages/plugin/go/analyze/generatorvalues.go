@@ -43,21 +43,21 @@ func (prover *prover) withElement(current *loop, loopNode *shimast.Node) *loop {
 	}
 
 	known, _ := prover.state.get(element)
-	start, next, facts, isCalculated := prover.elementsBetween(call, generator, yielded, known.term)
 
-	if !isCalculated {
+	steps := prover.elementsBetween(call, generator, yielded, known.term)
+	if steps == nil {
 		return current
 	}
 
 	extended := *current
-	extended.entryPath = slices.Concat(current.entryPath, facts)
-	extended.endPath = slices.Concat(current.endPath, facts)
+	extended.entryPath = slices.Concat(current.entryPath, steps.facts)
+	extended.endPath = slices.Concat(current.endPath, steps.facts)
 	extended.bindings = append(slices.Clone(current.bindings), loopBinding{
 		symbol: element, name: element.Name(), value: len(current.slots), absent: len(current.slots) + singleArgument,
 	})
 	present := smt.BooleanLiteral(false)
 	extended.slots = append(slices.Clone(current.slots),
-		loopSlot{state: known.term, initial: start, next: next, label: element.Name()},
+		loopSlot{state: known.term, initial: steps.start, next: steps.next, label: element.Name()},
 		loopSlot{state: present, initial: present, next: present, label: element.Name() + " is undefined"},
 	)
 
@@ -77,19 +77,25 @@ func (prover *prover) elementOfRound(loop *shimast.Node) *shimast.Symbol {
 		return nil
 	}
 
-	known, isKnown := prover.state.get(symbol)
-	if !isKnown || !known.isScalar() || known.mayBeAbsent() || known.term.Sort != smt.Float {
+	if _, isNumber := prover.numberOf(symbol); !isNumber {
 		return nil
 	}
 
 	return symbol
 }
 
+// elementSteps are the elements that a generator calculates, each from the one before.
+type elementSteps struct {
+	start, next smt.Term
+	// facts are known about the parameters of the generator and about the calculation.
+	facts []smt.Term
+}
+
 // elementsBetween is the first element that a call of a generator gives, and the one behind an
-// element, with what is known about the parameters of the generator.
+// element, or nil when one of them is no number for certain.
 func (prover *prover) elementsBetween(
 	call, generator *shimast.Node, yielded *yieldedVariable, element smt.Term,
-) (smt.Term, smt.Term, []smt.Term, bool) {
+) *elementSteps {
 	before, obligations, observe, reads := prover.state, len(prover.obligations), len(prover.observe), len(prover.reads)
 	prover.state = before.copied()
 
@@ -108,7 +114,11 @@ func (prover *prover) elementsBetween(
 	next, givesNumber := prover.numberAfter(symbol, yielded.updates)
 
 	// What is known about a calculation such as next % 10 holds in every round.
-	return start, next, slices.Concat(facts, prover.hypotheses[hypotheses:]), startsWithNumber && givesNumber
+	if !startsWithNumber || !givesNumber {
+		return nil
+	}
+
+	return &elementSteps{start: start, next: next, facts: slices.Concat(facts, prover.hypotheses[hypotheses:])}
 }
 
 // bindGiven gives the parameters of a function the numbers that a call gives them, and says what is
@@ -121,20 +131,26 @@ func (prover *prover) bindGiven(function, call *shimast.Node) []smt.Term {
 			continue
 		}
 
-		argument, isGiven := prover.analyzer.valueGiven(call, parameter)
-		if !isGiven || argument == nil {
-			continue
-		}
-
-		given := prover.freshVariable(smt.Float)
-
-		if fact, isBounded := prover.analyzer.numberGiven(argument, given); isBounded {
-			prover.state.set(parameter.Symbol(), scalarValue(given))
-			facts = append(facts, fact)
+		if argument, isGiven := prover.analyzer.valueGiven(call, parameter); isGiven && argument != nil {
+			facts = append(facts, prover.bindNumber(parameter.Symbol(), argument)...)
 		}
 	}
 
 	return facts
+}
+
+// bindNumber gives a variable the number of an expression, and says what is known about it.
+func (prover *prover) bindNumber(symbol *shimast.Symbol, expression *shimast.Node) []smt.Term {
+	given := prover.freshVariable(smt.Float)
+
+	fact, isBounded := prover.analyzer.numberGiven(expression, given)
+	if !isBounded {
+		return nil
+	}
+
+	prover.state.set(symbol, scalarValue(given))
+
+	return []smt.Term{fact}
 }
 
 // numberAfter is the number that a variable has after some changes.
@@ -143,25 +159,34 @@ func (prover *prover) numberAfter(symbol *shimast.Symbol, changes []*shimast.Nod
 		prover.value(change)
 	}
 
-	known, isKnown := prover.state.get(symbol)
+	return prover.numberOf(symbol)
+}
 
-	return known.term, isKnown && known.isScalar() && !known.mayBeAbsent() && known.term.Sort == smt.Float
+// lastLoop is the while or for statement at the end of a generator that runs every statement of its
+// block in each round, or nil.
+func lastLoop(generator *shimast.Node) *shimast.Node {
+	statements := generator.Body().Statements()
+	if len(statements) == settings.EmptyLength || generator.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags {
+		return nil
+	}
+
+	loop := statements[len(statements)-singleMember]
+
+	if loop.Kind != shimast.KindWhileStatement && loop.Kind != shimast.KindForStatement ||
+		loop.Statement().Kind != shimast.KindBlock ||
+		contains(loop, func(part *shimast.Node) bool { return part.Kind == shimast.KindContinueStatement }) {
+		return nil
+	}
+
+	return loop
 }
 
 // yieldedBy is the variable whose value each round of the last loop of a generator gives, or nil.
 // The generator gives nothing before this loop, and the changes of the variable are the only ones
 // in the program. What ends the generator earlier only leaves elements out.
 func (analyzer *Analyzer) yieldedBy(generator *shimast.Node) *yieldedVariable {
-	statements := generator.Body().Statements()
-	if len(statements) == settings.EmptyLength || generator.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags {
-		return nil
-	}
-
-	last := len(statements) - singleMember
-	loop := statements[last]
-
-	if loop.Kind != shimast.KindWhileStatement && loop.Kind != shimast.KindForStatement ||
-		loop.Statement().Kind != shimast.KindBlock || !yieldsAtOnePlace(generator) {
+	loop := lastLoop(generator)
+	if loop == nil || !yieldsAtOnePlace(generator) {
 		return nil
 	}
 
@@ -173,17 +198,14 @@ func (analyzer *Analyzer) yieldedBy(generator *shimast.Node) *yieldedVariable {
 	}
 
 	symbol := analyzer.variableOf(yieldedName(round[position]))
-	if symbol == nil || symbol.ValueDeclaration() == nil {
+	before := generator.Body().Statements()
+
+	if symbol == nil || symbol.ValueDeclaration() == nil ||
+		!isStartedOnce(symbol.ValueDeclaration(), loop, before[:len(before)-singleMember]) {
 		return nil
 	}
 
 	found := &yieldedVariable{declaration: symbol.ValueDeclaration(), first: nil, updates: nil}
-
-	if !isStartedOnce(found.declaration, loop, statements[:last]) ||
-		contains(loop, func(part *shimast.Node) bool { return part.Kind == shimast.KindContinueStatement }) {
-		return nil
-	}
-
 	found.first = changesIn(round[:position])
 	found.updates = changesIn(round[position:])
 

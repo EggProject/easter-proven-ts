@@ -74,13 +74,12 @@ func (search *traversalSearch) endOfProjectCall(call *shimast.Node) (string, boo
 
 	inner := search.inside(function, call)
 
+	reasons := make([]string, settings.EmptyLength, len(returned))
 	for _, expression := range returned {
-		if reason := inner.endOf(expression); reason != "" {
-			return reason, true
-		}
+		reasons = append(reasons, inner.endOf(expression))
 	}
 
-	return "", true
+	return firstReason(reasons...), true
 }
 
 // literalOfConstant is the object literal that a constant holds, or nil. Every use of the constant
@@ -124,35 +123,43 @@ func (analyzer *Analyzer) onlyReadsElements(expression *shimast.Node) bool {
 // functionInLiteral is the function that an object literal has under a name, or nil. A spread and
 // a calculated name can replace it.
 func (analyzer *Analyzer) functionInLiteral(literal *shimast.Node, name string) *shimast.Node {
-	var found *shimast.Node
+	properties := literal.Properties()
+	named := slices.DeleteFunc(slices.Clone(properties), func(property *shimast.Node) bool {
+		current := analyzer.nameInLiteral(property)
 
-	for _, property := range literal.Properties() {
-		current := nameOfMember(property)
-		if current == "" && property.Name() != nil && property.Name().Kind == shimast.KindComputedPropertyName &&
-			analyzer.isIteratorName(property.Name().Expression()) {
-			current = iteratorSymbol
-		}
+		return current != "" && current != name
+	})
 
-		if current == "" || current == name && found != nil {
-			return nil
-		}
-
-		if current != name {
-			continue
-		}
-
-		found = property
-		if property.Kind == shimast.KindPropertyAssignment {
-			found = skipOuter(property.Initializer())
-		}
+	if len(named) != singleMember || analyzer.nameInLiteral(named[settings.FirstElement]) == "" {
+		return nil
 	}
 
-	if found == nil || found.Kind != shimast.KindMethodDeclaration && !isFunctionExpression(found) ||
-		found.Body() == nil {
+	found := named[settings.FirstElement]
+	if found.Kind == shimast.KindPropertyAssignment {
+		found = skipOuter(found.Initializer())
+	}
+
+	if !isPlainMember(found) {
 		return nil
 	}
 
 	return found
+}
+
+// isPlainMember reports whether a node is a method or a function with a body.
+func isPlainMember(node *shimast.Node) bool {
+	return (node.Kind == shimast.KindMethodDeclaration || isFunctionExpression(node)) && node.Body() != nil
+}
+
+// nameInLiteral is the name of a property, with @@iterator for Symbol.iterator, or "" for one
+// that is calculated.
+func (analyzer *Analyzer) nameInLiteral(property *shimast.Node) string {
+	if name := property.Name(); name != nil && name.Kind == shimast.KindComputedPropertyName &&
+		analyzer.isIteratorName(name.Expression()) {
+		return iteratorSymbol
+	}
+
+	return nameOfMember(property)
 }
 
 // returnsOnlyThis reports whether a method only returns its object, as every iterator of the
@@ -216,35 +223,49 @@ func (search *traversalSearch) stepsEnd(literal, next *shimast.Node) bool {
 // for this traversal, starts with a number and changes only in next. It reports false when next
 // changes something else, or when a finally block can change a variable behind return.
 func (search *traversalSearch) leftForNextCall(literal, next *shimast.Node) ([]*shimast.Symbol, bool) {
+	if hasPart(next.Body(), leavesStepUnknown) {
+		return nil, false
+	}
+
 	var carried []*shimast.Symbol
 
-	isKnown := !hasPart(next.Body(), func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindThisKeyword || node.Kind == shimast.KindTryStatement ||
-			shimast.IsFunctionLike(node) && node != next {
-			return true
-		}
-
-		if node.Kind != shimast.KindIdentifier || !isWriteTarget(node) {
-			return false
-		}
-
-		symbol := search.analyzer.variableOf(node)
+	isKnown := all(writtenNames(next), func(name *shimast.Node) bool {
+		symbol := search.analyzer.variableOf(name)
 		if symbol == nil || symbol.ValueDeclaration() == nil {
-			return true
-		}
-
-		if isInside(symbol.ValueDeclaration(), next) {
 			return false
 		}
 
-		if !slices.Contains(carried, symbol) {
-			carried = append(carried, symbol)
+		if isInside(symbol.ValueDeclaration(), next) || slices.Contains(carried, symbol) {
+			return true
 		}
 
-		return !search.startsWith(symbol, literal, next)
+		carried = append(carried, symbol)
+
+		return search.startsWith(symbol, literal, next)
 	})
 
 	return carried, isKnown
+}
+
+// leavesStepUnknown reports whether a part of next can change the iterator in another way than by
+// an assignment in front of its result.
+func leavesStepUnknown(part *shimast.Node) bool {
+	return part.Kind == shimast.KindThisKeyword || part.Kind == shimast.KindTryStatement || shimast.IsFunctionLike(part)
+}
+
+// writtenNames are the names that the code of a function assigns.
+func writtenNames(function *shimast.Node) []*shimast.Node {
+	var names []*shimast.Node
+
+	contains(function.Body(), func(node *shimast.Node) bool {
+		if node.Kind == shimast.KindIdentifier && isWriteTarget(node) {
+			names = append(names, node)
+		}
+
+		return false
+	})
+
+	return names
 }
 
 // startsWith reports whether a variable is made with a number for the traversal that an iterator
@@ -252,6 +273,7 @@ func (search *traversalSearch) leftForNextCall(literal, next *shimast.Node) ([]*
 func (search *traversalSearch) startsWith(symbol *shimast.Symbol, literal, next *shimast.Node) bool {
 	declaration := symbol.ValueDeclaration()
 	home := outerFunction(literal)
+
 	if !search.isStarted(home) || declaration.Kind != shimast.KindVariableDeclaration ||
 		declaration.Initializer() == nil ||
 		!isPlainCalculation(declaration.Initializer()) || home.Body().Kind != shimast.KindBlock ||
@@ -318,12 +340,7 @@ func (prover *prover) bindConstants(function *shimast.Node) []smt.Term {
 		}
 
 		bound[symbol] = true
-		given := prover.freshVariable(smt.Float)
-
-		if fact, isBounded := prover.analyzer.numberGiven(symbol.ValueDeclaration().Initializer(), given); isBounded {
-			prover.state.set(symbol, scalarValue(given))
-			facts = append(facts, fact)
-		}
+		facts = append(facts, prover.bindNumber(symbol, symbol.ValueDeclaration().Initializer())...)
 
 		return false
 	})

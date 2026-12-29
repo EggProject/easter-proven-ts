@@ -1,9 +1,13 @@
 package analyze_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
+
+// onlyFirst replaces a text at its first place.
+const onlyFirst = 1
 
 // changedLine is a correct program and what makes it endless when it replaces a part of it.
 type changedLine struct {
@@ -23,8 +27,10 @@ all();
 	return []changedLine{
 		{name: "a limit that is never met", program: program, part: "limit = 4", endless: "limit = Infinity"},
 		{name: "a step that goes by", program: program, part: "left > limit", endless: "left === limit + 0.5"},
-		{name: "a result that is never done", program: program, part: "{ done: true, value: undefined }",
-			endless: "{ done: false, value: 0 }"},
+		{
+			name: "a result that is never done", program: program, part: "{ done: true, value: undefined }",
+			endless: "{ done: false, value: 0 }",
+		},
 		{name: "a state that starts again", program: program, part: "left += 1", endless: "left = 1"},
 		{
 			name: "a state that falls back", program: program, part: "left += 1;",
@@ -37,15 +43,18 @@ all();
 func readGenerators() []changedLine {
 	const (
 		digits = `function* digits(): Generator<number> {
-  let digit = 0; for (;;) { yield digit; digit = (digit + 1) % 10; } }
-export function until(): number { for (const value of digits()) { if (value === 3) { return value; } } return 0; }
+  let digit = 0;
+  for (;;) { yield digit; digit = (digit + 1) % 10; } }
+export function until(): number {
+  for (const value of digits()) { if (value === 3) { return value; } } return 0; }
 `
 		count = `function* range(count: number): Generator<number> { for (let n = 0; n < count; n += 1) { yield n; } }
 function all(): number { let sum = 0; for (const value of range(4)) { sum += value; } return sum; }
 all();
 `
 		wide = `function* copy(list: Iterable<number>): Generator<number> { for (const value of list) { yield value; } }
-function all(): number { const numbers: number[] = [1]; let sum = 0; for (const value of copy(numbers)) { sum += value; }
+function all(): number { const numbers: number[] = [1]; let sum = 0;
+  for (const value of copy(numbers)) { sum += value; }
   return sum; }
 all();
 `
@@ -74,7 +83,9 @@ export function all(values: number[]): void { for (const value of values) { USE 
 `
 
 	using := func(name, use, part, endless string) changedLine {
-		return changedLine{name: name, program: strings.Replace(program, "USE", use, 1), part: part, endless: endless}
+		return changedLine{
+			name: name, program: strings.Replace(program, "USE", use, onlyFirst), part: part, endless: endless,
+		}
 	}
 
 	return []changedLine{
@@ -93,7 +104,7 @@ export function all(values: number[]): void { for (const value of values) { USE 
 func TestTheEndDependsOnTheReader(test *testing.T) {
 	test.Parallel()
 
-	for _, current := range append(append(writtenIterators(), readGenerators()...), usesOfList()...) {
+	for _, current := range slices.Concat(writtenIterators(), readGenerators(), usesOfList()) {
 		test.Run(current.name, func(test *testing.T) {
 			test.Parallel()
 
@@ -102,13 +113,18 @@ func TestTheEndDependsOnTheReader(test *testing.T) {
 			}
 
 			expectNoMessage(test, current.program)
-
-			program := strings.Replace(current.program, current.part, current.endless, 1)
-			if strings.Contains(program, "add.") {
-				program = strings.Replace(program, "return list.length", "return list.push(value)", 1)
-			}
-
-			expectUndecided(test, program)
+			expectUndecided(test, current.changed())
 		})
 	}
+}
+
+// changed is the endless program. A function that another one calls through call, apply or bind
+// adds to the list there.
+func (current *changedLine) changed() string {
+	program := strings.Replace(current.program, current.part, current.endless, onlyFirst)
+	if !strings.Contains(program, "add.") {
+		return program
+	}
+
+	return strings.ReplaceAll(program, "return list.length", "return list.push(value)")
 }

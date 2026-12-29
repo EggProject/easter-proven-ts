@@ -895,13 +895,7 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 		return
 	}
 
-	if function := growth.analyzer.calledCode(call, callee); function != nil {
-		growth.inFunction(call, function)
-
-		return
-	}
-
-	if function := growth.analyzer.codePassed(call, callee); function != nil {
+	if function := growth.analyzer.codeRun(call, callee); function != nil {
 		growth.inFunction(call, function)
 
 		return
@@ -924,22 +918,21 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 	}
 }
 
+// codeRun is the function of the project that a call runs, itself or through a method that every
+// function has, or nil.
+func (analyzer *Analyzer) codeRun(call, callee *shimast.Node) *shimast.Node {
+	if function := analyzer.calledCode(call, callee); function != nil {
+		return function
+	}
+
+	return analyzer.codePassed(call, callee)
+}
+
 // codePassed is the function of the project that call, apply, Reflect.apply or a call of what bind
 // gives runs, or nil. One that names this can get the value that is read there.
 func (analyzer *Analyzer) codePassed(call, callee *shimast.Node) *shimast.Node {
-	var passed *shimast.Node
-
-	switch {
-	case call.Kind != shimast.KindCallExpression:
-		return nil
-	case callee.Kind == shimast.KindPropertyAccessExpression && analyzer.reflects(callee) &&
-		len(call.Arguments()) != settings.EmptyLength:
-		passed = call.Arguments()[settings.FirstArgument]
-	case analyzer.runsPlainly(call, callMethod), analyzer.runsPlainly(call, applyMethod):
-		passed = callee.Expression()
-	case callee.Kind == shimast.KindCallExpression && analyzer.runsPlainly(callee, bindMethod):
-		passed = skipOuter(callee.Expression()).Expression()
-	default:
+	passed := analyzer.valuePassed(call, callee)
+	if passed == nil {
 		return nil
 	}
 
@@ -950,6 +943,26 @@ func (analyzer *Analyzer) codePassed(call, callee *shimast.Node) *shimast.Node {
 	}
 
 	return function
+}
+
+// valuePassed is the expression of the function that codePassed looks for, or nil.
+func (analyzer *Analyzer) valuePassed(call, callee *shimast.Node) *shimast.Node {
+	switch {
+	case call.Kind != shimast.KindCallExpression:
+		return nil
+	case callee.Kind == shimast.KindPropertyAccessExpression && analyzer.reflects(callee):
+		if len(call.Arguments()) == settings.EmptyLength {
+			return nil
+		}
+
+		return call.Arguments()[settings.FirstArgument]
+	case analyzer.runsPlainly(call, callMethod), analyzer.runsPlainly(call, applyMethod):
+		return callee.Expression()
+	case callee.Kind == shimast.KindCallExpression && analyzer.runsPlainly(callee, bindMethod):
+		return skipOuter(callee.Expression()).Expression()
+	default:
+		return nil
+	}
 }
 
 // isBoundForCall reports whether a call of bind makes a function that the code calls at once and
@@ -1084,9 +1097,7 @@ func (growth *growthSearch) inGrowing(call *shimast.Node, method string) {
 func insertsBySplice(arguments []*shimast.Node) bool {
 	const argumentsInFrontOfAdded = 2
 
-	return len(arguments) > argumentsInFrontOfAdded || slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
-		return argument.Kind == shimast.KindSpreadElement
-	})
+	return len(arguments) > argumentsInFrontOfAdded || slices.ContainsFunc(arguments, isSpread)
 }
 
 // inUnknown judges code that the search does not see: it can add an element, unless

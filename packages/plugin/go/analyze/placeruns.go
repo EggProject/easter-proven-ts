@@ -451,7 +451,7 @@ func changingFunctions() []endingGroup {
 		{disposableStack, "", "adopt defer dispose move use", none},
 		{asyncDisposableStack, "", "adopt defer disposeAsync move use", none},
 		{objectConstructorName, "", "assign", none},
-		{"URLSearchParams", "", "append delete set sort", none},
+		{searchParametersName, "", "append delete set sort", none},
 	}
 }
 

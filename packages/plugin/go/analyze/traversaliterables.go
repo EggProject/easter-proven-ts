@@ -35,6 +35,9 @@ type traversalSearch struct {
 	isShared bool
 }
 
+// searchParametersName is the class of the platform for the parameters of an address.
+const searchParametersName = "URLSearchParams"
+
 // unknownIterator is the reason for an iterable whose iterator is not known.
 const unknownIterator = "the code that gives its elements is not known, so it may never say that it is done"
 
@@ -66,19 +69,7 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 			return firstReason(other.endOf(expression.Left), other.endOf(expression.Right))
 		}
 	case shimast.KindIdentifier:
-		if search.analyzer.namesPairs(iterable) {
-			return ""
-		}
-
-		if made := search.analyzer.madeIterator(iterable); made != nil {
-			return search.readBy(iterable).endOf(made)
-		}
-
-		if literal := search.analyzer.literalOfConstant(iterable); literal != nil {
-			return search.readBy(iterable).endOf(literal)
-		}
-
-		return search.endOfValue(iterable, search.analyzer.checker.GetTypeAtLocation(search.madeBehind(iterable)))
+		return search.endOfNamed(iterable)
 	case shimast.KindCallExpression, shimast.KindNewExpression:
 		if reason, known := search.endOfMade(iterable); known {
 			return reason
@@ -89,6 +80,23 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 	}
 
 	return search.endOfValue(iterable, search.analyzer.checker.GetTypeAtLocation(iterable))
+}
+
+// endOfNamed is endOf for a name.
+func (search *traversalSearch) endOfNamed(name *shimast.Node) string {
+	if search.analyzer.namesPairs(name) {
+		return ""
+	}
+
+	if made := search.analyzer.madeIterator(name); made != nil {
+		return search.readBy(name).endOf(made)
+	}
+
+	if literal := search.analyzer.literalOfConstant(name); literal != nil {
+		return search.readBy(name).endOf(literal)
+	}
+
+	return search.endOfValue(name, search.analyzer.checker.GetTypeAtLocation(search.madeBehind(name)))
 }
 
 // endOfMade is endOf for a call or a new whose iterator is known.
@@ -141,14 +149,20 @@ func (analyzer *Analyzer) madeIterator(identifier *shimast.Node) *shimast.Node {
 // project, or a method of the standard library that gives the elements of its
 // object.
 func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
-	analyzer := search.analyzer
-	if generator := analyzer.calledGenerator(call); generator != nil {
+	if generator := search.analyzer.calledGenerator(call); generator != nil {
 		return search.endOfGenerator(generator, call), true
 	}
 
 	if reason, known := search.endOfProjectCall(call); known {
 		return reason, true
 	}
+
+	return search.endOfLibraryCall(call)
+}
+
+// endOfLibraryCall is endOfCall for a method of the standard library.
+func (search *traversalSearch) endOfLibraryCall(call *shimast.Node) (string, bool) {
+	analyzer := search.analyzer
 
 	returned := analyzer.checker.GetTypeAtLocation(call)
 	if !analyzer.callsStandardLibrary(call) || isArrayType(analyzer, returned) {
@@ -434,7 +448,7 @@ func (analyzer *Analyzer) makesPairs(made *shimast.Node) bool {
 	callee := skipOuter(made.Expression())
 
 	return callee.Kind == shimast.KindIdentifier &&
-		slices.Contains([]string{"Headers", "URLSearchParams", "FormData"}, callee.Text()) &&
+		slices.Contains([]string{"Headers", searchParametersName, "FormData"}, callee.Text()) &&
 		analyzer.isPlatformName(callee)
 }
 
@@ -514,13 +528,7 @@ func (analyzer *Analyzer) extendedCollection(current *shimchecker.Type) *shimche
 		current = analyzer.checker.GetBaseConstraintOfType(current)
 	}
 
-	if current == nil || current.Symbol() == nil || current.Symbol().ValueDeclaration() == nil ||
-		!isClass(current.Symbol().ValueDeclaration()) {
-		return current
-	}
-
-	extended := extendedClass(current.Symbol().ValueDeclaration())
-	if extended == nil || extended.Kind != shimast.KindIdentifier || !analyzer.isGlobalLibrary(extended) {
+	if current == nil || current.Symbol() == nil || !analyzer.extendsLibrary(current.Symbol().ValueDeclaration()) {
 		return current
 	}
 
@@ -530,6 +538,17 @@ func (analyzer *Analyzer) extendedCollection(current *shimchecker.Type) *shimche
 	}
 
 	return bases[settings.FirstElement]
+}
+
+// extendsLibrary reports whether a declaration is a class that extends one of the library.
+func (analyzer *Analyzer) extendsLibrary(declaration *shimast.Node) bool {
+	if declaration == nil || !isClass(declaration) {
+		return false
+	}
+
+	extended := extendedClass(declaration)
+
+	return extended != nil && extended.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(extended)
 }
 
 // collectionsOf are the kinds of values that a type stands for. undefined and null are none:

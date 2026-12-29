@@ -670,7 +670,7 @@ func webFunctions() []endingGroup {
 		{"ParentNode", document + "parentnode-", "querySelector querySelectorAll", keeps.converting()},
 		{"Document NonElementParentNode", document + "nonelementparentnode-", "getElementById", keeps.converting()},
 		{
-			"URLSearchParams", address + "urlsearchparams-", "append delete get getAll has set size sort",
+			searchParametersName, address + "urlsearchparams-", "append delete get getAll has set size sort",
 			keeps.converting(),
 		},
 		{"Body", fetching + "dom-body-", "arrayBuffer blob formData json text", keeps},

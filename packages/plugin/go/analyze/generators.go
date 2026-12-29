@@ -343,36 +343,49 @@ func (prover *prover) endsByMeasure(loop *shimast.Node, given []smt.Term) bool {
 // one of the values that the calls in the program give, as in range(3) and range(list.length). It
 // is empty when one of these calls is not known. A call outside of the program can give Infinity.
 // This is the propagation of constants over calls
-// (https://courses.cs.washington.edu/courses/cse501/04wi/papers/callahan-pldi86.pdf).
+// (https://pages.cs.wisc.edu/~fischer/cs701.f14/INTERPROCEDURAL-ANALYSIS-AUX/SummaryFns.html).
 func (prover *prover) numbersGiven(function *shimast.Node) []smt.Term {
 	var given []smt.Term
 
 	for _, parameter := range parametersOf(function) {
-		current, isKnown := prover.state.get(parameter.Symbol())
-		if !isKnown || !current.isScalar() || current.mayBeAbsent() || current.term.Sort != smt.Float {
-			continue
-		}
-
-		var values []smt.Term
-
-		if prover.analyzer.everyReader(function, map[*shimast.Node]bool{}, func(call *shimast.Node) bool {
-			argument, isGiven := prover.analyzer.valueGiven(call, parameter)
-			if !isGiven || argument == nil {
-				return false
-			}
-
-			value, isBounded := prover.analyzer.numberGiven(argument, current.term)
-			if !slices.Contains(values, value) {
-				values = append(values, value)
-			}
-
-			return isBounded
-		}) && len(values) > settings.EmptyLength {
-			given = append(given, smt.Or(values...))
+		if number, isNumber := prover.numberOf(parameter.Symbol()); isNumber {
+			given = append(given, prover.analyzer.valuesGiven(function, parameter, number)...)
 		}
 	}
 
 	return given
+}
+
+// numberOf is the number that a variable holds, and whether it is one for certain.
+func (prover *prover) numberOf(symbol *shimast.Symbol) (smt.Term, bool) {
+	known, isKnown := prover.state.get(symbol)
+
+	return known.term, isKnown && known.isScalar() && !known.mayBeAbsent() && known.term.Sort == smt.Float
+}
+
+// valuesGiven says that the number of a parameter is one of those that the calls give, or nothing
+// when a call is not known.
+func (analyzer *Analyzer) valuesGiven(function, parameter *shimast.Node, number smt.Term) []smt.Term {
+	var values []smt.Term
+
+	isKnown := analyzer.everyReader(function, map[*shimast.Node]bool{}, func(call *shimast.Node) bool {
+		argument, isGiven := analyzer.valueGiven(call, parameter)
+		if !isGiven || argument == nil {
+			return false
+		}
+
+		value, isBounded := analyzer.numberGiven(argument, number)
+		if !slices.Contains(values, value) {
+			values = append(values, value)
+		}
+
+		return isBounded
+	})
+	if !isKnown || len(values) == settings.EmptyLength {
+		return nil
+	}
+
+	return []smt.Term{smt.Or(values...)}
 }
 
 // numberGiven is what an argument says about the parameter that gets it: its value, the range of
@@ -476,28 +489,39 @@ func (analyzer *Analyzer) everyReader(
 
 	visited[function] = true
 
-	switch call := withOuter(function).Parent; {
-	case function.Kind == shimast.KindMethodDeclaration:
+	if function.Kind == shimast.KindMethodDeclaration {
 		return analyzer.everyCallOfMethod(function, accepts)
-	case call.Kind == shimast.KindCallExpression && call.Expression() == withOuter(function) && function.Name() == nil:
+	}
+
+	if call := callOfWhole(function); call != nil && function.Name() == nil {
 		return accepts(call)
 	}
 
+	return analyzer.everyCallOfNamed(function, accepts)
+}
+
+// everyCallOfNamed is everyReader for a function that a declaration or a constant names.
+func (analyzer *Analyzer) everyCallOfNamed(function *shimast.Node, accepts func(call *shimast.Node) bool) bool {
 	declaration := declarationOfFunction(function)
 	if declaration == nil || declaration.Symbol() == nil || declaration != function && function.Name() != nil {
 		return false
 	}
 
 	return analyzer.everyUse(declaration.Symbol(), func(mention *shimast.Node) bool {
-		if mention.Parent == declaration || isModuleName(mention) {
-			return true
-		}
+		call := callOfWhole(mention)
 
-		call := withOuter(mention).Parent
-
-		return call != nil && call.Kind == shimast.KindCallExpression && call.Expression() == withOuter(mention) &&
-			accepts(call)
+		return mention.Parent == declaration || isModuleName(mention) || call != nil && accepts(call)
 	})
+}
+
+// callOfWhole is the call whose callee is an expression, or nil.
+func callOfWhole(callee *shimast.Node) *shimast.Node {
+	whole := withOuter(callee)
+	if whole.Parent == nil || whole.Parent.Kind != shimast.KindCallExpression || whole.Parent.Expression() != whole {
+		return nil
+	}
+
+	return whole.Parent
 }
 
 // everyCallOfMethod is everyReader for a method. Each call of a method with this name counts, and
@@ -573,18 +597,7 @@ func (found *growth) yieldsToReaders(node *shimast.Node) bool {
 	found.isHidden = true
 
 	for _, code := range codes {
-		if found.analyzer.isFunctionValue(code) {
-			found.unknown = true
-		} else if function := skipOuter(code); isFunctionExpression(function) {
-			found.inFunction(function)
-		} else {
-			found.search(code)
-		}
-
-		if code.Kind != shimast.KindVariableDeclarationList && isLoop(code.Parent) &&
-			assignedExpression(code.Parent) == code {
-			forEachTarget(code, found.inTarget)
-		}
+		found.inReader(code)
 	}
 
 	found.isHidden = false
@@ -594,6 +607,25 @@ func (found *growth) yieldsToReaders(node *shimast.Node) bool {
 	}
 
 	return !slices.ContainsFunc(codes, func(code *shimast.Node) bool { return found.isSearched(outerFunction(code)) })
+}
+
+// inReader searches code that a reader runs between two elements.
+func (found *growth) inReader(code *shimast.Node) {
+	function := skipOuter(code)
+
+	switch {
+	case found.analyzer.isFunctionValue(code):
+		found.unknown = true
+	case isFunctionExpression(function):
+		found.inFunction(function)
+	default:
+		found.search(code)
+	}
+
+	if code.Kind != shimast.KindVariableDeclarationList && isLoop(code.Parent) &&
+		assignedExpression(code.Parent) == code {
+		forEachTarget(code, found.inTarget)
+	}
 }
 
 // codeOfReaders is the code that the readers of a generator in the program run between two
