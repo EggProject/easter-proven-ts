@@ -132,18 +132,22 @@ func (prover *prover) calledOn(node, callee *shimast.Node) (*thenCall, value) {
 }
 
 // receiverOf is the value a method is called on, or an unknown value for any
-// other callee.
+// other callee. It evaluates the whole callee, with the name in object[name].
 func (prover *prover) receiverOf(callee *shimast.Node) value {
 	if callee.Kind == shimast.KindPropertyAccessExpression || callee.Kind == shimast.KindElementAccessExpression {
 		receiver := prover.value(callee.Expression())
 		prover.recordChainStart(callee, receiver)
+
+		if callee.Kind == shimast.KindElementAccessExpression {
+			prover.value(callee.AsElementAccessExpression().ArgumentExpression)
+		}
 
 		return receiver
 	}
 
 	// What makes the function runs in front of the arguments, as take(-1) in take(-1)(2).
 	if callee.Kind != shimast.KindIdentifier && callee.Kind != shimast.KindSuperKeyword &&
-		callee.Kind != shimast.KindImportKeyword && !isFunctionExpression(callee) && !isClass(callee) {
+		callee.Kind != shimast.KindImportKeyword && !isFunctionExpression(callee) {
 		prover.value(callee)
 	}
 
