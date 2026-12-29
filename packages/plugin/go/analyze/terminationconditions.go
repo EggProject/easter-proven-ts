@@ -87,21 +87,33 @@ func factsOfOperator(shown shownCondition, sides *shimast.BinaryExpression) []sh
 
 		return slices.Concat(factsOf(shownCondition{expression: sides.Left, isTrue: shown.isTrue}),
 			factsOf(shownCondition{expression: sides.Right, isTrue: shown.isTrue}))
-	case shimast.KindExclamationEqualsEqualsToken, shimast.KindEqualsEqualsEqualsToken:
-		return differentWhen(shown.isTrue == (operator == shimast.KindExclamationEqualsEqualsToken), sides, isDifferent)
-	case shimast.KindExclamationEqualsToken, shimast.KindEqualsEqualsToken:
-		return differentWhen(shown.isTrue == (operator == shimast.KindExclamationEqualsToken), sides, isLooselyDifferent)
+	case shimast.KindExclamationEqualsEqualsToken, shimast.KindExclamationEqualsToken,
+		shimast.KindEqualsEqualsEqualsToken, shimast.KindEqualsEqualsToken:
+		return factsOfEquality(shown, sides)
 	default:
 		return factsOfOrder(shown)
 	}
 }
 
-// differentWhen are the facts of a comparison that shows that its sides differ, in both orders.
-func differentWhen(shows bool, sides *shimast.BinaryExpression, relation shownRelation) []shownFact {
-	if !shows {
+// factsOfEquality are the facts of a comparison with ===, !==, == or !=: that its sides differ.
+func factsOfEquality(shown shownCondition, sides *shimast.BinaryExpression) []shownFact {
+	operator := sides.OperatorToken.Kind
+
+	if shown.isTrue != slices.Contains([]shimast.Kind{
+		shimast.KindExclamationEqualsEqualsToken, shimast.KindExclamationEqualsToken,
+	}, operator) {
 		return nil
 	}
 
+	if operator == shimast.KindExclamationEqualsToken || operator == shimast.KindEqualsEqualsToken {
+		return factsOfDifference(sides, isLooselyDifferent)
+	}
+
+	return factsOfDifference(sides, isDifferent)
+}
+
+// factsOfDifference are the facts of a comparison that shows that its sides differ, in both orders.
+func factsOfDifference(sides *shimast.BinaryExpression, relation shownRelation) []shownFact {
 	left, right := skipOuter(sides.Left), skipOuter(sides.Right)
 
 	return []shownFact{
@@ -140,21 +152,24 @@ func (fact shownFact) lengthAbove(
 ) *shimast.Node {
 	switch {
 	case fact.compares():
-		least := number
 		if fact.relation == isAtMost {
-			least += nextElement
+			number += nextElement
 		}
 
-		if isLengthRead(fact.right) && isAtLeast(fact.left, least) {
+		if isLengthRead(fact.right) && isAtLeast(fact.left, number) {
 			return fact.right
 		}
-	case number == settings.Zero && isLengthRead(fact.left) &&
-		(fact.relation == isTruthy || isWrittenZero(fact.right)):
+	case number == settings.Zero && fact.showsElement():
 		return fact.left
 	default:
 	}
 
 	return nil
+}
+
+// showsElement reports whether a fact says that the length on its left side is not zero.
+func (fact shownFact) showsElement() bool {
+	return isLengthRead(fact.left) && (fact.relation == isTruthy || isWrittenZero(fact.right))
 }
 
 // isLiteralAtLeast reports whether an expression is a written number that is not below another.
@@ -177,7 +192,7 @@ func (prover *prover) givenVariable(fact shownFact, isNone func(value *shimast.N
 		if !isNullKeyword(fact.right) && !prover.isUndefinedName(fact.right) {
 			return nil
 		}
-	case isBelow, isAtMost:
+	default:
 		return nil
 	}
 

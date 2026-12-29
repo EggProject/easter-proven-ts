@@ -194,27 +194,27 @@ func (prover *prover) areExact(current *loop, terms []smt.Term) bool {
 // of the function that is proven or of the module. A callback that runs in the function
 // begins where its call stands.
 func (prover *prover) isReachedExactly(node *shimast.Node) bool {
-	for ; ; node = node.Parent {
-		parent := node.Parent
+	for prover.entersExactly(node) {
+		function := node.Parent.Parent
 
-		if !prover.entersExactly(node) {
-			return false
-		}
-
-		if parent.Kind == shimast.KindSourceFile {
+		switch {
+		case node.Parent.Kind == shimast.KindSourceFile:
 			return true
-		}
-
-		if function := parent.Parent; shimast.IsFunctionLike(function) {
-			if !hasExactStart(function) || function == prover.scope {
-				return hasExactStart(function)
-			}
-
-			if node = prover.exactTraversal(function); node == nil {
+		case !shimast.IsFunctionLike(function):
+			node = node.Parent
+		case !hasExactStart(function) || function == prover.scope:
+			return hasExactStart(function)
+		default:
+			call := prover.exactTraversal(function)
+			if call == nil {
 				return false
 			}
+
+			node = call.Parent
 		}
 	}
+
+	return false
 }
 
 // exactTraversal is the call that runs a callback for the elements of a list that the

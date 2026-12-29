@@ -70,9 +70,11 @@ func (analyzer *Analyzer) makesValue(expression *shimast.Node) bool {
 // makesList reports whether a call of the standard library returns a list that
 // nothing else holds.
 func (analyzer *Analyzer) makesList(call *shimast.Node) bool {
-	name := accessedName(skipOuter(call.Expression()))
+	callee := skipOuter(call.Expression())
+	name := accessedName(callee)
 
-	return name != nil && analyzer.callsStandardLibrary(call) && slices.Contains([]string{
+	return name != nil && analyzer.callsStandardLibrary(call) &&
+		analyzer.replacedOperationOf(callee.Expression(), name.Text()) == "" && slices.Contains([]string{
 		mapMethod,
 		filterMethod,
 		flatMapMethod,

@@ -347,7 +347,8 @@ func (analyzer *Analyzer) ownMethod(callee *shimast.Node) *shimast.Node {
 
 	declaration := codeOfOverload(symbol.ValueDeclaration())
 
-	if declaration.Kind != shimast.KindMethodDeclaration || !isCode(declaration) || !analyzer.isHiddenMember(declaration) ||
+	if declaration.Kind != shimast.KindMethodDeclaration || !isCode(declaration) ||
+		!analyzer.isHiddenMember(declaration) ||
 		!analyzer.everyNaming(declaration.Name(), func(node *shimast.Node) bool {
 			return !givesMember(node) || !analyzer.canStandFor(node, declaration)
 		}) {

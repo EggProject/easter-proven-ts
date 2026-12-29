@@ -242,11 +242,13 @@ func (analyzer *Analyzer) canReplaceMethod(method *shimast.Node) bool {
 
 	name, instance := nameText(method.Name()), analyzer.givenFlow().class(method.Parent).instance
 
-	for _, written := range analyzer.writtenNames(name) {
-		if access := written.Parent; isMemberAccess(access) && accessedName(access) == written &&
-			isWriteTarget(access) && analyzer.canBeOneOf([]*entity{instance}, access.Expression()) {
-			return true
-		}
+	if slices.ContainsFunc(analyzer.writtenNames(name), func(written *shimast.Node) bool {
+		access := written.Parent
+
+		return isMemberAccess(access) && accessedName(access) == written && isWriteTarget(access) &&
+			analyzer.canBeOneOf([]*entity{instance}, access.Expression())
+	}) {
+		return true
 	}
 
 	members := instance.members

@@ -147,17 +147,7 @@ func (question *boundsQuestion) numberAt(
 	case shimast.KindIdentifier:
 		return question.variableAt(expression, place)
 	case shimast.KindPropertyAccessExpression:
-		list := question.analyzer.lengthOwner(expression)
-		if lengths == nil || list == nil || !question.isSteady(list, place) ||
-			!question.analyzer.isArrayLike(question.analyzer.checker.GetTypeAtLocation(expression.Expression())) {
-			return smt.Number(settings.Zero), false
-		}
-
-		if _, isKnown := lengths[list]; !isKnown {
-			lengths[list] = question.newNumber(lengthFact)
-		}
-
-		return lengths[list], true
+		return question.lengthAt(expression, place, lengths)
 	case shimast.KindBinaryExpression:
 		operation := expression.AsBinaryExpression()
 
@@ -177,6 +167,23 @@ func (question *boundsQuestion) numberAt(
 	}
 }
 
+// lengthAt is numberAt for the length of a list. Without a map for the lengths it is not known.
+func (question *boundsQuestion) lengthAt(
+	read *shimast.Node, place atPlace, lengths map[*shimast.Symbol]smt.Term,
+) (smt.Term, bool) {
+	list := question.analyzer.lengthOwner(read)
+	if lengths == nil || list == nil || !question.isSteady(list, place) ||
+		!question.analyzer.isArrayLike(question.analyzer.checker.GetTypeAtLocation(read.Expression())) {
+		return smt.Number(settings.Zero), false
+	}
+
+	if _, isKnown := lengths[list]; !isKnown {
+		lengths[list] = question.newNumber(lengthFact)
+	}
+
+	return lengths[list], true
+}
+
 // variableAt is numberAt for a variable. A constant is what its declaration calculates, when
 // this is still the same.
 func (question *boundsQuestion) variableAt(name *shimast.Node, place atPlace) (smt.Term, bool) {
@@ -189,27 +196,36 @@ func (question *boundsQuestion) variableAt(name *shimast.Node, place atPlace) (s
 		return known, true
 	}
 
-	declaration := symbol.ValueDeclaration()
-	if declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration) &&
-		outerFunction(declaration) == outerFunction(question.target) {
-		value, isKnown := question.numberAt(
-			declaration.Initializer(), atPlace{start: declaration, end: place.end}, nil)
-		if isKnown {
-			question.numbers[symbol] = value
-
-			return value, true
-		}
+	value, isKnown := question.constantAt(symbol.ValueDeclaration(), place)
+	if !isKnown {
+		value = question.newNumber(question.analyzer.factOfInteger(name))
 	}
 
-	question.numbers[symbol] = question.newNumber(func(number smt.Term) smt.Term {
-		if least, isInteger := question.analyzer.leastInteger(name, map[*shimast.Symbol]bool{}); isInteger {
+	question.numbers[symbol] = value
+
+	return value, true
+}
+
+// factOfInteger is what the program proves about a variable: that it is an integer and which one
+// it is at least, or nothing.
+func (analyzer *Analyzer) factOfInteger(name *shimast.Node) func(number smt.Term) smt.Term {
+	return func(number smt.Term) smt.Term {
+		if least, isInteger := analyzer.leastInteger(name, map[*shimast.Symbol]bool{}); isInteger {
 			return smt.And(smt.IsInteger(number), smt.Compare(settings.GreaterOrEqual, number, smt.Number(least)))
 		}
 
 		return smt.BooleanLiteral(true)
-	})
+	}
+}
 
-	return question.numbers[symbol], true
+// constantAt is numberAt for the value in the declaration of a constant of the same function.
+func (question *boundsQuestion) constantAt(declaration *shimast.Node, place atPlace) (smt.Term, bool) {
+	if declaration.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(declaration) ||
+		outerFunction(declaration) != outerFunction(question.target) {
+		return smt.Number(settings.Zero), false
+	}
+
+	return question.numberAt(declaration.Initializer(), atPlace{start: declaration, end: place.end}, nil)
 }
 
 // newNumber is a constant of the query for which a fact holds.
@@ -226,27 +242,22 @@ func (question *boundsQuestion) newNumber(fact func(number smt.Term) smt.Term) s
 // judged. Code of another function can run at every place. The incrementor of a for statement
 // stands behind its condition and runs in front of it.
 func (question *boundsQuestion) isSteady(symbol *shimast.Symbol, place atPlace) bool {
-	if symbol.ValueDeclaration() == nil {
-		return false
-	}
+	start := place.start
 
-	return !slices.ContainsFunc(question.analyzer.usesOf(symbol), func(use *shimast.Node) bool {
-		if !isWriteTarget(use) {
-			return false
-		}
+	return symbol.ValueDeclaration() != nil &&
+		!slices.ContainsFunc(question.analyzer.usesOf(symbol), func(use *shimast.Node) bool {
+			return isWriteTarget(use) && (outerFunction(use) != outerFunction(question.target) ||
+				!isInIncrementor(use, start) && use.End() > start.Pos() && use.Pos() < place.end)
+		})
+}
 
-		if outerFunction(use) != outerFunction(question.target) {
-			return true
-		}
+// isInIncrementor reports whether a node stands in the last part of the for loop whose condition
+// is given: it runs before the condition.
+func isInIncrementor(node, condition *shimast.Node) bool {
+	loop := condition.Parent
 
-		repeated := place.start.Parent
-		if repeated.Kind == shimast.KindForStatement && repeated.AsForStatement().Condition == place.start &&
-			repeated.AsForStatement().Incrementor != nil && isInside(use, repeated.AsForStatement().Incrementor) {
-			return false
-		}
-
-		return use.End() > place.start.Pos() && use.Pos() < place.end
-	})
+	return loop.Kind == shimast.KindForStatement && loop.AsForStatement().Condition == condition &&
+		loop.AsForStatement().Incrementor != nil && isInside(node, loop.AsForStatement().Incrementor)
 }
 
 // leastInteger is a number that an expression is never below, and reports whether the expression

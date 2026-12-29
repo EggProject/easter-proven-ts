@@ -15,12 +15,12 @@ import (
 // listReplacements are the places of the program that give a built-in list, a Set, a Map or
 // a text another operation than ECMAScript does.
 type listReplacements struct {
-	// all are these places, in the order of the program.
-	all []listReplacement
 	// arrays is the first place that can make such a list, and changed the first one that can
 	// change a list that exists, or "".
 	arrays  string
 	changed string
+	// all are these places, in the order of the program.
+	all []listReplacement
 	// prototypes says that the program can give a class another base class than the one
 	// that it names.
 	prototypes bool
@@ -53,11 +53,19 @@ const (
 	everyList                = arrayList | collectionList
 )
 
-// isAbout reports whether a place replaces one of the operations that are asked for, or,
-// without a name, one of those that the proof of an end relies on.
+// isAbout reports whether a place replaces one of the operations that are asked for. Without a
+// name it asks for each one that a class can have, because whoever asks can call every one of
+// them, and for a list that is changed for those that the proof of an end relies on. has,
+// includes, add and set make neither another list nor an iterator, and what the last two add
+// counts at their call, so they are left out.
 func (replaced listReplacement) isAbout(asked []string) bool {
 	return replaced.operations == nil || slices.ContainsFunc(replaced.operations, func(operation string) bool {
-		return slices.Contains(asked, operation) || len(asked) == settings.EmptyLength && isListOperation(operation)
+		if len(asked) == settings.EmptyLength {
+			return isListOperation(operation) || replaced.makes &&
+				!slices.Contains([]string{hasMethod, includesMethod, addMethod, setMethod}, operation)
+		}
+
+		return slices.Contains(asked, operation)
 	})
 }
 
@@ -194,27 +202,17 @@ func isUnknownType(current *shimchecker.Type) bool {
 // madeLists are the lists that a node can make and whose operations are not those of the
 // library.
 func (analyzer *Analyzer) madeLists(node *shimast.Node) []listReplacement {
-	var (
-		made       *shimchecker.Type
-		operations []string
-	)
-
-	switch node.Kind {
-	case shimast.KindHeritageClause:
-		made, operations = analyzer.extendedList(node)
-	case shimast.KindIdentifier:
-		if node.Text() == proxyClass {
-			made = analyzer.madeByProxy(node)
-		}
-	case shimast.KindAsExpression, shimast.KindTypeAssertionExpression:
-		if analyzer.assertsList(node) {
-			made = analyzer.checker.GetTypeAtLocation(node)
-		}
-	default:
-	}
-
+	made := analyzer.listMadeAt(node)
 	if made == nil {
 		return nil
+	}
+
+	var operations []string
+	if node.Kind == shimast.KindHeritageClause {
+		operations = analyzer.ownOperations(node.Parent, made)
+		if operations != nil && len(operations) == settings.EmptyLength {
+			return nil
+		}
 	}
 
 	kinds := analyzer.listKindsOf(made)
@@ -223,6 +221,26 @@ func (analyzer *Analyzer) madeLists(node *shimast.Node) []listReplacement {
 	}
 
 	return []listReplacement{{changed: nil, place: "", operations: operations, kinds: kinds, makes: true}}
+}
+
+// listMadeAt is the type of the list that a node can make, or nil: a class, a Proxy or an
+// assertion makes it.
+func (analyzer *Analyzer) listMadeAt(node *shimast.Node) *shimchecker.Type {
+	switch node.Kind {
+	case shimast.KindHeritageClause:
+		return analyzer.extendedList(node)
+	case shimast.KindIdentifier:
+		if node.Text() == proxyClass {
+			return analyzer.madeByProxy(node)
+		}
+	case shimast.KindAsExpression, shimast.KindTypeAssertionExpression:
+		if analyzer.assertsList(node) {
+			return analyzer.checker.GetTypeAtLocation(node)
+		}
+	default:
+	}
+
+	return nil
 }
 
 // madeByProxy is the type of a Proxy that can be a list. Code that names Proxy
@@ -251,42 +269,49 @@ func (analyzer *Analyzer) madeByProxy(name *shimast.Node) *shimchecker.Type {
 // changedLists are the objects to which a node gives an operation of a list: it assigns it,
 // or uses a function of the library that writes members or changes the prototype.
 func (analyzer *Analyzer) changedLists(node *shimast.Node) []listReplacement {
-	var changed []listReplacement
+	changed := analyzer.assignedLists(node)
 
-	note := func(object *shimast.Node, operations []string) {
-		kinds := everyList
-		if object != nil {
-			kinds = analyzer.changedKindsOf(analyzer.checker.GetTypeAtLocation(skipOuter(object)))
+	if name := analyzer.writerNamed(node); name != "" {
+		if replaced := analyzer.changeBy(node, name); replaced.operations == nil ||
+			len(replaced.operations) > settings.EmptyLength {
+			changed = append(changed, replaced)
 		}
-
-		if kinds == noList && analyzer.isPrototype(object) {
-			// Such as Object.prototype.
-			kinds = everyList
-		}
-
-		changed = append(changed, listReplacement{
-			changed: object, place: "", operations: operations, kinds: kinds, makes: false,
-		})
 	}
+
+	return changed
+}
+
+// assignedLists is changedLists for an assignment.
+func (analyzer *Analyzer) assignedLists(node *shimast.Node) []listReplacement {
+	var changed []listReplacement
 
 	if assigned := assignedExpression(node); assigned != nil &&
 		assigned.Kind != shimast.KindVariableDeclarationList {
 		forEachTarget(assigned, func(target *shimast.Node) {
 			if operations := analyzer.replacedBy(target); operations == nil ||
 				slices.ContainsFunc(operations, isListOperation) {
-				note(target.Expression(), operations)
+				changed = append(changed, analyzer.changeOf(target.Expression(), operations))
 			}
 		})
 	}
 
-	if name := analyzer.writerNamed(node); name != "" {
-		if object, operations := analyzer.writtenBy(node, name); operations == nil ||
-			len(operations) > settings.EmptyLength {
-			note(object, operations)
-		}
+	return changed
+}
+
+// changeOf is the replacement of operations of an object that exists, or of every one when the
+// object is nil.
+func (analyzer *Analyzer) changeOf(object *shimast.Node, operations []string) listReplacement {
+	kinds := everyList
+	if object != nil {
+		kinds = analyzer.changedKindsOf(analyzer.checker.GetTypeAtLocation(skipOuter(object)))
 	}
 
-	return changed
+	if kinds == noList && analyzer.isPrototype(object) {
+		// Such as Object.prototype.
+		kinds = everyList
+	}
+
+	return listReplacement{changed: object, place: "", operations: operations, kinds: kinds, makes: false}
 }
 
 // replacedBy are the names of the members that an assignment to a target can write, or nil
@@ -345,12 +370,8 @@ const getterOfLegacy = "__defineGetter__"
 // writerNamed is the name of the function of the library that writes members into an object,
 // or changes its prototype, and that a node names, or "". __proto__ is one too.
 func (analyzer *Analyzer) writerNamed(node *shimast.Node) string {
-	if node.Kind == shimast.KindElementAccessExpression {
-		if analyzer.canNameWriter(node) {
-			return calculatedWriter
-		}
-
-		return ""
+	if node.Kind == shimast.KindElementAccessExpression && analyzer.canNameWriter(node) {
+		return calculatedWriter
 	}
 
 	if node.Kind != shimast.KindIdentifier &&
@@ -358,27 +379,31 @@ func (analyzer *Analyzer) writerNamed(node *shimast.Node) string {
 		return ""
 	}
 
-	name := node.Text()
-
-	switch name {
-	case ancestorMember:
-		// As the name of a field in a literal it gives only the new object a
-		// prototype (https://tc39.es/ecma262/#sec-__proto__-property-names-in-object-initializers).
-		if node.Parent.Kind == shimast.KindPropertyAssignment && node.Parent.Name() == node &&
-			!isAssignmentTarget(node.Parent.Parent) {
-			return ""
-		}
-
+	if name := node.Text(); analyzer.isWriter(node, name) {
 		return name
-	case assignMethod, setMethod, definePropertyMethod, definePropertiesMethod, setterOfPrototype, getterOfLegacy:
-		if !analyzer.isOfLibrary(node, name) {
-			return ""
-		}
-
-		return name
-	default:
-		return ""
 	}
+
+	return ""
+}
+
+// isWriter reports whether a name stands for __proto__ or for a function of the library that
+// writes members or changes the prototype.
+func (analyzer *Analyzer) isWriter(node *shimast.Node, name string) bool {
+	if name == ancestorMember {
+		return !isNameInLiteral(node)
+	}
+
+	return slices.Contains([]string{
+		assignMethod, setMethod, definePropertyMethod, definePropertiesMethod, setterOfPrototype, getterOfLegacy,
+	}, name) && analyzer.isOfLibrary(node, name)
+}
+
+// isNameInLiteral reports whether a node names a field in a literal. There __proto__ gives only
+// the new object a prototype
+// (https://tc39.es/ecma262/#sec-__proto__-property-names-in-object-initializers).
+func isNameInLiteral(node *shimast.Node) bool {
+	return node.Parent.Kind == shimast.KindPropertyAssignment && node.Parent.Name() == node &&
+		!isAssignmentTarget(node.Parent.Parent)
 }
 
 // calculatedWriter stands for a function whose name is calculated.
@@ -408,42 +433,52 @@ func (analyzer *Analyzer) isOfLibrary(node *shimast.Node, name string) bool {
 		symbol = analyzer.checker.GetPropertyOfType(current, name)
 	}
 
-	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength {
+	switch {
+	case symbol == nil || len(symbol.Declarations()) == settings.EmptyLength:
 		return name != setMethod && isMemberAccess(node.Parent)
+	case name == setMethod:
+		return isDeclaredOutside(symbol) &&
+			standardFunctionOf(symbol.Declarations()[settings.FirstElement]).owner == reflectNamespace
+	default:
+		return isDeclaredOutside(symbol)
 	}
-
-	return isDeclaredOutside(symbol) && (name != setMethod ||
-		standardFunctionOf(symbol.Declarations()[settings.FirstElement]).owner == reflectNamespace)
 }
 
-// writtenBy is the object that a use of a function of the library changes, and the names of
-// the members that it gives it. The object is nil when the use does not show it, and the
-// names are nil when they can be every one.
-func (analyzer *Analyzer) writtenBy(node *shimast.Node, name string) (*shimast.Node, []string) {
+// changeBy is the replacement by a use of the writer with a name. The object is nil when it can
+// be every one, and the operations are nil when they can be every one.
+func (analyzer *Analyzer) changeBy(node *shimast.Node, name string) listReplacement {
 	if name == calculatedWriter {
-		return nil, nil
+		return analyzer.changeOf(nil, nil)
 	}
 
 	if name == ancestorMember && isMemberAccess(node.Parent) {
-		return node.Parent.Expression(), nil
+		return analyzer.changeOf(node.Parent.Expression(), nil)
 	}
 
 	call := listedCallOf(node.Parent)
 	if call == nil || hidesArguments(call) || len(call.Arguments()) == settings.EmptyLength {
-		return nil, nil
+		return analyzer.changeOf(nil, nil)
 	}
 
-	first, others := call.Arguments()[settings.FirstArgument], call.Arguments()[settings.SecondArgument:]
+	if name == getterOfLegacy {
+		return analyzer.changeOf(node.Parent.Expression(), analyzer.namesOf(call.Arguments()[settings.FirstArgument]))
+	}
+
+	return analyzer.changeOf(call.Arguments()[settings.FirstArgument], analyzer.namesWrittenBy(call, name))
+}
+
+// namesWrittenBy are the names of the members that a call writes into its first argument, or nil
+// when it can be every one.
+func (analyzer *Analyzer) namesWrittenBy(call *shimast.Node, name string) []string {
+	others := call.Arguments()[settings.SecondArgument:]
 
 	switch {
-	case name == getterOfLegacy:
-		return node.Parent.Expression(), analyzer.namesOf(first)
 	case name == setterOfPrototype || len(others) == settings.EmptyLength:
-		return first, nil
+		return nil
 	case name == assignMethod || name == definePropertiesMethod:
-		return first, analyzer.namesGivenBy(others)
+		return analyzer.namesGivenBy(others)
 	default:
-		return first, analyzer.namesOf(others[settings.FirstElement])
+		return analyzer.namesOf(others[settings.FirstElement])
 	}
 }
 
@@ -454,12 +489,7 @@ func (analyzer *Analyzer) namesGivenBy(objects []*shimast.Node) []string {
 
 	for _, object := range objects {
 		current := analyzer.checker.GetTypeAtLocation(object)
-		if saysNothing(current) {
-			return nil
-		}
-
-		others := analyzer.checker.GetStringIndexType(current)
-		if others != nil && !isPrimitiveType(others) {
+		if analyzer.hasUnknownNames(current) {
 			return nil
 		}
 
@@ -473,6 +503,17 @@ func (analyzer *Analyzer) namesGivenBy(objects []*shimast.Node) []string {
 	}
 
 	return names
+}
+
+// hasUnknownNames reports whether the type of an object leaves open which functions it has.
+func (analyzer *Analyzer) hasUnknownNames(current *shimchecker.Type) bool {
+	if saysNothing(current) {
+		return true
+	}
+
+	others := analyzer.checker.GetStringIndexType(current)
+
+	return others != nil && !isPrimitiveType(others)
 }
 
 // nameOfOperation is the name of a member, with @@iterator for Symbol.iterator.
@@ -574,46 +615,57 @@ func (analyzer *Analyzer) canNamePrototype(access *shimast.Node) bool {
 		isWriteTarget(access) && analyzer.checker.TypeHasCallOrConstructSignatures(object)
 }
 
-// extendedList is the type of the list of the library that a class extends with
-// operations of its own, and their names, or nil for a class without one. A class that
-// extends such a class of the program again is no other place.
-func (analyzer *Analyzer) extendedList(clause *shimast.Node) (*shimchecker.Type, []string) {
+// extendedList is the list class that a class extends, or nil. A class of an unknown type can be
+// one.
+func (analyzer *Analyzer) extendedList(clause *shimast.Node) *shimchecker.Type {
 	if clause.AsHeritageClause().Token != shimast.KindExtendsKeyword || !isClass(clause.Parent) {
-		return nil, nil
+		return nil
 	}
 
 	base := analyzer.checker.GetTypeAtLocation(clause.AsHeritageClause().Types.Nodes[settings.FirstElement])
-	if base == nil || isUnknownType(base) {
-		return base, nil
+	if base != nil && !isUnknownType(base) && analyzer.ownKindsOf(base) == noList {
+		return nil
 	}
 
-	if analyzer.ownKindsOf(base) == noList {
-		return nil, nil
+	return base
+}
+
+// ownOperations are the operations of a list class that a class replaces, or nil when it can be
+// every one.
+func (analyzer *Analyzer) ownOperations(class *shimast.Node, base *shimchecker.Type) []string {
+	members := analyzer.namesOfMembers(class)
+	if members == nil || isUnknownType(base) {
+		return nil
 	}
 
-	operations := []string{}
-
-	for _, member := range clause.Parent.Members() {
-		if member.Name() == nil {
-			continue
-		}
-
-		if member.Name().Kind != shimast.KindComputedPropertyName {
-			operations = append(operations, nameText(member.Name()))
-		} else if names := analyzer.namesOf(member.Name().Expression()); names != nil {
-			operations = append(operations, names...)
-		} else {
-			return base, nil
-		}
-	}
-
-	if operations = slices.DeleteFunc(operations, func(operation string) bool {
+	return slices.DeleteFunc(members, func(operation string) bool {
 		return operation != iteratorSymbol && analyzer.checker.GetPropertyOfType(base, operation) == nil
-	}); len(operations) == settings.EmptyLength {
-		return nil, nil
+	})
+}
+
+// namesOfMembers are the names of the members of a class, or nil when one of them can be every
+// name.
+func (analyzer *Analyzer) namesOfMembers(class *shimast.Node) []string {
+	found := []string{}
+
+	for _, member := range class.Members() {
+		name := member.Name()
+
+		switch {
+		case name == nil:
+		case name.Kind != shimast.KindComputedPropertyName:
+			found = append(found, nameText(name))
+		default:
+			names := analyzer.namesOf(name.Expression())
+			if names == nil {
+				return nil
+			}
+
+			found = append(found, names...)
+		}
 	}
 
-	return base, operations
+	return found
 }
 
 // changedKindsOf is listKindsOf for an object that a place changes. A type without a named member,
@@ -625,7 +677,8 @@ func (analyzer *Analyzer) changedKindsOf(current *shimchecker.Type) listKinds {
 		current = analyzer.checker.GetBaseConstraintOfType(current)
 	}
 
-	if current == nil || !saysNothing(current) && len(analyzer.checker.GetPropertiesOfType(current)) == settings.EmptyLength {
+	if current == nil ||
+		!saysNothing(current) && len(analyzer.checker.GetPropertiesOfType(current)) == settings.EmptyLength {
 		return noList
 	}
 
@@ -636,25 +689,24 @@ func (analyzer *Analyzer) changedKindsOf(current *shimchecker.Type) listKinds {
 // that is no list by its own classes can still be the type of one, when a list has all that
 // it asks for.
 func (analyzer *Analyzer) listKindsOf(current *shimchecker.Type) listKinds {
-	if kinds := analyzer.ownKindsOf(current); kinds != noList {
+	kinds := analyzer.ownKindsOf(current)
+	if kinds != noList {
 		return kinds
 	}
 
-	kinds := noList
+	members := slices.DeleteFunc(slices.Clone(membersOf(current)), isPrimitiveType)
+	canBe := func(classes ...string) bool {
+		return slices.ContainsFunc(members, func(member *shimchecker.Type) bool {
+			return slices.ContainsFunc(classes, func(class string) bool { return analyzer.canServeAs(class, member) })
+		})
+	}
 
-	for _, member := range membersOf(current) {
-		if isPrimitiveType(member) {
-			continue
-		}
+	if canBe(arrayTypeName) {
+		kinds |= arrayList
+	}
 
-		if analyzer.canServeAs(arrayTypeName, member) {
-			kinds |= arrayList
-		}
-
-		if slices.ContainsFunc([]string{setTypeName, mapTypeName, uint8ArrayTypeName, "ArrayIterator"},
-			func(class string) bool { return analyzer.canServeAs(class, member) }) {
-			kinds |= collectionList
-		}
+	if canBe(setTypeName, mapTypeName, uint8ArrayTypeName, "ArrayIterator") {
+		kinds |= collectionList
 	}
 
 	return kinds
@@ -692,12 +744,7 @@ func (analyzer *Analyzer) inheritedKindsOf(current *shimchecker.Type) listKinds 
 
 	if declarations := symbol.Declarations(); len(declarations) > settings.EmptyLength &&
 		isStandardLibraryFile(sourceFileOf(declarations[settings.FirstElement])) {
-		if analyzer.checker.GetPropertyOfType(current, lengthName) == nil &&
-			!analyzer.hasIterator(current) && analyzer.checker.GetPropertyOfType(current, nextName) == nil {
-			return noList
-		}
-
-		return collectionList
+		return analyzer.kindsOfLibrary(current)
 	}
 
 	kinds := noList
@@ -708,6 +755,17 @@ func (analyzer *Analyzer) inheritedKindsOf(current *shimchecker.Type) listKinds 
 	}
 
 	return kinds
+}
+
+// kindsOfLibrary is ownKindsOf for a type of the library that is no array: it has elements when
+// it has a length, an iterator or a next.
+func (analyzer *Analyzer) kindsOfLibrary(current *shimchecker.Type) listKinds {
+	if analyzer.checker.GetPropertyOfType(current, lengthName) == nil &&
+		!analyzer.hasIterator(current) && analyzer.checker.GetPropertyOfType(current, nextName) == nil {
+		return noList
+	}
+
+	return collectionList
 }
 
 // canServeAs reports whether an object of a class of the library can have a type of the program: it

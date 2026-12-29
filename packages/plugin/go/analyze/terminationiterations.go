@@ -46,11 +46,12 @@ func (prover *prover) endOfIteration(loop *shimast.Node) loopEnd {
 func (prover *prover) endOfElements(loop, iterated *shimast.Node) loopEnd {
 	analyzer := prover.analyzer
 
+	replaced := analyzer.replacedOperationOf(iterated, iteratorSymbol, nextName)
+
 	switch {
-	case analyzer.replacedOperationOf(iterated, iteratorSymbol, nextName) != "":
-		return openEnd("the program replaces an operation of the built-in lists at " +
-			analyzer.replacedOperationOf(iterated, iteratorSymbol, nextName) + ", so " + nodeText(prover.file, iterated) +
-			" can have elements without an end")
+	case replaced != "":
+		return openEnd("the program replaces an operation of the built-in lists at " + replaced + ", so " +
+			nodeText(prover.file, iterated) + " can have elements without an end")
 	case hasTextType(analyzer.checker.GetTypeAtLocation(iterated)), loop.Kind == shimast.KindCallExpression,
 		analyzer.growthIn(loop).keepsList(iterated):
 		return provenEnd()
@@ -129,22 +130,27 @@ func (prover *prover) recordTargets(target *shimast.Node) {
 		}
 	case shimast.KindObjectBindingPattern, shimast.KindArrayBindingPattern:
 		for _, element := range target.Elements() {
-			if element.Name() != nil {
-				prover.recordTargets(element.Name())
-			}
+			prover.recordTargets(element)
+		}
+	case shimast.KindBindingElement:
+		if target.Name() != nil {
+			prover.recordTargets(target.Name())
 		}
 	default:
-		forEachTarget(target, func(name *shimast.Node) {
-			if name.Kind != shimast.KindIdentifier {
-				// Whoever reads the field or the element again records its value then.
-				return
-			}
+		forEachTarget(target, prover.recordTarget)
+	}
+}
 
-			if symbol := prover.symbolOf(name); symbol != nil {
-				prover.reads = append(prover.reads, readValue{
-					node: nil, read: prover.state.at(symbol), constants: noVariables, index: nil,
-				})
-			}
+// recordTarget records the value of one variable. Whoever reads a field or an element again
+// records its value then.
+func (prover *prover) recordTarget(name *shimast.Node) {
+	if name.Kind != shimast.KindIdentifier {
+		return
+	}
+
+	if symbol := prover.symbolOf(name); symbol != nil {
+		prover.reads = append(prover.reads, readValue{
+			node: nil, read: prover.state.at(symbol), constants: noVariables, index: nil,
 		})
 	}
 }

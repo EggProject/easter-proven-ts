@@ -1702,8 +1702,8 @@ func (found *growth) changesMember(access *shimast.Node) bool {
 // changesElement reports whether an access of an element can give another value in the
 // next round.
 func (found *growth) changesElement(access *shimast.Node) bool {
-	return found.unknown || found.isWritten(access) || found.analyzer.holdsAccessor(access) || !found.keepsIndex(access) ||
-		found.movesElementsOf(access.Expression())
+	return found.unknown || found.isWritten(access) || found.analyzer.holdsAccessor(access) ||
+		!found.keepsIndex(access) || found.movesElementsOf(access.Expression())
 }
 
 // movesElementsOf reports whether one of the moved lists can be the list of an expression.

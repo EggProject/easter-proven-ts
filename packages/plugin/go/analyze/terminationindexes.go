@@ -100,9 +100,10 @@ func (analyzer *Analyzer) variableHoldsNumber(name *shimast.Node, seen map[*shim
 
 	seen[symbol] = true
 
-	return analyzer.startsAsNumber(symbol.ValueDeclaration(), seen) && !slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
-		return isWriteTarget(use) && !analyzer.writesNumber(use, seen)
-	})
+	return analyzer.startsAsNumber(symbol.ValueDeclaration(), seen) &&
+		!slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
+			return isWriteTarget(use) && !analyzer.writesNumber(use, seen)
+		})
 }
 
 // startsAsNumber reports whether a parameter with a type, or the value in a declaration, is

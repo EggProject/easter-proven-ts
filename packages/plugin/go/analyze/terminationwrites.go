@@ -5,6 +5,8 @@ import (
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // This file is the one list of the fields and elements that a loop writes, for every
@@ -20,6 +22,12 @@ type writtenKey struct {
 	isElement bool
 	// isUnknown says that the key is calculated and can be every one.
 	isUnknown bool
+}
+
+// canBe reports whether two keys can name one member.
+func (key writtenKey) canBe(other writtenKey) bool {
+	return key.isUnknown || other.isUnknown ||
+		key.isElement == other.isElement && (key.isElement || key.name == other.name)
 }
 
 // keyOf is the key that an access such as box.lines, box["lines"] or rows[index] names. A
@@ -98,7 +106,7 @@ func listedValue(pattern, target *shimast.Node) *shimast.Node {
 	position := slices.Index(pattern.AsArrayLiteralExpression().Elements.Nodes, target)
 	values := skipOuter(given).AsArrayLiteralExpression().Elements.Nodes
 
-	if position < 0 || position >= len(values) || slices.ContainsFunc(values, isSpread) {
+	if position < settings.FirstElement || position >= len(values) || slices.ContainsFunc(values, isSpread) {
 		return nil
 	}
 
@@ -112,13 +120,10 @@ func (found *growth) isWritten(access *shimast.Node) bool {
 	read := found.analyzer.keyOf(access)
 
 	return slices.ContainsFunc(found.written, func(place writtenPlace) bool {
-		isUnknown := read.isUnknown || place.key.isUnknown
-		isSame := read.isElement && place.key.isElement || read.name == place.key.name
-
 		switch {
-		case !isUnknown && (!isSame || read.isElement != place.key.isElement):
+		case !read.canBe(place.key):
 			return false
-		case place.object == nil || !isUnknown && !place.isNumber:
+		case place.object == nil || !read.isUnknown && !place.key.isUnknown && !place.isNumber:
 			return true
 		default:
 			return found.analyzer.canMeet(place.object, access.Expression())
@@ -160,7 +165,8 @@ func (analyzer *Analyzer) isSameKey(one, other *shimast.Node) bool {
 		return first != nil && second != nil && first.Text() == second.Text()
 	}
 
-	index, otherIndex := one.AsElementAccessExpression().ArgumentExpression, other.AsElementAccessExpression().ArgumentExpression
+	index := one.AsElementAccessExpression().ArgumentExpression
+	otherIndex := other.AsElementAccessExpression().ArgumentExpression
 	number, isNumber := literalNumber(index)
 
 	if otherNumber, isOther := literalNumber(otherIndex); isNumber || isOther {
