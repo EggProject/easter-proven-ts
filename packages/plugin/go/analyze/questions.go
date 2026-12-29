@@ -108,7 +108,7 @@ func (prover *prover) check(asked *question, positions []int) (smt.Result, error
 func (prover *prover) follows(known []int, path []smt.Term, goal smt.Term) bool {
 	stated := smt.Query{
 		Declarations: prover.declarations, Hypotheses: slices.Concat(prover.hypothesesAt(known, nil), path),
-		Goal: goal, Observe: nil, Limit: 0,
+		Goal: goal, Observe: nil, Limit: settings.EmptyLength,
 	}
 	if smt.Refuted(&stated, []smt.Term{goal})[settings.FirstElement] {
 		return false

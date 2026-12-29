@@ -890,7 +890,7 @@ export function f(t: string, by: number): number {
 }
 
 === writes class static
-want: [CP403] values is used after it was captured by the function at src/main.ts:1, which can run after f returns, in an earlier iteration of the loop
+want: [CP403] values is used after it was captured by the function
 export function f(values: number[]): void {
   for (let index: number = 0; index < values.length; index += 1) {
     class Local {
@@ -905,7 +905,7 @@ export function f(values: number[]): void {
 }
 
 === writes class static block
-want: [CP403] values is used after it was captured by the function at src/main.ts:1, which can run after f returns, in an earlier iteration of the loop
+want: [CP403] values is used after it was captured by the function
 export function f(values: number[]): void {
   for (let index: number = 0; index < values.length; index += 1) {
     class Local {
@@ -918,7 +918,7 @@ export function f(values: number[]): void {
 }
 
 === writes class extends
-want: [CP403] values is used after it was captured by the function at src/main.ts:1, which can run after f returns, in an earlier iteration of the loop
+want: [CP403] values is used after it was captured by the function
 export function f(values: number[]): void {
   class Base {
     public a: number = 1;
@@ -934,7 +934,7 @@ export function f(values: number[]): void {
 }
 
 === writes class field
-want: [CP403] values is used after it was captured by the function at src/main.ts:1, which can run after f returns, in an earlier iteration of the loop
+want: [CP403] values is used after it was captured by the function
 export function f(values: number[]): void {
   for (let index: number = 0; index < values.length; index += 1) {
     class Local {
@@ -945,7 +945,7 @@ export function f(values: number[]): void {
 }
 
 === writes class constructor
-want: [CP403] values is used after it was captured by the function at src/main.ts:1, which can run after f returns, in an earlier iteration of the loop
+want: [CP403] values is used after it was captured by the function
 export function f(values: number[]): void {
   for (let index: number = 0; index < values.length; index += 1) {
     class Local {

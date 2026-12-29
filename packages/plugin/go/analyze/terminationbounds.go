@@ -49,7 +49,7 @@ func (found *growth) staysInBounds(target, index *shimast.Node, list *shimast.Sy
 
 	question := &boundsQuestion{
 		analyzer: found.analyzer, target: target, numbers: map[*shimast.Symbol]smt.Term{},
-		query:   smt.Query{Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil, Limit: 0},
+		query:   smt.Query{Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil, Limit: settings.EmptyLength},
 		lengths: nil, shown: nil,
 	}
 	end := endOfStatement(target)

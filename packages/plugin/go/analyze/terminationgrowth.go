@@ -342,7 +342,8 @@ func (found *growth) runsUnseenCode(node *shimast.Node) bool {
 // makesPlainClass reports whether the evaluation of a class only makes the class: it extends
 // nothing, and nothing of it is static, decorated or has a calculated name. The code of its members
 // runs where something is made from it or calls them
-// (https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-runtime-semantics-classdefinitionevaluation).
+// (https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-runtime-semantics-
+// classdefinitionevaluation).
 func makesPlainClass(class *shimast.Node) bool {
 	const runsAtOnce = shimast.ModifierFlagsStatic | shimast.ModifierFlagsDecorator
 
