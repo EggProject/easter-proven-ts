@@ -29,7 +29,7 @@ func (prover *prover) putInto(list *shimast.Node) []*shimast.Node {
 	added := make([]*shimast.Node, settings.EmptyLength, len(mentions))
 
 	for _, mention := range mentions {
-		added = append(added, addedToList(mention)...)
+		added = append(added, prover.addedToList(mention)...)
 	}
 
 	return added
@@ -62,35 +62,37 @@ func startsEmpty(declaration *shimast.Node) bool {
 		declaration.Name().Kind == shimast.KindIdentifier && isEmptyLiteral(declaration.Initializer())
 }
 
-// addedToList are the expressions that a place naming a list puts into it: the arguments of push
-// and unshift, and what is stored under a key.
-func addedToList(mention *shimast.Node) []*shimast.Node {
+// addedToList are the expressions that a place naming a list puts into it: the arguments of a
+// method that adds elements, and what is stored under a key.
+func (prover *prover) addedToList(mention *shimast.Node) []*shimast.Node {
 	access := outerParent(mention).parent
-
-	switch access.Kind {
-	case shimast.KindPropertyAccessExpression:
-		return addedByMethod(access)
-	case shimast.KindElementAccessExpression:
-		if stored, written := writtenValue(access); written && stored != nil {
-			return []*shimast.Node{stored}
-		}
-	default:
+	if !isMemberAccess(access) {
+		return nil
 	}
 
-	return nil
+	stored, written := writtenValue(access)
+	if !written || stored == nil {
+		return prover.addedByMethod(access)
+	}
+
+	if name, _ := prover.analyzer.accessedName(access); name == lengthName {
+		return nil
+	}
+
+	return []*shimast.Node{stored}
 }
 
-// addedByMethod are the arguments of a call of push or unshift.
-func addedByMethod(access *shimast.Node) []*shimast.Node {
+// addedByMethod are the arguments that a call of a method of a list adds to it.
+func (prover *prover) addedByMethod(access *shimast.Node) []*shimast.Node {
 	call := outerParent(access)
 	if call.parent.Kind != shimast.KindCallExpression || call.parent.Expression() != call.child {
 		return nil
 	}
 
-	switch access.Name().Text() {
-	case pushMethod, unshiftMethod:
-		return call.parent.Arguments()
-	default:
+	added := prover.addedArguments(call.parent, access)
+	if added.first >= added.end {
 		return nil
 	}
+
+	return call.parent.Arguments()[added.first:added.end]
 }

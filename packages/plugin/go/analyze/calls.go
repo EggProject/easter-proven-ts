@@ -246,7 +246,7 @@ func (prover *prover) exposeWritten(function standardFunction, nodes []*shimast.
 // the types of the fields of the object name it, too.
 func (prover *prover) exposeStored(targets []*shimast.Node, stored *shimast.Node) {
 	for _, target := range targets {
-		declared := prover.analyzer.writtenType(target)
+		declared := prover.changedType(target)
 		if declared == nil {
 			continue
 		}

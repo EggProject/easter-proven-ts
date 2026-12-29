@@ -517,9 +517,9 @@ func (analyzer *Analyzer) positionNamed(expression *shimast.Node) (int, bool) {
 		return settings.FirstElement, false
 	}
 
-	position, notANumber := strconv.Atoi(name)
+	position, parseError := strconv.Atoi(name)
 
-	return position, notANumber == nil && position >= settings.FirstElement
+	return position, parseError == nil && position >= settings.FirstElement
 }
 
 // obligateArrayChange records that every element push, unshift, splice or
@@ -614,14 +614,18 @@ func (analyzer *Analyzer) asksByPosition(container *shape) bool {
 }
 
 // exposeAddedArguments exposes, after a call of push, unshift, splice or fill, what it
-// added to an array whose element type has no conditions: the array gives it out
-// under a type that allows every write.
+// added to an array whose element type has no conditions, or is not known: the array gives
+// it out under a type that allows every write.
 func (prover *prover) exposeAddedArguments(node, callee *shimast.Node, receiver value, arguments []value) {
 	if !isMemberAccess(callee) {
 		return
 	}
 
 	element := prover.changedElement(callee, receiver)
+	if element == nil && receiver.array != nil {
+		element = anythingShape()
+	}
+
 	if element == nil || prover.analyzer.hasConditions(element) {
 		return
 	}

@@ -189,9 +189,9 @@ func (signature *signatureShape) fits(name string) bool {
 // it (isNumericLiteralName): "01" and "inf" are other names than those of the
 // numbers that Go reads in them.
 func isNumberName(name string) bool {
-	number, notANumber := strconv.ParseFloat(name, settings.DoubleBits)
+	number, parseError := strconv.ParseFloat(name, settings.DoubleBits)
 
-	return notANumber == nil && name != negativeZeroName && predicate.FormatNumber(number) == name
+	return parseError == nil && name != negativeZeroName && predicate.FormatNumber(number) == name
 }
 
 // negativeZeroName is no text of a number: JavaScript writes -0 as "0".

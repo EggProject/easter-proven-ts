@@ -284,3 +284,53 @@ export function f(list: PositiveOrZeroNumber[]): PositiveOrZeroNumber[] { weaker
 === list result with the same condition
 function same(list: PositiveOrZeroNumber[]): PositiveOrZeroNumber[] { return list; }
 export function f(list: PositiveOrZeroNumber[]): PositiveOrZeroNumber[] { same(list).push(1); return list; }
+
+=== object put by splice into a list that starts empty
+want: Contract violated: argument value of list[0]!.setFirst in f
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); list.splice(0, 0, good); list[0]!.setFirst(-1); }
+
+=== object put by splice into a list that starts empty, correct
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); list.splice(0, 0, good); list[0]!.setFirst(1); }
+
+=== object put by fill into a list that starts empty
+want: Contract violated: argument value of list[0]!.setFirst in f
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); list.fill(good); list[0]!.setFirst(-1); }
+
+=== object put by fill into a list that starts empty, correct
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); list.fill(good); list[0]!.setFirst(1); }
+
+=== object put by push in brackets into a list that starts empty
+want: Contract violated: argument value of list[0]!.setFirst in f
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); list["push"](good); list[0]!.setFirst(-1); }
+
+=== object put by push in brackets into a list that starts empty, correct
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); list["push"](good); list[0]!.setFirst(1); }
+
+=== a list that starts empty and loses its elements
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); list.length = 0; list.push(weak); list[0]!.setFirst(-1); }
+
+=== object put by Object.assign into a list that starts empty
+want: Contract not proven for parameter good.first of f when it returns
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); Object.assign(list, [good]); list[0]!.setFirst(-1); }
+
+=== object put by Reflect.set into a list that starts empty
+want: Contract not proven for parameter good.first of f when it returns
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); Reflect.set(list, 0, good); list[0]!.setFirst(-1); }
+
+=== object pushed through another list into a list that starts empty
+want: Contract not proven for parameter good.first of f when it returns
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(weak: Pair<number, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(weak); const all = [list]; all[0]!.push(good); list[1]!.setFirst(-1); }
+
+=== object pushed through another list into a list that starts empty, correct
+class Pair<First, Second> { first: First; second: Second; constructor(first: First, second: Second) { this.first = first; this.second = second; } setFirst(value: First): void { this.first = value; } }
+export function f(first: Pair<PositiveOrZeroNumber, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(first); const all = [list]; all[0]!.push(good); list[1]!.setFirst(1); }
