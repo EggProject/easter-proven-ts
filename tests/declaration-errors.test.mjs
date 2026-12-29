@@ -104,7 +104,7 @@ const writeProject = async (directory, { files, options, plugins }) => {
  * Runs ttsc in a new project.
  * @param {readonly string[]} command - The command and its options.
  * @param {Project} project - The project.
- * @returns {Promise<{ readonly status: number, readonly places: readonly string[] }>} The exit code, and the place and the code of each error.
+ * @returns {Promise<{ readonly status: number, readonly output: string, readonly places: readonly string[] }>} The exit code, what ttsc prints, and the place and the code of each error.
  */
 const resultOf = async (command, project) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-declaration-`));
@@ -121,7 +121,7 @@ const resultOf = async (command, project) => {
       .matchAll(header)
       .map(([, file, line, column, code]) => `${file}:${line}:${column} - error ${code}`)
       .toArray();
-    return { places, status };
+    return { output, places, status };
   } finally {
     await rm(directory, { force: true, recursive: true });
   }
@@ -133,8 +133,16 @@ for (const { expected, options } of PROJECTS) {
     const withoutPlugin = await resultOf(["check"], { files: FILES, options, plugins: [] });
     const project = { files: FILES, options, plugins: PLUGINS };
     assert.deepEqual(withoutPlugin.places, expected);
-    assert.deepEqual(await resultOf(["check"], project), withoutPlugin);
-    assert.deepEqual(await resultOf(["build", "--emit"], project), withoutPlugin);
+    for (const command of [["check"], ["build", "--emit"]]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each run of ttsc uses all processors
+      const { output, places, status } = await resultOf(command, project);
+      assert.deepEqual({ places, status }, { places: expected, status: withoutPlugin.status });
+      // TypeScript suggests a repair too.
+      assert.equal(
+        output.includes("Add a type annotation to the variable Counter."),
+        options.declaration !== false,
+      );
+    }
   });
 }
 
@@ -150,3 +158,15 @@ for (const command of [["check"], ["build"], ["build", "--emit"]]) {
     assert.deepEqual(places, [...UNNAMED_TYPES, "src/unproven.ts:2:72 - error TS100"]);
   });
 }
+
+await test("ttsc build reports a file that it cannot write beside them", async () => {
+  // A folder has the name of the file.
+  const files = { ...FILES, "src/main.js/kept.txt": "" };
+  const { output, places } = await resultOf(["build", "--emit"], {
+    files,
+    options: { declaration: true },
+    plugins: PLUGINS,
+  });
+  assert.deepEqual(places, UNNAMED_TYPES);
+  assert.match(output, /error TS5033: Could not write file '[^']*main\.js'/u);
+});

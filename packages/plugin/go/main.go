@@ -267,7 +267,7 @@ func unwrittenDeclarationErrors(
 		return nil
 	}
 
-	return analyzer.DeclarationErrors()
+	return asEmitted(program, analyzer.DeclarationErrors())
 }
 
 // analyzerFor makes the analyzer of a command insert runtime checks only when the
@@ -456,7 +456,7 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 
 	if len(emitDiagnostics) > settings.EmptyLength {
 		driver.WritePrettyDiagnostics(
-			os.Stderr, atSourcePlaces(analysed, emitDiagnostics), commandFlags.workingDirectory,
+			os.Stderr, asEmitted(analysed, emitDiagnostics), commandFlags.workingDirectory,
 		)
 
 		return exitErrors
@@ -465,22 +465,34 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 	return exitSuccess
 }
 
-// atSourcePlaces returns the errors of an emit at their places in the source of
-// the user: the emitted text has runtime checks, which move what follows them. The
-// analysed program finds the same errors when its own emit is thrown away. An
-// error that only the first emit has, such as a file that cannot be written, stays
-// as it is.
-func atSourcePlaces(analysed *driver.Program, emitted []driver.Diagnostic) []driver.Diagnostic {
-	_, placed, emitError := analysed.EmitAllRaw(discard)
+// asEmitted returns the errors as an emit of the analysed program reports them: at
+// their places in the source of the user, because the text with the runtime checks
+// moves what follows a check, and with the repair that TypeScript suggests. The emit
+// writes nothing. An error that it does not have, such as a file that cannot be
+// written, stays as it is.
+func asEmitted(analysed *driver.Program, reported []driver.Diagnostic) []driver.Diagnostic {
+	if len(reported) == settings.EmptyLength {
+		return nil
+	}
+
+	_, emitted, emitError := analysed.EmitAllRaw(discard)
 	if emitError != nil {
 		failureLog().Printf("emit failed: %v", emitError)
 	}
 
-	return slices.Concat(placed, slices.DeleteFunc(emitted, func(one driver.Diagnostic) bool {
-		return slices.ContainsFunc(placed, func(known driver.Diagnostic) bool {
-			return known.File == one.File && known.Code == one.Code && known.Message == one.Message
-		})
-	}))
+	return slices.Concat(
+		slices.DeleteFunc(slices.Clone(emitted), func(one driver.Diagnostic) bool {
+			return !hasSameError(reported, &one)
+		}),
+		slices.DeleteFunc(reported, func(one driver.Diagnostic) bool { return hasSameError(emitted, &one) }),
+	)
+}
+
+// hasSameError reports whether a list has an error at any place of the same file.
+func hasSameError(reported []driver.Diagnostic, wanted *driver.Diagnostic) bool {
+	return slices.ContainsFunc(reported, func(one driver.Diagnostic) bool {
+		return one.File == wanted.File && one.Code == wanted.Code && one.Message == wanted.Message
+	})
 }
 
 // discard writes no file.
