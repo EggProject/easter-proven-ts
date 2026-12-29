@@ -217,6 +217,8 @@
     "tests/fixtures/termination-recursion-wrong",
     "tests/fixtures/termination-review-calls-correct",
     "tests/fixtures/termination-review-calls-wrong",
+    "tests/fixtures/termination-review-emitted-correct",
+    "tests/fixtures/termination-review-emitted-wrong",
     "tests/fixtures/termination-review-loops-correct",
     "tests/fixtures/termination-review-loops-wrong",
     "tests/fixtures/termination-review-shared-correct",

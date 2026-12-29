@@ -50,28 +50,67 @@ func skipOuter(node *shimast.Node) *shimast.Node {
 	}
 }
 
-// condition evaluates a branch condition. A number is true unless it is zero or NaN
-// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toboolean). The
-// truthiness of a string is an unanalysed boolean.
+// condition evaluates a branch condition. A number is true unless it is zero or NaN,
+// and a text unless it is empty
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toboolean).
 func (prover *prover) condition(node *shimast.Node) smt.Term {
 	result := prover.value(node)
 
-	switch {
-	case result.isScalar() && result.term.Sort == smt.Boolean:
-		return smt.And(smt.Not(absentTerm(result)), result.term)
-	case result.isScalar() && result.term.Sort == smt.Float:
-		nothing := smt.Number(settings.Zero)
-
-		return smt.And(smt.Not(absentTerm(result)), smt.Or(
-			smt.Compare(settings.LessThan, result.term, nothing),
-			smt.Compare(settings.GreaterThan, result.term, nothing),
-		))
-	case result.object != nil || result.array != nil:
+	if (result.object != nil || result.array != nil) && !prover.analyzer.canBePrimitive(node) {
 		// An object or array is truthy; undefined is not.
 		return smt.Not(absentTerm(result))
-	default:
-		return prover.opaqueValue(smt.Boolean, "truthiness of "+nodeText(prover.file, node)).term
 	}
+
+	if result.isScalar() {
+		if isTrue, isKnown := truthOfScalar(result.term); isKnown {
+			return smt.And(smt.Not(absentTerm(result)), isTrue)
+		}
+	}
+
+	return prover.opaqueValue(smt.Boolean, "truthiness of "+nodeText(prover.file, node)).term
+}
+
+// truthOfScalar is whether a present value counts as true in a condition. False means that its
+// sort does not say it.
+func truthOfScalar(value smt.Term) (smt.Term, bool) {
+	switch value.Sort {
+	case smt.Boolean:
+		return value, true
+	case smt.Float:
+		nothing := smt.Number(settings.Zero)
+
+		return smt.Or(
+			smt.Compare(settings.LessThan, value, nothing),
+			smt.Compare(settings.GreaterThan, value, nothing),
+		), true
+	case smt.String:
+		return smt.IsNotEmpty(value), true
+	default:
+		return value, false
+	}
+}
+
+// canBePrimitive reports whether a text or another primitive value fits the type of an
+// expression that says an object, as "" fits { readonly length: number }, and no check of the
+// function at its entry has refused it.
+func (analyzer *Analyzer) canBePrimitive(expression *shimast.Node) bool {
+	checker := analyzer.checker
+
+	if symbol := analyzer.namedVariable(expression); symbol != nil && symbol.ValueDeclaration() != nil &&
+		symbol.ValueDeclaration().Kind == shimast.KindParameter && !analyzer.isGivenAgain(symbol) {
+		return false
+	}
+
+	primitives := []*shimchecker.Type{
+		checker.GetStringType(), checker.GetNumberType(), checker.GetBooleanType(), checker.GetBigIntType(),
+	}
+
+	return slices.ContainsFunc(membersOf(checker.GetTypeAtLocation(expression)), func(member *shimchecker.Type) bool {
+		return member.Flags()&shimchecker.TypeFlagsObject != noFlags &&
+			slices.ContainsFunc(primitives, func(primitive *shimchecker.Type) bool {
+				return checker.IsTypeAssignableTo(primitive, member)
+			})
+	})
 }
 
 // value evaluates an expression: its obligations are recorded, its effects on
@@ -360,9 +399,9 @@ func (prover *prover) lengthOf(node *shimast.Node, object value) value {
 		return scalarValue(prover.whenPresent(node, absentTerm(object), length))
 	case object.array != nil:
 		return scalarValue(prover.snapshotOf(object.array).length)
-	case prover.analyzer.hasLengthOfList(node.Expression()):
-		// The array has its own check of the length at run time; its elements are not known. The
-		// type of the length can be a union such as 0 | 2, which has no sort of its own.
+	case prover.analyzer.isCertainList(node.Expression()):
+		// The elements are not known. The type of the length can be a union such as 0 | 2,
+		// which has no sort of its own.
 		length := prover.opaqueValue(smt.Float, nodeText(prover.file, node))
 		prover.assume([]smt.Term{textLengthFact(length.term)}, nodeText(prover.file, node)+": a length")
 

@@ -192,7 +192,20 @@ func (analyzer *Analyzer) isCheckedText(expression *shimast.Node) bool {
 		return false
 	}
 
-	return analyzer.isCheckedParameter(symbol.ValueDeclaration()) && !analyzer.isAssignedAnywhere(symbol)
+	parameter := symbol.ValueDeclaration()
+
+	return analyzer.isCheckedParameter(parameter) && runsBehindEntry(expression, parameter) &&
+		!analyzer.isAssignedAnywhere(symbol)
+}
+
+// runsBehindEntry reports whether an expression stands behind the checks at the entry of the
+// function that has a parameter. The value of another parameter, and an argument of a leading
+// super(...), runs in front of them.
+func runsBehindEntry(expression, parameter *shimast.Node) bool {
+	function := parameter.Parent
+
+	return function.Body() != nil && expression.Pos() >= entryPosition(function) &&
+		expression.End() <= function.Body().End()
 }
 
 // isCheckedParameter reports whether the check at the entry of a function makes sure that a
@@ -399,8 +412,12 @@ func (analyzer *Analyzer) knownReadersEnd(generator *shimast.Node) bool {
 	}
 
 	analyzer.guards.readers[generator] = true
+
 	ends := analyzer.everyReaderEnds(generator, map[*shimast.Node]bool{})
-	analyzer.guards.readers[generator] = ends
+	if !ends {
+		// A loop that is not judged yet can still turn out to end, so this is no final answer.
+		delete(analyzer.guards.readers, generator)
+	}
 
 	return ends
 }

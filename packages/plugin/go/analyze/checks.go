@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
@@ -65,9 +64,11 @@ func (edits *fileEdits) checkerName(current *shape) string {
 	return name
 }
 
-// uniqueName returns base, or base with a number when another shape or a
-// shared helper already has that name. A name that is taken stays taken, so the
-// search goes on behind the number that the last shape with this base got.
+// uniqueName returns base, or base with a number when another shape already has that name,
+// or when base begins with an underscore. Every other generated name begins with one behind
+// the prefix and ends with no digit, so no name of a type is one of them. A name that is
+// taken stays taken, so the search goes on behind the number that the last shape with this
+// base got.
 func (edits *fileEdits) uniqueName(base string) string {
 	// The first name with a base has no number.
 	const numberOfTheFirst = 1
@@ -75,23 +76,16 @@ func (edits *fileEdits) uniqueName(base string) string {
 	for {
 		edits.lastNumbers[base]++
 
-		name := base
-		if number := edits.lastNumbers[base]; number > numberOfTheFirst {
+		name, number := base, edits.lastNumbers[base]
+		if number > numberOfTheFirst {
 			name += strconv.Itoa(number)
 		}
 
-		if _, taken := edits.helpers[name]; !taken && !isSharedHelper(name) {
+		isOfAnother := number == numberOfTheFirst && strings.HasPrefix(base, "_")
+		if edits.helpers[name] == nil && !isOfAnother {
 			return name
 		}
 	}
-}
-
-func isSharedHelper(name string) bool {
-	return strings.HasPrefix(name, stateBase) || slices.Contains([]string{
-		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, sizeHelper, grewHelper, stepsHelper,
-		callbackHelper, limitHelper, typedHelper, elementsHelper, countedHelper, targetHelper, mappedHelper,
-		comparedHelper, listIterator,
-	}, name)
 }
 
 // helperBaseName names the helper of a shape after its type: the contract or
@@ -162,7 +156,8 @@ func (edits *fileEdits) sharedHelpersSource() string {
 	describe := functionKeyword + edits.prefix + describeHelper + "(value: unknown): string { " +
 		"const checked: any = value; " +
 		"return typeof checked === \"number\" ? (checked === 0 && 1 / checked < 0 ? \"-0\" : \"\" + checked) : " +
-		"typeof checked === \"string\" ? JSON.stringify(checked) : checked === null ? \"null\" : typeof checked; } "
+		"typeof checked === \"string\" ? " + edits.global(jsonObject) +
+		".stringify(checked) : checked === null ? \"null\" : typeof checked; } "
 	failure := functionKeyword + edits.prefix + failureHelper +
 		"(label: string, value: unknown, path: string, location: string): string { " +
 		"return \"contract \" + label + \" violated at \" + path + \" (\" + location + \"): got \" + " +
@@ -170,7 +165,8 @@ func (edits *fileEdits) sharedHelpersSource() string {
 	check := functionKeyword + edits.prefix + checkHelper +
 		"(value: unknown, check: (value: unknown, path: string, location: string) => string, " +
 		"path: string, location: string): any { const failure = check(value, path, location); " +
-		"if (failure !== \"\") { const violation = new RangeError(\"" + settings.ViolationPrefix + "\" + failure); " +
+		"if (failure !== \"\") { const violation = new " + edits.global(rangeErrorTypeName) + "(\"" +
+		settings.ViolationPrefix + "\" + failure); " +
 		"violation.name = \"ContractViolation\"; throw violation; } return value; } "
 
 	if !edits.checksResolved {
@@ -259,6 +255,10 @@ func (edits *fileEdits) checkBodies() map[shapeKind]func(current *shape) string 
 	return map[shapeKind]func(current *shape) string{
 		shapeScalar: condition(scalarCondition),
 		shapeLiteral: condition(func(current *shape) string {
+			if current.literal == undefinedText {
+				return "checked === " + edits.missing()
+			}
+
 			return "checked === " + current.literal
 		}),
 		shapeTypeof: condition(func(current *shape) string {
@@ -323,7 +323,7 @@ func (edits *fileEdits) objectCheckBody(current *shape) string {
 		}
 
 		if member.optional {
-			check = "(" + valueText + " === undefined ? \"\" : " + check + ")"
+			check = "(" + valueText + " === " + edits.missing() + " ? \"\" : " + check + ")"
 		}
 
 		checks = append(checks, check)

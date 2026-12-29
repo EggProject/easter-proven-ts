@@ -509,10 +509,21 @@ func (analyzer *Analyzer) collectInheriting(class *shimast.Node) {
 	}
 }
 
-// evaluatedClass starts a new epoch where a class is written whose decorators,
-// computed names, static fields or static blocks can change something: they
-// run there.
+// evaluatedClass evaluates the class behind extends and the computed names, which run where a
+// class is written, and starts a new epoch when its decorators, computed names, static fields
+// or static blocks can change something: they run there too
+// (https://tc39.es/ecma262/#sec-runtime-semantics-classdefinitionevaluation).
 func (prover *prover) evaluatedClass(class *shimast.Node) {
+	if base := extendedBy(class); base != nil {
+		prover.value(base)
+	}
+
+	for _, member := range class.Members() {
+		if name := member.Name(); name != nil && name.Kind == shimast.KindComputedPropertyName {
+			prover.value(name.Expression())
+		}
+	}
+
 	if !prover.analyzer.ownership || !prover.analyzer.evaluationChanges(class) {
 		return
 	}

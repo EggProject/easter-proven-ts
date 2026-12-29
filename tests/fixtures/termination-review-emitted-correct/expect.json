@@ -1,0 +1,176 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "comment-behind-the-keyword.js",
+      "expression": "module.last([[1, 2]])",
+      "returns": 1
+    },
+    {
+      "module": "names-of-globals.js",
+      "expression": "module.letters(\"abc\")",
+      "returns": 1
+    },
+    {
+      "module": "names-of-globals.js",
+      "expression": "module.sum([1, 2], { value: 0 })",
+      "returns": 2
+    },
+    {
+      "module": "names-of-globals.js",
+      "expression": "module.depth({ further: { further: undefined } })",
+      "returns": 2
+    },
+    {
+      "module": "names-of-globals.js",
+      "expression": "module.first([1, 2], [3])",
+      "returns": 1
+    },
+    {
+      "module": "names-of-globals.js",
+      "expression": "module.known({ a: \"x\" })",
+      "throws": "ContractViolation",
+      "message": "contract number violated at known parameter item.a"
+    },
+    {
+      "module": "names-of-globals.js",
+      "expression": "module.optional()",
+      "returns": 3
+    },
+    {
+      "module": "own-array-buffer.js",
+      "expression": "module.letters(\"abc\")",
+      "returns": 1
+    },
+    {
+      "module": "own-array-buffer.js",
+      "expression": "module.letters({ *[Symbol.iterator]() { while (true) { yield 1; } } })",
+      "throws": "ContractViolation",
+      "message": "the value is not what its type says"
+    },
+    {
+      "module": "own-map.js",
+      "expression": "(() => { const tree = { parts: [] }; tree.parts.push(tree); return module.run(tree); })()",
+      "throws": "ContractViolation",
+      "message": "an object that contains itself"
+    },
+    {
+      "module": "own-range-error.js",
+      "expression": "(() => { try { return module.pay(-5); } catch (error) { return error instanceof Error; } })()",
+      "returns": true
+    },
+    {
+      "module": "no-space-in-front.js",
+      "expression": "module.two()",
+      "returns": 1
+    },
+    {
+      "module": "no-space-in-front.js",
+      "expression": "module.three([1, 2])",
+      "returns": 2
+    },
+    {
+      "module": "no-space-in-front.js",
+      "expression": "module.four([3]).length",
+      "returns": 1
+    },
+    {
+      "module": "no-space-in-front.js",
+      "expression": "[...module.five([3])].length",
+      "returns": 1
+    },
+    {
+      "module": "no-space-in-front.js",
+      "expression": "module.six(new Set([1]))",
+      "returns": 1
+    },
+    {
+      "module": "no-semicolon.js",
+      "expression": "module.until([1, 2, 3], { value: 0 })",
+      "returns": 2
+    },
+    {
+      "module": "orders-of-patterns.js",
+      "expression": "module.inner([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "orders-of-patterns.js",
+      "expression": "module.laterParameter({ items: [1, 2, 3], price: 4 }, { price: 5 })",
+      "returns": 26
+    },
+    {
+      "module": "lengths-of-fields.js",
+      "expression": "new module.Stack().count",
+      "returns": 1
+    },
+    {
+      "module": "conditions.js",
+      "expression": "module.either(\"\", \"bc\")",
+      "returns": 2
+    },
+    {
+      "module": "conditions.js",
+      "expression": "module.counted(\"abc\")",
+      "returns": 1
+    },
+    {
+      "module": "evaluated-parts.js",
+      "expression": "module.expression()",
+      "returns": 1
+    },
+    {
+      "module": "evaluated-parts.js",
+      "expression": "module.fields()",
+      "returns": 1
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { const counter = { count: 0 }; module.half([1, 2, 3, 4], counter); return counter.count; })()",
+      "returns": 2
+    },
+    {
+      "module": "callback-of-a-tag.js",
+      "expression": "typeof module",
+      "returns": "object"
+    },
+    {
+      "module": "state-name.js",
+      "expression": "typeof module",
+      "returns": "object"
+    },
+    {
+      "module": "generator-of-nodes.js",
+      "expression": "module.read()",
+      "returns": 3
+    },
+    {
+      "module": "loops-of-a-generator.js",
+      "expression": "module.all(new Set([1, 5])).length",
+      "returns": 4
+    },
+    {
+      "module": "divided-by-a-length.js",
+      "expression": "(() => { const list = Array.from({ length: 50 }, () => 1); module.f(list, { get count() { return 0; }, set count(value) { if (list.length > 1) { list.pop(); } } }); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size"
+    },
+    {
+      "module": "text-in-super.js",
+      "expression": "new module.Word({ *[Symbol.iterator]() { while (true) { yield \"a\"; } } })",
+      "throws": "ContractViolation",
+      "message": "the value is not what its type says"
+    },
+    {
+      "module": "counted-ways.js",
+      "expression": "module.visit({ branches: [{ branches: [] }] }, { count: 0 })",
+      "returns": 1
+    }
+  ]
+}

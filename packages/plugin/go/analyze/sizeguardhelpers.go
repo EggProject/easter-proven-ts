@@ -16,7 +16,14 @@ const readingParameters = "(held: any, read: (held: any) => any, "
 
 // givesMissing gives a missing value back as it is, so that the place which reads it ends
 // with the error that it has without the check.
-const givesMissing = "if (held === undefined || held === null) { return read(held); } "
+func (edits *fileEdits) givesMissing() string {
+	return "if (" + edits.isMissing() + ") { return read(held); } "
+}
+
+// isMissing is the condition that a held value is none.
+func (edits *fileEdits) isMissing() string {
+	return "held === " + edits.missing() + " || held === null"
+}
 
 // guardHelpersSource generates the helpers of the checks that keep a loop from being
 // endless.
@@ -65,7 +72,7 @@ func (edits *fileEdits) stops() string {
 
 // roundsLimit renders the largest number of elements that a reader may take.
 func (edits *fileEdits) roundsLimit() string {
-	return "limit === undefined ? " + edits.prefix + sizeHelper + "(held, name, location) : " +
+	return "limit === " + edits.missing() + " ? " + edits.prefix + sizeHelper + "(held, name, location) : " +
 		"typeof limit === \"number\" ? limit : " + edits.prefix + sizeHelper + "(limit, name, location)"
 }
 
@@ -74,7 +81,7 @@ func (edits *fileEdits) roundsLimit() string {
 func (edits *fileEdits) grewSource() string {
 	return functionKeyword + edits.prefix + grewHelper + "(" + violationPlace +
 		", reason = \"other code changes its size while the loop runs\"): never { " +
-		"const violation = new RangeError(\"" + settings.ViolationPrefix +
+		"const violation = new " + edits.global(rangeErrorTypeName) + "(\"" + settings.ViolationPrefix +
 		"the loop that reads \" + name + \" (\" + location + " +
 		"\") was stopped: \" + reason + \", so the loop may never end\"); " +
 		"violation.name = \"ContractViolation\"; throw violation; } "
@@ -86,16 +93,16 @@ func (edits *fileEdits) grewSource() string {
 func (edits *fileEdits) typedSource() string {
 	return functionKeyword + edits.prefix + typedHelper +
 		"(held: any, isText: boolean, " + violationPlace + resultStart +
-		"return typeof held === \"string\" || !isText && ArrayBuffer.isView(held) || " +
-		"held === undefined || held === null ? held : " +
+		"return typeof held === \"string\" || !isText && " + edits.prefix + isViewHelper + "(held) || " +
+		edits.isMissing() + " ? held : " +
 		edits.prefix + grewHelper + "(name, location, \"the value is not what its type says\"); } "
 }
 
 func (edits *fileEdits) sizeSource() string {
 	return functionKeyword + edits.prefix + sizeHelper + "(held: any, " + violationPlace + "): number { " +
-		"const isView = ArrayBuffer.isView(held); const size: unknown = " +
+		"const isView = " + edits.prefix + isViewHelper + "(held); const size: unknown = " +
 		"isView ? held.buffer.maxByteLength ?? held.byteLength : " + edits.prefix + isArrayHelper +
-		"(held) || held.size === undefined ? held.length : held.size; " +
+		"(held) || held.size === " + edits.missing() + " ? held.length : held.size; " +
 		"return typeof size === \"number\" && size <= (isView ? " + strconv.Itoa(longestBuffer) + " : " +
 		strconv.Itoa(longestArray) + ") ? size : " + edits.stops() + "} "
 }
@@ -103,15 +110,15 @@ func (edits *fileEdits) sizeSource() string {
 func (edits *fileEdits) mappedSource() string {
 	return functionKeyword + edits.prefix + mappedHelper + "(callback: any, " + violationPlace + resultStart +
 		"return function (this: any, ...values: any[]): any { return " + edits.prefix + stepsHelper +
-		"(callback.apply(this, values), " + namesHeld + " => held, name, location); }; } "
+		"(callback.apply(this, values), " + givesHeld + ", name, location); }; } "
 }
 
 func (edits *fileEdits) comparedSource() string {
 	return functionKeyword + edits.prefix + comparedHelper + "(held: any, " + violationPlace + resultStart +
-		"return held === undefined || held === null ? held : { get size(): any { return held.size; }, " +
+		"return " + edits.isMissing() + " ? held : { get size(): any { return held.size; }, " +
 		"has: (value: any): any => held.has(value), " +
 		"keys: (): any => " + edits.prefix + stepsHelper +
-		"(held, " + namesHeld + " => held.keys(), name, location) }; } "
+		"(held, " + givesHeld + ".keys(), name, location) }; } "
 }
 
 func (edits *fileEdits) targetSource() string {
@@ -121,7 +128,7 @@ func (edits *fileEdits) targetSource() string {
 
 func (edits *fileEdits) stepsSource() string {
 	return functionKeyword + edits.prefix + stepsHelper + readingParameters + violationPlace +
-		", limit?: any, lead = 0" + resultStart + givesMissing +
+		", limit?: any, lead = 0" + resultStart + edits.givesMissing() +
 		"return " + edits.prefix + countedHelper + "(held, read, name, location, limit, lead); } " +
 		functionKeyword + "* " + edits.prefix + countedHelper + readingParameters + violationPlace +
 		", limit: any, lead: number" + resultStart +
@@ -135,10 +142,11 @@ func (edits *fileEdits) stepsSource() string {
 // as that iterator does.
 func (edits *fileEdits) elementsSource() string {
 	return functionKeyword + edits.prefix + elementsHelper + readingParameters + violationPlace + ", limit?: any" +
-		resultStart + givesMissing +
-		"let rounds = " + edits.roundsLimit() + "; const source = read(held); const elements: any[] = []; " +
-		"if (source === held && " + edits.prefix + isArrayHelper + "(held) && held[Symbol.iterator] === " +
-		edits.prefix + listIterator + ") { " +
+		resultStart + edits.givesMissing() +
+		"let rounds = " + edits.roundsLimit() + "; const source = read(held); " +
+		"const elements: any[] = []; " +
+		"if (source === held && " + edits.prefix + isArrayHelper + "(held) && held[" + edits.prefix + iteratorKey +
+		"] === " + edits.prefix + listIterator + ") { " +
 		"for (let index = 0; index < held.length; index++) { if (index >= rounds) { " + edits.stops() +
 		"} elements[index] = held[index]; } return elements; } " +
 		"for (const element of source) { if (--rounds < 0) { " + edits.stops() +
@@ -148,7 +156,7 @@ func (edits *fileEdits) elementsSource() string {
 func (edits *fileEdits) callbackSource() string {
 	return functionKeyword + edits.prefix + callbackHelper +
 		"(held: any, run: (held: any, counted: any) => any, " + violationPlace + resultStart +
-		"let rounds = held === undefined || held === null ? 0 : " + edits.prefix + sizeHelper +
+		"let rounds = " + edits.isMissing() + " ? 0 : " + edits.prefix + sizeHelper +
 		"(held, name, location); " +
 		"return run(held, (callback: any): any => typeof callback !== \"function\" ? callback : " +
 		"function (this: any, value: any, key: any, all: any): void { if (--rounds < 0) { " +
@@ -162,6 +170,6 @@ func (edits *fileEdits) limitSource() string {
 		"(direction === " + strconv.Itoa(int(neverRises)) + " ? value > before : " +
 		"direction === " + strconv.Itoa(int(neverFalls)) + " ? value < before : " +
 		"direction === " + strconv.Itoa(int(fallsAlways)) + " ? value >= before : " +
-		"before === undefined ? value > " + strconv.Itoa(longestArray) + " : value !== before)) { " +
+		"before === " + edits.missing() + " ? value > " + strconv.Itoa(longestArray) + " : value !== before)) { " +
 		edits.stops() + "} return value; } "
 }

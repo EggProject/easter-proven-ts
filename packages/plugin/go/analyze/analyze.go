@@ -373,6 +373,8 @@ func (analyzer *Analyzer) Run() *Result {
 	// when every loop has been judged.
 	var changes []*fileEdits
 
+	written := analyzer.namesLikeGenerated()
+
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
 			continue
@@ -383,7 +385,7 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.checkJavaScript(file)
 		analyzer.checkImports(file)
 
-		edits := newFileEdits(file)
+		edits := analyzer.editsOf(file, written)
 		analyzer.checkForeignContracts(file)
 		analyzer.checkModuleOwnership(file)
 		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
