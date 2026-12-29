@@ -192,7 +192,17 @@ func (analyzer *Analyzer) isCheckedText(expression *shimast.Node) bool {
 		return false
 	}
 
-	return analyzer.isCheckedParameter(symbol.ValueDeclaration()) && !analyzer.isAssignedAnywhere(symbol)
+	return analyzer.isCheckedParameter(symbol.ValueDeclaration()) && runsBehindEntry(expression, symbol.ValueDeclaration()) &&
+		!analyzer.isAssignedAnywhere(symbol)
+}
+
+// runsBehindEntry reports whether an expression stands behind the checks at the entry of the
+// function that has a parameter. The value of another parameter, and an argument of a leading
+// super(...), runs in front of them.
+func runsBehindEntry(expression, parameter *shimast.Node) bool {
+	function := parameter.Parent
+
+	return function.Body() != nil && expression.Pos() >= entryPosition(function) && expression.End() <= function.Body().End()
 }
 
 // isCheckedParameter reports whether the check at the entry of a function makes sure that a

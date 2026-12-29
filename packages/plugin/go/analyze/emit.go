@@ -302,21 +302,31 @@ func (analyzer *Analyzer) instrumentBlock(
 	name string,
 ) {
 	body := functionNode.Body()
-	position := skipTrivia(edits.file.Text(), body.Pos()) + len("{")
-
-	if functionNode.Kind == shimast.KindConstructor {
-		// Keep a leading super(...) call first.
-		statements := body.AsBlock().Statements.Nodes
-		if len(statements) > settings.EmptyLength && isSuperCall(statements[settings.FirstElement]) {
-			position = statements[settings.FirstElement].End()
-		}
-	}
 
 	if len(entry) > settings.EmptyLength {
-		edits.insert(position, " "+strings.Join(entry, "; ")+";")
+		edits.insert(entryPosition(functionNode), " "+strings.Join(entry, "; ")+";")
 	}
 
 	analyzer.wrapReturns(edits, body, returns, name)
+}
+
+// entryPosition is the place in the body of a function where the checks of its parameters
+// run: behind a leading super(...) call, which stays first.
+func entryPosition(function *shimast.Node) int {
+	body := function.Body()
+	start := skipTrivia(sourceFileOf(function).Text(), body.Pos())
+
+	if body.Kind != shimast.KindBlock {
+		return start
+	}
+
+	statements := body.AsBlock().Statements.Nodes
+	if function.Kind == shimast.KindConstructor && len(statements) > settings.EmptyLength &&
+		isSuperCall(statements[settings.FirstElement]) {
+		return statements[settings.FirstElement].End()
+	}
+
+	return start + len("{")
 }
 
 // instrumentExpressionBody wraps the body of an expression-bodied arrow

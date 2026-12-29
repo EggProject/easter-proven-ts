@@ -50,9 +50,9 @@ func skipOuter(node *shimast.Node) *shimast.Node {
 	}
 }
 
-// condition evaluates a branch condition. A number is true unless it is zero or NaN
-// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toboolean). The
-// truthiness of a string is an unanalysed boolean.
+// condition evaluates a branch condition. A number is true unless it is zero or NaN,
+// and a text unless it is empty
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toboolean).
 func (prover *prover) condition(node *shimast.Node) smt.Term {
 	result := prover.value(node)
 
@@ -66,12 +66,37 @@ func (prover *prover) condition(node *shimast.Node) smt.Term {
 			smt.Compare(settings.LessThan, result.term, nothing),
 			smt.Compare(settings.GreaterThan, result.term, nothing),
 		))
-	case result.object != nil || result.array != nil:
+	case result.isScalar() && result.term.Sort == smt.String:
+		return smt.And(smt.Not(absentTerm(result)), smt.IsNotEmpty(result.term))
+	case (result.object != nil || result.array != nil) && !prover.analyzer.canBePrimitive(node):
 		// An object or array is truthy; undefined is not.
 		return smt.Not(absentTerm(result))
 	default:
 		return prover.opaqueValue(smt.Boolean, "truthiness of "+nodeText(prover.file, node)).term
 	}
+}
+
+// canBePrimitive reports whether a text or another primitive value fits the type of an
+// expression that says an object, as "" fits { readonly length: number }, and no check of the
+// function at its entry has refused it.
+func (analyzer *Analyzer) canBePrimitive(expression *shimast.Node) bool {
+	checker := analyzer.checker
+
+	if symbol := analyzer.namedVariable(expression); symbol != nil && symbol.ValueDeclaration() != nil &&
+		symbol.ValueDeclaration().Kind == shimast.KindParameter && !analyzer.isAssignedAnywhere(symbol) {
+		return false
+	}
+
+	primitives := []*shimchecker.Type{
+		checker.GetStringType(), checker.GetNumberType(), checker.GetBooleanType(), checker.GetBigIntType(),
+	}
+
+	return slices.ContainsFunc(membersOf(checker.GetTypeAtLocation(expression)), func(member *shimchecker.Type) bool {
+		return member.Flags()&shimchecker.TypeFlagsObject != noFlags &&
+			slices.ContainsFunc(primitives, func(primitive *shimchecker.Type) bool {
+				return checker.IsTypeAssignableTo(primitive, member)
+			})
+	})
 }
 
 // value evaluates an expression: its obligations are recorded, its effects on
@@ -360,9 +385,8 @@ func (prover *prover) lengthOf(node *shimast.Node, object value) value {
 		return scalarValue(prover.whenPresent(node, absentTerm(object), length))
 	case object.array != nil:
 		return scalarValue(prover.snapshotOf(object.array).length)
-	case prover.analyzer.hasLengthOfList(node.Expression()):
-		// The array has its own check of the length at run time; its elements are not known. The
-		// type of the length can be a union such as 0 | 2, which has no sort of its own.
+	case prover.analyzer.isCertainList(node.Expression()):
+		// The elements are not known. The type of the length can be a union such as 0 | 2, which has no sort of its own.
 		length := prover.opaqueValue(smt.Float, nodeText(prover.file, node))
 		prover.assume([]smt.Term{textLengthFact(length.term)}, nodeText(prover.file, node)+": a length")
 
@@ -386,6 +410,67 @@ func (analyzer *Analyzer) hasLengthOfList(expression *shimast.Node) bool {
 
 		return kind != listCollection && kind != fixedCollection
 	})
+}
+
+// isCertainList reports whether an expression gives a list or a text of the language, and not
+// only a value with the type of one: a class of the program can have that type and a length of
+// its own. The library or a literal makes it, or the function checks it at its entry.
+func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
+	if outerAssertion(expression) != nil || !analyzer.hasLengthOfList(expression) {
+		return false
+	}
+
+	if analyzer.isPlainList(expression) || analyzer.isCheckedText(expression) {
+		return true
+	}
+
+	expression = skipOuter(expression)
+	if expression.Kind == shimast.KindConditionalExpression {
+		branches := expression.AsConditionalExpression()
+
+		return analyzer.isCertainList(branches.WhenTrue) && analyzer.isCertainList(branches.WhenFalse)
+	}
+
+	symbol := analyzer.namedVariable(expression)
+	if symbol == nil || symbol.ValueDeclaration() == nil || analyzer.isAssignedAnywhere(symbol) {
+		return false
+	}
+
+	declaration := symbol.ValueDeclaration()
+	if declaration.Kind == shimast.KindParameter {
+		return analyzer.checksList(declaration) && runsBehindEntry(expression, declaration)
+	}
+
+	// The value stands in front of the expression, so the search goes only back.
+	return isNamedConstant(declaration) && sourceFileOf(declaration) == sourceFileOf(expression) &&
+		declaration.End() <= expression.Pos() && analyzer.isCertainList(declaration.Initializer())
+}
+
+// checksList reports whether the check at the entry of a function makes sure that a parameter
+// is what its type says, as far as a list and a text are concerned: a test such as
+// Array.isArray(value) then leaves nothing else that has the type of a list.
+func (analyzer *Analyzer) checksList(declaration *shimast.Node) bool {
+	parameter := declaration.AsParameterDeclaration()
+	if parameter.DotDotDotToken != nil {
+		return declaration.Name().Kind == shimast.KindIdentifier
+	}
+
+	return parameter.Type != nil && declaration.Name().Kind == shimast.KindIdentifier &&
+		holdsNoOtherObject(analyzer.shapeOf(parameter.Type))
+}
+
+// holdsNoOtherObject reports whether the check of a type lets no object pass that is no list.
+func holdsNoOtherObject(checked *shape) bool {
+	switch checked.kind {
+	case shapeArray, shapeTuple, shapeLiteral, shapeTypeof:
+		return true
+	case shapeScalar:
+		return checked.contract.DefinitionError == nil
+	case shapeUnion:
+		return len(checked.members) > settings.EmptyLength && all(checked.members, holdsNoOtherObject)
+	default:
+		return false
+	}
 }
 
 // literalIndex returns the array index a value is when it is a number
