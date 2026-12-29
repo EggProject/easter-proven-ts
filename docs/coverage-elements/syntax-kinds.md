@@ -168,7 +168,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `PropertyDeclaration`                          | [field-initializer.ts](../../tests/fixtures/coverage-classes-and-async/src/field-initializer.ts)                      |
 | `MethodSignature`                              | [method-signature.ts](../../tests/fixtures/coverage-types/src/method-signature.ts)                                    |
 | `MethodDeclaration`                            | [class-method.ts](../../tests/fixtures/coverage-classes-and-async/src/class-method.ts)                                |
-| `ClassStaticBlockDeclaration`                  | [static-block.ts](../../tests/fixtures/known-hole-static-block/src/static-block.ts)                                   |
+| `ClassStaticBlockDeclaration`                  | [static-block.ts](../../tests/fixtures/coverage-classes-and-async/src/static-block.ts)                                |
 | `Constructor`                                  | [constructor-entry.ts](../../tests/fixtures/coverage-runtime-only-classes-and-async/src/constructor-entry.ts)         |
 | `GetAccessor`                                  | [getter.ts](../../tests/fixtures/coverage-classes-and-async/src/getter.ts)                                            |
 | `SetAccessor`                                  | [class-setter.ts](../../tests/fixtures/coverage-runtime-only-classes-and-async/src/class-setter.ts)                   |

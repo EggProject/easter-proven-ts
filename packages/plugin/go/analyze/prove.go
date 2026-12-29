@@ -347,9 +347,11 @@ func (analyzer *Analyzer) proveStatements(
 	file *shimast.SourceFile,
 	name string,
 	scope *shimast.Node,
-	statements []*shimast.Node,
+	code *shimast.Node,
 ) {
-	prover := analyzer.newProver(file, name, scope, scope)
+	statements := code.Statements()
+
+	prover := analyzer.newProver(file, name, scope, code)
 	if !prover.executeStatements(statements) && len(statements) > settings.EmptyLength {
 		prover.obligateBorrowedAtExit(statements[len(statements)-singleArgument])
 	}

@@ -1,0 +1,68 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/flat-map-own-list.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Names.again -> Names.again."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-given-function.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion again -> (anonymous function) -> again."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-returned-list.ts",
+        "line": 6,
+        "contains": ["End not proven for the recursion Loop.go -> (anonymous function) -> Loop.go."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-third-argument.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion again -> (anonymous function) -> again."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/static-block-endless.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in class static block."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/static-block-recursion.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion make -> make."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static-block-store.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to Limits.lowest in class static block can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static-block-this.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to this.lowest in class static block can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/static-block-traversal.ts",
+        "line": 4,
+        "contains": ["End not proven for the for...of over Table.names in (anonymous function)."]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2
+  }
+}

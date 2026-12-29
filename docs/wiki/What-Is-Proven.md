@@ -42,9 +42,7 @@ A related form, such as another method or another place for the same expression,
 
 ## Correct programs that fail
 
-`CP100` normally means wrong code. In some forms the code is correct and the plugin is wrong: it reports `CP100` or `CP403`, or stops with a Go `panic`. The known forms that a probe shows are rows with the status BUG in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to, with the program that shows each and the issue that repairs it. Not every known form has a row, so look in [the open issues](https://github.com/EggProject/easter-proven-ts/issues) too.
-
-A class with a `static { ... }` block stops the plugin with a `panic` ([#34](https://github.com/EggProject/easter-proven-ts/issues/34)). Use a [static field with an initial value](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-classes-and-async/src/static-field.ts).
+`CP100` normally means wrong code. In some forms the code is correct and the plugin is wrong: it reports `CP100` or `CP403`. The known forms that a probe shows are rows with the status BUG in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to, with the program that shows each and the issue that repairs it. Not every known form has a row, so look in [the open issues](https://github.com/EggProject/easter-proven-ts/issues) too.
 
 For a `CP100` on correct code, try a `const` that holds the value and is tested right before the `return`, then [a `for` loop in place of the callback](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/guarded-forms.ts). If neither passes, leave the build red and report the code, the message and what you tried; [Contributing](https://github.com/EggProject/easter-proven-ts/wiki/Contributing) has the steps.
 
