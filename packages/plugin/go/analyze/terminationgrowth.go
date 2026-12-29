@@ -298,12 +298,26 @@ func (found *growth) inDeletion(node *shimast.Node) {
 // inLiteral searches the getters that a pattern such as ({ price: last } = box) runs.
 func (found *growth) inLiteral(literal *shimast.Node) {
 	for _, name := range found.analyzer.namesReadBy(literal) {
-		if name.symbol == nil || isDeclaredOutside(name.symbol) && !found.analyzer.isGlobalLibrary(name.node) {
+		if name.node.Kind == shimast.KindSpreadAssignment {
+			found.inRest(assignedValue(literal))
+		} else if name.symbol == nil || isDeclaredOutside(name.symbol) && !found.analyzer.isGlobalLibrary(name.node) {
 			found.unknown = true
 		} else {
 			found.inAccessors(name.symbol.Name(), readAccess)
 		}
 	}
+}
+
+// inRest searches the getters that ...rest runs in a pattern that takes a value apart, which can
+// be nil.
+func (found *growth) inRest(object *shimast.Node) {
+	if object == nil || saysNothing(found.analyzer.checker.GetTypeAtLocation(object)) {
+		found.unknown = true
+
+		return
+	}
+
+	found.inHidden(found.analyzer.accessorsCopied(object))
 }
 
 // runsUnseenCode reports whether a node, without its parts, runs code that the search
@@ -316,12 +330,27 @@ func (found *growth) runsUnseenCode(node *shimast.Node) bool {
 		return !found.waitsLater(node)
 	case shimast.KindYieldExpression:
 		return !found.yieldsInside(node)
-	case shimast.KindClassDeclaration, shimast.KindClassExpression, shimast.KindDecorator, shimast.KindImportKeyword,
-		shimast.KindWithStatement:
+	case shimast.KindClassDeclaration, shimast.KindClassExpression:
+		return !makesPlainClass(node)
+	case shimast.KindDecorator, shimast.KindImportKeyword, shimast.KindWithStatement:
 		return true
 	default:
 		return runsUnknownCode(node) || found.analyzer.runsForeignIterator(node) || found.analyzer.takesApart(node)
 	}
+}
+
+// makesPlainClass reports whether the evaluation of a class only makes the class: it extends
+// nothing, and nothing of it is static, decorated or has a calculated name. The code of its members
+// runs where something is made from it or calls them
+// (https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-runtime-semantics-classdefinitionevaluation).
+func makesPlainClass(class *shimast.Node) bool {
+	const runsAtOnce = shimast.ModifierFlagsStatic | shimast.ModifierFlagsDecorator
+
+	return extendedClass(class) == nil && class.ModifierFlags()&runsAtOnce == noFlags &&
+		!slices.ContainsFunc(class.Members(), func(member *shimast.Node) bool {
+			return member.Kind == shimast.KindClassStaticBlockDeclaration || member.ModifierFlags()&runsAtOnce != noFlags ||
+				member.Name() != nil && member.Name().Kind == shimast.KindComputedPropertyName
+		})
 }
 
 // runsForeignIterator reports whether a node takes the elements of a value whose iterator
@@ -572,6 +601,7 @@ func (found *growth) inElement(target *shimast.Node) {
 	list := found.analyzer.variableOf(target.Expression())
 
 	switch {
+	case found.analyzer.isCheckedView(target.Expression()) && found.analyzer.givesNumber(index):
 	case index.Kind == shimast.KindNumericLiteral:
 		found.numbered = append(found.numbered, target)
 
@@ -585,6 +615,15 @@ func (found *growth) inElement(target *shimast.Node) {
 	default:
 		found.enlarge(target.Expression())
 	}
+}
+
+// isCheckedView reports whether an expression is a typed array, whose type the emitted code has
+// checked. A write behind its end does nothing
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-typedarraysetelement).
+func (analyzer *Analyzer) isCheckedView(expression *shimast.Node) bool {
+	trust := analyzer.trustOf(expression)
+
+	return trust.checked && !trust.absent && analyzer.fixedKind(expression) == isView
 }
 
 // guardOf is the condition that a for or while statement evaluates in front of
@@ -1126,16 +1165,45 @@ func (analyzer *Analyzer) accessorsOfFields(
 			return nil, false
 		}
 
+		if isOnlyCopied(node, property.Name()) {
+			continue
+		}
+
 		accessors = append(accessors, analyzer.accessorsNamed(property.Name(), access, object)...)
 	}
 
 	if copiesFields(node) {
-		accessors = append(accessors, analyzer.accessorsWhere(func(name string, code memberCode) bool {
-			return code.isCopied(name) && analyzer.canServe(code, object)
-		})...)
+		accessors = append(accessors, analyzer.accessorsCopied(object)...)
 	}
 
 	return accessors, true
+}
+
+// accessorsCopied are the getters that a copy of every field of an object runs: those that the
+// object itself can have, and not those of its class
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-copydataproperties).
+func (analyzer *Analyzer) accessorsCopied(object *shimast.Node) []*shimast.Node {
+	return analyzer.accessorsWhere(func(name string, code memberCode) bool {
+		return code.isCopied(name) && analyzer.canServe(code, object)
+	})
+}
+
+// isOnlyCopied reports whether a node reads a field only when the object itself has it: { ...box }
+// does, and ...rest in a pattern that does not name the field.
+func isOnlyCopied(node *shimast.Node, field string) bool {
+	if !copiesFields(node) {
+		return false
+	}
+
+	return node.Kind == shimast.KindSpreadAssignment ||
+		!slices.ContainsFunc(node.AsBindingPattern().Elements.Nodes, func(element *shimast.Node) bool {
+			name := element.PropertyName()
+			if name == nil {
+				name = element.Name()
+			}
+
+			return name.Kind != shimast.KindIdentifier && name.Kind != shimast.KindStringLiteral || name.Text() == field
+		})
 }
 
 // runsOutside reports whether a use of a field runs a getter or a setter of the

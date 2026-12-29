@@ -26,7 +26,19 @@ func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
 		analyzer: analyzer, fields: map[*shimast.Symbol]bool{}, parameters: map[*shimast.Symbol]bool{},
 	}
 
-	return analyzer.hasLengthOfList(expression) && search.isCertain(expression)
+	return analyzer.hasLengthOfList(expression) && (search.isCertain(expression) || analyzer.checksView(expression))
+}
+
+// checksView makes the emitted code check that an expression is a typed array, and reports whether
+// its type allows nothing else. The check at the entry of a function does not look at such a type.
+func (analyzer *Analyzer) checksView(expression *shimast.Node) bool {
+	if !analyzer.isCheckedView(expression) {
+		return false
+	}
+
+	analyzer.guardType(expression, isView)
+
+	return true
 }
 
 func (search *originSearch) isCertain(expression *shimast.Node) bool {
