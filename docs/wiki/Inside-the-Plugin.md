@@ -302,8 +302,9 @@ flowchart TD
     F --> H
     G --> H{"Is the command check, is noEmit on, or does an error stop ttsc build?"}
     H -->|yes| J["DeclarationErrors: with declaration, add the errors of the declaration files TypeScript would write"]
-    J --> I["Report what is left"]
-    H -->|no| M["Report what is left; the emit of ttsc build reports the errors of the declaration files, and a bundler writes none"]
+    J --> O["asEmitted: emit the files with such an error again, without writing, and take its errors in place of the same ones"]
+    O --> I["Report what is left"]
+    H -->|no| M["Report what is left; the emit of ttsc build reports the errors of the declaration files, also through asEmitted, and a bundler writes none"]
     E -->|yes| G["Ask TypeScript again for this file: add each TS2578, and leave out each hidden error that isHarmless accepts"]
 ```
 
