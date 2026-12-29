@@ -101,7 +101,7 @@ A change of `examples/react-vite/src/cart.ts` runs `check:examples:react-vite`, 
 
 ## In the CI
 
-- **A pull request** runs the affected tasks whose results are not stored. A draft runs nothing, and the full selection starts when it is marked ready for review.
+- **A pull request** runs the affected tasks whose results are not stored. A draft runs nothing, and the run starts when it is marked ready for review.
 - **A pull request into another branch than `main`** starts neither the CI nor CodeQL. They run on the merge of the pull request with its base branch, and a later change of the base branch [starts no run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request), so green results against another branch would otherwise count for `main`. After its base branch was changed to `main`, `gh pr ready --undo` and then `gh pr ready` start them.
 - **A run that somebody starts by hand** (`workflow_dispatch`) does not look at a change (`--all`). A stored result still counts, except with the input `fresh`: then every check runs again, for example when a stored result is in doubt.
 - **A merge** tests nothing again. The ruleset of `main` lets only a pull request in that contains the newest commit of `main`, so its checks ran on exactly the files that the merge puts there. [main.yml](../.github/workflows/main.yml) only checks the message of the merge and saves the compiled Go packages for CodeQL (see below).

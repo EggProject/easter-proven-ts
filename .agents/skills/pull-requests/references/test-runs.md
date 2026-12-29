@@ -1,6 +1,6 @@
 # Which tests run when
 
-One round is everything between two reviews: the repairs, one run of the tests, linters and the check of the format that the change affects, the push, and the review.
+One round is everything between two reviews: the repairs, their tests, the push, and the review. The selection of the whole change runs once on the author's machine, before the first review. The CI runs the same selection on the final head, so a second one on the author's machine finds nothing that the CI does not find.
 
 ```mermaid
 flowchart TD
@@ -8,11 +8,14 @@ flowchart TD
     B --> C["Run its own test by name: red before the repair, green after it"]
     C --> D{"Is another one open?"}
     D -->|yes| B
-    D -->|no| E["Commit, and bring in the base branch when the review needs it"]
-    E --> F["Run everything that the change affects, once: tests, linters, check of the format"]
+    D -->|no| E["Commit"]
+    E --> S{"Has the selection of the whole change run in this work?"}
+    S -->|no| F["Run it once, with the linters and the check of the format"]
+    S -->|yes| N["Run by name the tests of what changed since the last green run, with the linters and the check of the format"]
     F --> G{"Green?"}
-    G -->|no| H["Repair the cause, and repeat only the failed tests until they are green"]
-    H --> E
+    N --> G
+    G -->|no| H["Repair the cause, commit, and repeat only what failed and the tests of the repaired function"]
+    H --> G
     G -->|yes| L["Push"]
     L --> I["The review reads this commit"]
     I --> J{"Does a finding have to be repaired?"}
@@ -23,11 +26,12 @@ flowchart TD
 ## The steps
 
 1. **During a repair, by name.** Run the test that shows the defect, and the tests of the function that the repair changes. In Go that is `go test ./<package> -run '<name>'`, in Node.js `node --test --test-name-pattern='<name>' <file>`. A whole Go package or all fixtures are no narrow run.
-2. **Once in a round, everything that the change affects.** Commit first, and bring in the base branch when the review needs it, so that the result belongs to the commit that the review reads. Then run the project's command that selects the tests by the change, without the option for all tests, and its linters and the check of the format. Push when all of it is green. Where another skill names test commands for a change, they are part of this one run, not a step after each repair.
-3. **Compare with the last green run.** Where the command can compare with another commit, give it the commit of the last green run of this step. The tests that nothing touched since then keep their result. After a repair of documents alone, that leaves only the tests that read texts. Without a green run on this branch, compare with the base branch.
-4. **After a failure, the failed tests only.** When they are green again, step 2 runs once more, because the repair can have broken another test.
-5. **While the run goes, do work that changes no file that the tests read,** such as the description of the pull request. An edit of the code makes the run worthless.
-6. **The option for all tests is for the CI.** The CI on the final head stays required, whatever ran before it.
+2. **Once in the work, everything that the change affects.** Before the first review, commit, and run the project's command that selects the tests by the change, without the option for all tests, and its linters and the check of the format. Where another skill names test commands for a change, they are part of this one run, not a step after each repair. Push when all of it is green. A kind of test that was already green on the same files is not run again.
+3. **In every later round, only what changed since the last green run.** Run by name the new and changed tests and those of the changed functions, and the linters and the check of the format. Do not start the selection again: for a central file it is nearly every test. A test that this leaves out and that the repair broke is found by the CI.
+4. **After a failure, the failed tests only,** with the tests of the function that the repair changed. The selection is not started again.
+5. **After the base branch came in,** run the tests of a resolved conflict and of a part that both sides changed, by name. Without such a part no test runs.
+6. **While a run goes, do work that changes no file that the tests read,** such as the description of the pull request. An edit of the code makes the run worthless.
+7. **The option for all tests is not for a change.** Neither the author's machine nor the CI of a pull request into the default branch runs every test. The CI on the final head stays required, whatever ran before it.
 
 A result stands for as long as no file changed that the test reads. The same command on the same files is not started again, except to look for a test that is not stable.
 
