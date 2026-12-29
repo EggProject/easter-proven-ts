@@ -44,6 +44,24 @@
       },
       {
         "code": "CP200",
+        "file": "src/con-02-outer-limit.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over digits() in program."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/con-03-calculated-limit.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over digits() in program."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/con-05-while-past-outer-limit.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in program."]
+      },
+      {
+        "code": "CP200",
         "file": "src/han-03-never-done.ts",
         "line": 12,
         "contains": ["End not proven for the for...of over source in all."]

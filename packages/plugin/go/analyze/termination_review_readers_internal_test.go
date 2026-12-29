@@ -76,6 +76,19 @@ all();
 	}
 }
 
+// limitsOutside are readers that leave at a constant which is declared outside of the function.
+func limitsOutside() []changedLine {
+	const program = `const limit = 3;
+function* digits(): Generator<number> { let digit = 0; for (;;) { yield digit; digit += 1; } }
+export function until(): number { for (const value of digits()) { if (value === limit) { return value; } } return 0; }
+`
+
+	return []changedLine{
+		{name: "a constant that is reached", program: program, part: "limit = 3", endless: "limit = 3.5"},
+		{name: "a constant that is calculated", program: program, part: "limit = 3", endless: `limit = Number("3.5")`},
+	}
+}
+
 // usesOfList are uses of a list during its traversal.
 func usesOfList() []changedLine {
 	const program = `function add(list: number[], value: number): number { return list.length + value; }
@@ -104,7 +117,7 @@ export function all(values: number[]): void { for (const value of values) { USE 
 func TestTheEndDependsOnTheReader(test *testing.T) {
 	test.Parallel()
 
-	for _, current := range slices.Concat(writtenIterators(), readGenerators(), usesOfList()) {
+	for _, current := range slices.Concat(writtenIterators(), readGenerators(), limitsOutside(), usesOfList()) {
 		test.Run(current.name, func(test *testing.T) {
 			test.Parallel()
 
