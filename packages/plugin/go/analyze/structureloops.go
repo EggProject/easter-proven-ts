@@ -17,7 +17,9 @@ type loopStructure struct {
 	value *shimast.Node
 	// missing is what keeps the loop from being proven to end, when only this is missing.
 	missing *obstacle
-	names   []string
+	// taken declares the element that a round takes from a walked list, or is nil.
+	taken *shimast.Node
+	names []string
 	// repeats is how often a round can put the same part into the walked list, or 0 when the
 	// walked variable is no list.
 	repeats int
@@ -32,7 +34,9 @@ func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 		return known
 	}
 
-	judged := loopStructure{value: nil, names: nil, missing: nil, isEnded: false, repeats: settings.EmptyLength}
+	judged := loopStructure{
+		value: nil, names: nil, missing: nil, taken: nil, isEnded: false, repeats: settings.EmptyLength,
+	}
 
 	if loop.Kind == shimast.KindWhileStatement || loop.Kind == shimast.KindForStatement ||
 		loop.Kind == shimast.KindDoStatement {
@@ -60,14 +64,16 @@ func (found *structures) walkIn(loop *shimast.Node) *loopWalk {
 // loopWalk is a variable whose value, or whose elements, get lower in every round.
 type loopWalk struct {
 	variable *shimast.Node
-	names    []string
-	repeats  int
+	// taken declares the element that a round takes from a list, or is nil.
+	taken   *shimast.Node
+	names   []string
+	repeats int
 }
 
 func (found *structures) judgeWalk(loop *shimast.Node, walked *loopWalk) loopStructure {
 	judged := loopStructure{
 		value: walked.variable, names: walked.names, missing: found.unchangedNames(walked.names), isEnded: false,
-		repeats: walked.repeats,
+		repeats: walked.repeats, taken: walked.taken,
 	}
 
 	if judged.missing == nil && walked.repeats > settings.EmptyLength {
@@ -159,7 +165,7 @@ func (found *structures) walkOf(loop, target *shimast.Node, symbol *shimast.Symb
 		return nil
 	}
 
-	return &loopWalk{variable: target, names: names, repeats: settings.EmptyLength}
+	return &loopWalk{variable: target, taken: nil, names: names, repeats: settings.EmptyLength}
 }
 
 // stepsDown are the fields over which every assignment gives a variable a lower part of its
@@ -485,7 +491,7 @@ func (found *structures) walkFrom(loop, list *shimast.Node, symbol, taken *shima
 		found: found, home: loop.Statement(), isRoot: func(other *shimast.Symbol) bool { return other == taken },
 		passes: func(*shimast.Node) bool { return true }, isFilled: false, isInBranch: false,
 	}
-	walked := &loopWalk{variable: list, names: nil, repeats: singleArgument}
+	walked := &loopWalk{variable: list, taken: taken.ValueDeclaration(), names: nil, repeats: singleArgument}
 
 	if !found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
 		return mention.Parent == symbol.ValueDeclaration() || search.keepsWalk(mention, loop, walked)

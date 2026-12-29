@@ -11,12 +11,6 @@
       {
         "code": "CP200",
         "file": "src/changed-parts.ts",
-        "line": 31,
-        "contains": ["End not proven for the for...of over inTag.tagParts in walkTag."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/changed-parts.ts",
         "line": 32,
         "contains": ["End not proven for the recursion walkTag -> walkTag."]
       },
@@ -130,6 +124,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/given-to-callback-then-walked.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument tree of walk in both."]
+      },
+      {
+        "code": "CP200",
         "file": "src/nothing-left.ts",
         "line": 7,
         "contains": ["Contract not proven for end of the while loop in nullStaysNull."]
@@ -189,6 +189,24 @@
         "file": "src/sizes.ts",
         "line": 55,
         "contains": ["End not proven for the recursion listWithoutElements -> listWithoutElements."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-gives-holes-again.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the while loop in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/visitor-changes-tree.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over tree.children in visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/visitor-changes-tree.ts",
+        "line": 5,
+        "contains": ["Contract not proven for argument tree of visit in visit."]
       }
     ]
   }

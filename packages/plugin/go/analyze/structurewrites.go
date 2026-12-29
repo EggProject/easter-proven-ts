@@ -23,6 +23,8 @@ type partIndex struct {
 	growths []*shimast.Node
 	// grown are the lists that get a value, also a number or a text.
 	grown []*shimast.Node
+	// handed are the values that calls give to code which is no function of the library.
+	handed []*shimast.Node
 	// numbered are the writes under a key of type number, which can name a field such as "0".
 	numbered []*shimast.Node
 }
@@ -42,7 +44,7 @@ func (found *structures) partsIndex() *partIndex {
 
 	found.index = &partIndex{
 		reads: map[string][]*shimast.Node{}, writes: map[string][]*shimast.Node{}, lists: nil, general: nil,
-		grown: nil, growths: nil, numbered: nil,
+		grown: nil, growths: nil, numbered: nil, handed: nil,
 	}
 
 	for _, file := range found.analyzer.program.SourceFiles() {
@@ -75,6 +77,8 @@ func (found *structures) noteFile(file *shimast.SourceFile) {
 // note adds a node to the index.
 func (found *structures) note(node *shimast.Node) {
 	switch node.Kind {
+	case shimast.KindCallExpression, shimast.KindNewExpression:
+		found.noteHanded(node)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		found.noteAccess(node)
 	case shimast.KindBindingElement:

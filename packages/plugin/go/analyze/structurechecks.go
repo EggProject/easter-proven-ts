@@ -207,7 +207,8 @@ func namesText(names []string) string {
 
 // writeLoopCheck counts the rounds of a loop. A variable goes down one way, which has no
 // more objects than can be checked. A list visits every way to an object, so the emitted code
-// counts the ways in front of the loop.
+// counts the ways in front of the loop. An element that is no object has no way: its round gives
+// nothing further, so it does not count.
 func (found *structures) writeLoopCheck(edits *fileEdits, loop *shimast.Node, walked loopStructure) {
 	name, rounds := walked.value.Text(), edits.stateName()
 	edits.countsWalks = true
@@ -218,15 +219,39 @@ func (found *structures) writeLoopCheck(edits *fileEdits, loop *shimast.Node, wa
 		found.countWays(edits, loop, walked, rounds)
 	}
 
-	check := "if (--" + rounds + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis +
+	place, opening := roundOf(edits, loop, walked)
+	check := opening + "--" + rounds + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis +
 		javaScriptString(name) + argumentSeparator + javaScriptString(found.analyzer.location(edits.file, loop)) +
 		argumentSeparator + "\"the walk goes on for longer than the value was large\"); } "
 
-	body := loop.Statement()
-	if body.Kind == shimast.KindBlock {
-		edits.insert(edits.startOf(body)+len("{"), settings.Space+check)
+	if body := loop.Statement(); body.Kind == shimast.KindBlock {
+		edits.insert(place, check)
 	} else {
-		edits.wrap(body, "{ "+check, blockEnd)
+		edits.wrap(body, "{"+check, blockEnd)
+	}
+}
+
+// roundOf says where a round of a loop is counted, and how the check begins: behind the place that
+// takes the element of the round, when this element is an object.
+func roundOf(edits *fileEdits, loop *shimast.Node, walked loopStructure) (place int, opening string) {
+	body := loop.Statement()
+	start := edits.startOf(body) + len("{")
+
+	if walked.taken == nil {
+		return start, " if ("
+	}
+
+	name := walked.taken.Name().Text()
+	opening = " if (((typeof " + name + " === \"object\" && " + name + " !== null) || typeof " + name +
+		" === \"function\") && "
+
+	switch {
+	case isInside(walked.taken, body):
+		return withOuter(walked.taken).Parent.Parent.End(), ";" + opening
+	case body.Locals() != nil && body.Locals().Get(name) != nil:
+		return start, " if ("
+	default:
+		return start, opening
 	}
 }
 

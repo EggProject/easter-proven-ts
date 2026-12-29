@@ -17,7 +17,8 @@ const changedOutside = "can be reached by another program, which can put a value
 // follows. Such a walk has no check at its entry.
 //
 // What the caller of a function gives was checked there, so it counts only for code that runs
-// later. A loop counts its rounds, so only the variables of a module count for it.
+// later, and for code that gets the value in front of the walk. A loop counts its rounds, so only
+// the variables of a module count for it.
 func (search *valueSearch) changesOutside(place *shimast.Node, symbol *shimast.Symbol) bool {
 	found, declaration := search.found, symbol.ValueDeclaration()
 
@@ -28,8 +29,11 @@ func (search *valueSearch) changesOutside(place *shimast.Node, symbol *shimast.S
 		return false
 	case !found.runsWithCall(place, declaration, map[*shimast.Node]bool{}):
 		return found.isWrittenOutside(place, symbol, found.outsideSearch(search.names, true, false))
+	case isParameterPart(declaration):
+		return found.isHandedBefore(place, declaration) &&
+			found.canBeWritten(shimchecker.Checker_getTypeOfSymbol(found.analyzer.checker, symbol), search.names)
 	default:
-		return !isParameterPart(declaration) && (place != search.start || !found.leavesLater(place, declaration)) &&
+		return (place != search.start || !found.leavesLater(place, declaration)) &&
 			found.isWrittenOutside(place, symbol, found.outsideSearch(search.names, false, false))
 	}
 }

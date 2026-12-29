@@ -171,6 +171,26 @@
       "module": "counted-ways.js",
       "expression": "module.visit({ branches: [{ branches: [] }] }, { count: 0 })",
       "returns": 1
+    },
+    {
+      "module": "stack-of-missing-parts.js",
+      "expression": "module.nodes({ children: [{ children: [] }, undefined, { children: [undefined, { children: [] }] }] })",
+      "returns": 4
+    },
+    {
+      "module": "stack-with-holes.js",
+      "expression": "module.popped({ children: [{ children: [] }, undefined, { children: [undefined, { children: [] }] }] })",
+      "returns": 4
+    },
+    {
+      "module": "stack-with-holes.js",
+      "expression": "module.spread({ children: [{ children: [] }, undefined, { children: [undefined, { children: [] }] }] })",
+      "returns": 4
+    },
+    {
+      "module": "stack-with-holes.js",
+      "expression": "module.stepped({ children: [{ children: [] }, undefined, { children: [undefined, { children: [] }] }] })",
+      "returns": 4
     }
   ]
 }

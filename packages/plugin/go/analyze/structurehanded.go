@@ -1,0 +1,103 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// noteHanded records the values that a call gives to code which is no function of the library:
+// the arguments, and what stands in the literals among them. What a function of the library
+// writes is known (changesObjects).
+func (found *structures) noteHanded(call *shimast.Node) {
+	analyzer := found.analyzer
+	if analyzer.declaredInStandardLibrary(call) || calleeOf(call).Kind == shimast.KindSuperKeyword {
+		return
+	}
+
+	waiting := slices.Clone(call.Arguments())
+	for index := settings.FirstElement; index < len(waiting); index++ {
+		value := skipOuter(waiting[index])
+
+		switch {
+		case value.Kind == shimast.KindArrayLiteralExpression:
+			waiting = append(waiting, value.Elements()...)
+		case value.Kind == shimast.KindObjectLiteralExpression:
+			waiting = append(waiting, valuesInLiteral(value)...)
+		case isSpread(value):
+			waiting = append(waiting, value.Expression())
+		case !analyzer.isPrimitive(value) && !shimast.IsFunctionLike(value):
+			found.index.handed = append(found.index.handed, value)
+		default:
+		}
+	}
+}
+
+// valuesInLiteral are the values that an object literal gives its members.
+func valuesInLiteral(literal *shimast.Node) []*shimast.Node {
+	var values []*shimast.Node
+
+	for _, property := range literal.Properties() {
+		if value := assignedInLiteral(property); value != nil {
+			values = append(values, value)
+		} else if property.Kind == shimast.KindSpreadAssignment {
+			values = append(values, property.Expression())
+		}
+	}
+
+	return values
+}
+
+// isHandedBefore reports whether the call that declares a parameter can give its value, or a part
+// of it, to code from outside of the program before a walk begins at a place. That code can close a
+// cycle in it, and the check at the entry was before.
+func (found *structures) isHandedBefore(place, declaration *shimast.Node) bool {
+	function := outerFunction(declaration)
+
+	return slices.ContainsFunc(found.partsIndex().handed, func(value *shimast.Node) bool {
+		return found.runsBefore(value, place, function) && found.reachesOutside(value) &&
+			found.isPartOf(value, place)
+	})
+}
+
+// runsBefore reports whether a value stands in front of a place in a function, or in other code
+// that the function runs.
+func (found *structures) runsBefore(value, place, function *shimast.Node) bool {
+	around := outerFunction(value)
+	if around == function && outerFunction(place) == function {
+		return value.Pos() < place.Pos() || !isMadeInEveryRound(value, place)
+	}
+
+	return around != nil && found.analyzer.recursion.graph.reaches(function, func(code *shimast.Node) bool {
+		return code == around
+	})
+}
+
+// reachesOutside reports whether the call around an argument can run code from outside.
+func (found *structures) reachesOutside(argument *shimast.Node) bool {
+	call := argument.Parent
+	for !isCallKind(call.Kind) {
+		call = call.Parent
+	}
+
+	called := found.analyzer.objectsOf(calleeOf(call))
+
+	return len(called) == settings.EmptyLength || slices.ContainsFunc(called, (*entity).isGiven)
+}
+
+// isPartOf reports whether a value can be that of a place, or a part of it.
+func (found *structures) isPartOf(value, place *shimast.Node) bool {
+	for {
+		if found.analyzer.canMeet(value, place) {
+			return true
+		}
+
+		if !isMemberAccess(value) {
+			return false
+		}
+
+		value = skipOuter(value.Expression())
+	}
+}
