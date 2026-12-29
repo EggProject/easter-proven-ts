@@ -1,0 +1,39 @@
+=== namespace fixed
+interface Fixed { readonly children: readonly Fixed[] }
+function walk(t: Fixed): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export namespace Names { export const root: Fixed = { children: [] }; export function run(): number { return walk(root); } }
+
+=== namespace hidden root
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export namespace Names { const root: Tree = { children: [] }; export function run(): number { return walk(root); } }
+
+=== namespace let inside
+interface Fixed { readonly children: readonly Fixed[] }
+function walk(t: Fixed): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export namespace Names { let root: Fixed = { children: [] }; export function run(): number { root = { children: [root] }; return walk(root); } }
+
+=== namespace other names
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export namespace Names { export const first = "a"; export function twice(value: 1 | 2): number { return value; } export interface Shape { readonly a: number } export namespace Deep { export const last = 3; } }
+const root: Tree = { children: [{ children: [] }] };
+export function run(): number { return walk(root); }
+
+=== script beside
+/// <reference path="./start.ts" />
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+export function run(): number { return walk(root) + greeting.length; }
+--- start.ts
+const greeting: string = "a";
+function greet(name: string): string { return greeting + name; }
+
+=== script const fixed
+/// <reference path="./start.ts" />
+function walk(t: Page): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export function run(): number { return walk(held); }
+--- start.ts
+interface Page { readonly children: readonly Page[] }
+const held: Page = { children: [] };

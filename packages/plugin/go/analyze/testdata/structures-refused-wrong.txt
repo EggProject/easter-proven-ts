@@ -1,0 +1,139 @@
+=== namespace alias
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+namespace Names { export const held: Tree = root; }
+export namespace Outer { export import Again = Names; }
+export function run(): number { return walk(root); }
+
+=== namespace default
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+namespace Names { export const held: Tree = root; }
+export default Names;
+export function run(): number { return walk(root); }
+
+=== namespace exports root
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export namespace Names { export const root: Tree = { children: [] }; }
+export function run(): number { return walk(Names.root); }
+
+=== namespace gives root
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+export namespace Names { export function give(): Tree { return root; } }
+export function run(): number { return walk(root); }
+
+=== namespace inner
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+export namespace Names { export namespace Inner { export const held: { readonly tree: Tree } = { tree: root }; } }
+export function run(): number { return walk(root); }
+
+=== namespace let member
+interface Fixed { readonly children: readonly Fixed[] }
+function walk(t: Fixed): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export namespace Names { export let root: Fixed = { children: [] }; }
+export function run(): number { return walk(Names.root); }
+
+=== namespace let
+interface Fixed { readonly children: readonly Fixed[] }
+function walk(t: Fixed): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export namespace Names { export let root: Fixed = { children: [] }; export function inside(): number { return walk(root); } }
+export function run(): number { return Names.inside(); }
+
+=== namespace object given
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+namespace Names { export const held: Tree = root; }
+export function all(): { readonly held: Tree } { return Names; }
+export function run(): number { return walk(root); }
+
+=== namespace of class
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+export class Tools { public static readonly held: Tree = root; }
+export namespace Tools { export const label = "a"; }
+export function run(): number { return walk(root); }
+
+=== namespace of function
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+export function tools(): number { return 1; }
+export namespace tools { export const held: Tree = root; }
+export function run(): number { return walk(root); }
+
+=== namespace renamed
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+namespace Names { export const held: Tree = root; }
+export { Names as Other };
+export function run(): number { return walk(root); }
+
+=== namespace var stack
+interface Tree { readonly children: readonly Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export namespace Names { export const kids: Tree[] = []; export const first: Tree = { children: kids }; }
+const root: Tree = Names.first;
+export function run(): number { return walk(root); }
+
+=== script const
+/// <reference path="./start.ts" />
+import type { Tree } from "./tree";
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = held;
+export function run(): number { return walk(root); }
+--- start.ts
+interface Page { children: Page[] }
+const held: Page = { children: [] };
+--- tree.ts
+export interface Tree { children: Tree[] }
+
+=== script function
+/// <reference path="./start.ts" />
+function walk(t: Page): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Page = give();
+export function run(): number { return walk(root); }
+--- start.ts
+interface Page { children: Page[] }
+const hidden: { readonly own: Page } = { own: { children: [] } };
+function give(): Page { return hidden.own; }
+
+=== script holder
+/// <reference path="./start.ts" />
+function walk(t: Page): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Page = { children: [] };
+export function start(): void { holder.tree = root; }
+export function run(): number { return walk(root); }
+--- start.ts
+interface Page { children: Page[] }
+const holder: { tree: Page | null } = { tree: null };
+
+=== script let
+/// <reference path="./start.ts" />
+function walk(t: Page): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export function run(): number { return walk(held); }
+--- start.ts
+interface Page { readonly children: readonly Page[] }
+let held: Page = { children: [] };
+
+=== script two files
+/// <reference path="./start.ts" />
+/// <reference path="./start2.ts" />
+function walk(t: Page): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Page = { children: [] };
+export function start(): void { held = [root]; }
+export function run(): number { return walk(root); }
+--- start.ts
+interface Page { children: Page[] }
+var held: Page[];
+--- start2.ts
+var held: Page[];

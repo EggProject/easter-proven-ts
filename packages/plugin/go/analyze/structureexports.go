@@ -42,7 +42,32 @@ func (search *valueSearch) changesOutside(place *shimast.Node, symbol *shimast.S
 func (found *structures) changesModule(place *shimast.Node, symbol *shimast.Symbol, names []string) bool {
 	isNamed := found.analyzer.isVisibleOutside(symbol.ValueDeclaration())
 
-	return found.isWrittenOutside(place, symbol, found.outsideSearch(names, true, isNamed))
+	return isNamed && isAssignableOutside(symbol.ValueDeclaration()) ||
+		found.isWrittenOutside(place, symbol, found.outsideSearch(names, true, isNamed))
+}
+
+// isAssignableOutside reports whether another program that can name a variable can give it another
+// value: a variable of a script, or one that a namespace exports, when it is no constant. What a
+// module exports is only read there.
+func isAssignableOutside(declaration *shimast.Node) bool {
+	list := declaration
+	for list.Kind == shimast.KindBindingElement || list.Kind == shimast.KindObjectBindingPattern ||
+		list.Kind == shimast.KindArrayBindingPattern {
+		list = list.Parent
+	}
+
+	return list.Kind == shimast.KindVariableDeclaration && !isConstantDeclaration(list) &&
+		(isGlobalName(list) || isInNamespace(list))
+}
+
+func isInNamespace(declaration *shimast.Node) bool {
+	for outer := declaration.Parent; outer != nil; outer = outer.Parent {
+		if outer.Kind == shimast.KindModuleBlock {
+			return true
+		}
+	}
+
+	return false
 }
 
 // outsideSearch looks for an object in the value of a variable that another program has, and that

@@ -1,10 +1,7 @@
 package analyze
 
 import (
-	"slices"
-
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -15,6 +12,8 @@ import (
 // reached from one of these over a member, a call or a new.
 type publishedValues struct {
 	tree *valueTree
+	// named are the exported names that were added.
+	named map[*shimast.Symbol]bool
 	// isEverything says that the exports of a file are not known.
 	isEverything bool
 	// skipsResults leaves out what the functions of a module and the methods of its classes give
@@ -38,7 +37,8 @@ func (found *publishedValues) has(held *entity) bool {
 func (analyzer *Analyzer) findPublished(skipsResults bool) *publishedValues {
 	flow := analyzer.givenFlow()
 	found := &publishedValues{
-		tree: &valueTree{holds: map[*entity]bool{}, inOrder: nil}, isEverything: false, skipsResults: skipsResults,
+		tree: &valueTree{holds: map[*entity]bool{}, inOrder: nil}, named: map[*shimast.Symbol]bool{},
+		isEverything: false, skipsResults: skipsResults,
 	}
 	found.tree.add(flow.given.kept)
 	found.tree.add(flow.thrown)
@@ -63,29 +63,48 @@ func (analyzer *Analyzer) findPublished(skipsResults bool) *publishedValues {
 	return found
 }
 
-// addFile adds what a file exports. Every name of a script is one of the whole page.
+// addFile adds what a file gives to other code.
 func (found *publishedValues) addFile(flow *programFlow, file *shimast.SourceFile) {
-	module := file.AsNode().Symbol()
-	if module == nil || isJavaScriptFile(file) {
+	if isJavaScriptFile(file) {
 		found.isEverything = true
 
 		return
 	}
 
-	checker := flow.graph.analyzer.checker
-
-	exported := shimchecker.Checker_getExportsOfModule(checker, module)
-	if whole := module.Exports().Get(exportEquals); whole != nil {
-		exported = append(slices.Clone(exported), whole)
+	if module := file.AsNode().Symbol(); module != nil {
+		found.addExports(flow, module)
+	} else {
+		found.addScript(flow, file)
 	}
+}
 
-	for _, symbol := range exported {
-		found.addSymbol(flow, checker.SkipAlias(symbol))
+// addScript adds every name that a script declares: it is one of the whole page
+// (https://tc39.es/ecma262/multipage/ecmascript-language-scripts-and-modules.html#sec-globaldeclarationinstantiation).
+func (found *publishedValues) addScript(flow *programFlow, script *shimast.SourceFile) {
+	for _, local := range script.AsNode().Locals().All() {
+		for _, declaration := range local.Declarations() {
+			if name := declaration.Name(); name != nil {
+				found.addSymbol(flow, flow.graph.analyzer.valueSymbol(name))
+			}
+		}
+	}
+}
+
+// addExports adds what a module or a namespace exports. What a namespace declares without an
+// export stays in the function that the compiler makes of it.
+func (found *publishedValues) addExports(flow *programFlow, module *shimast.Symbol) {
+	for _, symbol := range exportsOf(flow.graph.analyzer.checker, module) {
+		found.addSymbol(flow, flow.graph.analyzer.withoutAlias(symbol))
 	}
 }
 
 // addSymbol adds what an exported name stands for.
 func (found *publishedValues) addSymbol(flow *programFlow, symbol *shimast.Symbol) {
+	if symbol == nil || found.named[symbol] {
+		return
+	}
+
+	found.named[symbol] = true
 	found.tree.add(flow.variable(symbol))
 
 	for _, declaration := range symbol.Declarations() {
@@ -94,8 +113,8 @@ func (found *publishedValues) addSymbol(flow *programFlow, symbol *shimast.Symbo
 			found.tree.add(flow.only(flow.function(declaration).held))
 		case isClass(declaration):
 			found.tree.add(flow.only(flow.class(declaration).held))
-		case declaration.Kind == shimast.KindModuleDeclaration:
-			found.isEverything = found.isEverything || !flow.isForeign(declaration)
+		case declaration.Kind == shimast.KindModuleDeclaration && !flow.isForeign(declaration):
+			found.addExports(flow, symbol)
 		default:
 		}
 	}
