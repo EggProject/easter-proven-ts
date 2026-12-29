@@ -123,7 +123,7 @@ func (flow *programFlow) runEntries(run *libraryRun) {
 
 	for adding, collections := range map[string]string{setMethod: "Map WeakMap", "add": "Set WeakSet"} {
 		if slices.Contains(wordsOf(collections), collection) {
-			entry := flow.entriesGiven(run.call, adding == setMethod)
+			entry := flow.entriesGiven(run.call, adding)
 			flow.runMember(
 				run.call.site, run.call.receiver, adding, []*valueCell{entry, entry}, flow.ignored,
 			)
@@ -134,7 +134,7 @@ func (flow *programFlow) runEntries(run *libraryRun) {
 // entriesGiven is what such a constructor gives its method: the elements of its argument, or for
 // a Map what those hold, and nothing of the new object. Behind a spread the argument can be a
 // list of arguments.
-func (flow *programFlow) entriesGiven(call *callFlow, areEntries bool) *valueCell {
+func (flow *programFlow) entriesGiven(call *callFlow, adding string) *valueCell {
 	given := newCell()
 
 	for _, argument := range call.arguments {
@@ -144,15 +144,19 @@ func (flow *programFlow) entriesGiven(call *callFlow, areEntries bool) *valueCel
 		}
 
 		for _, element := range elements {
-			if areEntries {
-				flow.eachOrGroup(element, func(held *entity) { flow.membersOf(held, given) })
-			} else {
-				flow.move(element, given)
-			}
+			flow.move(element, given)
 		}
 	}
 
-	return given
+	if adding != setMethod {
+		return given
+	}
+
+	parts := newCell()
+
+	flow.eachOrGroup(given, func(held *entity) { flow.membersOf(held, parts) })
+
+	return parts
 }
 
 // passLater gives the callback of a timer the arguments behind the time
@@ -608,15 +612,15 @@ func (flow *programFlow) isDeclaredCallable(expression *shimast.Node) bool {
 // a class of the library overrides.
 func (flow *programFlow) runOwn(call *callFlow, behaviour endingFunction, contents *valueCell) {
 	if callsSuper(call.site) {
-		flow.touchArguments(call)
+		flow.touchArguments(call, behaviour)
 		flow.runBySuper(call, behaviour)
 
 		return
 	}
 
 	if behaviour.converts {
-		flow.touch(call.site, contents)
-		flow.touchArguments(call)
+		flow.touchOf(call.site, contents, behaviour)
+		flow.touchArguments(call, behaviour)
 	}
 
 	for _, name := range wordsOf(behaviour.calls) {
@@ -687,13 +691,13 @@ func runsNoOther() map[string]bool {
 
 // touchArguments runs what the library runs on the arguments themselves: contents has only
 // what is in them when the function calls its callbacks at once.
-func (flow *programFlow) touchArguments(call *callFlow) {
+func (flow *programFlow) touchArguments(call *callFlow, behaviour endingFunction) {
 	for _, argument := range call.arguments {
 		touched, isNew := flow.result(call.site, argument, "touched")
 		if isNew {
 			touched.source = argument.source
 			flow.move(argument, touched)
-			flow.touch(call.site, touched)
+			flow.touchOf(call.site, touched, behaviour)
 		}
 	}
 }
@@ -719,14 +723,33 @@ func (flow *programFlow) convertNumbers(call *callFlow) {
 // conversions, its accessors, toJSON and its iterator. What these give is read in
 // turn.
 func (flow *programFlow) touch(site *shimast.Node, value *valueCell) {
+	if flow.touchMembers(site, value) {
+		flow.move(flow.iterate(site, value), value)
+	}
+}
+
+// touchOf is touch for a function of the library. One that reads a list by its places runs no
+// iterator (https://tc39.es/ecma262/multipage/structured-data.html#sec-serializejsonarray).
+func (flow *programFlow) touchOf(site *shimast.Node, value *valueCell, behaviour endingFunction) {
+	if !behaviour.indexed {
+		flow.touch(site, value)
+	} else if flow.touchMembers(site, value) {
+		flow.each(value, func(held *entity) { flow.elementsOf(held, value) })
+	}
+}
+
+// touchMembers runs what touch runs apart from the iterator, and reports whether it is the
+// first time.
+func (flow *programFlow) touchMembers(site *shimast.Node, value *valueCell) bool {
 	if _, isNew := flow.result(site, value, toJSONMember); !isNew {
-		return
+		return false
 	}
 
 	flow.convertValue(site, value)
 	flow.runMember(site, value, toJSONMember, noArguments(), value)
-	flow.move(flow.iterate(site, value), value)
 	flow.runGetters(site, value, value)
+
+	return true
 }
 
 // runGetters runs all accessors of a value that give a value.

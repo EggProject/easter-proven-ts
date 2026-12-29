@@ -56,6 +56,8 @@ type endingFunction struct {
 	flattens bool
 	// maps says that the list that it makes holds only what its callback gives.
 	maps bool
+	// indexed says that it reads a list by its length and its places, and runs no iterator.
+	indexed bool
 }
 
 // endingGroup are functions of the same interfaces that behave alike. The clause
@@ -153,6 +155,12 @@ func (function endingFunction) mapping() endingFunction {
 	return function
 }
 
+func (function endingFunction) indexing() endingFunction {
+	function.indexed = true
+
+	return function
+}
+
 func (function endingFunction) overriding() endingFunction {
 	function.overrides = true
 
@@ -163,6 +171,7 @@ func behaving(way callbackWay) endingFunction {
 	return endingFunction{
 		clause: "", callbacks: way, converts: false, overrides: false, species: false, deep: false, held: false,
 		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
+		indexed: false,
 	}
 }
 
@@ -437,7 +446,7 @@ func objectFunctions() []endingGroup {
 		},
 		{booleanTypeName, "sec-boolean.prototype.", valueOfMember, runs},
 		{functionTypeName, "sec-function.prototype.", toStringMember, runs},
-		{jsonObject, "sec-json.", "parse stringify", runs.runningOwn().readingTrees()},
+		{jsonObject, "sec-json.", "parse stringify", runs.converting().readingTrees().indexing()},
 		{errorTypeName, "sec-error.prototype.", toStringMember, runs.runningOwn()},
 	}
 }
@@ -478,6 +487,8 @@ func constructingFunctions() []endingGroup {
 		{"", "sec-weakset-iterable", "WeakSetConstructor.new", keeps.runningOwn()},
 		{"", "sec-promise-executor", "PromiseConstructor.new", runs.calling(thenMethod)},
 		{"", "sec-promise.withResolvers", "PromiseConstructor.withResolvers", runs},
+		{"", "sec-promise-resolve-functions", "PromiseWithResolvers.resolve", runs.converting().calling(thenMethod)},
+		{"", "sec-promise-reject-functions", "PromiseWithResolvers.reject", runs},
 		{"", "sec-weak-ref-target", "WeakRefConstructor.new", keeps},
 		{"", "sec-disposablestack", "DisposableStackConstructor.new", keeps},
 		{"", "sec-asyncdisposablestack", "AsyncDisposableStackConstructor.new", keeps},

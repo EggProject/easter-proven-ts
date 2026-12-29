@@ -71,6 +71,8 @@ type groupKey struct {
 // valueGroups are the groups of a programFlow, and what is done once for each of them.
 type valueGroups struct {
 	made map[groupKey]*entity
+	// wholes are the cells out of which the groups of without take their entities.
+	wholes map[*entity]*valueCell
 	// shown are the cells that hold a group instead of the entities of a cell.
 	shown map[*valueCell]*valueCell
 	// plain are the cells with the entities of a cell and of the groups in it.
@@ -94,7 +96,7 @@ type valueGroups struct {
 
 func newValueGroups() *valueGroups {
 	return &valueGroups{
-		made: map[groupKey]*entity{}, shown: map[*valueCell]*valueCell{},
+		made: map[groupKey]*entity{}, wholes: map[*entity]*valueCell{}, shown: map[*valueCell]*valueCell{},
 		plain: map[*valueCell]*valueCell{}, families: map[*entity]*valueCell{}, accessors: map[*entity]*valueCell{},
 		closed: map[*entity]*entity{}, lists: map[*entity]*entity{}, contents: map[*entity]*valueCell{},
 		elements: map[*entity]*valueCell{}, views: map[hiddenName]*hiddenMember{},
@@ -118,10 +120,16 @@ func (flow *programFlow) groupOf(cell *valueCell) *entity {
 }
 
 // without is a group that leaves out some of the entities of another one, also of the
-// groups in it.
+// groups in it. The order in which filters were added makes no other group: when each order
+// had a group of its own, groups that hold each other were made again for every order.
 func (flow *programFlow) without(group *entity, filter groupFilter) *entity {
-	key := groupKey{cell: group.held.cell, filter: group.held.filter.with(filter)}
-	if key == group.held {
+	whole, isFiltered := flow.groups.wholes[group]
+	if !isFiltered {
+		whole = group.held.cell
+	}
+
+	key := groupKey{cell: whole, filter: group.held.filter.with(filter)}
+	if key.filter == group.held.filter {
 		return group
 	}
 
@@ -131,8 +139,8 @@ func (flow *programFlow) without(group *entity, filter groupFilter) *entity {
 
 	made := newEntity(groupEntity, nil)
 	made.held = groupKey{cell: newCell(), filter: key.filter}
-	flow.groups.made[key] = made
-	flow.moveFiltered(group.held.cell, made.held.cell, key.filter)
+	flow.groups.made[key], flow.groups.wholes[made] = made, whole
+	flow.moveFiltered(whole, made.held.cell, key.filter)
 
 	return made
 }
