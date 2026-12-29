@@ -61,6 +61,8 @@ func (walker *ownershipWalker) implicitly(object *shimast.Node, functions []memb
 func (walker *ownershipWalker) implicitlyHeld(
 	node *shimast.Node, holders []*holder, functions []memberFunction, what string,
 ) {
+	walker.runsMembers(functions)
+
 	if len(functions) == settings.EmptyLength || len(holders) == settings.EmptyLength {
 		return
 	}
@@ -74,6 +76,19 @@ func (walker *ownershipWalker) implicitlyHeld(
 		callback: false, callbackChanges: false, readonly: false, place: nil,
 		into: "parameter " + thisKeyword + " of " + what,
 	})
+}
+
+// runsMembers records in a summary what functions that run without a call do besides using the
+// object they belong to: a getter, a conversion or an iterator can write every variable that a
+// function can.
+func (walker *ownershipWalker) runsMembers(functions []memberFunction) {
+	if walker.summary == nil {
+		return
+	}
+
+	for _, member := range functions {
+		walker.runs(walker.analyzer.effectsBehind(member))
+	}
 }
 
 // givenToSetter gives a value to the setters that can be behind a member.
@@ -427,7 +442,7 @@ func (analyzer *Analyzer) fieldsRun(value *shimast.Node) bool {
 }
 
 // disposedNames are the names of a using declaration whose disposal does more
-// with the value than reading it.
+// with the value than reading it. A summary gets every one, for what else the disposal does.
 func (walker *ownershipWalker) disposedNames(list *shimast.Node) []*shimast.Node {
 	if list.Kind != shimast.KindVariableDeclarationList || list.Flags&shimast.NodeFlagsUsing == noFlags {
 		return nil
@@ -437,7 +452,7 @@ func (walker *ownershipWalker) disposedNames(list *shimast.Node) []*shimast.Node
 
 	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
 		effect := walker.analyzer.implicitEffect(walker.analyzer.disposingFunctions(declaration.Name()))
-		if effect.escaped != nil || effect.changed || effect.thrown {
+		if walker.summary != nil || effect.escaped != nil || effect.changed || effect.thrown {
 			names = append(names, declaration.Name())
 		}
 	}
