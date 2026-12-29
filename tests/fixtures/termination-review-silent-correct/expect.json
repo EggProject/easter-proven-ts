@@ -1,7 +1,43 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 13,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 18,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 19,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 25,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 31,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      }
+    ]
   },
   "build": {
     "exit": 0

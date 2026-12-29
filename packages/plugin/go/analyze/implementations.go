@@ -418,6 +418,10 @@ func (analyzer *Analyzer) effectsOfMember(
 		analyzer.includeForeign(result, foreign)
 		analyzer.includeLibraryStore(result, key.name, receiver)
 
+		if declaration != nil {
+			result.namesPlacesOf(analyzer.effectsOf(declaration))
+		}
+
 		return result
 	})
 }

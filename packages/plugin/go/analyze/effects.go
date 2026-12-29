@@ -261,6 +261,24 @@ func firstPlace(first, second *keptPlace) *keptPlace {
 	}
 }
 
+// naming is an effect that names the place where the function that TypeScript resolves stores the
+// value, and not one of a function that can only stand in its place, where the two say the same.
+func (effect parameterEffect) naming(resolved parameterEffect) parameterEffect {
+	effect.kept = resolved.kept.orEqual(effect.kept)
+	effect.escaped = resolved.escaped.orEqual(effect.escaped)
+
+	return effect
+}
+
+// orEqual is the place, unless the other one ranks before it.
+func (place *keptPlace) orEqual(other *keptPlace) *keptPlace {
+	if place == nil || other == nil || place.rank() != other.rank() {
+		return other
+	}
+
+	return place
+}
+
 // The ranks of a place: one that stores the value, one where the analysis loses sight
 // of it, one of another function that only has the name of the member, and a body that
 // is not visible.
@@ -332,6 +350,16 @@ func (effects *functionEffects) include(other *functionEffects) {
 	effects.callsBack = effects.callsBack || other.callsBack
 	effects.disturbed = effects.disturbed.joined(&other.disturbed)
 	effects.byLibrary = effects.byLibrary.joined(&other.byLibrary)
+}
+
+// namesPlacesOf names the places of the function that TypeScript resolves (naming).
+func (effects *functionEffects) namesPlacesOf(resolved *functionEffects) {
+	effects.receiver = effects.receiver.naming(resolved.receiver)
+	effects.further = effects.further.naming(resolved.further)
+
+	for index := range effects.parameters {
+		effects.parameters[index] = effects.parameters[index].naming(resolved.at(index))
+	}
 }
 
 func (effects *functionEffects) copied() *functionEffects {

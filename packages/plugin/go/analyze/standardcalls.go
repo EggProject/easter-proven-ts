@@ -316,8 +316,10 @@ func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFu
 	return append(runs, analyzer.settersOf(node, function)...)
 }
 
-// settersOf are the setters of the objects that a function of the standard
-// library writes.
+// settersOf are the functions that can stand behind the objects that a function of the standard
+// library writes: every setter for one that sets a member. A definition, a deletion and a new
+// prototype replace what is there without running it (ECMAScript, ValidateAndApplyPropertyDescriptor),
+// so only a trap of a Proxy sees them.
 func (analyzer *Analyzer) settersOf(node *shimast.Node, function standardFunction) []standardRun {
 	if !slices.Contains(firstArgumentWriters()[function.owner], function.name) ||
 		node.Kind == shimast.KindTaggedTemplateExpression {
@@ -326,9 +328,12 @@ func (analyzer *Analyzer) settersOf(node *shimast.Node, function standardFunctio
 
 	var runs []standardRun
 
+	sets := function.name == assignMethod || function.name == setMethod
+
 	for _, target := range writtenArguments(function, node.Arguments()).targets {
-		current := analyzer.checker.GetTypeAtLocation(target)
-		runs = append(runs, standardRun{object: target, functions: analyzer.everyAccessor(current, setterMember)})
+		functions := analyzer.everyAccessor(analyzer.checker.GetTypeAtLocation(target), setterMember)
+		runs = append(runs, standardRun{object: target, functions: slices.DeleteFunc(functions,
+			func(member memberFunction) bool { return !sets && !member.trap })})
 	}
 
 	return runs

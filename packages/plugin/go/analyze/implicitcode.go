@@ -99,12 +99,33 @@ func (walker *ownershipWalker) givenToSetter(node, stored *shimast.Node, functio
 		effect = effect.joined(walker.analyzer.effectsBehind(member).at(settings.FirstElement))
 	}
 
+	if resolved := walker.analyzer.resolvedAmong(node, functions); resolved != nil {
+		effect = effect.naming(walker.analyzer.effectsBehind(*resolved).at(settings.FirstElement))
+	}
+
 	walker.applyEffect(node, &lentArgument{
 		node: stored, declared: walker.analyzer.givenType(node, functions), parameter: "",
 		holders: walker.holdersOf(stored), effect: effect,
 		callback: false, callbackChanges: false, readonly: false, place: nil,
 		into: "the setter " + nodeText(walker.file, node),
 	})
+}
+
+// resolvedAmong is the function that TypeScript resolves behind a member, or nil.
+func (analyzer *Analyzer) resolvedAmong(access *shimast.Node, functions []memberFunction) *memberFunction {
+	symbol := analyzer.checker.GetSymbolAtLocation(memberNameOf(access))
+	if symbol == nil {
+		return nil
+	}
+
+	position := slices.IndexFunc(functions, func(member memberFunction) bool {
+		return member.declaration != nil && slices.Contains(symbol.Declarations(), member.declaration)
+	})
+	if position == notFound {
+		return nil
+	}
+
+	return &functions[position]
 }
 
 // givenType is the type under which the setters behind a member get a value, or nil when it
