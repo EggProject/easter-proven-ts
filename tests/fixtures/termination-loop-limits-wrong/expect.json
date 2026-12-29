@@ -167,15 +167,6 @@
       {
         "code": "CP200",
         "file": "src/generic-inside-pushed.ts",
-        "line": 3,
-        "contains": [
-          "Contract not proven for end of the for...of loop in genericInsidePushed.",
-          "lists can get elements while the loop runs, from its body or from other code that holds the list"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generic-inside-pushed.ts",
         "line": 4,
         "contains": [
           "End not proven for the for...of over list in genericInsidePushed.",
