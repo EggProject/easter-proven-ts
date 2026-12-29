@@ -1,0 +1,430 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/bounds.ts",
+        "line": 4,
+        "contains": [
+          "Contract not proven for end of the for loop in nextElement.",
+          "values can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bounds.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for end of the while loop in movedByFunction.",
+          "values can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bounds.ts",
+        "line": 22,
+        "contains": [
+          "Contract not proven for end of the for loop in fromFraction.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bounds.ts",
+        "line": 28,
+        "contains": [
+          "Contract not proven for end of the for loop in otherWay.",
+          "values can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bounds.ts",
+        "line": 37,
+        "contains": [
+          "Contract not proven for end of the for loop in afterCondition.",
+          "values can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for end of the while loop in comparedTwice.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 12,
+        "contains": [
+          "Contract not proven for end of the while loop in whileEmpty.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 19,
+        "contains": [
+          "Contract not proven for end of the while loop in eitherSide.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 27,
+        "contains": [
+          "Contract not proven for end of the while loop in withoutNumber.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 35,
+        "contains": [
+          "Contract not proven for end of the while loop in longerThanList.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-values.ts",
+        "line": 6,
+        "contains": [
+          "Contract not proven for end of the while loop in takenAsDefault.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-values.ts",
+        "line": 16,
+        "contains": [
+          "Contract not proven for end of the while loop in Runner.run.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-values.ts",
+        "line": 24,
+        "contains": [
+          "Contract not proven for end of the while loop in shorterAsDefault.",
+          "queue can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-values.ts",
+        "line": 31,
+        "contains": [
+          "Contract not proven for end of the while loop in lengthAsDefault.",
+          "values can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-values.ts",
+        "line": 40,
+        "contains": [
+          "Contract not proven for end of the while loop in defaultInObject.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-values.ts",
+        "line": 51,
+        "contains": [
+          "Contract not proven for end of the while loop in indexAsDefault.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-values.ts",
+        "line": 59,
+        "contains": [
+          "Contract not proven for end of the while loop in positionAsDefault.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-values.ts",
+        "line": 67,
+        "contains": [
+          "End not proven for the for...of over values in fill.",
+          "list.push(value) at src/default-values.ts:68 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over list in each.",
+          "shared.push(one) at src/hidden-changes.ts:7 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
+        "line": 24,
+        "contains": [
+          "End not proven for the for...of over this.#all in Queue.drain.",
+          "this.#all.add(value) at src/hidden-changes.ts:20 can add an element to this.#all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
+        "line": 37,
+        "contains": [
+          "Contract not proven for end of the while loop in behindInterface.",
+          "queue can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
+        "line": 39,
+        "contains": [
+          "End not proven for (queue as Sink).push(1) in behindInterface.",
+          "the function that it calls is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
+        "line": 51,
+        "contains": [
+          "End not proven for the for...of over given.keys() in elementOfMap.",
+          "current.set(key + \"x\", new Map<string, Level>()) at src/hidden-changes.ts:52 can add an element to given during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
+        "line": 71,
+        "contains": [
+          "End not proven for the for...of over values in Replaced.addAll.",
+          "this.add(value) at src/hidden-changes.ts:72 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
+        "line": 89,
+        "contains": [
+          "End not proven for the for...of over values in Assigned.addAll.",
+          "this.add(value) at src/hidden-changes.ts:90 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
+        "line": 99,
+        "contains": [
+          "Contract not proven for end of the while loop in restOfElement.",
+          "queue can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
+        "line": 115,
+        "contains": [
+          "Contract not proven for end of the while loop in inCallback.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/indexes.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for end of the while loop in behindAssertion.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/indexes.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for end of the while loop in fromList.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/indexes.ts",
+        "line": 23,
+        "contains": [
+          "Contract not proven for end of the while loop in fromMethod.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/indexes.ts",
+        "line": 32,
+        "contains": [
+          "Contract not proven for end of the while loop in fromField.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/indexes.ts",
+        "line": 41,
+        "contains": [
+          "Contract not proven for end of the while loop in fromParameter.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/orders.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for end of the while loop in refilled.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/patterns.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for end of the while loop in assigned.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/patterns.ts",
+        "line": 20,
+        "contains": [
+          "Contract not proven for end of the while loop in inInitializer.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/patterns.ts",
+        "line": 21,
+        "contains": [
+          "Contract not proven for end of the for loop in inInitializer.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/patterns.ts",
+        "line": 31,
+        "contains": [
+          "Contract not proven for end of the while loop in fromIterator.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-operations.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for end of the while loop in hiddenByType.",
+          "queue can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-operations.ts",
+        "line": 31,
+        "contains": [
+          "Contract not proven for end of the while loop in emptied.",
+          "shared can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-places.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for end of the while loop in byText.",
+          "box.lines can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-places.ts",
+        "line": 16,
+        "contains": [
+          "Contract not proven for end of the while loop in byName.",
+          "box[\"lines\"] can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-places.ts",
+        "line": 24,
+        "contains": [
+          "Contract not proven for end of the while loop in byCalculatedName.",
+          "box.lines can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-places.ts",
+        "line": 33,
+        "contains": [
+          "Contract not proven for end of the while loop in fieldNamedLength.",
+          "box.length can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-places.ts",
+        "line": 42,
+        "contains": [
+          "Contract not proven for end of the while loop in behindAssertion.",
+          "box.lines can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-places.ts",
+        "line": 50,
+        "contains": [
+          "Contract not proven for end of the while loop in behindPattern.",
+          "box.lines can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-places.ts",
+        "line": 61,
+        "contains": [
+          "Contract not proven for end of the while loop in underTwoNames.",
+          "values can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-places.ts",
+        "line": 69,
+        "contains": [
+          "Contract not proven for end of the while loop in sameText.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      }
+    ]
+  }
+}

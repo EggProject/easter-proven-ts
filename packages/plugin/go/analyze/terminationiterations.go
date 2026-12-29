@@ -46,11 +46,12 @@ func (prover *prover) endOfIteration(loop *shimast.Node) loopEnd {
 func (prover *prover) endOfElements(loop, iterated *shimast.Node) loopEnd {
 	analyzer := prover.analyzer
 
+	replaced := analyzer.replacedOperationOf(iterated, iteratorSymbol, nextName)
+
 	switch {
-	case analyzer.replacedOperationOf(iterated) != "":
-		return openEnd("the program replaces an operation of the built-in lists at " +
-			analyzer.replacedOperationOf(iterated) + ", so " + nodeText(prover.file, iterated) +
-			" can have elements without an end")
+	case replaced != "":
+		return openEnd("the program replaces an operation of the built-in lists at " + replaced + ", so " +
+			nodeText(prover.file, iterated) + " can have elements without an end")
 	case hasTextType(analyzer.checker.GetTypeAtLocation(iterated)), loop.Kind == shimast.KindCallExpression,
 		analyzer.growthIn(loop).keepsList(iterated):
 		return provenEnd()
@@ -86,7 +87,7 @@ func (prover *prover) endOfTraversal(loop *shimast.Node) loopEnd {
 // a field.
 func (prover *prover) endOfKeys(loop, iterated *shimast.Node) loopEnd {
 	found := prover.analyzer.growthIn(loop)
-	if found.keepsList(iterated) && !found.elements && len(found.written) == settings.EmptyLength {
+	if found.keepsList(iterated) && len(found.written) == settings.EmptyLength {
 		return provenEnd()
 	}
 
@@ -109,35 +110,61 @@ func (found *growth) keepsList(list *shimast.Node) bool {
 }
 
 // recordPatterns records the values that the patterns of a declaration read, as
-// recordingReads does for an expression. No node names the field or the element, so
-// a pattern counts as one that can give something else in every round.
+// recordingReads does for an expression.
 func (prover *prover) recordPatterns(list *shimast.Node) {
-	var record func(pattern *shimast.Node) bool
-
-	record = func(pattern *shimast.Node) bool {
-		prover.recordPattern(pattern)
-		pattern.ForEachChild(record)
-
-		return false
-	}
-
 	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
-		if name := declaration.Name(); name.Kind != shimast.KindIdentifier {
-			record(name)
+		if declaration.Name().Kind != shimast.KindIdentifier {
+			prover.recordTargets(declaration.Name())
 		}
 	}
 }
 
-// recordPattern records the value of the name that one element of a pattern declares.
-func (prover *prover) recordPattern(element *shimast.Node) {
-	if element.Kind != shimast.KindBindingElement || element.Name() == nil {
+// recordTargets records the values that the names of a pattern, or the variable of a for...of,
+// have got. No node names the field or the element that each one comes from, so it counts as
+// one that can give something else in every round.
+func (prover *prover) recordTargets(target *shimast.Node) {
+	switch target.Kind {
+	case shimast.KindVariableDeclarationList:
+		for _, declaration := range target.AsVariableDeclarationList().Declarations.Nodes {
+			prover.recordTargets(declaration.Name())
+		}
+	case shimast.KindObjectBindingPattern, shimast.KindArrayBindingPattern:
+		for _, element := range target.Elements() {
+			prover.recordTargets(element)
+		}
+	case shimast.KindBindingElement:
+		if target.Name() != nil {
+			prover.recordTargets(target.Name())
+		}
+	default:
+		forEachTarget(target, prover.recordTarget)
+	}
+}
+
+// recordTarget records the value of one variable. Whoever reads a field or an element again
+// records its value then.
+func (prover *prover) recordTarget(name *shimast.Node) {
+	if name.Kind != shimast.KindIdentifier {
 		return
 	}
 
-	if symbol := prover.symbolOf(element.Name()); symbol != nil {
+	if symbol := prover.symbolOf(name); symbol != nil {
 		prover.reads = append(prover.reads, readValue{
 			node: nil, read: prover.state.at(symbol), constants: noVariables, index: nil,
 		})
+	}
+}
+
+// recordingPattern is an evaluator of operators that records what a pattern gives its targets.
+func (prover *prover) recordingPattern(evaluate func(node *shimast.Node) value) func(node *shimast.Node) value {
+	return func(node *shimast.Node) value {
+		result := evaluate(node)
+
+		if assigned := assignedExpression(node); assigned != nil && isAssignedPattern(skipOuter(assigned)) {
+			prover.recordTargets(assigned)
+		}
+
+		return result
 	}
 }
 
@@ -167,6 +194,8 @@ func (prover *prover) recordingReads(
 			evaluators[kind] = prover.recordingRead(evaluate)
 		}
 	}
+
+	evaluators[shimast.KindBinaryExpression] = prover.recordingPattern(evaluators[shimast.KindBinaryExpression])
 
 	return evaluators
 }

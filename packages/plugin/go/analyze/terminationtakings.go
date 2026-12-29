@@ -25,12 +25,14 @@ type takenList struct {
 	list *shimast.Node
 }
 
-// takesFromList reports whether every round of a loop shortens the list whose length a part
-// of its condition asks for.
-func (prover *prover) takesFromList(loop, part *shimast.Node) bool {
+// takesFromList reports whether every round of a loop shortens the list whose length a fact
+// of its condition shows to be at least one.
+func (prover *prover) takesFromList(loop *shimast.Node, fact shownFact) bool {
 	found := prover.analyzer.growthIn(loop)
 
-	read := prover.askedLength(found, part)
+	read := fact.lengthAbove(settings.Zero, func(expression *shimast.Node, least float64) bool {
+		return prover.isAtLeast(found, expression, least)
+	})
 	if read == nil || found.unknown || outerAssertion(read.Expression()) != nil {
 		return false
 	}
@@ -88,12 +90,12 @@ func (analyzer *Analyzer) onlyTaking(loop *shimast.Node, variable *shimast.Symbo
 
 	use := writes[settings.FirstElement]
 
-	assignment := withOuter(use).Parent
-	if !isPlainAssignment(assignment) || outerFunction(use) != outerFunction(loop) || analyzer.loopAround(use) != loop {
+	given := assignedValue(use)
+	if given == nil || outerFunction(use) != outerFunction(loop) || analyzer.loopAround(use) != loop {
 		return nil
 	}
 
-	taking := skipOuter(assignment.AsBinaryExpression().Right)
+	taking := skipOuter(given)
 	if !isMethodCall(taking, popMethod) && !isMethodCall(taking, shiftMethod) {
 		return nil
 	}
@@ -112,41 +114,6 @@ func (analyzer *Analyzer) loopAround(node *shimast.Node) *shimast.Node {
 	for node = node.Parent; node != nil; node = node.Parent {
 		if analyzer.loopKind(node) != "" {
 			return node
-		}
-	}
-
-	return nil
-}
-
-// askedLength is the length that is at least one where a condition is true, or nil:
-// values.length, values.length !== 0, or a comparison with a smaller number.
-func (prover *prover) askedLength(found *growth, condition *shimast.Node) *shimast.Node {
-	condition = skipOuter(condition)
-	if isLengthRead(condition) {
-		return condition
-	}
-
-	sides := lessThan(condition)
-	if sides.larger != nil && isLengthRead(sides.larger) {
-		least := settings.Zero
-		if sides.canBeEqual {
-			least = singleMember
-		}
-
-		if prover.isAtLeast(found, sides.smaller, float64(least)) {
-			return sides.larger
-		}
-	}
-
-	return lengthNotZero(condition)
-}
-
-// lengthNotZero is the length that a condition such as values.length !== 0 asks for, or nil.
-func lengthNotZero(condition *shimast.Node) *shimast.Node {
-	for _, pair := range differentSides(condition) {
-		if read := skipOuter(pair[settings.FirstArgument]); isLengthRead(read) &&
-			isWrittenZero(pair[settings.SecondArgument]) {
-			return read
 		}
 	}
 
@@ -245,17 +212,9 @@ func (taken *takenList) isTakenBy(node *shimast.Node) bool {
 }
 
 // isList reports whether an expression is the list. The path of the list gives the same
-// value in every round (staysOne), so one text stands for one list.
+// value in every round (staysOne), so the same path stands for one list.
 func (taken *takenList) isList(expression *shimast.Node) bool {
-	analyzer := taken.prover.analyzer
-	expression = skipOuter(expression)
-
-	if variable := analyzer.variableOf(taken.list); variable != nil {
-		return analyzer.variableOf(expression) == variable
-	}
-
-	return expression.Kind == taken.list.Kind &&
-		nodeText(sourceFileOf(expression), expression) == nodeText(sourceFileOf(taken.list), taken.list)
+	return taken.prover.analyzer.isSamePath(expression, taken.list)
 }
 
 // isLength reports whether an expression is the length of the list.
@@ -315,8 +274,13 @@ func (taken *takenList) shortensLength(node *shimast.Node) bool {
 }
 
 // lessensLength reports whether an assignment to a length writes zero or takes a positive
-// number away from it. isSame says which expression reads the same length.
+// number away from it. isSame says which expression reads the same length. In a pattern, =
+// only gives a default, and the length gets a value that the assignment does not show.
 func lessensLength(node *shimast.Node, isSame func(expression *shimast.Node) bool) bool {
+	if isDefaultInPattern(node) {
+		return false
+	}
+
 	assignment := node.AsBinaryExpression()
 
 	switch assignment.OperatorToken.Kind {
@@ -341,7 +305,7 @@ func lessensLength(node *shimast.Node, isSame func(expression *shimast.Node) boo
 // without its first elements: list = list.slice(1), [first, ...list] = list, or list = rest
 // behind const [first, ...rest] = list.
 func (taken *takenList) isReplacedBy(node *shimast.Node) bool {
-	if !isPlainAssignment(node) || taken.prover.analyzer.variableOf(taken.list) == nil {
+	if !isPlainAssignment(node) || isDefaultInPattern(node) || taken.prover.analyzer.variableOf(taken.list) == nil {
 		return false
 	}
 
@@ -406,7 +370,9 @@ func (taken *takenList) isRest(variable *shimast.Symbol) bool {
 	declaration := element.Parent.Parent
 
 	return declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration) &&
-		isInside(declaration, taken.found.loop) && taken.isList(declaration.Initializer()) &&
+		isInside(declaration, taken.found.loop) &&
+		// In for (const [first, ...rest] of lists) no value stands at the declaration.
+		declaration.Initializer() != nil && taken.isList(declaration.Initializer()) &&
 		!slices.ContainsFunc(taken.found.numbered, func(target *shimast.Node) bool {
 			return taken.prover.analyzer.variableOf(target.Expression()) == variable
 		})

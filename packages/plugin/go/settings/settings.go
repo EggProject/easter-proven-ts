@@ -110,10 +110,6 @@ const (
 	// find no more than two. Each further iteration adds a query for every
 	// obligation that no iteration breaks.
 	MaximumUnrolledIterations = 3
-	// MaximumPairedMeasures is the number of measures of a loop up to which pairs
-	// of them are tried: each number that a loop changes gives two, and every
-	// further one adds a query for each other one.
-	MaximumPairedMeasures = 8
 	// CommonQuestions is how often the goals without a constant are proven in one
 	// question: once for all, and once more without those that are false. Every
 	// goal it does not prove gets a question of its own.

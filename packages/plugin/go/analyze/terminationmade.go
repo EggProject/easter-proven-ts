@@ -17,14 +17,21 @@ type madeSearch struct {
 	// variables are the ones that were looked at. One that gets its value from itself
 	// holds only what its other values are.
 	variables map[*shimast.Symbol]bool
+	// maps are the variables of these whose elements were looked at: that the program has
+	// made a Map does not say that it has made what stands in it.
+	maps map[*shimast.Symbol]bool
+}
+
+func (analyzer *Analyzer) newMadeSearch(function *shimast.Node) *madeSearch {
+	return &madeSearch{
+		analyzer: analyzer, function: function, variables: map[*shimast.Symbol]bool{}, maps: map[*shimast.Symbol]bool{},
+	}
 }
 
 // isMadeIn reports whether every value of an expression was made in the same call of a
 // function, after its start.
 func (analyzer *Analyzer) isMadeIn(expression, function *shimast.Node) bool {
-	search := &madeSearch{analyzer: analyzer, function: function, variables: map[*shimast.Symbol]bool{}}
-
-	return search.isMade(expression)
+	return analyzer.newMadeSearch(function).isMade(expression)
 }
 
 func (search *madeSearch) isMade(expression *shimast.Node) bool {
@@ -106,7 +113,8 @@ func (search *madeSearch) assignsMade(use *shimast.Node) bool {
 	use = withOuter(use)
 
 	assignment := use.Parent
-	if assignment.Kind != shimast.KindBinaryExpression || assignment.AsBinaryExpression().Left != use {
+	if assignment.Kind != shimast.KindBinaryExpression || assignment.AsBinaryExpression().Left != use ||
+		isDefaultInPattern(assignment) {
 		return false
 	}
 
@@ -124,15 +132,15 @@ func (search *madeSearch) isMadeElement(call *shimast.Node) bool {
 
 	symbol := search.ownVariable(callee.Expression())
 	if symbol == nil || !search.analyzer.isEmptyMap(symbol) ||
-		search.analyzer.replacedOperationOf(callee.Expression()) != "" {
+		search.analyzer.replacedOperationOf(callee.Expression(), getMethod, setMethod) != "" {
 		return false
 	}
 
-	if search.variables[symbol] {
+	if search.maps[symbol] {
 		return true
 	}
 
-	search.variables[symbol] = true
+	search.maps[symbol], search.variables[symbol] = true, true
 	mentions := search.analyzer.newMentionSearch()
 
 	return !slices.ContainsFunc(search.analyzer.usesOf(symbol), func(use *shimast.Node) bool {
@@ -159,7 +167,7 @@ func (analyzer *Analyzer) isEmptyMap(symbol *shimast.Symbol) bool {
 	made := skipOuter(declaration.Initializer())
 
 	return made.Kind == shimast.KindNewExpression && len(made.Arguments()) == settings.EmptyLength &&
-		skipOuter(made.Expression()).Text() == mapTypeName && analyzer.makesPlainObject(made)
+		analyzer.makesPlainObject(made) && skipOuter(made.Expression()).Text() == mapTypeName
 }
 
 // setsMade reports whether a use of a Map is the statement groups.set(key, value) with
@@ -180,7 +188,7 @@ func (search *madeSearch) setsMade(use *shimast.Node) bool {
 // const groups = new Map<string, string[]>(): then no other expression stands for one.
 func (analyzer *Analyzer) staysInside(expression, other, loop *shimast.Node) bool {
 	function := outerFunction(loop)
-	search := &madeSearch{analyzer: analyzer, function: function, variables: map[*shimast.Symbol]bool{}}
+	search := analyzer.newMadeSearch(function)
 
 	if function == nil || !search.isMade(expression) || holdsOutsideFunctions(other, search.isHolder) {
 		return false

@@ -20,11 +20,13 @@ func (found *growth) changes(list *shimast.Node) {
 func (found *growth) inUnknownCall(call, callee *shimast.Node) {
 	found.unknown = true
 
-	if !isMemberAccess(callee) || !found.analyzer.isArrayLike(found.analyzer.presentType(callee.Expression())) {
+	if !isMemberAccess(callee) {
 		return
 	}
 
-	if name := accessedName(callee); name != nil && found.analyzer.callsStandardLibrary(call) &&
+	// A type such as { push(value: number): unknown } hides that the object is a list.
+	isList := found.analyzer.isArrayLike(found.analyzer.presentType(callee.Expression()))
+	if name := accessedName(callee); isList && name != nil && found.analyzer.callsStandardLibrary(call) &&
 		!slices.Contains(methodsWithCallback(), name.Text()) {
 		found.inMethod(call, callee.Expression(), name.Text())
 	} else {

@@ -218,13 +218,87 @@ func conversionPlaces(node *shimast.Node) []*shimast.Node {
 
 // callsMethodOfClass reports whether a class of the project declares the function that a
 // call runs: with its body, or as an abstract method, whose bodies the graph finds in the
-// classes that extend the class.
+// classes that extend the class. A write can give the object another function.
 func (analyzer *Analyzer) callsMethodOfClass(call *shimast.Node) bool {
 	declaration := analyzer.declarationOfCall(call)
 
 	return declaration != nil && isClass(declaration.Parent) &&
-		(isCode(declaration) || declaration.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags) &&
-		analyzer.isProjectFile(sourceFileOf(declaration))
+		(isCode(codeOfOverload(declaration)) || declaration.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags) &&
+		analyzer.isProjectFile(sourceFileOf(declaration)) && !analyzer.canReplaceMethod(declaration)
+}
+
+// canReplaceMethod reports whether the program can give an object of a class another value
+// for a method: it writes a member with this name, or a value that the program does not show
+// comes to the objects of the class under this name or under one that is not known.
+func (analyzer *Analyzer) canReplaceMethod(method *shimast.Node) bool {
+	if method.Name() == nil || method.Name().Kind == shimast.KindPrivateIdentifier {
+		// Nothing can write a constructor or a method with a #.
+		return false
+	}
+
+	if method.Name().Kind == shimast.KindComputedPropertyName {
+		return true
+	}
+
+	name, instance := nameText(method.Name()), analyzer.givenFlow().class(method.Parent).instance
+
+	if slices.ContainsFunc(analyzer.writtenNames(name), func(written *shimast.Node) bool {
+		access := written.Parent
+
+		return isMemberAccess(access) && accessedName(access) == written && isWriteTarget(access) &&
+			analyzer.canBeOneOf([]*entity{instance}, access.Expression())
+	}) {
+		return true
+	}
+
+	members := instance.members
+
+	return slices.ContainsFunc([]string{name, anyMember}, func(written string) bool {
+		return members[written] != nil && slices.ContainsFunc(members[written].inOrder, (*entity).isGiven)
+	})
+}
+
+// writtenNames are the identifiers and the texts of the program that are equal to a text, also
+// those of a file that the configuration excludes.
+func (analyzer *Analyzer) writtenNames(text string) []*shimast.Node {
+	if analyzer.namings == nil {
+		analyzer.namings = analyzer.collectNamings()
+	}
+
+	if analyzer.excludedNames == nil {
+		analyzer.excludedNames = analyzer.collectExcludedNames()
+	}
+
+	names := slices.Clone(analyzer.excludedNames[text])
+	for _, place := range analyzer.namings.written[text] {
+		names = append(names, place.node)
+	}
+
+	return names
+}
+
+// collectExcludedNames reads the files that placesNaming does not: those with code that are no
+// files of the project.
+func (analyzer *Analyzer) collectExcludedNames() map[string][]*shimast.Node {
+	names := map[string][]*shimast.Node{}
+
+	var read func(node *shimast.Node) bool
+
+	read = func(node *shimast.Node) bool {
+		if node.Kind == shimast.KindIdentifier || isWrittenText(node) {
+			names[node.Text()] = append(names[node.Text()], node)
+		}
+
+		return node.ForEachChild(read)
+	}
+
+	for _, file := range analyzer.program.SourceFiles() {
+		if !file.IsDeclarationFile && !analyzer.isProjectFile(file) {
+			file.AsNode().ForEachChild(read)
+		}
+	}
+
+	return names
 }
 
 // declarationOfCall is the declaration of the function that the checker finds for a call,
@@ -323,8 +397,13 @@ func (analyzer *Analyzer) belongsToOwner(callee *shimast.Node, name string) bool
 func (analyzer *Analyzer) isReplacedCallee(callee *shimast.Node) bool {
 	callee = skipOuter(callee)
 
-	if callee.Kind == shimast.KindIdentifier {
+	switch {
+	case callee.Kind == shimast.KindIdentifier:
 		return !analyzer.isPlatformName(callee)
+	case !isMemberAccess(callee):
+		// Such as (up ? Math.ceil : Math.floor)(value).
+		return true
+	default:
 	}
 
 	name, object := accessedName(callee), skipOuter(callee.Expression())

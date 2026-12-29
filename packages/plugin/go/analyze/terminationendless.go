@@ -191,23 +191,47 @@ func (prover *prover) areExact(current *loop, terms []smt.Term) bool {
 
 // isReachedExactly reports whether the prover knows exactly under which condition a
 // run reaches a loop: only exact statements stand in front of it, up to the start
-// of the function or of the module.
+// of the function that is proven or of the module. A callback that runs in the function
+// begins where its call stands.
 func (prover *prover) isReachedExactly(node *shimast.Node) bool {
-	for ; ; node = node.Parent {
-		parent := node.Parent
+	for prover.entersExactly(node) {
+		function := node.Parent.Parent
 
-		if !prover.entersExactly(node) {
-			return false
-		}
-
-		if parent.Kind == shimast.KindSourceFile {
+		switch {
+		case node.Parent.Kind == shimast.KindSourceFile:
 			return true
-		}
+		case !shimast.IsFunctionLike(function):
+			node = node.Parent
+		case !hasExactStart(function) || function == prover.scope:
+			return hasExactStart(function)
+		default:
+			call := prover.exactTraversal(function)
+			if call == nil {
+				return false
+			}
 
-		if shimast.IsFunctionLike(parent.Parent) {
-			return hasExactStart(parent.Parent)
+			node = call.Parent
 		}
 	}
+
+	return false
+}
+
+// exactTraversal is the call that runs a callback for the elements of a list that the
+// caller can choose, or nil: a statement such as values.forEach(callback) for a parameter.
+func (prover *prover) exactTraversal(callback *shimast.Node) *shimast.Node {
+	call := withOuter(callback).Parent
+	if !isMethodCall(call, forEachMethod) || !prover.analyzer.callsStandardLibrary(call) ||
+		call.Parent.Kind != shimast.KindExpressionStatement {
+		return nil
+	}
+
+	list := prover.analyzer.variableOf(skipOuter(call.Expression()).Expression())
+	if list == nil || functionOfParameter(list) != prover.scope || prover.analyzer.isAssignedIn(list, prover.scope) {
+		return nil
+	}
+
+	return call
 }
 
 // entersExactly reports whether the prover knows exactly under which condition a run
@@ -218,7 +242,7 @@ func (prover *prover) entersExactly(node *shimast.Node) bool {
 		return prover.followsExactly(node, statementsOf(parent))
 	case shimast.KindIfStatement:
 		return prover.isExactExpression(parent.AsIfStatement().Expression)
-	case shimast.KindLabeledStatement:
+	case shimast.KindLabeledStatement, shimast.KindExpressionStatement:
 		return true
 	default:
 		return false

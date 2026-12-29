@@ -9,7 +9,10 @@ import (
 
 // givesNumber reports whether an expression is proven to give a number when the program
 // runs, and not only by its type: behind an assertion, the text "length" can have the type
-// number. An index that is a number names an element, and no other member of a list.
+// number. An index that is a number names an element, and no other member of a list. An
+// annotation is a proof only where the emitted code checks the value: at the entry and at the
+// exit of a function. A field, an element and a local variable get no such check, and the !
+// of maybe! is none either.
 func (analyzer *Analyzer) givesNumber(expression *shimast.Node) bool {
 	return analyzer.givesNumberIn(expression, map[*shimast.Symbol]bool{})
 }
@@ -17,15 +20,18 @@ func (analyzer *Analyzer) givesNumber(expression *shimast.Node) bool {
 // givesNumberIn is givesNumber. It takes a variable that it meets again as proven: the
 // other values of this variable decide.
 func (analyzer *Analyzer) givesNumberIn(expression *shimast.Node, seen map[*shimast.Symbol]bool) bool {
-	current := analyzer.checker.GetTypeAtLocation(expression)
-	if current == nil || current.Flags()&shimchecker.TypeFlagsNumberLike == noFlags ||
-		outerAssertion(expression) != nil {
+	if outerAssertion(expression) != nil {
 		return false
 	}
 
 	expression = skipOuter(expression)
+	current := analyzer.checker.GetTypeAtLocation(expression)
 
-	return analyzer.calculatesNumber(expression, seen) || analyzer.trustOf(expression).checked
+	return isNumberLike(current) && analyzer.calculatesNumber(expression, seen)
+}
+
+func isNumberLike(current *shimchecker.Type) bool {
+	return current != nil && current.Flags()&shimchecker.TypeFlagsNumberLike != noFlags
 }
 
 // calculatesNumber is givesNumberIn for an expression whose form shows the number.
@@ -41,10 +47,25 @@ func (analyzer *Analyzer) calculatesNumber(expression *shimast.Node, seen map[*s
 	case shimast.KindIdentifier:
 		return analyzer.variableHoldsNumber(expression, seen)
 	case shimast.KindCallExpression:
-		return analyzer.callsStandardLibrary(expression)
+		return analyzer.callGivesNumber(expression)
 	default:
 		return analyzer.readsSize(expression)
 	}
+}
+
+// callGivesNumber reports whether a call gives a number: a function of the project, whose
+// result is checked, or one of the library that is declared to give a number. In
+// numbers.reduce(callback) the type is only that of the elements.
+func (analyzer *Analyzer) callGivesNumber(call *shimast.Node) bool {
+	if function := analyzer.projectCallee(call); function != nil {
+		return isCode(codeOfOverload(function)) && function.Type() != nil && isNumberLike(
+			analyzer.checker.GetTypeAtLocation(function.Type()))
+	}
+
+	declaration := analyzer.declarationOfCall(call)
+
+	return declaration != nil && analyzer.callsStandardLibrary(call) && declaration.Type() != nil &&
+		declaration.Type().Kind == shimast.KindNumberKeyword
 }
 
 // operatorGivesNumber is givesNumberIn for an operator with two sides. Only + joins texts,
@@ -69,8 +90,7 @@ func (analyzer *Analyzer) operatorGivesNumber(
 // proven to be a number.
 func (analyzer *Analyzer) variableHoldsNumber(name *shimast.Node, seen map[*shimast.Symbol]bool) bool {
 	symbol := analyzer.variableOf(name)
-	if symbol == nil || symbol.ValueDeclaration() == nil ||
-		symbol.ValueDeclaration().Kind != shimast.KindVariableDeclaration {
+	if symbol == nil || symbol.ValueDeclaration() == nil || analyzer.memberIndex().narrowed[symbol] {
 		return false
 	}
 
@@ -80,14 +100,23 @@ func (analyzer *Analyzer) variableHoldsNumber(name *shimast.Node, seen map[*shim
 
 	seen[symbol] = true
 
-	first := symbol.ValueDeclaration().Initializer()
-	if first == nil || !analyzer.givesNumberIn(first, seen) {
+	return analyzer.startsAsNumber(symbol.ValueDeclaration(), seen) &&
+		!slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
+			return isWriteTarget(use) && !analyzer.writesNumber(use, seen)
+		})
+}
+
+// startsAsNumber reports whether a parameter with a type, or the value in a declaration, is
+// proven to be a number.
+func (analyzer *Analyzer) startsAsNumber(declaration *shimast.Node, seen map[*shimast.Symbol]bool) bool {
+	switch declaration.Kind {
+	case shimast.KindParameter:
+		return declaration.Type() != nil && declaration.Name().Kind == shimast.KindIdentifier
+	case shimast.KindVariableDeclaration:
+		return declaration.Initializer() != nil && analyzer.givesNumberIn(declaration.Initializer(), seen)
+	default:
 		return false
 	}
-
-	return !slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
-		return isWriteTarget(use) && !analyzer.writesNumber(use, seen)
-	})
 }
 
 // writesNumber reports whether a write of a variable gives it a number.
@@ -96,7 +125,7 @@ func (analyzer *Analyzer) writesNumber(use *shimast.Node, seen map[*shimast.Symb
 	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression:
 		return true
 	case shimast.KindBinaryExpression:
-		return analyzer.operatorGivesNumber(write.AsBinaryExpression(), seen)
+		return !isDefaultInPattern(write) && analyzer.operatorGivesNumber(write.AsBinaryExpression(), seen)
 	default:
 		return false
 	}

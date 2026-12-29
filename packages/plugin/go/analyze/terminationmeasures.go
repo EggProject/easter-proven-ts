@@ -61,26 +61,42 @@ func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 	return prover.moves(&knowledge, measures)
 }
 
-// moves reports whether one of the measures, or a pair of them, is proven. Each one
-// is asked for alone: a value that rises does not fall, so all of them together
-// never hold.
+// moves reports whether one of the measures, or several of them in an order, are proven.
+// Each one is asked for alone: a value that rises does not fall, so all of them
+// together never hold.
 func (prover *prover) moves(knowledge *roundKnowledge, measures []measure) bool {
-	if slices.ContainsFunc(measures, func(only measure) bool { return prover.holds(knowledge, only.strict) }) {
-		return true
-	}
-
-	return len(measures) <= settings.MaximumPairedMeasures &&
-		slices.ContainsFunc(measures, func(first measure) bool { return prover.leadsPair(knowledge, &first, measures) })
+	return slices.ContainsFunc(measures, func(only measure) bool { return prover.holds(knowledge, only.strict) }) ||
+		prover.movesInOrder(knowledge, measures)
 }
 
-// leadsPair reports whether a measure is the first of a lexicographic order: it
-// never moves back, and in every round it or a second one moves.
-func (prover *prover) leadsPair(knowledge *roundKnowledge, first *measure, measures []measure) bool {
-	return slices.ContainsFunc(measures, func(second measure) bool { return second.name != first.name }) &&
-		prover.holds(knowledge, first.weak) &&
-		slices.ContainsFunc(measures, func(second measure) bool {
-			return second.name != first.name && prover.holds(knowledge, smt.Or(first.strict, second.strict))
-		})
+// movesInOrder reports whether measures form a lexicographic order. The first of them are all
+// those that never move back. Where none of these moves, each keeps its value, and then
+// another one has to move, or there is no such round. This is one level of the search of
+// https://doi.org/10.1007/978-3-642-15769-1_8 and asks no question about a
+// pair, so that the number of the questions grows with the number of the measures.
+func (prover *prover) movesInOrder(knowledge *roundKnowledge, measures []measure) bool {
+	weak := make([]candidate, settings.EmptyLength, len(measures))
+	strict := make([]candidate, settings.EmptyLength, len(measures))
+
+	for _, current := range measures {
+		weak = append(weak, candidate{term: current.weak, text: current.strict.Text})
+		strict = append(strict, candidate{term: current.strict, text: ""})
+	}
+
+	first := prover.holding(knowledge.known, knowledge.path, weak, nil)
+	if len(first) == settings.EmptyLength {
+		return false
+	}
+
+	path := slices.Clone(knowledge.path)
+
+	for _, current := range measures {
+		if slices.ContainsFunc(first, func(held candidate) bool { return held.text == current.strict.Text }) {
+			path = append(path, smt.Not(current.strict))
+		}
+	}
+
+	return len(prover.holding(knowledge.known, path, strict, nil)) > settings.EmptyLength
 }
 
 func (prover *prover) holds(knowledge *roundKnowledge, goal smt.Term) bool {
@@ -215,11 +231,9 @@ func (prover *prover) isKeptShort(loop *shimast.Node, text *shimast.Symbol) bool
 		return false
 	}
 
-	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
-		sides := lessThan(part)
-
-		return sides.smaller != nil && prover.analyzer.lengthOwner(sides.smaller) == text &&
-			prover.isReachable(prover.analyzer.growthIn(loop), sides.larger)
+	return slices.ContainsFunc(factsWhile(condition), func(fact shownFact) bool {
+		return fact.compares() && prover.analyzer.lengthOwner(fact.left) == text &&
+			prover.isReachable(prover.analyzer.growthIn(loop), fact.right, smt.LongestText)
 	})
 }
 

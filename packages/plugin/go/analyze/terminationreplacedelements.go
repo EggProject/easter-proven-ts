@@ -8,12 +8,6 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// shownCondition is a condition that was true, or false, on every way to a place.
-type shownCondition struct {
-	expression *shimast.Node
-	isTrue     bool
-}
-
 // elementOf is an element that a list has to have.
 type elementOf struct {
 	list  *shimast.Symbol
@@ -161,90 +155,11 @@ func leavesBlock(branch *shimast.Node) bool {
 // showsElement reports whether a condition that was true, or false, shows that a list has an
 // element.
 func (analyzer *Analyzer) showsElement(shown shownCondition, element elementOf) bool {
-	condition := skipOuter(shown.expression)
+	return slices.ContainsFunc(factsOf(shown), func(fact shownFact) bool {
+		read := fact.lengthAbove(element.index, isLiteralAtLeast)
 
-	switch {
-	case analyzer.lengthOwner(condition) == element.list:
-		return shown.isTrue && element.index == settings.Zero
-	case condition.Kind == shimast.KindPrefixUnaryExpression:
-		operation := condition.AsPrefixUnaryExpression()
-
-		return operation.Operator == shimast.KindExclamationToken &&
-			analyzer.showsElement(shownCondition{expression: operation.Operand, isTrue: !shown.isTrue}, element)
-	case condition.Kind == shimast.KindBinaryExpression:
-		return analyzer.operatorShowsElement(shown, condition.AsBinaryExpression(), element)
-	default:
-		return false
-	}
-}
-
-// operatorShowsElement is showsElement for an operator with two sides. A true && has two
-// true sides, and a false || has two false ones.
-func (analyzer *Analyzer) operatorShowsElement(
-	shown shownCondition, sides *shimast.BinaryExpression, element elementOf,
-) bool {
-	eitherShows := func() bool {
-		return analyzer.showsElement(shownCondition{expression: sides.Left, isTrue: shown.isTrue}, element) ||
-			analyzer.showsElement(shownCondition{expression: sides.Right, isTrue: shown.isTrue}, element)
-	}
-
-	switch sides.OperatorToken.Kind {
-	case shimast.KindAmpersandAmpersandToken:
-		return shown.isTrue && eitherShows()
-	case shimast.KindBarBarToken:
-		return !shown.isTrue && eitherShows()
-	default:
-		return analyzer.showsLengthOtherThanZero(shown, sides, element) || analyzer.showsLengthAbove(shown, element)
-	}
-}
-
-// showsLengthOtherThanZero reports whether a condition that was true, or false, shows that
-// the length of a list is not 0.
-func (analyzer *Analyzer) showsLengthOtherThanZero(
-	shown shownCondition, sides *shimast.BinaryExpression, element elementOf,
-) bool {
-	switch sides.OperatorToken.Kind {
-	case shimast.KindEqualsEqualsEqualsToken, shimast.KindEqualsEqualsToken:
-		return !shown.isTrue && analyzer.comparesLengthWithZero(sides, element)
-	case shimast.KindExclamationEqualsEqualsToken, shimast.KindExclamationEqualsToken:
-		return shown.isTrue && analyzer.comparesLengthWithZero(sides, element)
-	default:
-		return false
-	}
-}
-
-// comparesLengthWithZero reports whether two sides are the length of a list and 0. That
-// they differ shows the first element and no other.
-func (analyzer *Analyzer) comparesLengthWithZero(sides *shimast.BinaryExpression, element elementOf) bool {
-	return element.index == settings.Zero &&
-		(analyzer.lengthOwner(sides.Left) == element.list && isZeroLiteral(sides.Right) ||
-			analyzer.lengthOwner(sides.Right) == element.list && isZeroLiteral(sides.Left))
-}
-
-func isZeroLiteral(expression *shimast.Node) bool {
-	number, isLiteral := literalNumber(expression)
-
-	return isLiteral && number == settings.Zero
-}
-
-// showsLengthAbove reports whether a comparison that was true, or false, shows that the
-// length of a list is above an index. A comparison that is false shows the opposite order,
-// because neither a length nor a literal is NaN.
-func (analyzer *Analyzer) showsLengthAbove(shown shownCondition, element elementOf) bool {
-	sides := lessThan(skipOuter(shown.expression))
-	if sides.smaller == nil {
-		return false
-	}
-
-	least, length, canBeEqual := sides.smaller, sides.larger, sides.canBeEqual
-	if !shown.isTrue {
-		least, length, canBeEqual = sides.larger, sides.smaller, !sides.canBeEqual
-	}
-
-	number, isLiteral := literalNumber(least)
-
-	return isLiteral && analyzer.lengthOwner(length) == element.list &&
-		(number > element.index || number == element.index && !canBeEqual)
+		return read != nil && analyzer.lengthOwner(read) == element.list
+	})
 }
 
 // keepsEveryElement reports whether every use of a list from a condition to an end is
