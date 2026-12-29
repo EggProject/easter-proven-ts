@@ -124,6 +124,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 127,
+        "contains": ["Contract not proven for argument short of walkShort in shorthandGivenAway."]
+      },
+      {
+        "code": "CP200",
         "file": "src/nothing-left.ts",
         "line": 7,
         "contains": ["Contract not proven for end of the while loop in nullStaysNull."]

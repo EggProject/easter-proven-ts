@@ -109,3 +109,20 @@ export function listGivenAway(gathered: Gathered, give: (found: Gathered[]) => v
   give(found);
   return gather(gathered, found);
 }
+
+interface Short {
+  readonly shortParts: readonly Short[];
+}
+function walkShort(short: Short): number {
+  let count = 1;
+  for (const part of short.shortParts) {
+    count += walkShort(part);
+  }
+  return count;
+}
+export function shorthandGivenAway(give: (list: Short[], short: Short) => void): number {
+  const shortParts: Short[] = [];
+  const short: Short = { shortParts };
+  give(shortParts, short);
+  return walkShort(short);
+}

@@ -74,7 +74,7 @@ type outsidePart struct {
 func (found *structures) isWrittenOutside(place *shimast.Node, symbol *shimast.Symbol, search *outsideSearch) bool {
 	current := shimchecker.Checker_getTypeOfSymbol(found.analyzer.checker, symbol)
 
-	objects := found.analyzer.objectsOf(place)
+	objects := found.objectsAt(place, symbol)
 	if len(objects) == settings.EmptyLength {
 		return found.canBeWritten(current, search.names)
 	}
@@ -90,6 +90,22 @@ func (found *structures) isWrittenOutside(place *shimast.Node, symbol *shimast.S
 	}
 
 	return false
+}
+
+// objectsAt are the objects of a variable at a place, or nil when they are not known. The name in
+// { children } is a name of a field for the value flow, so the variable itself answers there.
+func (found *structures) objectsAt(place *shimast.Node, symbol *shimast.Symbol) []*entity {
+	objects := found.analyzer.objectsOf(place)
+	if len(objects) > settings.EmptyLength || place.Parent.Kind != shimast.KindShorthandPropertyAssignment {
+		return objects
+	}
+
+	flow := found.analyzer.givenFlow()
+	if flow.isLost() {
+		return nil
+	}
+
+	return flow.variable(symbol).inOrder
 }
 
 // follow adds the objects of some cells.

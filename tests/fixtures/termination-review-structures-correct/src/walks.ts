@@ -100,3 +100,21 @@ export function declaredThis(first: Fixed): number {
   first.fixedParts.forEach(visit);
   return count;
 }
+
+// Nobody else has the list, although its variable stands without a name of a field.
+interface Short {
+  readonly shortParts: readonly Short[];
+}
+function walkShort(short: Short): number {
+  let count = 1;
+  for (const part of short.shortParts) {
+    count += walkShort(part);
+  }
+  return count;
+}
+export function shorthand(): number {
+  const shortParts: Short[] = [];
+  shortParts.push({ shortParts: [] });
+  const short: Short = { shortParts };
+  return walkShort(short);
+}
