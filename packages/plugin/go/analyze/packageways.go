@@ -235,7 +235,7 @@ func memberReachesNoFile(member *shimast.Node) bool {
 	switch member.Name().Text() {
 	case exportsName, "id", "filename", "loaded", "path", "resolve":
 		return true
-	case "main":
+	case mainMember:
 		return isQuestionAboutType(member) && member.Parent.Kind == shimast.KindBinaryExpression
 	default:
 		return false

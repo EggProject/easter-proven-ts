@@ -535,10 +535,12 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 }
 
 // readFiles gives a function the files of its package that can run. One whose code cannot
-// be read is missing.
+// be read, or whose name not every runner reads in the same way, is missing.
 func (manifests *packageManifests) readFiles(function *packageFunction, files []string) {
 	for _, file := range files {
 		switch {
+		case !isPlainPath(strings.TrimPrefix(file, function.folder+separator)):
+			function.missing, function.hasUnread = "tools take different files for "+path.Base(file), true
 		case !manifests.hasFile(file):
 			function.missing = "a file that its package.json names is not there"
 		case !isJavaScript(file):

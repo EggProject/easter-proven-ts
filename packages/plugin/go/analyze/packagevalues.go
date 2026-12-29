@@ -78,11 +78,14 @@ type packageEvaluator struct {
 	// at any time, so they are never known.
 	nested map[string]bool
 	state  *sharedMap[*shimast.Symbol, packageValue]
+	// stored are the variables that were ever in the state, by their names.
+	stored map[string][]*shimast.Symbol
 	// returns are the values that the function gives, in the order of the code.
 	returns []packageReturn
-	// doubts are unknown booleans, one for each form that can throw, never end or leave
+	// doubts has an unknown boolean behind the first form that can throw, never end or leave
 	// in a way that is not followed. The code behind it can be out of reach, so nothing
-	// is disproved there. What is proven there holds in every run that gets there.
+	// is disproved there. What is proven there holds in every run that gets there. A second
+	// one would say nothing more.
 	doubts []smt.Term
 	// repeated is above 0 in code that can have run before or stopped at any point: a
 	// loop, a labelled statement, a switch and a try statement.
@@ -93,7 +96,7 @@ type packageEvaluator struct {
 func newPackageEvaluator(packaged *Analyzer, code *shimast.Node, function *packageFunction) *packageEvaluator {
 	evaluator := &packageEvaluator{
 		analyzer: packaged, function: code, nested: map[string]bool{}, returns: nil, doubts: nil,
-		repeated: notRepeated,
+		repeated: notRepeated, stored: map[string][]*shimast.Symbol{},
 		prover: packaged.newProver(
 			sourceFileOf(code), cmp.Or(function.member, function.name)+" of the package "+function.packageName, code,
 		),
@@ -118,6 +121,10 @@ func newPackageEvaluator(packaged *Analyzer, code *shimast.Node, function *packa
 
 // doubt notes that the code behind this place can be out of reach.
 func (evaluator *packageEvaluator) doubt() {
+	if len(evaluator.doubts) > settings.EmptyLength {
+		return
+	}
+
 	reached := evaluator.prover.opaqueValue(smt.Boolean, "whether the code before runs to its end").term
 	evaluator.doubts = append(evaluator.doubts, reached)
 }
@@ -146,10 +153,8 @@ func (evaluator *packageEvaluator) skip(node *shimast.Node) packageValue {
 
 // forget makes every variable that a node assigns or declares unknown.
 func (evaluator *packageEvaluator) forget(node *shimast.Node) {
-	assigned := evaluator.analyzer.assignedNames(node)
-
-	for symbol := range evaluator.state.copied().entries() {
-		if assigned[symbol.Name()] {
+	for name := range evaluator.analyzer.assignedNames(node) {
+		for _, symbol := range evaluator.stored[name] {
 			evaluator.state.remove(symbol)
 		}
 	}
@@ -181,6 +186,10 @@ func (evaluator *packageEvaluator) store(name *shimast.Node, stored packageValue
 	symbol := evaluator.analyzer.checker.GetSymbolAtLocation(name)
 	if symbol == nil || evaluator.nested[name.Text()] || !evaluator.isLocal(symbol) {
 		return
+	}
+
+	if name := symbol.Name(); !slices.Contains(evaluator.stored[name], symbol) {
+		evaluator.stored[name] = append(evaluator.stored[name], symbol)
 	}
 
 	evaluator.state.set(symbol, stored)

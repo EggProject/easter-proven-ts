@@ -19,8 +19,8 @@ type packageReturn struct {
 	value packageValue
 	node  *shimast.Node
 	path  []smt.Term
-	// doubts is how many doubts of the evaluator arose before.
-	doubts int
+	// doubts are those of the evaluator before it.
+	doubts []smt.Term
 }
 
 // packageDoubt says where the proof of a function ends, and why.
@@ -217,14 +217,12 @@ func (analyzer *Analyzer) exportedFunction(file *shimast.SourceFile, name string
 // its declaration, or nil. TypeScript follows module.exports = require("./price.mjs") to the
 // other file, and a later line can give the exports another value.
 func (analyzer *Analyzer) commonModuleBetween(symbol *shimast.Symbol) *shimast.SourceFile {
-	for symbol != nil && symbol.Flags()&shimast.SymbolFlagsAlias != noFlags {
-		for _, declaration := range symbol.Declarations() {
+	for alias := range analyzer.aliasesFrom(symbol) {
+		for _, declaration := range alias.Declarations() {
 			if between := analyzer.commonModuleOf(declaration); between != nil {
 				return between
 			}
 		}
-
-		symbol = analyzer.checker.GetImmediateAliasedSymbol(symbol)
 	}
 
 	return nil
@@ -425,11 +423,12 @@ func namesItself(node *shimast.Node, name string) bool {
 // stays undecided, and whether a value breaks the shape.
 func (evaluator *packageEvaluator) prove(declared *shape) (packageDoubt, bool) {
 	undecided := packageDoubt{location: "", reason: ""}
+	asked := evaluator.goalsOf(declared.goal)
 
 	for index := range evaluator.returns {
 		returned := &evaluator.returns[index]
 
-		decided := evaluator.decideReturn(declared, returned)
+		decided := evaluator.decideGoal(asked.goals[index], asked.known, shapeLabel(declared), returned)
 		if decided.status == smt.Disproved {
 			evaluator.analyzer.reportDisproved(evaluator.prover, decided.obligation, decided.model)
 
@@ -461,14 +460,28 @@ type decidedReturn struct {
 // valuesNotAnalysed starts the reason that names the values without a proof.
 const valuesNotAnalysed = "the proof depends on values the prover does not analyse: "
 
-func (evaluator *packageEvaluator) decideReturn(declared *shape, returned *packageReturn) decidedReturn {
-	return evaluator.decideGoal(goalOf(declared, returned.value), shapeLabel(declared), returned)
+// returnGoals are the goals about the values that a function gives, and the texts of those
+// that need no question of their own.
+type returnGoals struct {
+	known map[string]bool
+	goals []smt.Term
 }
 
-// decideGoal asks the solver for a goal about one value. condition names the goal in a
-// message.
+func (evaluator *packageEvaluator) goalsOf(
+	goalOf func(given packageValue) smt.Term,
+) returnGoals {
+	goals := make([]smt.Term, len(evaluator.returns))
+	for index := range evaluator.returns {
+		goals[index] = goalOf(evaluator.returns[index].value)
+	}
+
+	return returnGoals{known: evaluator.analyzer.knownGoals(evaluator.prover, goals), goals: goals}
+}
+
+// decideGoal asks the solver for a goal about one value, unless it is known. condition names
+// the goal in a message.
 func (evaluator *packageEvaluator) decideGoal(
-	goal smt.Term, condition string, returned *packageReturn,
+	goal smt.Term, known map[string]bool, condition string, returned *packageReturn,
 ) decidedReturn {
 	decided := decidedReturn{status: smt.Proved, reason: "", obligation: nil, model: nil, isRefuted: false}
 
@@ -479,7 +492,7 @@ func (evaluator *packageEvaluator) decideGoal(
 		return decided
 	}
 
-	if goal.Text == settings.TrueText {
+	if known[goal.Text] {
 		return decided
 	}
 
@@ -488,7 +501,7 @@ func (evaluator *packageEvaluator) decideGoal(
 	decided.obligation = &obligation{
 		node: returned.node, goal: goal, term: returned.value.term, absent: returned.value.absent, hidden: hidden,
 		condition: condition, what: "return value" + returned.value.described(), shows: "returns",
-		path: slices.Concat(evaluator.doubts[:returned.doubts], returned.path),
+		path: slices.Concat(returned.doubts, returned.path),
 	}
 
 	asked := prover.questionOf(decided.obligation)
@@ -516,10 +529,10 @@ func (evaluator *packageEvaluator) decideGoal(
 	return decided
 }
 
-// goalOf is the condition under which a value is one of the declared shape: a number,
+// goal is the condition under which a value is one of the declared shape: a number,
 // text or boolean with its condition, or undefined where the type allows it.
-func goalOf(declared *shape, given packageValue) smt.Term {
-	inner, optional := optionalInner(declared)
+func (current *shape) goal(given packageValue) smt.Term {
+	inner, optional := optionalInner(current)
 
 	isRight := inner.accepts(given)
 
@@ -634,22 +647,27 @@ func provenAlone(candidates []*Contract, evaluators []*packageEvaluator) []*Cont
 // keep, so these conditions do not contradict each other.
 func (evaluator *packageEvaluator) canReturn() bool {
 	return slices.ContainsFunc(evaluator.returns, func(returned packageReturn) bool {
-		return evaluator.decideGoal(smt.BooleanLiteral(false), "no value at all", &returned).isRefuted
+		return evaluator.decideGoal(smt.BooleanLiteral(false), nil, "no value at all", &returned).isRefuted
 	})
 }
 
 // breaksEach reports whether one value of the function can break all of the conditions at
 // once, so that none of them is provable. Most functions end with one such question.
 func (evaluator *packageEvaluator) breaksEach(contracts []*Contract) bool {
-	for index := range evaluator.returns {
-		returned := &evaluator.returns[index]
-
-		goals := make([]smt.Term, settings.EmptyLength, len(contracts))
+	asked := evaluator.goalsOf(func(given packageValue) smt.Term {
+		conditions := make([]smt.Term, settings.EmptyLength, len(contracts))
 		for _, contract := range contracts {
-			goals = append(goals, goalOf(shapeOfContract(contract), returned.value))
+			conditions = append(conditions, shapeOfContract(contract).goal(given))
 		}
 
-		if evaluator.decideGoal(smt.Or(goals...), "one of the conditions of the library", returned).isRefuted {
+		return smt.Or(conditions...)
+	})
+
+	for index := range evaluator.returns {
+		decided := evaluator.decideGoal(
+			asked.goals[index], asked.known, "one of the conditions of the library", &evaluator.returns[index],
+		)
+		if decided.isRefuted {
 			return true
 		}
 	}
@@ -666,10 +684,11 @@ func shapeOfContract(contract *Contract) *shape {
 
 // provesAll reports whether every value of the function keeps a condition.
 func (evaluator *packageEvaluator) provesAll(contract *Contract) bool {
-	declared := shapeOfContract(contract)
+	asked := evaluator.goalsOf(shapeOfContract(contract).goal)
 
 	for index := range evaluator.returns {
-		if decided := evaluator.decideReturn(declared, &evaluator.returns[index]); decided.status != smt.Proved {
+		decided := evaluator.decideGoal(asked.goals[index], asked.known, contract.Name, &evaluator.returns[index])
+		if decided.status != smt.Proved {
 			return false
 		}
 	}

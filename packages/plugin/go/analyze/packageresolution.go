@@ -19,6 +19,10 @@ import (
 // https://nodejs.org/api/modules.html, https://webpack.js.org/configuration/resolve,
 // https://esbuild.github.io/api/#main-fields, https://vite.dev/config/shared-options.
 
+// mainMember is the field of a package.json with the file that Node.js runs, and the member of
+// require and of import.meta with the one that it started.
+const mainMember = "main"
+
 // extensionsOfTools are the extensions that a bundler tries for a path without one, and
 // that require does not.
 func extensionsOfTools() []string {
@@ -90,20 +94,28 @@ func (manifests *packageManifests) filesForBundlers(folder string, names []strin
 			continue
 		}
 
-		place := path.Join(folder, entry)
-		loaded := manifests.loadedFile(place)
-
-		switch {
-		case loaded != "" && isJavaScript(loaded):
-			files = append(files, loaded)
-			files = append(files, manifests.filesOfTools(place)...)
-		case slices.Contains(fieldsOfBundlers(), name):
-			files = append(files, place)
-		default:
-		}
+		files = append(files, manifests.filesOfField(name, folder, entry)...)
 	}
 
 	return files
+}
+
+func (manifests *packageManifests) filesOfField(name, folder, entry string) []string {
+	place := path.Join(folder, entry)
+	loaded := manifests.loadedFile(place)
+	isRead := slices.Contains(fieldsOfBundlers(), name)
+
+	switch {
+	case !isPlainPath(entry) && (isRead || name == mainMember):
+		// On one system a \ separates folders, and on another it is a part of a name.
+		return []string{place}
+	case loaded != "" && isJavaScript(loaded):
+		return append([]string{loaded}, manifests.filesOfTools(place)...)
+	case isRead:
+		return []string{place}
+	default:
+		return nil
+	}
 }
 
 // whyOtherFilesRun is why a tool can run other files of a package than the loaded ones.
@@ -174,7 +186,7 @@ func (analyzer *Analyzer) whyOneFileIsNotKnown(packaged *Analyzer, file *shimast
 }
 
 // importOfUnread is the first path that a file imports and that names a folder, or a file
-// that is neither read nor data, or "".
+// that is neither read nor data, or a name that Node.js decodes or splits, or "".
 func (analyzer *Analyzer) importOfUnread(program *driver.Program, file *shimast.SourceFile) string {
 	folder := path.Dir(string(file.FileName()))
 
@@ -185,7 +197,7 @@ func (analyzer *Analyzer) importOfUnread(program *driver.Program, file *shimast.
 
 		loaded := analyzer.projectFiles.manifests.loadedFile(path.Join(folder, specifier.Text()))
 
-		if namesFolder(specifier.Text()) ||
+		if namesFolder(specifier.Text()) || !isPlainPath(specifier.Text()) ||
 			program.SourceFile(loaded) == nil && path.Ext(loaded) != jsonExtension {
 			return specifier.Text()
 		}

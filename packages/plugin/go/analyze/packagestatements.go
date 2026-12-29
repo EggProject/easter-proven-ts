@@ -117,7 +117,7 @@ func (evaluator *packageEvaluator) give(node *shimast.Node) {
 
 func (evaluator *packageEvaluator) addReturn(node *shimast.Node, given packageValue) {
 	evaluator.returns = append(evaluator.returns, packageReturn{
-		node: node, value: given, path: slices.Clone(evaluator.prover.path), doubts: len(evaluator.doubts),
+		node: node, value: given, path: evaluator.prover.path, doubts: evaluator.doubts,
 	})
 }
 

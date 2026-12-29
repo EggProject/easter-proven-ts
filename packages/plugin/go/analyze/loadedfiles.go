@@ -135,8 +135,12 @@ func folderExists(program *driver.Program, name string) bool {
 	return program.TSProgram.Host().FS().DirectoryExists(shimtspath.RootedDirectoryPath(name))
 }
 
+// fileExists reports whether there is a file at a path. TypeScript knows no path with a \,
+// which is a character of a name on one system and a separator on another.
 func fileExists(program *driver.Program, name string) bool {
-	return program.TSProgram.Host().FS().FileExists(shimtspath.RootedFilePathFromNormalized(name))
+	normalized, isNormalized := shimtspath.TryRootedFilePathFromNormalized(name)
+
+	return isNormalized && program.TSProgram.Host().FS().FileExists(normalized)
 }
 
 // packageManifests are the files package.json of a program, each read once: many
@@ -177,7 +181,7 @@ func (manifests *packageManifests) loadedFile(name string) string {
 	places := append([]string{name}, withExtensions(name)...)
 
 	if folderExists(manifests.program, name) {
-		if entry, isText := manifests.fields(name)["main"].(string); isText && entry != "" {
+		if entry, isText := manifests.fields(name)[mainMember].(string); isText && entry != "" {
 			entry = path.Join(name, entry)
 			places = append(places, entry)
 			places = append(places, withExtensions(entry)...)

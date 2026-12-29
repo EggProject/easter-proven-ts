@@ -106,7 +106,7 @@ func orderedParts(text []byte) any {
 type entryReader struct {
 	// isFollowed says which conditions count.
 	isFollowed func(condition string) bool
-	// isThere reports whether a target is a file of the package.
+	// isThere reports whether a target is a file of the package that every runner takes.
 	isThere func(target string) bool
 	// starred is the text for each * in a target, or "*".
 	starred string
@@ -127,7 +127,9 @@ func (manifests *packageManifests) targetsOf(
 	match := matchEntry(mapped.keys, name)
 	reader := &entryReader{
 		isFollowed: isFollowed, starred: anyText, targets: nil,
-		isThere: func(target string) bool { return fileExists(manifests.program, path.Join(folder, target)) },
+		isThere: func(target string) bool {
+			return isTakenByEveryRunner(target) && fileExists(manifests.program, path.Join(folder, target))
+		},
 	}
 
 	// Without a * in the key, one in a target is a part of the name.
@@ -172,6 +174,19 @@ func (reader *entryReader) readParts(parts []any) bool {
 			return !reader.isThere(target)
 		}) && len(reader.targets) > before
 	})
+}
+
+// isTakenByEveryRunner reports whether no runner refuses the form of a target and passes over
+// it. Node.js refuses one without ./ at its start, and one with a segment . or .. or
+// node_modules behind that, also when it is written in another way
+// (https://nodejs.org/api/esm.html, PACKAGE_TARGET_RESOLVE).
+func isTakenByEveryRunner(target string) bool {
+	inPackage, isRelativeToPackage := strings.CutPrefix(target, currentFolder+separator)
+
+	return isRelativeToPackage && isPlainPath(inPackage) && path.Clean(inPackage) == inPackage &&
+		!slices.ContainsFunc(strings.Split(inPackage, separator), func(segment string) bool {
+			return segment == folderAbove || strings.EqualFold(segment, settings.NodeModules)
+		})
 }
 
 // readConditions adds the targets of the conditions in their order. Every runner sets the

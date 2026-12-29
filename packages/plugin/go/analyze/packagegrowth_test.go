@@ -80,6 +80,10 @@ func TestAPackageFunctionTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 			name: "variables and loops", steps: settings.GrowthStepsOfUsualPrograms, start: "",
 			step: "  let price# = amount;\n  while (price# > 1) { price# = price# - 1; }\n", end: "",
 		},
+		{
+			name: "calls that can throw", steps: settings.GrowthStepsOfUsualPrograms, start: "",
+			step: "  console.log(#);\n  while (amount === #) { return #; }\n", end: "",
+		},
 	}
 	allocatedOf := func(program *growingProgram, steps int) uint64 {
 		script := "export function priceOf(amount) {\n" + program.text(steps) + "  return 0;\n}\n"

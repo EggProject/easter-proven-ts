@@ -130,7 +130,7 @@ func (analyzer *Analyzer) isUnknownGlobal(use *shimast.Node) bool {
 // a function there that loads every file (https://bun.com/reference/globals/ImportMeta/require).
 func loadsWithMeta(meta *shimast.Node) bool {
 	member := uncastPlace(meta).parent
-	harmless := []string{"dirname", "env", "filename", "main", "resolve", "url"}
+	harmless := []string{"dirname", "env", "filename", mainMember, "resolve", "url"}
 
 	return meta.Name().Text() == "meta" && !isQuestionAboutType(meta) &&
 		(!isAccess(member) || !slices.Contains(harmless, textOfKey(keyOfAccess(member))))

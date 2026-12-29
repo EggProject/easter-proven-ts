@@ -6,14 +6,11 @@ import (
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
 )
 
-const (
-	solverFile = "/solver/z3"
-	// readableByOwner is the permission of a file that only its owner reads and writes.
-	readableByOwner = 0o600
-)
+const solverFile = "/solver/z3"
 
 // TestCodeOfPackagesIsAnInputOfTheBundler verifies that a bundler that keeps results
 // gets the files of the packages beside those of the solver, each with its digest and
@@ -28,7 +25,7 @@ func TestCodeOfPackagesIsAnInputOfTheBundler(test *testing.T) {
 
 	stored, linked := filepath.Join(folder, "stored.js"), filepath.Join(folder, "linked.js")
 
-	writeError := os.WriteFile(stored, []byte("export {};\n"), readableByOwner)
+	writeError := os.WriteFile(stored, []byte("export {};\n"), settings.PrivateFileMode)
 	if writeError != nil {
 		test.Fatal(writeError)
 	}

@@ -6,10 +6,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // inWrongFile is a file of the package that only some orders of the conditions let run.
 const inWrongFile = inPackage + "wrong.js"
+
+// startOfExports is a package.json up to the conditions for its JavaScript.
+const startOfExports = `{ "name": "pricing", "type": "module", "exports": { "types": "./index.d.ts", `
 
 // TestOrderOfConditionsDecidesWhichFilesRun holds that a file behind a condition that every
 // runner sets never runs, and that one before it does.
@@ -28,19 +33,65 @@ func TestOrderOfConditionsDecidesWhichFilesRun(test *testing.T) {
 		// The names of the fields differ in the case of their letters.
 		`"default": "./wrong.js" }, "Exports": { "types": "./index.d.ts", "default": "./index.js"`: true,
 		`"default": ["./missing.js", "./wrong.js"]`:                                                true,
+		// Node.js passes over a target with one of these forms.
+		`"default": ["index.js", "./wrong.js"]`:                      true,
+		`"default": ["./lib/../index.js", "./wrong.js"]`:             true,
+		`"default": ["././index.js", "./wrong.js"]`:                  true,
+		`"default": ["./node_modules/price/index.js", "./wrong.js"]`: true,
+		`"default": [{ "node": "index.js" }, "./wrong.js"]`:          true,
 	} {
 		test.Run(conditions, func(test *testing.T) {
 			test.Parallel()
 
 			messages := analyzePackages(test, withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp),
 				map[string]string{
-					modulesOfUses: `{ "name": "pricing", "type": "module", "exports": { "types": "./index.d.ts", ` +
+					modulesOfUses: startOfExports +
 						conditions + ` } }`,
-					inWrongFile: wrongClamp,
+					inWrongFile: wrongClamp, inPackage + "node_modules/price/index.js": rightClamp,
 				}))
 			if runs == slices.Equal(messages, nil) {
 				test.Errorf("the file runs: %t, the messages: %v", runs, messages)
 			}
+		})
+	}
+}
+
+// TestNameThatRunnersReadInTwoWaysIsUndecided holds that no file counts whose name in a
+// package.json or an import is another one for Node.js or on another system: Node.js reads %6f
+// as the letter o in an address, and Windows reads \ as /.
+func TestNameThatRunnersReadInTwoWaysIsUndecided(test *testing.T) {
+	test.Parallel()
+
+	const (
+		encoded  = inPackage + "wr%6fng.js"
+		separate = `lib\\index.js`
+	)
+
+	for name, files := range map[string]map[string]string{
+		"a target": {
+			modulesOfUses: startOfExports +
+				`"default": "./wr%6fng.js" } }`,
+			encoded: rightClamp,
+		},
+		"a target with a backslash": {
+			modulesOfUses: startOfExports +
+				`"default": ["./` + separate + `", "./index.js"] } }`,
+		},
+		"the main file": {
+			modulesOfUses: `{ "name": "pricing", "type": "module", "main": "./` + separate +
+				`", "types": "./index.d.ts" }`,
+			inPackage + "lib/index.js": wrongClamp,
+		},
+		"an import": {
+			runningModule: "export { priceOf } from \"./wr%6fng.js\";\n",
+			encoded:       rightClamp,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectUndecided(test, withFiles(withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp),
+				map[string]string{inWrongFile: wrongClamp}), files))
 		})
 	}
 }
@@ -119,4 +170,27 @@ func TestProofRestsOnTheManifestThatWasRead(test *testing.T) {
 	}
 
 	test.Errorf("the package.json is not noted: %v", result.PackageFiles)
+}
+
+// TestExportsInACircleEnd holds that the check ends when two files export a name from each
+// other, in a package and in the project.
+func TestExportsInACircleEnd(test *testing.T) {
+	test.Parallel()
+
+	const (
+		other = "export { priceOf } from \"./other.js\";\n"
+		index = "export { priceOf } from \"./index.js\";\n"
+		here  = "import { priceOf } from \"./first.js\";\n" +
+			"export function price(): PositiveOrZeroNumber { return priceOf(1); }\n"
+	)
+
+	expectUndecided(test, withFiles(packageOfPrices(declaredClamp, other, usedClamp),
+		map[string]string{inPackage + "other.js": index}))
+
+	messages := analyzePackages(test, withFiles(packageOfPrices(declaredClamp, rightClamp, here), map[string]string{
+		"src/first.ts": other, "src/other.ts": "export { priceOf } from \"./first.js\";\n",
+	}))
+	if len(messages) == settings.EmptyLength {
+		test.Error("the project has no message")
+	}
 }
