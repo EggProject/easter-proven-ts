@@ -38,6 +38,7 @@ type roundKnowledge struct {
 // none. Only when the invariants of the loop do not prove it, further ones are
 // searched.
 func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
+	current = prover.withElement(current, loopNode)
 	measures := prover.measuresOf(current, loopNode)
 	knowledge := prover.knowledgeOf(current, loopNode)
 
@@ -49,7 +50,7 @@ func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 		return false
 	}
 
-	start := prover.initiated(current, startCandidates(current))
+	start := prover.initiated(current, slices.Concat(startCandidates(current), prover.comparedCandidates(current)))
 	kept := prover.keptBy(current, &knowledge, start)
 
 	if len(kept) == settings.EmptyLength {

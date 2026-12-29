@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -142,10 +143,11 @@ func enclosingName(node *shimast.Node) string {
 // proven to.
 func (analyzer *Analyzer) endOfTraversal(found *traversal) string {
 	search := &traversalSearch{
-		analyzer: analyzer, whole: found.whole, code: found.code, others: found.waits || runsOthers(found.code),
+		analyzer: analyzer, whole: found.whole, code: found.code,
+		others:     found.waits || analyzer.runsOthers(found.code, found.whole),
 		generators: map[*shimast.Node]bool{}, present: analyzer.presentKeys(found.keys),
 		reader: nil, lent: map[*shimast.Symbol]*shimast.Node{},
-		isShared: found.isShared,
+		isShared: found.isShared, started: nil,
 	}
 
 	for _, name := range found.values {
@@ -344,17 +346,72 @@ func isAssignmentTarget(literal *shimast.Node) bool {
 }
 
 // runsOthers reports whether other code than the one that is written runs between
-// two elements: everything that waits can go on at an await. At a yield the
-// reader of the generator runs; each step ends before it, and the traversal of
+// two elements: everything that waits can go on at an await that another round follows. At a
+// yield the reader of the generator runs; each step ends before it, and the traversal of
 // the reader looks at both.
-func runsOthers(code []*shimast.Node) bool {
+func (analyzer *Analyzer) runsOthers(code []*shimast.Node, whole *shimast.Node) bool {
 	return slices.ContainsFunc(code, func(part *shimast.Node) bool {
 		return holdsOutsideFunctions(part, func(node *shimast.Node) bool {
-			return node.Kind == shimast.KindAwaitExpression || isForAwait(node) ||
+			return node.Kind == shimast.KindAwaitExpression && !analyzer.leavesBehind(node, whole) || isForAwait(node) ||
 				node.Kind == shimast.KindVariableDeclarationList &&
 					node.Flags&shimast.NodeFlagsAwaitUsing == shimast.NodeFlagsAwaitUsing
 		})
 	})
+}
+
+// leavesBehind reports whether every path behind an expression leaves the loop around it, so
+// that no further round comes. A jump that another statement than this loop catches is not
+// followed.
+func (analyzer *Analyzer) leavesBehind(expression, loop *shimast.Node) bool {
+	if loop == nil || !isLoop(loop) {
+		return false
+	}
+
+	search := analyzer.newPathSearch(func(*shimast.Node) bool { return false })
+
+	for current := expression; current != loop; current = current.Parent {
+		switch around := current.Parent; around.Kind {
+		case shimast.KindReturnStatement, shimast.KindThrowStatement:
+			return analyzer.reachesLoop(around, loop)
+		case shimast.KindBlock:
+			statements := around.Statements()
+
+			behind := search.inAll(statements[slices.Index(statements, current)+singleArgument:])
+			if len(behind.continues) != settings.EmptyLength || slices.ContainsFunc(slices.Collect(maps.Keys(behind.breaks)),
+				func(left *shimast.Node) bool { return !isInside(loop, left) }) {
+				return false
+			}
+
+			if !behind.falls {
+				return analyzer.reachesLoop(around, loop)
+			}
+		case shimast.KindIfStatement:
+			if around.Expression() == current {
+				return false
+			}
+		case shimast.KindTryStatement, shimast.KindCatchClause, shimast.KindSwitchStatement, shimast.KindCaseClause,
+			shimast.KindDefaultClause:
+			return false
+		default:
+			if isLoop(around) && around != loop {
+				return false
+			}
+		}
+	}
+
+	return false
+}
+
+// reachesLoop reports whether nothing between a statement and a loop around it catches an error or
+// runs more code when a jump leaves the loop.
+func (*Analyzer) reachesLoop(statement, loop *shimast.Node) bool {
+	for around := statement.Parent; around != loop; around = around.Parent {
+		if around.Kind == shimast.KindTryStatement || isLoop(around) || around.Kind == shimast.KindSwitchStatement {
+			return false
+		}
+	}
+
+	return true
 }
 
 // holdsOutsideFunctions reports whether a node or one below it is accepted,

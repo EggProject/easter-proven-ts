@@ -25,6 +25,8 @@ type traversalSearch struct {
 	reader *shimast.Node
 	// lent are the parameters in the code that stand for the iterable itself.
 	lent map[*shimast.Symbol]*shimast.Node
+	// started are the functions that have run for this traversal before its first element.
+	started []startedFunction
 	// code runs between two elements.
 	code []*shimast.Node
 	// others says that code outside of it runs there too.
@@ -64,13 +66,25 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 			return firstReason(other.endOf(expression.Left), other.endOf(expression.Right))
 		}
 	case shimast.KindIdentifier:
+		if search.analyzer.namesPairs(iterable) {
+			return ""
+		}
+
 		if made := search.analyzer.madeIterator(iterable); made != nil {
 			return search.readBy(iterable).endOf(made)
 		}
+
+		if literal := search.analyzer.literalOfConstant(iterable); literal != nil {
+			return search.readBy(iterable).endOf(literal)
+		}
+
+		return search.endOfValue(iterable, search.analyzer.checker.GetTypeAtLocation(search.madeBehind(iterable)))
 	case shimast.KindCallExpression, shimast.KindNewExpression:
 		if reason, known := search.endOfMade(iterable); known {
 			return reason
 		}
+	case shimast.KindObjectLiteralExpression:
+		return search.endOfLiteral(iterable)
 	default:
 	}
 
@@ -83,8 +97,12 @@ func (search *traversalSearch) endOfMade(made *shimast.Node) (string, bool) {
 		return search.endOfCall(made)
 	}
 
+	if search.reader == nil && search.analyzer.makesPairs(made) {
+		return "", true
+	}
+
 	if method := search.analyzer.ownIterator(made); method != nil {
-		return search.readBy(made).endOfIterator(method), true
+		return search.readBy(made).inside(method, nil).endOfIterator(method), true
 	}
 
 	return "", false
@@ -126,6 +144,10 @@ func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
 	analyzer := search.analyzer
 	if generator := analyzer.calledGenerator(call); generator != nil {
 		return search.endOfGenerator(generator, call), true
+	}
+
+	if reason, known := search.endOfProjectCall(call); known {
+		return reason, true
 	}
 
 	returned := analyzer.checker.GetTypeAtLocation(call)
@@ -199,27 +221,36 @@ func (analyzer *Analyzer) isFiniteLimit(arguments []*shimast.Node) bool {
 	return isFinite || analyzer.isCheckedFinite(limit)
 }
 
-// isCheckedFinite reports whether an expression is the name of a parameter or of a constant with
-// a type of the library that has only finite numbers: such a value is checked before it is read.
+// isCheckedFinite reports whether an expression has a type of the library that has only finite
+// numbers.
 func (analyzer *Analyzer) isCheckedFinite(expression *shimast.Node) bool {
+	condition := analyzer.checkedCondition(expression)
+
+	return condition != nil && slices.ContainsFunc(condition.Conjuncts(), func(part *predicate.Predicate) bool {
+		return part.Root.Operator == predicate.OperatorIsInteger || part.Root.Operator == predicate.OperatorIsFinite
+	})
+}
+
+// checkedCondition is the condition of the type of a parameter or of a constant that an expression
+// names, or nil: such a value is checked before it is read.
+func (analyzer *Analyzer) checkedCondition(expression *shimast.Node) *predicate.Predicate {
 	symbol := analyzer.namedVariable(expression)
 	if symbol == nil || symbol.ValueDeclaration() == nil || analyzer.isAssignedAnywhere(symbol) {
-		return false
+		return nil
 	}
 
 	declaration := symbol.ValueDeclaration()
 	if declaration.Kind != shimast.KindParameter && declaration.Kind != shimast.KindVariableDeclaration ||
 		isRestParameter(declaration) {
-		return false
+		return nil
 	}
 
 	contract := analyzer.contractOf(declaration.Type())
+	if contract == nil {
+		return nil
+	}
 
-	return contract != nil && contract.Predicate != nil &&
-		slices.ContainsFunc(contract.Predicate.Conjuncts(), func(condition *predicate.Predicate) bool {
-			return condition.Root.Operator == predicate.OperatorIsInteger ||
-				condition.Root.Operator == predicate.OperatorIsFinite
-		})
+	return contract.Predicate
 }
 
 // withOtherElements is the search for an iterable whose elements are not proven to
@@ -252,9 +283,14 @@ func (search *traversalSearch) endOfMapped(arguments []*shimast.Node) string {
 		return ""
 	}
 
-	function := skipOuter(arguments[settings.FirstArgument])
-	if !isFunctionExpression(function) || makesGenerator(function) {
+	function := search.analyzer.functionValue(skipOuter(arguments[settings.FirstArgument]))
+
+	switch {
+	case function == nil || function.Body() == nil || function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags:
 		return reason
+	case makesGenerator(function):
+		return search.endOfGenerator(function, nil)
+	default:
 	}
 
 	if function.Body().Kind != shimast.KindBlock {
@@ -388,6 +424,65 @@ func presentMembers(current *shimchecker.Type) []*shimchecker.Type {
 	})
 }
 
+// makesPairs reports whether an expression makes one of the lists of names and values of the
+// platform that a set of texts fills. Nothing adds to it while it has no name.
+func (analyzer *Analyzer) makesPairs(made *shimast.Node) bool {
+	if made.Kind != shimast.KindNewExpression {
+		return false
+	}
+
+	callee := skipOuter(made.Expression())
+
+	return callee.Kind == shimast.KindIdentifier &&
+		slices.Contains([]string{"Headers", "URLSearchParams", "FormData"}, callee.Text()) &&
+		analyzer.isPlatformName(callee)
+}
+
+// namesPairs reports whether a constant holds such a list, and every use of it only reads.
+func (analyzer *Analyzer) namesPairs(name *shimast.Node) bool {
+	symbol := analyzer.variableOf(name)
+
+	return symbol != nil && isNamedConstant(symbol.ValueDeclaration()) &&
+		!analyzer.isVisibleOutside(symbol.ValueDeclaration()) &&
+		analyzer.makesPairs(skipOuter(symbol.ValueDeclaration().Initializer())) &&
+		analyzer.everyUse(symbol, func(use *shimast.Node) bool {
+			access := withOuter(use).Parent
+
+			return use == symbol.ValueDeclaration().Name() || analyzer.onlyReadsElements(withOuter(use)) ||
+				access.Kind == shimast.KindPropertyAccessExpression && callOf(access) != nil && slices.Contains(
+					[]string{"get", "getAll", "has", toStringMember, keysMethod, valuesMethod, entriesMethod},
+					access.Name().Text(),
+				)
+		})
+}
+
+// madeBehind is the new collection that a name stands for as the argument of a call or as a
+// constant, or the name itself. The type of a parameter can be wider than the value, and then it
+// does not say what gives the elements.
+func (search *traversalSearch) madeBehind(name *shimast.Node) *shimast.Node {
+	seen, value := map[*shimast.Symbol]bool{}, name
+
+	for !search.analyzer.makesCollection(value) {
+		symbol := search.analyzer.variableOf(value)
+		if symbol == nil || seen[symbol] {
+			return name
+		}
+
+		seen[symbol] = true
+
+		switch {
+		case search.lent[symbol] != nil:
+			value = skipOuter(search.lent[symbol])
+		case isNamedConstant(symbol.ValueDeclaration()):
+			value = skipOuter(symbol.ValueDeclaration().Initializer())
+		default:
+			return name
+		}
+	}
+
+	return value
+}
+
 // endOfValue is endOf for a value that only its type describes.
 func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimchecker.Type) string {
 	kinds := search.analyzer.collectionsOf(current)
@@ -412,6 +507,31 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 	return ""
 }
 
+// extendedCollection is the type of the array, the Set or the Map that a class of the project
+// extends, or the type itself. A member that the class replaces is found with all the others.
+func (analyzer *Analyzer) extendedCollection(current *shimchecker.Type) *shimchecker.Type {
+	if current != nil && current.Flags()&shimchecker.TypeFlagsTypeParameter != noFlags {
+		current = analyzer.checker.GetBaseConstraintOfType(current)
+	}
+
+	if current == nil || current.Symbol() == nil || current.Symbol().ValueDeclaration() == nil ||
+		!isClass(current.Symbol().ValueDeclaration()) {
+		return current
+	}
+
+	extended := extendedClass(current.Symbol().ValueDeclaration())
+	if extended == nil || extended.Kind != shimast.KindIdentifier || !analyzer.isGlobalLibrary(extended) {
+		return current
+	}
+
+	bases := analyzer.checker.GetBaseTypes(current)
+	if len(bases) != singleArgument {
+		return current
+	}
+
+	return bases[settings.FirstElement]
+}
+
 // collectionsOf are the kinds of values that a type stands for. undefined and null are none:
 // reading them is an error, and an error ends the traversal. A type that is not known has no
 // collection.
@@ -420,7 +540,7 @@ func (analyzer *Analyzer) collectionsOf(current *shimchecker.Type) []collection 
 		return nil
 	}
 
-	parts := analyzer.constituentsOf(current)
+	parts := analyzer.constituentsOf(analyzer.extendedCollection(current))
 	if parts == nil {
 		return []collection{noCollection}
 	}

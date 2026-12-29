@@ -92,23 +92,27 @@ func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
 		return placeRun{runs: nil, library: nil}, false
 	}
 
-	graph := analyzer.recursion.graph
-	if analyzer.places == nil {
-		analyzer.places = newRunIndex(graph, func(codeRun) bool { return false })
-	}
-
 	library, isKnown := analyzer.libraryAtPlace(site)
 
-	found := placeRun{runs: analyzer.places.runsAt(site), library: library}
+	found := placeRun{runs: analyzer.graphRuns().runsAt(site), library: library}
 	for _, place := range conversionPlaces(site) {
-		found.runs = slices.Concat(found.runs, analyzer.places.runsAt(place))
+		found.runs = slices.Concat(found.runs, analyzer.graphRuns().runsAt(place))
 	}
 
-	if calls := graph.calls[site]; calls != nil {
+	if calls := analyzer.recursion.graph.calls[site]; calls != nil {
 		found.runs = analyzer.withoutElements(site, slices.Concat(found.runs, calls.turns))
 	}
 
 	return found, isKnown
+}
+
+// graphRuns are all edges of the call graph, by their places and by what they run.
+func (analyzer *Analyzer) graphRuns() *runIndex {
+	if analyzer.places == nil {
+		analyzer.places = newRunIndex(analyzer.recursion.graph, func(codeRun) bool { return false })
+	}
+
+	return analyzer.places
 }
 
 // libraryAtPlace is runsAtPlace without the edges to the code of the project. A call of a member

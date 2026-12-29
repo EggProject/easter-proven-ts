@@ -341,10 +341,13 @@ func (analyzer *Analyzer) runsForeignIterator(node *shimast.Node) bool {
 }
 
 // yieldsInside reports whether a yield gives an element to code that the search knows: it
-// stands in a generator that the loop calls, and not in the function around the loop, whose
-// reader is other code. yield* reads another value, whose steps are not known here.
+// stands in a generator that the loop calls, or in the one around the loop, when the program shows
+// every reader of it. yield* reads another value, whose steps are not known here.
 func (found *growth) yieldsInside(node *shimast.Node) bool {
 	function := outerFunction(node)
+	if function == outerFunction(found.loop) {
+		return found.yieldsToReaders(node)
+	}
 
 	return node.AsYieldExpression().AsteriskToken == nil && found.isSearched(function) &&
 		!isInside(found.loop, function) && !isInside(function, found.loop)
