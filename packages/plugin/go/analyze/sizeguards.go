@@ -37,8 +37,8 @@ type sizeGuards struct {
 	callbacks map[*shimast.Node]bool
 	// reads are the limits that a round of a loop reads.
 	reads map[*shimast.Node]map[*shimast.Node]limitGuard
-	// types are the values that count as a text or a view of bytes because their type
-	// says so.
+	// types are the values that count as a text, a view of bytes or a list because their
+	// type says so.
 	types map[*shimast.Node]typeGuard
 	// readers says for each generator whether every reader of it in the program is
 	// proven to end. It is true while the answer is searched.
@@ -66,6 +66,9 @@ const (
 	isText
 	// isView is a typed array, whose number of elements has a limit.
 	isView
+	// isList is a list, a text or a typed array: its length is an integer that no code of the
+	// program or of another one can give (https://tc39.es/ecma262/#sec-lengthofarraylike).
+	isList
 )
 
 // limitGuard is how a limit that a loop reads has to stay.

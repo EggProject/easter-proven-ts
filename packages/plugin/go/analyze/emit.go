@@ -474,7 +474,7 @@ func (edits *fileEdits) render() string {
 // captureLibrary keeps the functions of the library that the helpers call, in front of the
 // first statement: a global that is replaced later cannot weaken a check.
 func (edits *fileEdits) captureLibrary() {
-	if edits.checksArrays || edits.asksSizes() {
+	if edits.checksArrays || edits.asksSizes() || edits.checksTypes {
 		edits.capture(isArrayHelper, edits.global(arrayTypeName)+".isArray")
 	}
 

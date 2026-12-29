@@ -127,7 +127,7 @@ func (analyzer *Analyzer) guardValue(edits *fileEdits, node *shimast.Node) {
 	if guard, isGuarded := guards.types[node]; isGuarded {
 		edits.checksTypes = true
 		edits.wrapCall(node, typedHelper,
-			strconv.FormatBool(guard == isText)+argumentSeparator+analyzer.guardedName(edits, node))
+			strconv.Itoa(int(guard))+argumentSeparator+analyzer.guardedName(edits, node))
 	}
 
 	if guards.callbacks[node] {

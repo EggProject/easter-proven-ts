@@ -97,6 +97,43 @@
       "module": "variable-along-a-field.js",
       "expression": "module.both({ next: { next: undefined } }, () => {})",
       "returns": 2
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.nodes()",
+      "returns": 4
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.mapped({ items: [1, 2] })",
+      "returns": 3
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.ofList([\"a\"])",
+      "returns": 1
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.pair({ both: [\"a\", \"bc\"] })",
+      "returns": 3
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.own()",
+      "returns": 0
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.ofList({ length: Infinity })",
+      "throws": "ContractViolation",
+      "message": "the loop that reads list"
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.mapped({ items: { length: Infinity } })",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from.items"
     }
   ]
 }

@@ -14,7 +14,7 @@ type originSearch struct {
 	// fields are the fields that are looked at: one that gets a value made from its own one
 	// is as certain as its other values.
 	fields map[*shimast.Symbol]bool
-	// parameters are the parameters that are looked at, in the same way.
+	// parameters are the parameters and variables that are looked at, in the same way.
 	parameters map[*shimast.Symbol]bool
 }
 
@@ -29,6 +29,30 @@ func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
 	return analyzer.hasLengthOfList(expression) && search.isCertain(expression)
 }
 
+// guardsList makes the emitted code check that the value whose length is read is a list or a text,
+// and reports whether it can. The proof knows every object of the program that can stand there,
+// and none of them is something else; only one of another program can be, and the check at the
+// entry does not see the parts of a type that an argument or a mapping makes: Node<number>,
+// Readonly<Tree>.
+func (analyzer *Analyzer) guardsList(length *shimast.Node) bool {
+	list := length.Expression()
+	if length.Flags&shimast.NodeFlagsOptionalChain != noFlags || outerAssertion(list) != nil ||
+		!analyzer.isStatedOutside(list) || !analyzer.hasLengthOfList(list) {
+		return false
+	}
+
+	search := &originSearch{analyzer: analyzer, fields: nil, parameters: nil}
+
+	objects := analyzer.objectsOf(list)
+	if len(objects) == settings.EmptyLength || slices.ContainsFunc(objects, search.isOtherObject) {
+		return false
+	}
+
+	analyzer.guardType(list, isList)
+
+	return true
+}
+
 func (search *originSearch) isCertain(expression *shimast.Node) bool {
 	if outerAssertion(expression) != nil {
 		return false
@@ -37,6 +61,50 @@ func (search *originSearch) isCertain(expression *shimast.Node) bool {
 	expression = skipOuter(expression)
 
 	return isWrittenList(expression.Kind) || search.isCertainRead(expression)
+}
+
+// isStatedOutside reports whether a list stands in a parameter that keeps its value, or in a
+// member. What a field of this holds is judged by its writes (isCertainField).
+func (analyzer *Analyzer) isStatedOutside(list *shimast.Node) bool {
+	list = skipOuter(list)
+	if isMemberAccess(list) {
+		return skipOuter(list.Expression()).Kind != shimast.KindThisKeyword
+	}
+
+	symbol := analyzer.namedVariable(list)
+
+	return symbol != nil && symbol.ValueDeclaration() != nil &&
+		symbol.ValueDeclaration().Kind == shimast.KindParameter && !analyzer.isGivenAgain(symbol)
+}
+
+// makesOwnList reports whether an expression makes an object of a class of the project that
+// extends Array: such an object is a list of the language, whose length no class can declare again
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraycreate).
+func (analyzer *Analyzer) makesOwnList(made *shimast.Node) bool {
+	callee := skipOuter(made.Expression())
+	seen := map[*shimast.Node]bool{}
+
+	for analyzer.namesClass(callee) {
+		class := analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(callee)).ValueDeclaration()
+		base := baseClause(class)
+
+		if base == nil || seen[class] || constructorReturns(class) || hasDecorator(class) ||
+			!analyzer.isProjectFile(sourceFileOf(class)) {
+			return false
+		}
+
+		seen[class] = true
+
+		callee = base
+		if base.Kind == shimast.KindExpressionWithTypeArguments {
+			callee = base.Expression()
+		}
+
+		callee = skipOuter(callee)
+	}
+
+	return callee.Kind == shimast.KindIdentifier && callee.Text() == arrayTypeName && analyzer.isGlobalLibrary(callee) &&
+		len(seen) > settings.EmptyLength
 }
 
 // isWrittenList reports whether an expression of a kind writes a list or a text in the code.
@@ -49,7 +117,7 @@ func isWrittenList(kind shimast.Kind) bool {
 func (search *originSearch) isCertainRead(expression *shimast.Node) bool {
 	switch expression.Kind {
 	case shimast.KindNewExpression:
-		return search.analyzer.isPlainList(expression)
+		return search.analyzer.isPlainList(expression) || search.analyzer.makesOwnList(expression)
 	case shimast.KindCallExpression:
 		return search.isCertainCall(expression) || search.analyzer.readsGroup(expression)
 	case shimast.KindConditionalExpression:
@@ -111,11 +179,15 @@ func (analyzer *Analyzer) onlyReadsMatch(name *shimast.Node) bool {
 
 func (search *originSearch) isCertainName(name *shimast.Node) bool {
 	symbol := search.analyzer.namedVariable(name)
-	if symbol == nil || symbol.ValueDeclaration() == nil || search.analyzer.isGivenAgain(symbol) {
+	if symbol == nil || symbol.ValueDeclaration() == nil {
 		return false
 	}
 
 	declaration := symbol.ValueDeclaration()
+	if search.analyzer.isGivenAgain(symbol) {
+		return search.isAlwaysCertain(symbol)
+	}
+
 	if declaration.Kind == shimast.KindParameter {
 		return search.analyzer.checksList(declaration) && runsBehindEntry(name, declaration) ||
 			search.isCertainParameter(symbol)
@@ -124,6 +196,33 @@ func (search *originSearch) isCertainName(name *shimast.Node) bool {
 	// The value stands in front of the name, so the search goes only back.
 	return isNamedConstant(declaration) && sourceFileOf(declaration) == sourceFileOf(name) &&
 		declaration.End() <= name.Pos() && search.isCertain(declaration.Initializer())
+}
+
+// isAlwaysCertain reports whether each value that a variable of a function gets is a certain list:
+// that of its declaration, and that of every assignment.
+func (search *originSearch) isAlwaysCertain(variable *shimast.Symbol) bool {
+	declaration := variable.ValueDeclaration()
+	if len(variable.Declarations()) != singleDeclaration || declaration.Kind != shimast.KindVariableDeclaration ||
+		outerFunction(declaration) == nil || declaration.Initializer() == nil {
+		return false
+	}
+
+	if search.parameters[variable] {
+		return true
+	}
+
+	search.parameters[variable] = true
+
+	return search.isCertain(declaration.Initializer()) &&
+		search.analyzer.everyUse(variable, func(mention *shimast.Node) bool {
+			if !isWriteTarget(mention) || mention.Parent == declaration {
+				return true
+			}
+
+			assignment := withOuter(mention).Parent
+
+			return isPlainAssignment(assignment) && search.isCertain(assignment.AsBinaryExpression().Right)
+		})
 }
 
 // isCertainParameter reports whether every call of a function gives a parameter a certain list,

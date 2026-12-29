@@ -447,7 +447,7 @@ func (found *growth) inMembers(node, object *shimast.Node) {
 	found.inHidden(accessors)
 
 	current := found.analyzer.checker.GetTypeAtLocation(object)
-	if !found.analyzer.isArrayLike(current) && !found.analyzer.namesPlainElement(node) &&
+	if !found.analyzer.isAlwaysList(current) && !found.analyzer.namesPlainElement(node) &&
 		slices.ContainsFunc(found.analyzer.checker.GetPropertiesOfType(current), isDeclaredOutside) {
 		found.unknown = true
 	}
@@ -1089,7 +1089,7 @@ func (analyzer *Analyzer) accessorsOf(node, object *shimast.Node) ([]*shimast.No
 	}
 
 	access := accessOf(node)
-	if analyzer.isArrayLike(current) || node.Kind == shimast.KindSpreadAssignment && access != readAccess {
+	if analyzer.isAlwaysList(current) || node.Kind == shimast.KindSpreadAssignment && access != readAccess {
 		return nil, true
 	}
 

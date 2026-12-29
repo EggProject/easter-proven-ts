@@ -92,8 +92,10 @@ func (edits *fileEdits) grewSource() string {
 // its own.
 func (edits *fileEdits) typedSource() string {
 	return functionKeyword + edits.prefix + typedHelper +
-		"(held: any, isText: boolean, " + violationPlace + resultStart +
-		"return typeof held === \"string\" || !isText && " + edits.prefix + isViewHelper + "(held) || " +
+		"(held: any, kind: number, " + violationPlace + resultStart +
+		"return typeof held === \"string\" || kind === " + strconv.Itoa(int(isList)) + " && " +
+		edits.prefix + isArrayHelper + "(held) || kind !== " + strconv.Itoa(int(isText)) + " && " +
+		edits.prefix + isViewHelper + "(held) || " +
 		edits.isMissing() + " ? held : " +
 		edits.prefix + grewHelper + "(name, location, \"the value is not what its type says\"); } "
 }
