@@ -225,13 +225,44 @@ func endingPrograms() []growingProgram {
 	}
 }
 
+// loopPrograms have many loops whose end the call graph or the loops around them prove.
+func loopPrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "functions with a loop in a loop", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "",
+			step: "export function read#(text: string): number {\n  let position = 0;\n  let count = 0;\n" +
+				"  while (position < text.length) {\n" +
+				"    while (position < text.length && text.charAt(position) === \" \") { position += 1; }\n" +
+				"    position += 1;\n    count += 1;\n  }\n  return count;\n}\n",
+			end: "",
+		},
+		{
+			name: "loops that call a method of a class", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "class Store# {\n  private readonly kept: number[] = [];\n" +
+				"  add(value: number): void { this.kept.push(value); }\n}\n" +
+				"export function fill#(values: readonly number[]): Store# {\n  const store = new Store#();\n" +
+				"  for (const value of values) { store.add(value); }\n  return store;\n}\n",
+			end: "",
+		},
+		{
+			name: "loops that take from a list", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "export function drain#(count: number): number {\n  const waiting: number[] = [count, 2, 3];\n" +
+				"  let sum = 0;\n  while (waiting.length > 0) { sum += waiting.pop() ?? 0; }\n  return sum;\n}\n",
+			end: "",
+		},
+	}
+}
+
 // TestAProgramTwiceAsLargeTakesTwiceAsMuch verifies that the analysis does not
 // copy or walk everything it knows again for every step of a program.
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 	programs := slices.Concat(
-		repeatingPrograms(), chainedPrograms(), namesakePrograms(), lendingPrograms(), endingPrograms(),
+		repeatingPrograms(), chainedPrograms(), namesakePrograms(), lendingPrograms(), endingPrograms(), loopPrograms(),
 	)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 

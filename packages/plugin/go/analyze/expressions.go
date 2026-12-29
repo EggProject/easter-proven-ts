@@ -361,8 +361,9 @@ func (prover *prover) lengthOf(node *shimast.Node, object value) value {
 	case object.array != nil:
 		return scalarValue(prover.snapshotOf(object.array).length)
 	case prover.analyzer.hasLengthOfList(node.Expression()):
-		// The array has its own check of the length at run time; its elements are not known.
-		length := prover.opaqueOf(node, nodeText(prover.file, node))
+		// The array has its own check of the length at run time; its elements are not known. The
+		// type of the length can be a union such as 0 | 2, which has no sort of its own.
+		length := prover.opaqueValue(smt.Float, nodeText(prover.file, node))
 		prover.assume([]smt.Term{textLengthFact(length.term)}, nodeText(prover.file, node)+": a length")
 
 		return length

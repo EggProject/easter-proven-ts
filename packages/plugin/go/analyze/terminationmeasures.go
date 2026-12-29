@@ -153,6 +153,7 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 	var measures []measure
 
 	found := prover.analyzer.growthIn(loopNode)
+	overRound := prover.overRound(current)
 
 	for index := range current.bindings {
 		binding := &current.bindings[index]
@@ -160,7 +161,7 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 
 		if value.next.Text != value.state.Text && !prover.volatile[binding.name] &&
 			!found.isAssignedElsewhere(binding.symbol) {
-			measures = append(measures, prover.measuresOfVariable(current, binding, loopNode)...)
+			measures = append(measures, prover.measuresOfVariable(current, binding, loopNode, overRound)...)
 		}
 	}
 
@@ -180,11 +181,13 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 }
 
 // measuresOfVariable are the directions in which one variable of a loop can move.
-func (prover *prover) measuresOfVariable(current *loop, binding *loopBinding, loopNode *shimast.Node) []measure {
+func (prover *prover) measuresOfVariable(
+	current *loop, binding *loopBinding, loopNode *shimast.Node, overRound func(current smt.Term) smt.Term,
+) []measure {
 	value, absent := &current.slots[binding.value], &current.slots[binding.absent]
-	state := prover.overRound(value.state, current)
-	next := prover.overRound(value.next, current)
-	present := []smt.Term{smt.Not(absent.state), smt.Not(prover.overRound(absent.next, current))}
+	state := overRound(value.state)
+	next := overRound(value.next)
+	present := []smt.Term{smt.Not(absent.state), smt.Not(overRound(absent.next))}
 
 	moving := func(strict, weak smt.Term) measure {
 		return measure{
@@ -249,8 +252,10 @@ func (found *growth) isAssignedElsewhere(symbol *shimast.Symbol) bool {
 // lists and texts that stay as they are, and the invariants that follow from this alone.
 func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKnowledge {
 	path := make([]smt.Term, settings.EmptyLength, len(current.endPath))
+	overRound := prover.overRound(current)
+
 	for _, condition := range current.endPath {
-		path = append(path, prover.overRound(condition, current))
+		path = append(path, overRound(condition))
 	}
 
 	found := prover.analyzer.growthIn(loopNode)

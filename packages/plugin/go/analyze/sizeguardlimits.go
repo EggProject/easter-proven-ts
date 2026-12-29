@@ -279,6 +279,7 @@ func (prover *prover) doubtOf(current *loop, found *growth) *doubt {
 	}
 
 	places := map[string]string{}
+	overRound := prover.overRound(current)
 
 	for index := range prover.reads[current.reads.start:current.reads.end] {
 		read := &prover.reads[current.reads.start+index]
@@ -287,7 +288,7 @@ func (prover *prover) doubtOf(current *loop, found *growth) *doubt {
 		}
 
 		if read.node.Kind == shimast.KindElementAccessExpression {
-			doubted.addBound(prover.overRound(absentTerm(read.read), current))
+			doubted.addBound(overRound(absentTerm(read.read)))
 		}
 
 		doubted.addPlace(places, read.valueConstants(), found.placeOf(read.node))

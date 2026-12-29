@@ -38,6 +38,11 @@
       "returns": 0
     },
     {
+      "module": "length-of-tuples.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
       "module": "length.js",
       "expression": "module.probe()",
       "returns": 0

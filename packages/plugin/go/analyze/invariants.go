@@ -77,21 +77,25 @@ func (prover *prover) overState(current smt.Term, about *loop) smt.Term {
 // overRound is overState for the proof that a loop ends, which also uses what is known about
 // one round. A text that the round reads and that the loop does not carry, such as item.name
 // in for (const item of items), keeps the number of its length: every fact about the length
-// is about this number, and none is about the calculation, which costs z3 far more.
-func (prover *prover) overRound(current smt.Term, about *loop) smt.Term {
+// is about this number, and none is about the calculation, which costs z3 far more. What the
+// loop carries is read once for all terms that the result is asked for.
+func (prover *prover) overRound(about *loop) func(current smt.Term) smt.Term {
 	carried := maps.Clone(about.stateNames)
 	if carried == nil {
 		carried = map[string]bool{}
 	}
 
-	for _, slot := range about.slots {
+	for index := range about.slots {
+		slot := &about.slots[index]
 		addConstants(carried, slot.state)
 		addConstants(carried, slot.next)
 	}
 
-	return prover.withLengths(current, func(length *textLength) bool {
-		return !length.isOlderThan(about) && mentionsAny(length.text, carried)
-	})
+	return func(current smt.Term) smt.Term {
+		return prover.withLengths(current, func(length *textLength) bool {
+			return !length.isOlderThan(about) && mentionsAny(length.text, carried)
+		})
+	}
 }
 
 // withLengths is a term in which the length of each text that isCalculated names is
