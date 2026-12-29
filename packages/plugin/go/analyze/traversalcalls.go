@@ -311,7 +311,8 @@ func (analyzer *Analyzer) isWalked(declared *shimchecker.Type) bool {
 		return limit != nil && limit != declared && analyzer.isWalked(limit)
 	case declared.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(declared.Types(), analyzer.isWalked)
-	case declared.Flags()&shimchecker.TypeFlagsObject == noFlags:
+	case declared.Flags()&shimchecker.TypeFlagsObject == noFlags || analyzer.isCallableType(declared):
+		// A function has a length too, and nobody reads its elements.
 		return false
 	default:
 		return analyzer.hasIterator(declared) ||

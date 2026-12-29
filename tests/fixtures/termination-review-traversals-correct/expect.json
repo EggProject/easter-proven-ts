@@ -4,6 +4,7 @@
     "diagnostics": [
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-called-by-computed-name.ts",
         "line": 9,
         "contains": [
@@ -12,6 +13,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-called-by-computed-name.ts",
         "line": 14,
         "contains": [
@@ -20,6 +22,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-in-list.ts",
         "line": 9,
         "contains": [
@@ -28,6 +31,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-in-list.ts",
         "line": 14,
         "contains": [
@@ -36,6 +40,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-in-list.ts",
         "line": 16,
         "contains": [
@@ -44,6 +49,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-in-list.ts",
         "line": 19,
         "contains": [
@@ -52,6 +58,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-started-only.ts",
         "line": 9,
         "contains": [
@@ -60,6 +67,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-started-only.ts",
         "line": 15,
         "contains": [
@@ -68,6 +76,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-started-only.ts",
         "line": 17,
         "contains": [
@@ -76,6 +85,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-stored-in-race.ts",
         "line": 9,
         "contains": [
@@ -84,6 +94,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-stored-in-race.ts",
         "line": 15,
         "contains": [
@@ -92,6 +103,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-inner-stored-in-race.ts",
         "line": 17,
         "contains": [
@@ -100,6 +112,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-typeof.ts",
         "line": 9,
         "contains": [
@@ -108,6 +121,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/forever-typeof.ts",
         "line": 16,
         "contains": [
@@ -116,6 +130,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/path-exhaustive-switch.ts",
         "line": 10,
         "contains": [
@@ -124,6 +139,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/path-exhaustive-switch.ts",
         "line": 13,
         "contains": [
@@ -132,6 +148,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/path-that-throws.ts",
         "line": 14,
         "contains": [
@@ -140,6 +157,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/round-round-does-not-wait-for-inner.ts",
         "line": 8,
         "contains": [
@@ -148,6 +166,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/round-round-does-not-wait-for-inner.ts",
         "line": 10,
         "contains": [
@@ -156,6 +175,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/timer-async-timer-returned.ts",
         "line": 7,
         "contains": [
@@ -164,6 +184,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/timer-return-await.ts",
         "line": 2,
         "contains": [
@@ -172,6 +193,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/timer-return-await.ts",
         "line": 7,
         "contains": [
@@ -180,6 +202,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/timer-timer-control.ts",
         "line": 7,
         "contains": [
@@ -188,6 +211,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/timer-timer-on-every-path.ts",
         "line": 7,
         "contains": [
@@ -196,6 +220,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/timer-timer-on-every-path.ts",
         "line": 13,
         "contains": [
@@ -204,6 +229,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/turn-assigned.ts",
         "line": 7,
         "contains": [
@@ -212,6 +238,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/turn-default-of-executor.ts",
         "line": 7,
         "contains": [
@@ -220,6 +247,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/turn-in-if-of-caller.ts",
         "line": 8,
         "contains": [
@@ -228,6 +256,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/turn-in-if-of-caller.ts",
         "line": 10,
         "contains": [
@@ -236,6 +265,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/turn-returned-choice.ts",
         "line": 9,
         "contains": [
@@ -244,6 +274,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/turn-timer-in-both-branches.ts",
         "line": 6,
         "contains": [
@@ -252,6 +283,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/turn-timer-in-both-branches.ts",
         "line": 6,
         "contains": [
@@ -260,6 +292,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/turn-timer-in-both-branches.ts",
         "line": 9,
         "contains": [
@@ -268,6 +301,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-all-of-two-choices.ts",
         "line": 9,
         "contains": [
@@ -276,6 +310,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-all-with-timer.ts",
         "line": 9,
         "contains": [
@@ -284,6 +319,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-awaited-again.ts",
         "line": 9,
         "contains": [
@@ -292,6 +328,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-awaited-again.ts",
         "line": 9,
         "contains": [
@@ -300,6 +337,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-executor-with-other-promise.ts",
         "line": 9,
         "contains": [
@@ -308,6 +346,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-executor-with-timer.ts",
         "line": 9,
         "contains": [
@@ -316,6 +355,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-generator-with-timer.ts",
         "line": 7,
         "contains": [
@@ -324,6 +364,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-generator-with-timer.ts",
         "line": 12,
         "contains": [
@@ -332,6 +373,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-helper-that-throws.ts",
         "line": 12,
         "contains": [
@@ -340,6 +382,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-helper-that-throws.ts",
         "line": 14,
         "contains": [
@@ -348,6 +391,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-list-of-timers.ts",
         "line": 9,
         "contains": [
@@ -356,6 +400,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-literal-and.ts",
         "line": 9,
         "contains": [
@@ -364,6 +409,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-object-and.ts",
         "line": 10,
         "contains": [
@@ -372,6 +418,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-plain-helper.ts",
         "line": 14,
         "contains": [
@@ -380,6 +427,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-race-of-timers.ts",
         "line": 9,
         "contains": [
@@ -388,6 +436,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-then-with-timer.ts",
         "line": 9,
         "contains": [
@@ -396,6 +445,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-thenable-with-timer.ts",
         "line": 9,
         "contains": [
@@ -404,6 +454,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-using-with-timer.ts",
         "line": 9,
         "contains": [
@@ -412,6 +463,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/wait-using-with-timer.ts",
         "line": 11,
         "contains": [
@@ -420,6 +472,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/waiting-helper-that-waits.ts",
         "line": 8,
         "contains": [
@@ -428,6 +481,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/waiting-helper-that-waits.ts",
         "line": 10,
         "contains": [
@@ -436,6 +490,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/waiting-helper-that-waits.ts",
         "line": 15,
         "contains": [
@@ -444,6 +499,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/waiting-wait-on-both-branches.ts",
         "line": 8,
         "contains": [
