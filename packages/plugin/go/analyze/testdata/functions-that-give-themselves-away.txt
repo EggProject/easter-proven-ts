@@ -50,7 +50,6 @@ const saved: Good[] = [];
 export function run(): void { const item: Good = { price: 1 }; const own = function* inner(): Generator<number, void, undefined> { yield item.price; }; for (const _value of own()) { } saved.push(item); }
 
 === a function that gives itself to a helper that runs it at once
-end not proven: for the for...of over nodes in each.
 interface Tree { value: number; children: Tree[] }
 function each(nodes: Tree[], run: (node: Tree) => void): void { for (const node of nodes) { run(node); } }
 export function values(roots: Tree[]): number[] { const found: number[] = []; each(roots, function visit(node: Tree): void { found.push(node.value); each(node.children, visit); }); return found; }
