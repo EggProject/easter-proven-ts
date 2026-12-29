@@ -53,7 +53,7 @@ func (analyzer *Analyzer) usesOfName(name *shimast.Node) []*shimast.Node {
 
 	symbol := analyzer.checker.GetSymbolAtLocation(name)
 
-	return slices.DeleteFunc(slices.Clone(analyzer.identifiersOf(sourceFileOf(name))[name.Text()]),
+	return slices.DeleteFunc(slices.Clone(analyzer.usesIn(sourceFileOf(name)).written[name.Text()]),
 		func(use *shimast.Node) bool {
 			return use == name || isNameOfMember(use) || analyzer.checker.GetSymbolAtLocation(use) != symbol &&
 				use.Parent.Kind != shimast.KindShorthandPropertyAssignment
@@ -65,7 +65,7 @@ func (analyzer *Analyzer) usesOfName(name *shimast.Node) []*shimast.Node {
 func (analyzer *Analyzer) changeOfMembers(names map[string]bool) *shimast.Node {
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		for _, file := range analyzer.program.SourceFiles() {
-			change := changeOfMember(analyzer.identifiersOf(file)[name])
+			change := changeOfMember(analyzer.usesIn(file).written[name])
 			if change != nil && !isStandardLibraryFile(file) {
 				return change
 			}
@@ -98,7 +98,7 @@ func changeOfMember(names []*shimast.Node) *shimast.Node {
 // isHarmlessUseOfFunction reports whether a use of a function calls it, names a member of
 // it, or asks what it is.
 func isHarmlessUseOfFunction(use *shimast.Node) bool {
-	placed := outerParent(use)
+	placed := uncastPlace(use)
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindPropertyAccessExpression:
@@ -114,7 +114,7 @@ func isHarmlessUseOfFunction(use *shimast.Node) bool {
 // api.default = api, gives the function with a name to the exports, or to a member of them,
 // whose name it adds, and to nothing else.
 func isGivenToExports(use *shimast.Node, names map[string]bool) bool {
-	placed := outerParent(use)
+	placed := uncastPlace(use)
 
 	for placed.parent.Kind == shimast.KindBinaryExpression {
 		assignment := placed.parent.AsBinaryExpression()
@@ -130,7 +130,7 @@ func isGivenToExports(use *shimast.Node, names map[string]bool) bool {
 			return false
 		}
 
-		placed = outerParent(placed.parent)
+		placed = uncastPlace(placed.parent)
 	}
 
 	return placed.parent.Kind == shimast.KindExpressionStatement
@@ -146,7 +146,7 @@ func isMemberOfExports(member *shimast.Node, function string) bool {
 // losesValue reports whether the value of an assignment to the exports goes nowhere else
 // than to another name of them, as in exports = module.exports = value.
 func losesValue(assignment *shimast.Node) bool {
-	placed := outerParent(assignment)
+	placed := uncastPlace(assignment)
 
 	if placed.parent.Kind != shimast.KindBinaryExpression {
 		return placed.parent.Kind == shimast.KindExpressionStatement

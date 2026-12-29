@@ -49,7 +49,7 @@ func (analyzer *Analyzer) changeOfBuiltIns(file *shimast.SourceFile) *shimast.No
 // changeByName is the first use of the name of a global object that can change it, or nil.
 func (analyzer *Analyzer) changeByName(file *shimast.SourceFile) *shimast.Node {
 	for _, name := range slices.Concat(provenBuiltIns(), globalObjects()) {
-		uses := analyzer.identifiersOf(file)[name]
+		uses := analyzer.usesIn(file).written[name]
 		if found := slices.IndexFunc(uses, analyzer.changesBuiltIn); found != notFound {
 			return uses[found]
 		}
@@ -137,7 +137,7 @@ func (analyzer *Analyzer) symbolOfUse(use *shimast.Node) *shimast.Symbol {
 func keepsBuiltIn(use *shimast.Node) bool {
 	member, first := outerMember(use), ""
 	if member != use {
-		first = outerParent(use).parent.Name().Text()
+		first = uncastPlace(use).parent.Name().Text()
 	}
 
 	switch isGlobal := slices.Contains(globalObjects(), use.Text()); {
@@ -151,18 +151,17 @@ func keepsBuiltIn(use *shimast.Node) bool {
 }
 
 // givesObjectItself reports whether a use is one of Math.valueOf(), also behind globalThis or
-// a prototype. Of the
-// functions that every object has, only this one gives the object itself
+// a prototype. Of the functions that every object has, only this one gives the object itself
 // (https://tc39.es/ecma262/#sec-properties-of-the-object-prototype-object).
 func givesObjectItself(use *shimast.Node) bool {
-	member := outerParent(use).parent
+	member := uncastPlace(use).parent
 	if slices.Contains(globalObjects(), use.Text()) && isAccess(member) &&
 		slices.Contains(provenBuiltIns(), textOfKey(keyOfAccess(member))) {
-		member = outerParent(member).parent
+		member = uncastPlace(member).parent
 	}
 
 	if isAccess(member) && textOfKey(keyOfAccess(member)) == prototypeMember {
-		member = outerParent(member).parent
+		member = uncastPlace(member).parent
 	}
 
 	return isAccess(member) && textOfKey(keyOfAccess(member)) == valueOfMethod && isCalled(member)
@@ -171,7 +170,7 @@ func givesObjectItself(use *shimast.Node) bool {
 // isReadByKey reports whether a use such as Math[method] reads a member whose name the
 // program computes. It gives a function of the object. A function of Object can write.
 func isReadByKey(use *shimast.Node) bool {
-	placed := outerParent(use)
+	placed := uncastPlace(use)
 
 	return placed.parent.Kind == shimast.KindElementAccessExpression && placed.parent.Expression() == placed.child &&
 		!isWritten(placed.parent) && !givesObjectItself(use) &&
@@ -183,8 +182,8 @@ func isReadByKey(use *shimast.Node) bool {
 func outerMember(use *shimast.Node) *shimast.Node {
 	member := use
 
-	for placed := outerParent(member); placed.parent.Kind == shimast.KindPropertyAccessExpression &&
-		placed.parent.Expression() == placed.child; placed = outerParent(member) {
+	for placed := uncastPlace(member); placed.parent.Kind == shimast.KindPropertyAccessExpression &&
+		placed.parent.Expression() == placed.child; placed = uncastPlace(member) {
 		member = placed.parent
 	}
 
@@ -195,7 +194,7 @@ func outerMember(use *shimast.Node) *shimast.Node {
 // a method such as filter(Boolean), or compared. Only a function is given to such a method,
 // and instanceof hands the value on its left to the class on its right.
 func isOnlyUsed(use *shimast.Node) bool {
-	placed := outerParent(use)
+	placed := uncastPlace(use)
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindCallExpression:
@@ -208,9 +207,27 @@ func isOnlyUsed(use *shimast.Node) bool {
 		return parent.Expression() == placed.child
 	case shimast.KindExpressionWithTypeArguments:
 		return true
+	case shimast.KindVariableDeclaration:
+		return takesOnlyFunctions(parent.Name())
 	default:
 		return isQuestionAboutType(use) && classThatIsAsked(use) == nil
 	}
+}
+
+// takesOnlyFunctions reports whether a pattern such as const { floor, round } = Math takes
+// only members that neither write nor give an object that the proofs know.
+func takesOnlyFunctions(pattern *shimast.Node) bool {
+	if pattern.Kind != shimast.KindObjectBindingPattern {
+		return false
+	}
+
+	others := slices.Concat(namesOfWays(), writersByCall(), globalObjects(), provenBuiltIns(),
+		[]string{"", prototypeMember, "__lookupGetter__", "__lookupSetter__"})
+
+	return !slices.ContainsFunc(pattern.Elements(), func(element *shimast.Node) bool {
+		return element.AsBindingElement().DotDotDotToken != nil || element.Name().Kind != shimast.KindIdentifier ||
+			slices.Contains(others, takenName(element))
+	})
 }
 
 // isFunctionOfJavaScript reports whether a use names a global value that is a function, as
@@ -228,7 +245,7 @@ func isFunctionOfJavaScript(use *shimast.Node) bool {
 // method Symbol.hasInstance gets the value
 // (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-instanceofoperator).
 func classThatIsAsked(use *shimast.Node) *shimast.Node {
-	placed := outerParent(use)
+	placed := uncastPlace(use)
 	if placed.parent.Kind != shimast.KindBinaryExpression {
 		return nil
 	}

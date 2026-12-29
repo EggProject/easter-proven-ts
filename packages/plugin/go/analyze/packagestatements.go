@@ -193,7 +193,7 @@ const notRepeated = 0
 // holds reports whether the function names a variable before its declaration, so that
 // it can have a value there.
 func (evaluator *packageEvaluator) holds(name *shimast.Node) bool {
-	return slices.ContainsFunc(evaluator.analyzer.identifiersOf(evaluator.prover.file)[name.Text()],
+	return slices.ContainsFunc(evaluator.analyzer.usesIn(evaluator.prover.file).written[name.Text()],
 		func(identifier *shimast.Node) bool {
 			return isInside(identifier, evaluator.function) && identifier.End() < name.End()
 		})

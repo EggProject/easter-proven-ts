@@ -78,8 +78,8 @@ type packageCode struct {
 	digests map[string]string
 	// otherFiles are the results of whyOtherFilesRun by the folder of the package.
 	otherFiles map[string]otherFiles
-	// handsOn are the folders with the answer of handsOnMembers.
-	handsOn map[string]bool
+	// changeable are the folders with the answer of canBeChanged.
+	changeable map[string]bool
 	// misread are the files with another text than the one that TypeScript read.
 	misread map[string]bool
 	// unproven are the notes of noteUnproven.
@@ -239,7 +239,7 @@ func (analyzer *Analyzer) filesOfImport(module *importedModule) []string {
 func newPackageCode() *packageCode {
 	return &packageCode{
 		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, unproven: nil,
-		otherFiles: map[string]otherFiles{}, handsOn: map[string]bool{}, misread: map[string]bool{},
+		otherFiles: map[string]otherFiles{}, changeable: map[string]bool{}, misread: map[string]bool{},
 	}
 }
 

@@ -99,11 +99,11 @@ func (keys *keysOfPackage) isCounter(name *shimast.Node) bool {
 		return false
 	}
 
-	uses := keys.analyzer.identifiersOf(sourceFileOf(name))[name.Text()]
+	uses := keys.analyzer.usesIn(sourceFileOf(name)).written[name.Text()]
 
 	return !slices.ContainsFunc(uses, func(use *shimast.Node) bool {
 		return use != declaration.Name() && keys.analyzer.symbolOfUse(use) == symbol &&
-			isWritten(use) && !keys.isNumber(outerParent(use).parent)
+			isWritten(use) && !keys.isNumber(uncastPlace(use).parent)
 	})
 }
 

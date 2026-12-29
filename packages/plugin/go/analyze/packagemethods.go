@@ -147,7 +147,7 @@ func (reader *methodReader) whole(value *shimast.Node) {
 	reader.value(value)
 
 	for _, use := range reader.analyzer.usesOfFunction(value) {
-		if added := givenToMember(outerParent(use).parent); added != nil {
+		if added := givenToMember(uncastPlace(use).parent); added != nil {
 			reader.value(added)
 		}
 	}
@@ -336,7 +336,7 @@ func (methods *exportedMethods) addThis(places map[*shimast.Node]*shimast.Node, 
 		return
 	}
 
-	if added := givenToMember(outerParent(node).parent); added != nil {
+	if added := givenToMember(uncastPlace(node).parent); added != nil {
 		methods.added[owner] = append(methods.added[owner], added)
 	}
 
@@ -351,7 +351,7 @@ func givenToMember(member *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	placed := outerParent(member)
+	placed := uncastPlace(member)
 	if placed.parent.Kind != shimast.KindBinaryExpression {
 		return nil
 	}
@@ -367,7 +367,7 @@ func givenToMember(member *shimast.Node) *shimast.Node {
 // handsOn reports whether a use of this does more than name a member of it, or ask what
 // it is. A write of a member with a computed name can write every one.
 func handsOn(node *shimast.Node) bool {
-	placed := outerParent(node)
+	placed := uncastPlace(node)
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindPropertyAccessExpression:

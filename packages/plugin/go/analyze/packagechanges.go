@@ -94,7 +94,7 @@ func (changes *changesOfExports) add(file *shimast.SourceFile, change *shimast.N
 func (analyzer *Analyzer) readWrittenMembers(file *shimast.SourceFile) {
 	written := analyzer.common.changes.written
 
-	for name, identifiers := range analyzer.identifiersOf(file) {
+	for name, identifiers := range analyzer.usesIn(file).written {
 		if written[name] == nil {
 			written[name] = firstWritten(identifiers)
 		}
@@ -127,7 +127,7 @@ func isExportsObject(node *shimast.Node) bool {
 func (analyzer *Analyzer) readRequiredExports(file *shimast.SourceFile) {
 	changes := analyzer.common.changes
 
-	for _, identifier := range analyzer.identifiersOf(file)[requireName] {
+	for _, identifier := range analyzer.usesIn(file).written[requireName] {
 		call := identifier.Parent
 
 		required := analyzer.requiredFile(call)
@@ -147,7 +147,7 @@ func (analyzer *Analyzer) readRequiredExports(file *shimast.SourceFile) {
 func (analyzer *Analyzer) readImportedExports(file *shimast.SourceFile) {
 	changes := analyzer.common.changes
 
-	for _, specifier := range file.Imports() {
+	for _, specifier := range modulesOf(file) {
 		if requiredName(specifier.Parent) != "" || !isRelative(specifier.Text()) {
 			continue
 		}
@@ -186,7 +186,7 @@ func (analyzer *Analyzer) fileAt(file *shimast.SourceFile, specifier string) *sh
 
 // readsExports reports whether the exports that a call of require gives are only read.
 func (analyzer *Analyzer) readsExports(call *shimast.Node) bool {
-	placed := outerParent(call)
+	placed := uncastPlace(call)
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindPropertyAccessExpression:
@@ -217,7 +217,7 @@ func takesNames(pattern *shimast.Node) bool {
 // isGivenWhole reports whether a value becomes the exports of a file that does nothing
 // else with them, as in module.exports = require("./price").
 func isGivenWhole(value *shimast.Node) bool {
-	placed := outerParent(value)
+	placed := uncastPlace(value)
 	if placed.parent.Kind != shimast.KindBinaryExpression {
 		return false
 	}
@@ -255,7 +255,7 @@ func (analyzer *Analyzer) nameOnlyReads(declaration *shimast.Node) bool {
 func (analyzer *Analyzer) everyUse(declaration *shimast.Node, has func(use *shimast.Node) bool) bool {
 	symbol := analyzer.checker.GetSymbolAtLocation(declaration.Name())
 
-	return !slices.ContainsFunc(analyzer.identifiersOf(sourceFileOf(declaration))[declaration.Name().Text()],
+	return !slices.ContainsFunc(analyzer.usesIn(sourceFileOf(declaration)).written[declaration.Name().Text()],
 		func(use *shimast.Node) bool {
 			return use != declaration.Name() && !isNameOfMember(use) &&
 				(analyzer.checker.GetSymbolAtLocation(use) == symbol ||
@@ -266,7 +266,7 @@ func (analyzer *Analyzer) everyUse(declaration *shimast.Node, has func(use *shim
 // isReadOfExports reports whether a use of the exports of another file reads a name, or
 // calls the exports.
 func isReadOfExports(use *shimast.Node) bool {
-	placed := outerParent(use)
+	placed := uncastPlace(use)
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindPropertyAccessExpression:

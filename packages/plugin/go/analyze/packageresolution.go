@@ -159,7 +159,7 @@ func (analyzer *Analyzer) whyOneFileIsNotKnown(packaged *Analyzer, file *shimast
 		return "tools take different files for " + several
 	}
 
-	if slices.ContainsFunc(file.Imports(), func(specifier *shimast.Node) bool {
+	if slices.ContainsFunc(modulesOf(file), func(specifier *shimast.Node) bool {
 		return isRelative(specifier.Text()) &&
 			!isInFolder(path.Join(path.Dir(string(file.FileName())), specifier.Text()), folder)
 	}) {
@@ -178,7 +178,7 @@ func (analyzer *Analyzer) whyOneFileIsNotKnown(packaged *Analyzer, file *shimast
 func (analyzer *Analyzer) importOfUnread(program *driver.Program, file *shimast.SourceFile) string {
 	folder := path.Dir(string(file.FileName()))
 
-	for _, specifier := range file.Imports() {
+	for _, specifier := range modulesOf(file) {
 		if !isRelative(specifier.Text()) {
 			continue
 		}
@@ -260,7 +260,7 @@ func replacedNames(field string, content any) []string {
 func (analyzer *Analyzer) importOfSeveral(file *shimast.SourceFile) string {
 	folder := path.Dir(string(file.FileName()))
 
-	for _, specifier := range file.Imports() {
+	for _, specifier := range modulesOf(file) {
 		isPath := isRelative(specifier.Text())
 		if isPath && analyzer.projectFiles.manifests.namesSeveralFiles(path.Join(folder, specifier.Text())) ||
 			!isPath && isWithinPackage(file, specifier.Text()) {

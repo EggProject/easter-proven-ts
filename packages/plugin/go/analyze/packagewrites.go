@@ -112,7 +112,7 @@ func standsInHelper(node *shimast.Node) bool {
 // isCounted reports whether ++ or -- writes a member, which gives it a number. A function
 // of JavaScript that became a number gives no result.
 func isCounted(member *shimast.Node) bool {
-	parent := outerParent(member).parent
+	parent := uncastPlace(member).parent
 
 	return parent.Kind == shimast.KindPostfixUnaryExpression || parent.Kind == shimast.KindPrefixUnaryExpression
 }
@@ -138,10 +138,6 @@ func (analyzer *Analyzer) canReadWriter(access *shimast.Node) bool {
 // call it. Such a file proves no condition that the types do not state, because the project
 // would believe more than it does without the plugin.
 func (analyzer *Analyzer) handsOnMember(access *shimast.Node) bool {
-	if access.Kind == shimast.KindIdentifier {
-		return analyzer.handsOnBuiltIn(access)
-	}
-
 	if !isAccess(access) || isWritten(access) {
 		return false
 	}
@@ -161,25 +157,10 @@ func (analyzer *Analyzer) handsOnMember(access *shimast.Node) bool {
 	}
 }
 
-// handsOnBuiltIn reports whether a method such as map gets a function of JavaScript, as in
-// prices.map(Number), and is none of an array of the file. Its object can be another one, which
-// writes what it gets.
-func (analyzer *Analyzer) handsOnBuiltIn(use *shimast.Node) bool {
-	placed := outerParent(use)
-	if placed.parent.Kind != shimast.KindCallExpression || !slices.Contains(provenBuiltIns(), use.Text()) {
-		return false
-	}
-
-	callee := calleeOf(placed.parent)
-
-	return callee != use && isAccess(callee) && !analyzer.isOwnGroup(callee.Expression()) &&
-		analyzer.isUseOfGlobal(use)
-}
-
 // leaves reports whether a member under an unknown name leaves the place where a file reads it.
 func (analyzer *Analyzer) leaves(access *shimast.Node) bool {
 	// A member of Math that gets one argument can give Math itself, as valueOf does.
-	if called := outerParent(access).parent; analyzer.isMemberOfBuiltIn(access) &&
+	if called := uncastPlace(access).parent; analyzer.isMemberOfBuiltIn(access) &&
 		called.Kind == shimast.KindCallExpression && calleeOf(called) == access {
 		return !analyzer.keepsPrototype(called)
 	}
@@ -208,7 +189,7 @@ func (analyzer *Analyzer) isMemberOfBuiltIn(access *shimast.Node) bool {
 // Math["__defineGetter__"]("abs", ...) gets two arguments, Math[method](price) one. Without an
 // argument, Math[method]() can give Math itself.
 func (analyzer *Analyzer) canWriteBuiltIn(access *shimast.Node) bool {
-	parent := outerParent(access).parent
+	parent := uncastPlace(access).parent
 
 	return analyzer.isMemberOfBuiltIn(access) && (isAccess(parent) ||
 		parent.Kind == shimast.KindCallExpression && calleeOf(parent) == access &&
@@ -311,7 +292,7 @@ const argumentsOfSet = 3
 // writesOwnObject reports whether a use of one of writersByCall is a call that writes an
 // object of the file, or a member with another name than those of JavaScript.
 func (analyzer *Analyzer) writesOwnObject(access *shimast.Node) bool {
-	placed := outerParent(access)
+	placed := uncastPlace(access)
 	if placed.parent.Kind != shimast.KindCallExpression || placed.parent.Expression() != placed.child {
 		return isQuestionAboutType(access)
 	}

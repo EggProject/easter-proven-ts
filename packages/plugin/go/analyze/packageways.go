@@ -35,7 +35,7 @@ func (analyzer *Analyzer) wayToEveryFile(file *shimast.SourceFile) *shimast.Node
 		analyzer.firstUse(file, "globalThis", namesHarmlessMember),
 		analyzer.firstUse(file, "global", namesHarmlessMember),
 		unknownModule(file),
-		wayInText(file.AsNode()),
+		firstNode(file.AsNode(), isWayInText),
 	)
 
 	for _, name := range namesOfWays() {
@@ -49,24 +49,8 @@ func (analyzer *Analyzer) wayToEveryFile(file *shimast.SourceFile) *shimast.Node
 	return analyzer.wayOutOfModule(file)
 }
 
-// wayInText is the first text in a node that is one of the names above, which a pattern
-// or brackets can take, or the first import of a file whose name no text shows, or nil.
-func wayInText(node *shimast.Node) *shimast.Node {
-	if isWayInText(node) {
-		return node
-	}
-
-	var way *shimast.Node
-
-	node.ForEachChild(func(child *shimast.Node) bool {
-		way = wayInText(child)
-
-		return way != nil
-	})
-
-	return way
-}
-
+// isWayInText reports whether a node is a text that is one of the names above, which a
+// pattern or brackets can take, or an import of a file whose name no text shows.
 func isWayInText(node *shimast.Node) bool {
 	switch node.Kind {
 	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
@@ -88,7 +72,7 @@ func hasTextArgument(call *shimast.Node) bool {
 func (analyzer *Analyzer) firstUse(
 	file *shimast.SourceFile, name string, isHarmless func(use *shimast.Node) bool,
 ) *shimast.Node {
-	uses := analyzer.identifiersOf(file)[name]
+	uses := analyzer.usesIn(file).written[name]
 
 	found := slices.IndexFunc(uses, func(use *shimast.Node) bool {
 		if !isNameOfMember(use) {
@@ -106,7 +90,7 @@ func (analyzer *Analyzer) firstUse(
 
 // isQuestionAboutType reports whether an operation only asks what a value is.
 func isQuestionAboutType(use *shimast.Node) bool {
-	parent := outerParent(use).parent
+	parent := uncastPlace(use).parent
 
 	switch parent.Kind {
 	case shimast.KindTypeOfExpression, shimast.KindExpressionStatement, shimast.KindIfStatement:
@@ -129,10 +113,10 @@ func isQuestionAboutType(use *shimast.Node) bool {
 // function is a change of them already. A variable of the file with one of the names is none,
 // unless a pattern takes the member with it.
 func (analyzer *Analyzer) isHarmlessUseOfWay(use *shimast.Node) bool {
-	placed := outerParent(use)
+	placed := uncastPlace(use)
 	if placed.parent.Kind == shimast.KindNewExpression && placed.parent.Expression() == placed.child &&
 		use.Kind == shimast.KindPropertyAccessExpression && use.Expression().Kind == shimast.KindIdentifier {
-		return outerParent(placed.parent).parent.Kind == shimast.KindReturnStatement
+		return uncastPlace(placed.parent).parent.Kind == shimast.KindReturnStatement
 	}
 
 	if use.Kind == shimast.KindIdentifier && use.Parent.Kind != shimast.KindBindingElement &&
@@ -156,14 +140,14 @@ func (analyzer *Analyzer) isValueOfParameter(use *shimast.Node) bool {
 // namesHarmlessMember reports whether a use of the global object names a member that this
 // file looks for by its own name, or asks what the object is.
 func namesHarmlessMember(use *shimast.Node) bool {
-	return outerParent(use).parent.Kind == shimast.KindPropertyAccessExpression || isQuestionAboutType(use)
+	return uncastPlace(use).parent.Kind == shimast.KindPropertyAccessExpression || isQuestionAboutType(use)
 }
 
 // readsHarmlessMember reports whether a use of the global object process reads a member
 // that leads to no loaded file. The other members of Node.js, such as mainModule and
 // getBuiltinModule, do.
 func readsHarmlessMember(use *shimast.Node) bool {
-	placed := outerParent(use)
+	placed := uncastPlace(use)
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindPropertyAccessExpression:
@@ -192,7 +176,7 @@ func harmlessMembersOfProcess() []string {
 // wayOutOfModule is the first place of a CommonJS file that uses what its runner gives
 // it to reach another file, or nil.
 func (analyzer *Analyzer) wayOutOfModule(file *shimast.SourceFile) *shimast.Node {
-	named := analyzer.identifiersOf(file)
+	named := analyzer.usesIn(file).written
 
 	if found := slices.IndexFunc(named[argumentsName], isOfFile); found != notFound {
 		return named[argumentsName][found]
@@ -226,7 +210,7 @@ func isOfFile(node *shimast.Node) bool { return ownerOfThis(node) == nil && !isN
 // that is no way to another file, or is a call such as require("./price"), whose use
 // readRequiredExports reads.
 func (*Analyzer) reachesNoFile(use *shimast.Node) bool {
-	placed := outerParent(use)
+	placed := uncastPlace(use)
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindPropertyAccessExpression:

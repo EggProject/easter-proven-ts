@@ -26,6 +26,19 @@ func TestStatementsThatThrowProveNothing(test *testing.T) {
 		"import { limit } from \"./limit.js\";\nexport function priceOf(amount) { limit = 5; return -1; }\n",
 		usedClamp), map[string]string{inPackage + "limit.js": "export let limit = 1;\n"}))
 
+	for name, limits := range map[string]string{
+		"a constant of a pattern": "const { limit } = { limit: 1 };",
+		"a constant of a list":    "const [limit] = [1];",
+		"using":                   "using limit = null;",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectUndecided(test, packageOfPrices(declaredClamp,
+				limits+" export function priceOf(amount) { limit = 5; return -1; }\n", usedClamp))
+		})
+	}
+
 	// This assignment succeeds.
 	expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
 		"let limit; export function priceOf(amount) { limit = 5; return -1; }\n", usedClamp)),

@@ -61,9 +61,38 @@ func (analyzer *Analyzer) wayToUnseenCode(file *shimast.SourceFile) *shimast.Nod
 	)
 }
 
+// uncastPlace is the placement of a node in the code of a package. A type in a comment, as in
+// /** @type {any} */ (Math), stands around the value in the tree and changes nothing.
+func uncastPlace(node *shimast.Node) placement {
+	placed := outerParent(node)
+	for placed.parent != nil && skipOuter(placed.parent) != placed.parent {
+		placed = outerParent(placed.parent)
+	}
+
+	return placed
+}
+
+// modulesOf are the texts that name the modules which a file loads. Those of the types in its
+// comments, as in @param {import("prices").Price} price, load nothing.
+func modulesOf(file *shimast.SourceFile) []*shimast.Node {
+	return slices.DeleteFunc(slices.Clone(file.Imports()), func(specifier *shimast.Node) bool {
+		return specifier.Parent.Kind == shimast.KindJSImportDeclaration || isTypeNode(specifier.Parent)
+	})
+}
+
+// loadsOtherPackage reports whether a file loads a module that is neither a file of its own
+// package nor a harmless one of Node.js. The paths out of the package, and the names of the
+// package itself, are refused before (whyOneFileIsNotKnown).
+func loadsOtherPackage(file *shimast.SourceFile) bool {
+	return slices.ContainsFunc(modulesOf(file), func(specifier *shimast.Node) bool {
+		return !isRelative(specifier.Text()) &&
+			!slices.Contains(harmlessModules(), strings.TrimPrefix(specifier.Text(), "node:"))
+	})
+}
+
 // unknownModule is the first import of a module of Node.js that is not harmless, or nil.
 func unknownModule(file *shimast.SourceFile) *shimast.Node {
-	for _, specifier := range file.Imports() {
+	for _, specifier := range modulesOf(file) {
 		name, isOfNode := strings.CutPrefix(specifier.Text(), "node:")
 		if isOfNode && !slices.Contains(harmlessModules(), name) || slices.Contains(otherModules(), name) {
 			return specifier
@@ -91,7 +120,7 @@ func (analyzer *Analyzer) isUnknownGlobal(use *shimast.Node) bool {
 		return !analyzer.isHarmlessGlobal(use, use.Text())
 	}
 
-	member := outerParent(use).parent
+	member := uncastPlace(use).parent
 
 	return isAccess(member) && !isWritten(member) &&
 		!analyzer.isHarmlessGlobal(member, textOfKey(keyOfAccess(member)))
@@ -100,7 +129,7 @@ func (analyzer *Analyzer) isUnknownGlobal(use *shimast.Node) bool {
 // loadsWithMeta reports whether import.meta is used for more than a harmless member. Bun has
 // a function there that loads every file (https://bun.com/reference/globals/ImportMeta/require).
 func loadsWithMeta(meta *shimast.Node) bool {
-	member := outerParent(meta).parent
+	member := uncastPlace(meta).parent
 	harmless := []string{"dirname", "env", "filename", "main", "resolve", "url"}
 
 	return meta.Name().Text() == "meta" && !isQuestionAboutType(meta) &&
@@ -125,7 +154,7 @@ func (analyzer *Analyzer) isHarmlessGlobal(use *shimast.Node, name string) bool 
 // startsWrittenFunction reports whether a use of a timer calls it with a function that a file
 // of the package writes.
 func (analyzer *Analyzer) startsWrittenFunction(timer *shimast.Node) bool {
-	placed := outerParent(timer)
+	placed := uncastPlace(timer)
 
 	return placed.parent.Kind == shimast.KindCallExpression && placed.parent.Expression() == placed.child &&
 		analyzer.runsWrittenFunction(placed.parent)

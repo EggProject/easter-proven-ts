@@ -42,7 +42,7 @@ func (common *commonFiles) assignedIn(file *shimast.SourceFile) map[string]bool 
 	known, isKnown := common.assigned[file]
 	if !isKnown {
 		known = namesAssignedAnywhere(file.Statements.Nodes)
-		for name, identifiers := range common.analyzer.identifiersOf(file) {
+		for name, identifiers := range common.analyzer.usesIn(file).written {
 			known[name] = known[name] || declareTwice(identifiers)
 		}
 
@@ -156,7 +156,7 @@ func (common *commonFiles) hasHelpers(file *shimast.SourceFile, names ...string)
 
 	return !slices.ContainsFunc(names, func(name string) bool {
 		return declared[name] != singleDeclaration || assigned[name] ||
-			slices.ContainsFunc(common.analyzer.identifiersOf(file)[name], isAnotherOfHelper)
+			slices.ContainsFunc(common.analyzer.usesIn(file).written[name], isAnotherOfHelper)
 	})
 }
 
@@ -342,7 +342,7 @@ func (analyzer *Analyzer) commonExportsOf(file *shimast.SourceFile) *commonExpor
 // ownObject is the first declaration of a file that has the name Object, which the helpers
 // and the definitions of exports mean as the one of JavaScript, or nil.
 func (analyzer *Analyzer) ownObject(file *shimast.SourceFile) *shimast.Node {
-	for _, name := range analyzer.identifiersOf(file)[objectTypeName] {
+	for _, name := range analyzer.usesIn(file).written[objectTypeName] {
 		if !isNameOfMember(name) && !analyzer.isGlobalLibrary(name) {
 			return name
 		}
@@ -688,7 +688,7 @@ func isReadOfOuterThis(node *shimast.Node) bool {
 		return true
 	}
 
-	member := outerParent(node).parent
+	member := uncastPlace(node).parent
 
 	return !handsOn(node) && (member.Kind != shimast.KindPropertyAccessExpression || !isWritten(member))
 }

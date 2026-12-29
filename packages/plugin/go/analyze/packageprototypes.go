@@ -124,7 +124,7 @@ func (analyzer *Analyzer) keepsPrototype(node *shimast.Node) bool {
 }
 
 func (kept *keptPrototype) stays(node *shimast.Node) bool {
-	placed := outerParent(node)
+	placed := uncastPlace(node)
 
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
@@ -149,7 +149,7 @@ func (kept *keptPrototype) staysInOwner(member *shimast.Node) bool {
 }
 
 func (kept *keptPrototype) staysInOperator(node *shimast.Node) bool {
-	return !kept.isAskedOfClass(node) && (isQuestionAboutType(node) || kept.staysInResult(outerParent(node)))
+	return !kept.isAskedOfClass(node) && (isQuestionAboutType(node) || kept.staysInResult(uncastPlace(node)))
 }
 
 // isAskedOfClass reports whether a class that is none of JavaScript gets the value by an
@@ -162,8 +162,8 @@ func (kept *keptPrototype) isAskedOfClass(node *shimast.Node) bool {
 }
 
 func (kept *keptPrototype) staysInDeclaration(declaration *shimast.Node) bool {
-	if kept.mayLeave && declaration.Name().Kind != shimast.KindIdentifier {
-		return true
+	if pattern := declaration.Name(); pattern.Kind != shimast.KindIdentifier {
+		return kept.mayLeave || takesOnlyFunctions(pattern)
 	}
 
 	return (kept.mayLeave || !isExportedVariable(declaration)) && kept.staysInVariable(declaration.Name())
@@ -242,7 +242,7 @@ func (kept *keptPrototype) staysInVariable(name *shimast.Node) bool {
 	}
 
 	kept.asked[symbol] = true
-	uses := kept.analyzer.identifiersOf(sourceFileOf(name))[name.Text()]
+	uses := kept.analyzer.usesIn(sourceFileOf(name)).written[name.Text()]
 
 	return !slices.ContainsFunc(uses, func(use *shimast.Node) bool {
 		if use.Parent.Kind == shimast.KindExportSpecifier {

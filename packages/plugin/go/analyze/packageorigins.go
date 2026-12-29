@@ -169,7 +169,7 @@ func (analyzer *Analyzer) givesNewObject(call *shimast.Node) bool {
 func (analyzer *Analyzer) isOwnPrototype(node *shimast.Node) bool {
 	return node.Name().Text() == prototypeMember && node.Expression().Kind == shimast.KindIdentifier &&
 		analyzer.isOwnObject(node.Expression()) &&
-		!slices.ContainsFunc(analyzer.identifiersOf(sourceFileOf(node))[prototypeMember], analyzer.isForeignPrototype)
+		!slices.ContainsFunc(analyzer.usesIn(sourceFileOf(node)).written[prototypeMember], analyzer.isForeignPrototype)
 }
 
 // isForeignPrototype reports whether a use of the name prototype gives a function an object
@@ -185,7 +185,7 @@ func (analyzer *Analyzer) isForeignPrototype(use *shimast.Node) bool {
 		return false
 	}
 
-	assignment := outerParent(member).parent
+	assignment := uncastPlace(member).parent
 
 	return assignment.Kind != shimast.KindBinaryExpression ||
 		!analyzer.isMadeHere(analyzer.originOf(assignment.AsBinaryExpression().Right))

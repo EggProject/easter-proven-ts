@@ -144,8 +144,12 @@ func isJSX(node *shimast.Node) bool {
 // firstNode returns the first node for which matches is true, in a node and
 // everything below it, or nil.
 func firstNode(node *shimast.Node, matches func(node *shimast.Node) bool) *shimast.Node {
-	if matches(node) {
+	switch {
+	case isTypeNode(node):
+		return nil
+	case matches(node):
 		return node
+	default:
 	}
 
 	var first *shimast.Node

@@ -11,6 +11,12 @@ import (
 const (
 	// absolute returns a result of Math.abs that is no negative number.
 	absolute = "\nexport function priceOf(amount) { return Math.abs(amount) < 100 ? Math.abs(amount) : 0; }\n"
+	// declaredAbsolute states no condition, and usedAbsolute needs the one that the code keeps.
+	declaredAbsolute = "export declare function priceOf(amount: number): number;\n"
+	usedAbsolute     = "import { priceOf } from \"pricing\";\n" +
+		"export function total(amount: number): PositiveOrZeroNumber { return priceOf(amount); }\n"
+	// madeFunction stands for what a program writes in the place of Math.abs.
+	madeFunction = "made"
 	// negative is what a file writes in the place of Math.abs.
 	negative = "() => () => -1"
 	// runsMade runs a text as code, when make is the constructor of a function.
@@ -70,57 +76,68 @@ func TestMembersThatChangeMathAreSeen(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			script := takesWrap + strings.ReplaceAll(change, "made", negative) + absolute
+			script := takesWrap + strings.ReplaceAll(change, madeFunction, negative) + absolute
 			expectUndecided(test, packageOfPrices(declaredClamp, script, usedClamp))
 		})
 	}
 }
 
 // TestMembersThatAreHandedOnGiveNoCondition holds that the caller gets a condition that the
-// types do not state only from a package that hands on no member that can be a prototype.
+// types do not state only from a package that loads no other one and that hands on no member that
+// can be a prototype.
 func TestMembersThatAreHandedOnGiveNoCondition(test *testing.T) {
 	test.Parallel()
 
-	const (
-		declared = "export declare function priceOf(amount: number): number;\n"
-		used     = "import { priceOf } from \"pricing\";\n" +
-			"export function total(amount: number): PositiveOrZeroNumber { return priceOf(amount); }\n"
-	)
-
 	for name, change := range map[string]string{
-		"an argument":              `wrap(Math[key], "abs");`,
-		"a result of Math":         `wrap(Math[key](1), "abs", made);`,
-		"a member of a text":       `wrap(""[key], "trim", made);`,
-		"a result":                 `export const read = () => ""[key];`,
-		"a function of JavaScript": `Prices.map(String);`,
-		"a member of a class":      `""[key] instanceof Prices.Price;`,
-		"the value of a member":    `wrap(""[key].valueOf(), "trim");`,
-		"a kept member":            `const all = {}; all.texts = ""[key]; wrap(all, "trim");`,
-		"a list":                   `wrap([""[key]], "trim");`,
-		"the getter in a variable": `const get = "".__lookupGetter__(key); wrap(get.call(""), "trim");`,
-		"an optional member":       `wrap(""?.[key], "trim");`,
-		"a returned member":        `export function read(text) { return text[key]; }`,
-		"a kept later":             `let texts; texts = ""[key]; wrap(texts, "trim");`,
-		"a getter":                 `export const read = { get texts() { return ""[key]; } };`,
-		"a thrown member":          `export function read(text) { throw text[key]; }`,
-		"a yielded member":         `export function* read(text) { yield text[key]; }`,
-		"a promise":                `export const read = async (text) => await text[key];`,
-		"a spread member":          `wrap(...[""[key]], "trim");`,
-		"an own class":             `class Texts { texts = ""[key]; } wrap(new Texts(), "trim");`,
-		"a member of itself":       `const texts = ""[key][key]; wrap(texts, "trim");`,
-		"Reflect":                  `wrap(Reflect.get("", key), "trim");`,
+		"an argument":                `wrap(Math[key], "abs");`,
+		"a result of Math":           `wrap(Math[key](1), "abs", made);`,
+		"a member of a text":         `wrap(""[key], "trim", made);`,
+		"a result":                   `export const read = () => ""[key];`,
+		"a function of JavaScript":   `Prices.map(String);`,
+		"another name of a function": `Prices.map(globalThis.String);`,
+		"this without a value":       `(function () { wrap(this?.String, "trim"); })();`,
+		"no use at all":              ``,
+		"a member of a class":        `""[key] instanceof Prices.Price;`,
+		"the value of a member":      `wrap(""[key].valueOf(), "trim");`,
+		"a kept member":              `const all = {}; all.texts = ""[key]; wrap(all, "trim");`,
+		"a list":                     `wrap([""[key]], "trim");`,
+		"the getter in a variable":   `const get = "".__lookupGetter__(key); wrap(get.call(""), "trim");`,
+		"an optional member":         `wrap(""?.[key], "trim");`,
+		"a returned member":          `export function read(text) { return text[key]; }`,
+		"a kept later":               `let texts; texts = ""[key]; wrap(texts, "trim");`,
+		"a getter":                   `export const read = { get texts() { return ""[key]; } };`,
+		"a thrown member":            `export function read(text) { throw text[key]; }`,
+		"a yielded member":           `export function* read(text) { yield text[key]; }`,
+		"a promise":                  `export const read = async (text) => await text[key];`,
+		"a spread member":            `wrap(...[""[key]], "trim");`,
+		"an own class":               `class Texts { texts = ""[key]; } wrap(new Texts(), "trim");`,
+		"a member of itself":         `const texts = ""[key][key]; wrap(texts, "trim");`,
+		"Reflect":                    `wrap(Reflect.get("", key), "trim");`,
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			script := takesWrap + `const key = ["a", "b"].join("");` +
-				strings.ReplaceAll(change, "made", negative) + absolute
-			expectMessages(test, analyzePackages(test, packageOfPrices(declared, script, used)), "")
+			script := `const key = ["a", "b"].join("");` +
+				strings.ReplaceAll(change, madeFunction, negative) + absolute
+			// The others show that a member alone takes the condition, without a loaded package.
+			if change == "" || strings.Contains(change, "wrap(") || strings.Contains(change, "Prices.") {
+				script = takesWrap + script
+			}
+
+			expectMessages(test, analyzePackages(test, packageOfPrices(declaredAbsolute, script, usedAbsolute)), "")
 		})
 	}
+}
+
+// TestMembersThatStayGiveTheCondition has the forms beside them that hand nothing on.
+func TestMembersThatStayGiveTheCondition(test *testing.T) {
+	test.Parallel()
 
 	for name, read := range map[string]string{
-		"no member":            "",
+		"no member":           "",
+		"a module of Node.js": `import { readFileSync } from "node:fs"; export const read = readFileSync;`,
+		"a type of another package in a comment": `/** @import { Price } from "prices" */
+			/** @param {import("prices").Price} price */ export const read = (price) => 0;`,
 		"a member that stays":  `export const isKnown = (names, key) => typeof names[key] === "number";`,
 		"a member of a member": `export const lengthOf = (names, key) => names[key].length;`,
 		"a mapped list":        `export const read = () => ["1"].map(Number);`,
@@ -134,7 +151,7 @@ func TestMembersThatAreHandedOnGiveNoCondition(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzePackages(test, packageOfPrices(declared, read+absolute, used)))
+			expectMessages(test, analyzePackages(test, packageOfPrices(declaredAbsolute, read+absolute, usedAbsolute)))
 		})
 	}
 }
@@ -181,5 +198,61 @@ func TestOwnRequireLoadsNoFile(test *testing.T) {
 				expectUndecided(test, commonPackage(script, prices))
 			})
 		}
+	}
+}
+
+// TestCommentsAndPatternsChangeNothing holds that the types in the comments of a file, and a
+// pattern that only takes functions, leave the functions of JavaScript as they are.
+func TestCommentsAndPatternsChangeNothing(test *testing.T) {
+	test.Parallel()
+
+	for name, beside := range map[string]string{
+		"a class as a type":    `/** @param {String} text @returns {Object} */ export const read = (text) => ({});`,
+		"a function as a type": `/** @type {Function} */ export let read = () => 0;`,
+		"an optional type": `/** @param {?Number} price @param {!Object} all */ ` +
+			`export const read = (price, all) => 0;`,
+		"a type of the browser": `/** @param {HTMLElement} element */ export const read = (element) => 0;`,
+		"a type of no file": `/** @typedef {Record<string, Unknown>} All */ ` +
+			`/** @type {All} */ export const all = {};`,
+		"a text as a type": `/** @param {"constructor" | "__proto__"} key */ export const read = (key) => 0;`,
+		"a file as a type": `/** @param {import("./types.js").Price} price */ export const read = (price) => 0;`,
+		"functions of Math": `const { floor, round: nearest } = Math; ` +
+			`export const read = (price) => floor(nearest(price));`,
+		"a member of a prototype": `const { hasOwnProperty } = Object.prototype;` +
+			`export const has = (all, key) => hasOwnProperty.call(all, key);`,
+		"a function of globalThis": `const { setTimeout: later } = globalThis; export const read = () => 0;`,
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzePackages(test, withFiles(
+				packageOfPrices(declaredClamp, wrongClamp+beside, usedClamp),
+				map[string]string{inPackage + "types.js": emptyModule})), wrongResultOf(runningModule))
+		})
+	}
+}
+
+// TestPatternsAndCastsThatChangeMathAreSeen has the forms beside them that do.
+func TestPatternsAndCastsThatChangeMathAreSeen(test *testing.T) {
+	test.Parallel()
+
+	for name, change := range map[string]string{
+		"Math out of globalThis": `const { Math: own } = globalThis; own.abs = made;`,
+		"a function that writes": `const { assign } = Object; assign(Math, { abs: made });`,
+		"the object itself":      `const { valueOf: own } = Math; own.call(Math).abs = made;`,
+		"a prototype":            `const { prototype } = String; wrap(prototype, "trim");`,
+		"the rest":               `const { floor, ...others } = globalThis; wrap(others.Math, "abs", made);`,
+		"a nested pattern":       `const { Math: { abs } } = globalThis; wrap(abs, "name");`,
+		"a call of a cast": `const key = ["__define", "Getter__"].join(""); ` +
+			`/** @type {any} */ (Math[key])("abs", () => made);`,
+		"a cast that is given":   `wrap(/** @type {any} */ (Math), "abs", made);`,
+		"a cast that is written": `/** @type {any} */ (Math).abs = made;`,
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			script := takesWrap + strings.ReplaceAll(change, madeFunction, negative) + absolute
+			expectUndecided(test, packageOfPrices(declaredClamp, script, usedClamp))
+		})
 	}
 }

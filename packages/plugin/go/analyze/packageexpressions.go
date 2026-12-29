@@ -270,7 +270,8 @@ func (evaluator *packageEvaluator) assign(name *shimast.Node, stored packageValu
 func canBeAssigned(symbol *shimast.Symbol, name *shimast.Node) bool {
 	return len(symbol.Declarations()) > settings.EmptyLength &&
 		!slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-			return !keepsAssignedValue(declarationAround(declaration)) || isConstant(symbol) ||
+			return !keepsAssignedValue(declarationAround(declaration)) ||
+				isReadonlyVariable(declarationAround(declaration)) ||
 				sourceFileOf(declaration) != sourceFileOf(name) ||
 				isBlockScoped(symbol) && enclosingFunction(declaration) == enclosingFunction(name) &&
 					name.Pos() < declaration.End()
@@ -284,6 +285,14 @@ func declarationAround(declaration *shimast.Node) *shimast.Node {
 	}
 
 	return declaration
+}
+
+// isReadonlyVariable reports whether an assignment to a variable throws: one of const or of
+// using, also in a pattern.
+func isReadonlyVariable(declaration *shimast.Node) bool {
+	const fixed = shimast.NodeFlagsConst | shimast.NodeFlagsUsing
+
+	return declaration.Kind == shimast.KindVariableDeclaration && declaration.Parent.Flags&fixed != noFlags
 }
 
 func keepsAssignedValue(declaration *shimast.Node) bool {

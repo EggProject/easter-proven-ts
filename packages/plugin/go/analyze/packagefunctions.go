@@ -316,7 +316,7 @@ func (analyzer *Analyzer) whyFileIsNotRead(file *shimast.SourceFile) string {
 		return "the file has the mark of an HTML comment"
 	}
 
-	if len(analyzer.identifiersOf(file)[evalFunction]) > settings.EmptyLength {
+	if len(analyzer.usesIn(file).written[evalFunction]) > settings.EmptyLength {
 		return "the file uses " + evalFunction
 	}
 
@@ -398,7 +398,7 @@ func (analyzer *Analyzer) declaresFunctionOfVariable(function *shimast.Node) boo
 
 	return slices.ContainsFunc(body.AsBlock().Statements.Nodes, func(statement *shimast.Node) bool {
 		return statement.Kind == shimast.KindFunctionDeclaration && slices.ContainsFunc(
-			analyzer.identifiersOf(sourceFileOf(function))[statement.Name().Text()],
+			analyzer.usesIn(sourceFileOf(function)).written[statement.Name().Text()],
 			func(name *shimast.Node) bool { return isVariableOf(function, name) })
 	})
 }
@@ -568,25 +568,28 @@ func (analyzer *Analyzer) unstatedConditions(
 	// Every condition holds for the values of a function that never returns, also two that
 	// exclude each other.
 	if len(proven) == settings.EmptyLength || !slices.ContainsFunc(evaluators, (*packageEvaluator).canReturn) ||
-		analyzer.handsOnMembers(packaged, function.folder) {
+		analyzer.canBeChanged(packaged, function.folder) {
 		return nil
 	}
 
 	return proven
 }
 
-// handsOnMembers reports whether a file of a package hands on a member that can be a prototype
-// of JavaScript or a function that writes one.
-func (analyzer *Analyzer) handsOnMembers(packaged *Analyzer, folder string) bool {
-	known, isKnown := analyzer.packages.handsOn[folder]
+// canBeChanged reports whether other code can get an object of JavaScript itself from a file
+// of a package: the file loads another package, whose code nobody reads, or hands on a member
+// that can be a prototype or a function that writes one. The ways to give Math to another
+// package have no end, so the import decides, and not what the file does with it.
+func (analyzer *Analyzer) canBeChanged(packaged *Analyzer, folder string) bool {
+	known, isKnown := analyzer.packages.changeable[folder]
 	if isKnown {
 		return known
 	}
 
 	known = slices.ContainsFunc(packaged.program.SourceFiles(), func(file *shimast.SourceFile) bool {
-		return isInFolder(string(file.FileName()), folder) && firstNode(file.AsNode(), packaged.handsOnMember) != nil
+		return isInFolder(string(file.FileName()), folder) &&
+			(loadsOtherPackage(file) || firstNode(file.AsNode(), packaged.handsOnMember) != nil)
 	})
-	analyzer.packages.handsOn[folder] = known
+	analyzer.packages.changeable[folder] = known
 
 	return known
 }
