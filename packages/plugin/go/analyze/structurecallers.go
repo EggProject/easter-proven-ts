@@ -82,9 +82,11 @@ func (graph *callGraph) addSharedRunners(runners map[*shimast.Node][]*shimast.No
 // part. Both ways go over each edge once, also in a project with thousands of functions.
 func (found *structures) runningWith(part *recursivePart) map[*shimast.Node]bool {
 	graph := found.analyzer.recursion.graph
-	runners := graph.runners()
+	if found.runners == nil {
+		found.runners = graph.runners()
+	}
 
-	leading := reachedFrom(part.codes, func(code *shimast.Node) []*shimast.Node { return runners[code] })
+	leading := reachedFrom(part.codes, func(code *shimast.Node) []*shimast.Node { return found.runners[code] })
 	maps.DeleteFunc(leading, func(code *shimast.Node, _ bool) bool { return !found.startsOutside(code) })
 
 	seen := map[*shimast.Node]bool{}
@@ -157,7 +159,7 @@ func (found *structures) isMadeOnWalk(list *shimast.Node, seen map[*shimast.Node
 	}
 
 	if found.analyzer.isMadeIn(list, function) {
-		return true
+		return !found.isGivenAway(list)
 	}
 
 	symbol := found.analyzer.namedVariable(skipOuter(list))
@@ -167,6 +169,14 @@ func (found *structures) isMadeOnWalk(list *shimast.Node, seen map[*shimast.Node
 	}
 
 	return found.getsMadeOnWalk(symbol.ValueDeclaration(), seen)
+}
+
+// isGivenAway reports whether another program can have a list before the place where it stands. A
+// caller can then give it back as a part.
+func (found *structures) isGivenAway(list *shimast.Node) bool {
+	symbol := found.analyzer.variableOf(skipOuter(list))
+
+	return found.isHeldInCall(list) && (symbol == nil || !found.leavesLater(skipOuter(list), symbol.ValueDeclaration()))
 }
 
 // getsMadeOnWalk reports whether every call of a function that no other program can call gives a

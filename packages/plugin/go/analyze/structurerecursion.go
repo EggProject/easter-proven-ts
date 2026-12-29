@@ -40,7 +40,7 @@ func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
 	}
 
 	for _, arc := range arcs {
-		if cycle := found.cycleIn(arc.from.Name(), names); cycle != nil {
+		if cycle := found.cycleIn(arc.from.Name(), names, false); cycle != nil {
 			return false, cycle
 		}
 	}
@@ -180,7 +180,7 @@ func (found *structures) arcInto(run codeRun, parameter *shimast.Node) *partArc 
 			return slices.Contains(own, symbol.ValueDeclaration()) && !found.getsOtherValues(symbol)
 		},
 		// A callback that the call graph does not count as a code runs inside of its function.
-		passes: found.analyzer.isInlinedForEachCallback,
+		passes: found.analyzer.isInlinedForEachCallback, isFilled: false, isInBranch: false,
 	}
 
 	path := search.of(argument.value)
@@ -207,7 +207,7 @@ func (found *structures) keepsList(list *shimast.Node) bool {
 			return symbol.ValueDeclaration().Kind == shimast.KindParameter && !found.getsOtherValues(symbol) &&
 				!found.analyzer.isInlinedForEachCallback(symbol.ValueDeclaration().Parent)
 		},
-		passes: found.analyzer.isInlinedForEachCallback,
+		passes: found.analyzer.isInlinedForEachCallback, isFilled: false, isInBranch: false,
 	}
 
 	path := search.of(list)
@@ -223,7 +223,7 @@ func (found *structures) keepsList(list *shimast.Node) bool {
 // in the traversal stops it.
 func (found *structures) growsElsewhere(list *shimast.Node) bool {
 	return slices.ContainsFunc(found.partsIndex().grown, func(grown *shimast.Node) bool {
-		return found.analyzer.canMeet(grown, list)
+		return skipOuter(grown).Kind != shimast.KindIdentifier && found.analyzer.canMeet(grown, list)
 	})
 }
 

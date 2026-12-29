@@ -22,6 +22,9 @@ type structuralPath struct {
 	// Only a field that is read by its name shows this: an element of a text is a text
 	// again, so the step to an element shows only that the value is not higher.
 	isLower bool
+	// isRead says that the parts on the way were read before the expression runs: then the
+	// variable was an object, and a list on the way had an element.
+	isRead bool
 }
 
 // passing is the path of a part that a variable has another one of in every round.
@@ -31,7 +34,7 @@ func (path *structuralPath) passing(variable *shimast.Node) *structuralPath {
 	}
 
 	return &structuralPath{
-		root: path.root, names: path.names, isLower: path.isLower,
+		root: path.root, names: path.names, isLower: path.isLower, isRead: path.isRead,
 		through: append(slices.Clone(path.through), variable),
 	}
 }
@@ -45,6 +48,11 @@ type stepSearch struct {
 	home   *shimast.Node
 	isRoot func(symbol *shimast.Symbol) bool
 	passes func(callback *shimast.Node) bool
+	// isFilled says that the root is a list with an element, because a loop asks this in front of
+	// each round.
+	isFilled bool
+	// isInBranch says that the expression runs only when a condition chooses it.
+	isInBranch bool
 }
 
 // of is the path to an expression, or nil when it is no part of a root.
@@ -61,7 +69,7 @@ func (search *stepSearch) of(expression *shimast.Node) *structuralPath {
 	case shimast.KindConditionalExpression:
 		conditional := expression.AsConditionalExpression()
 
-		return search.ofEither(conditional.WhenTrue, conditional.WhenFalse)
+		return search.ofBranches(conditional)
 	case shimast.KindBinaryExpression:
 		operation := expression.AsBinaryExpression()
 		if operator := operation.OperatorToken.Kind; operator != shimast.KindQuestionQuestionToken &&
@@ -75,7 +83,97 @@ func (search *stepSearch) of(expression *shimast.Node) *structuralPath {
 	}
 }
 
-// ofEither is the path to one of two expressions.
+// ofBranches is the path to what a condition chooses. The value without parts is lower than the
+// root only when the root has parts: null in the place of null goes no step down.
+func (search *stepSearch) ofBranches(conditional *shimast.ConditionalExpression) *structuralPath {
+	outer := search.isInBranch
+	search.isInBranch = true
+
+	defer func() { search.isInBranch = outer }()
+
+	first, second := search.of(conditional.WhenTrue), search.of(conditional.WhenFalse)
+
+	switch {
+	case search.found.hasNoParts(conditional.WhenFalse):
+		return search.orNothing(first, conditional, conditional.WhenTrue, conditional.WhenFalse)
+	case search.found.hasNoParts(conditional.WhenTrue):
+		return search.orNothing(second, conditional, conditional.WhenFalse, conditional.WhenTrue)
+	default:
+		return either(first, second)
+	}
+}
+
+// orNothing is the path to a part or to a value without parts that a condition can choose in its
+// place: undefined and null are lower than every object, and an empty list is lower than every
+// object that is no empty list itself.
+func (search *stepSearch) orNothing(
+	path *structuralPath, conditional *shimast.ConditionalExpression, part, nothing *shimast.Node,
+) *structuralPath {
+	if path == nil {
+		return nil
+	}
+
+	analyzer := search.found.analyzer
+	isRead := path.isRead || !analyzer.trustOf(search.namingRoot(path.root, conditional.Condition, part)).absent
+
+	if skipOuter(nothing).Kind == shimast.KindArrayLiteralExpression &&
+		analyzer.mayHoldList(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, path.root)) {
+		isRead = path.isRead || search.isFilled
+	}
+
+	return &structuralPath{
+		root: path.root, names: path.names, isLower: path.isLower && isRead, isRead: path.isRead, through: path.through,
+	}
+}
+
+// namingRoot is a place that names a root and runs whatever a condition says: the first one in the
+// condition. One in the part shows the same when no constant in the condition stands for a question
+// about the root. The declaration stands for a root without such a place.
+func (search *stepSearch) namingRoot(root *shimast.Symbol, condition, part *shimast.Node) *shimast.Node {
+	analyzer := search.found.analyzer
+	names := func(node *shimast.Node) bool {
+		return node.Kind == shimast.KindIdentifier && analyzer.valueSymbol(node) == root
+	}
+	asks := func(node *shimast.Node) bool {
+		constant := analyzer.variableOf(node)
+
+		return constant != nil && constant != root && constant.ValueDeclaration() != nil &&
+			constant.ValueDeclaration().Initializer() != nil &&
+			firstPart(constant.ValueDeclaration().Initializer(), names) != nil
+	}
+
+	if place := firstPart(condition, names); place != nil {
+		return place
+	}
+
+	if place := firstPart(part, names); place != nil && firstPart(condition, asks) == nil {
+		return place
+	}
+
+	return root.ValueDeclaration().Name()
+}
+
+// firstPart is the first node of an expression that is asked for, or nil.
+func firstPart(expression *shimast.Node, asked func(node *shimast.Node) bool) *shimast.Node {
+	var found *shimast.Node
+
+	isFirst := func(node *shimast.Node) bool {
+		if found == nil && asked(node) {
+			found = node
+		}
+
+		return found != nil
+	}
+
+	if !isFirst(expression) {
+		hasPart(expression, isFirst)
+	}
+
+	return found
+}
+
+// ofEither is the path to one of two expressions, where the second one stands in for a first one
+// that is missing or empty: the first one was read then, and only an object has a part.
 func (search *stepSearch) ofEither(first, second *shimast.Node) *structuralPath {
 	switch {
 	case search.found.hasNoParts(second):
@@ -110,7 +208,7 @@ func either(first, second *structuralPath) *structuralPath {
 
 	return &structuralPath{
 		root: first.root, names: withNames(first.names, second.names...),
-		isLower: first.isLower && second.isLower,
+		isLower: first.isLower && second.isLower, isRead: first.isRead && second.isRead,
 		through: slices.DeleteFunc(slices.Clone(first.through), func(variable *shimast.Node) bool {
 			return !slices.Contains(second.through, variable)
 		}),
@@ -124,13 +222,19 @@ func (search *stepSearch) ofName(symbol *shimast.Symbol) *structuralPath {
 	}
 
 	if search.isRoot(symbol) {
-		return &structuralPath{root: symbol, names: nil, isLower: false, through: nil}
+		return &structuralPath{root: symbol, names: nil, isLower: false, isRead: false, through: nil}
 	}
 
 	declaration := symbol.ValueDeclaration()
 	if search.found.getsOtherValues(symbol) || search.home != nil && !isInside(declaration, search.home) {
 		return nil
 	}
+
+	// The constant has its value before the condition is asked.
+	outer := search.isInBranch
+	search.isInBranch = false
+
+	defer func() { search.isInBranch = outer }()
 
 	return search.ofDeclaration(declaration)
 }
@@ -214,7 +318,7 @@ func (search *stepSearch) ofBinding(element *shimast.Node) *structuralPath {
 		return nil
 	}
 
-	return outer.withField(name, true)
+	return search.withField(outer, name, true)
 }
 
 // bindingName is the name of the field that an element of an object pattern reads.
@@ -275,7 +379,7 @@ func (search *stepSearch) ofCallbackParameter(parameter *shimast.Node) *structur
 
 	given := search.found.callbackCall(withOuter(callback).Parent)
 	if given == nil || skipOuter(given.callback) != callback ||
-		slices.Index(callback.Parameters(), parameter) != given.position {
+		slices.Index(parametersOf(callback), parameter) != given.position {
 		return nil
 	}
 
@@ -350,7 +454,7 @@ func (search *stepSearch) ofMember(access *shimast.Node) *structuralPath {
 	}
 
 	// undefined?.next is undefined again, which is not lower.
-	return base.withField(name, access.Flags&shimast.NodeFlagsOptionalChain == noFlags)
+	return search.withField(base, name, access.Flags&shimast.NodeFlagsOptionalChain == noFlags)
 }
 
 // readsElement reports whether an access has a number for its key.
@@ -408,9 +512,10 @@ func (found *structures) isPart(field *shimast.Symbol, name string) bool {
 }
 
 // withField is the path to a field of a value.
-func (path *structuralPath) withField(name string, isLower bool) *structuralPath {
+func (search *stepSearch) withField(path *structuralPath, name string, isLower bool) *structuralPath {
 	return &structuralPath{
 		root: path.root, names: withNames(path.names, name), isLower: path.isLower || isLower, through: path.through,
+		isRead: path.isRead || isLower && !search.isInBranch,
 	}
 }
 

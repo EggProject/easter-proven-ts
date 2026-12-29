@@ -21,6 +21,12 @@ func (search *valueSearch) name(identifier *shimast.Node) {
 		return
 	}
 
+	if search.changesOutside(identifier, symbol) {
+		search.fail(identifier, changedOutside)
+
+		return
+	}
+
 	declaration := symbol.ValueDeclaration()
 	if search.seen[declaration] {
 		return
@@ -28,13 +34,10 @@ func (search *valueSearch) name(identifier *shimast.Node) {
 
 	search.seen[declaration] = true
 
-	switch {
-	case !search.declared(identifier, declaration):
-		search.fail(identifier, unknownValueMade)
-	case search.found.changesOutside(symbol, search.names):
-		search.fail(identifier, changedOutside)
-	default:
+	if search.declared(identifier, declaration) {
 		search.valuesOf(symbol, declaration)
+	} else {
+		search.fail(identifier, unknownValueMade)
 	}
 }
 
@@ -163,26 +166,41 @@ func (search *valueSearch) parameter(place, declaration *shimast.Node) {
 		return
 	}
 
-	search.found.ask(declaration, search.names)
+	search.asked = append(search.asked, declaration)
 }
 
 // assignments follows the values that a variable gets later.
 func (search *valueSearch) assignments(symbol *shimast.Symbol) {
-	search.found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		if mention.Parent.Name() == mention && mention.Parent.Kind != shimast.KindShorthandPropertyAssignment ||
-			!isWriteTarget(mention) {
-			return true
+	for _, mention := range search.placesOf(symbol) {
+		if isWriteTarget(mention) {
+			search.assigned(mention)
 		}
+	}
+}
 
-		assignment := withOuter(mention).Parent
-		if assignment.Kind != shimast.KindBinaryExpression ||
-			!isAssignmentOperator(assignment.AsBinaryExpression().OperatorToken.Kind) {
-			search.fail(mention, unknownValueMade)
-		} else {
-			search.value(assignment.AsBinaryExpression().Right)
-		}
+// assigned follows the value that a place gives a variable.
+func (search *valueSearch) assigned(target *shimast.Node) {
+	if value, _ := writtenValue(target); value != nil {
+		search.value(value)
+	} else {
+		search.fail(target, unknownValueMade)
+	}
+}
 
-		return search.failed == nil
+// placesOf are the places that name a variable, without its declaration.
+func (search *valueSearch) placesOf(symbol *shimast.Symbol) []*shimast.Node {
+	places, isKnown := search.found.analyzer.placesNaming(symbol)
+	if !isKnown {
+		search.fail(symbol.ValueDeclaration(), unknownValueMade)
+	}
+
+	return usesAmong(places)
+}
+
+// usesAmong are those of the places which name a variable that do not declare it.
+func usesAmong(places []*shimast.Node) []*shimast.Node {
+	return slices.DeleteFunc(places, func(place *shimast.Node) bool {
+		return place.Parent.Name() == place && place.Parent.Kind != shimast.KindShorthandPropertyAssignment
 	})
 }
 
@@ -191,14 +209,7 @@ func (search *valueSearch) assignments(symbol *shimast.Symbol) {
 func (search *valueSearch) list(symbol *shimast.Symbol, declaration *shimast.Node) {
 	uses := search.usesOf(symbol, declaration)
 
-	holders := search.found.newListSearch(false, slices.Clone(search.names)...)
-	holders.symbols[symbol] = true
-
-	for _, mention := range uses.places {
-		holders.use(mention)
-	}
-
-	if stopped := holders.run(); stopped != nil {
+	if stopped := search.found.changesList(symbol, uses.others, false, search.names); stopped != nil {
 		search.fail(stopped.node, stopped.reason)
 
 		return
@@ -221,8 +232,8 @@ type listUses struct {
 	declaration *shimast.Node
 	// growth are the calls and assignments that put values into the list.
 	growth []*shimast.Node
-	// places are the uses that give the list to something else.
-	places []*shimast.Node
+	// others are all other uses, and places those of them that give the list to something else.
+	others, places []*shimast.Node
 	// isFixed says that nothing else can hold the list before the first of the places runs.
 	isFixed bool
 }
@@ -231,27 +242,22 @@ type listUses struct {
 func (search *valueSearch) usesOf(symbol *shimast.Symbol, declaration *shimast.Node) *listUses {
 	analyzer := search.found.analyzer
 	uses := &listUses{
-		symbol: symbol, declaration: declaration, growth: nil, places: nil,
+		symbol: symbol, declaration: declaration, growth: nil, places: nil, others: nil,
 		// The list of a parameter belongs to the caller. A variable of var is the same one in
 		// every round of a loop.
 		isFixed: declaration.Kind == shimast.KindVariableDeclaration && isBlockScoped(declaration) &&
 			!analyzer.isAssignedAnywhere(symbol),
 	}
 
-	analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		growth := search.found.growthBy(mention)
-
-		switch {
-		case mention.Parent == declaration && mention.Parent.Name() == mention:
-		case growth != nil:
+	for _, mention := range search.placesOf(symbol) {
+		if growth := search.found.growthBy(mention); growth != nil {
 			uses.growth = append(uses.growth, growth)
-		case isWriteTarget(mention) || onlyLooksAt(mention):
-		default:
-			uses.places = append(uses.places, mention)
+		} else if !isWriteTarget(mention) {
+			uses.others = append(uses.others, mention)
 		}
+	}
 
-		return true
-	})
+	uses.places = slices.DeleteFunc(slices.Clone(uses.others), search.found.onlyLooksAt)
 
 	return uses
 }
@@ -292,35 +298,6 @@ func (found *structures) growthBy(mention *shimast.Node) *shimast.Node {
 	}
 }
 
-// onlyLooksAt reports whether a use of a list reads the list in place, and gives it to
-// nothing.
-func onlyLooksAt(mention *shimast.Node) bool {
-	use := withOuter(mention)
-	parent := use.Parent
-
-	switch parent.Kind {
-	case shimast.KindElementAccessExpression:
-		return parent.Expression() == use && callOf(parent) == nil && !isWriteTarget(parent)
-	case shimast.KindForOfStatement:
-		return parent.Expression() == use
-	case shimast.KindSpreadElement:
-		return true
-	case shimast.KindPropertyAccessExpression:
-		return !isWriteTarget(parent) && onlyReadsMember(parent)
-	default:
-		return false
-	}
-}
-
-// onlyReadsMember reports whether an access reads the length of a list, or calls a method
-// that gives an element or a new list.
-func onlyReadsMember(access *shimast.Node) bool {
-	name := access.Name().Text()
-
-	return name == lengthProperty || callOf(access) != nil &&
-		slices.Contains(slices.Concat(listsOfParts(), partsOfLists()), name)
-}
-
 // isMadeInEveryRound reports whether every loop around a place makes the variable again in
 // each of its rounds: then what stands in front of the place never runs behind it for the
 // same value.
@@ -337,7 +314,7 @@ func isMadeInEveryRound(declaration, place *shimast.Node) bool {
 // givenBy follows the values that a method or an assignment puts into a list.
 func (search *valueSearch) givenBy(growth *shimast.Node) {
 	if growth.Kind == shimast.KindBinaryExpression {
-		search.value(growth.AsBinaryExpression().Right)
+		search.assigned(growth.AsBinaryExpression().Left)
 
 		return
 	}

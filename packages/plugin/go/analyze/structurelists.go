@@ -18,6 +18,9 @@ type listSearch struct {
 	// names are the fields that can hold such a list.
 	names   []string
 	waiting []*shimast.Node
+	// staysInPlace says that nothing else may get the list, whatever it does with it. An element
+	// that is a list does not count.
+	staysInPlace bool
 	// keepsSize says that the lists may not get a number or a text either: it closes no
 	// cycle, but the list gets longer.
 	keepsSize bool
@@ -26,8 +29,33 @@ type listSearch struct {
 func (found *structures) newListSearch(keepsSize bool, names ...string) *listSearch {
 	return &listSearch{
 		found: found, names: names, waiting: nil, symbols: map[*shimast.Symbol]bool{}, stopped: nil,
-		keepsSize: keepsSize,
+		keepsSize: keepsSize, staysInPlace: false,
 	}
+}
+
+// changesList is the first place that changes a list which some places of the program use, or nil.
+// The list can be the value of a variable whose other uses need no search.
+func (found *structures) changesList(
+	known *shimast.Symbol, places []*shimast.Node, keepsSize bool, names []string,
+) *obstacle {
+	search := found.newListSearch(keepsSize, slices.Clone(names)...)
+	search.symbols[known] = true
+
+	for _, place := range places {
+		search.use(place)
+	}
+
+	return search.run()
+}
+
+// onlyLooksAt reports whether a use of a list reads the list in place, and gives it to nothing
+// else.
+func (found *structures) onlyLooksAt(place *shimast.Node) bool {
+	search := found.newListSearch(true)
+	search.staysInPlace = true
+	search.use(place)
+
+	return search.stopped == nil
 }
 
 func (search *listSearch) stop(node *shimast.Node, reason string) {
@@ -42,6 +70,10 @@ func (search *listSearch) follow(places ...*shimast.Node) {
 
 // addName follows every value that is read from a field with this name.
 func (search *listSearch) addName(name string) {
+	if search.staysInPlace {
+		search.stop(nil, changesPartList)
+	}
+
 	if slices.Contains(search.names, name) {
 		return
 	}
@@ -106,31 +138,36 @@ func (search *listSearch) variable(name *shimast.Node) {
 }
 
 func (search *listSearch) symbol(place *shimast.Node, symbol *shimast.Symbol) {
-	if symbol == nil {
+	if symbol == nil || search.staysInPlace {
 		search.stop(place, changesPartList)
 
 		return
 	}
 
-	if search.symbols[symbol] {
-		return
+	if !search.symbols[symbol] {
+		search.symbols[symbol] = true
+		search.useAll(place, symbol)
 	}
+}
 
-	search.symbols[symbol] = true
-
-	if search.found.changesOutside(symbol, nil) {
+// useAll follows a list to every place that names its variable.
+func (search *listSearch) useAll(place *shimast.Node, symbol *shimast.Symbol) {
+	if outerFunction(symbol.ValueDeclaration()) == nil && search.found.changesModule(place, symbol, nil) {
 		search.stop(place, changedOutside)
 
 		return
 	}
 
-	search.found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+	places, isKnown := search.found.analyzer.placesNaming(symbol)
+	if !isKnown {
+		search.stop(place, changesPartList)
+	}
+
+	for _, mention := range places {
 		if mention.Parent.Name() != mention || mention.Parent.Kind == shimast.KindShorthandPropertyAssignment {
 			search.use(mention)
 		}
-
-		return search.stopped == nil
-	})
+	}
 }
 
 // holdsLists reports whether the elements of a list can be lists.
@@ -153,6 +190,10 @@ func (analyzer *Analyzer) hasLists(current *shimchecker.Type) bool {
 
 // use judges one use of a list.
 func (search *listSearch) use(list *shimast.Node) {
+	if search.stopped != nil {
+		return
+	}
+
 	list = withOuter(list)
 	parent := list.Parent
 
@@ -161,10 +202,10 @@ func (search *listSearch) use(list *shimast.Node) {
 		search.member(list, parent)
 	case shimast.KindElementAccessExpression:
 		search.element(list, parent)
-	case shimast.KindForOfStatement, shimast.KindSpreadElement:
-		if search.holdsLists(list) || isWriteTarget(list) {
-			search.stop(list, changesPartList)
-		}
+	case shimast.KindForOfStatement:
+		search.walked(list, parent)
+	case shimast.KindSpreadElement:
+		search.spread(list, parent)
 	case shimast.KindBinaryExpression:
 		search.operator(list, parent)
 	case shimast.KindCallExpression, shimast.KindNewExpression:
@@ -174,11 +215,51 @@ func (search *listSearch) use(list *shimast.Node) {
 	}
 }
 
-// element judges an access to an element of a list.
+// element judges an access to an element of a list, and follows an element that is a list.
 func (search *listSearch) element(list, access *shimast.Node) {
-	if isWriteTarget(access) || callOf(access) != nil || search.holdsLists(list) {
+	switch {
+	case isWriteTarget(access) || callOf(access) != nil:
 		search.stop(access, changesPartList)
+	default:
+		search.inner(list, func() { search.use(access) })
 	}
+}
+
+// inner follows the elements of a list when they can be lists.
+func (search *listSearch) inner(list *shimast.Node, follow func()) {
+	if !search.staysInPlace && search.holdsLists(list) {
+		follow()
+	}
+}
+
+// spread judges a list whose elements go into another one.
+func (search *listSearch) spread(list, spread *shimast.Node) {
+	if isWriteTarget(list) {
+		search.stop(list, changesPartList)
+	}
+
+	search.inner(list, func() {
+		if spread.Parent.Kind == shimast.KindArrayLiteralExpression {
+			search.use(spread.Parent)
+		} else {
+			search.stop(list, changesPartList)
+		}
+	})
+}
+
+// walked judges a loop over a list, and follows the elements that are lists.
+func (search *listSearch) walked(list, loop *shimast.Node) {
+	if isWriteTarget(list) {
+		search.stop(list, changesPartList)
+	}
+
+	search.inner(list, func() {
+		if first := loop.Initializer(); first.Kind == shimast.KindVariableDeclarationList {
+			search.intoPattern(first.AsVariableDeclarationList().Declarations.Nodes[settings.FirstElement].Name())
+		} else {
+			search.assigned(first)
+		}
+	})
 }
 
 // other judges the uses that give a list on or only look at it.
@@ -194,9 +275,14 @@ func (search *listSearch) other(list, parent *shimast.Node) {
 		}
 	case shimast.KindPropertyAssignment, shimast.KindShorthandPropertyAssignment, shimast.KindPropertyDeclaration:
 		search.intoField(list, parent.Name())
+	case shimast.KindTemplateSpan:
+		// A template without a tag makes a text of the list.
+		if tagged := parent.Parent.Parent; tagged.Kind == shimast.KindTaggedTemplateExpression {
+			search.argument(list, tagged)
+		}
 	case shimast.KindIfStatement, shimast.KindWhileStatement, shimast.KindDoStatement, shimast.KindForStatement,
 		shimast.KindPrefixUnaryExpression, shimast.KindTypeOfExpression, shimast.KindExpressionStatement,
-		shimast.KindTemplateSpan, shimast.KindVoidExpression, shimast.KindExportSpecifier, shimast.KindImportSpecifier:
+		shimast.KindVoidExpression, shimast.KindExportSpecifier, shimast.KindImportSpecifier:
 	default:
 		search.stop(list, changesPartList)
 	}
@@ -233,22 +319,65 @@ func (search *listSearch) member(list, access *shimast.Node) {
 
 // method judges the call of a method of a list.
 func (search *listSearch) method(list, call *shimast.Node, name string) {
-	if search.changedBy(list, call, name) {
+	switch {
+	case search.changedBy(call, name):
 		search.stop(call, changesPartList)
-	} else if slices.Contains([]string{sortMethod, reverseMethod, copyWithinMethod, fillMethod}, name) {
+	case slices.Contains([]string{sortMethod, reverseMethod, copyWithinMethod, fillMethod}, name):
 		// These give the list itself.
+		search.use(call)
+	default:
+		search.inner(list, func() { search.innerBy(call, name) })
+	}
+}
+
+// changedBy reports whether a method puts something into a list, or gives the list itself to code
+// that is not followed.
+func (search *listSearch) changedBy(call *shimast.Node, name string) bool {
+	if slices.Contains(growingListMethods(), name) {
+		return search.keepsSize || !search.found.arePlain(call.Arguments()...)
+	}
+
+	return !slices.Contains(listMembers(), name) || search.givesListOn(call)
+}
+
+// innerBy follows the elements that a method gives to a callback, or gives back alone or in a new
+// list.
+func (search *listSearch) innerBy(call *shimast.Node, name string) {
+	given := search.found.callbackCall(call)
+	isPart := slices.Contains(slices.Concat(listsOfParts(), partsOfLists()), name)
+
+	switch {
+	case given != nil:
+		search.intoCallback(call, given)
+	case !isPart || slices.Contains(callbackMethods(), name):
+		search.stop(call, changesPartList)
+
+		return
+	default:
+	}
+
+	if isPart {
 		search.use(call)
 	}
 }
 
-// changedBy reports whether a method puts something into a list, or gives a list that
-// is an element of it or the list itself to code that is not followed.
-func (search *listSearch) changedBy(list, call *shimast.Node, name string) bool {
-	if slices.Contains(growingListMethods(), name) {
-		return search.keepsSize || !search.found.analyzer.arePrimitive(call.Arguments())
+// intoCallback follows an element into the parameter of a callback.
+func (search *listSearch) intoCallback(call *shimast.Node, given *callbackCall) {
+	callback := skipOuter(given.callback)
+	if callback.Kind == shimast.KindIdentifier {
+		callback = search.found.analyzer.functionOfSymbol(search.found.analyzer.valueSymbol(callback))
 	}
 
-	return !slices.Contains(listMembers(), name) || search.holdsLists(list) || search.givesListOn(call)
+	if callback == nil || !isFunctionExpression(callback) && callback.Kind != shimast.KindFunctionDeclaration ||
+		getsAllArguments(callback) || mentionsArguments(callback) {
+		search.stop(call, changesPartList)
+
+		return
+	}
+
+	if parameter := parameterAt(parametersOf(callback), given.position); parameter != nil {
+		search.intoParameter(call, parameter)
+	}
 }
 
 // givesListOn reports whether a callback of a method gets the list itself, which stands
@@ -284,7 +413,7 @@ func (search *listSearch) takesMore(callback *shimast.Node, method string) bool 
 		return analyzer.typeMayBeCallable(analyzer.checker.GetTypeAtLocation(callback))
 	}
 
-	return len(function.Parameters()) > limit || getsAllArguments(function) || mentionsArguments(function)
+	return len(parametersOf(function)) > limit || getsAllArguments(function) || mentionsArguments(function)
 }
 
 // operator judges an operator that gets a list.
@@ -336,7 +465,7 @@ func (search *listSearch) argument(list, call *shimast.Node) {
 	}
 
 	for _, run := range runs {
-		search.intoParameter(call, search.found.parameterGiven(run.code, call, list))
+		search.intoParameter(call, search.found.analyzer.parameterGiven(call, run.code, list))
 	}
 }
 
@@ -356,34 +485,13 @@ func (search *listSearch) intoParameter(call, parameter *shimast.Node) {
 	}
 }
 
-// parameterGiven is the parameter that gets the argument at a position, or nil when it is not
-// known.
-func (found *structures) parameterGiven(code, call, list *shimast.Node) *shimast.Node {
-	arguments, isKnown := found.analyzer.argumentsGiven(call)
-	position := slices.Index(arguments, list)
-
-	function := code
-	if isClass(code) {
-		function = constructorOf(code)
-	}
-
-	if function == nil || !isKnown || position < settings.FirstArgument ||
-		spreadsBefore(arguments, position) {
-		return nil
-	}
-
-	index := position + leadingThisParameters(function)
-	if index >= len(function.Parameters()) ||
-		function.Parameters()[index].AsParameterDeclaration().DotDotDotToken != nil || mentionsArguments(function) {
-		return nil
-	}
-
-	return function.Parameters()[index]
-}
-
 // onlyReads reports whether a call of the library reads a list and gives nothing back
 // that holds it.
 func (found *structures) onlyReads(call *shimast.Node) bool {
+	if call.Kind == shimast.KindTaggedTemplateExpression {
+		return false
+	}
+
 	callee := skipOuter(call.Expression())
 	if callee.Kind != shimast.KindPropertyAccessExpression || !found.analyzer.callsStandardLibrary(call) {
 		return false
@@ -417,7 +525,7 @@ func readsWith(object, name string, isSingle bool) bool {
 // result follows a list that a function gives back into the calls of the function.
 func (search *listSearch) result(list *shimast.Node) {
 	function := outerFunction(list)
-	if function == nil || !isCode(function) || function.Kind == shimast.KindConstructor || leavesStack(function) {
+	if search.staysInPlace || !givesBackAtOnce(function) {
 		search.stop(list, changesPartList)
 
 		return
@@ -432,6 +540,11 @@ func (search *listSearch) result(list *shimast.Node) {
 			search.stop(run.site, changesPartList)
 		}
 	}
+}
+
+// givesBackAtOnce reports whether a return of some code gives its value to the calls of the code.
+func givesBackAtOnce(function *shimast.Node) bool {
+	return function != nil && isCode(function) && function.Kind != shimast.KindConstructor && !leavesStack(function)
 }
 
 // keepsResults reports whether a method makes a list of what its callback gives.

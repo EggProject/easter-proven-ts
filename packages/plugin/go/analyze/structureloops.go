@@ -37,7 +37,7 @@ func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 	if loop.Kind == shimast.KindWhileStatement || loop.Kind == shimast.KindForStatement ||
 		loop.Kind == shimast.KindDoStatement {
 		if walked := found.walkIn(loop); walked != nil {
-			judged = found.judgeWalk(walked)
+			judged = found.judgeWalk(loop, walked)
 		}
 	}
 
@@ -64,19 +64,45 @@ type loopWalk struct {
 	repeats  int
 }
 
-func (found *structures) judgeWalk(walked *loopWalk) loopStructure {
+func (found *structures) judgeWalk(loop *shimast.Node, walked *loopWalk) loopStructure {
 	judged := loopStructure{
 		value: walked.variable, names: walked.names, missing: found.unchangedNames(walked.names), isEnded: false,
 		repeats: walked.repeats,
 	}
 
+	if judged.missing == nil && walked.repeats > settings.EmptyLength {
+		judged.missing = found.filledElsewhere(loop, walked.variable)
+	}
+
 	if judged.missing == nil {
-		judged.missing = found.cycleIn(walked.variable, walked.names)
+		judged.missing = found.cycleIn(walked.variable, walked.names, true)
 	}
 
 	judged.isEnded = judged.missing == nil
 
 	return judged
+}
+
+const fillsWalkedList = "can put something into the list that the loop walks"
+
+// filledElsewhere is the first place that can make the list of a loop longer while the loop runs,
+// under another name than that of its variable, or nil when there is none.
+func (found *structures) filledElsewhere(loop, list *shimast.Node) *obstacle {
+	symbol := found.analyzer.valueSymbol(list)
+	if value := symbol.ValueDeclaration().Initializer(); value != nil && found.analyzer.makesValue(value) {
+		return nil
+	}
+
+	running := found.analyzer.growthIn(loop)
+
+	for _, grown := range found.partsIndex().grown {
+		if found.analyzer.variableOf(skipOuter(grown)) != symbol &&
+			(running.unknown || isInside(grown, loop) || running.runs(grown)) && found.analyzer.canMeet(grown, list) {
+			return &obstacle{node: grown.Parent, reason: fillsWalkedList}
+		}
+	}
+
+	return nil
 }
 
 // walkedVariable finds a variable that gets a lower part of its value in every round.
@@ -141,7 +167,8 @@ func (found *structures) walkOf(loop, target *shimast.Node, symbol *shimast.Symb
 func (found *structures) stepsDown(loop *shimast.Node, assignments []*shimast.Node, symbol *shimast.Symbol) []string {
 	search := &stepSearch{
 		found: found, home: loop.Statement(), isRoot: func(other *shimast.Symbol) bool { return other == symbol },
-		passes: func(*shimast.Node) bool { return false },
+		passes: func(*shimast.Node) bool { return false }, isInBranch: false,
+		isFilled: len(assignments) == singleArgument && found.asksForElement(loop, symbol),
 	}
 
 	var names []string
@@ -160,6 +187,18 @@ func (found *structures) stepsDown(loop *shimast.Node, assignments []*shimast.No
 	}
 
 	return names
+}
+
+// asksForElement reports whether a loop asks in front of each round whether a list has an element.
+func (found *structures) asksForElement(loop *shimast.Node, list *shimast.Symbol) bool {
+	condition := goesOnWhile(loop)
+
+	return condition != nil && loop.Kind != shimast.KindDoStatement &&
+		slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
+			named := filledList(part)
+
+			return named != nil && found.analyzer.valueSymbol(named) == list
+		})
 }
 
 // assignmentsIn are the assignments of a variable in a loop, or nothing when something else
@@ -444,7 +483,7 @@ func (found *structures) walkOfList(loop, list *shimast.Node) *loopWalk {
 func (found *structures) walkFrom(loop, list *shimast.Node, symbol, taken *shimast.Symbol) *loopWalk {
 	search := &stepSearch{
 		found: found, home: loop.Statement(), isRoot: func(other *shimast.Symbol) bool { return other == taken },
-		passes: func(*shimast.Node) bool { return true },
+		passes: func(*shimast.Node) bool { return true }, isFilled: false, isInBranch: false,
 	}
 	walked := &loopWalk{variable: list, names: nil, repeats: singleArgument}
 
@@ -480,7 +519,7 @@ func (search *stepSearch) keepsWalk(mention, loop *shimast.Node, walked *loopWal
 
 	growth := search.found.growthBy(mention)
 	if growth == nil {
-		return onlyLooksAt(mention)
+		return search.found.onlyLooksAt(mention)
 	}
 
 	return !isInside(growth, loop) || search.addParts(growth, loop, walked)
@@ -546,12 +585,14 @@ func repeats(outer, place *shimast.Node) bool {
 func (found *structures) variableOfRound(repeated *shimast.Node) *shimast.Node {
 	switch {
 	case isFunctionExpression(repeated):
+		parameters := parametersOf(repeated)
+
 		given := found.callbackCall(withOuter(repeated).Parent)
-		if given == nil || given.position >= len(repeated.Parameters()) {
+		if given == nil || given.position >= len(parameters) {
 			return nil
 		}
 
-		return repeated.Parameters()[given.position]
+		return parameters[given.position]
 	case repeated.Kind == shimast.KindForOfStatement:
 		if repeated.Initializer().Kind != shimast.KindVariableDeclarationList {
 			return nil

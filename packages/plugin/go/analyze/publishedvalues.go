@@ -17,21 +17,28 @@ type publishedValues struct {
 	tree *valueTree
 	// isEverything says that the exports of a file are not known.
 	isEverything bool
+	// skipsResults leaves out what the functions of a module and the methods of its classes give
+	// back: a call that still runs has not given its own values back.
+	skipsResults bool
 }
 
 // canPublish reports whether code outside of the program can have an entity.
 func (analyzer *Analyzer) canPublish(held *entity) bool {
 	if analyzer.published == nil {
-		analyzer.published = analyzer.findPublished()
+		analyzer.published = analyzer.findPublished(false)
 	}
 
-	return analyzer.published.isEverything || analyzer.published.tree.holds[held]
+	return analyzer.published.has(held)
 }
 
-func (analyzer *Analyzer) findPublished() *publishedValues {
+func (found *publishedValues) has(held *entity) bool {
+	return found.isEverything || found.tree.holds[held]
+}
+
+func (analyzer *Analyzer) findPublished(skipsResults bool) *publishedValues {
 	flow := analyzer.givenFlow()
 	found := &publishedValues{
-		tree: &valueTree{holds: map[*entity]bool{}, inOrder: nil}, isEverything: false,
+		tree: &valueTree{holds: map[*entity]bool{}, inOrder: nil}, isEverything: false, skipsResults: skipsResults,
 	}
 	found.tree.add(flow.given.kept)
 	found.tree.add(flow.thrown)
@@ -106,7 +113,10 @@ func (found *publishedValues) addReached(flow *programFlow, held *entity) {
 	case held.node == nil:
 	case held.kind == functionEntity:
 		made := flow.function(held.node)
-		found.tree.add(made.result)
+		if !found.skipsResults || outerFunction(held.node) != nil {
+			found.tree.add(made.result)
+		}
+
 		found.tree.add(made.yields)
 		found.tree.add(flow.only(made.iterator))
 	case held.kind == classEntity:

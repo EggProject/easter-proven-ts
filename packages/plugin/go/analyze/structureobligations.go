@@ -14,17 +14,18 @@ import (
 type structureObligation struct {
 	parameter *shimast.Node
 	names     []string
+	isCounted bool
 }
 
 // ask records that the value of a parameter must have no cycle over some fields.
-func (found *structures) ask(parameter *shimast.Node, names []string) {
+func (found *structures) ask(parameter *shimast.Node, names []string, isCounted bool) {
 	key := found.analyzer.location(sourceFileOf(parameter), parameter) + "\x00" + strconv.Itoa(parameter.Pos()) +
-		"\x00" + keyOf(names)
+		"\x00" + strconv.FormatBool(isCounted) + keyOf(names)
 	if found.known[key] != nil {
 		return
 	}
 
-	obligation := &structureObligation{parameter: parameter, names: names}
+	obligation := &structureObligation{parameter: parameter, names: names, isCounted: isCounted}
 	found.known[key] = obligation
 	found.asked = append(found.asked, obligation)
 }
@@ -58,7 +59,7 @@ func (found *structures) settleDefault(obligation *structureObligation) {
 		return
 	}
 
-	if cycle := found.cycleIn(value, obligation.names); cycle != nil {
+	if cycle := found.cycleIn(value, obligation.names, obligation.isCounted); cycle != nil {
 		found.reportArgument(obligation, value, cycle)
 	}
 }
@@ -75,7 +76,7 @@ type givenArgument struct {
 
 // argumentOf finds what an edge of the call graph gives to a parameter.
 func (found *structures) argumentOf(run codeRun, parameter *shimast.Node) givenArgument {
-	position := slices.Index(parameter.Parent.Parameters(), parameter) - leadingThisParameters(parameter.Parent)
+	position := slices.Index(parametersOf(parameter.Parent), parameter)
 
 	switch {
 	case run.direct && found.makesList(run):
@@ -173,7 +174,7 @@ func (found *structures) settleCall(obligation *structureObligation, run codeRun
 	case !argument.isKnown:
 		found.reportArgument(obligation, run.site, &obstacle{node: run.site, reason: unknownValueMade})
 	default:
-		if cycle := found.cycleIn(argument.value, obligation.names); cycle != nil {
+		if cycle := found.cycleIn(argument.value, obligation.names, obligation.isCounted); cycle != nil {
 			found.reportArgument(obligation, argument.value, cycle)
 		}
 	}

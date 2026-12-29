@@ -31,6 +31,10 @@ type structures struct {
 	// loops are the loops that get a check in front of them, with the value to check.
 	loops map[*shimast.Node]loopStructure
 	known map[string]*structureObligation
+	// runners are the codes that run each code (runningWith).
+	runners map[*shimast.Node][]*shimast.Node
+	// givenInCall are the values that other programs can have while the call that made them runs.
+	givenInCall *publishedValues
 	// asked are the obligations in the order in which they were found.
 	asked []*structureObligation
 	// proven are the parts of the call graph that end because of a structure.
@@ -62,6 +66,7 @@ func newStructures(analyzer *Analyzer) *structures {
 		edges:  nil,
 		cycles: map[cycleQuestion]*obstacle{}, asked: nil, known: map[string]*structureObligation{},
 		settled: settings.EmptyLength, proven: nil, loops: map[*shimast.Node]loopStructure{},
+		givenInCall: nil, runners: nil,
 	}
 
 	found.edges = newRunIndex(analyzer.recursion.graph, found.isCovered)

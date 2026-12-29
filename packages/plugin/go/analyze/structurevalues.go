@@ -19,7 +19,13 @@ type valueSearch struct {
 	seen  map[*shimast.Node]bool
 	// failed is the first place whose value is not known to have no cycle.
 	failed *obstacle
-	names  []string
+	// start is the expression whose value a walk goes through.
+	start *shimast.Node
+	names []string
+	// asked are the parameters whose callers have to give a value without a cycle.
+	asked []*shimast.Node
+	// isCounted says that the walk is a loop, whose rounds the emitted code counts.
+	isCounted bool
 }
 
 // The reasons why a value is not known to have no cycle.
@@ -34,23 +40,45 @@ const (
 
 // cycleIn is the first place that can give a value of an expression a cycle over some
 // fields, or nil when it has none.
-func (found *structures) cycleIn(expression *shimast.Node, names []string) *obstacle {
-	question := cycleQuestion{expression: expression, names: keyOf(names)}
+func (found *structures) cycleIn(expression *shimast.Node, names []string, isCounted bool) *obstacle {
+	question := cycleQuestion{expression: expression, names: keyOf(names), isCounted: isCounted}
 	if known, isKnown := found.cycles[question]; isKnown {
 		return known
 	}
 
-	search := &valueSearch{found: found, names: names, seen: map[*shimast.Node]bool{}, failed: nil}
-	search.value(expression)
+	search := found.searchCycle(expression, names, isCounted)
+	for len(search.names) > len(names) && search.failed == nil {
+		names = search.names
+		search = found.searchCycle(expression, names, isCounted)
+	}
+
+	for _, parameter := range search.asked {
+		found.ask(parameter, search.names, isCounted)
+	}
+
 	found.cycles[question] = search.failed
 
 	return search.failed
+}
+
+// searchCycle is one search of cycleIn. It ends with more names than it began with when it meets
+// a value from a further field: the values that it had passed before have to be asked for the new
+// name too, by the next search. So there are never more searches than names.
+func (found *structures) searchCycle(expression *shimast.Node, names []string, isCounted bool) *valueSearch {
+	search := &valueSearch{
+		found: found, names: names, seen: map[*shimast.Node]bool{}, failed: nil, start: skipOuter(expression),
+		isCounted: isCounted, asked: nil,
+	}
+	search.value(expression)
+
+	return search
 }
 
 // cycleQuestion is an expression and the fields over which it may have no cycle.
 type cycleQuestion struct {
 	expression *shimast.Node
 	names      string
+	isCounted  bool
 }
 
 func (search *valueSearch) fail(node *shimast.Node, reason string) {
@@ -209,6 +237,10 @@ func (search *valueSearch) member(access *shimast.Node) {
 // field follows a field of an object. A field that does not belong to the walk leads
 // from an object that nobody has walked, so the object has to have no cycle over it too.
 func (search *valueSearch) field(place, object *shimast.Node, name string) {
+	if place == search.start {
+		search.start = skipOuter(object)
+	}
+
 	if slices.Contains(search.names, name) {
 		search.value(object)
 
@@ -228,9 +260,8 @@ func (search *valueSearch) field(place, object *shimast.Node, name string) {
 		return
 	}
 
-	if cycle := search.found.cycleIn(object, names); cycle != nil {
-		search.fail(cycle.node, cycle.reason)
-	}
+	search.names = names
+	search.value(object)
 }
 
 // call follows what a function gives back.
@@ -481,6 +512,6 @@ func (search *valueSearch) writtenIn(constructor *shimast.Node, name string) {
 // written follows the value that a constructor writes into a field.
 func (search *valueSearch) written(access *shimast.Node) {
 	if access.Kind != shimast.KindBindingElement && isWriteTarget(access) && search.found.buildsObject(access) {
-		search.value(withOuter(access).Parent.AsBinaryExpression().Right)
+		search.value(assignedValue(access))
 	}
 }

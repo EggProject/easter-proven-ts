@@ -21,8 +21,10 @@ type partIndex struct {
 	lists []*shimast.Node
 	// growths are the lists into which a value goes that is no number and no text.
 	growths []*shimast.Node
-	// grown are the lists that get a value and are no variable.
+	// grown are the lists that get a value, also a number or a text.
 	grown []*shimast.Node
+	// numbered are the writes under a key of type number, which can name a field such as "0".
+	numbered []*shimast.Node
 }
 
 // The reasons why a place keeps a proof from being made.
@@ -40,7 +42,7 @@ func (found *structures) partsIndex() *partIndex {
 
 	found.index = &partIndex{
 		reads: map[string][]*shimast.Node{}, writes: map[string][]*shimast.Node{}, lists: nil, general: nil,
-		grown: nil, growths: nil,
+		grown: nil, growths: nil, numbered: nil,
 	}
 
 	for _, file := range found.analyzer.program.SourceFiles() {
@@ -151,7 +153,7 @@ func (found *structures) noteProperty(property *shimast.Node) {
 func (found *structures) noteDerivedField(field *shimast.Node) {
 	class := classOfField(field)
 	if class == nil || extendedBy(class) == nil || field.Kind == shimast.KindPropertyDeclaration &&
-		(field.Initializer() == nil || found.analyzer.isPrimitive(field.Initializer())) {
+		(field.Initializer() == nil || found.arePlain(field.Initializer())) {
 		return
 	}
 
@@ -239,17 +241,33 @@ func (found *structures) noteAccess(access *shimast.Node) {
 		found.noteGrowth(access)
 	}
 
-	if isWriteTarget(access) && !found.buildsObject(access) && !found.writesPrimitive(access) {
-		found.index.writes[name] = append(found.index.writes[name], access)
+	if isWriteTarget(access) {
+		found.noteWrite(access, name)
 	}
 
 	found.index.reads[name] = append(found.index.reads[name], access)
 }
 
+// noteWrite records a write into a field with a known name.
+func (found *structures) noteWrite(access *shimast.Node, name string) {
+	if name == lengthProperty {
+		found.index.grown = append(found.index.grown, access.Expression())
+	}
+
+	if !found.buildsObject(access) && !found.writesPrimitive(access) {
+		found.index.writes[name] = append(found.index.writes[name], access)
+	}
+}
+
 // noteElement records a write under a key: it can put a value into a list.
 func (found *structures) noteElement(access *shimast.Node) {
-	if access.Kind == shimast.KindElementAccessExpression && isWriteTarget(access) &&
-		!found.writesPrimitive(access) {
+	if access.Kind != shimast.KindElementAccessExpression || !isWriteTarget(access) {
+		return
+	}
+
+	found.index.grown = append(found.index.grown, access.Expression())
+
+	if !found.writesPrimitive(access) {
 		found.index.growths = append(found.index.growths, access.Expression())
 	}
 }
@@ -264,13 +282,11 @@ func (found *structures) noteGrowth(access *shimast.Node) {
 		return
 	}
 
-	if !found.analyzer.arePrimitive(call.Arguments()) {
+	if !found.arePlain(call.Arguments()...) {
 		found.index.growths = append(found.index.growths, access.Expression())
 	}
 
-	if skipOuter(access.Expression()).Kind != shimast.KindIdentifier {
-		found.index.grown = append(found.index.grown, access.Expression())
-	}
+	found.index.grown = append(found.index.grown, access.Expression())
 }
 
 // noteUnknownName records an access whose name only the run knows.
@@ -282,7 +298,10 @@ func (found *structures) noteUnknownName(access *shimast.Node) {
 	case analyzer.isNumberType(key) && accessedNameIs(access.Expression(), prototypeMember):
 		found.noteGeneral(access)
 	case analyzer.isNumberType(key):
-		// An element: whoever uses the list is followed.
+		// Whoever uses a list is followed. In another object the number is the name of a field.
+		if isWriteTarget(access) && !found.writesPrimitive(access) {
+			found.index.numbered = append(found.index.numbered, access)
+		}
 	case isWriteTarget(access) && !found.writesPrimitive(access), callOf(access) != nil:
 		found.noteGeneral(access)
 	case analyzer.mayHoldList(analyzer.checker.GetTypeAtLocation(access)):
@@ -379,11 +398,9 @@ func assignsToNewObject(call *shimast.Node) bool {
 // return any object.
 func (*structures) buildsObject(access *shimast.Node) bool {
 	function := outerFunction(access)
-	assignment := withOuter(access).Parent
 
 	return skipOuter(access.Expression()).Kind == shimast.KindThisKeyword && function != nil &&
-		function.Kind == shimast.KindConstructor && assignment.Kind == shimast.KindBinaryExpression &&
-		assignment.AsBinaryExpression().OperatorToken.Kind == shimast.KindEqualsToken &&
+		function.Kind == shimast.KindConstructor && assignedValue(access) != nil &&
 		classAround(access) == function.Parent && extendedBy(function.Parent) == nil
 }
 
@@ -395,11 +412,102 @@ func (found *structures) writesPrimitive(target *shimast.Node) bool {
 	case shimast.KindDeleteExpression, shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression:
 		return true
 	case shimast.KindBinaryExpression:
-		written := parent.AsBinaryExpression()
+		written, _ := writtenValue(target)
 
-		return outerAssertion(written.Right) == nil && found.analyzer.isPrimitive(written.Right)
+		return written != nil && found.arePlain(written)
 	default:
 		return false
+	}
+}
+
+// arePlain reports whether values have no parts, whatever an assertion somewhere else says about
+// the type of a variable that holds one.
+func (found *structures) arePlain(values ...*shimast.Node) bool {
+	return !slices.ContainsFunc(values, func(value *shimast.Node) bool {
+		return !found.isPlain(value, map[*shimast.Symbol]bool{})
+	})
+}
+
+// isPlain is arePlain for one value. It takes a variable that it meets again as proven: its other
+// values decide.
+func (found *structures) isPlain(value *shimast.Node, seen map[*shimast.Symbol]bool) bool {
+	analyzer := found.analyzer
+	if !analyzer.arePrimitive([]*shimast.Node{value}) {
+		return false
+	}
+
+	value = skipOuter(value)
+
+	switch value.Kind {
+	case shimast.KindIdentifier:
+		return analyzer.trustOf(value).checked || found.holdsPlain(value, seen)
+	case shimast.KindConditionalExpression:
+		choice := value.AsConditionalExpression()
+
+		return found.isPlain(choice.WhenTrue, seen) && found.isPlain(choice.WhenFalse, seen)
+	case shimast.KindBinaryExpression:
+		return found.givesPlain(value.AsBinaryExpression(), seen)
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression, shimast.KindAwaitExpression,
+		shimast.KindCallExpression:
+		return analyzer.trustOf(value).checked
+	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindTemplateExpression,
+		shimast.KindTypeOfExpression, shimast.KindVoidExpression, shimast.KindDeleteExpression:
+		return true
+	default:
+		return isPrimitiveLiteral(value)
+	}
+}
+
+// givesPlain is isPlain for the result of an operation with two sides.
+func (found *structures) givesPlain(operation *shimast.BinaryExpression, seen map[*shimast.Symbol]bool) bool {
+	return calculates(operation.OperatorToken.Kind) || found.isPlain(operation.Right, seen) &&
+		(!skipsRightSide(operation.OperatorToken.Kind) || found.isPlain(operation.Left, seen))
+}
+
+// holdsPlain is isPlain for every value that a variable without a written type gets.
+func (found *structures) holdsPlain(name *shimast.Node, seen map[*shimast.Symbol]bool) bool {
+	symbol := found.analyzer.valueSymbol(name)
+	if symbol != nil && symbol.Name() == undefinedText || seen[symbol] {
+		return true
+	}
+
+	if !showsItsValues(symbol) {
+		return false
+	}
+
+	seen[symbol] = true
+
+	first := symbol.ValueDeclaration().Initializer()
+	places, isKnown := found.analyzer.placesNaming(symbol)
+
+	return isKnown && (first == nil || found.isPlain(first, seen)) &&
+		!slices.ContainsFunc(places, func(place *shimast.Node) bool {
+			return isWriteTarget(place) && !found.writesPlain(place, seen)
+		})
+}
+
+// showsItsValues reports whether the declaration and the assignments of a variable are all places
+// that give it a value.
+func showsItsValues(symbol *shimast.Symbol) bool {
+	if !isDeclaredOnce(symbol) {
+		return false
+	}
+
+	declaration := symbol.ValueDeclaration()
+
+	return declaration.Kind == shimast.KindVariableDeclaration && !getsHiddenValue(declaration) &&
+		(declaration.Initializer() != nil || declaration.Parent.Parent.Kind != shimast.KindForOfStatement)
+}
+
+// writesPlain is isPlain for what a place writes into a variable.
+func (found *structures) writesPlain(place *shimast.Node, seen map[*shimast.Symbol]bool) bool {
+	switch withOuter(place).Parent.Kind {
+	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression:
+		return true
+	default:
+		written, _ := writtenValue(place)
+
+		return written != nil && found.isPlain(written, seen)
 	}
 }
 
@@ -407,6 +515,19 @@ func (found *structures) writesPrimitive(target *shimast.Node) bool {
 // after its object was made, or nil when no place can.
 func (found *structures) unchangedNames(names []string) *obstacle {
 	return found.unchangedParts(names, false)
+}
+
+// writeOf is the first place that can write a field with a name, or nil.
+func (index *partIndex) writeOf(name string) *shimast.Node {
+	if writes := index.writes[name]; len(writes) > settings.EmptyLength {
+		return writes[settings.FirstElement]
+	}
+
+	if len(index.numbered) > settings.EmptyLength && isNumberName(name) {
+		return index.numbered[settings.FirstElement]
+	}
+
+	return nil
 }
 
 // unchangedParts is unchangedNames, for keepsSize also with the places that put a number
@@ -428,8 +549,8 @@ func (found *structures) unchangedParts(names []string, keepsSize bool) *obstacl
 	search.follow(index.lists...)
 
 	for _, name := range names {
-		if writes := index.writes[name]; len(writes) > settings.EmptyLength {
-			search.stop(writes[settings.FirstElement], writesPart)
+		if write := index.writeOf(name); write != nil {
+			search.stop(write, writesPart)
 		}
 
 		search.addName(name)
