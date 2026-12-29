@@ -21,12 +21,29 @@ func (search *valueSearch) name(identifier *shimast.Node) {
 		return
 	}
 
-	if search.changesOutside(identifier, symbol) {
-		search.fail(identifier, changedOutside)
+	search.values(identifier, symbol)
+}
 
-		return
+// values follows the values of a variable and asks who else has them. The first obstacle is the
+// reason that the message names. For a variable of a module it is who can reach it, and for one of
+// a function what the function itself does with the value.
+func (search *valueSearch) values(identifier *shimast.Node, symbol *shimast.Symbol) {
+	isLocal := outerFunction(symbol.ValueDeclaration()) != nil
+	if isLocal {
+		search.firstUse(identifier, symbol)
 	}
 
+	if search.failed == nil && search.changesOutside(identifier, symbol) {
+		search.fail(identifier, changedOutside)
+	}
+
+	if !isLocal && search.failed == nil {
+		search.firstUse(identifier, symbol)
+	}
+}
+
+// firstUse follows the values of a variable where the search meets it for the first time.
+func (search *valueSearch) firstUse(identifier *shimast.Node, symbol *shimast.Symbol) {
 	declaration := symbol.ValueDeclaration()
 	if search.seen[declaration] {
 		return
