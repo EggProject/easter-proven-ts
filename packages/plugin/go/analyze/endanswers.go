@@ -49,6 +49,10 @@ type endAnswers struct {
 	assigned map[*shimast.Symbol]bool
 	// namings are the places that name something in the whole project (placesNaming).
 	namings *namings
+	// excludedNames are the places of the other files with code, by their text (writtenNames).
+	excludedNames map[string][]*shimast.Node
+	// bounds says for a write at an index whether it adds no element (staysInBounds).
+	bounds map[*shimast.Node]bool
 }
 
 // newEndAnswers are the answers before the first question.
@@ -72,5 +76,7 @@ func newEndAnswers() endAnswers {
 		declaredMembers:  map[string]bool{},
 		assigned:         map[*shimast.Symbol]bool{},
 		namings:          nil,
+		excludedNames:    nil,
+		bounds:           map[*shimast.Node]bool{},
 	}
 }

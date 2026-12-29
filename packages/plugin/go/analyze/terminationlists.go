@@ -18,7 +18,7 @@ import (
 // (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.pop).
 func (prover *prover) movesList(loop *shimast.Node) bool {
 	condition := goesOnWhile(loop)
-	if condition == nil || prover.analyzer.searchListReplacements().changed != "" {
+	if condition == nil {
 		return false
 	}
 
@@ -192,10 +192,15 @@ func literalNumber(expression *shimast.Node) (float64, bool) {
 }
 
 // isListCall reports whether a node calls a method of the list that a variable
-// holds.
+// holds, and the program gives this list no other one.
 func (analyzer *Analyzer) isListCall(node *shimast.Node, list *shimast.Symbol, method string) bool {
-	return isMethodCall(node, method) && analyzer.callsStandardLibrary(node) &&
-		analyzer.variableOf(skipOuter(node.Expression()).Expression()) == list
+	if !isMethodCall(node, method) || !analyzer.callsStandardLibrary(node) {
+		return false
+	}
+
+	receiver := skipOuter(node.Expression()).Expression()
+
+	return analyzer.variableOf(receiver) == list && analyzer.replacedOperationOf(receiver, method) == ""
 }
 
 // everyRound reports whether every round of a loop that comes back to its start

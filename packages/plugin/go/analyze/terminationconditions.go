@@ -39,6 +39,9 @@ type shownFact struct {
 	left     *shimast.Node
 	right    *shimast.Node
 	relation shownRelation
+	// isOpposite says that the fact comes from a comparison of the other order that was false,
+	// which it is for NaN too.
+	isOpposite bool
 }
 
 // factsWhile are the facts that hold where a condition is true.
@@ -65,7 +68,7 @@ func factsOf(shown shownCondition) []shownFact {
 	}
 
 	if shown.isTrue {
-		return []shownFact{{left: condition, right: nil, relation: isTruthy}}
+		return []shownFact{{left: condition, right: nil, relation: isTruthy, isOpposite: false}}
 	}
 
 	return nil
@@ -102,7 +105,8 @@ func differentWhen(shows bool, sides *shimast.BinaryExpression, relation shownRe
 	left, right := skipOuter(sides.Left), skipOuter(sides.Right)
 
 	return []shownFact{
-		{left: left, right: right, relation: relation}, {left: right, right: left, relation: relation},
+		{left: left, right: right, relation: relation, isOpposite: false},
+		{left: right, right: left, relation: relation, isOpposite: false},
 	}
 }
 
@@ -113,7 +117,7 @@ func factsOfOrder(shown shownCondition) []shownFact {
 		return nil
 	}
 
-	fact := shownFact{left: sides.smaller, right: sides.larger, relation: isBelow}
+	fact := shownFact{left: sides.smaller, right: sides.larger, relation: isBelow, isOpposite: !shown.isTrue}
 	if !shown.isTrue {
 		fact.left, fact.right = sides.larger, sides.smaller
 	}

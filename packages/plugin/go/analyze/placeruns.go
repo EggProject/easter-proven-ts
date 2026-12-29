@@ -231,27 +231,72 @@ func (analyzer *Analyzer) callsMethodOfClass(call *shimast.Node) bool {
 // for a method: it writes a member with this name, or a value that the program does not show
 // comes to the objects of the class under this name or under one that is not known.
 func (analyzer *Analyzer) canReplaceMethod(method *shimast.Node) bool {
-	name := nameText(method.Name())
-	for _, place := range analyzer.writtenNames(name) {
-		if access := place.node.Parent; isMemberAccess(access) && accessedName(access) == place.node && isWriteTarget(access) {
+	if method.Name() == nil || method.Name().Kind == shimast.KindPrivateIdentifier {
+		// Nothing can write a constructor or a method with a #.
+		return false
+	}
+
+	if method.Name().Kind == shimast.KindComputedPropertyName {
+		return true
+	}
+
+	name, instance := nameText(method.Name()), analyzer.givenFlow().class(method.Parent).instance
+
+	for _, written := range analyzer.writtenNames(name) {
+		if access := written.Parent; isMemberAccess(access) && accessedName(access) == written &&
+			isWriteTarget(access) && analyzer.canBeOneOf([]*entity{instance}, access.Expression()) {
 			return true
 		}
 	}
 
-	members := analyzer.givenFlow().class(method.Parent).instance.members
+	members := instance.members
 
 	return slices.ContainsFunc([]string{name, anyMember}, func(written string) bool {
 		return members[written] != nil && slices.ContainsFunc(members[written].inOrder, (*entity).isGiven)
 	})
 }
 
-// writtenNames are the names and the texts of the project with a text.
-func (analyzer *Analyzer) writtenNames(text string) []naming {
+// writtenNames are the identifiers and the texts of the program that are equal to a text, also
+// those of a file that the configuration excludes.
+func (analyzer *Analyzer) writtenNames(text string) []*shimast.Node {
 	if analyzer.namings == nil {
 		analyzer.namings = analyzer.collectNamings()
 	}
 
-	return analyzer.namings.written[text]
+	if analyzer.excludedNames == nil {
+		analyzer.excludedNames = analyzer.collectExcludedNames()
+	}
+
+	names := slices.Clone(analyzer.excludedNames[text])
+	for _, place := range analyzer.namings.written[text] {
+		names = append(names, place.node)
+	}
+
+	return names
+}
+
+// collectExcludedNames reads the files that placesNaming does not: those with code that are no
+// files of the project.
+func (analyzer *Analyzer) collectExcludedNames() map[string][]*shimast.Node {
+	names := map[string][]*shimast.Node{}
+
+	var read func(node *shimast.Node) bool
+
+	read = func(node *shimast.Node) bool {
+		if node.Kind == shimast.KindIdentifier || isWrittenText(node) {
+			names[node.Text()] = append(names[node.Text()], node)
+		}
+
+		return node.ForEachChild(read)
+	}
+
+	for _, file := range analyzer.program.SourceFiles() {
+		if !file.IsDeclarationFile && !analyzer.isProjectFile(file) {
+			file.AsNode().ForEachChild(read)
+		}
+	}
+
+	return names
 }
 
 // declarationOfCall is the declaration of the function that the checker finds for a call,

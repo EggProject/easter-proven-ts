@@ -125,6 +125,7 @@ func (prover *prover) executeFor(statement *shimast.Node) {
 	case loop.Initializer == nil:
 	case loop.Initializer.Kind == shimast.KindVariableDeclarationList:
 		prover.declare(loop.Initializer)
+		prover.recordPatterns(loop.Initializer)
 	default:
 		prover.value(loop.Initializer)
 	}
@@ -177,6 +178,8 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 
 // bindIteration gives the target of a for...of loop its next element.
 func (prover *prover) bindIteration(target *shimast.Node, iterable value, label string) {
+	defer prover.recordTargets(target)
+
 	name := loopVariable(target)
 	if name == nil {
 		prover.bindLoopTarget(target, iterable, label)

@@ -580,44 +580,11 @@ func (found *growth) inElement(target *shimast.Node) {
 		}
 	case !found.analyzer.givesNumber(index):
 		found.changes(target.Expression())
-	case list != nil && !found.isHidden && found.analyzer.isBelowLength(target, index, list):
+	case list != nil && !found.isHidden && found.staysInBounds(target, index, list):
 		found.inBounds = append(found.inBounds, target.Expression())
 	default:
 		found.enlarge(target.Expression())
 	}
-}
-
-// isBelowLength reports whether the condition of a loop around a node keeps an
-// index below the length of a list, and the body does not assign the index.
-func (analyzer *Analyzer) isBelowLength(node, index *shimast.Node, list *shimast.Symbol) bool {
-	counter := analyzer.variableOf(index)
-	if counter == nil {
-		return false
-	}
-
-	for ; node.Parent != nil && !shimast.IsFunctionLike(node.Parent); node = node.Parent {
-		if analyzer.runsBelowLength(node, counter, list) {
-			return true
-		}
-	}
-
-	return false
-}
-
-// runsBelowLength reports whether a statement is the body of a loop that keeps a
-// variable below the length of a list, and does not assign the variable.
-func (analyzer *Analyzer) runsBelowLength(body *shimast.Node, counter, list *shimast.Symbol) bool {
-	guard, loopBody := guardOf(body.Parent), body.Parent.Statement
-	if guard == nil || loopBody() != body || analyzer.isAssignedIn(counter, body) {
-		return false
-	}
-
-	return slices.ContainsFunc(conjunctsOf(guard), func(part *shimast.Node) bool {
-		sides := lessThan(part)
-
-		return sides.smaller != nil && analyzer.variableOf(sides.smaller) == counter &&
-			analyzer.lengthOwner(sides.larger) == list
-	})
 }
 
 // guardOf is the condition that a for or while statement evaluates in front of
@@ -879,7 +846,7 @@ func (found *growth) inMethod(call, object *shimast.Node, method string) {
 	analyzer := found.analyzer
 
 	switch {
-	case analyzer.replacedOperationOf(object) != "" || analyzer.givesMethod(object, method):
+	case analyzer.givesMethod(object, method):
 		found.unknown = true
 		found.changes(object)
 
@@ -966,7 +933,7 @@ func (analyzer *Analyzer) runsNoCode(call *shimast.Node) bool {
 		return false
 	}
 
-	_, isListed := endingFunctions()[listedName(libraryName(signature.Declaration()))]
+	_, isListed := analyzer.recursion.graph.ending()[listedName(libraryName(signature.Declaration()))]
 
 	return isListed
 }
@@ -1529,7 +1496,7 @@ func (found *growth) keepsSize(expression *shimast.Node) bool {
 		return found.keepsValue(expression)
 	}
 
-	return found.analyzer.replacedOperationOf(expression) == "" && found.keepsValue(expression) &&
+	return found.analyzer.replacedOperationOf(expression, lengthName) == "" && found.keepsValue(expression) &&
 		found.keepsHeld(expression)
 }
 

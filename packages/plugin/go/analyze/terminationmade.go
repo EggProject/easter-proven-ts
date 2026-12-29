@@ -132,7 +132,7 @@ func (search *madeSearch) isMadeElement(call *shimast.Node) bool {
 
 	symbol := search.ownVariable(callee.Expression())
 	if symbol == nil || !search.analyzer.isEmptyMap(symbol) ||
-		search.analyzer.replacedOperationOf(callee.Expression()) != "" {
+		search.analyzer.replacedOperationOf(callee.Expression(), getMethod, setMethod) != "" {
 		return false
 	}
 
