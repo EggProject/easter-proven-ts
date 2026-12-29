@@ -224,6 +224,7 @@ type Analyzer struct {
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
 	// runtimeChecks makes the run return the files with the runtime checks inserted.
+	// It is off for a command that writes nothing, so no emit follows.
 	runtimeChecks bool
 }
 
@@ -339,7 +340,8 @@ func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
 }
 
 // WithoutRuntimeChecks makes the run return no rewritten files, for a command that
-// writes nothing: the text of the runtime checks would only be thrown away.
+// writes nothing: the text of the runtime checks would only be thrown away. As no
+// emit follows, TypeScriptDiagnostics looks for the errors of declaration files.
 func (analyzer *Analyzer) WithoutRuntimeChecks() *Analyzer {
 	analyzer.runtimeChecks = false
 

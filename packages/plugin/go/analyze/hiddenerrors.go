@@ -170,13 +170,16 @@ func hasErrorIn(reported []driver.Diagnostic, file *shimast.SourceFile) bool {
 }
 
 // declarationErrors returns the errors of the declaration files that TypeScript
-// would write. With "noEmit" and "declaration" TypeScript looks for them only
-// when it has found no other error, so it has not looked when it found one that
-// stays hidden. Without "noEmit" a build fails anyway: its emit reports them, or
-// another error.
+// would write, for a run that writes none: with "noEmit", or in ttsc check. In
+// ttsc check TypeScript does not look for them by itself, and with "noEmit" it
+// looks only when it has found no other error, so it has not looked when it
+// found one that stays hidden. ttsc build needs no search: its emit reports them,
+// or another error. The command of the bundlers writes no declaration file.
 func (analyzer *Analyzer) declarationErrors() []driver.Diagnostic {
 	options := analyzer.program.TSProgram.Options()
-	if !options.NoEmit.IsTrue() || !options.GetEmitDeclarations() {
+	writes := analyzer.runtimeChecks && !options.NoEmit.IsTrue()
+
+	if writes || !options.GetEmitDeclarations() {
 		return nil
 	}
 

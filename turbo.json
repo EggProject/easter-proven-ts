@@ -488,6 +488,11 @@
       ],
       "outputLogs": "new-only"
     },
+    "//#check:fixtures:declaration-errors": {
+      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "inputs": ["scripts/ttsc-diagnostics.mjs", "tests/declaration-errors.test.mjs"],
+      "outputLogs": "new-only"
+    },
     "//#check:fixtures:output-folder": {
       "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
       "inputs": ["scripts/ttsc-diagnostics.mjs", "tests/output-folder.test.mjs"],
