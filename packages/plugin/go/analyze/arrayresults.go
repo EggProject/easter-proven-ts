@@ -40,7 +40,8 @@ func (prover *prover) takenFromArray(call *shimast.Node, container *shape, metho
 }
 
 // chosenElement is the type of an element that a method of an array returns. A callback such
-// as (row): row is Loose also says that it is a Loose.
+// as (row): row is Loose also says that it is a Loose, and one that speaks of another
+// parameter says nothing of the element.
 func (prover *prover) chosenElement(call *shimast.Node, container *shape) *shape {
 	guard := prover.callbackOf(call)
 	if guard == nil {
@@ -48,7 +49,8 @@ func (prover *prover) chosenElement(call *shimast.Node, container *shape) *shape
 	}
 
 	predicate := predicateOf(guard.signature)
-	if predicate == nil || predicate.AsTypePredicateNode().Type == nil {
+	if predicate == nil || predicate.AsTypePredicateNode().Type == nil || firstParameter(guard.signature) == nil ||
+		!namesParameter(predicate.AsTypePredicateNode().ParameterName, firstParameter(guard.signature)) {
 		return container.element()
 	}
 

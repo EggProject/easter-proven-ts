@@ -18,25 +18,18 @@ import (
 
 // enumShape is the union of the values of the members of an enum. A member
 // whose value the compiler does not compute can be any number, and the texts of
-// other members stay beside it.
+// other members stay beside it. An enum without members takes any number, too.
 func (analyzer *Analyzer) enumShape(symbol *shimast.Symbol, declaration *shimast.Node) *shape {
 	if known, found := analyzer.declaredShapes[declaration]; found {
 		return known
 	}
 
-	var literals []*shape
-
-	for _, part := range symbol.Declarations() {
-		if part.Kind != shimast.KindEnumDeclaration {
-			continue
-		}
-
-		for _, member := range part.Members() {
-			literals = append(literals, analyzer.enumMemberShape(member))
-		}
+	members := analyzer.enumMembers(symbol)
+	if len(members) == settings.EmptyLength {
+		members = append(members, analyzer.anyNumberOf(declaration))
 	}
 
-	resolved := analyzer.unionOf(withoutCoveredNumbers(literals))
+	resolved := analyzer.unionOf(withoutCoveredNumbers(members))
 	if !isScalarShape(resolved) {
 		named := *resolved
 		named.name = symbol.Name()
@@ -47,6 +40,23 @@ func (analyzer *Analyzer) enumShape(symbol *shimast.Symbol, declaration *shimast
 	analyzer.declaredShapes[declaration] = resolved
 
 	return resolved
+}
+
+// enumMembers are the types of the members in every part of an enum.
+func (analyzer *Analyzer) enumMembers(symbol *shimast.Symbol) []*shape {
+	var members []*shape
+
+	for _, part := range symbol.Declarations() {
+		if part.Kind != shimast.KindEnumDeclaration {
+			continue
+		}
+
+		for _, member := range part.Members() {
+			members = append(members, analyzer.enumMemberShape(member))
+		}
+	}
+
+	return members
 }
 
 // withoutCoveredNumbers leaves the numbers out when a member can be any number: it
@@ -71,15 +81,22 @@ func (analyzer *Analyzer) enumMemberShape(member *shimast.Node) *shape {
 
 	resolved, isConstant := enumLiteral(analyzer.checker.GetConstantValue(member))
 	if !isConstant {
-		contract, _ := primitiveCondition(shimast.KindNumberKeyword)
-		number := *analyzer.scalarShape(contract)
-		resolved = &number
+		resolved = analyzer.anyNumberOf(member.Parent)
 	}
 
 	resolved.enumeration = member.Parent
 	analyzer.declaredShapes[member] = resolved
 
 	return resolved
+}
+
+// anyNumberOf is a number that an enum allows without a member that says which one.
+func (analyzer *Analyzer) anyNumberOf(enumeration *shimast.Node) *shape {
+	contract, _ := primitiveCondition(shimast.KindNumberKeyword)
+	number := *analyzer.scalarShape(contract)
+	number.enumeration = enumeration
+
+	return &number
 }
 
 // enumLiteral is the literal type of a constant value of the compiler, or false

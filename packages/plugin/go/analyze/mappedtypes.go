@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -48,21 +49,12 @@ func (analyzer *Analyzer) mappedSource(typeNode *shimast.Node) *shape {
 		return source
 	}
 
-	if constraint.Kind != shimast.KindTypeReference {
+	parameter := analyzer.typeParameterNamed(constraint)
+	if parameter == nil || parameter.AsTypeParameterDeclaration().Constraint == nil {
 		return nil
 	}
 
-	symbol := resolveTypeSymbol(analyzer.checker, constraint.AsTypeReferenceNode().TypeName)
-	if symbol == nil || symbol.Flags()&shimast.SymbolFlagsTypeParameter == noFlags {
-		return nil
-	}
-
-	declaration := symbol.Declarations()[settings.FirstElement].AsTypeParameterDeclaration()
-	if declaration.Constraint == nil {
-		return nil
-	}
-
-	return analyzer.keyedSource(declaration.Constraint)
+	return analyzer.keyedSource(parameter.AsTypeParameterDeclaration().Constraint)
 }
 
 // keyedSource is Item for keyof Item, also when an alias stands for it, or nil.
@@ -120,7 +112,11 @@ func (analyzer *Analyzer) mappedObject(typeNode *shimast.Node, source *shape) (*
 		return nil, false
 	}
 
-	sourceFields := analyzer.mappedSourceFields(source)
+	var sourceFields []*field
+	if analyzer.keepsModifiers(typeNode) {
+		sourceFields = analyzer.mappedSourceFields(source)
+	}
+
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
 
 	for _, key := range keys {
@@ -137,6 +133,37 @@ func (analyzer *Analyzer) mappedObject(typeNode *shimast.Node, source *shape) (*
 	}
 
 	return resolved, true
+}
+
+// keepsModifiers reports whether the fields of a mapped type stay optional and readonly as
+// in its source. They do for keyof itself. For another name of keyof they do only while its
+// type is open: keyof of a type that is known is a union of texts, which has no source.
+func (analyzer *Analyzer) keepsModifiers(typeNode *shimast.Node) bool {
+	constraint := mappedConstraint(typeNode)
+	if isKeyof(constraint) {
+		return true
+	}
+
+	if parameter := analyzer.typeParameterNamed(constraint); parameter != nil {
+		constraint = parameter.AsTypeParameterDeclaration().Constraint
+	}
+
+	return constraint != nil &&
+		analyzer.checker.GetTypeAtLocation(constraint).Flags()&shimchecker.TypeFlagsIndex != noFlags
+}
+
+// typeParameterNamed is the declaration of the type parameter that a type names, or nil.
+func (analyzer *Analyzer) typeParameterNamed(typeNode *shimast.Node) *shimast.Node {
+	if typeNode.Kind != shimast.KindTypeReference {
+		return nil
+	}
+
+	symbol := resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName)
+	if symbol == nil || symbol.Flags()&shimast.SymbolFlagsTypeParameter == noFlags {
+		return nil
+	}
+
+	return symbol.Declarations()[settings.FirstElement]
 }
 
 // mappedSourceFields are the fields that a mapped type reads, or none when they are not known.

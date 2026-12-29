@@ -111,3 +111,20 @@ interface Item { price: PositiveOrZeroNumber }
 function many<Type>(value: Type | undefined): Type[] { return value === undefined ? [] : [value]; }
 export function right(items: Item[]): void { many(items.pop()).push({ price: 1 }); }
 export function wrong(items: Item[]): void { many(items.pop()).push({ price: -1 }); }
+
+=== enum without members
+want: Contract violated: return value of f
+enum Identifier {}
+export function f(value: Identifier): PositiveOrZeroNumber { return value; }
+
+=== enum without members, correct
+enum Identifier {}
+export function f(value: Identifier): PositiveOrZeroNumber { return value >= 0 && Number.isFinite(value) ? value : 1; }
+
+=== number for an enum without members, correct
+enum Identifier {}
+export function f(value: number): Identifier { return value; }
+
+=== type predicate about another parameter, correct
+type Wide = Item & { extra: number };
+export function f(items: Item[]): void { const some = items.filter((item: Item, index: number, all: Item[]): all is Wide[] => all.length > index); if (some.length > 0) { some[0]!.price = -2; } }

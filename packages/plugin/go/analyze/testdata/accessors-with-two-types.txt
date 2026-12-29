@@ -65,3 +65,12 @@ export function wrong(box: Box<PositiveOrZeroNumber>, key: "value"): void { box[
 === a set of a generic type without a condition
 interface Box<Type> { get value(): number; set value(next: Type | string) }
 export function right(box: Box<number>): number { box.value = -1; box.value = "2"; return box.value; }
+
+=== object behind a type that only reads, correct
+interface View { get price(): number }
+export function f(item: Good): PositiveOrZeroNumber { const views: View[] = [item]; views.reverse(); return item.price; }
+
+=== object behind a type that reads and writes
+want: item.price
+interface View { get price(): number; set price(value: number) }
+export function f(item: Good): PositiveOrZeroNumber { const views: View[] = [item]; views[0]!.price = -1; return item.price; }

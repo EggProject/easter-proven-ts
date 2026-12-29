@@ -211,7 +211,26 @@ func (inference *typeInference) fromUnion(written []*shimast.Node, passed *shape
 		return inference.isWrittenNullish(written, member)
 	})
 
-	return inference.fromAny(others, passed) || inference.fromAny(itself, left)
+	if inference.fromAny(others, passed) {
+		return true
+	}
+
+	rest := inference.analyzer.withoutMembers(left, func(member *shape) bool {
+		return len(itself) > settings.EmptyLength && inference.isLike(others, member)
+	})
+
+	return rest.kind == shapeNever || inference.fromAny(itself, rest)
+}
+
+// isLike reports whether one of the written members takes a member of what is passed for
+// its form: the list in Item | Item[] is what Type[] is for.
+func (inference *typeInference) isLike(written []*shimast.Node, passed *shape) bool {
+	matches := false
+	for _, member := range written {
+		matches = inference.fromParts(member, passed) || matches
+	}
+
+	return matches
 }
 
 // fromAny compares every member, and reports whether one of them takes what is passed.

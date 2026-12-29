@@ -1072,6 +1072,13 @@ func (analyzer *Analyzer) addIndex(resolved *shape, signature *shimast.Node) {
 	}
 }
 
+// hasSetter reports whether a member can be written through a setter.
+func hasSetter(member *shimast.Node) bool {
+	return slices.ContainsFunc(member.Symbol().Declarations(), func(other *shimast.Node) bool {
+		return other.Kind == shimast.KindSetAccessor
+	})
+}
+
 func isReadonlyMember(member *shimast.Node) bool {
 	return member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags
 }
@@ -1259,7 +1266,7 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 		name:     name,
 		shape:    memberShape,
 		optional: member.QuestionToken() != nil,
-		readonly: isReadonlyMember(member),
+		readonly: isReadonlyMember(member) || member.Kind == shimast.KindGetAccessor && !hasSetter(member),
 		private:  isPrivate(member),
 		numeric:  isNumericName(member.Name()),
 		method:   member.Kind == shimast.KindMethodSignature || member.Kind == shimast.KindMethodDeclaration,

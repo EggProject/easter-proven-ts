@@ -201,3 +201,29 @@ export function reader(): OmitThisParameter<typeof priceOf> { return (_fee: Posi
 want: Contract not proven for return value of reader
 type Again<T> = T extends (...parameters: infer Given) => infer Result ? (...parameters: Given) => Result : never;
 export function reader(): Again<(fee: PositiveOrZeroNumber) => PositiveOrZeroNumber> { return (_fee: PositiveOrZeroNumber): number => -1; }
+
+=== write through a mapped type over another name of keyof
+want: parameter strict.price of f when it returns
+type Loose = { readonly price: number };
+type Keys = keyof Loose;
+type Open = { [Key in Keys]: Loose[Key] };
+export function f(strict: Good): void { const weak: Open = strict; weak.price = -1; }
+
+=== write through a mapped type over a parameter for the keys of a known type
+want: parameter strict.price of f when it returns
+type Loose = { readonly price: number };
+type Open<Name extends keyof Loose> = { [Key in Name]: Loose[Key] };
+export function f(strict: Good): void { const weak: Open<"price"> = strict; weak.price = -1; }
+
+=== mapped type over another name of keyof
+want: Contract violated: value assigned to open.price in f
+type Loose = { readonly price?: PositiveOrZeroNumber };
+type Keys = keyof Loose;
+type Open = { [Key in Keys]: Loose[Key] };
+export function f(open: Open): void { open.price = -2; }
+
+=== mapped type over another name of keyof, correct
+type Loose = { readonly price?: PositiveOrZeroNumber };
+type Keys = keyof Loose;
+type Open = { [Key in Keys]: Loose[Key] };
+export function f(open: Open): void { open.price = 2; }
