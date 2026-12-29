@@ -380,7 +380,7 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	name := access.Name().Text()
 
 	switch {
-	case name == lengthProperty && object.object == nil:
+	case name == lengthProperty && (object.object == nil || prover.analyzer.hasListClass(access.Expression)):
 		return prover.lengthOf(node, object)
 	case object.object != nil:
 		return prover.readField(object.object, name, node)

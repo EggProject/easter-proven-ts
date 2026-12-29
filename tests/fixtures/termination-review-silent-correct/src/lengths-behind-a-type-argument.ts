@@ -50,7 +50,7 @@ export function pair(from: Pair): number {
   return size;
 }
 export function own(): number {
-  const list: number[] = new More();
+  const list = new More();
   let count = 0;
   for (let index = 0; index < list.length; index++) {
     count += 1;
@@ -58,4 +58,12 @@ export function own(): number {
   return count;
 }
 
-export default { nodes, mapped, ofList, pair, own };
+export function ofOwn(list: More): number {
+  let count = 0;
+  for (let index = 0; index < list.length; index++) {
+    count += 1;
+  }
+  return count;
+}
+
+export default { nodes, mapped, ofList, pair, own, ofOwn };

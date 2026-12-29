@@ -125,6 +125,12 @@
     },
     {
       "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.ofOwn([1, 2])",
+      "throws": "ContractViolation",
+      "message": "parameter list"
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
       "expression": "module.ofList({ length: Infinity })",
       "throws": "ContractViolation",
       "message": "the loop that reads list"

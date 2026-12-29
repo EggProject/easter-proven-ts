@@ -26,7 +26,7 @@ func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
 		analyzer: analyzer, fields: map[*shimast.Symbol]bool{}, parameters: map[*shimast.Symbol]bool{},
 	}
 
-	return analyzer.hasLengthOfList(expression) && search.isCertain(expression)
+	return analyzer.readsAsList(expression) && search.isCertain(expression)
 }
 
 // guardsList makes the emitted code check that the value whose length is read is a list or a text,
@@ -37,7 +37,7 @@ func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
 func (analyzer *Analyzer) guardsList(length *shimast.Node) bool {
 	list := length.Expression()
 	if length.Flags&shimast.NodeFlagsOptionalChain != noFlags || outerAssertion(list) != nil ||
-		!analyzer.isStatedOutside(list) || !analyzer.hasLengthOfList(list) {
+		!analyzer.isStatedOutside(list) || !analyzer.readsAsList(list) {
 		return false
 	}
 
@@ -78,16 +78,35 @@ func (analyzer *Analyzer) isStatedOutside(list *shimast.Node) bool {
 }
 
 // makesOwnList reports whether an expression makes an object of a class of the project that
-// extends Array: such an object is a list of the language, whose length no class can declare again
-// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraycreate).
+// extends Array.
 func (analyzer *Analyzer) makesOwnList(made *shimast.Node) bool {
 	callee := skipOuter(made.Expression())
-	seen := map[*shimast.Node]bool{}
 
-	for analyzer.namesClass(callee) {
-		class := analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(callee)).ValueDeclaration()
+	return analyzer.namesClass(callee) &&
+		analyzer.isListClass(analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(callee)).ValueDeclaration())
+}
+
+// readsAsList reports whether the type of an expression is a list or a text, or a class that
+// extends Array.
+func (analyzer *Analyzer) readsAsList(expression *shimast.Node) bool {
+	return analyzer.hasLengthOfList(expression) || analyzer.hasListClass(expression)
+}
+
+// hasListClass reports whether the type of an expression is a class of the project that extends
+// Array.
+func (analyzer *Analyzer) hasListClass(expression *shimast.Node) bool {
+	current := analyzer.checker.GetTypeAtLocation(expression)
+
+	return current != nil && current.Symbol() != nil && current.Symbol().ValueDeclaration() != nil &&
+		isClass(current.Symbol().ValueDeclaration()) && analyzer.isListClass(current.Symbol().ValueDeclaration())
+}
+
+// isListClass reports whether a class of the project extends Array: its objects are lists of the
+// language, whose length no class can declare again
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraycreate).
+func (analyzer *Analyzer) isListClass(class *shimast.Node) bool {
+	for seen := map[*shimast.Node]bool{}; ; {
 		base := baseClause(class)
-
 		if base == nil || seen[class] || constructorReturns(class) || hasDecorator(class) ||
 			!analyzer.isProjectFile(sourceFileOf(class)) {
 			return false
@@ -95,16 +114,17 @@ func (analyzer *Analyzer) makesOwnList(made *shimast.Node) bool {
 
 		seen[class] = true
 
-		callee = base
 		if base.Kind == shimast.KindExpressionWithTypeArguments {
-			callee = base.Expression()
+			base = base.Expression()
 		}
 
-		callee = skipOuter(callee)
-	}
+		base = skipOuter(base)
+		if !analyzer.namesClass(base) {
+			return base.Kind == shimast.KindIdentifier && base.Text() == arrayTypeName && analyzer.isGlobalLibrary(base)
+		}
 
-	return callee.Kind == shimast.KindIdentifier && callee.Text() == arrayTypeName && analyzer.isGlobalLibrary(callee) &&
-		len(seen) > settings.EmptyLength
+		class = analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(base)).ValueDeclaration()
+	}
 }
 
 // isWrittenList reports whether an expression of a kind writes a list or a text in the code.
@@ -397,6 +417,10 @@ func (search *originSearch) givesCertain(mention *shimast.Node) bool {
 func (search *originSearch) isOtherObject(held *entity) bool {
 	if held.isGiven() || held.node == nil {
 		return !held.isGiven()
+	}
+
+	if held.node.Kind == shimast.KindNewExpression && search.analyzer.makesOwnList(held.node) {
+		return false
 	}
 
 	return held.node.Kind != shimast.KindArrayLiteralExpression &&

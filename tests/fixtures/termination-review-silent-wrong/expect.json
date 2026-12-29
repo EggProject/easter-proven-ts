@@ -3,6 +3,15 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP200",
+        "file": "src/class-that-gives-another-object.ts",
+        "line": 12,
+        "contains": [
+          "Contract not proven for end of the for loop in walk.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/code-without-a-call.ts",
         "line": 67,
