@@ -73,7 +73,8 @@ func (analyzer *Analyzer) onlyWrite(loop *shimast.Node, variable *shimast.Symbol
 	}
 
 	search := analyzer.onlyAssignment(loop, variable)
-	if search == nil || !everyRound(loop, func(node *shimast.Node) bool { return node == search }) {
+	if search == nil || analyzer.loopAround(search) != loop ||
+		!analyzer.everyRound(loop, func(node *shimast.Node) bool { return node == search }) {
 		return nil
 	}
 

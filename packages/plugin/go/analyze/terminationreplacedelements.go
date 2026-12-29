@@ -41,7 +41,7 @@ func (analyzer *Analyzer) replacesElement(target *shimast.Node, list *shimast.Sy
 // isShownBefore reports whether a condition directly in front of a node shows an element
 // that nothing takes away up to an end.
 func (analyzer *Analyzer) isShownBefore(node *shimast.Node, element elementOf, end int) bool {
-	return slices.ContainsFunc(conditionsBefore(node), func(shown shownCondition) bool {
+	return slices.ContainsFunc(analyzer.conditionsBefore(node), func(shown shownCondition) bool {
 		return analyzer.showsElement(shown, element) && analyzer.keepsEveryElement(element.list, shown.expression, end)
 	})
 }
@@ -70,7 +70,7 @@ func endOfStatement(target *shimast.Node) int {
 // conditionsBefore are the conditions directly in front of a node that decide whether it
 // runs: that of the statement or the operator around it, and those of the statements
 // before it that leave the block.
-func conditionsBefore(node *shimast.Node) []shownCondition {
+func (analyzer *Analyzer) conditionsBefore(node *shimast.Node) []shownCondition {
 	switch parent := node.Parent; parent.Kind {
 	case shimast.KindIfStatement:
 		branches := parent.AsIfStatement()
@@ -85,7 +85,9 @@ func conditionsBefore(node *shimast.Node) []shownCondition {
 	case shimast.KindBinaryExpression:
 		return shownByOperator(node, parent.AsBinaryExpression())
 	case shimast.KindBlock:
-		return shownByLeaving(parent.AsBlock().Statements.Nodes, node)
+		return analyzer.shownByLeaving(parent.AsBlock().Statements.Nodes, node)
+	case shimast.KindCaseClause, shimast.KindDefaultClause:
+		return analyzer.shownByLeaving(parent.Statements(), node)
 	default:
 		return nil
 	}
@@ -119,9 +121,11 @@ func shownInBranch(node, condition, whenTrue, whenFalse *shimast.Node) []shownCo
 	}
 }
 
-// shownByLeaving are the conditions of the statements before one in a block whose branch
-// leaves the block: they were false when the statement runs.
-func shownByLeaving(statements []*shimast.Node, node *shimast.Node) []shownCondition {
+// shownByLeaving are the conditions of the statements before one in a block of which one branch
+// goes on nowhere in the block: the statement runs only behind the other branch.
+func (analyzer *Analyzer) shownByLeaving(statements []*shimast.Node, node *shimast.Node) []shownCondition {
+	search := analyzer.newPathSearch(func(*shimast.Node) bool { return false })
+
 	var shown []shownCondition
 
 	for _, statement := range statements {
@@ -129,27 +133,22 @@ func shownByLeaving(statements []*shimast.Node, node *shimast.Node) []shownCondi
 			break
 		}
 
-		if statement.Kind == shimast.KindIfStatement && leavesBlock(statement.AsIfStatement().ThenStatement) {
-			shown = append(shown, shownCondition{expression: statement.AsIfStatement().Expression, isTrue: false})
+		if statement.Kind != shimast.KindIfStatement {
+			continue
+		}
+
+		branches := statement.AsIfStatement()
+
+		if !search.in(branches.ThenStatement).falls {
+			shown = append(shown, shownCondition{expression: branches.Expression, isTrue: false})
+		}
+
+		if branches.ElseStatement != nil && !search.in(branches.ElseStatement).falls {
+			shown = append(shown, shownCondition{expression: branches.Expression, isTrue: true})
 		}
 	}
 
 	return shown
-}
-
-// leavesBlock reports whether a branch ends with a statement that goes on nowhere behind it
-// in the block around it.
-func leavesBlock(branch *shimast.Node) bool {
-	if branch.Kind == shimast.KindBlock {
-		statements := branch.AsBlock().Statements.Nodes
-
-		return len(statements) > settings.EmptyLength && leavesBlock(statements[len(statements)-singleMember])
-	}
-
-	return slices.Contains([]shimast.Kind{
-		shimast.KindReturnStatement, shimast.KindThrowStatement, shimast.KindBreakStatement,
-		shimast.KindContinueStatement,
-	}, branch.Kind)
 }
 
 // showsElement reports whether a condition that was true, or false, shows that a list has an

@@ -1,0 +1,227 @@
+=== rounds catch frozen
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    try {
+      queue.pop();
+    } catch {
+      console.log("x");
+    }
+  }
+}
+
+=== rounds catch work before
+want: [CP200] Contract not proven for end of the while loop in f
+const work = (one: number): void => {
+  if (one > 0) {
+    throw new Error("x");
+  }
+};
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    try {
+      work(1);
+      queue.shift();
+    } catch {
+      console.log("x");
+    }
+  }
+}
+
+=== rounds inner search
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): void {
+  let at = text.indexOf("a");
+  let i = 0;
+  while (at !== -1) {
+    do {
+      at = text.indexOf("a", at + 1);
+      i = (i + 1) % 2;
+    } while (i !== 0);
+  }
+}
+
+=== rounds inner exec
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): void {
+  const p = /a/gu;
+  let m = p.exec(text);
+  let i = 0;
+  while (m) {
+    do {
+      m = p.exec(text);
+      i = (i + 1) % 2;
+    } while (i !== 0);
+  }
+}
+
+=== rounds one branch
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], first: boolean): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    if (first) {
+      queue.pop();
+    } else {
+      console.log(1);
+    }
+  }
+}
+
+=== rounds switch missing
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], mode: "a" | "b" | "c"): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    switch (mode) {
+      case "a":
+        queue.pop();
+        break;
+      case "b":
+        queue.shift();
+        break;
+    }
+  }
+}
+
+=== rounds break in label
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    inner: {
+      if (queue.length > 1) {
+        break inner;
+      }
+      queue.pop();
+    }
+  }
+}
+
+=== rounds chain
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(
+  given: readonly number[],
+  other: { readonly step: (n: number | undefined) => void } | undefined,
+): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    other?.step(queue.pop());
+  }
+}
+
+=== rounds condition or
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string, always: boolean): number {
+  const p = /a/gu;
+  let m: RegExpExecArray | null = null;
+  let count = 0;
+  while (always || (m = p.exec(text)) !== null) {
+    count = m === null ? 0 : 1;
+  }
+  return count;
+}
+
+=== rounds fill caught
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(limit: number): void {
+  const list: number[] = [];
+  if (!Number.isSafeInteger(limit)) {
+    return;
+  }
+  while (list.length < limit) {
+    try {
+      list.push(1);
+      list.length = 4294967295;
+    } catch {
+      list.length = 4294967295;
+    }
+  }
+}
+
+=== rounds else goes on
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    queue.pop();
+    if (queue.length > 0) {
+      console.log(1);
+    } else {
+      console.log(2);
+    }
+    queue[0] = 1;
+  }
+}
+
+=== rounds case goes on
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], mode: "a" | "b"): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    queue.pop();
+    switch (mode) {
+      case "a":
+        if (queue.length === 0) {
+          console.log(1);
+        }
+        queue[0] = 1;
+        break;
+      default:
+    }
+  }
+}
+
+=== rounds case falls in
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], mode: "a" | "b"): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    queue.pop();
+    switch (mode) {
+      case "b":
+        if (queue.length === 0) {
+          return;
+        }
+      case "a":
+        queue[0] = 1;
+        break;
+      default:
+    }
+  }
+}
+
+=== rounds finally continue
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    try {
+      queue.pop();
+    } finally {
+      continue;
+    }
+  }
+}
+
+=== rounds variable in catch
+want: [CP200] Contract not proven for end of the while loop in f
+const bad = (n: number): void => {
+  if (n > 1) {
+    throw new Error("x");
+  }
+};
+export function f(text: string): void {
+  const p = /a/gu;
+  let m = p.exec(text);
+  let i = 0;
+  while (m) {
+    try {
+      i += 1;
+      bad(i);
+      m = p.exec(text);
+    } catch {
+      console.log("x");
+    }
+  }
+}

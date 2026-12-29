@@ -41,7 +41,14 @@ func (prover *prover) takesFromList(loop *shimast.Node, fact shownFact) bool {
 
 	return prover.analyzer.isArrayLike(prover.analyzer.checker.GetTypeAtLocation(taken.list)) &&
 		prover.analyzer.replacedOperationOf(taken.list) == "" && taken.staysOne() && taken.getsNothing() &&
-		everyRound(loop, taken.isTakenBy) && taken.checksFall(read)
+		taken.everyRound() && taken.checksFall(read)
+}
+
+// everyRound reports whether every round takes an element from the list.
+func (taken *takenList) everyRound() bool {
+	return taken.prover.analyzer.everyRound(taken.found.loop, func(node *shimast.Node) bool {
+		return taken.isTakenBy(node) && !isCaught(node, taken.found.loop)
+	})
 }
 
 // checksFall notes the check of the length, and reports whether it has a place. It is the
@@ -74,7 +81,9 @@ func (prover *prover) takesFromPath(loop *shimast.Node, variable *shimast.Symbol
 
 	return analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(taken.list)) &&
 		analyzer.replacedOperationOf(taken.list) == "" && taken.staysOne() && taken.getsNothing() &&
-		taken.isTakenByCall(call) && everyRound(loop, func(node *shimast.Node) bool { return node == call }) &&
+		taken.isTakenByCall(call) && analyzer.everyRound(loop, func(node *shimast.Node) bool {
+		return node == call && !isCaught(node, loop)
+	}) &&
 		taken.checksFall(taken.list)
 }
 

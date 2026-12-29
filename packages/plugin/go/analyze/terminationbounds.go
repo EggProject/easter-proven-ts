@@ -58,7 +58,7 @@ func (found *growth) staysInBounds(target, index *shimast.Node, list *shimast.Sy
 		// A round of a loop around the write runs after the round before it.
 		end = max(end, endOfRepetition(node))
 
-		for _, shown := range conditionsBefore(node) {
+		for _, shown := range question.analyzer.conditionsBefore(node) {
 			question.addCondition(shown, atPlace{start: shown.expression, end: end}, list)
 		}
 	}

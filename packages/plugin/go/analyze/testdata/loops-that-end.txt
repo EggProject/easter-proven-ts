@@ -1,0 +1,55 @@
+=== rounds catch own
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    try {
+      queue.pop();
+    } catch {
+      console.log("x");
+    }
+  }
+}
+
+=== rounds catch work
+const work = (one: number): void => {
+  if (one > 1) {
+    throw new Error("x");
+  }
+};
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    try {
+      const one = queue.shift();
+      work(one ?? 0);
+    } catch {
+      console.log("x");
+    }
+  }
+}
+
+=== rounds switch every
+export function f(given: readonly number[], mode: "a" | "b"): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    switch (mode) {
+      case "a":
+        queue.pop();
+        break;
+      case "b":
+        queue.shift();
+        break;
+    }
+  }
+}
+
+=== rounds condition and
+export function f(text: string, limit: number): number {
+  const p = /a/gu;
+  let m: RegExpExecArray | null = null;
+  let count = 0;
+  while (count < limit && (m = p.exec(text)) !== null) {
+    count += m.index > 100 ? 0 : 0;
+  }
+  return count;
+}
