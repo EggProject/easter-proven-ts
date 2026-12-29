@@ -90,7 +90,7 @@ npm test -- format       # these run only by their name: format, lint-go, lint-t
 ```
 
 - **Compared with another commit:** set `TURBO_SCM_BASE` to it.
-- **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test` once before it, because it writes `turbo-cache-key.json`.
+- **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test -- format` once before it, because every run of `npm test`, also with a name, writes `turbo-cache-key.json`.
 - **One run at a time in a checkout.** Two would build the plugin into the same folder.
 - **Without a network** a z3 package that is not in place cannot be downloaded, and the tasks that need it fail with its build, on every computer, after `DOWNLOAD_RETRIES` more tries. The others still run. z3 is no tool that somebody installs, and whose test may skip itself on a computer without it: the repository makes this package itself, so without it a task of the repository has failed.
 - **After a change of `package-lock.json`** run `npm ci`. With other installed packages `npm test` and every task stop, because a run would store what the old packages gave as the result of the new ones.
@@ -158,6 +158,7 @@ A fixture is a package, so that a change of its files runs only its own test:
 
 1. Give its folder a `package.json` like the ones beside it, with the name `@easter-proven-ts/fixture-<folder>`. npm leaves a name that equals the folder out of the lock file, and then [scripts/audit.mjs](../scripts/audit.mjs) refuses the lock file.
 2. Add the folder to `workspaces` in the `package.json` of the root, in the order of the alphabet, and run `npm install`, which writes it into the lock file. The same program refuses a pattern there, so every folder stands in the list.
-3. Run `npm test -- fixtures`.
+3. Run `npm test -- format`, which also writes `turbo-cache-key.json`, and then the new fixture alone: `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-<folder>`. `npm test -- fixtures` would run every fixture when the plugin changed too.
+4. Run `node --test tests/tasks.test.mjs`.
 
-[tests/tasks.test.mjs](../tests/tasks.test.mjs) fails when one of them was forgotten.
+[tests/tasks.test.mjs](../tests/tasks.test.mjs) fails when the first or the second step was forgotten.
