@@ -555,7 +555,7 @@ A function that is not in the list, and every function of a package that the pro
 - **The time.** `for (let index = 0; index < 9007199254740991; index++) {}` ends. With a thousand million rounds in a second that takes 104 days.
 - **A regular expression that needs exponential time.** `/^(a+)+$/` on 28 letters `a` and a `!` took 2.4 seconds, and each further letter doubles the time.
 - **A value that contains itself, where no walk proves anything about it.** The emitted check of a type follows the same fields as the type. For a value with a circle, in a function that does not walk it, and for a value that is deeper than the stack, this check ends with `RangeError: Maximum call stack size exceeded` and not with a `ContractViolation` ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)). A function that walks the value gets [the check for a cycle](#what-the-emitted-check-does) in front of it.
-- **The memory and the limits of an engine.** A `Set` in V8 throws an error after 16,777,216 elements, a text when it gets longer than about 2^29 letters. A loop that would end only by such an error counts as endless.
+- **The memory and the limits of an engine.** A `Set` in V8 throws an error after 16,777,216 elements, a text when it gets longer than about 2^29 letters. A loop that would end only by such an error counts as endless. A list is the exception where its limit is a value that comes from outside: with a limit that a list can reach the loop ends normally, and with a larger one `push` throws a `RangeError`, as [ECMAScript](https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraysetlength) says and not an engine. A limit that is always larger than 4294967295 is endless there too.
 
 ## Where it is in the code
 

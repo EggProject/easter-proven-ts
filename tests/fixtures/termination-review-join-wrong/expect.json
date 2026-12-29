@@ -4,9 +4,57 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/collection-adds-itself.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion new Names -> Names.add -> new Names."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-adds-itself.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the recursion new Runner -> Runner.add -> again -> new Runner."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-adds-itself.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the recursion new Pairs -> Pairs.set -> more -> new Pairs."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-adds-itself.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the recursion new Behind -> Behind.add -> third -> new Behind."
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/flat-map-own-list.ts",
         "line": 4,
         "contains": ["End not proven for the recursion Names.again -> Names.again."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-limit-always-too-large.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in filledByConstant."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-limit-always-too-large.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in filledBehindATest."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-limit-always-too-large.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in filledToAnyNumber."]
       },
       {
         "code": "CP200",

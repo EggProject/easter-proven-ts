@@ -132,12 +132,12 @@ func (prover *prover) emptiesList(loop *shimast.Node, list *shimast.Symbol) bool
 }
 
 // fillsList reports whether every round of a loop adds an element to a list, nothing
-// takes one away, and the limit in the condition is at most 2 ** 53 - 1.
+// takes one away, and a list can get as long as the limit in the condition.
 func (prover *prover) fillsList(loop *shimast.Node, list *shimast.Symbol, limit *shimast.Node) bool {
 	found := prover.analyzer.growthIn(loop)
 
 	return prover.analyzer.isOnlyHolder(list, loop) && !found.shortened[list] && !found.isAssigned(list) &&
-		prover.isReachable(found, limit, longestLength) &&
+		(prover.isReachable(found, limit, longestLength) || prover.canBeReached(found, limit)) &&
 		everyRound(loop, func(node *shimast.Node) bool {
 			return (prover.analyzer.isListCall(node, list, pushMethod) ||
 				prover.analyzer.isListCall(node, list, unshiftMethod)) &&
@@ -170,6 +170,23 @@ func (prover *prover) isReachable(found *growth, limit *shimast.Node, longest fl
 	return isKnown && known.isScalar() && !known.mayBeAbsent() && known.term.Sort == smt.Float &&
 		prover.proves(prover.allPositions(), prover.path,
 			smt.Compare(settings.LessOrEqual, known.term, smt.Number(longest)))
+}
+
+// canBeReached reports whether a limit that does not change in the loop is a safe integer that a
+// list can reach in some runs. In the other ones push throws a RangeError, because no list gets
+// longer than 2 ** 32 - 1 (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraysetlength),
+// so the loop ends there too. A limit that no list can reach is a loop that ends only by this
+// error, and it counts as endless.
+func (prover *prover) canBeReached(found *growth, limit *shimast.Node) bool {
+	symbol := prover.analyzer.variableOf(limit)
+	if symbol == nil || !prover.isReachable(found, limit, smt.LargestSafeInteger) {
+		return false
+	}
+
+	known, _ := prover.state.get(symbol)
+
+	return !prover.proves(prover.allPositions(), prover.path,
+		smt.Compare(settings.GreaterThan, known.term, smt.Number(longestLength)))
 }
 
 // readsSize reports whether an expression reads the length of a text or of a list.

@@ -123,10 +123,36 @@ func (flow *programFlow) runEntries(run *libraryRun) {
 
 	for adding, collections := range map[string]string{setMethod: "Map WeakMap", "add": "Set WeakSet"} {
 		if slices.Contains(wordsOf(collections), collection) {
-			entry := []*valueCell{run.contents, run.contents}
-			flow.runMember(run.call.site, run.call.receiver, adding, entry, flow.ignored)
+			entry := flow.entriesGiven(run.call, adding == setMethod)
+			flow.runMember(
+				run.call.site, run.call.receiver, adding, []*valueCell{entry, entry}, flow.ignored,
+			)
 		}
 	}
+}
+
+// entriesGiven is what such a constructor gives its method: the elements of its argument, or for
+// a Map what those hold, and nothing of the new object. Behind a spread the argument can be a
+// list of arguments.
+func (flow *programFlow) entriesGiven(call *callFlow, areEntries bool) *valueCell {
+	given := newCell()
+
+	for _, argument := range call.arguments {
+		elements := []*valueCell{flow.iterate(call.site, argument)}
+		if call.spread {
+			elements = append(elements, flow.iterate(call.site, elements[settings.FirstElement]))
+		}
+
+		for _, element := range elements {
+			if areEntries {
+				flow.eachOrGroup(element, func(held *entity) { flow.membersOf(held, given) })
+			} else {
+				flow.move(element, given)
+			}
+		}
+	}
+
+	return given
 }
 
 // passLater gives the callback of a timer the arguments behind the time
@@ -603,8 +629,23 @@ func (flow *programFlow) runOwn(call *callFlow, behaviour endingFunction, conten
 
 	flow.convertNumbers(call)
 
-	for _, value := range append([]*valueCell{call.receiver}, call.arguments...) {
-		flow.each(value, func(held *entity) { flow.runOverridden(call.site, behaviour, held) })
+	flow.each(call.receiver, func(held *entity) { flow.runOverridden(call.site, behaviour, held) })
+
+	for _, argument := range call.arguments {
+		flow.each(argument, func(held *entity) { flow.runGivenOwn(call.site, behaviour, held) })
+	}
+}
+
+// runGivenOwn is runOverridden for an argument. A function of the list makes no object of a
+// class that it gets, as push keeps the class: only its own object names the constructor
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-arrayspeciescreate).
+func (flow *programFlow) runGivenOwn(site *shimast.Node, behaviour endingFunction, held *entity) {
+	switch {
+	case behaviour.clause == "":
+		flow.runOverridden(site, behaviour, held)
+	case (behaviour.overrides || held.kind == classEntity) && flow.belongsToLibrary(held):
+		flow.runOverriding(site, held)
+	default:
 	}
 }
 
