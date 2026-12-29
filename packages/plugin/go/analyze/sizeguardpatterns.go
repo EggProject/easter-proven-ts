@@ -118,6 +118,10 @@ func (analyzer *Analyzer) typeGivenTo(pattern *shimast.Node) *shimchecker.Type {
 	switch around := part.Parent; around.Kind {
 	case shimast.KindPropertyAssignment:
 		return analyzer.typeOfField(analyzer.typeGivenTo(around.Parent), around.Name())
+	case shimast.KindForOfStatement:
+		if list := analyzer.checker.GetTypeAtLocation(around.Expression()); analyzer.isAlwaysList(list) {
+			return analyzer.checker.GetNumberIndexType(list)
+		}
 	case shimast.KindArrayLiteralExpression:
 		if list := analyzer.typeGivenTo(around); list != nil && analyzer.isAlwaysList(list) {
 			return analyzer.checker.GetNumberIndexType(list)

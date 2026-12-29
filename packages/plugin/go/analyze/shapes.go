@@ -651,6 +651,17 @@ func (analyzer *Analyzer) standardLibraryShape(typeNode *shimast.Node, name stri
 		return resolved
 	}
 
+	if len(members) == singleMember && members[elementMember].kind == shapeArray {
+		// The compiler gives both the type of the list itself.
+		switch name {
+		case "NonNullable":
+			return members[elementMember]
+		case "Readonly":
+			return readonlyOf(members[elementMember], nodeText(sourceFileOf(typeNode), typeNode))
+		default:
+		}
+	}
+
 	build, found := standardLibraryShapes()[name]
 	if !found || len(members) != build.arguments {
 		return analyzer.outsideShape(typeNode)

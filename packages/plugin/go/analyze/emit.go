@@ -520,8 +520,17 @@ func (edits *fileEdits) renderBetween(start, end int, belongs func(change edit) 
 	text := edits.file.Text()
 	written := start
 
-	for _, change := range edits.edits {
-		if change.position < written || change.position > end || !belongs(change) {
+	// Only the edits of this text are looked at: every moved node asks for its own.
+	first, _ := slices.BinarySearchFunc(edits.edits, start, func(change edit, position int) int {
+		return cmp.Compare(change.position, position)
+	})
+
+	for _, change := range edits.edits[first:] {
+		if change.position > end {
+			break
+		}
+
+		if change.position < written || !belongs(change) {
 			continue
 		}
 

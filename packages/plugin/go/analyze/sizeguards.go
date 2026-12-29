@@ -410,7 +410,12 @@ func (analyzer *Analyzer) knownReadersEnd(generator *shimast.Node) bool {
 
 	analyzer.guards.readers[generator] = true
 	ends := analyzer.everyReaderEnds(generator, map[*shimast.Node]bool{})
-	analyzer.guards.readers[generator] = ends
+	if ends {
+		analyzer.guards.readers[generator] = true
+	} else {
+		// A loop that is not judged yet can still turn out to end, so this is no final answer.
+		delete(analyzer.guards.readers, generator)
+	}
 
 	return ends
 }

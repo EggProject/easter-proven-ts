@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 
+	shimcompiler "github.com/microsoft/typescript-go/shim/compiler"
+	"github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
 
@@ -434,7 +436,8 @@ func loadRewritten(commandFlags flags, analysed *driver.Program, result *analyze
 	return loadProgram(commandFlags, &loadOptions)
 }
 
-// emit writes JavaScript from the source with runtime checks inserted.
+// emit writes JavaScript from the source with runtime checks inserted, and the declarations
+// from the source without them.
 func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) int {
 	loaded, found := loadRewritten(commandFlags, analysed, result)
 	if !found {
@@ -442,7 +445,31 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 	}
 	defer loaded.close()
 
-	_, emitDiagnostics, emitError := loaded.program.EmitAllRaw(nil)
+	if status := writeOutput(commandFlags, loaded.program, false); status != exitSuccess ||
+		!analysed.ParsedConfig.CompilerOptions().GetEmitDeclarations() {
+		return status
+	}
+
+	// The checks have types of their own, and a declaration of an exported value would show
+	// them, so the declarations come from the source as it is written.
+	return writeOutput(commandFlags, analysed, true)
+}
+
+// writeOutput writes the declaration files of a program, or all its other files.
+func writeOutput(commandFlags flags, program *driver.Program, declarations bool) int {
+	writeFile := func(name tspath.RootedFilePath, text string, data *shimcompiler.WriteFileData) error {
+		if isDeclarationOutput(string(name)) != declarations {
+			return nil
+		}
+
+		if writeError := driver.DefaultWriteFile(string(name), text); writeError != nil {
+			return fmt.Errorf("write %s: %w", name, writeError)
+		}
+
+		return nil
+	}
+
+	_, emitDiagnostics, emitError := program.EmitAllRaw(writeFile)
 	if emitError != nil {
 		failureLog().Printf("emit failed: %v", emitError)
 
@@ -456,6 +483,13 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 	}
 
 	return exitSuccess
+}
+
+// isDeclarationOutput reports whether TypeScript writes a declaration, or its map, to a file.
+func isDeclarationOutput(name string) bool {
+	name = strings.TrimSuffix(name, ".map")
+
+	return strings.HasSuffix(name, ".d.ts") || strings.HasSuffix(name, ".d.mts") || strings.HasSuffix(name, ".d.cts")
 }
 
 // envelopeDiagnostic is a diagnostic in the envelope of a transform, in the form

@@ -412,67 +412,6 @@ func (analyzer *Analyzer) hasLengthOfList(expression *shimast.Node) bool {
 	})
 }
 
-// isCertainList reports whether an expression gives a list or a text of the language, and not
-// only a value with the type of one: a class of the program can have that type and a length of
-// its own. The library or a literal makes it, or the function checks it at its entry.
-func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
-	if outerAssertion(expression) != nil || !analyzer.hasLengthOfList(expression) {
-		return false
-	}
-
-	if analyzer.isPlainList(expression) || analyzer.isCheckedText(expression) {
-		return true
-	}
-
-	expression = skipOuter(expression)
-	if expression.Kind == shimast.KindConditionalExpression {
-		branches := expression.AsConditionalExpression()
-
-		return analyzer.isCertainList(branches.WhenTrue) && analyzer.isCertainList(branches.WhenFalse)
-	}
-
-	symbol := analyzer.namedVariable(expression)
-	if symbol == nil || symbol.ValueDeclaration() == nil || analyzer.isAssignedAnywhere(symbol) {
-		return false
-	}
-
-	declaration := symbol.ValueDeclaration()
-	if declaration.Kind == shimast.KindParameter {
-		return analyzer.checksList(declaration) && runsBehindEntry(expression, declaration)
-	}
-
-	// The value stands in front of the expression, so the search goes only back.
-	return isNamedConstant(declaration) && sourceFileOf(declaration) == sourceFileOf(expression) &&
-		declaration.End() <= expression.Pos() && analyzer.isCertainList(declaration.Initializer())
-}
-
-// checksList reports whether the check at the entry of a function makes sure that a parameter
-// is what its type says, as far as a list and a text are concerned: a test such as
-// Array.isArray(value) then leaves nothing else that has the type of a list.
-func (analyzer *Analyzer) checksList(declaration *shimast.Node) bool {
-	parameter := declaration.AsParameterDeclaration()
-	if parameter.DotDotDotToken != nil {
-		return declaration.Name().Kind == shimast.KindIdentifier
-	}
-
-	return parameter.Type != nil && declaration.Name().Kind == shimast.KindIdentifier &&
-		holdsNoOtherObject(analyzer.shapeOf(parameter.Type))
-}
-
-// holdsNoOtherObject reports whether the check of a type lets no object pass that is no list.
-func holdsNoOtherObject(checked *shape) bool {
-	switch checked.kind {
-	case shapeArray, shapeTuple, shapeLiteral, shapeTypeof:
-		return true
-	case shapeScalar:
-		return checked.contract.DefinitionError == nil
-	case shapeUnion:
-		return len(checked.members) > settings.EmptyLength && all(checked.members, holdsNoOtherObject)
-	default:
-		return false
-	}
-}
-
 // literalIndex returns the array index a value is when it is a number
 // literal (written in place or held by a constant), or false.
 func literalIndex(index value) (int, bool) {
