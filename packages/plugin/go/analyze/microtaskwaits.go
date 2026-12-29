@@ -156,6 +156,12 @@ func (search *silenceSearch) ofName(name *shimast.Node) silence {
 		return alwaysSilent
 	}
 
+	return search.ofConstant(declaration)
+}
+
+// ofConstant is what the declaration of a constant makes, and the answer of an earlier question
+// where one is asked again.
+func (search *silenceSearch) ofConstant(declaration *shimast.Node) silence {
 	question := silenceQuestion{node: declaration, isRace: search.isRace}
 	if search.asked[question] || declaration.Kind != shimast.KindVariableDeclaration ||
 		!isConstantDeclaration(declaration) || declaration.Initializer() == nil {
@@ -164,7 +170,8 @@ func (search *silenceSearch) ofName(name *shimast.Node) silence {
 
 	search.asked[question] = true
 
-	if answer = search.ofAwaited(declaration.Initializer()); answer != mayWaitOutside {
+	answer := search.ofAwaited(declaration.Initializer())
+	if answer != mayWaitOutside {
 		search.known[question] = answer
 	}
 

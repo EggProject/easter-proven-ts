@@ -445,6 +445,7 @@ func (edits *fileEdits) render() string {
 	names := slices.Sorted(maps.Keys(edits.helpers))
 
 	var helpers strings.Builder
+
 	if len(names) > settings.EmptyLength {
 		edits.rememberChecks()
 
@@ -474,13 +475,7 @@ func (edits *fileEdits) render() string {
 // captureLibrary keeps the functions of the library that the helpers call, in front of the
 // first statement: a global that is replaced later cannot weaken a check.
 func (edits *fileEdits) captureLibrary() {
-	if edits.checksArrays || edits.asksSizes() || edits.checksTypes {
-		edits.capture(isArrayHelper, edits.global(arrayTypeName)+".isArray")
-	}
-
-	if edits.checksTypes || edits.asksSizes() {
-		edits.capture(isViewHelper, edits.global(bufferTypeName)+".isView")
-	}
+	edits.captureTypeTests()
 
 	if edits.checksCycles {
 		edits.captureForCycles()
@@ -495,6 +490,18 @@ func (edits *fileEdits) captureLibrary() {
 	if edits.copiesSteps {
 		edits.capture(iteratorKey, edits.global(symbolTypeName)+".iterator")
 		edits.capture(listIterator, edits.global(arrayTypeName)+".prototype["+edits.prefix+iteratorKey+"]")
+	}
+}
+
+// captureTypeTests keeps the functions that tell a list and a typed array apart from an object.
+func (edits *fileEdits) captureTypeTests() {
+	asksLists := edits.checksTypes || edits.asksSizes()
+	if edits.checksArrays || asksLists {
+		edits.capture(isArrayHelper, edits.global(arrayTypeName)+".isArray")
+	}
+
+	if asksLists {
+		edits.capture(isViewHelper, edits.global(bufferTypeName)+".isView")
 	}
 }
 

@@ -43,19 +43,20 @@ func (edits *fileEdits) rememberChecks() {
 
 	for _, name := range slices.Sorted(maps.Keys(edits.helpers)) {
 		checks.search(edits.helpers[name], checkedParts, func(together []*shape) {
-			rest := together
-
-			if slices.ContainsFunc(together, isObjectShape) {
-				rest = slices.DeleteFunc(slices.Clone(together), isObjectShape)
-
-				for _, current := range together {
-					checks.remembers[current] = isObjectShape(current)
-				}
-			}
-
-			checks.rememberLists(rest)
+			checks.rememberLists(checks.rememberObjects(together))
 		})
 	}
+}
+
+// rememberObjects lets the objects among some shapes remember, and gives the other shapes.
+func (checks rememberedChecks) rememberObjects(together []*shape) []*shape {
+	for _, current := range together {
+		if isObjectShape(current) {
+			checks.remembers[current] = true
+		}
+	}
+
+	return slices.DeleteFunc(slices.Clone(together), isObjectShape)
 }
 
 func isObjectShape(current *shape) bool { return current.kind == shapeObject }
@@ -65,19 +66,22 @@ func (checks rememberedChecks) rememberLists(rest []*shape) {
 	inner := rememberedChecks{judged: map[*shape]bool{}, remembers: checks.remembers}
 
 	for _, start := range rest {
-		inner.search(start, func(current *shape) iter.Seq[*shape] {
-			return func(yield func(part *shape) bool) {
-				for part := range checkedParts(current) {
-					if slices.Contains(rest, part) && !yield(part) {
-						return
-					}
-				}
-			}
-		}, func(together []*shape) {
+		inner.search(start, partsAmong(rest), func(together []*shape) {
 			for _, current := range together {
 				checks.remembers[current] = true
 			}
 		})
+	}
+}
+
+// partsAmong gives the checkedParts of a shape that are among some shapes.
+func partsAmong(shapes []*shape) func(current *shape) iter.Seq[*shape] {
+	return func(current *shape) iter.Seq[*shape] {
+		parts := slices.DeleteFunc(slices.Collect(checkedParts(current)), func(part *shape) bool {
+			return !slices.Contains(shapes, part)
+		})
+
+		return slices.Values(parts)
 	}
 }
 
@@ -104,19 +108,12 @@ func (checks rememberedChecks) search(
 
 // checkedParts are the shapes whose helpers the helper of a shape calls.
 func checkedParts(current *shape) iter.Seq[*shape] {
-	return func(yield func(part *shape) bool) {
-		for _, member := range current.members {
-			if !yield(member) {
-				return
-			}
-		}
-
-		for _, member := range current.fields {
-			if !yield(member.shape) {
-				return
-			}
-		}
+	parts := slices.Clone(current.members)
+	for _, member := range current.fields {
+		parts = append(parts, member.shape)
 	}
+
+	return slices.Values(parts)
 }
 
 // enters answers at once about a value that the check has met before.

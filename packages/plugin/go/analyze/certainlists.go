@@ -77,6 +77,12 @@ func (analyzer *Analyzer) isStatedOutside(list *shimast.Node) bool {
 		symbol.ValueDeclaration().Kind == shimast.KindParameter && !analyzer.isGivenAgain(symbol)
 }
 
+// makesCertainList reports whether new makes a list of the library, or one of a class of the
+// project.
+func (analyzer *Analyzer) makesCertainList(made *shimast.Node) bool {
+	return analyzer.isPlainList(made) || analyzer.makesOwnList(made)
+}
+
 // makesOwnList reports whether an expression makes an object of a class of the project that
 // extends Array.
 func (analyzer *Analyzer) makesOwnList(made *shimast.Node) bool {
@@ -105,15 +111,10 @@ func (analyzer *Analyzer) hasListClass(expression *shimast.Node) bool {
 // language, whose length no class can declare again
 // (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraycreate).
 func (analyzer *Analyzer) isListClass(class *shimast.Node) bool {
-	for seen := map[*shimast.Node]bool{}; ; {
-		base := baseClause(class)
-		if base == nil || seen[class] || constructorReturns(class) || hasDecorator(class) ||
-			!analyzer.isProjectFile(sourceFileOf(class)) {
-			return false
-		}
-
+	for seen := map[*shimast.Node]bool{}; !seen[class] && analyzer.makesPlainly(class); {
 		seen[class] = true
 
+		base := baseClause(class)
 		if base.Kind == shimast.KindExpressionWithTypeArguments {
 			base = base.Expression()
 		}
@@ -125,6 +126,14 @@ func (analyzer *Analyzer) isListClass(class *shimast.Node) bool {
 
 		class = analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(base)).ValueDeclaration()
 	}
+
+	return false
+}
+
+// makesPlainly reports whether a class of the project gives the object that its base has made.
+func (analyzer *Analyzer) makesPlainly(class *shimast.Node) bool {
+	return baseClause(class) != nil && !constructorReturns(class) && !hasDecorator(class) &&
+		analyzer.isProjectFile(sourceFileOf(class))
 }
 
 // isWrittenList reports whether an expression of a kind writes a list or a text in the code.
@@ -137,7 +146,7 @@ func isWrittenList(kind shimast.Kind) bool {
 func (search *originSearch) isCertainRead(expression *shimast.Node) bool {
 	switch expression.Kind {
 	case shimast.KindNewExpression:
-		return search.analyzer.isPlainList(expression) || search.analyzer.makesOwnList(expression)
+		return search.analyzer.makesCertainList(expression)
 	case shimast.KindCallExpression:
 		return search.isCertainCall(expression) || search.analyzer.readsGroup(expression)
 	case shimast.KindConditionalExpression:

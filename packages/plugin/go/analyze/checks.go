@@ -28,6 +28,8 @@ const (
 	functionKeyword   = "function "
 	checkedValue      = "checked"
 	noViolation       = "return \"\";"
+	returnStart       = "return "
+	returnEnd         = ";"
 	failIf            = "if (!"
 	failThen          = ") { return "
 	endBlock          = "; } "
@@ -210,7 +212,7 @@ func shapeLabel(current *shape) string {
 
 // conditional renders a check that is one condition.
 func (edits *fileEdits) conditional(current *shape, condition string) string {
-	return "return " + condition + " ? \"\" : " + edits.fail(current) + ";"
+	return returnStart + condition + " ? \"\" : " + edits.fail(current) + returnEnd
 }
 
 // part renders the check of a part of the value: the call of its helper
@@ -293,7 +295,7 @@ func (*fileEdits) firstFailure(checks []string) string {
 		return noViolation
 	}
 
-	return "return " + strings.Join(checks, orElse) + " || \"\";"
+	return returnStart + strings.Join(checks, orElse) + " || \"\";"
 }
 
 // returnFirstFailure ends the loop over the parts of a collection.
@@ -303,7 +305,7 @@ func (edits *fileEdits) returnFirstFailure(current *shape) string {
 
 // noBrokenPart ends the check of a collection behind this loop.
 func (edits *fileEdits) noBrokenPart(current *shape) string {
-	return "return " + edits.leaves(current, "\"\"") + ";"
+	return returnStart + edits.leaves(current, "\"\"") + returnEnd
 }
 
 // firstBrokenPart is firstFailure for the parts of a value.
@@ -312,7 +314,7 @@ func (edits *fileEdits) firstBrokenPart(current *shape, checks []string) string 
 		return edits.firstFailure(checks)
 	}
 
-	return edits.enters(current) + "return " + edits.leaves(current, strings.Join(checks, orElse)) + ";"
+	return edits.enters(current) + returnStart + edits.leaves(current, strings.Join(checks, orElse)) + returnEnd
 }
 
 // memberChecks renders the checks of the members of a union or
@@ -346,7 +348,8 @@ func (edits *fileEdits) objectCheckBody(current *shape) string {
 		checks = append(checks, check)
 	}
 
-	return failIf + isObjectCondition + failThen + edits.fail(current) + endBlock + edits.firstBrokenPart(current, checks)
+	return failIf + isObjectCondition + failThen + edits.fail(current) + endBlock +
+		edits.firstBrokenPart(current, checks)
 }
 
 // stopsWhenLarger starts a round of the check of a value, and ends it when the value got
@@ -363,8 +366,10 @@ func (edits *fileEdits) arrayCheckBody(current *shape) string {
 
 	loop := ""
 	if check != "" {
-		loop = edits.enters(current) + "let rounds = checked.length; for (let index = 0; index < checked.length; index++) { " +
-			edits.stopsWhenLarger(current) + check + edits.returnFirstFailure(current) + edits.noBrokenPart(current)
+		loop = edits.enters(current) + "let rounds = checked.length; " +
+			"for (let index = 0; index < checked.length; index++) { " +
+			edits.stopsWhenLarger(current) + check +
+			edits.returnFirstFailure(current) + edits.noBrokenPart(current)
 	}
 
 	return failIf + edits.isArrayCondition() + failThen + edits.fail(current) + endBlock + loop + noViolation
@@ -384,9 +389,7 @@ func (edits *fileEdits) tupleCheckBody(current *shape) string {
 
 	return failIf + settings.OpenParenthesis + edits.isArrayCondition() + " && checked.length === " + length +
 		settings.CloseParenthesis +
-		failThen + edits.fail(
-		current,
-	) + endBlock + edits.firstBrokenPart(current, checks)
+		failThen + edits.fail(current) + endBlock + edits.firstBrokenPart(current, checks)
 }
 
 func (edits *fileEdits) unionCheckBody(current *shape) string {
@@ -420,7 +423,8 @@ func (edits *fileEdits) mapCheckBody(current *shape) string {
 
 	loop := ""
 	if len(checks) > settings.EmptyLength {
-		loop = edits.enters(current) + "let rounds = checked.size; for (const entry of checked.entries()) { " + edits.stopsWhenLarger(current) +
+		loop = edits.enters(current) + "let rounds = checked.size; " +
+			"for (const entry of checked.entries()) { " + edits.stopsWhenLarger(current) +
 			strings.Join(checks, orElse) + edits.returnFirstFailure(current) + edits.noBrokenPart(current)
 	}
 
@@ -433,10 +437,9 @@ func (edits *fileEdits) setCheckBody(current *shape) string {
 
 	loop := ""
 	if check := edits.part(current.element(), "element", "path + \" element\""); check != "" {
-		loop = edits.enters(current) + "let rounds = checked.size; for (const element of checked.values()) { " + edits.stopsWhenLarger(
-			current,
-		) +
-			check + edits.returnFirstFailure(current) + edits.noBrokenPart(current)
+		loop = edits.enters(current) + "let rounds = checked.size; " +
+			"for (const element of checked.values()) { " + edits.stopsWhenLarger(current) + check +
+			edits.returnFirstFailure(current) + edits.noBrokenPart(current)
 	}
 
 	return failIf + condition + failThen + edits.fail(current) + endBlock + loop + noViolation

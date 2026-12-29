@@ -3,64 +3,78 @@ package analyze
 import (
 	"slices"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// waysOf are ways of every kind: with names that repeat, with one that is not known, and with
-// and without everything behind them.
+const rootOfWays = "root"
+
+// stepsOf are ways without a step, with one and with two, of names that repeat and of one that is
+// not known.
+func stepsOf() [][]string {
+	names := []string{"left", "right", elementsName, anyMember}
+	one := make([][]string, settings.EmptyLength, len(names))
+	two := make([][]string, settings.EmptyLength, len(names)*len(names))
+
+	for _, first := range names {
+		one = append(one, []string{first})
+
+		for _, second := range names {
+			two = append(two, []string{first, second})
+		}
+	}
+
+	return slices.Concat([][]string{{}}, one, two)
+}
+
+// waysOf are ways of every kind, with and without everything behind them.
 func waysOf(root any) []*givenOrigin {
-	ways := []*givenOrigin{}
-	steps := [][]string{{}}
+	steps := stepsOf()
+	ways := make([]*givenOrigin, settings.EmptyLength, len(steps)+len(steps))
 
-	for range 3 {
-		longer := [][]string{}
-
-		for _, start := range steps {
-			for _, name := range []string{"left", "right", elementsName, anyMember} {
-				longer = append(longer, append(slices.Clone(start), name))
-			}
-		}
-
-		for _, start := range steps {
-			for _, isDeep := range []bool{false, true} {
-				ways = append(ways, &givenOrigin{
-					root: root, steps: start, isDeep: isDeep, isAnswer: false, isReturned: false,
-				})
-			}
-		}
-
-		steps = longer
+	for _, taken := range steps {
+		end := &givenOrigin{root: root, steps: taken, isDeep: false, isAnswer: false, isReturned: false}
+		behind := *end
+		behind.isDeep = true
+		ways = append(ways, end, &behind)
 	}
 
 	return ways
 }
 
-// TestTheIndexOfWaysFindsWhatAWayLeadsTo verifies that the index names every way to which another
-// one leads, and for a way with known names no other way: otherwise a view asks all values of a
-// root again, and each of a hundred views passes over a hundred values that are not its own.
+// timesFound is how often the index gives one way for another one.
+func timesFound(asked, other *givenOrigin) int {
+	keys := asked.keysLedTo()
+
+	return len(slices.DeleteFunc(other.keysOf(), func(key wayKey) bool { return !slices.Contains(keys, key) }))
+}
+
+// TestTheIndexOfWaysFindsWhatAWayLeadsTo verifies that the index gives every way to which another
+// one leads, once.
 func TestTheIndexOfWaysFindsWhatAWayLeadsTo(test *testing.T) {
 	test.Parallel()
 
-	ways := waysOf("root")
-
-	for _, asked := range ways {
-		keys := asked.keysLedTo()
-
-		for _, other := range ways {
-			found := 0
-
-			for _, key := range other.keysOf() {
-				if slices.Contains(keys, key) {
-					found++
-				}
+	for _, asked := range waysOf(rootOfWays) {
+		for _, other := range waysOf(rootOfWays) {
+			if found := timesFound(asked, other); asked.leadsTo(other) && found != singleMember {
+				test.Errorf("the index gives %+v for %+v %d times", other, asked, found)
 			}
+		}
+	}
+}
 
-			switch leads := asked.leadsTo(other); {
-			case leads && found != 1:
-				test.Errorf("%v (deep %t) leads to %v (deep %t), which stands %d times in the index",
-					asked.steps, asked.isDeep, other.steps, other.isDeep, found)
-			case !leads && found > 0 && !asked.hasUnnamedStep() && !other.hasUnnamedStep():
-				test.Errorf("%v (deep %t) does not lead to %v (deep %t), which the index gives",
-					asked.steps, asked.isDeep, other.steps, other.isDeep)
+// TestTheIndexOfWaysGivesNoOtherWay verifies that the index gives a way with known names no way to
+// which it does not lead: otherwise a view asks all values of a root again, and each of a hundred
+// views passes over a hundred values that are not its own.
+func TestTheIndexOfWaysGivesNoOtherWay(test *testing.T) {
+	test.Parallel()
+
+	named := slices.DeleteFunc(waysOf(rootOfWays), (*givenOrigin).hasUnnamedStep)
+
+	for _, asked := range named {
+		for _, other := range named {
+			if timesFound(asked, other) != settings.EmptyLength && !asked.leadsTo(other) {
+				test.Errorf("the index gives %+v for %+v", other, asked)
 			}
 		}
 	}
@@ -71,12 +85,10 @@ func TestWaysOfTwoRootsStandApart(test *testing.T) {
 	test.Parallel()
 
 	for _, asked := range waysOf("one") {
-		for _, other := range waysOf("other") {
-			if slices.ContainsFunc(other.keysOf(), func(key wayKey) bool {
-				return slices.Contains(asked.keysLedTo(), key)
-			}) {
-				test.Errorf("%v of one root gives %v of another one", asked.steps, other.steps)
-			}
+		if slices.ContainsFunc(waysOf("other"), func(other *givenOrigin) bool {
+			return timesFound(asked, other) != settings.EmptyLength
+		}) {
+			test.Errorf("the index gives a way of another root for %+v", asked)
 		}
 	}
 }

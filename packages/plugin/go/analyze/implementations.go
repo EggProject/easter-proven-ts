@@ -417,13 +417,18 @@ func (analyzer *Analyzer) effectsOfMember(
 		analyzer.includeOthers(result, others, receiver)
 		analyzer.includeForeign(result, foreign)
 		analyzer.includeLibraryStore(result, key.name, receiver)
-
-		if declaration != nil {
-			result.namesPlacesOf(analyzer.effectsOf(declaration))
-		}
+		analyzer.namePlacesOf(result, declaration)
 
 		return result
 	})
+}
+
+// namePlacesOf lets the effects of a call name the places of the member that TypeScript resolves,
+// where another one does the same.
+func (analyzer *Analyzer) namePlacesOf(result *functionEffects, declaration *shimast.Node) {
+	if declaration != nil {
+		result.namesPlacesOf(analyzer.effectsOf(declaration))
+	}
 }
 
 func (analyzer *Analyzer) includeOthers(

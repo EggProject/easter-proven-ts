@@ -113,9 +113,7 @@
         "code": "CP201",
         "file": "src/promise-in-front-of-the-rounds.ts",
         "line": 12,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this round."
-        ],
+        "contains": ["Not proven that (anonymous function) goes on after this round."],
         "severity": "warning"
       },
       {
@@ -131,9 +129,7 @@
         "code": "CP201",
         "file": "src/promise-in-front-of-the-rounds.ts",
         "line": 16,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ],
+        "contains": ["Not proven that (anonymous function) goes on after this await."],
         "severity": "warning"
       },
       {
@@ -149,9 +145,7 @@
         "code": "CP201",
         "file": "src/promise-in-front-of-the-rounds.ts",
         "line": 21,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ],
+        "contains": ["Not proven that (anonymous function) goes on after this await."],
         "severity": "warning"
       },
       {
@@ -174,9 +168,7 @@
         "code": "CP201",
         "file": "src/promise-in-front-of-the-rounds.ts",
         "line": 29,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ],
+        "contains": ["Not proven that (anonymous function) goes on after this await."],
         "severity": "warning"
       },
       {
@@ -192,9 +184,7 @@
         "code": "CP201",
         "file": "src/promise-in-front-of-the-rounds.ts",
         "line": 35,
-        "contains": [
-          "Not proven that (anonymous function) goes on after this await."
-        ],
+        "contains": ["Not proven that (anonymous function) goes on after this await."],
         "severity": "warning"
       }
     ]
