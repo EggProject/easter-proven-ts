@@ -222,6 +222,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/getter-under-index.ts",
+        "line": 2,
+        "contains": ["End not proven for the call Array.from(...) in start."]
+      },
+      {
+        "code": "CP200",
         "file": "src/instanceof-outside.ts",
         "line": 1,
         "contains": [
@@ -275,12 +281,6 @@
       {
         "code": "CP200",
         "file": "src/map-constructor-set.ts",
-        "line": 1,
-        "contains": ["End not proven for the recursion Own.set -> Own.set."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/map-constructor-set.ts",
         "line": 2,
         "contains": ["End not proven for new Own(...) in loop."]
       },
@@ -309,16 +309,20 @@
         "contains": ["End not proven for the recursion run -> run."]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/method-written-on-array.ts",
         "line": 3,
-        "contains": ["End not proven for the recursion show -> (anonymous function) -> show."]
+        "contains": [
+          "Endless recursion: show -> (anonymous function) -> show calls itself again with the same arguments."
+        ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/method-written-on-date.ts",
         "line": 3,
-        "contains": ["End not proven for the recursion show -> (anonymous function) -> show."]
+        "contains": [
+          "Endless recursion: show -> (anonymous function) -> show calls itself again with the same arguments."
+        ]
       },
       {
         "code": "CP200",
@@ -357,10 +361,12 @@
         "contains": ["End not proven for the recursion new Item -> new Item."]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/override-as-field.ts",
         "line": 3,
-        "contains": ["End not proven for the recursion show -> toISOString -> show."]
+        "contains": [
+          "Endless recursion: show -> toISOString -> show calls itself again with the same arguments."
+        ]
       },
       {
         "code": "CP200",

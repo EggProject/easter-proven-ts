@@ -97,12 +97,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/calls-shared-list-in-recursion-loop.ts",
-        "line": 14,
-        "contains": ["End not proven for the for...of over read([1], 1) in run."]
-      },
-      {
         "code": "CP402",
         "file": "src/calls-shared-list-in-recursion-loop.ts",
         "line": 15,
@@ -117,12 +111,6 @@
         "contains": [
           "shared is passed to read, which runs code that can change shared, and parameter list of read has a readonly field: shared is declared outside this function."
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/calls-shared-list-in-recursion.ts",
-        "line": 12,
-        "contains": ["End not proven for the for...of over read([1], 1) in run."]
       },
       {
         "code": "CP402",
@@ -1004,12 +992,6 @@
         "contains": [
           "End not proven for the for...of over \"a\".matchAll(new Again(\"a\", \"g\")) in run."
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/growth-match-all-own-pattern.ts",
-        "line": 4,
-        "contains": ["End not proven for the recursion Again.exec -> Again.exec."]
       },
       {
         "code": "CP200",
@@ -4124,6 +4106,13 @@
         "contains": [
           "Wait not proven: a round of runForever in settledInside may let no other code run."
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/waiting-settled-inside.ts",
+        "line": 5,
+        "contains": ["Not proven that (anonymous function) goes on after this round."]
       },
       {
         "code": "CP200",

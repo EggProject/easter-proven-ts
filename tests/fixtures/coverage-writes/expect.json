@@ -629,6 +629,18 @@
         "contains": ["Contract not proven for return value of mergedPrice"]
       },
       {
+        "code": "CP100",
+        "file": "src/object-destructuring-assignment.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-destructuring-assignment.ts",
+        "line": 21,
+        "contains": ["return value of ofAPresentObjectWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/object-of-an-assignment.ts",
         "line": 13,
@@ -645,18 +657,6 @@
         "file": "src/object-of-an-assignment.ts",
         "line": 30,
         "contains": ["value assigned to other.price in changedWithoutATypeWrong can break"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/object-destructuring-assignment.ts",
-        "line": 11,
-        "contains": ["Contract violated: return value of changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/object-destructuring-assignment.ts",
-        "line": 21,
-        "contains": ["return value of ofAPresentObjectWrong"]
       },
       {
         "code": "CP200",
@@ -1085,6 +1085,14 @@
         "file": "src/weaker-write-in-a-field.ts",
         "line": 15,
         "contains": ["Contract not proven for variable item.price of field written when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/write-in-extends.ts",
+        "line": 14,
+        "contains": [
+          "Contract violated: value assigned to item.price in wrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
       }
     ]
   }

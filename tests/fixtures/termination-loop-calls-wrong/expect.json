@@ -55,6 +55,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/assign-setter.ts",
+        "line": 13,
+        "contains": ["End not proven for Object.assign(item, { price: n }) in assignSetter."]
+      },
+      {
+        "code": "CP200",
         "file": "src/assign-to-list.ts",
         "line": 3,
         "contains": [
@@ -73,6 +79,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/async-method.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Tool.step -> Node1.walk -> Tool.step."]
+      },
+      {
+        "code": "CP200",
         "file": "src/callback-field.ts",
         "line": 9,
         "contains": [
@@ -87,6 +99,12 @@
         "contains": [
           "items is used after it was captured by the function at src/callback-field.ts:16, which can run after probe returns."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-field.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Tool.step -> Node1.walk -> Tool.step."]
       },
       {
         "code": "CP200",
@@ -380,12 +398,23 @@
       },
       {
         "code": "CP200",
+        "file": "src/generator-method.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Tool.step -> Node1.walk -> Tool.step."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-of-class.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion Tool.next -> Node1.walk -> Tool.step -> Tool.next."
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/getter-of-class.ts",
         "line": 12,
-        "contains": [
-          "End not proven for the for...of over tool.items in getterOfClass.",
-          "this.items.push(1) at src/getter-of-class.ts:4 can add an element to tool.items during the traversal, and every added element is read too"
-        ]
+        "contains": ["End not proven for the for...of over tool.items in getterOfClass."]
       },
       {
         "code": "CP200",
@@ -415,15 +444,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/join-to-string.ts",
-        "line": 3,
-        "contains": [
-          "End not proven for the for...of over items in joinToString.",
-          "items.push(items[0]!) at src/join-to-string.ts:12 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/join-to-string.ts",
         "line": 10,
@@ -438,6 +458,12 @@
         "contains": [
           "items is used after it was captured by the function at src/join-to-string.ts:11, which can run after probe returns."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/join-to-string.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over items in joinToString."]
       },
       {
         "code": "CP200",
@@ -535,15 +561,6 @@
       {
         "code": "CP200",
         "file": "src/matches-of-own-pattern.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the recursion Loud.exec -> Loud.exec.",
-          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/matches-of-own-pattern.ts",
         "line": 14,
         "contains": [
           "End not proven for the for...of over items in matchesOfOwnPattern.",
@@ -575,6 +592,14 @@
       },
       {
         "code": "CP200",
+        "file": "src/matches-of-own-pattern.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over item.matchAll(pattern) in matchesOfOwnPattern."
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/max-value-of.ts",
         "line": 3,
         "contains": [
@@ -599,15 +624,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/method-assigned.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the for...of over tool.items in methodAssigned.",
-          "tool.items.push(value) at src/method-assigned.ts:16 can add an element to tool.items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/method-assigned.ts",
         "line": 16,
@@ -622,6 +638,12 @@
         "contains": [
           "tool is used after it was captured by the function at src/method-assigned.ts:16, which can run after probe returns."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-assigned.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over tool.items in methodAssigned."]
       },
       {
         "code": "CP200",
@@ -641,21 +663,18 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/method-of-subclass.ts",
-        "line": 13,
-        "contains": [
-          "End not proven for the for...of over items in methodOfSubclass.",
-          "all.push(value) at src/method-of-subclass.ts:8 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/method-of-subclass.ts",
         "line": 14,
         "contains": [
           "items is used after it was moved into parameter all of tool.add at src/method-of-subclass.ts:14 in an earlier iteration of the loop, which can store it, because its body is not visible."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-of-subclass.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over items in methodOfSubclass."]
       },
       {
         "code": "CP200",
@@ -694,11 +713,14 @@
       {
         "code": "CP200",
         "file": "src/method-pushes.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion Queue.add -> Node1.walk -> Queue.add."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-pushes.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over queue.items in methodPushes.",
-          "this.items.push(value) at src/method-pushes.ts:4 can add an element to queue.items during the traversal, and every added element is read too"
-        ]
+        "contains": ["End not proven for the for...of over queue.items in methodPushes."]
       },
       {
         "code": "CP200",
@@ -750,15 +772,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/pattern-key.ts",
-        "line": 3,
-        "contains": [
-          "End not proven for the for...of over items in patternKey.",
-          "items.push(items[0]!) at src/pattern-key.ts:12 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/pattern-key.ts",
         "line": 10,
@@ -773,6 +786,12 @@
         "contains": [
           "items is used after it was captured by the function at src/pattern-key.ts:11, which can run after probe returns."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-key.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over items in patternKey."]
       },
       {
         "code": "CP200",
@@ -830,15 +849,6 @@
         "file": "src/recursive-method.ts",
         "line": 5,
         "contains": [
-          "End not proven for the recursion Node1.walk -> new Item -> Node1.walk.",
-          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/recursive-method.ts",
-        "line": 5,
-        "contains": [
           "End not proven for the for...of over this.children in Node1.walk.",
           "child.children at src/recursive-method.ts:6 can add an element to this.children during the traversal, and every added element is read too"
         ]
@@ -862,6 +872,12 @@
         "file": "src/recursive-method.ts",
         "line": 12,
         "contains": ["End not proven for the recursion Node1.grow -> Node1.grow."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursive-method.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion Node1.walk -> get -> Node1.walk."]
       },
       {
         "code": "CP200",
@@ -1071,15 +1087,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/template-to-string.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for the for...of over items in templateToString.",
-          "items.push(items[0]!) at src/template-to-string.ts:13 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/template-to-string.ts",
         "line": 11,
@@ -1097,12 +1104,9 @@
       },
       {
         "code": "CP200",
-        "file": "src/template.ts",
-        "line": 3,
-        "contains": [
-          "End not proven for the for...of over items in template.",
-          "items.push(items[0]!) at src/template.ts:11 can add an element to items during the traversal, and every added element is read too"
-        ]
+        "file": "src/template-to-string.ts",
+        "line": 4,
+        "contains": ["End not proven for the for...of over items in templateToString."]
       },
       {
         "code": "CP403",
@@ -1119,6 +1123,12 @@
         "contains": [
           "items is used after it was captured by the function at src/template.ts:10, which can run after probe returns."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/template.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over items in template."]
       },
       {
         "code": "CP200",
@@ -1180,15 +1190,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/to-json-nested.ts",
-        "line": 3,
-        "contains": [
-          "End not proven for the for...of over items in toJsonNested.",
-          "items.push(items[0]!) at src/to-json-nested.ts:12 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/to-json-nested.ts",
         "line": 16,
@@ -1203,6 +1204,12 @@
         "contains": [
           "items is used after it was captured by the function at src/to-json-nested.ts:11, which can run after probe returns."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/to-json-nested.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over items in toJsonNested."]
       },
       {
         "code": "CP200",
@@ -1315,7 +1322,7 @@
         "code": "CP200",
         "file": "src/values-getter-class.ts",
         "line": 3,
-        "contains": ["End not proven for the recursion new Item -> new Item."]
+        "contains": ["End not proven for the recursion new Item -> get -> new Item."]
       }
     ]
   }

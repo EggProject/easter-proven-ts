@@ -153,6 +153,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/recursion-replace-symbol.ts",
+        "line": 3,
+        "contains": ["End not proven for found[Symbol.replace] in recursionReplaceSymbol."]
+      },
+      {
+        "code": "CP200",
         "file": "src/text-replaced.ts",
         "line": 8,
         "contains": [

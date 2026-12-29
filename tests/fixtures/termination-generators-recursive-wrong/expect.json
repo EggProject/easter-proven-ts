@@ -244,12 +244,24 @@
       },
       {
         "code": "CP200",
+        "file": "src/the-call-is-the-default-of-a-pattern.ts",
+        "line": 3,
+        "contains": ["End not proven for one step of g in g."]
+      },
+      {
+        "code": "CP200",
         "file": "src/the-call-stands-behind-a-logical-operator.ts",
         "line": 3,
         "contains": [
           "runForever of @easter-proven-ts/types",
           "End not proven for the recursion g -> g."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-call-stands-behind-a-logical-operator.ts",
+        "line": 3,
+        "contains": ["End not proven for one step of g in g."]
       },
       {
         "code": "CP200",
@@ -268,12 +280,24 @@
       },
       {
         "code": "CP200",
+        "file": "src/the-call-stands-behind-the-body-of-a-loop.ts",
+        "line": 3,
+        "contains": ["End not proven for one step of g in g."]
+      },
+      {
+        "code": "CP200",
         "file": "src/the-call-stands-in-a-clause-of-switch.ts",
         "line": 4,
         "contains": [
           "runForever of @easter-proven-ts/types",
           "End not proven for the recursion g -> g."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-call-stands-in-a-clause-of-switch.ts",
+        "line": 4,
+        "contains": ["End not proven for one step of g in g."]
       },
       {
         "code": "CP200",
@@ -337,6 +361,12 @@
           "runForever of @easter-proven-ts/types",
           "End not proven for the recursion g -> g."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-yield-star-stands-in-the-operand-of-the-yield.ts",
+        "line": 3,
+        "contains": ["End not proven for one step of g in g."]
       },
       {
         "code": "CP200",

@@ -109,12 +109,6 @@
       {
         "code": "CP200",
         "file": "src/placed-arguments.ts",
-        "line": 4,
-        "contains": ["End not proven for the recursion byCall -> byCall."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/placed-arguments.ts",
         "line": 5,
         "contains": ["End not proven for the recursion byApply -> byApply."]
       },
@@ -161,6 +155,14 @@
         "file": "src/placed-arguments.ts",
         "line": 12,
         "contains": ["End not proven for the recursion byText -> byText."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/placed-arguments.ts",
+        "line": 4,
+        "contains": [
+          "Endless recursion: byCall -> byCall calls itself again with the same arguments."
+        ]
       },
       {
         "code": "CP200",

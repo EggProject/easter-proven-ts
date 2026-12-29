@@ -18,13 +18,3 @@ export function inAStaticField(item: Item): void {
   }
   item.price = last;
 }
-function baseOf(price: number): new () => object {
-  return class {
-    readonly price = price;
-  };
-}
-export function inExtends(item: Item): void {
-  let last: number = 1;
-  class Local extends baseOf((last = -1)) {}
-  item.price = last;
-}

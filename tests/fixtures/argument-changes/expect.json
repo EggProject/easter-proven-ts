@@ -220,15 +220,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/apply-method.ts",
-        "line": 13,
-        "contains": [
-          "End not proven for the call lower.apply(...) in use",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [item] can have elements without an end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/apply-method.ts",
         "line": 14,
@@ -324,15 +315,6 @@
         "code": "CP200",
         "file": "src/array-from-callback.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the call Array.from(...) in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [1] can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/array-from-callback.ts",
-        "line": 9,
         "contains": ["Contract not proven for return value of (anonymous function)"]
       },
       {
@@ -356,19 +338,16 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/array-from-callback.ts",
+        "line": 9,
+        "contains": ["End not proven for the call Array.from(...) in f."]
+      },
+      {
         "code": "CP100",
         "file": "src/array-from.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/array-from.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the call Array.from(...) in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [item] can have elements without an end"
-        ]
       },
       {
         "code": "CP401",
@@ -383,6 +362,12 @@
         "file": "src/array-from.ts",
         "line": 15,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-from.ts",
+        "line": 9,
+        "contains": ["End not proven for the call Array.from(...) in f."]
       },
       {
         "code": "CP100",
@@ -419,15 +404,6 @@
       {
         "code": "CP200",
         "file": "src/array-subclass.ts",
-        "line": 11,
-        "contains": [
-          "End not proven for the spread of items in Loud.push",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so items can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/array-subclass.ts",
         "line": 14,
         "contains": ["Contract not proven for initial value of variable list in module top level"]
       },
@@ -442,6 +418,12 @@
         "file": "src/array-subclass.ts",
         "line": 18,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-subclass.ts",
+        "line": 11,
+        "contains": ["End not proven for the spread of items in Loud.push."]
       },
       {
         "code": "CP100",
@@ -956,15 +938,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/concatenated-array.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the call ([] as Item[]).concat(...) in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so items can have elements without an end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/concatenated-array.ts",
         "line": 15,
@@ -977,6 +950,12 @@
         "file": "src/concatenated-array.ts",
         "line": 15,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/concatenated-array.ts",
+        "line": 9,
+        "contains": ["End not proven for the call ([] as Item[]).concat(...) in f."]
       },
       {
         "code": "CP100",
@@ -1170,31 +1149,19 @@
         "code": "CP200",
         "file": "src/constant-push-callback.ts",
         "line": 9,
-        "contains": [
-          "Contract not proven for end of the forEach loop in change",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so list can have elements without an end"
-        ]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP200",
         "file": "src/constant-push-callback.ts",
         "line": 9,
-        "contains": ["Contract not proven for return value of use"]
+        "contains": ["Contract not proven for end of the forEach loop in change."]
       },
       {
         "code": "CP100",
         "file": "src/constant-push-callee-in-loop.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/constant-push-callee-in-loop.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for the for...of over [1, 2] in change",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [1, 2] can have elements without an end"
-        ]
       },
       {
         "code": "CP403",
@@ -1209,6 +1176,12 @@
         "contains": ["Contract not proven for return value of use"]
       },
       {
+        "code": "CP200",
+        "file": "src/constant-push-callee-in-loop.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over [1, 2] in change."]
+      },
+      {
         "code": "CP100",
         "file": "src/constant-push-closure.ts",
         "line": 5,
@@ -1218,40 +1191,19 @@
         "code": "CP200",
         "file": "src/constant-push-closure.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over list in run",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so list can have elements without an end"
-        ]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP200",
         "file": "src/constant-push-closure.ts",
         "line": 9,
-        "contains": ["Contract not proven for return value of use"]
+        "contains": ["End not proven for the for...of over list in run."]
       },
       {
         "code": "CP100",
         "file": "src/constant-push-in-loop.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/constant-push-in-loop.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for the for...of over list in lowerAll",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so list can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/constant-push-in-loop.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the for...of over [1, 2] in change",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [1, 2] can have elements without an end"
-        ]
       },
       {
         "code": "CP403",
@@ -1266,6 +1218,18 @@
         "contains": ["Contract not proven for return value of use"]
       },
       {
+        "code": "CP200",
+        "file": "src/constant-push-in-loop.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over list in lowerAll."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-in-loop.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over [1, 2] in change."]
+      },
+      {
         "code": "CP100",
         "file": "src/constant-push-index.ts",
         "line": 5,
@@ -1287,16 +1251,13 @@
         "code": "CP200",
         "file": "src/constant-push-weaker.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the for...of over list in change",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so list can have elements without an end"
-        ]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP200",
         "file": "src/constant-push-weaker.ts",
         "line": 9,
-        "contains": ["Contract not proven for return value of use"]
+        "contains": ["End not proven for the for...of over list in change."]
       },
       {
         "code": "CP100",
@@ -1664,19 +1625,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/entries-of-array.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the for...of over items.entries() in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so items can have elements without an end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/entries-of-array.ts",
         "line": 16,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/entries-of-array.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over items.entries() in f."]
       },
       {
         "code": "CP100",
@@ -1740,6 +1698,18 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/extends-clause.ts",
+        "line": 14,
+        "contains": ["Contract not proven for parameter item.price of f when it calls Local."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/extends-clause.ts",
+        "line": 14,
+        "contains": ["Contract not proven for parameter item.price of f when it returns."]
+      },
+      {
         "code": "CP100",
         "file": "src/field-initializer.ts",
         "line": 6,
@@ -1792,15 +1762,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/for-of-target.ts",
-        "line": 10,
-        "contains": [
-          "End not proven for the for...of over [item] in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [item] can have elements without an end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/for-of-target.ts",
         "line": 11,
@@ -1823,19 +1784,16 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/for-of-target.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over [item] in f."]
+      },
+      {
         "code": "CP100",
         "file": "src/from-entries.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/from-entries.ts",
-        "line": 17,
-        "contains": [
-          "End not proven for the call Object.fromEntries(...) in module top level",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [[\"step\", lower]] can have elements without an end"
-        ]
       },
       {
         "code": "CP401",
@@ -1850,6 +1808,12 @@
         "file": "src/from-entries.ts",
         "line": 21,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/from-entries.ts",
+        "line": 17,
+        "contains": ["End not proven for the call Object.fromEntries(...) in module top level."]
       },
       {
         "code": "CP100",
@@ -2427,43 +2391,28 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/loop-continued-by-label.ts",
-        "line": 10,
-        "contains": [
-          "End not proven for the for...of over [1, 2] in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [1, 2] can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/loop-continued-by-label.ts",
-        "line": 11,
-        "contains": [
-          "End not proven for the for...of over [1, 2] in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [1, 2] can have elements without an end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/loop-continued-by-label.ts",
         "line": 24,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/loop-continued-by-label.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over [1, 2] in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-continued-by-label.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over [1, 2] in f."]
+      },
+      {
         "code": "CP100",
         "file": "src/loop-left-by-break.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/loop-left-by-break.ts",
-        "line": 10,
-        "contains": [
-          "End not proven for the for...of over [1, 2, 3] in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [1, 2, 3] can have elements without an end"
-        ]
       },
       {
         "code": "CP100",
@@ -2472,25 +2421,28 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/loop-left-by-break.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over [1, 2, 3] in f."]
+      },
+      {
         "code": "CP100",
         "file": "src/loop-of-five-rounds.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/loop-of-five-rounds.ts",
-        "line": 13,
-        "contains": [
-          "End not proven for the for...of over [1, 2, 3, 4, 5, 6] in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [1, 2, 3, 4, 5, 6] can have elements without an end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/loop-of-five-rounds.ts",
         "line": 25,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-of-five-rounds.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over [1, 2, 3, 4, 5, 6] in f."]
       },
       {
         "code": "CP100",
@@ -2567,15 +2519,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/map-constructor.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for new Map(...) in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [[\"a\", item]] can have elements without an end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/map-constructor.ts",
         "line": 15,
@@ -2590,19 +2533,16 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/map-constructor.ts",
+        "line": 9,
+        "contains": ["End not proven for new Map(...) in f."]
+      },
+      {
         "code": "CP100",
         "file": "src/map-get.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/map-get.ts",
-        "line": 11,
-        "contains": [
-          "End not proven for new Map(...) in module top level",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [[\"a\", (given: Item): void => {}]] can have elements without an end"
-        ]
       },
       {
         "code": "CP401",
@@ -2619,19 +2559,16 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/map-get.ts",
+        "line": 11,
+        "contains": ["End not proven for new Map(...) in module top level."]
+      },
+      {
         "code": "CP100",
         "file": "src/map-values.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/map-values.ts",
-        "line": 11,
-        "contains": [
-          "End not proven for the for...of over map.values() in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so map can have elements without an end"
-        ]
       },
       {
         "code": "CP401",
@@ -2646,6 +2583,12 @@
         "file": "src/map-values.ts",
         "line": 18,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-values.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over map.values() in f."]
       },
       {
         "code": "CP100",
@@ -2901,15 +2844,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/object-entries.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the for...of over Object.entries({ item }) in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so Object.entries({ item }) can have elements without an end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/object-entries.ts",
         "line": 16,
@@ -2922,6 +2856,12 @@
         "file": "src/object-entries.ts",
         "line": 16,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-entries.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over Object.entries({ item }) in f."]
       },
       {
         "code": "CP100",
@@ -3471,15 +3411,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/promise-all.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the call Promise.all(...) in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [item] can have elements without an end"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/promise-all.ts",
@@ -3502,6 +3433,12 @@
         "file": "src/promise-all.ts",
         "line": 15,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-all.ts",
+        "line": 9,
+        "contains": ["End not proven for the call Promise.all(...) in f."]
       },
       {
         "code": "CP100",
@@ -3640,15 +3577,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/pushed-closure.ts",
-        "line": 18,
-        "contains": [
-          "End not proven for the for...of over kept in run",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so kept can have elements without an end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/pushed-closure.ts",
         "line": 25,
@@ -3669,6 +3597,12 @@
         "file": "src/pushed-closure.ts",
         "line": 26,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pushed-closure.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over kept in run."]
       },
       {
         "code": "CP100",
@@ -3779,15 +3713,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/reflect-apply.ts",
-        "line": 12,
-        "contains": [
-          "End not proven for the call Reflect.apply(...) in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [item] can have elements without an end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/reflect-apply.ts",
         "line": 17,
@@ -3875,15 +3800,6 @@
       {
         "code": "CP200",
         "file": "src/report-break.ts",
-        "line": 19,
-        "contains": [
-          "End not proven for the for...of over [1, 2] in use",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [1, 2] can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/report-break.ts",
         "line": 25,
         "contains": ["Contract not proven for argument item of keep in use"]
       },
@@ -3908,6 +3824,12 @@
         "file": "src/report-break.ts",
         "line": 27,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/report-break.ts",
+        "line": 19,
+        "contains": ["End not proven for the for...of over [1, 2] in use."]
       },
       {
         "code": "CP100",
@@ -4079,24 +4001,6 @@
         "code": "CP200",
         "file": "src/set-foreach.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the call new Set<Item>([item]).forEach(...) in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so new Set<Item>([item]) can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/set-foreach.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for new Set(...) in f",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so [item] can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/set-foreach.ts",
-        "line": 9,
         "contains": ["Contract not proven for argument value of the forEach callback in f"]
       },
       {
@@ -4114,19 +4018,22 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/set-foreach.ts",
+        "line": 9,
+        "contains": ["End not proven for the call new Set<Item>([item]).forEach(...) in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-foreach.ts",
+        "line": 9,
+        "contains": ["End not proven for new Set(...) in f."]
+      },
+      {
         "code": "CP100",
         "file": "src/shared-elements.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/shared-elements.ts",
-        "line": 14,
-        "contains": [
-          "End not proven for the spread of own in use",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so own can have elements without an end"
-        ]
       },
       {
         "code": "CP403",
@@ -4141,6 +4048,12 @@
         "file": "src/shared-elements.ts",
         "line": 16,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shared-elements.ts",
+        "line": 14,
+        "contains": ["End not proven for the spread of own in use."]
       },
       {
         "code": "CP100",
@@ -4904,15 +4817,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/weaker-override-rest.ts",
-        "line": 18,
-        "contains": [
-          "End not proven for the for...of over items in L.step",
-          "the program replaces an operation of the built-in lists at src/prototype-member.ts:24, so items can have elements without an end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/weaker-override-rest.ts",
         "line": 27,
@@ -4925,6 +4829,12 @@
         "file": "src/weaker-override-rest.ts",
         "line": 27,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-rest.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over items in L.step."]
       },
       {
         "code": "CP100",
@@ -5299,15 +5209,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/writer-pattern.ts",
-        "line": 16,
-        "contains": [
-          "End not proven for defineProperty(t, \"step\", { value: lower }) in module top level",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end; the function that it calls is not known"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/writer-pattern.ts",
         "line": 20,
@@ -5320,6 +5221,14 @@
         "file": "src/writer-pattern.ts",
         "line": 20,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-pattern.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for defineProperty(t, \"step\", { value: lower }) in module top level."
+        ]
       }
     ]
   }

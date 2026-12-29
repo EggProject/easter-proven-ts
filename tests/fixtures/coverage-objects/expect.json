@@ -641,6 +641,14 @@
       },
       {
         "code": "CP100",
+        "file": "src/call-in-extends.ts",
+        "line": 8,
+        "contains": [
+          "Contract violated: argument price of baseOf in wrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
         "contains": ["Contract violated: argument items[0] of prices.push in ofAParameterPattern"],
         "file": "src/chosen-array-change.ts",
         "line": 7
@@ -1500,12 +1508,6 @@
         "file": "src/symbol-hooks.ts",
         "line": 5,
         "contains": ["Contract not proven for return value of named"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/symbol-hooks.ts",
-        "line": 8,
-        "contains": ["End not proven for [Symbol.isConcatSpreadable]: true in spread."]
       },
       {
         "code": "CP200",

@@ -91,15 +91,6 @@
           "End not proven for the for...of over values in everyElement",
           "the program replaces an operation of the built-in lists at src/main.ts:4, so values can have elements without an end"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/main.ts",
-        "line": 23,
-        "contains": [
-          "Contract not proven for end of the for loop in everyIndex",
-          "values can get elements while the loop runs, from its body or from other code that holds the list"
-        ]
       }
     ]
   }

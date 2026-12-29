@@ -272,9 +272,7 @@
         "code": "CP200",
         "file": "src/console-table-iterates.ts",
         "line": 9,
-        "contains": [
-          "End not proven for the recursion Steps.next -> (anonymous function) -> Steps.next."
-        ]
+        "contains": ["End not proven for the recursion Steps.next -> next -> Steps.next."]
       },
       {
         "code": "CP100",
@@ -490,12 +488,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/element-changes-itself.ts",
-        "line": 4,
-        "contains": ["End not proven for the recursion Steps.next -> next -> Steps.next."]
-      },
-      {
         "code": "CP100",
         "file": "src/element-changes-itself.ts",
         "line": 9,
@@ -516,6 +508,14 @@
         "line": 12,
         "contains": [
           "loud and [loud, loud] are passed to use together, and parameter items of use can change them"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/element-changes-itself.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion Steps.next -> (anonymous function) -> Steps.next."
         ]
       },
       {
@@ -685,15 +685,6 @@
         "file": "src/for-each-replaced.ts",
         "line": 3,
         "contains": [
-          "Contract not proven for end of the forEach loop in look",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so kept can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/for-each-replaced.ts",
-        "line": 3,
-        "contains": [
           "End not proven for kept.forEach((one: PositiveOrZeroNumber): void => { last = one; }) in look",
           "it runs code that is not known; the function that it calls is not known"
         ]
@@ -736,6 +727,12 @@
         "contains": [
           "End not proven for the recursion (anonymous function) -> (anonymous function) -> (anonymous function)."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-each-replaced.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the forEach loop in look."]
       },
       {
         "code": "CP100",
@@ -1102,15 +1099,6 @@
       {
         "code": "CP200",
         "file": "src/map-of-extended-array.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the recursion new Loud -> new Loud",
-          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/map-of-extended-array.ts",
         "line": 10,
         "contains": [
           "End not proven for loud.map((one: number): number => one) in wrong",
@@ -1261,12 +1249,6 @@
       {
         "code": "CP200",
         "file": "src/method-gets-functions.ts",
-        "line": 6,
-        "contains": ["End not proven for the recursion new Runner -> new Loud -> new Runner."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/method-gets-functions.ts",
         "line": 8,
         "contains": [
           "End not proven for runner.push(...[spoil]) in show",
@@ -1292,9 +1274,7 @@
         "code": "CP200",
         "file": "src/method-gets-functions.ts",
         "line": 6,
-        "contains": [
-          "End not proven for the recursion Runner.push -> (anonymous function) -> Runner.push."
-        ]
+        "contains": ["End not proven for the recursion Runner.push -> Loud.has -> Runner.push."]
       },
       {
         "code": "CP100",
@@ -1441,15 +1421,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/readonly-map.ts",
-        "line": 16,
-        "contains": [
-          "End not proven for the spread of prices in run",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so prices can have elements without an end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/readonly-map.ts",
         "line": 20,
@@ -1463,6 +1434,12 @@
           "End not proven for product.price - 5 in wrong",
           "it runs code that is not known"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readonly-map.ts",
+        "line": 16,
+        "contains": ["End not proven for the spread of prices in run."]
       },
       {
         "code": "CP100",
@@ -1719,16 +1696,16 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/setter-gets-function.ts",
+        "line": 6,
+        "contains": ["End not proven for run() in run."]
+      },
+      {
         "code": "CP100",
         "file": "src/some-of-extended-array.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/some-of-extended-array.ts",
-        "line": 6,
-        "contains": ["End not proven for the recursion new Loud -> new Loud."]
       },
       {
         "code": "CP200",
@@ -1883,15 +1860,6 @@
       {
         "code": "CP200",
         "file": "src/spreadable-field.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for readonly [Symbol.isConcatSpreadable]: boolean = true; in module top level",
-          "the library runs [Symbol.isConcatSpreadable] where the call graph does not follow it"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/spreadable-field.ts",
         "line": 6,
         "contains": [
           "End not proven for list.concat(loud) in run",
@@ -2016,6 +1984,12 @@
           "End not proven for product.price - 5 in wrong",
           "it runs code that is not known"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tagged-template-converts.ts",
+        "line": 9,
+        "contains": ["End not proven for loud}` in run."]
       },
       {
         "code": "CP100",

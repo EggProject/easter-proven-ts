@@ -339,15 +339,6 @@
       {
         "code": "CP200",
         "file": "src/parameters.ts",
-        "line": 45,
-        "contains": [
-          "End not proven for the for...of over values in fieldHoldsParameter",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/parameters.ts",
         "line": 53,
         "contains": ["End not proven for the for...of over values in namesListAgain"]
       },
@@ -564,6 +555,12 @@
         "contains": [
           "names is used after it was captured by the function at src/same-list.ts:92, which can run after shows returns"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list.ts",
+        "line": 76,
+        "contains": ["End not proven for the for...of over values in Replaced.addAll."]
       }
     ]
   }

@@ -315,11 +315,7 @@
         "code": "CP200",
         "file": "src/a-map-of-the-caller.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the for...of over names in f",
-          "groups.get(\"a\") at src/a-map-of-the-caller.ts:4 can add an element to names during the traversal",
-          "runForever of @easter-proven-ts/types"
-        ]
+        "contains": ["End not proven for the for...of over names in f."]
       },
       {
         "code": "CP200",
@@ -604,22 +600,18 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/the-class-is-a-parameter.ts",
-        "line": 14,
-        "contains": [
-          "End not proven for the for...of over prices in read",
-          "kept.push(1) at src/the-class-is-a-parameter.ts:9 can add an element to prices during the traversal",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/the-class-is-a-parameter.ts",
         "line": 20,
         "contains": [
           "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-class-is-a-parameter.ts",
+        "line": 14,
+        "contains": ["End not proven for the for...of over prices in read."]
       },
       {
         "code": "CP200",

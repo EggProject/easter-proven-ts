@@ -9,21 +9,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/array-iterated.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for the for...of over prices in count",
-          "the program replaces an operation of the built-in lists at src/getter-at-index.ts:8, so prices can have elements without an end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/array-iterated.ts",
         "line": 13,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/array-iterated.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over prices in count."]
+      },
+      {
         "code": "CP100",
         "file": "src/callback-any.ts",
         "line": 2,
@@ -52,21 +49,18 @@
         "file": "src/callback-spread.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-spread.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP200",
         "file": "src/callback-spread.ts",
         "line": 5,
-        "contains": [
-          "End not proven for the spread of callbacks in run",
-          "the program replaces an operation of the built-in lists at src/getter-at-index.ts:8, so callbacks can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/callback-spread.ts",
-        "line": 9,
-        "contains": ["Contract not proven for return value of use"]
+        "contains": ["End not proven for the spread of callbacks in run."]
       },
       {
         "code": "CP100",
@@ -233,15 +227,6 @@
       {
         "code": "CP200",
         "file": "src/getter-of-element.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for the for...of over prices in sum",
-          "the program replaces an operation of the built-in lists at src/getter-at-index.ts:8, so prices can have elements without an end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/getter-of-element.ts",
         "line": 8,
         "contains": [
           "End not proven for Object.defineProperty(prices, \"0\", { get(): number { shared.price = 0; return 1; } }) in use",
@@ -253,6 +238,12 @@
         "file": "src/getter-of-element.ts",
         "line": 11,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-of-element.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over prices in sum."]
       },
       {
         "code": "CP100",
@@ -316,15 +307,6 @@
         "file": "src/narrowed-and-listed.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/narrowed-and-listed.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for the for...of over parts in lower",
-          "the program replaces an operation of the built-in lists at src/getter-at-index.ts:8, so parts can have elements without an end"
-        ]
       },
       {
         "code": "CP100",
@@ -449,15 +431,6 @@
         "file": "src/view-of-map-value.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/view-of-map-value.ts",
-        "line": 7,
-        "contains": [
-          "End not proven for new Map(...) in use",
-          "the program replaces an operation of the built-in lists at src/getter-at-index.ts:8, so [[\"a\", { price: 5 }]] can have elements without an end"
-        ]
       },
       {
         "code": "CP200",

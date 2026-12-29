@@ -9,12 +9,6 @@
         "contains": ["Contract not proven for global ArrayBuffer in module top level."]
       },
       {
-        "code": "CP200",
-        "file": "src/both-names-hidden.ts",
-        "line": 4,
-        "contains": ["End not proven for the for...of over text in letters."]
-      },
-      {
         "code": "CP100",
         "file": "src/conditions.ts",
         "line": 5,

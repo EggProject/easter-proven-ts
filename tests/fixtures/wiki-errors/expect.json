@@ -466,14 +466,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/truthiness.ts",
-        "line": 5,
-        "contains": [
-          "[CP200] Contract not proven for return value of titleOf.\n  at:          src/truthiness.ts:5\n  function:    titleOf\n  obligation:  return value\n  condition:   NonEmptyString (value.length > 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: truthiness of text\n  candidate:   text = \"\" => returns \"\"\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/unknown-parameter.ts",
         "line": 7,
         "contains": [

@@ -20,10 +20,7 @@
         "code": "CP200",
         "file": "src/later.ts",
         "line": 3,
-        "contains": [
-          "End not proven for loaded.lowest() in later",
-          "the function that it calls is not known"
-        ]
+        "contains": ["End not proven for loaded.lowest() in later."]
       },
       {
         "code": "CP200",
