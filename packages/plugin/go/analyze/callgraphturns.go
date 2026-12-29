@@ -13,23 +13,19 @@ import (
 // the function awaited a timer, so everything else got its turn. A place that
 // only waited for microtasks keeps everything else out, so its call is an edge.
 //
-// The await has to stand in the same function, in a statement before the call
-// that is always executed before it, and the Promise has to be made there: a
-// stored Promise that a timer has settled once lets nobody else in.
+// The await has to stand in the same function, in front of the call on every path
+// to it, and the Promise has to be made there: a stored Promise that a timer has
+// settled once lets nobody else in.
 func (flow *programFlow) startsNewTurn(call *shimast.Node) bool {
 	function := nearestFunction(call)
 	if function == nil || !isAsync(function) || isGenerator(function) || !isDiscarded(call) {
 		return false
 	}
 
-	for child := call; child != function; child = child.Parent {
-		parent := child.Parent
-		if parent.Kind != shimast.KindBlock {
-			continue
-		}
+	search := flow.timerSearch(function, map[*shimast.Node]bool{})
 
-		statements := parent.Statements()
-		if slices.ContainsFunc(statements[:slices.Index(statements, child)], flow.waitsForTimer) {
+	for child := call; child != function; child = child.Parent {
+		if child.Parent.Kind == shimast.KindBlock && !search.inAll(statementsBefore(child)).falls {
 			return true
 		}
 	}
@@ -47,77 +43,76 @@ func isDiscarded(call *shimast.Node) bool {
 	return whole.Parent.Kind == shimast.KindExpressionStatement
 }
 
-// waitsForTimer reports whether a statement is await of a Promise that only a
-// timer settles.
-func (flow *programFlow) waitsForTimer(statement *shimast.Node) bool {
-	if statement.Kind != shimast.KindExpressionStatement {
-		return false
+// timerSearch follows the paths of a function up to a wait for a timer: an await, or the return
+// of an async function, which waits for what it returns. A wait in a try statement can fail
+// before the timer was started, and the code goes on behind it.
+func (flow *programFlow) timerSearch(function *shimast.Node, answers map[*shimast.Node]bool) *pathSearch {
+	return flow.graph.analyzer.newPathSearch(func(node *shimast.Node) bool {
+		isWait := node.Kind == shimast.KindReturnStatement ||
+			node.Kind == shimast.KindAwaitExpression && isAsync(function)
+
+		return isWait && node.Expression() != nil && !isTried(node, function) &&
+			flow.isMadeForTimer(skipOuter(node.Expression()), answers)
+	})
+}
+
+// isTried reports whether a try statement stands around a node of a function.
+func isTried(node, function *shimast.Node) bool {
+	for ; node != function; node = node.Parent {
+		if node.Kind == shimast.KindTryStatement {
+			return true
+		}
 	}
 
-	awaited := skipOuter(statement.Expression())
-
-	return awaited.Kind == shimast.KindAwaitExpression &&
-		flow.isMadeForTimer(skipOuter(awaited.Expression()), map[*shimast.Node]bool{})
+	return false
 }
 
 // isMadeForTimer reports whether an expression makes a new Promise that only a
 // timer settles: new Promise(executor), or a call of a function of the project
-// that returns one.
-func (flow *programFlow) isMadeForTimer(made *shimast.Node, seen map[*shimast.Node]bool) bool {
+// that returns one. The answer about a function that is still looked for is no.
+func (flow *programFlow) isMadeForTimer(made *shimast.Node, answers map[*shimast.Node]bool) bool {
 	switch made.Kind {
 	case shimast.KindNewExpression:
-		return flow.callsLibrary(made, promiseFunction) && len(made.Arguments()) == singleMember &&
-			flow.settlesInTimer(skipOuter(made.Arguments()[settings.FirstElement]))
+		return flow.isTimerPromise(made)
+	case shimast.KindConditionalExpression:
+		choice := made.AsConditionalExpression()
+
+		return flow.isMadeForTimer(skipOuter(choice.WhenTrue), answers) &&
+			flow.isMadeForTimer(skipOuter(choice.WhenFalse), answers)
 	case shimast.KindCallExpression:
 		function := flow.constantFunction(skipOuter(made.Expression()))
-		if function == nil || seen[function] || isGenerator(function) {
+		if function == nil || isGenerator(function) {
 			return false
 		}
 
-		seen[function] = true
+		if _, isAsked := answers[function]; !isAsked {
+			answers[function] = false
+			answers[function] = flow.returnsTimer(function, answers)
+		}
 
-		return flow.returnsTimer(function, seen)
+		return answers[function]
 	default:
 		return false
 	}
 }
 
-// returnsTimer reports whether every call of a function gives a new Promise that
-// only a timer settles.
-func (flow *programFlow) returnsTimer(function *shimast.Node, seen map[*shimast.Node]bool) bool {
-	body := function.Body()
-	if body.Kind != shimast.KindBlock {
-		return flow.isMadeForTimer(skipOuter(body), seen)
-	}
-
-	if isAsync(function) {
-		return slices.ContainsFunc(body.Statements(), flow.waitsForTimer)
-	}
-
-	statements := body.Statements()
-	if len(statements) == settings.EmptyLength {
-		return false
-	}
-
-	last := statements[len(statements)-singleMember]
-
-	return last.Kind == shimast.KindReturnStatement && last.Expression() != nil &&
-		flow.isMadeForTimer(skipOuter(last.Expression()), seen) &&
-		!slices.ContainsFunc(statements[:len(statements)-singleMember], containsReturn)
+// isTimerPromise reports whether a new makes a Promise that only a timer settles.
+func (flow *programFlow) isTimerPromise(made *shimast.Node) bool {
+	return flow.callsLibrary(made, promiseFunction) && len(made.Arguments()) == singleMember &&
+		flow.settlesInTimer(skipOuter(made.Arguments()[settings.FirstElement]))
 }
 
-// containsReturn reports whether a statement can leave the function around it
-// with return.
-func containsReturn(node *shimast.Node) bool {
-	if node.Kind == shimast.KindReturnStatement {
-		return true
+// returnsTimer reports whether every path through a function waits for a new Promise that only a
+// timer settles, or returns one.
+func (flow *programFlow) returnsTimer(function *shimast.Node, answers map[*shimast.Node]bool) bool {
+	search, body := flow.timerSearch(function, answers), function.Body()
+	if body.Kind != shimast.KindBlock {
+		return search.always(body) || flow.isMadeForTimer(skipOuter(body), answers)
 	}
 
-	if isCode(node) {
-		return false
-	}
+	left := search.in(body)
 
-	return node.ForEachChild(containsReturn)
+	return !left.falls && !left.returns
 }
 
 // constantFunction is the function that a name always stands for: a declared
@@ -167,21 +162,30 @@ func functionIn(initializer *shimast.Node) *shimast.Node {
 // settlesInTimer reports whether an executor hands the functions that settle the
 // Promise to timers only: directly, or inside of the function that a timer calls.
 func (flow *programFlow) settlesInTimer(executor *shimast.Node) bool {
-	if !isCode(executor) || isAsync(executor) || len(executor.Parameters()) == settings.EmptyLength {
+	const settlingFunctions = 2
+
+	if !isCode(executor) || isAsync(executor) || len(executor.Parameters()) == settings.EmptyLength ||
+		slices.ContainsFunc(executor.Parameters(), isPatternOrRest) {
 		return false
 	}
 
 	names := map[string]bool{}
+	reads := []*shimast.Node{executor.Body()}
 
-	for _, parameter := range executor.Parameters() {
-		if parameter.Name().Kind != shimast.KindIdentifier || parameter.AsParameterDeclaration().DotDotDotToken != nil {
-			return false
+	for position, parameter := range executor.Parameters() {
+		names[parameter.Name().Text()] = position < settlingFunctions
+
+		if parameter.Initializer() != nil {
+			reads = append(reads, parameter.Initializer())
 		}
-
-		names[parameter.Name().Text()] = true
 	}
 
-	return flow.usesInTimer(executor.Body(), names)
+	return all(reads, func(code *shimast.Node) bool { return flow.usesInTimer(code, names) })
+}
+
+// isPatternOrRest reports whether a parameter has no name for one argument.
+func isPatternOrRest(parameter *shimast.Node) bool {
+	return parameter.Name().Kind != shimast.KindIdentifier || parameter.AsParameterDeclaration().DotDotDotToken != nil
 }
 
 // usesInTimer reports whether every use of some names stands in the arguments of

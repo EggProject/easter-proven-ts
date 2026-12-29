@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -24,22 +25,28 @@ func (analyzer *Analyzer) isRunForever(expression *shimast.Node) bool {
 	case shimast.KindIdentifier:
 		specifier := analyzer.importOf(expression, shimast.KindImportSpecifier)
 
-		return specifier != nil && analyzer.isDeclaredByLibrary(expression) &&
+		return specifier != nil && analyzer.isDeclaredByLibrary(analyzer.checker.GetSymbolAtLocation(expression)) &&
 			analyzer.givesRunForever(analyzer.importedFile(specifier), importedName(specifier), nil)
-	case shimast.KindPropertyAccessExpression:
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		namespace := analyzer.importOf(skipOuter(expression.Expression()), shimast.KindNamespaceImport)
+		name, isKnown := analyzer.accessedName(expression)
 
-		return namespace != nil && analyzer.isDeclaredByLibrary(expression.Name()) && analyzer.givesRunForever(
-			analyzer.importedFile(namespace), expression.Name().Text(), nil)
+		return namespace != nil && isKnown && analyzer.isDeclaredByLibrary(analyzer.memberNamed(expression, name)) &&
+			analyzer.givesRunForever(analyzer.importedFile(namespace), name, nil)
 	default:
 		return false
 	}
 }
 
-// isDeclaredByLibrary reports whether every declaration of what a name stands for
+// memberNamed is the member with a name of the object in front of an access.
+func (analyzer *Analyzer) memberNamed(access *shimast.Node, name string) *shimast.Symbol {
+	return analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(access.Expression()), name)
+}
+
+// isDeclaredByLibrary reports whether every declaration of what a symbol stands for
 // stands in the library.
-func (analyzer *Analyzer) isDeclaredByLibrary(name *shimast.Node) bool {
-	symbol := analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(name))
+func (analyzer *Analyzer) isDeclaredByLibrary(symbol *shimast.Symbol) bool {
+	symbol = analyzer.withoutAlias(symbol)
 
 	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength &&
 		!slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
@@ -207,7 +214,7 @@ func (analyzer *Analyzer) checkForever(file *shimast.SourceFile, node *shimast.N
 				", but no import of "+settings.LibraryPackage+" gives it its name here, so another function can run")
 		default:
 		}
-	case shimast.KindIdentifier:
+	case shimast.KindIdentifier, shimast.KindElementAccessExpression, shimast.KindBindingElement:
 		if analyzer.isHiddenMention(node) {
 			analyzer.reportHiddenRound(file, node, settings.RunForever+
 				" is used as a value here, so the rounds that it gets are not known")
@@ -230,42 +237,91 @@ func (analyzer *Analyzer) looksLikeRunForever(call *shimast.Node) bool {
 	return name != nil && name.Text() == settings.RunForever
 }
 
-// isHiddenMention reports whether a name stands for runForever in a place that is
+// isHiddenMention reports whether a node stands for runForever in a place that is
 // neither its call nor an import or an export of it.
-func (analyzer *Analyzer) isHiddenMention(name *shimast.Node) bool {
-	node := name
-
-	switch parent := name.Parent; parent.Kind {
-	case shimast.KindImportSpecifier, shimast.KindExportSpecifier:
+func (analyzer *Analyzer) isHiddenMention(node *shimast.Node) bool {
+	switch parent := node.Parent; {
+	case isModuleName(node), parent.Kind == shimast.KindBindingElement && parent.PropertyName() == node:
 		return false
-	case shimast.KindShorthandPropertyAssignment:
-		imported := importNamed(sourceFileOf(name), name.Text())
+	case parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == node:
+		return !isCalleeOfCall(withOuter(parent)) && analyzer.standsForRunForever(node)
+	default:
+		return !isCalleeOfCall(withOuter(node)) && analyzer.standsForRunForever(node)
+	}
+}
 
-		return imported != nil && analyzer.namesSymbol(name, analyzer.importedSymbol(imported)) &&
-			analyzer.givesRunForever(analyzer.importedFile(imported), importedName(imported), nil)
-	case shimast.KindPropertyAccessExpression:
-		if parent.Name() == name {
-			node = parent
+// standsForRunForever reports whether what a node names is, or can be, runForever of the
+// library: a name, a member behind a calculated name, or a part of a pattern.
+func (analyzer *Analyzer) standsForRunForever(node *shimast.Node) bool {
+	var named *shimast.Symbol
+
+	switch node.Kind {
+	case shimast.KindElementAccessExpression:
+		named = analyzer.memberNamed(node, analyzer.accessedOrForever(node))
+	case shimast.KindBindingElement:
+		if node.Parent.Kind == shimast.KindObjectBindingPattern && node.AsBindingElement().DotDotDotToken == nil {
+			named = analyzer.memberInPattern(node)
 		}
 	default:
+		named = analyzer.symbolTaken(node)
 	}
 
-	return !isCalleeOfCall(withOuter(node)) && analyzer.isRunForever(node)
+	named = analyzer.withoutAlias(named)
+
+	return analyzer.isDeclaredByLibrary(named) && named.Name() == settings.RunForever
+}
+
+// memberInPattern is the member that a part of a pattern takes. A calculated name can be runForever.
+func (analyzer *Analyzer) memberInPattern(element *shimast.Node) *shimast.Symbol {
+	name, isKnown := analyzer.nameWritten(cmp.Or(element.PropertyName(), element.Name()))
+	if !isKnown {
+		name = settings.RunForever
+	}
+
+	return analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(element.Parent), name)
+}
+
+// accessedOrForever is the name of a member, or runForever when the name is calculated: it can be
+// this one.
+func (analyzer *Analyzer) accessedOrForever(access *shimast.Node) string {
+	name, isKnown := analyzer.accessedName(access)
+	if !isKnown {
+		return settings.RunForever
+	}
+
+	return name
+}
+
+// symbolTaken is the symbol of a name, for the name of a property in the pattern of an assignment
+// the one that it takes there.
+func (analyzer *Analyzer) symbolTaken(name *shimast.Node) *shimast.Symbol {
+	property := name.Parent
+	if !isPropertyName(name) || !isAssignmentTarget(property.Parent) {
+		return analyzer.valueSymbol(name)
+	}
+
+	for _, taken := range analyzer.takenTypes(property.Parent) {
+		if taken == nil {
+			continue
+		}
+
+		if member := analyzer.checker.GetPropertyOfType(taken, name.Text()); member != nil {
+			return member
+		}
+	}
+
+	return nil
+}
+
+// isPropertyName reports whether a node is the name of a property in a written object.
+func isPropertyName(name *shimast.Node) bool {
+	return (name.Parent.Kind == shimast.KindPropertyAssignment ||
+		name.Parent.Kind == shimast.KindShorthandPropertyAssignment) && name.Parent.Name() == name
 }
 
 func isCalleeOfCall(callee *shimast.Node) bool {
 	return callee.Parent != nil && callee.Parent.Kind == shimast.KindCallExpression &&
 		callee.Parent.Expression() == callee
-}
-
-// importedSymbol is the symbol that an import specifier stands for.
-func (analyzer *Analyzer) importedSymbol(specifier *shimast.Node) *shimast.Symbol {
-	symbol := analyzer.checker.GetSymbolAtLocation(specifier.Name())
-	if symbol == nil {
-		return nil
-	}
-
-	return analyzer.checker.SkipAlias(symbol)
 }
 
 func (analyzer *Analyzer) reportHiddenRound(file *shimast.SourceFile, node *shimast.Node, reason string) {
@@ -323,27 +379,16 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 }
 
 // missingWait is why a round can end normally without a wait for something from
-// outside, or "" when every path has one that may be such a wait. Only a wait
-// that provably ends with the microtasks counts as none
-// (https://html.spec.whatwg.org/multipage/webappapis.html#perform-a-microtask-checkpoint:
-// a timer runs only when no microtask is left).
+// outside, or "" when every path has one that may be such a wait.
 func (analyzer *Analyzer) missingWait(round *shimast.Node) string {
-	search := newPathSearch(analyzer.mayWait)
-	silent := analyzer.silentWait(round)
-	waits := holdsOutsideFunctions(round.Body(), analyzer.mayWait)
-
-	if round.Body().Kind != shimast.KindBlock {
-		if search.always(round.Body()) || !analyzer.endsWithMicrotasks(round.Body(), nil) {
-			return ""
-		}
-	} else if left := search.in(round.Body()); !left.falls && !left.returns {
-		return ""
-	}
-
 	const starves = ", so between two rounds no timer and no request gets its turn"
 
-	switch {
-	case waits:
+	answer := analyzer.silenceOfRound(round)
+
+	switch silent := silentWait(round); {
+	case answer == mayWaitOutside:
+		return ""
+	case answer == silentOnAPath:
 		return "a path through the round ends without an await that can wait for something from outside" + starves
 	case silent != "":
 		return silent + " waits only for the microtasks that are left" + starves
@@ -352,9 +397,8 @@ func (analyzer *Analyzer) missingWait(round *shimast.Node) string {
 	}
 }
 
-// silentWait is the text of the first wait of a round that ends with the
-// microtasks, or "".
-func (analyzer *Analyzer) silentWait(round *shimast.Node) string {
+// silentWait is the text of the first wait of a round, or "".
+func silentWait(round *shimast.Node) string {
 	file := sourceFileOf(round)
 	if round.Body().Kind != shimast.KindBlock {
 		return nodeText(file, round.Body())
@@ -364,7 +408,6 @@ func (analyzer *Analyzer) silentWait(round *shimast.Node) string {
 
 	holdsOutsideFunctions(round.Body(), func(node *shimast.Node) bool {
 		switch {
-		case analyzer.mayWait(node):
 		case node.Kind == shimast.KindAwaitExpression:
 			silent = nodeText(file, node)
 		case isForAwait(node):
@@ -378,113 +421,12 @@ func (analyzer *Analyzer) silentWait(round *shimast.Node) string {
 	return silent
 }
 
-// mayWait reports whether a node waits for something that is not proven to be
-// done with the microtasks. The promise that a round returns is awaited too.
-func (analyzer *Analyzer) mayWait(node *shimast.Node) bool {
-	switch node.Kind {
-	case shimast.KindAwaitExpression:
-		return !analyzer.endsWithMicrotasks(node.Expression(), nil)
-	case shimast.KindReturnStatement:
-		return node.Expression() != nil && !analyzer.endsWithMicrotasks(node.Expression(), nil)
-	case shimast.KindForOfStatement:
-		return isForAwait(node) && !analyzer.holdsPrimitiveElements(node.Expression())
-	case shimast.KindVariableDeclarationList:
-		return node.Flags&shimast.NodeFlagsAwaitUsing == shimast.NodeFlagsAwaitUsing
-	default:
-		return false
-	}
-}
-
-// holdsPrimitiveElements reports whether an expression is an array of numbers,
-// texts or booleans: for await takes them without a wait.
-func (analyzer *Analyzer) holdsPrimitiveElements(expression *shimast.Node) bool {
-	current := analyzer.checker.GetTypeAtLocation(expression)
-
-	return current != nil && analyzer.isArrayLike(current) &&
-		isSettled(analyzer.checker.GetElementTypeOfArrayType(current))
-}
-
 // isSettled reports whether a value of a type has no method then for certain. A
 // function that returns void can return a promise.
 func isSettled(current *shimchecker.Type) bool {
 	return current != nil && isPrimitiveType(current) && current.Flags()&shimchecker.TypeFlagsVoid == noFlags &&
 		(current.Flags()&shimchecker.TypeFlagsUnion == noFlags || !slices.ContainsFunc(current.Types(),
 			func(member *shimchecker.Type) bool { return !isSettled(member) }))
-}
-
-// endsWithMicrotasks reports whether an await of an expression is proven to end
-// with the microtasks that are left. A promise that is stored can wait for
-// everything, so it is not proven. The functions are the ones whose waits are
-// being looked for.
-func (analyzer *Analyzer) endsWithMicrotasks(expression *shimast.Node, functions []*shimast.Node) bool {
-	expression = skipOuter(expression)
-
-	switch expression.Kind {
-	case shimast.KindAwaitExpression:
-		return analyzer.endsWithMicrotasks(expression.Expression(), functions) &&
-			isSettled(analyzer.checker.GetTypeAtLocation(expression))
-	case shimast.KindArrayLiteralExpression, shimast.KindArrowFunction, shimast.KindFunctionExpression:
-		return true
-	case shimast.KindObjectLiteralExpression:
-		return !analyzer.mayBeThenable(expression)
-	case shimast.KindConditionalExpression:
-		choice := expression.AsConditionalExpression()
-
-		return analyzer.endsWithMicrotasks(choice.WhenTrue, functions) &&
-			analyzer.endsWithMicrotasks(choice.WhenFalse, functions)
-	case shimast.KindCallExpression:
-		return analyzer.callEndsWithMicrotasks(expression, functions)
-	default:
-		return isSettled(analyzer.checker.GetTypeAtLocation(expression))
-	}
-}
-
-// callEndsWithMicrotasks is endsWithMicrotasks for a call: the waits of a function of the
-// project, of Promise.resolve and of Promise.all are known.
-func (analyzer *Analyzer) callEndsWithMicrotasks(call *shimast.Node, functions []*shimast.Node) bool {
-	callee := skipOuter(call.Expression())
-
-	if isFunctionExpression(callee) {
-		return analyzer.settlesAtOnce(callee, functions)
-	}
-
-	if function := analyzer.calledFunction(call, callee); function != nil {
-		return analyzer.settlesAtOnce(function, functions)
-	}
-
-	if callee.Kind != shimast.KindPropertyAccessExpression || !analyzer.isPromiseObject(callee.Expression()) {
-		return isSettled(analyzer.checker.GetTypeAtLocation(call))
-	}
-
-	switch accessedName(callee).Text() {
-	case resolveMethod:
-		return analyzer.allEndWithMicrotasks(call.Arguments(), functions)
-	case allMethod, allSettledMethod:
-		return len(call.Arguments()) == singleArgument &&
-			analyzer.listEndsWithMicrotasks(skipOuter(call.Arguments()[settings.FirstArgument]), functions)
-	default:
-		return false
-	}
-}
-
-func (analyzer *Analyzer) allEndWithMicrotasks(values, functions []*shimast.Node) bool {
-	return !slices.ContainsFunc(values, func(value *shimast.Node) bool {
-		return !analyzer.endsWithMicrotasks(value, functions)
-	})
-}
-
-// listEndsWithMicrotasks reports whether an expression is a list that is written there, and
-// each of its elements is known and ends with the microtasks.
-func (analyzer *Analyzer) listEndsWithMicrotasks(list *shimast.Node, functions []*shimast.Node) bool {
-	if list.Kind != shimast.KindArrayLiteralExpression {
-		return false
-	}
-
-	elements := list.AsArrayLiteralExpression().Elements.Nodes
-
-	return !slices.ContainsFunc(elements, func(element *shimast.Node) bool {
-		return element.Kind == shimast.KindSpreadElement
-	}) && analyzer.allEndWithMicrotasks(elements, functions)
 }
 
 // isPromiseObject reports whether an expression is the Promise of the standard
@@ -496,37 +438,10 @@ func (analyzer *Analyzer) isPromiseObject(expression *shimast.Node) bool {
 		analyzer.isGlobalLibrary(expression)
 }
 
-// settlesAtOnce reports whether the promise that a function of the project
-// returns waits only for microtasks: each await in it and each returned value
-// does.
-func (analyzer *Analyzer) settlesAtOnce(function *shimast.Node, functions []*shimast.Node) bool {
-	if slices.Contains(functions, function) || makesGenerator(function) {
-		return false
-	}
-
-	functions = append(slices.Clip(functions), function)
-
-	if function.Body().Kind != shimast.KindBlock {
-		return !holdsOutsideFunctions(function.Body(), func(node *shimast.Node) bool {
-			return node.Kind == shimast.KindAwaitExpression &&
-				!analyzer.endsWithMicrotasks(node.Expression(), functions)
-		}) && analyzer.endsWithMicrotasks(function.Body(), functions)
-	}
-
-	return !holdsOutsideFunctions(function.Body(), func(node *shimast.Node) bool {
-		switch node.Kind {
-		case shimast.KindAwaitExpression, shimast.KindReturnStatement:
-			return node.Expression() != nil && !analyzer.endsWithMicrotasks(node.Expression(), functions)
-		default:
-			return analyzer.mayWait(node)
-		}
-	})
-}
-
 // innerForever is the place in a round that waits for another runForever, also
 // through a function of the project, or nil.
 func (analyzer *Analyzer) innerForever(round *shimast.Node, visited map[*shimast.Node]bool) *shimast.Node {
-	if visited[round] {
+	if round == nil || round.Body() == nil || visited[round] {
 		return nil
 	}
 
@@ -551,18 +466,51 @@ func (analyzer *Analyzer) innerForever(round *shimast.Node, visited map[*shimast
 }
 
 // awaitedForever is the place in an awaited expression that gives the promise of another
-// runForever, or nil.
+// runForever, or nil. What a function outside of the project does with a promise that it gets is
+// not known, so it counts as one that waits for it, except where the language says otherwise.
 func (analyzer *Analyzer) awaitedForever(awaited *shimast.Node, visited map[*shimast.Node]bool) *shimast.Node {
-	var found *shimast.Node
+	awaited = skipOuter(awaited)
 
-	holdsOutsideFunctions(awaited, func(node *shimast.Node) bool {
-		made := node
-		if node.Kind == shimast.KindIdentifier {
-			made = analyzer.madePromise(node)
+	switch awaited.Kind {
+	case shimast.KindIdentifier:
+		if analyzer.holdsForever(awaited, visited) {
+			return awaited
 		}
 
-		if made != nil && analyzer.runsForever(made, visited) {
-			found = node
+		return nil
+	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression:
+		// An await of a list or of an object without then waits for none of its parts.
+		return nil
+	case shimast.KindCallExpression:
+		return analyzer.calledForever(awaited, visited)
+	default:
+		if shimast.IsFunctionLike(awaited) {
+			return nil
+		}
+
+		return analyzer.foreverIn(awaited, visited)
+	}
+}
+
+// holdsForever reports whether a constant holds the promise of another runForever.
+func (analyzer *Analyzer) holdsForever(name *shimast.Node, visited map[*shimast.Node]bool) bool {
+	made := analyzer.madePromise(name)
+	if made == nil || visited[made] {
+		return false
+	}
+
+	visited[made] = true
+
+	return analyzer.awaitedForever(made, visited) != nil
+}
+
+// foreverIn is awaitedForever for the parts of a node.
+func (analyzer *Analyzer) foreverIn(node *shimast.Node, visited map[*shimast.Node]bool) *shimast.Node {
+	var found *shimast.Node
+
+	node.ForEachChild(func(part *shimast.Node) bool {
+		if !isTypeNode(part) {
+			found = analyzer.awaitedForever(part, visited)
 		}
 
 		return found != nil
@@ -571,23 +519,134 @@ func (analyzer *Analyzer) awaitedForever(awaited *shimast.Node, visited map[*shi
 	return found
 }
 
-// runsForever reports whether a call starts runForever, or a function of the
-// project that waits for it.
-func (analyzer *Analyzer) runsForever(call *shimast.Node, visited map[*shimast.Node]bool) bool {
-	if call.Kind != shimast.KindCallExpression {
-		return false
-	}
-
+// calledForever is awaitedForever for a call: runForever, a function that waits for it, a list of
+// promises, or a function that a promise runs when it settles.
+func (analyzer *Analyzer) calledForever(call *shimast.Node, visited map[*shimast.Node]bool) *shimast.Node {
 	if analyzer.callsRunForever(call) {
-		return true
+		return call
 	}
 
-	function := analyzer.calledFunction(call, skipOuter(call.Expression()))
+	functions := analyzer.functionsRun(call)
+	if len(functions) == settings.EmptyLength {
+		return analyzer.foreverInLibrary(call, visited)
+	}
 
-	return function != nil && !makesGenerator(function) && analyzer.innerForever(function, visited) != nil
+	if slices.ContainsFunc(functions, func(function *shimast.Node) bool {
+		return !makesGenerator(function) && analyzer.innerForever(function, visited) != nil
+	}) {
+		return call
+	}
+
+	return nil
 }
 
-// madePromise is the call whose promise a constant holds, or nil.
+// foreverInLibrary is calledForever for a call that runs no known function of the project.
+func (analyzer *Analyzer) foreverInLibrary(call *shimast.Node, visited map[*shimast.Node]bool) *shimast.Node {
+	callee := skipOuter(call.Expression())
+
+	name := accessedName(callee)
+	if name == nil || !analyzer.callsStandardLibrary(call) {
+		return analyzer.foreverIn(call, visited)
+	}
+
+	if analyzer.isPromiseObject(callee.Expression()) {
+		return analyzer.foreverInList(call, name.Text(), visited)
+	}
+
+	if slices.Contains(promiseNames(), name.Text()) && analyzer.reactsForever(call, visited) {
+		return call
+	}
+
+	return analyzer.foreverIn(call, visited)
+}
+
+// functionsRun are the functions of the project of which a call runs one, or none when another
+// one can run.
+func (analyzer *Analyzer) functionsRun(call *shimast.Node) []*shimast.Node {
+	callee := skipOuter(call.Expression())
+	if isFunctionExpression(callee) {
+		return []*shimast.Node{callee}
+	}
+
+	if function := analyzer.calledCode(call, callee); function != nil {
+		return []*shimast.Node{function}
+	}
+
+	place, isKnown := analyzer.runsAtPlace(call)
+	if !isKnown || len(place.library) > settings.EmptyLength {
+		return nil
+	}
+
+	return functionsOf(place.runs)
+}
+
+// functionsOf are the functions with a body that a call itself runs.
+func functionsOf(runs []codeRun) []*shimast.Node {
+	var functions []*shimast.Node
+
+	for _, run := range runs {
+		if run.direct && shimast.IsFunctionLike(run.code) && run.code.Body() != nil {
+			functions = append(functions, run.code)
+		}
+	}
+
+	return functions
+}
+
+// reactsForever reports whether a function that then, catch or finally runs waits for runForever.
+func (analyzer *Analyzer) reactsForever(call *shimast.Node, visited map[*shimast.Node]bool) bool {
+	return slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
+		reaction := skipOuter(argument)
+
+		return isFunctionExpression(reaction) && analyzer.innerForever(reaction, visited) != nil
+	})
+}
+
+// foreverInList is awaitedForever for a function of Promise that gets a list. The first promise
+// that settles ends the wait of race and of any, so all of them have to be endless there.
+func (analyzer *Analyzer) foreverInList(
+	call *shimast.Node, name string, visited map[*shimast.Node]bool,
+) *shimast.Node {
+	list := onlyWrittenList(call)
+	if list == nil {
+		return analyzer.foreverIn(call, visited)
+	}
+
+	var endless []*shimast.Node
+
+	for _, element := range list.Elements() {
+		if found := analyzer.awaitedForever(element, visited); found != nil {
+			endless = append(endless, found)
+		}
+	}
+
+	needed := singleMember
+	if name == raceOfPromises || name == anyOfPromises {
+		needed = max(needed, len(list.Elements()))
+	}
+
+	if len(endless) < needed {
+		return nil
+	}
+
+	return endless[settings.FirstElement]
+}
+
+// onlyWrittenList is the list in brackets that is the only argument of a call, or nil.
+func onlyWrittenList(call *shimast.Node) *shimast.Node {
+	if len(call.Arguments()) != singleArgument {
+		return nil
+	}
+
+	list := skipOuter(call.Arguments()[settings.FirstArgument])
+	if list.Kind != shimast.KindArrayLiteralExpression {
+		return nil
+	}
+
+	return list
+}
+
+// madePromise is the expression whose promise a constant holds, or nil.
 func (analyzer *Analyzer) madePromise(identifier *shimast.Node) *shimast.Node {
 	symbol := analyzer.namedVariable(identifier)
 	if symbol == nil || !isConstant(symbol) || symbol.ValueDeclaration().Initializer() == nil ||

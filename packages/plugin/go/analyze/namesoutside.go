@@ -59,12 +59,6 @@ func declaresOrImports(name *shimast.Node) bool {
 	}
 }
 
-// isAnyNameOf reports whether a text is a name under which code of the project can reach
-// what a symbol stands for.
-func (analyzer *Analyzer) isAnyNameOf(text string, symbol *shimast.Symbol) bool {
-	return text == symbol.Name() || slices.Contains(analyzer.moduleNames().others[symbol], text)
-}
-
 func (analyzer *Analyzer) moduleNames() *moduleNames {
 	if analyzer.givenNames == nil {
 		analyzer.givenNames = &moduleNames{

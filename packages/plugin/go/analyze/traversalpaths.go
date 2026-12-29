@@ -2,8 +2,10 @@ package analyze
 
 import (
 	"maps"
+	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 )
 
 // pathSearch follows the paths through code that do not pass a certain
@@ -11,10 +13,15 @@ import (
 // runForever. A path that the code never takes counts too, so a search without
 // a result is a proof, and one with a result is none of the opposite.
 type pathSearch struct {
+	analyzer *Analyzer
 	// passes reports whether the evaluation of a node is what a path has to pass.
 	passes func(node *shimast.Node) bool
 	// reached gets every statement and expression that such a path can reach.
 	reached func(node *shimast.Node)
+	// leaves says for a function whether every call of it is left with an error. One whose
+	// answer is still looked for counts as such a function: a call of itself that ends
+	// normally would have to end in another way first.
+	leaves map[*shimast.Node]leavingState
 }
 
 // exits are the ways in which a path can leave code without passing the
@@ -62,8 +69,11 @@ func (found *exits) follow(next exits) {
 }
 
 // newPathSearch is a search for paths that pass no such node.
-func newPathSearch(passes func(node *shimast.Node) bool) *pathSearch {
-	return &pathSearch{passes: passes, reached: func(*shimast.Node) {}}
+func (analyzer *Analyzer) newPathSearch(passes func(node *shimast.Node) bool) *pathSearch {
+	return &pathSearch{
+		analyzer: analyzer, passes: passes, reached: func(*shimast.Node) {},
+		leaves: map[*shimast.Node]leavingState{},
+	}
 }
 
 // inAll follows statements in their order.
@@ -83,10 +93,11 @@ func (search *pathSearch) inAll(statements []*shimast.Node) exits {
 
 // in follows one statement.
 func (search *pathSearch) in(statement *shimast.Node) exits {
-	search.reached(statement)
-
 	if search.passes(statement) {
-		return search.stopped(statement)
+		found := newExits()
+		found.throws = statement.Kind != shimast.KindReturnStatement || search.evaluate(statement.Expression()).throws
+
+		return found
 	}
 
 	return search.inside(statement)
@@ -118,26 +129,13 @@ func (search *pathSearch) inside(statement *shimast.Node) exits {
 	}
 }
 
-// stopped are the exits of code on which every path passes the expression: only
-// an error can leave it before.
-func (*pathSearch) stopped(code *shimast.Node) exits {
-	found := newExits()
-	found.throws = !isCalm(code)
-
-	return found
-}
-
 // inExpression follows an expression, or a statement that consists of them.
 func (search *pathSearch) inExpression(node *shimast.Node) exits {
-	if node == nil {
-		return fallsThrough(false)
-	}
+	result := search.evaluate(node)
+	found := newExits()
+	found.falls, found.throws = result.falls, result.throws
 
-	if search.always(node) {
-		return search.stopped(node)
-	}
-
-	return fallsThrough(!isCalm(node))
+	return found
 }
 
 func (search *pathSearch) inLeaving(statement *shimast.Node) exits {
@@ -174,8 +172,9 @@ func (search *pathSearch) inIf(statement *shimast.IfStatement) exits {
 	return found
 }
 
-// inSwitch follows a switch from each of its clauses, because the search does
-// not know which one is chosen.
+// inSwitch follows a switch from each clause that can be chosen, and from there into the
+// next one. The expressions of the clauses run one after the other until one is the value,
+// and default is chosen behind all of them (https://tc39.es/ecma262/#sec-runtime-semantics-caseblockevaluation).
 func (search *pathSearch) inSwitch(statement *shimast.Node) exits {
 	found := search.inExpression(statement.Expression())
 	if !found.falls {
@@ -183,24 +182,100 @@ func (search *pathSearch) inSwitch(statement *shimast.Node) exits {
 	}
 
 	clauses := statement.AsSwitchStatement().CaseBlock.AsCaseBlock().Clauses.Nodes
-	hasDefault := false
+	entered := search.enteredClauses(clauses, &found)
+	isUnmatched := found.falls && !search.analyzer.namesEveryValue(statement)
 	found.falls = false
 
-	for first := range clauses {
-		hasDefault = hasDefault || clauses[first].Kind == shimast.KindDefaultClause
-
-		var statements []*shimast.Node
-		for _, clause := range clauses[first:] {
-			statements = append(statements, clause.Statements()...)
-		}
-
-		found.add(search.inAll(statements))
+	if position := slices.IndexFunc(clauses, isDefaultClause); isUnmatched && position != notFound {
+		entered[position] = true
+		isUnmatched = false
 	}
 
-	found.falls = found.falls || !hasDefault || found.breaks[statement]
+	search.inClauses(clauses, entered, &found)
+
+	found.falls = found.falls || isUnmatched || found.breaks[statement]
 	delete(found.breaks, statement)
 
 	return found
+}
+
+// inClauses follows the statements of the clauses that are entered. Those of the clause before go
+// on into the next one.
+func (search *pathSearch) inClauses(clauses []*shimast.Node, entered []bool, found *exits) {
+	for position, clause := range clauses {
+		if found.falls || entered[position] {
+			found.falls = false
+			found.add(search.inAll(clause.Statements()))
+		}
+	}
+}
+
+func isDefaultClause(clause *shimast.Node) bool { return clause.Kind == shimast.KindDefaultClause }
+
+// enteredClauses says for each clause of a switch whether its expression can be the value, and
+// lets the exits go on as when no expression is.
+func (search *pathSearch) enteredClauses(clauses []*shimast.Node, found *exits) []bool {
+	entered := make([]bool, len(clauses))
+
+	for position, clause := range clauses {
+		if found.falls && clause.Kind == shimast.KindCaseClause {
+			found.follow(search.inExpression(clause.Expression()))
+			entered[position] = found.falls
+		}
+	}
+
+	return entered
+}
+
+// absentFlags are the flags of undefined and null.
+const absentFlags = shimchecker.TypeFlagsUndefined | shimchecker.TypeFlagsNull
+
+// namesEveryValue reports whether the clauses of a switch name every value that the checked
+// type of its expression has, so that one of them is always chosen.
+func (analyzer *Analyzer) namesEveryValue(statement *shimast.Node) bool {
+	// The call graph asks before it is known what the checks of the types rest on.
+	if analyzer.recursion == nil {
+		return false
+	}
+
+	current := analyzer.checker.GetTypeAtLocation(statement.Expression())
+
+	trust := analyzer.trustOf(statement.Expression())
+	if current == nil || !trust.checked || trust.absent && !analyzer.acceptsAbsent(current) {
+		return false
+	}
+
+	named := analyzer.valuesNamed(statement)
+
+	return all(analyzer.unionParts(current), func(part *shimchecker.Type) bool {
+		return analyzer.isNamedValue(part, named)
+	})
+}
+
+// isNamedValue reports whether a type has one value, which is one of those that are named.
+func (analyzer *Analyzer) isNamedValue(part *shimchecker.Type, named []*shimchecker.Type) bool {
+	if part.Flags()&absentFlags != noFlags {
+		return slices.ContainsFunc(named, func(value *shimchecker.Type) bool {
+			return value.Flags()&part.Flags()&absentFlags != noFlags
+		})
+	}
+
+	return part.Flags()&shimchecker.TypeFlagsUnit != noFlags &&
+		slices.Contains(named, shimchecker.Checker_getRegularTypeOfLiteralType(analyzer.checker, part))
+}
+
+// valuesNamed are the types of the values that the clauses of a switch name.
+func (analyzer *Analyzer) valuesNamed(statement *shimast.Node) []*shimchecker.Type {
+	var named []*shimchecker.Type
+
+	for _, clause := range statement.AsSwitchStatement().CaseBlock.AsCaseBlock().Clauses.Nodes {
+		if clause.Kind == shimast.KindCaseClause {
+			value := analyzer.checker.GetTypeAtLocation(clause.Expression())
+			named = append(named, shimchecker.Checker_getRegularTypeOfLiteralType(analyzer.checker, value))
+		}
+	}
+
+	return named
 }
 
 // inTry follows a try statement: an error of its block leads into the catch
@@ -210,7 +285,7 @@ func (search *pathSearch) inTry(statement *shimast.TryStatement) exits {
 
 	if statement.CatchClause != nil && found.throws {
 		found.throws = false
-		found.add(search.in(statement.CatchClause.AsCatchClause().Block))
+		found.add(search.inCatch(statement.CatchClause.AsCatchClause()))
 	}
 
 	if statement.FinallyBlock == nil {
@@ -224,6 +299,17 @@ func (search *pathSearch) inTry(statement *shimast.TryStatement) exits {
 	}
 
 	return last
+}
+
+// inCatch follows a catch clause. Its pattern takes the error apart first, and that can throw
+// (https://tc39.es/ecma262/#sec-runtime-semantics-catchclauseevaluation).
+func (search *pathSearch) inCatch(clause *shimast.CatchClause) exits {
+	found := search.inExpression(clause.VariableDeclaration)
+	if found.falls {
+		found.follow(search.in(clause.Block))
+	}
+
+	return found
 }
 
 func (search *pathSearch) inLabeled(statement *shimast.Node) exits {
@@ -290,10 +376,11 @@ func unlabeled(statement *shimast.Node) *shimast.Node {
 }
 
 // loopParts are the parts of a loop: the code that runs once before it, the
-// condition of a round, nil when there is none, the body, and the code between
-// two rounds.
+// condition of a round, nil when there is none, what each round gives an element to, the
+// body, and the code between two rounds.
 type loopParts struct {
 	before    *shimast.Node
+	target    *shimast.Node
 	condition *shimast.Node
 	body      *shimast.Node
 	between   *shimast.Node
@@ -305,21 +392,28 @@ func partsOfLoop(loop *shimast.Node) loopParts {
 		statement := loop.AsForStatement()
 
 		return loopParts{
-			before: statement.Initializer, condition: statement.Condition, body: statement.Statement,
+			before: statement.Initializer, condition: statement.Condition, target: nil, body: statement.Statement,
 			between: statement.Incrementor,
 		}
 	case shimast.KindWhileStatement:
 		statement := loop.AsWhileStatement()
 
-		return loopParts{before: nil, condition: statement.Expression, body: statement.Statement, between: nil}
+		return loopParts{
+			before: nil, condition: statement.Expression, target: nil, body: statement.Statement, between: nil,
+		}
 	case shimast.KindDoStatement:
 		statement := loop.AsDoStatement()
 
-		return loopParts{before: nil, condition: statement.Expression, body: statement.Statement, between: nil}
+		return loopParts{
+			before: nil, condition: statement.Expression, target: nil, body: statement.Statement, between: nil,
+		}
 	default:
 		statement := loop.AsForInOrOfStatement()
 
-		return loopParts{before: statement.Expression, condition: nil, body: statement.Statement, between: nil}
+		return loopParts{
+			before: statement.Expression, condition: nil, target: statement.Initializer, body: statement.Statement,
+			between: nil,
+		}
 	}
 }
 
@@ -335,11 +429,6 @@ func takesElements(loop *shimast.Node) bool {
 	return loop.Kind == shimast.KindForOfStatement || loop.Kind == shimast.KindForInStatement
 }
 
-// isCalmBetweenRounds reports whether the code between two rounds cannot throw.
-func (parts loopParts) isCalmBetweenRounds() bool {
-	return isCalm(parts.between) && isCalm(parts.condition)
-}
-
 // beforeRounds follows the code of a loop in front of its first round.
 func (search *pathSearch) beforeRounds(loop *shimast.Node, parts loopParts) exits {
 	found := search.inExpression(parts.before)
@@ -350,12 +439,23 @@ func (search *pathSearch) beforeRounds(loop *shimast.Node, parts loopParts) exit
 	return found
 }
 
-// inRound follows the body of a loop. What runs between two rounds can throw too: the
-// condition, the steps of an iterator and a pattern in the head.
+// inRound follows a round of a loop to the start of the next one. An iterator can throw when
+// it takes a step, and for...in when it reads the keys.
 func (search *pathSearch) inRound(loop *shimast.Node, parts loopParts) exits {
-	round := search.in(parts.body)
-	round.throws = round.throws || takesElements(loop) ||
-		(round.falls || round.continues[loop]) && !parts.isCalmBetweenRounds()
+	round := search.inExpression(parts.target)
+	if round.falls {
+		round.follow(search.in(parts.body))
+	}
+
+	round.throws = round.throws || takesElements(loop)
+
+	if round.falls || round.continues[loop] {
+		round.follow(search.inExpression(parts.between))
+	}
+
+	if round.falls {
+		round.follow(search.inExpression(parts.condition))
+	}
 
 	return round
 }
@@ -370,8 +470,10 @@ func (search *pathSearch) inLoop(loop *shimast.Node) exits {
 		return found
 	}
 
+	search.reached(loop)
+
 	round := search.inRound(loop, parts)
-	goesOn := round.falls || round.continues[loop]
+	goesOn := round.falls
 	left := round.breaks[loop]
 
 	delete(round.breaks, loop)
@@ -384,7 +486,7 @@ func (search *pathSearch) inLoop(loop *shimast.Node) exits {
 	case parts.runsForever(loop):
 		found.falls = left
 	case loop.Kind == shimast.KindDoStatement:
-		found.falls = left || goesOn && !search.always(parts.condition)
+		found.falls = left || goesOn
 	default:
 		found.falls = true
 	}
@@ -392,143 +494,14 @@ func (search *pathSearch) inLoop(loop *shimast.Node) exits {
 	return found
 }
 
-// everyRound reports whether every round of a loop that is followed by another
-// one passes the expression.
+// everyRound reports whether every round of a loop that is followed by another one passes
+// what the search looks for.
 func (search *pathSearch) everyRound(loop *shimast.Node) bool {
-	parts := partsOfLoop(loop)
-	if search.always(parts.condition) || search.always(parts.between) {
-		return true
-	}
-
-	round := search.in(parts.body)
-
-	return !round.falls && !round.continues[loop]
+	return !search.inRound(loop, partsOfLoop(loop)).falls
 }
 
-// always reports whether every evaluation of an expression that ends normally
-// passes the expression the search looks for. A function that is written there
-// does not run.
-func (search *pathSearch) always(node *shimast.Node) bool {
-	if node == nil || shimast.IsFunctionLike(node) || isTypeNode(node) {
-		return false
-	}
-
-	search.reached(node)
-
-	if search.passes(node) {
-		return true
-	}
-
-	switch node.Kind {
-	case shimast.KindConditionalExpression:
-		return search.alwaysInChoice(node.AsConditionalExpression())
-	case shimast.KindBindingElement:
-		// The default value of a pattern runs only for undefined.
-		return false
-	default:
-	}
-
-	if only := certainPart(node); only != nil {
-		return search.always(only)
-	}
-
-	return search.alwaysInParts(node)
-}
-
-func (search *pathSearch) alwaysInChoice(choice *shimast.ConditionalExpression) bool {
-	return search.always(choice.Condition) || search.always(choice.WhenTrue) && search.always(choice.WhenFalse)
-}
-
-// certainPart is the only part of an expression that runs for certain, when the
-// other ones may be left out: the left side of a logical operator, and what stands in
-// front of an optional chain. It is nil for every other expression.
-func certainPart(node *shimast.Node) *shimast.Node {
-	switch {
-	case node.Kind == shimast.KindBinaryExpression:
-		if expression := node.AsBinaryExpression(); skipsRightSide(expression.OperatorToken.Kind) {
-			return expression.Left
-		}
-
-		return nil
-	case node.Flags&shimast.NodeFlagsOptionalChain != noFlags:
-		return node.Expression()
-	default:
-		return nil
-	}
-}
-
-func (search *pathSearch) alwaysInParts(node *shimast.Node) bool {
-	found := false
-
-	node.ForEachChild(func(part *shimast.Node) bool {
-		found = search.always(part) || found
-
-		return false
-	})
-
-	return found
-}
-
-// skipsRightSide reports whether an operator may leave its right side out.
-func skipsRightSide(operator shimast.Kind) bool {
-	switch operator {
-	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken, shimast.KindQuestionQuestionToken,
-		shimast.KindAmpersandAmpersandEqualsToken, shimast.KindBarBarEqualsToken,
-		shimast.KindQuestionQuestionEqualsToken:
-		return true
-	default:
-		return false
-	}
-}
-
-// isCalm reports whether code cannot throw: it consists of written values,
-// variables, comparisons and assignments of variables. Everything else can.
-func isCalm(node *shimast.Node) bool {
-	if node == nil {
-		return true
-	}
-
-	switch node.Kind {
-	case shimast.KindIdentifier, shimast.KindNumericLiteral, shimast.KindStringLiteral,
-		shimast.KindNoSubstitutionTemplateLiteral, shimast.KindTrueKeyword, shimast.KindFalseKeyword,
-		shimast.KindNullKeyword, shimast.KindArrowFunction, shimast.KindFunctionExpression:
-		return true
-	case shimast.KindBinaryExpression:
-		expression := node.AsBinaryExpression()
-
-		return isCalmOperator(expression.OperatorToken.Kind) && isCalm(expression.Left) && isCalm(expression.Right)
-	case shimast.KindBlock, shimast.KindExpressionStatement, shimast.KindVariableStatement,
-		shimast.KindVariableDeclarationList, shimast.KindVariableDeclaration, shimast.KindParenthesizedExpression,
-		shimast.KindYieldExpression, shimast.KindConditionalExpression, shimast.KindReturnStatement,
-		shimast.KindEmptyStatement, shimast.KindIfStatement, shimast.KindBreakStatement,
-		shimast.KindContinueStatement:
-		return areCalmParts(node)
-	default:
-		// The asterisk of yield* is one of these: it runs another iterator.
-		return isTypeNode(node)
-	}
-}
-
-func areCalmParts(node *shimast.Node) bool {
-	calm := true
-
-	node.ForEachChild(func(part *shimast.Node) bool {
-		calm = isCalm(part)
-
-		return !calm
-	})
-
-	return calm
-}
-
-// isCalmOperator reports whether an operator runs no code of its operands: a
-// strict comparison, a logical operator, a comma or a plain assignment.
-func isCalmOperator(operator shimast.Kind) bool {
-	switch operator {
-	case shimast.KindEqualsEqualsEqualsToken, shimast.KindExclamationEqualsEqualsToken, shimast.KindEqualsToken,
-		shimast.KindCommaToken:
-		return true
-	default:
-		return skipsRightSide(operator)
-	}
+// inEveryRound reports whether every round of a loop that is followed by another one runs a
+// node that is asked for, on each way through its code.
+func (analyzer *Analyzer) inEveryRound(loop *shimast.Node, asked func(node *shimast.Node) bool) bool {
+	return analyzer.newPathSearch(asked).everyRound(loop)
 }

@@ -28,15 +28,16 @@ const (
 
 // mentionSearch looks at every mention of a variable. A function that gets the
 // value and only reads it is no further holder, also a generator that keeps it
-// until its last step; parameters are the ones whose mentions are looked at.
+// until its last step; parameters says what the functions do with the ones whose mentions were
+// looked at, and that they only read the ones whose mentions are being looked at.
 type mentionSearch struct {
 	analyzer   *Analyzer
-	parameters map[*shimast.Symbol]bool
+	parameters map[*shimast.Symbol]mentionUse
 }
 
 // newMentionSearch is a search that has not looked at a parameter yet.
 func (analyzer *Analyzer) newMentionSearch() *mentionSearch {
-	return &mentionSearch{analyzer: analyzer, parameters: map[*shimast.Symbol]bool{}}
+	return &mentionSearch{analyzer: analyzer, parameters: map[*shimast.Symbol]mentionUse{}}
 }
 
 // neverGrows reports whether no code of the project adds an element to the value
@@ -63,62 +64,9 @@ func (analyzer *Analyzer) holdsAlone(symbol *shimast.Symbol) bool {
 // the project, under each of its names. It holds for no variable that code can reach
 // through the object of its module or namespace: such code names nothing.
 func (analyzer *Analyzer) everyUse(symbol *shimast.Symbol, accepts func(mention *shimast.Node) bool) bool {
-	if analyzer.moduleNames().given[symbol] {
-		return false
-	}
+	places, isKnown := analyzer.placesNaming(symbol)
 
-	return !slices.ContainsFunc(analyzer.program.SourceFiles(), func(file *shimast.SourceFile) bool {
-		return analyzer.isProjectFile(file) && analyzer.canMention(file, symbol) &&
-			!analyzer.everyUseIn(file, symbol, accepts)
-	})
-}
-
-// everyUseIn is everyUse for the mentions in one file.
-func (analyzer *Analyzer) everyUseIn(
-	file *shimast.SourceFile,
-	symbol *shimast.Symbol,
-	accepts func(mention *shimast.Node) bool,
-) bool {
-	accepted := true
-
-	var visit func(node *shimast.Node) bool
-
-	visit = func(node *shimast.Node) bool {
-		if (node.Kind == shimast.KindIdentifier || isWrittenText(node)) && analyzer.isAnyNameOf(node.Text(), symbol) &&
-			analyzer.namesSymbol(node, symbol) {
-			accepted = accepts(node)
-		}
-
-		if accepted {
-			node.ForEachChild(visit)
-		}
-
-		return !accepted
-	}
-
-	file.AsNode().ForEachChild(visit)
-
-	return accepted
-}
-
-// canMention reports whether a file can name a variable: the file of its
-// declaration, and every other one for a variable of a module that is exported.
-func (*Analyzer) canMention(file *shimast.SourceFile, symbol *shimast.Symbol) bool {
-	declaration := symbol.ValueDeclaration()
-
-	return sourceFileOf(declaration) == file || outerFunction(declaration) == nil
-}
-
-// namesSymbol reports whether an identifier names a variable, also through an
-// import, a shorthand property or an export.
-func (analyzer *Analyzer) namesSymbol(identifier *shimast.Node, symbol *shimast.Symbol) bool {
-	if identifier.Parent != nil && identifier.Parent.Kind == shimast.KindShorthandPropertyAssignment {
-		return analyzer.checker.GetShorthandAssignmentValueSymbol(identifier.Parent) == symbol
-	}
-
-	found := analyzer.checker.GetSymbolAtLocation(identifier)
-
-	return found != nil && analyzer.checker.SkipAlias(found) == symbol
+	return isKnown && all(places, accepts)
 }
 
 // useOf is what a mention of a variable does with its value.
@@ -214,30 +162,48 @@ func getsReceiver(callback *shimast.Node) bool {
 	return len(callback.Parameters()) > argumentsBeforeReceiver || getsAllArguments(callback)
 }
 
-// onlyReads reports whether a function neither changes nor keeps the value of its
-// parameter.
-func (search *mentionSearch) onlyReads(function *shimast.Node, position int) bool {
-	if position < settings.FirstArgument || position >= len(function.Parameters()) {
-		return false
+// useOfParameter is what a function does with the value of a parameter: it reads the value,
+// changes it until the function ends, or shares it with code that can run later. A parameter
+// that is not known can do the last.
+func (search *mentionSearch) useOfParameter(parameter *shimast.Node) mentionUse {
+	if parameter == nil || parameter.Symbol() == nil || parameter.Name().Kind != shimast.KindIdentifier {
+		return sharesValue
 	}
 
-	parameter := function.Parameters()[position]
 	symbol := parameter.Symbol()
-
-	if symbol == nil || parameter.Name().Kind != shimast.KindIdentifier ||
-		parameter.AsParameterDeclaration().DotDotDotToken != nil {
-		return false
+	if known, isKnown := search.parameters[symbol]; isKnown {
+		return known
 	}
 
-	if search.parameters[symbol] {
-		return true
-	}
+	search.parameters[symbol] = readsValue
+	search.parameters[symbol] = search.useOfNamed(symbol, parameter)
 
-	search.parameters[symbol] = true
+	return search.parameters[symbol]
+}
 
-	return search.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-		return mention.Parent == parameter || search.useOf(mention) == readsValue
+// useOfNamed is useOfParameter for a parameter with a name.
+func (search *mentionSearch) useOfNamed(symbol *shimast.Symbol, parameter *shimast.Node) mentionUse {
+	found := readsValue
+
+	isLent := search.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+		if mention.Parent == parameter {
+			return true
+		}
+
+		use := search.useOf(mention)
+		if use == readsValue {
+			return true
+		}
+
+		found = lendsValue
+
+		return use < returnsValue && search.analyzer.runsWith(mention, parameter)
 	})
+	if !isLent {
+		return sharesValue
+	}
+
+	return found
 }
 
 // useOfArgument is what a call or a new does with a value that it gets.
@@ -246,7 +212,7 @@ func (search *mentionSearch) useOfArgument(call, argument *shimast.Node) mention
 	callee := skipOuter(call.Expression())
 
 	if call.Kind == shimast.KindNewExpression || analyzer.calledFunction(call, callee) == nil {
-		if analyzer.onlyReadsArguments(call, callee) {
+		if analyzer.onlyReadsArgument(call, callee, argument) {
 			return readsValue
 		}
 
@@ -255,27 +221,49 @@ func (search *mentionSearch) useOfArgument(call, argument *shimast.Node) mention
 
 	function := analyzer.calledFunction(call, callee)
 
-	switch {
-	case search.onlyReads(function, slices.Index(call.Arguments(), argument)):
-		return readsValue
-	case isPlainFunction(function):
-		return lendsValue
-	default:
+	use := search.useOfParameter(analyzer.parameterGiven(call, function, argument))
+	if use != readsValue && !isPlainFunction(function) {
 		return sharesValue
+	}
+
+	return use
+}
+
+// onlyReadsArgument reports whether a function or a constructor of the standard
+// library reads the elements of an argument and keeps nothing of it.
+func (analyzer *Analyzer) onlyReadsArgument(call, callee, argument *shimast.Node) bool {
+	position := slices.Index(call.Arguments(), argument)
+
+	if call.Kind == shimast.KindNewExpression {
+		return position == settings.FirstArgument && analyzer.copiesElements(callee)
+	}
+
+	method := analyzer.standardMethod(call)
+
+	switch {
+	case slices.Contains(readingAllArguments(), method):
+		return true
+	case method == concatMethod:
+		// Everything but an array becomes an element of the new one.
+		return analyzer.isAlwaysList(analyzer.checker.GetTypeAtLocation(skipOuter(argument)))
+	case method == stringifyMethod:
+		return position == settings.FirstArgument && !analyzer.hasReplacer(call)
+	default:
+		return position == settings.FirstArgument && slices.Contains(readingFirstArgument(), method)
 	}
 }
 
-// onlyReadsArguments reports whether a function or a constructor of the standard
-// library reads the elements of what it gets and keeps nothing of it.
-func (analyzer *Analyzer) onlyReadsArguments(call, callee *shimast.Node) bool {
-	if call.Kind == shimast.KindNewExpression {
-		return analyzer.isGlobalLibrary(callee) &&
-			slices.Contains(append(typedArrays(), setTypeName, mapTypeName), callee.Text())
-	}
+// copiesElements reports whether a constructor only reads the elements that it gets.
+func (analyzer *Analyzer) copiesElements(constructor *shimast.Node) bool {
+	return analyzer.isGlobalLibrary(constructor) &&
+		slices.Contains(append(typedArrays(), setTypeName, mapTypeName), constructor.Text())
+}
 
-	name := accessedName(callee)
-
-	return name != nil && analyzer.callsStandardLibrary(call) && slices.Contains(keptByFunctions(), name.Text())
+// hasReplacer reports whether JSON.stringify can get a function, which then gets the value itself.
+func (analyzer *Analyzer) hasReplacer(call *shimast.Node) bool {
+	return slices.ContainsFunc(call.Arguments()[singleArgument:], func(other *shimast.Node) bool {
+		return other.Kind == shimast.KindSpreadElement || analyzer.mayBeFunction(other)
+	})
 }
 
 // isAssignedAnywhere reports whether code assigns a variable after its
@@ -284,13 +272,49 @@ func (analyzer *Analyzer) isAssignedAnywhere(symbol *shimast.Symbol) bool {
 	assigned, isKnown := analyzer.assigned[symbol]
 	if !isKnown {
 		assigned = !analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
-			return mention.Parent.Name() == mention && len(symbol.Declarations()) == singleDeclaration ||
-				!isWriteTarget(mention)
+			return !isWriteTarget(mention) && !assignsAgain(mention, symbol)
 		})
 		analyzer.assigned[symbol] = assigned
 	}
 
 	return assigned
+}
+
+// assignsAgain reports whether a mention is a declaration with var that can give its variable a
+// further value: a second one of the same name, or one that a loop runs in each round
+// (https://tc39.es/ecma262/#sec-variable-statement).
+func assignsAgain(mention *shimast.Node, symbol *shimast.Symbol) bool {
+	declaration := mention.Parent
+	if declaration.Kind != shimast.KindVariableDeclaration && declaration.Kind != shimast.KindBindingElement ||
+		declaration.Name() != mention {
+		return false
+	}
+
+	return declaration != symbol.ValueDeclaration() || isRepeatedVar(declaration)
+}
+
+// isRepeatedVar reports whether a declaration with var stands in a loop.
+func isRepeatedVar(declaration *shimast.Node) bool {
+	list := declaration.Parent
+	for list.Kind != shimast.KindVariableDeclarationList && !shimast.IsFunctionLike(list) {
+		list = list.Parent
+	}
+
+	if shimast.IsFunctionLike(list) || list.Flags&shimast.NodeFlagsBlockScoped != noFlags {
+		return false
+	}
+
+	return isInLoop(list.Parent)
+}
+
+// isInLoop reports whether a loop of the same function stands around a statement.
+func isInLoop(statement *shimast.Node) bool {
+	around := statement.Parent
+	for around != nil && !shimast.IsFunctionLike(around) && !isLoop(around) {
+		around = around.Parent
+	}
+
+	return around != nil && isLoop(around)
 }
 
 // presentKeys are the variables of a for...of or of a callback that hold a key
@@ -312,9 +336,7 @@ func (analyzer *Analyzer) presentKeys(names []*shimast.Node) map[*shimast.Symbol
 }
 
 // keysOfLoop are the names in the variable of a for...of that stand for a key of
-// the iterable: the element of a Set, the first part of an entry of a Map, an
-// element of keys(), and the index of an entry of an array. Behind every other
-// method the elements can be other values.
+// the iterable. Behind a method that gives values the elements can be other values.
 func (analyzer *Analyzer) keysOfLoop(loop *shimast.Node) []*shimast.Node {
 	statement := loop.AsForInOrOfStatement()
 	if statement.Initializer.Kind != shimast.KindVariableDeclarationList {
@@ -323,49 +345,113 @@ func (analyzer *Analyzer) keysOfLoop(loop *shimast.Node) []*shimast.Node {
 
 	name := statement.Initializer.AsVariableDeclarationList().Declarations.Nodes[settings.FirstElement].Name()
 	view := analyzer.elementView(statement.Expression)
-	current := analyzer.checker.GetTypeAtLocation(view.viewed)
-	kind := analyzer.collectionOf(current)
-	hasEntries := kind == listCollection || isMapType(kind, current)
-	keyMethods := []string{keysMethod}
 
-	if !hasEntries {
-		// A Set gives its elements also without a method.
-		keyMethods = append(keyMethods, "")
-	}
-
-	switch {
-	case kind == noCollection:
-		return nil
-	case name.Kind == shimast.KindIdentifier && slices.Contains(keyMethods, view.method):
+	switch place := analyzer.keyPlaceOf(analyzer.checker.GetTypeAtLocation(view.viewed), view.method); place {
+	case elementIsKey:
 		return []*shimast.Node{name}
-	case hasEntries && (view.method == entriesMethod) == (kind == listCollection):
-		return firstElementName(name)
+	case firstPartIsKey, bothPartsAreKeys:
+		if place == bothPartsAreKeys {
+			return entryNames(name, entryParts)
+		}
+
+		return entryNames(name, singleMember)
 	default:
 		return nil
 	}
 }
 
-// isMapType reports whether the type of a collection is that of a Map.
-func isMapType(kind collection, current *shimchecker.Type) bool {
-	return kind == keyedCollection &&
-		slices.Contains([]string{mapTypeName, readonlyMapTypeName}, current.Symbol().Name())
+// keyPlace says where the key of a collection stands in what a traversal of it gives.
+type keyPlace int
+
+const (
+	noKey keyPlace = iota
+	elementIsKey
+	firstPartIsKey
+	secondPartIsKey
+	bothPartsAreKeys
+)
+
+// keyPlaceOf is the place of the key in the elements that a method of a collection gives; the
+// method "" is the traversal of the collection itself
+// (https://tc39.es/ecma262/multipage/keyed-collections.html).
+func (analyzer *Analyzer) keyPlaceOf(current *shimchecker.Type, method string) keyPlace {
+	places := map[string]map[string]keyPlace{
+		arrayTypeName: {keysMethod: elementIsKey, entriesMethod: firstPartIsKey},
+		setTypeName: {
+			"": elementIsKey, keysMethod: elementIsKey, valuesMethod: elementIsKey,
+			entriesMethod: bothPartsAreKeys, forEachMethod: bothPartsAreKeys,
+		},
+		mapTypeName: {
+			"": firstPartIsKey, keysMethod: elementIsKey, entriesMethod: firstPartIsKey, forEachMethod: secondPartIsKey,
+		},
+	}
+
+	names := analyzer.collectionNames(current)
+	if len(names) != singleMember {
+		return noKey
+	}
+
+	return places[names[settings.FirstElement]][method]
 }
 
-// firstElementName is the name of the first element of the pattern of an array, or
-// nothing when there is none.
-func firstElementName(pattern *shimast.Node) []*shimast.Node {
+// collectionNames are the names Array, Set and Map of the collections that a value of a type can
+// be, each once, and "" for every other kind of value.
+func (analyzer *Analyzer) collectionNames(current *shimchecker.Type) []string {
+	var names []string
+
+	for _, part := range analyzer.constituentsOf(current) {
+		name := analyzer.collectionName(part)
+		if !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+
+	return names
+}
+
+// collectionName is collectionNames for a type that is no union.
+func (analyzer *Analyzer) collectionName(part *shimchecker.Type) string {
+	switch analyzer.collectionOf(part) {
+	case listCollection:
+		return arrayTypeName
+	case fixedCollection:
+		// A text has no symbol.
+		if part.Symbol() == nil {
+			return stringTypeName
+		}
+
+		return part.Symbol().Name()
+	case keyedCollection:
+		if slices.Contains([]string{mapTypeName, readonlyMapTypeName}, part.Symbol().Name()) {
+			return mapTypeName
+		}
+
+		return setTypeName
+	default:
+		return ""
+	}
+}
+
+// entryParts is the number of the parts of an entry: its key and its value.
+const entryParts = 2
+
+// entryNames are the names of the key in the pattern of an entry, which stands in its first parts.
+func entryNames(pattern *shimast.Node, count int) []*shimast.Node {
 	if pattern.Kind != shimast.KindArrayBindingPattern {
 		return nil
 	}
 
-	elements := pattern.AsBindingPattern().Elements.Nodes
-	if len(elements) == settings.EmptyLength ||
-		elements[settings.FirstElement].Kind != shimast.KindBindingElement ||
-		elements[settings.FirstElement].AsBindingElement().DotDotDotToken != nil {
-		return nil
+	var names []*shimast.Node
+
+	parts := pattern.AsBindingPattern().Elements.Nodes
+
+	for _, element := range parts[:min(count, len(parts))] {
+		if element.Kind == shimast.KindBindingElement && element.AsBindingElement().DotDotDotToken == nil {
+			names = append(names, element.Name())
+		}
 	}
 
-	return []*shimast.Node{elements[settings.FirstElement].Name()}
+	return names
 }
 
 // elementView is an expression that gives the elements of a value.
@@ -428,23 +514,16 @@ func (analyzer *Analyzer) isIteratorName(expression *shimast.Node) bool {
 		analyzer.isGlobalLibrary(skipOuter(expression.Expression()))
 }
 
-// keptByFunctions are the functions of the standard library that read a value
-// they get and neither change nor keep it.
-func keptByFunctions() []string {
+// readingFirstArgument are the functions of the standard library that read their first
+// argument and neither change nor keep it.
+func readingFirstArgument() []string {
 	return []string{
 		fromMethod,
 		"fromEntries",
 		isArrayMethod,
-		stringifyMethod,
-		"log",
-		"info",
-		"warn",
-		"error",
-		"debug",
 		keysMethod,
 		valuesMethod,
 		entriesMethod,
-		concatMethod,
 		hasMethod,
 		getMethod,
 		includesMethod,
@@ -456,8 +535,10 @@ func keptByFunctions() []string {
 		isSubsetOfMethod,
 		isSupersetOfMethod,
 		isDisjointFromMethod,
-		"max",
-		"min",
-		"is",
 	}
+}
+
+// readingAllArguments are the ones that do so with each argument.
+func readingAllArguments() []string {
+	return []string{"log", "info", "warn", "error", "debug", "max", "min", "is"}
 }
