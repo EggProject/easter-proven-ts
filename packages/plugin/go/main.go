@@ -481,11 +481,26 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 // asEmitted returns the errors as an emit of the analysed program reports them: at
 // their places in the source of the user, because the text with the runtime checks
 // moves what follows a check, and with the repair that TypeScript suggests. The emit
-// writes nothing. An error that it does not have, such as a file that cannot be
-// written, stays as it is.
+// writes nothing and covers only the files that have an error. An error that it does
+// not have, such as a file that cannot be written, stays as it is.
 func asEmitted(analysed *driver.Program, reported []driver.Diagnostic) []driver.Diagnostic {
-	if len(reported) == settings.EmptyLength {
-		return nil
+	wanted := errorsWithoutPlaces(reported)
+	emitted := slices.DeleteFunc(emitAgain(analysed, reported), func(one driver.Diagnostic) bool {
+		return !wanted[withoutPlace(&one)]
+	})
+	replaced := errorsWithoutPlaces(emitted)
+
+	return append(emitted, slices.DeleteFunc(reported, func(one driver.Diagnostic) bool {
+		return replaced[withoutPlace(&one)]
+	})...)
+}
+
+// emitAgain returns the errors of an emit of the files that have an error. It writes
+// nothing.
+func emitAgain(analysed *driver.Program, reported []driver.Diagnostic) []driver.Diagnostic {
+	files := map[string]bool{}
+	for _, one := range reported {
+		files[one.File] = true
 	}
 
 	// With these options TypeScript stops before it makes a declaration file.
@@ -495,24 +510,42 @@ func asEmitted(analysed *driver.Program, reported []driver.Diagnostic) []driver.
 
 	defer func() { compilerOptions.NoEmit, compilerOptions.NoEmitOnError = noEmit, noEmitOnError }()
 
-	_, emitted, emitError := analysed.EmitAllRaw(discard)
-	if emitError != nil {
-		failureLog().Printf("emit failed: %v", emitError)
+	var emitted []driver.Diagnostic
+
+	for _, file := range analysed.TSProgram.SourceFiles() {
+		if !files[string(file.FileName())] {
+			continue
+		}
+
+		_, found, emitError := analysed.EmitFile(nil, file, discard)
+		if emitError != nil {
+			failureLog().Printf("emit failed: %v", emitError)
+		}
+
+		emitted = append(emitted, found...)
 	}
 
-	return slices.Concat(
-		slices.DeleteFunc(slices.Clone(emitted), func(one driver.Diagnostic) bool {
-			return !hasSameError(reported, &one)
-		}),
-		slices.DeleteFunc(reported, func(one driver.Diagnostic) bool { return hasSameError(emitted, &one) }),
-	)
+	return emitted
 }
 
-// hasSameError reports whether a list has an error at any place of the same file.
-func hasSameError(reported []driver.Diagnostic, wanted *driver.Diagnostic) bool {
-	return slices.ContainsFunc(reported, func(one driver.Diagnostic) bool {
-		return one.File == wanted.File && one.Code == wanted.Code && one.Message == wanted.Message
-	})
+// errorWithoutPlace is what an error keeps when the text around it changes.
+type errorWithoutPlace struct {
+	file, message string
+	code          int32
+}
+
+func withoutPlace(one *driver.Diagnostic) errorWithoutPlace {
+	return errorWithoutPlace{file: one.File, message: one.Message, code: one.Code}
+}
+
+// errorsWithoutPlaces returns the set of the errors.
+func errorsWithoutPlaces(reported []driver.Diagnostic) map[errorWithoutPlace]bool {
+	set := make(map[errorWithoutPlace]bool, len(reported))
+	for _, one := range reported {
+		set[withoutPlace(&one)] = true
+	}
+
+	return set
 }
 
 // discard writes no file.

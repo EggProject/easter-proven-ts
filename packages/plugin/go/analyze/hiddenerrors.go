@@ -174,8 +174,18 @@ func (analyzer *Analyzer) DeclarationErrors(known []driver.Diagnostic) []driver.
 
 	found := typeScriptDiagnostics(program.GetDeclarationDiagnostics(context.Background(), nil))
 
+	type place struct {
+		file, message string
+		line, column  int
+	}
+
+	reported := make(map[place]bool, len(known))
+	for _, one := range known {
+		reported[place{file: one.File, message: one.Message, line: one.Line, column: one.Column}] = true
+	}
+
 	return slices.DeleteFunc(analyzer.withoutForeignDeclarations(found), func(one driver.Diagnostic) bool {
-		return containsError(known, &one)
+		return reported[place{file: one.File, message: one.Message, line: one.Line, column: one.Column}]
 	})
 }
 

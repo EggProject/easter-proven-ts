@@ -28,6 +28,8 @@ const UNPROVEN = {
 export function smaller(amount: number): PositiveOrZeroNumber { return amount - 1; }
 `,
 };
+// The exit code of a run that has found errors.
+const ERRORS = 2;
 const UNNAMED_CLASS = "src/main.ts:4:107 - error TS4094";
 const UNNAMED_TYPES = ["src/main.ts:3:14 - error TS2883", UNNAMED_CLASS];
 const MISSING_ANNOTATIONS = [
@@ -201,9 +203,11 @@ for (const { commands, name, options, others, text, written } of OTHER_ERRORS) {
   for (const command of commands) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each test runs ttsc with all processors
     await test(`ttsc ${command.join(" ")} reports them beside ${name}`, async () => {
-      const { output, places } = await resultOf(command, project);
-      const expected = [...others, ...UNNAMED_TYPES];
-      assert.deepEqual(new Set(places), new Set(expected));
+      const { output, places, status } = await resultOf(command, project);
+      assert.deepEqual(
+        { places, status },
+        { places: [...others, ...UNNAMED_TYPES], status: ERRORS },
+      );
       assert.match(output, /Add a type annotation to the variable Counter\./u);
     });
   }
