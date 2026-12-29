@@ -1,0 +1,231 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/path-break-in-case.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-case-second-throws.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-cast-to-never-twice.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the recursion first -> second -> first."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-cast-to-never-twice.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-cast-to-never.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-catch-pattern-default-throws.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-discriminant-throws.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-exhaustive-by-cast.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-finally-continues.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-finally-throws.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-for-of-default-throws.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-for-using-throws.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-no-default.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-not-exhaustive.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-restart-behind-and.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for one step of walk in walk."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-restart-behind-and.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the recursion walk -> walk."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-restart-in-yield.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for one step of walk in walk."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-restart-in-yield.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the recursion walk -> walk."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-target-throws.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-template-converts.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-throw-in-case.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-throw-in-catch-pattern.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-throw-then-yield.ts",
+        "line": 2,
+        "contains": [
+          "Contract not proven for end of the while loop in step."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-too-early.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-using.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-yield-behind-optional-chain.ts",
+        "line": 4,
+        "contains": [
+          "Contract not proven for end of the while loop in step."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-yield-in-case.ts",
+        "line": 2,
+        "contains": [
+          "Contract not proven for end of the while loop in step."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-yield-in-default.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for end of the for loop in g."
+        ]
+      }
+    ]
+  }
+}

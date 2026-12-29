@@ -202,7 +202,7 @@ func (search *traversalSearch) endOfPart(node *shimast.Node) string {
 		inner.reader = nil
 
 		return inner.endOf(node.Expression())
-	case !isLoop(node) || leavesFirstRound(node) || search.analyzer.endingLoops[node]:
+	case !isLoop(node) || search.analyzer.leavesFirstRound(node) || search.analyzer.endingLoops[node]:
 		return ""
 	case node.Kind == shimast.KindForOfStatement && !isForAwait(node):
 		inner := *search
@@ -230,7 +230,7 @@ func (analyzer *Analyzer) endOfLoop(loop *shimast.Node) string {
 func (analyzer *Analyzer) yieldsInEveryRound(loop *shimast.Node) bool {
 	function := outerFunction(loop)
 
-	return function != nil && makesGenerator(function) && newPathSearch(analyzer.givesElement).everyRound(loop)
+	return function != nil && makesGenerator(function) && analyzer.inEveryRound(loop, analyzer.givesElement)
 }
 
 // generatorLoopEnds reports whether a loop belongs directly to a generator and every
@@ -391,7 +391,7 @@ func (analyzer *Analyzer) readEnds(call, place *shimast.Node) bool {
 	case shimast.KindYieldExpression:
 		return true
 	case shimast.KindForOfStatement:
-		return leavesFirstRound(place) || analyzer.endOfTraversal(analyzer.loopTraversal(file, place)) == ""
+		return analyzer.leavesFirstRound(place) || analyzer.endOfTraversal(analyzer.loopTraversal(file, place)) == ""
 	case shimast.KindVariableDeclaration:
 		return place.Name().Kind == shimast.KindArrayBindingPattern &&
 			analyzer.everyEnds(patternTraversal(file, place.Name()))
@@ -455,7 +455,7 @@ func (analyzer *Analyzer) startOf(function, wanted *shimast.Node, visited map[*s
 
 	var found *shimast.Node
 
-	search := newPathSearch(func(node *shimast.Node) bool {
+	search := analyzer.newPathSearch(func(node *shimast.Node) bool {
 		return node.Kind == shimast.KindYieldExpression && node.AsYieldExpression().AsteriskToken == nil
 	})
 	search.reached = func(node *shimast.Node) {
@@ -507,7 +507,7 @@ func (analyzer *Analyzer) passesOn(run codeRun) bool {
 	passed := withOuter(run.site).Parent
 
 	return passed.Kind == shimast.KindYieldExpression && passed.AsYieldExpression().AsteriskToken != nil &&
-		outerFunction(passed) == run.from && isBehindElement(passed, run.from)
+		outerFunction(passed) == run.from && analyzer.isBehindElement(passed, run.from)
 }
 
 // isBehindElement reports whether a generator has given an element whenever it
@@ -515,8 +515,8 @@ func (analyzer *Analyzer) passesOn(run codeRun) bool {
 // without a yield. restartOf looks for the opposite, a path without a yield, and
 // misses the places that its search does not follow, such as the right side of
 // && and the operand of a yield, so it proves nothing here.
-func isBehindElement(node, generator *shimast.Node) bool {
-	search := newPathSearch(func(node *shimast.Node) bool {
+func (analyzer *Analyzer) isBehindElement(node, generator *shimast.Node) bool {
+	search := analyzer.newPathSearch(func(node *shimast.Node) bool {
 		return node.Kind == shimast.KindYieldExpression && node.AsYieldExpression().AsteriskToken == nil
 	})
 

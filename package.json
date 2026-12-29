@@ -217,6 +217,8 @@
     "tests/fixtures/termination-recursion-wrong",
     "tests/fixtures/termination-review-shared-correct",
     "tests/fixtures/termination-review-shared-wrong",
+    "tests/fixtures/termination-review-traversals-correct",
+    "tests/fixtures/termination-review-traversals-wrong",
     "tests/fixtures/termination-run-forever-rules",
     "tests/fixtures/termination-run-forever-runtime",
     "tests/fixtures/termination-shared-lists-correct",

@@ -1,0 +1,31 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "file": "src/path-exhaustive-switch.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/path-exhaustive-switch.ts",
+        "line": 13,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/path-that-throws.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await."
+        ]
+      }
+    ]
+  }
+}

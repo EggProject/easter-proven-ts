@@ -328,7 +328,7 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 // (https://html.spec.whatwg.org/multipage/webappapis.html#perform-a-microtask-checkpoint:
 // a timer runs only when no microtask is left).
 func (analyzer *Analyzer) missingWait(round *shimast.Node) string {
-	search := newPathSearch(analyzer.mayWait)
+	search := analyzer.newPathSearch(analyzer.mayWait)
 	silent := analyzer.silentWait(round)
 	waits := holdsOutsideFunctions(round.Body(), analyzer.mayWait)
 

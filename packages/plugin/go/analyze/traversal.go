@@ -189,7 +189,8 @@ func (analyzer *Analyzer) traversalsOf(file *shimast.SourceFile, node *shimast.N
 // loopTraversals is the traversal of a for...of statement that can read more than
 // one element without an end.
 func (analyzer *Analyzer) loopTraversals(file *shimast.SourceFile, statement *shimast.Node) []*traversal {
-	if analyzer.waitsForInput(statement) || leavesFirstRound(statement) || analyzer.yieldsInEveryRound(statement) {
+	if analyzer.waitsForInput(statement) || analyzer.leavesFirstRound(statement) ||
+		analyzer.yieldsInEveryRound(statement) {
 		return nil
 	}
 
@@ -243,8 +244,8 @@ func (analyzer *Analyzer) waitsForInput(statement *shimast.Node) bool {
 
 // leavesFirstRound reports whether the body of a loop never comes to a second
 // round, so that at most one element is read.
-func leavesFirstRound(loop *shimast.Node) bool {
-	return newPathSearch(func(*shimast.Node) bool { return false }).everyRound(loop)
+func (analyzer *Analyzer) leavesFirstRound(loop *shimast.Node) bool {
+	return analyzer.inEveryRound(loop, func(*shimast.Node) bool { return false })
 }
 
 // patternTraversal is the traversal of a pattern with a rest element, such as
