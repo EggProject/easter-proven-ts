@@ -72,6 +72,7 @@ const cases = [
     file: "packages/types/index.d.ts",
     selects: [
       ...PLUGIN,
+      "fixtures:declaration-errors",
       "go:analyze",
       "go:predicate",
       LINT,
