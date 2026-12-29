@@ -446,7 +446,7 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 	defer loaded.close()
 
 	status := writeOutput(commandFlags, loaded.program, func(name string) bool { return !isDeclarationOutput(name) })
-	options := analysed.ParsedConfig.CompilerOptions()
+	options := analysed.TSProgram.Options()
 
 	if status != exitSuccess || !options.GetEmitDeclarations() {
 		return status

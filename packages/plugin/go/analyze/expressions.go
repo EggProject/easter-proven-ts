@@ -86,7 +86,7 @@ func truthOfScalar(value smt.Term) (smt.Term, bool) {
 	case smt.String:
 		return smt.IsNotEmpty(value), true
 	default:
-		return smt.Term{}, false
+		return value, false
 	}
 }
 
