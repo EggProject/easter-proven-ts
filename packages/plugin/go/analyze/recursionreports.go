@@ -270,7 +270,7 @@ func (proof *recursionProof) repeats(chain []codeRun) *repeatedCall {
 		return nil
 	}
 
-	query := smt.Query{Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil}
+	query := smt.Query{Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil, Limit: 0}
 	start := chain[settings.FirstElement].from
 
 	for position := range chain {
@@ -359,7 +359,7 @@ func (proof *recursionProof) reliesOnUnknown(run codeRun) bool {
 		func(given sizedValue) bool {
 			return len(call.prover.unknownValues(&question{
 				replacements: nil, known: call.known, path: call.path, observe: nil, goal: smt.BooleanLiteral(true),
-				shown: given.value.term,
+				shown: given.value.term, limit: settings.EmptyLength,
 			})) > settings.EmptyLength
 		})
 }

@@ -104,7 +104,7 @@ func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 			smt.Arithmetic(settings.Subtraction, smt.Arithmetic("+", left, right), right),
 			left,
 		),
-		Observe: []smt.Observed{{Label: leftName, Term: left}, {Label: rightName, Term: right}},
+		Observe: []smt.Observed{{Label: leftName, Term: left}, {Label: rightName, Term: right}}, Limit: 0,
 	}
 
 	result := check(test, newSolver(test), &query)
@@ -170,7 +170,7 @@ func TestPointOnePlusPointTwo(test *testing.T) {
 		Declarations: nil,
 		Hypotheses:   nil,
 		Goal:         smt.Not(smt.Compare("===", sum, javaScriptNumber(test, "0.3"))),
-		Observe:      nil,
+		Observe:      nil, Limit: 0,
 	})
 	if result.Status != smt.Proved {
 		test.Fatalf("0.1 + 0.2 !== 0.3 should be proved, got %+v", result)
@@ -275,7 +275,7 @@ func solveMathCall(test *testing.T, solver *smt.Solver, call mathCall) string {
 		Declarations: []smt.Declaration{{Name: resultName, Sort: smt.Float}},
 		Hypotheses:   []smt.Term{smt.Equal(smt.Variable(resultName, smt.Float), encoded)},
 		Goal:         smt.BooleanLiteral(false),
-		Observe:      []smt.Observed{{Label: resultName, Term: smt.Variable(resultName, smt.Float)}},
+		Observe:      []smt.Observed{{Label: resultName, Term: smt.Variable(resultName, smt.Float)}}, Limit: 0,
 	}
 
 	result := check(test, solver, &query)
@@ -365,7 +365,7 @@ func TestStringsMatchNode(test *testing.T) {
 		Declarations: nil,
 		Hypotheses:   nil,
 		Goal:         smt.BooleanLiteral(false),
-		Observe:      expressions,
+		Observe:      expressions, Limit: 0,
 	})
 	if result.Status != smt.Disproved || len(result.Model) != len(expressions) {
 		test.Fatalf(expectedCounterexample, result)
@@ -404,7 +404,7 @@ func TestCharactersOfTheSolverAreCodeUnits(test *testing.T) {
 				{Text: "(> (str.to_code text) " + strconv.Itoa(bound) + ")", Sort: smt.Boolean},
 			},
 			Goal:    smt.BooleanLiteral(false),
-			Observe: nil,
+			Observe: nil, Limit: 0,
 		})
 		if result.Status != want {
 			test.Errorf("a character above U+%X: got %+v, want %v", bound, result, want)
@@ -431,7 +431,7 @@ func TestStringLengthOfConcatenationIsDecided(test *testing.T) {
 		Declarations: []smt.Declaration{{Name: firstName, Sort: smt.String}},
 		Hypotheses:   []smt.Term{smt.ApplyPredicate(nonEmpty, first)},
 		Goal:         smt.ApplyPredicate(nonEmpty, smt.Concatenate(smt.StringLiteral("Hello, "), first)),
-		Observe:      nil,
+		Observe:      nil, Limit: 0,
 	})
 	if result.Status != smt.Proved {
 		test.Fatalf("expected proved, got %+v", result)
@@ -446,7 +446,7 @@ func TestStringLengthOfConcatenationIsDecided(test *testing.T) {
 			nonEmpty,
 			smt.IfThenElse(smt.Equal(first, second), smt.StringLiteral(""), first),
 		),
-		Observe: []smt.Observed{{Label: firstName, Term: first}, {Label: secondName, Term: second}},
+		Observe: []smt.Observed{{Label: firstName, Term: first}, {Label: secondName, Term: second}}, Limit: 0,
 	})
 	if result.Status != smt.Disproved {
 		test.Fatalf(expectedCounterexample, result)
@@ -479,7 +479,7 @@ func TestStringAndFloatingPointQueryIsDecided(test *testing.T) {
 			smt.Arithmetic(settings.Subtraction, number, javaScriptNumber(test, "1")),
 			zeroTerm,
 		),
-		Observe: nil,
+		Observe: nil, Limit: 0,
 	})
 	if result.Status != smt.Disproved {
 		test.Fatalf(expectedCounterexample, result)
@@ -503,7 +503,7 @@ func TestRlimitYieldsUnknown(test *testing.T) {
 			smt.Arithmetic("*", left, right),
 			javaScriptNumber(test, zeroSource),
 		),
-		Observe: nil,
+		Observe: nil, Limit: 0,
 	})
 	if result.Status != smt.Unknown || !strings.Contains(result.Reason, "rlimit") {
 		test.Fatalf("expected unknown (rlimit), got %+v", result)
@@ -527,7 +527,7 @@ func expectUnavailable(test *testing.T, path string) {
 		Declarations: nil,
 		Hypotheses:   nil,
 		Goal:         smt.BooleanLiteral(false),
-		Observe:      nil,
+		Observe:      nil, Limit: 0,
 	})
 
 	if _, isUnavailable := errors.AsType[*smt.UnavailableError](checkError); !isUnavailable {
@@ -550,7 +550,7 @@ func TestScriptPinsTheRandomSeeds(test *testing.T) {
 		Declarations: nil,
 		Hypotheses:   nil,
 		Goal:         smt.BooleanLiteral(true),
-		Observe:      nil,
+		Observe:      nil, Limit: 0,
 	})
 
 	for _, option := range []string{"(set-option :smt.random_seed 0)", "(set-option :sat.random_seed 0)"} {

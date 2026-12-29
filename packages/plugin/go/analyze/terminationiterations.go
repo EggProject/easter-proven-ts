@@ -237,6 +237,7 @@ func (prover *prover) indexConstants(node *shimast.Node) map[string]bool {
 
 	constants := map[string]bool{}
 	addConstants(constants, current.term)
+	addConstants(constants, absentTerm(current))
 
 	return constants
 }

@@ -48,7 +48,7 @@ func (solver *Solver) HornScript(query *HornQuery) string {
 	var builder strings.Builder
 	builder.WriteString(settings.HornOptions)
 	builder.WriteString(settings.StringEncodingOption)
-	builder.WriteString(solver.limits())
+	builder.WriteString(solver.limits(settings.EmptyLength))
 	builder.WriteString(settings.RandomSeedOptions)
 
 	for _, relation := range query.Relations {
@@ -193,6 +193,36 @@ func SubstituteAll(terms []Term, replacements map[string]Term) []Term {
 	}
 
 	return replaced
+}
+
+// Divides reports whether a number is calculated with a division.
+func Divides(current Term) bool {
+	return HasPart(current, []string{settings.OpenParenthesis + floatDivide + settings.Space})
+}
+
+// Compared are the two sides of the first equality of two numbers in a term.
+func Compared(current Term) (Term, Term, bool) {
+	content := opened(current)
+
+	parts := listParts(content.Text)
+	if len(parts) > rightOperand && parts[settings.FirstElement] == floatEqual {
+		return termWith(parts[leftOperand], Float, content.uses), termWith(parts[rightOperand], Float, content.uses), true
+	}
+
+	for _, part := range parts {
+		if left, right, isFound := Compared(termWith(part, Boolean, content.uses)); isFound {
+			return left, right, true
+		}
+	}
+
+	return current, current, false
+}
+
+// JoinsAtLeast reports whether a term says in one conjunction that so many conditions hold.
+func JoinsAtLeast(current Term, count int) bool {
+	parts := listParts(opened(current).Text)
+
+	return len(parts) > count && parts[settings.FirstElement] == listAnd
 }
 
 // Replace puts another term in place of every occurrence of a term that is no

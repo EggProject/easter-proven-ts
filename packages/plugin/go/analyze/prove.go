@@ -31,6 +31,11 @@ type prover struct {
 	// being assigned (evaluateTarget).
 	targets map[*shimast.Node]value
 	file    *shimast.SourceFile
+	// asksRanges says that the candidates are decided by the ranges of the numbers alone. z3
+	// can need minutes for a number that is divided and rounded.
+	asksRanges bool
+	// asksMeasures says that z3 is asked whether a measure of a loop moves, which has a small limit.
+	asksMeasures bool
 	// scope is the function being proven, or the top level of the file.
 	scope *shimast.Node
 	// groups are the values of the scope that can share an object; nil until a
@@ -168,6 +173,8 @@ func (analyzer *Analyzer) newProver(
 	prover := &prover{
 		analyzer:       analyzer,
 		file:           file,
+		asksRanges:     false,
+		asksMeasures:   false,
 		scope:          scope,
 		spreads:        map[*shimast.Node]value{},
 		exposedSources: nil,

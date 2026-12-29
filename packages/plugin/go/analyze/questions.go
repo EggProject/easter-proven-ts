@@ -19,6 +19,8 @@ type question struct {
 	goal    smt.Term
 	// shown is the value a counterexample is about.
 	shown smt.Term
+	// limit is the resource limit, or 0 for the one of every question.
+	limit uint64
 }
 
 // decide asks z3 without the facts of the unrolled iterations first. They
@@ -73,6 +75,18 @@ func (prover *prover) cheapHypotheses(positions []int) []smt.Term {
 	return prover.hypothesesAt(prover.withoutDefinitions(positions), nil)
 }
 
+// rangeQuery is what is asked of the ranges of the numbers, with the hypotheses at some positions
+// and a path. It has no goal of its own.
+func (prover *prover) rangeQuery(known []int, path []smt.Term) *smt.Query {
+	return &smt.Query{
+		Declarations: prover.declarations,
+		Hypotheses:   slices.Concat(prover.cheapHypotheses(known), path),
+		Goal:         smt.BooleanLiteral(true),
+		Observe:      nil,
+		Limit:        settings.EmptyLength,
+	}
+}
+
 // check asks z3 with the hypotheses at some positions.
 func (prover *prover) check(asked *question, positions []int) (smt.Result, error) {
 	result, checkError := prover.analyzer.solver.Check(&smt.Query{
@@ -80,6 +94,7 @@ func (prover *prover) check(asked *question, positions []int) (smt.Result, error
 		Hypotheses:   slices.Concat(prover.hypothesesAt(positions, asked.replacements), asked.path),
 		Goal:         asked.goal,
 		Observe:      asked.observe,
+		Limit:        asked.limit,
 	})
 	if checkError != nil {
 		return result, fmt.Errorf("asking the solver: %w", checkError)
@@ -93,7 +108,7 @@ func (prover *prover) check(asked *question, positions []int) (smt.Result, error
 func (prover *prover) follows(known []int, path []smt.Term, goal smt.Term) bool {
 	stated := smt.Query{
 		Declarations: prover.declarations, Hypotheses: slices.Concat(prover.hypothesesAt(known, nil), path),
-		Goal: goal, Observe: nil,
+		Goal: goal, Observe: nil, Limit: 0,
 	}
 	if smt.Refuted(&stated, []smt.Term{goal})[settings.FirstElement] {
 		return false

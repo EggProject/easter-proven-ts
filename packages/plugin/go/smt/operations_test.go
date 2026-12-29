@@ -74,7 +74,7 @@ func matchNode(test *testing.T, numbers []operand, expressions []smt.Observed) {
 		Declarations: declarations,
 		Hypotheses:   hypotheses,
 		Goal:         smt.BooleanLiteral(false),
-		Observe:      expressions,
+		Observe:      expressions, Limit: 0,
 	})
 	if result.Status != smt.Disproved || len(result.Model) != len(expressions) {
 		test.Fatalf(expectedCounterexample, result.Reason)
@@ -316,7 +316,7 @@ func provesEach(test *testing.T, count int, statement func(index int) (string, [
 	}
 
 	result := check(test, newSolver(test), &smt.Query{
-		Declarations: declarations, Hypotheses: nil, Goal: smt.And(goals...), Observe: observed,
+		Declarations: declarations, Hypotheses: nil, Goal: smt.And(goals...), Observe: observed, Limit: 0,
 	})
 	if result.Status == smt.Proved {
 		return
@@ -597,7 +597,7 @@ func TestTrimMatchesNode(test *testing.T) {
 				},
 				Hypotheses: smt.Trimmed(smt.StringLiteral(text.typeScript), spaceBefore, result, spaceAfter),
 				Goal:       smt.Equal(result, results[index]),
-				Observe:    nil,
+				Observe:    nil, Limit: 0,
 			}
 
 			if checked := check(test, newSolver(test), &onlyResult); checked.Status != smt.Proved {

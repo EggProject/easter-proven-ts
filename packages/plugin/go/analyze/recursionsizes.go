@@ -23,6 +23,9 @@ const (
 	trimEndMethod   = "trimEnd"
 	// lastIndexOfMethod gives a place in a text, as indexOf does.
 	lastIndexOfMethod = "lastIndexOf"
+	// startsWithMethod and endsWithMethod ask, as includesMethod does, whether a text has another one.
+	startsWithMethod = "startsWith"
+	endsWithMethod   = "endsWith"
 	// partLengthLabel ends the text of a hypothesis about the length of a part.
 	partLengthLabel = "(...): the length of a part"
 )
@@ -43,6 +46,8 @@ type notedSizes struct {
 	// bind gets.
 	spreadSizes map[*shimast.Node]sizedValue
 	boundValues map[*shimast.Node]value
+	// aboutTexts are the positions of the hypotheses that compare texts (assumeText).
+	aboutTexts map[int]bool
 }
 
 func newNotedSizes() *notedSizes {
@@ -50,7 +55,7 @@ func newNotedSizes() *notedSizes {
 		partLengths: map[*shimast.Symbol]smt.Term{}, resultLengths: map[*shimast.Node]smt.Term{},
 		taken:      map[*shimast.Node]smt.Term{},
 		takenNames: map[*shimast.Symbol]smt.Term{}, spreadSizes: map[*shimast.Node]sizedValue{},
-		boundValues: map[*shimast.Node]value{},
+		boundValues: map[*shimast.Node]value{}, aboutTexts: map[int]bool{},
 	}
 }
 
@@ -64,6 +69,7 @@ type partSource struct {
 	size      partSize
 	// holdsNull says that an element of the list can be null, which is no value either.
 	holdsNull bool
+	isList    bool
 }
 
 // partSize is the length of a list, or a text.
@@ -97,21 +103,39 @@ func (prover *prover) isRecursive() bool {
 // partSourceOf notes the length of what a method is called on, when the method gives a part
 // of it or takes an element from it, and nil for every other call.
 func (prover *prover) partSourceOf(node, callee *shimast.Node, receiver value, arguments []value) *partSource {
-	if !prover.isRecursive() || !prover.runsLibraryMethod(node, callee) || receiver.mayBeAbsent() {
+	isRecursive := prover.isRecursive()
+	if !isRecursive && !hasLoop(prover.scope) ||
+		!prover.runsLibraryMethod(node, callee) || receiver.mayBeAbsent() && !receiver.isScalar() {
 		return nil
 	}
 
 	method, _ := prover.analyzer.accessedName(callee)
 	source := &partSource{
 		callee: callee, list: receiver.array, arguments: arguments, method: method, holdsNull: true,
-		size: partSize{term: receiver.term},
+		isList: !receiver.isScalar(),
+		size:   partSize{term: receiver.term},
 	}
 
 	if receiver.isScalar() {
 		return prover.textSource(source)
 	}
 
+	// A loop knows the lists that it takes elements from in another way (terminationtakings.go).
+	if !isRecursive {
+		return nil
+	}
+
 	return prover.listSource(source, receiver)
+}
+
+// hasLoop reports whether code has a statement that repeats.
+func hasLoop(code *shimast.Node) bool {
+	return code != nil && contains(code, func(node *shimast.Node) bool {
+		return slices.Contains([]shimast.Kind{
+			shimast.KindWhileStatement, shimast.KindDoStatement, shimast.KindForStatement,
+			shimast.KindForOfStatement, shimast.KindForInStatement,
+		}, node.Kind)
+	})
 }
 
 // runsLibraryMethod reports whether a call runs a method of the library with arguments whose
@@ -124,14 +148,21 @@ func (prover *prover) runsLibraryMethod(node, callee *shimast.Node) bool {
 // textSource is partSourceOf for a method of a text.
 func (prover *prover) textSource(source *partSource) *partSource {
 	if source.size.term.Sort != smt.String || !slices.Contains(
-		[]string{substringMethod, trimStartMethod, trimEndMethod, indexOfMethod, lastIndexOfMethod}, source.method,
+		[]string{
+			substringMethod, trimStartMethod, trimEndMethod, indexOfMethod, lastIndexOfMethod,
+			startsWithMethod, endsWithMethod, includesMethod,
+		}, source.method,
 	) {
 		return nil
 	}
 
-	source.size.term = prover.lengthOfText(
-		source.size.term, nodeText(prover.file, source.callee.Expression()),
-	)
+	// A loop compares the texts themselves: a number for the length has a largest value, which
+	// would hide that a text gets longer in every round.
+	if prover.isRecursive() {
+		source.size.term = prover.lengthOfText(
+			source.size.term, nodeText(prover.file, source.callee.Expression()),
+		)
+	}
 
 	return source
 }
@@ -141,7 +172,7 @@ func (prover *prover) listSource(source *partSource, receiver value) *partSource
 	list := source.callee.Expression()
 
 	length, isKnown := prover.lengthOfList(list, receiver)
-	if !isKnown || !slices.Contains(append(listsOfParts(), popMethod, shiftMethod), source.method) ||
+	if !isKnown || !slices.Contains(append(listsOfParts(), popMethod, shiftMethod, indexOfMethod), source.method) ||
 		// A list of which only the first length is known does not show how long it is after the call.
 		source.takesElement() && source.list == nil ||
 		prover.analyzer.replacedOperationOf(list) != "" {
@@ -460,10 +491,18 @@ func (prover *prover) comparePart(source *partSource, result value) value {
 		prover.compareTaken(source)
 	case source.method == indexOfMethod || source.method == lastIndexOfMethod:
 		prover.noteFound(source, result)
+	case source.asksForText():
+		prover.noteText(source, result)
 	case result.array != nil:
 		length := prover.snapshotOf(result.array).length
 		prover.noted.resultLengths[source.callee.Parent] = length
 		prover.assumePart(source, length)
+	case source.size.term.Sort == smt.String:
+		if result.isScalar() && !result.mayBeAbsent() && result.term.Sort == smt.String {
+			prover.assumeText(
+				source.lengthOfPart(result.term, source.leavesOut()), nodeText(prover.file, source.callee)+partLengthLabel,
+			)
+		}
 	case result.isScalar() && !result.mayBeAbsent() && result.term.Sort == smt.String:
 		prover.assumePart(source, prover.lengthOfText(result.term, nodeText(prover.file, source.callee)+"(...)"))
 	default:
@@ -529,28 +568,77 @@ func (prover *prover) noteSlice(call *textCallee, bounds []smt.Term, result valu
 	label := nodeText(prover.file, call.node)
 	_ = prover.comparePart(&partSource{
 		callee: call.node, list: nil, arguments: arguments, method: sliceMethod, holdsNull: true,
-		size: partSize{term: prover.lengthOfText(call.text, label)},
+		isList: false,
+		size:   partSize{term: prover.lengthOfText(call.text, label)},
 	}, result)
 }
 
-// noteFound says that the place where a text finds another one with a letter lies in front of
-// its end
-// (https://tc39.es/ecma262/multipage/text-processing.html#sec-string.prototype.indexof).
-func (prover *prover) noteFound(source *partSource, result value) {
-	if len(source.arguments) == settings.EmptyLength || !result.isScalar() || result.mayBeAbsent() ||
+// asksForText reports whether the method says that the text has another one.
+func (source *partSource) asksForText() bool {
+	return slices.Contains([]string{startsWithMethod, endsWithMethod, includesMethod}, source.method)
+}
+
+// noteText says that a text that has another one with a letter has a letter itself
+// (https://tc39.es/ecma262/multipage/text-processing.html#sec-string.prototype.startswith).
+func (prover *prover) noteText(source *partSource, result value) {
+	if len(source.arguments) != singleArgument || !result.isScalar() || result.term.Sort != smt.Boolean ||
 		!smt.IsFilledLiteral(source.arguments[settings.FirstArgument].term) {
 		return
 	}
 
-	label := nodeText(prover.file, source.callee) + "(...)"
-	prover.assume([]smt.Term{
+	prover.assumeText(
+		implies(result.term, source.size.isFilled()),
+		nodeText(prover.file, source.callee)+"(...): a text that has another one is not empty",
+	)
+}
+
+// assumeText assumes something about texts that no later round can change.
+func (prover *prover) assumeText(fact smt.Term, label string) {
+	first := len(prover.hypotheses)
+	prover.assume([]smt.Term{fact}, label)
+
+	for position := first; position < len(prover.hypotheses); position++ {
+		prover.noted.aboutTexts[position] = true
+	}
+}
+
+// noteFound says where a text or a list finds something: at a place in front of its end, and
+// not in front of the place where the search starts. A list counts a start below zero from its end
+// (https://tc39.es/ecma262/multipage/text-processing.html#sec-string.prototype.indexof,
+// https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.indexof).
+//
+// SHORTCUT: a loop does not learn the place, because z3 does not decide the questions about it
+// within minutes; when the ranges of the numbers alone show that a search goes on behind the last place.
+func (prover *prover) noteFound(source *partSource, result value) {
+	if source.size.term.Sort != smt.Float || len(source.arguments) == settings.EmptyLength || !result.isScalar() || result.mayBeAbsent() {
+		return
+	}
+
+	facts := []smt.Term{
 		smt.IsSafeInteger(result.term),
 		smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(notFound)),
-		implies(
-			smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(settings.Zero)),
-			smt.Compare(settings.LessThan, result.term, source.size.term),
-		),
-	}, label+": the place of a found text")
+	}
+	isFound := smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(settings.Zero))
+
+	// An empty text is also found behind the last letter, and there in front of a start that is
+	// larger than the length.
+	isWithin := source.isList || smt.IsFilledLiteral(source.arguments[settings.FirstArgument].term)
+	if isWithin {
+		facts = append(facts, implies(isFound, smt.Compare(settings.LessThan, result.term, source.size.term)))
+	}
+
+	if isWithin && source.method == indexOfMethod && len(source.arguments) > settings.SecondArgument {
+		start := source.arguments[settings.SecondArgument]
+		if start.isScalar() && !start.mayBeAbsent() && start.term.Sort == smt.Float {
+			facts = append(facts, smt.Or(
+				smt.Equal(result.term, smt.Number(notFound)), smt.Not(smt.IsInteger(start.term)),
+				smt.Compare(settings.LessThan, start.term, smt.Number(settings.Zero)),
+				smt.Compare(settings.GreaterOrEqual, result.term, start.term),
+			))
+		}
+	}
+
+	prover.assume(facts, nodeText(prover.file, source.callee)+"(...): the place of a found text or element")
 }
 
 // takesElement reports whether the method takes an element out of the list itself.

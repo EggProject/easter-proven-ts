@@ -291,7 +291,7 @@ func (current *questions) next() *randomQuestion {
 	goal := current.condition(current.depth())
 	question := &randomQuestion{
 		goal: goal, hypotheses: nil,
-		query: Query{Declarations: nil, Hypotheses: nil, Observe: nil, Goal: goal.term},
+		query: Query{Declarations: nil, Hypotheses: nil, Observe: nil, Limit: 0, Goal: goal.term},
 	}
 
 	for index := range constantsOfQuestion {
@@ -334,7 +334,8 @@ func TestNothingFalseIsEvident(test *testing.T) {
 
 	for range settings.RoundsOfQuestions {
 		asked := current.next()
-		if !Evident(&asked.query, []Term{asked.query.Goal})[settings.FirstElement] {
+		if !Evident(&asked.query, []Term{asked.query.Goal})[settings.FirstElement] &&
+			!EvidentInCases(&asked.query, asked.query.Goal) {
 			continue
 		}
 

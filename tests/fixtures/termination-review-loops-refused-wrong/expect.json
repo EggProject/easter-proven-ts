@@ -1,0 +1,329 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in keyLengthWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in writeBehindWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the while loop in writeSecondWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in testWithoutFlagWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 9,
+        "contains": ["Contract not proven for end of the while loop in testEmptyWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 11,
+        "contains": ["Contract not proven for end of the while loop in testIndexBackWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 13,
+        "contains": ["Contract not proven for end of the while loop in testOtherTextWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 15,
+        "contains": ["Contract not proven for end of the while loop in testNegatedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 17,
+        "contains": ["Contract not proven for end of the for loop in leaveExecContinueWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 19,
+        "contains": ["Contract not proven for end of the for loop in leaveExecBehindContinueWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 21,
+        "contains": ["Contract not proven for end of the for loop in leaveInnerWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 23,
+        "contains": ["Contract not proven for end of the for loop in leaveCaughtWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 25,
+        "contains": ["Contract not proven for end of the for loop in leaveFinallyWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 27,
+        "contains": ["Contract not proven for end of the for loop in leaveLabelWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 29,
+        "contains": ["Contract not proven for end of the while loop in leaveShiftOtherWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 31,
+        "contains": ["Contract not proven for end of the while loop in leaveShiftDefaultWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 33,
+        "contains": ["Contract not proven for end of the while loop in leaveShiftFilledWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 35,
+        "contains": ["Contract not proven for end of the while loop in leaveLengthOneWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 37,
+        "contains": ["Contract not proven for end of the while loop in leaveFillWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 39,
+        "contains": ["Contract not proven for end of the while loop in leaveLongerTextWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 41,
+        "contains": ["Contract not proven for end of the while loop in leaveSearchSameWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/halves.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in closedLowStaysWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/halves.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in closedHighStaysWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/halves.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the while loop in openCeilWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/halves.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in openLowStaysWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/halves.ts",
+        "line": 9,
+        "contains": ["Contract not proven for end of the while loop in distanceOpenWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/halves.ts",
+        "line": 11,
+        "contains": ["Contract not proven for end of the while loop in twoPointersStayWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/levels.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in flagStaysWrong."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/levels.ts",
+        "line": 3,
+        "contains": [
+          "Contract violated: end of the while loop in flagSwingsWrong can break that every run of the loop ends."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/levels.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: end of the while loop in threeAgainWrong can break that every run of the loop ends."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/levels.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in unequalByTwoWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/levels.ts",
+        "line": 9,
+        "contains": ["Contract not proven for end of the while loop in unequalGivenWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the do...while loop in innerExecWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the do...while loop in innerExecWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in switchMissingWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the while loop in breakInLabelWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in chainWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds.ts",
+        "line": 9,
+        "contains": ["Contract not proven for end of the while loop in conditionOrWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds.ts",
+        "line": 11,
+        "contains": ["Contract not proven for end of the while loop in fillCaughtWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds.ts",
+        "line": 13,
+        "contains": ["Contract not proven for end of the while loop in caseFallsInWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds.ts",
+        "line": 15,
+        "contains": ["Contract not proven for end of the while loop in finallyContinueWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in startsSameWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in startsNothingWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the while loop in startsGivenWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in startsLongerWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 9,
+        "contains": ["Contract not proven for end of the while loop in endsAllWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 11,
+        "contains": ["Contract not proven for end of the while loop in includesStaysWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 13,
+        "contains": ["Contract not proven for end of the while loop in substringSwappedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 15,
+        "contains": ["Contract not proven for end of the while loop in substringWholeWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 17,
+        "contains": ["Contract not proven for end of the while loop in substringSomeWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writes.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the for loop in bytesListWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writes.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the for loop in bytesOrListWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writes.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the for loop in bytesAssertedWrong."]
+      }
+    ]
+  }
+}

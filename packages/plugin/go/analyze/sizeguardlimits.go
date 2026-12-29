@@ -278,7 +278,7 @@ func (prover *prover) movableConstants(current *loop, found *growth) map[string]
 			addAll(steady, read.constantsOf())
 		case !prover.analyzer.givesOwnValue(read.node):
 			isIndex := func(constant string) bool { return read.index[constant] }
-			addAll(open, slices.DeleteFunc(read.constantsOf(), isIndex))
+			addAll(open, slices.DeleteFunc(read.movableOf(), isIndex))
 		default:
 		}
 	}
@@ -301,7 +301,52 @@ type doubt struct {
 	constants map[string]bool
 	// bounds are the terms that say that an element exists.
 	bounds []string
+	once   []readOnce
 }
+
+// decided is a term in which a condition of its own says whether an element is missing that the round
+// reads once: whatever the read gives, every use of it gets the same answer.
+func (doubted *doubt) decided(current smt.Term) smt.Term {
+	for _, read := range doubted.once {
+		if smt.HasPart(current, []string{read.bound.Text}) {
+			current = smt.Replace(current, read.bound, read.answer)
+		}
+	}
+
+	return current
+}
+
+// readOnce is an element that a round reads once.
+type readOnce struct {
+	// bound says that the index is in the bounds of the list, and answer is any condition.
+	bound, answer smt.Term
+}
+
+// addOnce adds the elements that a round of a loop reads at one place, and there once. No condition
+// of the program has the form of these bounds, so each of them in a term comes from the read.
+func (prover *prover) addOnce(current *loop, doubted *doubt, overRound func(term smt.Term) smt.Term) {
+	places := map[string]int{}
+	reads := prover.reads[current.reads.start:current.reads.end]
+	bounds := make([]smt.Term, len(reads))
+
+	for index := range reads {
+		bounds[index] = smt.Affirmed(overRound(absentTerm(reads[index].read)))
+		places[bounds[index].Text]++
+	}
+
+	for index := range reads {
+		node, bound := reads[index].node, bounds[index]
+		if places[bound.Text] == singleMember && slices.Contains(doubted.bounds, bound.Text) &&
+			node != nil && node.Kind == shimast.KindElementAccessExpression && smt.JoinsAtLeast(bound, boundsOfIndex) &&
+			prover.analyzer.loopAround(node) == current.node && enclosingFunction(node) == enclosingFunction(current.node) {
+			doubted.once = append(doubted.once, readOnce{bound: bound, answer: prover.freshVariable(smt.Boolean)})
+		}
+	}
+}
+
+// boundsOfIndex is the number of conditions that say together that an index is in the bounds of a
+// list: it is there, it is an integer, it is not negative, and it is below the length.
+const boundsOfIndex = 4
 
 // isAbout reports whether a term rests on something that is doubted.
 func (doubted *doubt) isAbout(current smt.Term) bool {
@@ -329,7 +374,7 @@ func (doubted *doubt) addBound(absent smt.Term) {
 // one place. That an element exists does not follow from its index and the length
 // either: other code can take the element away and leave the length as it is.
 func (prover *prover) doubtOf(current *loop, found *growth) *doubt {
-	doubted := &doubt{constants: map[string]bool{}, bounds: nil}
+	doubted := &doubt{constants: map[string]bool{}, bounds: nil, once: nil}
 	if !found.foreign {
 		return doubted
 	}
@@ -349,6 +394,8 @@ func (prover *prover) doubtOf(current *loop, found *growth) *doubt {
 
 		doubted.addPlace(places, read.valueConstants(), found.placeOf(read.node))
 	}
+
+	prover.addOnce(current, doubted, overRound)
 
 	return doubted
 }
@@ -373,6 +420,18 @@ func (doubted *doubt) addPlace(places map[string]string, constants []string, pla
 	}
 }
 
+// movableOf are the constants of a value that code from outside can change. The bounds of an
+// element are none of them: no condition that rests on such bounds counts (doubtOf), so
+// for (let index = 0; index < size; index += 1) { use(items[index]); } keeps what is known
+// about a size that was read in front of the loop.
+func (current *readValue) movableOf() []string {
+	if current.node != nil && current.node.Kind == shimast.KindElementAccessExpression {
+		return current.valueConstants()
+	}
+
+	return current.constantsOf()
+}
+
 // valueConstants are the constants of a value without those of the bounds of an element.
 func (current *readValue) valueConstants() []string {
 	constants := current.constantsOf()
@@ -387,8 +446,8 @@ func (current *readValue) valueConstants() []string {
 }
 
 // givesOwnValue reports whether an expression calls a function whose result depends on
-// nothing but its arguments: one of an object of the library such as Math, or one of the
-// project that reads no field, no element and no variable from outside of it.
+// nothing but its arguments: one of an object of the library such as Math, a method of a text,
+// which nothing can change, or one of the project that reads no field, no element and no variable from outside of it.
 func (analyzer *Analyzer) givesOwnValue(node *shimast.Node) bool {
 	if node == nil || node.Kind != shimast.KindCallExpression {
 		return false
@@ -397,6 +456,9 @@ func (analyzer *Analyzer) givesOwnValue(node *shimast.Node) bool {
 	callee := skipOuter(node.Expression())
 	if accessedName(callee) != nil {
 		object := skipOuter(callee.Expression())
+		if analyzer.callsTextMethod(node, callee) {
+			return true
+		}
 
 		return object.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(object)
 	}

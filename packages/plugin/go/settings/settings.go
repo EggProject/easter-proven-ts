@@ -78,6 +78,10 @@ const (
 	// assignedInLoop in propagation-lost needs the most, 58,401,838
 	// (docs/performance.md).
 	ResourceLimit = 70_000_000
+	// DividedResourceLimit is the limit for the question whether a measure of a loop moves, and for a
+	// candidate of an invariant that rests on a division. z3 writes a division as a circuit of single bits, and a question it
+	// does not decide soon stays open with ResourceLimit too.
+	DividedResourceLimit = 5_000_000
 	// MemoryLimit is the most memory of z3 per query, in megabytes. z3 counts
 	// the resources of ResourceLimit only in some places, so a query can take
 	// gigabytes long before it reaches that limit. z3 counts the memory it
@@ -92,6 +96,8 @@ const (
 	// EvidentRounds is how often the hypotheses are read for it: a hypothesis can say more
 	// after a later one was read.
 	EvidentRounds = 3
+	// EvidentCases is how many conditions one after the other it looks at in both cases.
+	EvidentCases = 6
 	// RefutingTries is how many steps a search takes for values that refute a candidate of
 	// an invariant or a measure, before z3 is asked, and RefutingTriesOfAHypothesis how many
 	// more for each hypothesis, which has to hold. With them the search finds the values for

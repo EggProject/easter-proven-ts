@@ -115,6 +115,7 @@ func (prover *prover) questionOf(current *obligation) *question {
 		observe:      observedFor(prover.observe, current),
 		goal:         current.goal,
 		shown:        current.term,
+		limit:        settings.EmptyLength,
 	}
 }
 

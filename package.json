@@ -222,6 +222,8 @@
     "tests/fixtures/termination-review-join-list-wrong",
     "tests/fixtures/termination-review-join-wrong",
     "tests/fixtures/termination-review-loops-correct",
+    "tests/fixtures/termination-review-loops-refused-correct",
+    "tests/fixtures/termination-review-loops-refused-wrong",
     "tests/fixtures/termination-review-loops-wrong",
     "tests/fixtures/termination-review-shared-correct",
     "tests/fixtures/termination-review-shared-wrong",
