@@ -273,11 +273,32 @@ func (flow *programFlow) readOutside(held *entity, use *memberUse) {
 	}
 }
 
-// readMixed gives the elements of an object that the library made, for any name.
+// readMixed gives the elements of an object that the library made, for any name. Such an object
+// can hold itself, but not as a text or a number of a member that the library made: what the
+// project writes there under a name stands in the member with this name.
 func (flow *programFlow) readMixed(held *entity, use *memberUse) {
-	if held.mixed && (held.named || !use.hidden) && !flow.readsMethod(held, use) {
-		flow.move(flow.member(held, elementsName), use.into)
+	if !held.mixed || !held.named && use.hidden || flow.readsMethod(held, use) {
+		return
 	}
+
+	elements := flow.member(held, elementsName)
+	if !use.named || !flow.readsPrimitive(use) {
+		flow.move(elements, use.into)
+
+		return
+	}
+
+	flow.eachOrGroup(elements, func(element *entity) {
+		if element != held {
+			flow.put(use.into, element)
+		}
+	})
+}
+
+// readsPrimitive reports whether the type of a member that a use reads is a primitive one.
+func (flow *programFlow) readsPrimitive(use *memberUse) bool {
+	return use.site != nil && (isMemberAccess(use.site) || use.site.Kind == shimast.KindBindingElement) &&
+		flow.graph.analyzer.isPrimitive(use.site)
 }
 
 // readLibrary reads a member of a value of the library. A member that the library

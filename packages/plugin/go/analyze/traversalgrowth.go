@@ -590,6 +590,8 @@ func (growth *growthSearch) inRun(node *shimast.Node, run codeRun) {
 	switch {
 	case isClass(run.code) && node.Kind == shimast.KindNewExpression:
 		growth.inClass(run.code, node)
+	case isClass(run.code):
+		growth.inHiddenClass(run.code, node)
 	case !isCode(run.code):
 		growth.inUnknown(node)
 	case run.direct:

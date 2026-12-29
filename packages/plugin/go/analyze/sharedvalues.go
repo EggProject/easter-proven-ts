@@ -570,9 +570,16 @@ func (flow *programFlow) writeGiven(call *callFlow) {
 }
 
 // isUnnamed reports whether a place names a member of a value of the type any, of which the
-// type checker finds no declaration.
+// type checker finds no declaration. A number names an element, and no member that the library
+// declares.
 func (flow *programFlow) isUnnamed(site *shimast.Node) bool {
-	return isMemberAccess(site) && flow.accessedSymbol(site) == nil
+	return isMemberAccess(site) && flow.accessedSymbol(site) == nil && !flow.graph.analyzer.namesElement(site)
+}
+
+// namesElement reports whether the key of an access is proven to be a number.
+func (analyzer *Analyzer) namesElement(access *shimast.Node) bool {
+	return access.Kind == shimast.KindElementAccessExpression &&
+		analyzer.givesNumber(access.AsElementAccessExpression().ArgumentExpression)
 }
 
 // canBeMethod reports whether a read of a member that has no declaration can give a function

@@ -175,11 +175,68 @@ func (growth *growthSearch) inConstruction(call *shimast.Node) {
 // inClass searches the code of a class and of its base class. A constructor calls the
 // one of the base class itself, with the arguments that inCall finds there.
 func (growth *growthSearch) inClass(class, call *shimast.Node) {
+	code, isKnown := growth.inFields(class, call)
+	if !isKnown {
+		return
+	}
+
+	if code.constructor != nil {
+		growth.inFunction(call, code.constructor)
+	} else {
+		growth.inBaseClass(class, call)
+	}
+}
+
+// inHiddenClass is inClass for a class that other code can construct at a place, with
+// arguments that the place does not show.
+func (growth *growthSearch) inHiddenClass(class, site *shimast.Node) {
+	if !growth.analyzer.takesOwnArguments(class) {
+		growth.inUnknown(site)
+
+		return
+	}
+
+	wasHidden := growth.isHidden
+	growth.isHidden = true
+
+	if code, isKnown := growth.inFields(class, site); isKnown && code.constructor != nil {
+		growth.inHidden(code.constructor, func() {
+			growth.inParameters(code.constructor)
+			growth.inCode(code.constructor.Body())
+		})
+	} else if base := extendedClass(class); isKnown && base != nil {
+		growth.inHiddenClass(growth.analyzer.classNamed(base), site)
+	}
+
+	growth.isHidden = wasHidden
+}
+
+// takesOwnArguments reports whether the arguments of a class go to no constructor but one of
+// the project: a class without a constructor hands them to its base class.
+func (analyzer *Analyzer) takesOwnArguments(class *shimast.Node) bool {
+	for class != nil && constructorOf(class) == nil {
+		base := extendedClass(class)
+		if base == nil {
+			return true
+		}
+
+		if analyzer.searchListReplacements().prototypes {
+			return false
+		}
+
+		class = analyzer.classNamed(base)
+	}
+
+	return class != nil
+}
+
+// inFields searches what the fields of a class run, and gives its code when that is known.
+func (growth *growthSearch) inFields(class, call *shimast.Node) (constructionCode, bool) {
 	code, isKnown := constructionOf(class)
 	if !isKnown {
 		growth.inUnknown(call)
 
-		return
+		return code, false
 	}
 
 	if growth.enters(class) {
@@ -192,11 +249,7 @@ func (growth *growthSearch) inClass(class, call *shimast.Node) {
 		}
 	}
 
-	if code.constructor != nil {
-		growth.inFunction(call, code.constructor)
-	} else {
-		growth.inBaseClass(class, call)
-	}
+	return code, true
 }
 
 // inBaseClass searches the code of the class that a class extends, which gets the

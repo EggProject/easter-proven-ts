@@ -770,8 +770,8 @@ func (found *growth) inLibrary(call, callee *shimast.Node) {
 }
 
 // inRuns searches the code of the project that a place runs. An earlier call can have made
-// it, as in inHidden. A class counts only where new or super runs it, because its base class
-// gets the arguments.
+// it, as in inHidden. A class counts only where new or super runs it, or where no class of the
+// library gets the arguments.
 func (found *growth) inRuns(site *shimast.Node, place placeRun) {
 	if slices.ContainsFunc(place.library, movesLastIndex) {
 		found.written = append(found.written, writtenPlace{
@@ -786,7 +786,8 @@ func (found *growth) inRuns(site *shimast.Node, place placeRun) {
 		switch {
 		case isWrittenIn(site, run.code):
 			// knowsArguments has searched it as code of this call.
-		case isClass(run.code) && site.Kind == shimast.KindNewExpression:
+		case isClass(run.code) &&
+			(site.Kind == shimast.KindNewExpression || found.analyzer.takesOwnArguments(run.code)):
 			found.inClass(run.code, site)
 		case isCode(run.code):
 			found.inCalled(run.code)
