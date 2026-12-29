@@ -6,6 +6,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
@@ -28,6 +29,8 @@ type traversalSearch struct {
 	code []*shimast.Node
 	// others says that code outside of it runs there too.
 	others bool
+	// isShared says that the code gets the iterable itself under a name that is not known.
+	isShared bool
 }
 
 // unknownIterator is the reason for an iterable whose iterator is not known.
@@ -102,8 +105,14 @@ func (analyzer *Analyzer) madeIterator(identifier *shimast.Node) *shimast.Node {
 	}
 
 	made := skipOuter(symbol.ValueDeclaration().Initializer())
-	if made.Kind != shimast.KindCallExpression && made.Kind != shimast.KindNewExpression ||
-		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(identifier)) != noCollection {
+	isMade := slices.Contains([]shimast.Kind{
+		shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindConditionalExpression,
+	}, made.Kind)
+
+	if !isMade || slices.ContainsFunc(
+		analyzer.collectionsOf(analyzer.checker.GetTypeAtLocation(identifier)),
+		func(kind collection) bool { return kind != noCollection },
+	) {
 		return nil
 	}
 
@@ -116,7 +125,7 @@ func (analyzer *Analyzer) madeIterator(identifier *shimast.Node) *shimast.Node {
 func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
 	analyzer := search.analyzer
 	if generator := analyzer.calledGenerator(call); generator != nil {
-		return search.endOfGenerator(generator, call.Arguments()), true
+		return search.endOfGenerator(generator, call), true
 	}
 
 	returned := analyzer.checker.GetTypeAtLocation(call)
@@ -135,6 +144,10 @@ func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
 	case name == nil:
 		return "", false
 	case name.Text() == matchAllMethod:
+		if !analyzer.matchesPlainly(call) {
+			return "", false
+		}
+
 		// Each match begins behind the one before.
 		search.guardText(callee.Expression())
 
@@ -152,8 +165,7 @@ func (search *traversalSearch) endOfDerived(call, callee *shimast.Node, name str
 	arguments := call.Arguments()
 
 	switch {
-	case name == takeMethod && len(arguments) == singleArgument &&
-		skipOuter(arguments[settings.FirstArgument]).Kind == shimast.KindNumericLiteral:
+	case name == takeMethod && search.analyzer.isFiniteLimit(arguments):
 		return ""
 	case name == fromMethod && len(arguments) == singleArgument:
 		return search.withOtherElements().endOf(arguments[settings.FirstArgument])
@@ -172,6 +184,42 @@ func (search *traversalSearch) endOfDerived(call, callee *shimast.Node, name str
 	}
 
 	return inner.endOf(callee.Expression())
+}
+
+// isFiniteLimit reports whether the only argument of take or drop is a finite number. Infinity
+// is a limit too (https://tc39.es/ecma262/#sec-iterator.prototype.take).
+func (analyzer *Analyzer) isFiniteLimit(arguments []*shimast.Node) bool {
+	if len(arguments) != singleArgument {
+		return false
+	}
+
+	limit := arguments[settings.FirstArgument]
+	_, isFinite := analyzer.finiteNumber(limit)
+
+	return isFinite || analyzer.isCheckedFinite(limit)
+}
+
+// isCheckedFinite reports whether an expression is the name of a parameter or of a constant with
+// a type of the library that has only finite numbers: such a value is checked before it is read.
+func (analyzer *Analyzer) isCheckedFinite(expression *shimast.Node) bool {
+	symbol := analyzer.namedVariable(expression)
+	if symbol == nil || symbol.ValueDeclaration() == nil || analyzer.isAssignedAnywhere(symbol) {
+		return false
+	}
+
+	declaration := symbol.ValueDeclaration()
+	if declaration.Kind != shimast.KindParameter && declaration.Kind != shimast.KindVariableDeclaration ||
+		isRestParameter(declaration) {
+		return false
+	}
+
+	contract := analyzer.contractOf(declaration.Type())
+
+	return contract != nil && contract.Predicate != nil &&
+		slices.ContainsFunc(contract.Predicate.Conjuncts(), func(condition *predicate.Predicate) bool {
+			return condition.Root.Operator == predicate.OperatorIsInteger ||
+				condition.Root.Operator == predicate.OperatorIsFinite
+		})
 }
 
 // withOtherElements is the search for an iterable whose elements are not proven to
@@ -342,39 +390,45 @@ func presentMembers(current *shimchecker.Type) []*shimchecker.Type {
 
 // endOfValue is endOf for a value that only its type describes.
 func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimchecker.Type) string {
-	if current != nil && current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
-		return search.endOfUnion(iterable, current.Types())
+	kinds := search.analyzer.collectionsOf(current)
+
+	if slices.Contains(kinds, noCollection) {
+		return unknownIterator
 	}
 
-	kind := search.analyzer.collectionOf(current)
-
-	if place := search.analyzer.replacedOperationOf(iterable); place != "" && kind != noCollection {
+	if place := search.analyzer.replacedOperationOf(iterable); place != "" && len(kinds) > settings.EmptyLength {
 		return "the program replaces an operation of the built-in lists at " + place + ", so " +
 			nodeText(sourceFileOf(iterable), iterable) + " can have elements without an end"
 	}
 
-	switch kind {
-	case fixedCollection:
-		return search.guardFixed(iterable)
-	case listCollection, keyedCollection:
+	if slices.ContainsFunc(kinds, func(kind collection) bool { return kind != fixedCollection }) {
 		return search.growthOf(iterable)
-	default:
-		return unknownIterator
 	}
-}
 
-// endOfUnion is endOfValue for a value that has one of several types.
-func (search *traversalSearch) endOfUnion(iterable *shimast.Node, members []*shimchecker.Type) string {
-	for _, member := range members {
-		// Reading undefined or null is an error, and an error ends the traversal.
-		if member.Flags()&shimchecker.TypeFlagsNullable != noFlags {
-			continue
-		}
-
-		if reason := search.endOfValue(iterable, member); reason != "" {
-			return reason
-		}
+	if len(kinds) > settings.EmptyLength {
+		return search.guardFixed(iterable)
 	}
 
 	return ""
+}
+
+// collectionsOf are the kinds of values that a type stands for. undefined and null are none:
+// reading them is an error, and an error ends the traversal. A type that is not known has no
+// collection.
+func (analyzer *Analyzer) collectionsOf(current *shimchecker.Type) []collection {
+	if current != nil && len(presentMembers(current)) == settings.EmptyLength {
+		return nil
+	}
+
+	parts := analyzer.constituentsOf(current)
+	if parts == nil {
+		return []collection{noCollection}
+	}
+
+	kinds := make([]collection, settings.EmptyLength, len(parts))
+	for _, part := range parts {
+		kinds = append(kinds, analyzer.collectionOf(part))
+	}
+
+	return kinds
 }

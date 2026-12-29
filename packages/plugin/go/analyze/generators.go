@@ -35,7 +35,7 @@ func (analyzer *Analyzer) calledGenerator(call *shimast.Node) *shimast.Node {
 // project, or nil. Only new names the class for certain: another value of its
 // type can have another method.
 func (analyzer *Analyzer) ownIterator(expression *shimast.Node) *shimast.Node {
-	if expression.Kind != shimast.KindNewExpression {
+	if expression.Kind != shimast.KindNewExpression || !analyzer.makesOwnObject(expression) {
 		return nil
 	}
 
@@ -89,12 +89,12 @@ func (search *traversalSearch) endOfIterator(method *shimast.Node) string {
 // endOfGenerator is why a generator that is read to its end may not end, or ""
 // when it does: every loop of it comes to its end, and every iterable that it
 // passes on. The code that reads it runs at each yield, and its parameters stand
-// for the arguments of the call.
-func (search *traversalSearch) endOfGenerator(function *shimast.Node, arguments []*shimast.Node) string {
+// for the arguments of the call, or for values that are not known without one.
+func (search *traversalSearch) endOfGenerator(function, call *shimast.Node) string {
 	name := functionName(function)
 
 	if search.generators[function] {
-		if search.analyzer.endsAgain(function, arguments) {
+		if search.analyzer.endsAgain(function, call) {
 			return ""
 		}
 
@@ -105,7 +105,7 @@ func (search *traversalSearch) endOfGenerator(function *shimast.Node, arguments 
 	inner.generators = map[*shimast.Node]bool{function: true}
 	maps.Copy(inner.generators, search.generators)
 
-	inner.lent = search.withArguments(function, arguments)
+	inner.lent = search.withArguments(function, call)
 	inner.others = search.others || function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags &&
 		runsOthers([]*shimast.Node{function.Body()})
 
@@ -127,9 +127,9 @@ func (search *traversalSearch) endOfGenerator(function *shimast.Node, arguments 
 // endsAgain reports whether a generator that starts itself again in its body ends there too:
 // the recursion is proven to end, and each argument is one for which the loops of the body
 // were judged already, or to which no reader can add.
-func (analyzer *Analyzer) endsAgain(function *shimast.Node, arguments []*shimast.Node) bool {
+func (analyzer *Analyzer) endsAgain(function, call *shimast.Node) bool {
 	part := analyzer.recursion.graph.component(function)
-	if part == nil {
+	if part == nil || call == nil {
 		return false
 	}
 
@@ -144,10 +144,10 @@ func (analyzer *Analyzer) endsAgain(function *shimast.Node, arguments []*shimast
 		return false
 	}
 
-	return slices.ContainsFunc(part.runs, func(run codeRun) bool {
-		given, isKnown := analyzer.argumentsGiven(run.site)
+	arguments, isKnown := analyzer.argumentsGiven(call)
 
-		return isKnown && run.direct && run.code == function && slices.Equal(given, arguments) &&
+	return isKnown && slices.ContainsFunc(part.runs, func(run codeRun) bool {
+		return run.direct && run.code == function && run.site == call &&
 			!slices.ContainsFunc(parametersOf(function), func(parameter *shimast.Node) bool {
 				return !analyzer.keepsLoops(run, parameter, arguments)
 			})
@@ -174,20 +174,20 @@ func (analyzer *Analyzer) keepsLoops(run codeRun, parameter *shimast.Node, argum
 }
 
 // withArguments adds the parameters of a function that stand for the arguments
-// of a call.
-func (search *traversalSearch) withArguments(
-	function *shimast.Node,
-	arguments []*shimast.Node,
-) map[*shimast.Symbol]*shimast.Node {
+// of a call. What an earlier call gave to them holds no longer.
+func (search *traversalSearch) withArguments(function, call *shimast.Node) map[*shimast.Symbol]*shimast.Node {
 	lent := map[*shimast.Symbol]*shimast.Node{}
 	maps.Copy(lent, search.lent)
 
-	for position, parameter := range function.Parameters() {
-		if position < len(arguments) && parameter.Symbol() != nil &&
-			parameter.Name().Kind == shimast.KindIdentifier &&
-			parameter.AsParameterDeclaration().DotDotDotToken == nil &&
-			!search.analyzer.isAssignedAnywhere(parameter.Symbol()) {
-			lent[parameter.Symbol()] = arguments[position]
+	for _, parameter := range function.Parameters() {
+		delete(lent, parameter.Symbol())
+
+		if call == nil || parameter.Symbol() == nil || parameter.Name().Kind != shimast.KindIdentifier {
+			continue
+		}
+
+		if given, isKnown := search.analyzer.valueGiven(call, parameter); isKnown && given != nil {
+			lent[parameter.Symbol()] = given
 		}
 	}
 
@@ -206,7 +206,7 @@ func (search *traversalSearch) endOfPart(node *shimast.Node) string {
 		return ""
 	case node.Kind == shimast.KindForOfStatement && !isForAwait(node):
 		inner := *search
-		inner.code = append(slices.Clone(search.code), node.AsForInOrOfStatement().Statement)
+		inner.code = append(slices.Clone(search.code), codeOfRound(node)...)
 		inner.present, inner.reader = nil, nil
 
 		return inner.endOf(node.Expression())

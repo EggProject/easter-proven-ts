@@ -1,0 +1,234 @@
+package analyze
+
+import (
+	"maps"
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// The code of a function does with a list what its parameters say, so the answer about one call
+// is none about a call that gives other values. growthSearch keeps the answers by the function
+// and by what the parameters stand for (https://arxiv.org/pdf/1403.3996).
+
+// contextLimit is the number of calls with different values for which the code of one function is
+// searched. Behind it the parameters can stand for every value.
+const contextLimit = 8
+
+// contextArgument is what a parameter stands for in one call.
+type contextArgument struct {
+	// value is the expression of the argument, or nil when it is not known or a primitive value
+	// without a name.
+	value *shimast.Node
+	// context is the number of the call in whose code the expression names a parameter, or 0.
+	context int
+}
+
+// inFunction searches the code of a function that is called, with its parameters
+// standing for the arguments.
+func (growth *growthSearch) inFunction(call, function *shimast.Node) {
+	if growth.running[function] && growth.analyzer.structures.keepsList(growth.held) {
+		return
+	}
+
+	lent, arguments := growth.lentTo(call, function)
+
+	growth.inContext(function, lent, arguments, func() {
+		if function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags {
+			growth.inSettled(call)
+		}
+
+		growth.inParameters(function)
+		growth.inCode(function.Body())
+	})
+}
+
+// inHidden searches the code of a function that runs because a value has it. Its parameters can
+// stand for every value. An earlier call can have made this function: a variable that such code
+// names from outside is then the one of the earlier call, and its list can be the one that is
+// read now.
+func (growth *growthSearch) inHidden(function *shimast.Node, search func()) {
+	wasHidden := growth.isHidden
+	growth.isHidden = true
+
+	lent := maps.Clone(growth.lent)
+	if shimast.IsFunctionLike(function) {
+		for _, parameter := range function.Parameters() {
+			delete(lent, parameter.Symbol())
+		}
+	}
+
+	growth.inContext(function, lent, nil, search)
+
+	growth.isHidden = wasHidden
+}
+
+// inContext searches the code of a function for one meaning of its parameters, once.
+func (growth *growthSearch) inContext(
+	function *shimast.Node, lent map[*shimast.Symbol]*shimast.Node, arguments []contextArgument, search func(),
+) {
+	if !growth.entersWith(function, arguments) {
+		return
+	}
+
+	outer, context, wasRunning := growth.lent, growth.context, growth.running[function]
+	growth.contexts++
+	growth.lent, growth.context, growth.running[function] = lent, growth.contexts, true
+
+	search()
+
+	growth.lent, growth.context, growth.running[function] = outer, context, wasRunning
+}
+
+// enters reports whether the code of a class still has to be searched, and records that it was.
+func (growth *growthSearch) enters(class *shimast.Node) bool {
+	return growth.entersWith(class, nil)
+}
+
+// entersWith reports whether code still has to be searched for some arguments, and records that
+// it was. Arguments that are all unknown are the same as none.
+func (growth *growthSearch) entersWith(code *shimast.Node, arguments []contextArgument) bool {
+	searched := growth.functions
+	if growth.isHidden {
+		searched = growth.hidden
+	}
+
+	if !slices.ContainsFunc(arguments, func(argument contextArgument) bool { return argument.value != nil }) {
+		arguments = nil
+	}
+
+	// An answer for parameters that can stand for every value holds for each call.
+	if slices.ContainsFunc(searched[code], func(known []contextArgument) bool {
+		return known == nil || slices.Equal(known, arguments)
+	}) {
+		return false
+	}
+
+	searched[code] = append(searched[code], arguments)
+
+	return true
+}
+
+// lentTo is what the parameters stand for in the code of a function that a call runs. A function
+// that calls itself gets further values with every call, so a parameter is known there only when
+// it hands on what it has got.
+func (growth *growthSearch) lentTo(
+	call, function *shimast.Node,
+) (map[*shimast.Symbol]*shimast.Node, []contextArgument) {
+	lent := maps.Clone(growth.lent)
+	isFull := len(growth.functions[function])+len(growth.hidden[function]) >= contextLimit
+
+	var arguments []contextArgument
+
+	for _, parameter := range function.Parameters() {
+		symbol, argument := parameter.Symbol(), growth.argumentFor(call, parameter)
+		if growth.running[function] && argument != nil && argument != growth.lent[symbol] || isFull {
+			argument = nil
+		}
+
+		if argument == nil {
+			delete(lent, symbol)
+		} else {
+			lent[symbol] = argument
+		}
+
+		arguments = append(arguments, growth.identified(argument))
+	}
+
+	return lent, arguments
+}
+
+// argumentFor is the expression that a parameter with a name stands for in a call, or nil.
+func (growth *growthSearch) argumentFor(call, parameter *shimast.Node) *shimast.Node {
+	if parameter.Symbol() == nil || parameter.Name().Kind != shimast.KindIdentifier {
+		return nil
+	}
+
+	given, isKnown := growth.analyzer.valueGiven(call, parameter)
+	if !isKnown || given == nil {
+		return nil
+	}
+
+	return growth.resolved(given)
+}
+
+// identified is what tells an argument from others.
+func (growth *growthSearch) identified(argument *shimast.Node) contextArgument {
+	if argument == nil || argument.Kind != shimast.KindIdentifier &&
+		growth.analyzer.arePrimitive([]*shimast.Node{argument}) {
+		return contextArgument{value: nil, context: settings.FirstElement}
+	}
+
+	namesLent := func(part *shimast.Node) bool {
+		return part.Kind == shimast.KindIdentifier && growth.lent[growth.analyzer.namedVariable(part)] != nil
+	}
+	if namesLent(argument) || hasPart(argument, namesLent) {
+		return contextArgument{value: argument, context: growth.context}
+	}
+
+	return contextArgument{value: argument, context: settings.FirstElement}
+}
+
+// resolved is what an expression stands for that is only the name of a parameter. A new
+// collection has no other name than the parameter that gets it.
+func (growth *growthSearch) resolved(expression *shimast.Node) *shimast.Node {
+	expression = skipOuter(expression)
+
+	for range len(growth.lent) {
+		argument := growth.lent[growth.analyzer.namedVariable(expression)]
+		if argument == nil || growth.analyzer.makesCollection(argument) {
+			break
+		}
+
+		expression = skipOuter(argument)
+	}
+
+	return expression
+}
+
+// rootBehind is rootOf, through the parameters of the functions that the search
+// followed.
+func (growth *growthSearch) rootBehind(expression *shimast.Node) holderRoot {
+	return growth.analyzer.rootBehind(expression, growth.lent, growth.isHidden)
+}
+
+// rootBehind is rootOf, through parameters that stand for arguments. In code that an earlier call
+// can have made, a variable from outside is not the one of this call.
+func (analyzer *Analyzer) rootBehind(
+	expression *shimast.Node, lent map[*shimast.Symbol]*shimast.Node, isHidden bool,
+) holderRoot {
+	root := analyzer.rootOf(expression)
+
+	for range len(lent) {
+		argument := lent[root.symbol]
+		if argument == nil || isHidden && root.isCaptured {
+			break
+		}
+
+		if analyzer.makesCollection(argument) {
+			root.origin = newOrigin
+
+			break
+		}
+
+		behind := analyzer.rootOf(argument)
+		behind.isPath = behind.isPath || root.isPath
+		behind.isCaptured = behind.isCaptured || root.isCaptured
+		root = behind
+	}
+
+	return root
+}
+
+// isOnlyParameter reports whether nothing but a parameter holds the new collection that it gets,
+// while a traversal runs.
+func (analyzer *Analyzer) isOnlyParameter(symbol *shimast.Symbol, whole *shimast.Node) bool {
+	declaration := symbol.ValueDeclaration()
+
+	return !mentionsArguments(declaration.Parent) &&
+		!slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
+			return !analyzer.keepsHolder(use, declaration) && !runsBehind(use, declaration, whole)
+		})
+}

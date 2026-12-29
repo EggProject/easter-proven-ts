@@ -3,6 +3,350 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP200",
+        "file": "src/calls-array-from-call.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call Array.from.call(...) in all."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-behind-any.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the call Array.from(...) in all."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-computed-name.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call ones()[name](...) in all."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-constructor-returns-another.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for the spread of new Own(new Endless()) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-drop-infinity.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for one step of ones().drop(1e999) in dropped."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/calls-generator-yields-its-list.ts",
+        "line": 3,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/calls-generator-yields-its-list.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-generator-yields-its-list.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over read([1]) in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/calls-head-of-loop-in-generator.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of what [first = list.push([])] reads at src/calls-head-of-loop-in-generator.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-head-of-loop-in-generator.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the spread of read([[]]) in all."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-library-function-in-a-value-called-right.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for the call from(...) in all."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-library-function-in-a-value.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call collect(...) in all."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-optional-filter.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for one step of made?.filter((v: number): boolean => v === 2) in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/calls-optional-filter.ts",
+        "line": 9,
+        "contains": [
+          "kept is used after it was moved into parameter this of made?.filter at src/calls-optional-filter.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls-shared-list-in-recursion-loop.ts",
+        "line": 8,
+        "contains": [
+          "shared is passed to read, which runs code that can change shared, and parameter list of read has a readonly field: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-shared-list-in-recursion-loop.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over read([1], 1) in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/calls-shared-list-in-recursion-loop.ts",
+        "line": 15,
+        "contains": [
+          "shared cannot be moved into parameter this of shared.push, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls-shared-list-in-recursion.ts",
+        "line": 8,
+        "contains": [
+          "shared is passed to read, which runs code that can change shared, and parameter list of read has a readonly field: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-shared-list-in-recursion.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over read([1], 1) in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/calls-shared-list-in-recursion.ts",
+        "line": 13,
+        "contains": [
+          "shared cannot be moved into parameter this of shared.push, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-spread-argument-of-generator.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over read(...pair, []) in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/calls-spread-argument-of-generator.ts",
+        "line": 8,
+        "contains": [
+          "pair is used after it was moved into parameter first of read at src/calls-spread-argument-of-generator.ts:7, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-take-infinity.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the call ones().take(1e999).toArray(...) in taken."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-this-parameter-as-in-the-finding.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over read(grown, []) in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/calls-this-parameter-as-in-the-finding.ts",
+        "line": 8,
+        "contains": [
+          "grown is used after it was moved into parameter first of read at src/calls-this-parameter-as-in-the-finding.ts:7, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-this-parameter-of-generator.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over read(grown, []) in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/calls-this-parameter-of-generator.ts",
+        "line": 8,
+        "contains": [
+          "grown is used after it was moved into parameter first of read at src/calls-this-parameter-of-generator.ts:7, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-break-inside-closure-of-switch.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-break-of-inner-loop.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-called-code-raises-limit.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-called-code-writes.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-continue-passes-by.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-counter-made-in-round.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-finally-continues.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-generator-reset-by-reader.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the for...of over limited() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-limit-rises-too.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-list-grows-with-rising-limit.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/count-list-grows-with-rising-limit.ts",
+        "line": 5,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/count-list-grows-with-rising-limit.ts:4, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/count-list-grows-with-rising-limit.ts",
+        "line": 7,
+        "contains": [
+          "list is used after it was moved into parameter this of list.push at src/count-list-grows-with-rising-limit.ts:5, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-nan.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-not-equal-passes-by.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-reset-in-branch.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-small-step.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-target-in-head-resets.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones() in run."
+        ]
+      },
+      {
         "code": "CP201",
         "file": "src/forever-by-assigned-pattern.ts",
         "line": 9,
@@ -339,6 +683,1294 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/growth-argument-of-generator.ts",
+        "line": 4,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-argument-of-generator.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-argument-of-generator.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over grow([1]) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-assigned-parameter-inside.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-assigned-parameter-inside.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-assigned-parameter-inside.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-assigned-parameter-inside.ts",
+        "line": 9,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-assigned-parameter-inside.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-assigned-parameter-set.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.add, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-assigned-parameter-set.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-assigned-parameter-set.ts",
+        "line": 8,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-assigned-parameter-set.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-assigned-parameter-set.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-assigned-parameter.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-assigned-parameter.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-assigned-parameter.ts",
+        "line": 8,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-assigned-parameter.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-assigned-parameter.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-callback-after-direct-call.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-callback-after-direct-call.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-callback-after-direct-call.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-callback-after-direct-call.ts",
+        "line": 10,
+        "contains": [
+          "lists is used after it was moved into parameter this of the iterator of values at src/growth-callback-after-direct-call.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/growth-callback-after-direct-call.ts",
+        "line": 10,
+        "contains": [
+          "append goes into parameter the elements of lists.forEach, and parameter this of the iterator of values at src/growth-callback-after-direct-call.ts:8 holds it, too: the type of one of them allows a write that breaks a condition of the other."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-callback-module.ts",
+        "line": 7,
+        "contains": [
+          "lists cannot be moved into parameter this of lists[0], which stores it at src/round-inner-forever-behind-method.ts:13: lists is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-callback-module.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over lists[0] ?? [] in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-callback-module.ts",
+        "line": 7,
+        "contains": [
+          "lists[0] ?? [] cannot be moved into parameter this of the iterator of lists[0] ?? [], which stores it at src/round-inner-forever-behind-method.ts:13: lists is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-callback-module.ts",
+        "line": 8,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-callback-module.ts:8 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-callback-module.ts",
+        "line": 9,
+        "contains": [
+          "lists cannot be moved into parameter this of lists.forEach, which stores it at src/round-inner-forever-behind-method.ts:13: lists is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-callback-module.ts",
+        "line": 9,
+        "contains": [
+          "append cannot be moved into parameter the elements of lists.forEach, which stores it at src/round-inner-forever-behind-method.ts:13: lists is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-callback-set.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.size at src/growth-callback-set.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-callback-set.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.add at src/growth-callback-set.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-callback-set.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-callback-set.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-callback-set.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-callback-set.ts",
+        "line": 10,
+        "contains": [
+          "lists is used after it was moved into parameter this of the iterator of values at src/growth-callback-set.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-concat-set.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over all in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-concat-set.ts",
+        "line": 4,
+        "contains": [
+          "all cannot be moved into parameter this of the iterator of all, which stores it at src/round-inner-forever-behind-method.ts:13: all is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-concat-set.ts",
+        "line": 5,
+        "contains": [
+          "rows cannot be moved into parameter this of rows[0], which stores it at src/round-inner-forever-behind-method.ts:13: rows is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-concat-set.ts",
+        "line": 5,
+        "contains": [
+          "rows[0] cannot be moved into parameter this of rows[0]?.add, which stores it at src/round-inner-forever-behind-method.ts:13: rows is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-default-that-adds-to-a-set.ts",
+        "line": 4,
+        "contains": [
+          "values is used after it was moved into parameter this of what [one, two = values.add([1]).size] reads at src/growth-default-that-adds-to-a-set.ts:4, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-default-that-adds-to-a-set.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-delegated-own-iterator-module.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-delegated-own-iterator-module.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over list in grow."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-delegated-own-iterator-module.ts",
+        "line": 8,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-delegated-own-iterator-module.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over grow() in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-delegated-own-iterator-set.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.add, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-delegated-own-iterator-set.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.size, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-delegated-own-iterator-set.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over list in grow."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-delegated-own-iterator-set.ts",
+        "line": 8,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-delegated-own-iterator-set.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over grow() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-delegated-own-iterator.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in grow."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-delegated-own-iterator.ts",
+        "line": 9,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-delegated-own-iterator.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-delegated-own-iterator.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over grow(start) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-exported-type-parameter-entry.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over all in entries."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-exported-type-parameter-entry.ts",
+        "line": 3,
+        "contains": [
+          "all is used after it was moved into parameter this of the iterator of all at src/growth-exported-type-parameter-entry.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-exported-type-parameter-entry.ts",
+        "line": 3,
+        "contains": [
+          "entry is used after it was moved into parameter this of all.set at src/growth-exported-type-parameter-entry.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-first-part-of-map-values.ts",
+        "line": 3,
+        "contains": [
+          "[next] cannot be moved into parameter this of what [next] reads, which stores it at src/round-inner-forever-behind-method.ts:13: graph is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-first-part-of-map-values.ts",
+        "line": 3,
+        "contains": [
+          "graph cannot be moved into parameter this of graph.values, which stores it at src/round-inner-forever-behind-method.ts:13: graph is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-first-part-of-map-values.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over graph.values() in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-first-part-of-map-values.ts",
+        "line": 3,
+        "contains": [
+          "graph.values() cannot be moved into parameter this of the iterator of graph.values(), which stores it at src/round-inner-forever-behind-method.ts:13: graph is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-first-part-of-map-values.ts",
+        "line": 4,
+        "contains": [
+          "graph cannot be moved into parameter this of graph.set, which stores it at src/round-inner-forever-behind-method.ts:13: graph is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-length-in-head.ts",
+        "line": 3,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-length-in-head.ts:3 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-length-in-head.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-length-in-head.ts",
+        "line": 4,
+        "contains": [
+          "values is used after it was moved into the setter values.length at src/growth-length-in-head.ts:3, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-match-all-exec-that-calls-nothing.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the for...of over \"a\".matchAll(new Again(\"a\", \"g\")) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-match-all-exec-that-reads-a-list.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over \"a\".matchAll(new Again(\"a\", \"g\")) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-match-all-own-pattern.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion Again.exec -> Again.exec."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-match-all-own-pattern.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over \"a\".matchAll(new Again(\"a\", \"g\")) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-new-object.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over view in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-new-object.ts",
+        "line": 4,
+        "contains": [
+          "view cannot be moved into parameter this of the iterator of view, which stores it at src/round-inner-forever-behind-method.ts:13: view is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-new-object.ts",
+        "line": 5,
+        "contains": [
+          "all is used after it was moved into parameter this of Object at src/growth-new-object.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-new-object.ts",
+        "line": 5,
+        "contains": [
+          "all cannot be moved into parameter this of all.add, which stores it at src/round-inner-forever-behind-method.ts:13: all is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-new-set-for-each.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the call new Set<number>([1]).forEach(...) in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-second-call-module.ts",
+        "line": 7,
+        "contains": [
+          "lists cannot be moved into parameter this of lists[0], which stores it at src/round-inner-forever-behind-method.ts:13: lists is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-second-call-module.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over lists[0] ?? [] in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-second-call-module.ts",
+        "line": 7,
+        "contains": [
+          "lists[0] ?? [] cannot be moved into parameter this of the iterator of lists[0] ?? [], which stores it at src/round-inner-forever-behind-method.ts:13: lists is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-module.ts",
+        "line": 8,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-second-call-module.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-second-call-module.ts",
+        "line": 9,
+        "contains": [
+          "lists cannot be moved into parameter this of lists[0], which stores it at src/round-inner-forever-behind-method.ts:13: lists is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-second-call-module.ts",
+        "line": 9,
+        "contains": [
+          "lists[0] ?? other cannot be moved into parameter list of append, which stores it at src/round-inner-forever-behind-method.ts:13: lists is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-module.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-second-call-module.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-set-alone.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.size at src/growth-second-call-set-alone.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-set-alone.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.add at src/growth-second-call-set-alone.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-second-call-set-alone.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-set-alone.ts",
+        "line": 9,
+        "contains": [
+          "lists is used after it was moved into parameter this of the iterator of values at src/growth-second-call-set-alone.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-set-alone.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-second-call-set-alone.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-set.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.size at src/growth-second-call-set.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-set.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.add at src/growth-second-call-set.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-second-call-set.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-set.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-second-call-set.ts:10 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-set.ts",
+        "line": 10,
+        "contains": [
+          "lists is used after it was moved into parameter this of the iterator of values at src/growth-second-call-set.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call-set.ts",
+        "line": 10,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-second-call-set.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-second-call.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-second-call.ts:10 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call.ts",
+        "line": 10,
+        "contains": [
+          "lists is used after it was moved into parameter this of the iterator of values at src/growth-second-call.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/growth-second-call.ts",
+        "line": 10,
+        "contains": [
+          "lists[0] ?? other goes into parameter list of append, and parameter this of the iterator of values at src/growth-second-call.ts:8 holds it, too: the type of one of them allows a write that breaks a condition of the other."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-second-call.ts",
+        "line": 10,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/growth-second-call.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-spread-argument-one-holder.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-one-holder.ts",
+        "line": 9,
+        "contains": [
+          "pair is used after it was moved into parameter this of the iterator of pair at src/growth-spread-argument-one-holder.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-one-holder.ts",
+        "line": 9,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-spread-argument-one-holder.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-one-holder.ts",
+        "line": 9,
+        "contains": [
+          "fresh is used after it was moved into parameter fourth of grow at src/growth-spread-argument-one-holder.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-spread-argument-only-reads.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-spread-argument-only-reads.ts",
+        "line": 7,
+        "contains": [
+          "values cannot be moved into parameter this of the iterator of values, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-spread-argument-only-reads.ts",
+        "line": 8,
+        "contains": [
+          "...pair cannot be moved into parameter first of grow, which stores it at src/round-inner-forever-behind-method.ts:13: pair is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-spread-argument-only-reads.ts",
+        "line": 8,
+        "contains": [
+          "pair cannot be moved into parameter this of the iterator of pair, which stores it at src/round-inner-forever-behind-method.ts:13: pair is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-spread-argument-only-reads.ts",
+        "line": 8,
+        "contains": [
+          "values cannot be moved into parameter third of grow, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-set-only-reads.ts",
+        "line": 4,
+        "contains": [
+          "third is used after it was moved into parameter this of third.size at src/growth-spread-argument-set-only-reads.ts:4, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-set-only-reads.ts",
+        "line": 4,
+        "contains": [
+          "third is used after it was moved into parameter this of third.add at src/growth-spread-argument-set-only-reads.ts:4, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-spread-argument-set-only-reads.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-spread-argument-set-only-reads.ts",
+        "line": 7,
+        "contains": [
+          "values cannot be moved into parameter this of the iterator of values, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-spread-argument-set-only-reads.ts",
+        "line": 8,
+        "contains": [
+          "pair cannot be moved into parameter this of the iterator of pair, which stores it at src/round-inner-forever-behind-method.ts:13: pair is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-spread-argument-set-only-reads.ts",
+        "line": 8,
+        "contains": [
+          "values cannot be moved into parameter third of grow, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-set.ts",
+        "line": 2,
+        "contains": [
+          "third is used after it was moved into parameter this of third.size at src/growth-spread-argument-set.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-set.ts",
+        "line": 2,
+        "contains": [
+          "third is used after it was moved into parameter this of third.add at src/growth-spread-argument-set.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-spread-argument-set.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-set.ts",
+        "line": 9,
+        "contains": [
+          "pair is used after it was moved into parameter this of the iterator of pair at src/growth-spread-argument-set.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-set.ts",
+        "line": 9,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-spread-argument-set.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument-set.ts",
+        "line": 9,
+        "contains": [
+          "fresh is used after it was moved into parameter fourth of grow at src/growth-spread-argument-set.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-spread-argument.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/growth-spread-argument.ts",
+        "line": 9,
+        "contains": [
+          "...pair goes into parameter first of grow, and parameter this of the iterator of values at src/growth-spread-argument.ts:8 holds it, too: the type of one of them allows a write that breaks a condition of the other."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument.ts",
+        "line": 9,
+        "contains": [
+          "pair is used after it was moved into parameter this of the iterator of values at src/growth-spread-argument.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-spread-argument.ts",
+        "line": 9,
+        "contains": [
+          "fresh is used after it was moved into parameter third of grow at src/growth-spread-argument.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-stringify-replacer-set.ts",
+        "line": 5,
+        "contains": [
+          "kept cannot be moved into parameter this of kept.all, which stores it at src/round-inner-forever-behind-method.ts:13: kept is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-stringify-replacer-set.ts",
+        "line": 5,
+        "contains": [
+          "value is used after it was moved into the test value instanceof Set at src/growth-stringify-replacer-set.ts:4, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-stringify-replacer-set.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-stringify-replacer-set.ts",
+        "line": 11,
+        "contains": [
+          "list is used after it was moved into parameter the elements of JSON.stringify at src/growth-stringify-replacer-set.ts:9, which stores it at src/growth-stringify-replacer-set.ts:5."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-stringify-replacer-set.ts",
+        "line": 11,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-stringify-replacer-set.ts",
+        "line": 12,
+        "contains": [
+          "kept cannot be moved into parameter this of kept.all, which stores it at src/round-inner-forever-behind-method.ts:13: kept is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-stringify-replacer-set.ts",
+        "line": 12,
+        "contains": [
+          "kept.all cannot be moved into parameter this of kept.all.add, which stores it at src/round-inner-forever-behind-method.ts:13: kept is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-stringify-replacer.ts",
+        "line": 5,
+        "contains": [
+          "value is used after it was moved into parameter this of Array.isArray at src/growth-stringify-replacer.ts:4, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-stringify-replacer.ts",
+        "line": 7,
+        "contains": [
+          "value is used after it was moved into kept, a variable declared outside this function at src/growth-stringify-replacer.ts:5."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-stringify-replacer.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-stringify-replacer.ts",
+        "line": 10,
+        "contains": [
+          "list is used after it was moved into parameter the elements of JSON.stringify at src/growth-stringify-replacer.ts:3, which stores it at src/growth-stringify-replacer.ts:5."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-stringify-replacer.ts",
+        "line": 10,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-stringify-replacer.ts",
+        "line": 11,
+        "contains": [
+          "kept cannot be moved into parameter this of kept.push, which stores it at src/round-inner-forever-behind-method.ts:13: kept is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-take-infinity.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over naturals().take(1e309) in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-target-in-head-of-set-in-generator.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/growth-target-in-head-of-set-in-generator.ts:2 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-target-in-head-of-set-in-generator.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/growth-target-in-head-of-set-in-generator.ts:2 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-target-in-head-of-set-in-generator.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the spread of read([1]) in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-target-in-head.ts",
+        "line": 3,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-target-in-head.ts:3 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-target-in-head.ts",
+        "line": 3,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-target-in-head.ts:3 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-target-in-head.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-target-that-adds-to-a-set.ts",
+        "line": 5,
+        "contains": [
+          "other is used after it was moved into parameter this of the iterator of values at src/growth-target-that-adds-to-a-set.ts:5 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-target-that-adds-to-a-set.ts",
+        "line": 5,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-target-that-adds-to-a-set.ts:5 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-target-that-adds-to-a-set.ts",
+        "line": 5,
+        "contains": [
+          "values is used after it was moved into parameter this of values.add at src/growth-target-that-adds-to-a-set.ts:5, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-target-that-adds-to-a-set.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-this-parameter-lend.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-this-parameter-lend.ts",
+        "line": 8,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-this-parameter-lend.ts:7, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-this-parameter-lend.ts",
+        "line": 8,
+        "contains": [
+          "fresh is used after it was moved into parameter other of put at src/growth-this-parameter-lend.ts:8 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-this-parameter-only-reads.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-this-parameter-only-reads.ts",
+        "line": 6,
+        "contains": [
+          "values cannot be moved into parameter this of the iterator of values, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-this-parameter-only-reads.ts",
+        "line": 7,
+        "contains": [
+          "values cannot be moved into parameter list of grow, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-this-parameter-set-lend.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.size at src/growth-this-parameter-set-lend.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-this-parameter-set-lend.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.add at src/growth-this-parameter-set-lend.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-this-parameter-set-lend.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-this-parameter-set-lend.ts",
+        "line": 8,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/growth-this-parameter-set-lend.ts:7, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-this-parameter-set-lend.ts",
+        "line": 8,
+        "contains": [
+          "fresh is used after it was moved into parameter other of put at src/growth-this-parameter-set-lend.ts:8 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-this-parameter-set-only-reads.ts",
+        "line": 3,
+        "contains": [
+          "list is used after it was moved into parameter this of list.size at src/growth-this-parameter-set-only-reads.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-this-parameter-set-only-reads.ts",
+        "line": 3,
+        "contains": [
+          "list is used after it was moved into parameter this of list.add at src/growth-this-parameter-set-only-reads.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-this-parameter-set-only-reads.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-this-parameter-set-only-reads.ts",
+        "line": 6,
+        "contains": [
+          "values cannot be moved into parameter this of the iterator of values, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/growth-this-parameter-set-only-reads.ts",
+        "line": 7,
+        "contains": [
+          "values cannot be moved into parameter list of grow, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-type-parameter-entry.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over all in entries."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-type-parameter-entry.ts",
+        "line": 3,
+        "contains": [
+          "all is used after it was moved into parameter this of the iterator of all at src/growth-type-parameter-entry.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-type-parameter-entry.ts",
+        "line": 3,
+        "contains": [
+          "entry is used after it was moved into parameter this of all.set at src/growth-type-parameter-entry.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growth-type-parameter-map.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over source in fill."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growth-type-parameter-map.ts",
+        "line": 3,
+        "contains": [
+          "target is used after it was moved into parameter this of target.set at src/growth-type-parameter-map.ts:3 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/growth-type-parameter-map.ts",
+        "line": 8,
+        "contains": [
+          "all and all are passed to fill together, and parameter source of fill can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/limit-take-infinity.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the call from(1).take(count).toArray(...) in first."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-break-in-case.ts",
         "line": 9,
@@ -347,11 +1979,27 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-break-in-case.ts",
+        "line": 17,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-break-in-case.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-case-second-throws.ts",
         "line": 9,
         "contains": [
           "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-case-second-throws.ts",
+        "line": 21,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-case-second-throws.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -371,11 +2019,27 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-cast-to-never-twice.ts",
+        "line": 19,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-cast-to-never-twice.ts:12, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-cast-to-never.ts",
         "line": 6,
         "contains": [
           "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-cast-to-never.ts",
+        "line": 13,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-cast-to-never.ts:6, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -387,11 +2051,27 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-catch-pattern-default-throws.ts",
+        "line": 19,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-catch-pattern-default-throws.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-discriminant-throws.ts",
         "line": 9,
         "contains": [
           "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-discriminant-throws.ts",
+        "line": 19,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-discriminant-throws.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -403,11 +2083,27 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-exhaustive-by-cast.ts",
+        "line": 12,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-exhaustive-by-cast.ts:4, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-finally-continues.ts",
         "line": 9,
         "contains": [
           "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-finally-continues.ts",
+        "line": 14,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-finally-continues.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -419,11 +2115,27 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-finally-throws.ts",
+        "line": 18,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-finally-throws.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-for-of-default-throws.ts",
         "line": 9,
         "contains": [
           "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-for-of-default-throws.ts",
+        "line": 18,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-for-of-default-throws.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -435,6 +2147,14 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-for-using-throws.ts",
+        "line": 23,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-for-using-throws.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-no-default.ts",
         "line": 9,
@@ -443,11 +2163,27 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-no-default.ts",
+        "line": 15,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-no-default.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-not-exhaustive.ts",
         "line": 3,
         "contains": [
           "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-not-exhaustive.ts",
+        "line": 11,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-not-exhaustive.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -491,11 +2227,35 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-target-throws.ts",
+        "line": 13,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/path-target-throws.ts:13 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-target-throws.ts",
+        "line": 18,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-target-throws.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-template-converts.ts",
         "line": 9,
         "contains": [
           "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-template-converts.ts",
+        "line": 19,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-template-converts.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -507,11 +2267,27 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-throw-in-case.ts",
+        "line": 18,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-throw-in-case.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-throw-in-catch-pattern.ts",
         "line": 6,
         "contains": [
           "End not proven for the for...of over values in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-throw-in-catch-pattern.ts",
+        "line": 15,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-throw-in-catch-pattern.ts:6, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -531,6 +2307,22 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/path-too-early.ts",
+        "line": 4,
+        "contains": [
+          "values cannot be moved into parameter this of the iterator of values, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/path-too-early.ts",
+        "line": 10,
+        "contains": [
+          "values cannot be moved into parameter this of values.add, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-using.ts",
         "line": 8,
@@ -539,11 +2331,27 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-using.ts",
+        "line": 13,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/path-using.ts:8, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/path-yield-behind-optional-chain.ts",
         "line": 4,
         "contains": [
           "Contract not proven for end of the while loop in step."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/path-yield-behind-optional-chain.ts",
+        "line": 5,
+        "contains": [
+          "list is used after it was moved into parameter this of list?.add at src/path-yield-behind-optional-chain.ts:5 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -563,11 +2371,59 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/path-yield-in-default.ts",
+        "line": 4,
+        "contains": [
+          "p is used after it was moved into parameter this of what [a = yield 1] reads at src/path-yield-in-default.ts:4, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-any.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-any.ts",
+        "line": 10,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/pattern-any.ts",
         "line": 17,
         "contains": [
           "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-any.ts",
+        "line": 17,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-default-in-object.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-default-in-object.ts",
+        "line": 10,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
         ]
       },
       {
@@ -579,11 +2435,59 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/pattern-default-in-object.ts",
+        "line": 17,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-default-iterator.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-default-iterator.ts",
+        "line": 10,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/pattern-default-iterator.ts",
         "line": 17,
         "contains": [
           "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-default-iterator.ts",
+        "line": 17,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-getter-in-for-head.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-getter-in-for-head.ts",
+        "line": 10,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
         ]
       },
       {
@@ -595,11 +2499,43 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/pattern-getter-in-for-head.ts",
+        "line": 17,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-getter-in-list.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-getter-in-list.ts",
+        "line": 10,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/pattern-getter-in-list.ts",
         "line": 17,
         "contains": [
           "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/pattern-getter-in-list.ts",
+        "line": 17,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
         ]
       },
       {
@@ -675,6 +2611,14 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/round-inner-forever-behind-method.ts",
+        "line": 14,
+        "contains": [
+          "this cannot be moved into parameter this of this.serve, which stores it at src/round-inner-forever-behind-method.ts:13: this is not owned by this function."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/round-inner-forever-behind-method.ts",
         "line": 14,
@@ -708,10 +2652,66 @@
       },
       {
         "code": "CP200",
+        "file": "src/runs-state-of-set.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for the call new Set<number>([0]).forEach(...) in program."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/runs-state-of-set.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function)."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/runs-state-of-set.ts",
+        "line": 19,
+        "contains": [
+          "all is used after it was moved into parameter this of all.delete at src/runs-state-of-set.ts:18, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/target-iterator-in-a-nested-target.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/target-iterator-in-a-nested-target.ts",
         "line": 11,
         "contains": [
           "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/target-iterator-in-a-nested-target.ts",
+        "line": 11,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/target-iterator-in-a-nested-target.ts",
+        "line": 14,
+        "contains": [
+          "holder is used after it was moved into parameter this of what [a] reads at src/target-iterator-in-a-nested-target.ts:13, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/target-nested-array-target.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
         ]
       },
       {
@@ -723,11 +2723,59 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/target-nested-array-target.ts",
+        "line": 11,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/target-nested-array-target.ts",
+        "line": 12,
+        "contains": [
+          "holders is used after it was moved into parameter this of what [a] reads at src/target-nested-array-target.ts:12, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/target-nested-target-in-while.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/target-nested-target-in-while.ts",
         "line": 11,
         "contains": [
           "Contract not proven for end of the while loop in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/target-nested-target-in-while.ts",
+        "line": 11,
+        "contains": [
+          "list cannot be moved into parameter this of list.length, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/target-nested-target-in-while.ts",
+        "line": 14,
+        "contains": [
+          "holder is used after it was moved into parameter this of what [a] reads at src/target-nested-target-in-while.ts:13, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/target-target-of-for-of-plain.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
         ]
       },
       {
@@ -739,11 +2787,43 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/target-target-of-for-of-plain.ts",
+        "line": 10,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/target-target-of-for-of-plain.ts",
         "line": 11,
         "contains": [
           "Contract not proven for end of the for...of loop in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/target-target-of-for-of-plain.ts",
+        "line": 11,
+        "contains": [
+          "holders is used after it was moved into parameter this of the iterator of holders at src/target-target-of-for-of-plain.ts:11 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/target-target-of-for-of-plain.ts",
+        "line": 15,
+        "contains": [
+          "list cannot be moved into parameter this of list.length, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/target-target-of-for-of.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
         ]
       },
       {
@@ -755,11 +2835,27 @@
         ]
       },
       {
+        "code": "CP402",
+        "file": "src/target-target-of-for-of.ts",
+        "line": 11,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/target-target-of-for-of.ts",
         "line": 12,
         "contains": [
           "Contract not proven for end of the for...of loop in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/target-target-of-for-of.ts",
+        "line": 12,
+        "contains": [
+          "holders is used after it was moved into parameter this of the iterator of holders at src/target-target-of-for-of.ts:12 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
       },
       {
@@ -856,6 +2952,886 @@
         "line": 16,
         "contains": [
           "End not proven for the recursion poll -> poll."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-apply-from-library.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for Reflect.apply(Array.from, Array, [ones()]) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-apply-from-library.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call Reflect.apply(...) in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-for-var.ts",
+        "line": 3,
+        "contains": [
+          "[shared] cannot be moved into parameter this of the iterator of [shared], which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-for-var.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.add, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-assigned-by-for-var.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-for-var.ts",
+        "line": 9,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-assigned-by-for-var.ts",
+        "line": 10,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/traversal-assigned-by-for-var.ts:10 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-pattern.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.add, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-assigned-by-pattern.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-pattern.ts",
+        "line": 8,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-assigned-by-pattern.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/traversal-assigned-by-pattern.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-shorthand-default.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.add, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-assigned-by-shorthand-default.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-shorthand-default.ts",
+        "line": 8,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-assigned-by-shorthand-default.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/traversal-assigned-by-shorthand-default.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-shorthand.ts",
+        "line": 3,
+        "contains": [
+          "{ list } cannot be moved into parameter this of what { list } reads, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-shorthand.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.add, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-assigned-by-shorthand.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-shorthand.ts",
+        "line": 8,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-assigned-by-shorthand.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/traversal-assigned-by-shorthand.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-var.ts",
+        "line": 4,
+        "contains": [
+          "list cannot be moved into parameter this of list.add, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-assigned-by-var.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-assigned-by-var.ts",
+        "line": 8,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-assigned-by-var.ts",
+        "line": 9,
+        "contains": [
+          "other is used after it was moved into parameter list of append at src/traversal-assigned-by-var.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-bound-argument.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-bound-argument.ts",
+        "line": 7,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-bound-argument.ts",
+        "line": 8,
+        "contains": [
+          "shared cannot be moved into parameter argument 2 of append.call, which can store it, because its body is not visible: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-bound-argument.ts",
+        "line": 8,
+        "contains": [
+          "shared cannot be moved into parameter this of append.call, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-bound-argument.ts",
+        "line": 8,
+        "contains": [
+          "other is used after it was moved into parameter this of other.size at src/traversal-bound-argument.ts:8 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/traversal-class-returns-shared.ts",
+        "line": 4,
+        "contains": [
+          "shared as unknown as Same is returned: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-class-returns-shared.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-class-returns-shared.ts",
+        "line": 8,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-constant-of-map-from-this.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-constant-of-map-from-this.ts",
+        "line": 10,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/traversal-constant-of-map-from-this.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-default-in-callback.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the call new Map<number, number>([[1, 1]]).forEach(...) in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-default-of-parameter.ts",
+        "line": 3,
+        "contains": [
+          "list cannot be moved into parameter this of list.add, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-default-of-parameter.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-default-of-parameter.ts",
+        "line": 6,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-entries-of-map-second.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over all.entries() in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-entries-of-map-second.ts",
+        "line": 4,
+        "contains": [
+          "all is used after it was moved into parameter this of what [, value] reads at src/traversal-entries-of-map-second.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-for-each-map-value.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the call all.forEach(...) in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-for-each-map-value.ts",
+        "line": 4,
+        "contains": [
+          "all is used after it was moved into parameter this of all.forEach at src/traversal-for-each-map-value.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-for-each-map-value.ts",
+        "line": 4,
+        "contains": [
+          "all cannot be moved into parameter this of all.set, which stores it at src/round-inner-forever-behind-method.ts:13: all is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-generator-default.ts",
+        "line": 4,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/traversal-generator-default.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-generator-default.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over read() in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-head-writes-length.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.map at src/traversal-head-writes-length.ts:2 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-head-writes-length.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter this of list.map at src/traversal-head-writes-length.ts:2 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-head-writes-length.ts",
+        "line": 9,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/traversal-head-writes-length.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-head-writes-length.ts",
+        "line": 9,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/traversal-head-writes-length.ts:9 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-head-writes-length.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-helper-behind-helper.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-helper-behind-helper.ts",
+        "line": 10,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-helper-behind-helper.ts",
+        "line": 11,
+        "contains": [
+          "other is used after it was moved into parameter list of through at src/traversal-helper-behind-helper.ts:11 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-helper-behind-helper.ts",
+        "line": 12,
+        "contains": [
+          "shared cannot be moved into parameter list of through, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-kept-by-function.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-kept-by-function.ts",
+        "line": 9,
+        "contains": [
+          "list is used after it was moved into parameter list of keep at src/traversal-kept-by-function.ts:7, which stores it at src/traversal-kept-by-function.ts:3."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-kept-by-function.ts",
+        "line": 10,
+        "contains": [
+          "saved cannot be moved into parameter this of saved.push, which stores it at src/round-inner-forever-behind-method.ts:13: saved is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/traversal-kept-by-function.ts",
+        "line": 11,
+        "contains": [
+          "Not proven that run goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-key-assigned-in-helper.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over all in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-key-assigned-in-helper.ts",
+        "line": 8,
+        "contains": [
+          "all is used after it was moved into parameter this of what [key] reads at src/traversal-key-assigned-in-helper.ts:7, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-key-deleted-in-helper.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over all in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-key-deleted-in-helper.ts",
+        "line": 10,
+        "contains": [
+          "all is used after it was moved into parameter this of what [key] reads at src/traversal-key-deleted-in-helper.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-key-deleted-in-helper.ts",
+        "line": 11,
+        "contains": [
+          "all is used after it was moved into parameter all of drop at src/traversal-key-deleted-in-helper.ts:10, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-key-of-other-value.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over all in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-key-of-other-value.ts",
+        "line": 7,
+        "contains": [
+          "all is used after it was moved into parameter this of what [key] reads at src/traversal-key-of-other-value.ts:6, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-key-of-other-value.ts",
+        "line": 8,
+        "contains": [
+          "all is used after it was moved into parameter all of put at src/traversal-key-of-other-value.ts:7, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-list-entry-value.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over list.entries() in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-list-entry-value.ts",
+        "line": 4,
+        "contains": [
+          "list is used after it was moved into parameter this of list.entries at src/traversal-list-entry-value.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-list-kept-by-generator.ts",
+        "line": 4,
+        "contains": [
+          "list is used after it was moved into kept, a variable declared outside this function at src/traversal-list-kept-by-generator.ts:3."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-list-kept-by-generator.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over read([1]) in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-list-kept-by-generator.ts",
+        "line": 11,
+        "contains": [
+          "kept cannot be moved into parameter this of kept.push, which stores it at src/round-inner-forever-behind-method.ts:13: kept is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-list-made-for-inner-generator.ts",
+        "line": 3,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/traversal-list-made-for-inner-generator.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-list-made-for-inner-generator.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over outer() in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-list-value.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-list-value.ts",
+        "line": 4,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/traversal-list-value.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-map-or-set.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over all in grow."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-map-or-set.ts",
+        "line": 3,
+        "contains": [
+          "all is used after it was moved into parameter this of the iterator of all at src/traversal-map-or-set.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-map-or-set.ts",
+        "line": 4,
+        "contains": [
+          "all is used after it was moved into the test all instanceof Set at src/traversal-map-or-set.ts:3, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-map-or-set.ts",
+        "line": 4,
+        "contains": [
+          "all is used after it was moved into parameter this of all.add at src/traversal-map-or-set.ts:4, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-map-or-set.ts",
+        "line": 7,
+        "contains": [
+          "entry is used after it was moved into parameter this of all.size at src/traversal-map-or-set.ts:4, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-name-in-default-array.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-name-in-default-array.ts",
+        "line": 5,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-name-in-default-array.ts",
+        "line": 6,
+        "contains": [
+          "other is used after it was moved into parameter this of other.push at src/traversal-name-in-default-array.ts:6 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-name-in-default-array.ts",
+        "line": 6,
+        "contains": [
+          "other cannot be moved into parameter this of other.push, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-name-in-default.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-name-in-default.ts",
+        "line": 5,
+        "contains": [
+          "list cannot be moved into parameter this of the iterator of list, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-name-in-default.ts",
+        "line": 6,
+        "contains": [
+          "other is used after it was moved into parameter this of other.add at src/traversal-name-in-default.ts:6 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-name-in-default.ts",
+        "line": 6,
+        "contains": [
+          "other cannot be moved into parameter this of other.add, which stores it at src/round-inner-forever-behind-method.ts:13: list is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-named-callback.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the call new Set<number>([1]).forEach(...) in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-recursion-other-list.ts",
+        "line": 6,
+        "contains": [
+          "list cannot be moved into parameter this of list.add, which stores it at src/round-inner-forever-behind-method.ts:13: lists is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-recursion-other-list.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the recursion fill -> fill."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-recursion-other-list.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-recursion-other-list.ts",
+        "line": 11,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-recursion-swaps.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the recursion fill -> fill."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-recursion-swaps.ts",
+        "line": 5,
+        "contains": [
+          "first is used after it was moved into parameter this of first.add at src/traversal-recursion-swaps.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-recursion-swaps.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over shared in run."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-recursion-swaps.ts",
+        "line": 10,
+        "contains": [
+          "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-recursion-swaps.ts",
+        "line": 11,
+        "contains": [
+          "other is used after it was moved into parameter first of fill at src/traversal-recursion-swaps.ts:11 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/traversal-recursion-swaps.ts",
+        "line": 11,
+        "contains": [
+          "shared cannot be moved into parameter second of fill, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-rest-callback.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the call new Set<number>([1]).forEach(...) in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-rest-callback.ts",
+        "line": 3,
+        "contains": [
+          "given[2] is used after it was moved into parameter this of given[0] at src/traversal-rest-callback.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-rest-callback.ts",
+        "line": 3,
+        "contains": [
+          "given is used after it was moved into parameter this of given[2].add at src/traversal-rest-callback.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-stringify-replacer.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over list in run."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-stringify-replacer.ts",
+        "line": 4,
+        "contains": [
+          "list is used after it was moved into parameter this of the iterator of list at src/traversal-stringify-replacer.ts:3, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-stringify-replacer.ts",
+        "line": 6,
+        "contains": [
+          "given is used after it was moved into parameter this of Array.isArray at src/traversal-stringify-replacer.ts:5, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/traversal-stringify-replacer.ts",
+        "line": 9,
+        "contains": [
+          "given is used after it was moved into parameter this of Array.isArray at src/traversal-stringify-replacer.ts:5, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-take-assigned-count.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the call ones().take(limit).toArray(...) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-take-calculated-infinity.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the call ones().take(limit).toArray(...) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-take-number-of-caller.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call ones().take(count).toArray(...) in run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-take-optional-infinity.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over ones().take(Number.POSITIVE_INFINITY) in run."
         ]
       },
       {
@@ -1760,6 +4736,198 @@
         "line": 8,
         "contains": [
           "Not proven that (anonymous function) goes on after this await."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-array-from-any.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call Array.from(...) in f."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-drop-infinity.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for one step of g().drop(1e999) in f."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-from-entries.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call Object.fromEntries(...) in f."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-lend.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over values in f."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/whole-lend.ts",
+        "line": 7,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/whole-lend.ts:6, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/whole-lend.ts",
+        "line": 7,
+        "contains": [
+          "other is used after it was moved into parameter other of put at src/whole-lend.ts:7 in an earlier iteration of the loop, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-new-object-of-a-parameter.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over values in f."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/whole-new-object-of-a-parameter.ts",
+        "line": 3,
+        "contains": [
+          "values is used after it was moved into parameter this of the iterator of values at src/whole-new-object-of-a-parameter.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-new-object.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over all in f."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/whole-new-object.ts",
+        "line": 4,
+        "contains": [
+          "all cannot be moved into parameter this of the iterator of all, which stores it at src/round-inner-forever-behind-method.ts:13: all is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/whole-new-object.ts",
+        "line": 5,
+        "contains": [
+          "base is used after it was moved into parameter this of Object at src/whole-new-object.ts:2, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/whole-new-object.ts",
+        "line": 5,
+        "contains": [
+          "base cannot be moved into parameter this of base.add, which stores it at src/round-inner-forever-behind-method.ts:13: base is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-new-set-any.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for new Set(...) in f."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-promise-all.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call Promise.all(...) in f."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-take-infinity.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call g().take(1e999).toArray(...) in f."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-this-in-the-run.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over all in f."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/whole-this-in-the-run.ts",
+        "line": 10,
+        "contains": [
+          "all is used after it was moved into parameter this of the iterator of all at src/whole-this-in-the-run.ts:6, which stores it at src/round-inner-forever-behind-method.ts:13."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-this-parameter-only-reads.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over all in f."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/whole-this-parameter-only-reads.ts",
+        "line": 7,
+        "contains": [
+          "all cannot be moved into parameter this of the iterator of all, which stores it at src/round-inner-forever-behind-method.ts:13: all is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/whole-this-parameter-only-reads.ts",
+        "line": 9,
+        "contains": [
+          "all cannot be moved into parameter list of add, which stores it at src/round-inner-forever-behind-method.ts:13: all is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-uint8array.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for new Uint8Array(...) in f."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/whole-without-this.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over all in f."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/whole-without-this.ts",
+        "line": 7,
+        "contains": [
+          "all cannot be moved into parameter this of the iterator of all, which stores it at src/round-inner-forever-behind-method.ts:13: all is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/whole-without-this.ts",
+        "line": 9,
+        "contains": [
+          "all cannot be moved into parameter list of add, which stores it at src/round-inner-forever-behind-method.ts:13: all is declared outside this function."
         ]
       }
     ]

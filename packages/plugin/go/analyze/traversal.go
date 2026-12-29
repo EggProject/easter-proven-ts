@@ -32,6 +32,8 @@ type traversal struct {
 	// waits says that other code runs between two elements although none is
 	// written there.
 	waits bool
+	// isShared says that the code gets the iterable itself under a name that is not known.
+	isShared bool
 }
 
 // suggestions of the messages about a traversal.
@@ -143,6 +145,7 @@ func (analyzer *Analyzer) endOfTraversal(found *traversal) string {
 		analyzer: analyzer, whole: found.whole, code: found.code, others: found.waits || runsOthers(found.code),
 		generators: map[*shimast.Node]bool{}, present: analyzer.presentKeys(found.keys),
 		reader: nil, lent: map[*shimast.Symbol]*shimast.Node{},
+		isShared: found.isShared,
 	}
 
 	for _, name := range found.values {
@@ -213,6 +216,7 @@ func spreadTraversal(file *shimast.SourceFile, spread *shimast.Node) []*traversa
 func traversalOf(node, iterable *shimast.Node, what string) *traversal {
 	return &traversal{
 		node: node, iterable: iterable, whole: iterable, what: what, code: nil, keys: nil, values: nil, waits: false,
+		isShared: false,
 	}
 }
 
@@ -223,9 +227,17 @@ func (analyzer *Analyzer) loopTraversal(file *shimast.SourceFile, statement *shi
 	return &traversal{
 		node: loop.Expression, iterable: loop.Expression, whole: statement,
 		what: "the for...of over " + nodeText(file, loop.Expression),
-		code: []*shimast.Node{loop.Initializer, loop.Statement}, keys: analyzer.keysOfLoop(statement), values: nil,
-		waits: isForAwait(statement),
+		code: codeOfRound(statement), keys: analyzer.keysOfLoop(statement), values: nil,
+		waits: isForAwait(statement), isShared: false,
 	}
+}
+
+// codeOfRound is the code that a for...of statement runs between two elements: the target in
+// its head, whose defaults and accessors run too, and its body.
+func codeOfRound(statement *shimast.Node) []*shimast.Node {
+	loop := statement.AsForInOrOfStatement()
+
+	return []*shimast.Node{loop.Initializer, loop.Statement}
 }
 
 // waitsForInput reports whether a statement is a for await over anything but what a
