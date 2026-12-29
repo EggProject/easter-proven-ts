@@ -53,7 +53,7 @@ func (prover *prover) endOfElements(loop, iterated *shimast.Node) loopEnd {
 		return openEnd("the program replaces an operation of the built-in lists at " + replaced + ", so " +
 			nodeText(prover.file, iterated) + " can have elements without an end")
 	case hasTextType(analyzer.checker.GetTypeAtLocation(iterated)), loop.Kind == shimast.KindCallExpression,
-		analyzer.growthIn(loop).keepsList(iterated):
+		analyzer.growthIn(loop).keepsList(iterated), prover.reasonOfTraversal(loop) == "":
 		return provenEnd()
 	default:
 		return openEnd(prover.growingList(iterated))

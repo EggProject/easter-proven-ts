@@ -160,11 +160,23 @@ func (growth *growthSearch) inPassed(code *shimast.Node) {
 		forEachTarget(code, growth.inTarget)
 	}
 
-	if growth.analyzer.isFunctionValue(code) {
-		growth.inUnknown(code)
-	} else {
+	if !growth.analyzer.isFunctionValue(code) {
 		growth.inCode(code)
+
+		return
 	}
+
+	function := growth.analyzer.functionValue(code)
+	if function == nil || function.Body() == nil || getsReceiver(function) {
+		growth.inUnknown(code)
+
+		return
+	}
+
+	growth.inHidden(function, func() {
+		growth.inParameters(function)
+		growth.inCode(function.Body())
+	})
 }
 
 // additionIn is the first code of a traversal that can add an element which is read, or
@@ -758,7 +770,7 @@ func (growth *growthSearch) inTarget(target *shimast.Node) {
 		growth.inElement(target)
 	case shimast.KindPropertyAccessExpression:
 		if target.Name().Text() == lengthName && growth.mayBeHeld(target.Expression()) {
-			growth.adds(target)
+			growth.inLength(target)
 		} else {
 			growth.inWrite(target)
 		}
@@ -766,12 +778,54 @@ func (growth *growthSearch) inTarget(target *shimast.Node) {
 	}
 }
 
-// inElement is inTarget for an element.
+// inLength is inTarget for the length of a list. A smaller one takes elements away. A written number
+// is a limit that no round moves, and a list with a limit comes to its end: its iterator takes
+// each index once (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-createarrayiterator).
+func (growth *growthSearch) inLength(target *shimast.Node) {
+	assignment := withOuter(target).Parent
+	growth.removes = true
+
+	isLess := assignment.Kind == shimast.KindBinaryExpression &&
+		(lessensLength(assignment, func(expression *shimast.Node) bool {
+			return growth.analyzer.isSamePath(expression, target)
+		}) || isAssignmentOfNumber(assignment))
+
+	if !isLess && !isDecrement(assignment) {
+		growth.adds(target)
+	}
+}
+
+// isAssignmentOfNumber reports whether an assignment gives its target a written number.
+func isAssignmentOfNumber(assignment *shimast.Node) bool {
+	return !isDefaultInPattern(assignment) &&
+		assignment.AsBinaryExpression().OperatorToken.Kind == shimast.KindEqualsToken &&
+		skipOuter(assignment.AsBinaryExpression().Right).Kind == shimast.KindNumericLiteral
+}
+
+// isDecrement reports whether an expression subtracts one from its operand.
+func isDecrement(expression *shimast.Node) bool {
+	switch expression.Kind {
+	case shimast.KindPrefixUnaryExpression:
+		return expression.AsPrefixUnaryExpression().Operator == shimast.KindMinusMinusToken
+	case shimast.KindPostfixUnaryExpression:
+		return expression.AsPostfixUnaryExpression().Operator == shimast.KindMinusMinusToken
+	default:
+		return false
+	}
+}
+
+// inElement is inTarget for an element. A written index adds one element at most in all rounds
+// together.
 func (growth *growthSearch) inElement(target *shimast.Node) {
 	analyzer := growth.analyzer
 	list := target.Expression()
 
 	if growth.mayBeHeld(list) {
+		if analyzer.isArrayLike(analyzer.presentType(growth.held)) &&
+			skipOuter(target.AsElementAccessExpression().ArgumentExpression).Kind == shimast.KindNumericLiteral {
+			return
+		}
+
 		growth.addsKey(target, target.AsElementAccessExpression().ArgumentExpression)
 	} else if !analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(list)) {
 		growth.inWrite(target)
@@ -847,7 +901,13 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 		return
 	}
 
-	if growth.analyzer.runsNoCode(call) {
+	if function := growth.analyzer.codePassed(call, callee); function != nil {
+		growth.inFunction(call, function)
+
+		return
+	}
+
+	if growth.analyzer.runsNoCode(call) || growth.analyzer.isBoundForCall(call) {
 		return
 	}
 
@@ -862,6 +922,43 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 	default:
 		growth.inLibrary(call, callee)
 	}
+}
+
+// codePassed is the function of the project that call, apply, Reflect.apply or a call of what bind
+// gives runs, or nil. One that names this can get the value that is read there.
+func (analyzer *Analyzer) codePassed(call, callee *shimast.Node) *shimast.Node {
+	var passed *shimast.Node
+
+	switch {
+	case call.Kind != shimast.KindCallExpression:
+		return nil
+	case callee.Kind == shimast.KindPropertyAccessExpression && analyzer.reflects(callee) &&
+		len(call.Arguments()) != settings.EmptyLength:
+		passed = call.Arguments()[settings.FirstArgument]
+	case analyzer.runsPlainly(call, callMethod), analyzer.runsPlainly(call, applyMethod):
+		passed = callee.Expression()
+	case callee.Kind == shimast.KindCallExpression && analyzer.runsPlainly(callee, bindMethod):
+		passed = skipOuter(callee.Expression()).Expression()
+	default:
+		return nil
+	}
+
+	function := analyzer.functionValue(skipOuter(passed))
+	if function == nil || function.Body() == nil || makesGenerator(function) ||
+		hasPart(function, func(node *shimast.Node) bool { return node.Kind == shimast.KindThisKeyword }) {
+		return nil
+	}
+
+	return function
+}
+
+// isBoundForCall reports whether a call of bind makes a function that the code calls at once and
+// that is known: bind itself runs none of it.
+func (analyzer *Analyzer) isBoundForCall(bind *shimast.Node) bool {
+	around := withOuter(bind).Parent
+
+	return analyzer.runsPlainly(bind, bindMethod) && around.Kind == shimast.KindCallExpression &&
+		skipOuter(around.Expression()) == bind && analyzer.codePassed(around, bind) != nil
 }
 
 // inSettled searches the getters that an async function runs: it reads then of what it
@@ -974,12 +1071,22 @@ func (growth *growthSearch) inGrowing(call *shimast.Node, method string) {
 	arguments := call.Arguments()
 
 	switch {
-	case len(arguments) == settings.EmptyLength:
+	case len(arguments) == settings.EmptyLength, method == spliceMethod && !insertsBySplice(arguments):
 	case method == pushMethod || method == unshiftMethod || method == spliceMethod:
 		growth.adds(call)
 	default:
 		growth.addsKey(call, arguments[settings.FirstArgument])
 	}
+}
+
+// insertsBySplice reports whether splice can put elements into its list: they stand behind the
+// position and the number of the elements that it takes away.
+func insertsBySplice(arguments []*shimast.Node) bool {
+	const argumentsInFrontOfAdded = 2
+
+	return len(arguments) > argumentsInFrontOfAdded || slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
+		return argument.Kind == shimast.KindSpreadElement
+	})
 }
 
 // inUnknown judges code that the search does not see: it can add an element, unless
