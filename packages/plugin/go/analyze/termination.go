@@ -124,11 +124,19 @@ func (prover *prover) endOf(current *loop, node *shimast.Node) loopEnd {
 	}
 }
 
-// endOfRounds decides whether a loop over elements ends: the elements do, or it has one
-// round at most.
+// endOfRounds decides whether a loop over elements ends: the elements do, or a value of
+// the loop allows only finitely many rounds, whatever gives the elements. Each step of an
+// iterator of the program is proven to end on its own.
 func (prover *prover) endOfRounds(current *loop, node *shimast.Node) loopEnd {
 	end := prover.endOfIteration(node)
-	if end.reason == "" || !prover.runsOnce(current, node) {
+	if end.reason == "" {
+		return end
+	}
+
+	isEnding := prover.hasMeasure(current, node)
+	prover.analyzer.noteEnd(node, isEnding)
+
+	if !isEnding {
 		return end
 	}
 

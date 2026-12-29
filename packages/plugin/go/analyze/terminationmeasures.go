@@ -83,14 +83,6 @@ func (prover *prover) leadsPair(knowledge *roundKnowledge, first *measure, measu
 		})
 }
 
-// runsOnce reports whether no state leads from a round back to the start of a loop,
-// so that it has one round at most.
-func (prover *prover) runsOnce(current *loop, loopNode *shimast.Node) bool {
-	knowledge := prover.knowledgeOf(current, loopNode)
-
-	return prover.holds(&knowledge, smt.BooleanLiteral(false))
-}
-
 func (prover *prover) holds(knowledge *roundKnowledge, goal smt.Term) bool {
 	asked := []candidate{{term: goal, text: ""}}
 

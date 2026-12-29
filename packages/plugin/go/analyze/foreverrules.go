@@ -271,7 +271,7 @@ func (analyzer *Analyzer) importedSymbol(specifier *shimast.Node) *shimast.Symbo
 func (analyzer *Analyzer) reportHiddenRound(file *shimast.SourceFile, node *shimast.Node, reason string) {
 	analyzer.reportRepetition(file, node, &diagnostic.RepetitionReport{
 		Location: analyzer.location(file, node), Function: enclosingName(node), Repetition: roundOfRunForever,
-		State: "", MustWait: true, Reason: reason,
+		MustWait: true, Reason: reason,
 		Suggestion: "call " + settings.RunForever + " by the name that is imported from " + settings.LibraryPackage +
 			", and write the round into the call: " + settings.RunForever + "(async (): Promise<void> => { ... })",
 	})
@@ -304,7 +304,6 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 			Location:   analyzer.location(file, inner),
 			Function:   enclosingName(call),
 			Repetition: roundOfRunForever,
-			State:      "",
 			MustWait:   false,
 			Reason: "the round waits here for another " + settings.RunForever +
 				", which never ends, so there is no second round",
@@ -318,7 +317,7 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 	if reason := analyzer.missingWait(round); reason != "" {
 		analyzer.reportRepetition(file, call, &diagnostic.RepetitionReport{
 			Location: analyzer.location(file, call), Function: enclosingName(call), Repetition: roundOfRunForever,
-			State: analyzer.endlessStateAt(call), MustWait: true, Reason: reason, Suggestion: foreverSuggestion,
+			MustWait: true, Reason: reason, Suggestion: foreverSuggestion,
 		})
 	}
 }

@@ -87,20 +87,6 @@ func (analyzer *Analyzer) takesApart(node *shimast.Node) bool {
 	}
 }
 
-// runsAccessor reports whether a node can run a getter or a setter.
-func (analyzer *Analyzer) runsAccessor(node *shimast.Node) bool {
-	switch node.Kind {
-	case shimast.KindPropertyAccessExpression:
-		symbol := analyzer.checker.GetSymbolAtLocation(node.Name())
-
-		return isWriteTarget(node) || symbol != nil && symbol.Flags()&shimast.SymbolFlagsAccessor != noFlags
-	case shimast.KindElementAccessExpression:
-		return isWriteTarget(node) || analyzer.hasAccessor(node.Expression())
-	default:
-		return false
-	}
-}
-
 // hasAccessor reports whether an object has a getter or a setter, or can have
 // one: its type is not known.
 func (analyzer *Analyzer) hasAccessor(object *shimast.Node) bool {

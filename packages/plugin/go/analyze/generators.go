@@ -202,7 +202,7 @@ func (search *traversalSearch) endOfPart(node *shimast.Node) string {
 		inner.reader = nil
 
 		return inner.endOf(node.Expression())
-	case !isLoop(node) || leavesFirstRound(node):
+	case !isLoop(node) || leavesFirstRound(node) || search.analyzer.endingLoops[node]:
 		return ""
 	case node.Kind == shimast.KindForOfStatement && !isForAwait(node):
 		inner := *search
@@ -249,16 +249,24 @@ func (prover *prover) generatorLoopEnds(loop *shimast.Node) bool {
 		return false
 	}
 
-	analyzer.endingLoops[loop] = prover.endsByMeasure(loop)
+	analyzer.noteEnd(loop, prover.endsByMeasure(loop))
 
 	return analyzer.endingLoops[loop] || analyzer.yieldsInEveryRound(loop) ||
 		analyzer.endsForEveryReader(loop, function)
 }
 
+// noteEnd remembers whether a value of a loop ends it. A loop that is judged in more than
+// one state, such as one in a finally block, has to end from each of them.
+func (analyzer *Analyzer) noteEnd(loop *shimast.Node, isEnding bool) {
+	before, isJudged := analyzer.endingLoops[loop]
+	analyzer.endingLoops[loop] = isEnding && (before || !isJudged)
+}
+
 // endsByMeasure reports whether the loop that the prover runs ends by the rules for
 // all loops: then the generator can be read to its end as well.
 func (prover *prover) endsByMeasure(loop *shimast.Node) bool {
-	if len(prover.loops) == settings.EmptyLength || goesOnWhile(loop) == nil {
+	if len(prover.loops) == settings.EmptyLength ||
+		goesOnWhile(loop) == nil && !prover.analyzer.mayReadWithoutEnd(loop) {
 		return false
 	}
 
@@ -269,6 +277,13 @@ func (prover *prover) endsByMeasure(loop *shimast.Node) bool {
 	prover.analyzer.noteLimits(loop)
 
 	return true
+}
+
+// mayReadWithoutEnd reports whether a loop is a for...of statement whose elements are not
+// proven to come to an end, so that a value of the loop has to end it.
+func (analyzer *Analyzer) mayReadWithoutEnd(loop *shimast.Node) bool {
+	return loop.Kind == shimast.KindForOfStatement && !isForAwait(loop) &&
+		analyzer.endOfTraversal(analyzer.loopTraversal(sourceFileOf(loop), loop)) != ""
 }
 
 // endsForEveryReader reports whether every step of a generator through a for...of

@@ -164,21 +164,21 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 7,
         "contains": [
-          "Endless without a wait: a round of runForever in emptyRound lets no other code run",
-          "a round at src/silent-rounds.ts:7, and nothing has changed after a further round"
+          "Wait not proven: a round of runForever in emptyRound may let no other code run.",
+          "the round has no await, so between two rounds no timer and no request gets its turn"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 11,
         "contains": [
-          "Endless without a wait: a round of runForever in awaitsUndefined lets no other code run",
-          "a round at src/silent-rounds.ts:11, and nothing has changed after a further round"
+          "Wait not proven: a round of runForever in awaitsUndefined may let no other code run.",
+          "await undefined waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
         ]
       },
       {
@@ -188,12 +188,12 @@
         "line": 12
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 17,
         "contains": [
-          "Endless without a wait: a round of runForever in awaitsResolved lets no other code run",
-          "a round at src/silent-rounds.ts:17, and nothing has changed after a further round"
+          "Wait not proven: a round of runForever in awaitsResolved may let no other code run.",
+          "await Promise.resolve() waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
         ]
       },
       {
@@ -203,21 +203,21 @@
         "line": 18
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 23,
         "contains": [
-          "Endless without a wait: a round of runForever in returnsResolved lets no other code run",
-          "a round at src/silent-rounds.ts:23, and nothing has changed after a further round"
+          "Wait not proven: a round of runForever in returnsResolved may let no other code run.",
+          "Promise.resolve() waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 29,
         "contains": [
-          "Endless without a wait: a round of runForever in awaitsFunctionWithoutWait lets no other code run",
-          "a round at src/silent-rounds.ts:29, and nothing has changed after a further round"
+          "Wait not proven: a round of runForever in awaitsFunctionWithoutWait may let no other code run.",
+          "await nothing() waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
         ]
       },
       {
@@ -293,30 +293,30 @@
         "line": 72
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 80,
         "contains": [
-          "Endless without a wait: a round of runForever in underAnotherName lets no other code run",
-          "a round at src/silent-rounds.ts:80, and nothing has changed after a further round"
+          "Wait not proven: a round of runForever in underAnotherName may let no other code run.",
+          "the round has no await, so between two rounds no timer and no request gets its turn"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 84,
         "contains": [
-          "Endless without a wait: a round of runForever in throughAnotherFile lets no other code run",
-          "a round at src/silent-rounds.ts:84, and nothing has changed after a further round"
+          "Wait not proven: a round of runForever in throughAnotherFile may let no other code run.",
+          "the round has no await, so between two rounds no timer and no request gets its turn"
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/silent-rounds.ts",
         "line": 88,
         "contains": [
-          "Endless without a wait: a round of runForever in throughNamespace lets no other code run",
-          "a round at src/silent-rounds.ts:88, and nothing has changed after a further round"
+          "Wait not proven: a round of runForever in throughNamespace may let no other code run.",
+          "the round has no await, so between two rounds no timer and no request gets its turn"
         ]
       }
     ]

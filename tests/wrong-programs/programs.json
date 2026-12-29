@@ -716,7 +716,13 @@
           "position": "forInitializer"
         },
         {
+          "position": "generatorBody"
+        },
+        {
           "position": "whileCondition"
+        },
+        {
+          "position": "yieldStar"
         }
       ]
     },
@@ -8659,6 +8665,9 @@
           "form": "usingInForLoop"
         },
         {
+          "form": "yieldAll"
+        },
+        {
           "form": "yieldAllAsync"
         },
         {
@@ -8666,14 +8675,6 @@
         },
         {
           "form": "yieldAllSync"
-        },
-        {
-          "effect": "objectInFunction",
-          "form": "yieldAll"
-        },
-        {
-          "effect": "stateInFunction",
-          "form": "yieldAll"
         }
       ]
     },

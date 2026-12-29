@@ -110,12 +110,12 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/reflect.ts",
         "line": 71,
         "contains": [
-          "Endless: the spread of own in spread never ends.",
-          "the code comes back to a state that it had before, so the same steps follow again without an end"
+          "End not proven for the spread of own in spread.",
+          "the code that gives its elements is not known, so it may never say that it is done"
         ]
       },
       {

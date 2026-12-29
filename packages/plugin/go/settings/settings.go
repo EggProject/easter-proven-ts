@@ -114,12 +114,6 @@ const (
 	// of them are tried: each number that a loop changes gives two, and every
 	// further one adds a query for each other one.
 	MaximumPairedMeasures = 8
-	// ExecutionStepLimit is how many steps an execution of code takes before its
-	// end counts as not proven: each expression, each statement and every 16 bytes
-	// of a compared state are one.
-	ExecutionStepLimit = 100_000
-	// ExecutionDepthLimit is how many calls an execution nests.
-	ExecutionDepthLimit = 200
 	// CommonQuestions is how often the goals without a constant are proven in one
 	// question: once for all, and once more without those that are false. Every
 	// goal it does not prove gets a question of its own.
