@@ -224,6 +224,11 @@ const absentFlags = shimchecker.TypeFlagsUndefined | shimchecker.TypeFlagsNull
 // namesEveryValue reports whether the clauses of a switch name every value that the checked
 // type of its expression has, so that one of them is always chosen.
 func (analyzer *Analyzer) namesEveryValue(statement *shimast.Node) bool {
+	// The call graph asks before it is known what the checks of the types rest on.
+	if analyzer.recursion == nil {
+		return false
+	}
+
 	current := analyzer.checker.GetTypeAtLocation(statement.Expression())
 
 	trust := analyzer.trustOf(statement.Expression())
