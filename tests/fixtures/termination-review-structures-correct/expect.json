@@ -1,0 +1,81 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "walks.js",
+      "expression": "module.exported()",
+      "returns": 2
+    },
+    {
+      "module": "walks.js",
+      "expression": "module.given(() => {})",
+      "returns": 1
+    },
+    {
+      "module": "walks.js",
+      "expression": "module.givenBehindTheWalk((open) => { open.openParts.push(open); })",
+      "returns": 1
+    },
+    {
+      "module": "walks.js",
+      "expression": "module.exportedReadonly()",
+      "returns": 1
+    },
+    {
+      "module": "walks.js",
+      "expression": "module.orNothing({ optionalParts: [{}, { optionalParts: [{}] }] })",
+      "returns": 4
+    },
+    {
+      "module": "walks.js",
+      "expression": "module.onlyLooked({ fixedParts: [{ fixedParts: [] }, { fixedParts: [] }] })",
+      "returns": 3
+    },
+    {
+      "module": "walks.js",
+      "expression": "module.trueNull()",
+      "returns": 1
+    },
+    {
+      "module": "walks.js",
+      "expression": "module.declaredThis({ fixedParts: [{ fixedParts: [{ fixedParts: [] }] }] })",
+      "returns": 3
+    },
+    {
+      "module": "sizes.js",
+      "expression": "module.besideASet([1, 2, 3])",
+      "returns": 0
+    },
+    {
+      "module": "sizes.js",
+      "expression": "module.ownDefault()",
+      "returns": 5
+    },
+    {
+      "module": "sizes.js",
+      "expression": "module.sumWithALength([1, 2, 3])",
+      "returns": 6
+    },
+    {
+      "module": "sizes.js",
+      "expression": "module.sumWithAPattern([1, 2, 3])",
+      "returns": 6
+    },
+    {
+      "module": "sizes.js",
+      "expression": "module.takenFromTheRest(['a', 'b', 'c', 'd'])",
+      "returns": 4
+    },
+    {
+      "module": "sizes.js",
+      "expression": "[...module.keptUntilTheStart([1, 2])]",
+      "returns": [1, 1]
+    }
+  ]
+}
