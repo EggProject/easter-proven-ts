@@ -120,9 +120,9 @@ function walkShort(short: Short): number {
   }
   return count;
 }
-export function shorthandGivenAway(give: (list: Short[], short: Short) => void): number {
+export function shorthandGivenAway(give: (list: Short[]) => void): number {
   const shortParts: Short[] = [];
+  give(shortParts);
   const short: Short = { shortParts };
-  give(shortParts, short);
   return walkShort(short);
 }
