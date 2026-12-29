@@ -53,11 +53,18 @@ func (prover *prover) endOfElements(loop, iterated *shimast.Node) loopEnd {
 		return openEnd("the program replaces an operation of the built-in lists at " + replaced + ", so " +
 			nodeText(prover.file, iterated) + " can have elements without an end")
 	case hasTextType(analyzer.checker.GetTypeAtLocation(iterated)), loop.Kind == shimast.KindCallExpression,
-		analyzer.growthIn(loop).keepsList(iterated), prover.reasonOfTraversal(loop) == "":
+		analyzer.growthIn(loop).keepsList(iterated), prover.endsAsTraversal(loop):
 		return provenEnd()
 	default:
 		return openEnd(prover.growingList(iterated))
 	}
+}
+
+// endsAsTraversal reports whether the traversal of a loop is judged and proven to end. A for await
+// over a list is not judged there: what adds to the list between two of its elements is unknown.
+func (prover *prover) endsAsTraversal(loop *shimast.Node) bool {
+	return len(prover.analyzer.traversalsOf(prover.file, loop)) > settings.EmptyLength &&
+		prover.reasonOfTraversal(loop) == ""
 }
 
 // hasTextType reports whether a type is a text.

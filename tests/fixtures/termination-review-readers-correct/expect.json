@@ -5,6 +5,13 @@
       {
         "code": "CP201",
         "severity": "warning",
+        "file": "src/awa-03-list-that-stays.ts",
+        "line": 4,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
         "file": "src/red-34-await-then-leaves.ts",
         "line": 4,
         "contains": ["Not proven that f goes on after this await."]
