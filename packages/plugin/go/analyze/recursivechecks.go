@@ -130,7 +130,7 @@ func (edits *fileEdits) endComponent(search *recursionSearch, first *shape, part
 
 // checkedParts are the parts of a shape that its check looks at.
 func (edits *fileEdits) checkedParts(current *shape) []*shape {
-	return slices.DeleteFunc(partsOf(current), func(part *shape) bool { return edits.checkerName(part) == "" })
+	return slices.DeleteFunc(shapesIn(current), func(part *shape) bool { return edits.checkerName(part) == "" })
 }
 
 // recursiveHelperSource generates the two helpers of a type with a recursive

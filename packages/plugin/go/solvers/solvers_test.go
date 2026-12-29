@@ -97,10 +97,11 @@ func pinnedPlatform(test *testing.T) solvers.Platform {
 	return pinned[solvers.Z3].Platforms[platformName(test)]
 }
 
-// TestLocateVerifiesThePinnedBinary verifies that the z3 package of the
-// repository is found from the repository root through the plugin package and
-// that every file of it is the pinned one.
-func TestLocateVerifiesThePinnedBinary(test *testing.T) {
+// TestThePinnedBinaryIsFoundAndVerified verifies that Locate finds the z3
+// package of the repository from the repository root through the plugin package,
+// and that Verify, which Locate does not call, accepts every file of it. The
+// helper of the tests calls both.
+func TestThePinnedBinaryIsFoundAndVerified(test *testing.T) {
 	test.Parallel()
 
 	binary := testenvironment.Z3(test)
@@ -111,9 +112,10 @@ func TestLocateVerifiesThePinnedBinary(test *testing.T) {
 	}
 }
 
-// TestLocateRejectsASwappedBinary verifies that a binary that answers unsat
-// to everything, put in place of the pinned one, is a DigestMismatch.
-func TestLocateRejectsASwappedBinary(test *testing.T) {
+// TestVerifyRejectsASwappedBinary verifies that a binary that answers unsat
+// to everything, put in place of the pinned one, is a DigestMismatch, also
+// where it is not copied.
+func TestVerifyRejectsASwappedBinary(test *testing.T) {
 	test.Parallel()
 
 	installed := project(test)
@@ -126,8 +128,12 @@ func TestLocateRejectsASwappedBinary(test *testing.T) {
 		writeFile(test, path, fakeSolver, settings.TestExecutableMode)
 	}
 
-	_, locateError := solvers.Locate(solvers.Z3, installed.project)
-	expectProblem(test, locateError, solvers.DigestMismatch)
+	binary, locateError := solvers.Locate(solvers.Z3, installed.project)
+	if locateError != nil {
+		test.Fatal(locateError)
+	}
+
+	expectProblem(test, binary.Verify(), solvers.DigestMismatch)
 }
 
 // TestLocateRejectsAMissingBinary verifies that a platform package without
@@ -288,8 +294,8 @@ func TestIsolatedCopyIsNotAffectedByASwap(test *testing.T) {
 	}
 }
 
-// TestIsolateRejectsASwapAfterLocate verifies that a file swapped between the
-// check of Locate and the copy is caught by the digest of the bytes copied,
+// TestIsolateRejectsASwapAfterLocate verifies that a file that is not the
+// pinned one when it is copied is caught by the digest of the bytes copied,
 // and that nothing of the copy is left behind.
 func TestIsolateRejectsASwapAfterLocate(test *testing.T) {
 	temporary := test.TempDir()

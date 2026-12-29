@@ -56,12 +56,21 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 
 	// The name can be a key of an index signature, too.
 	written := append(prover.askedOfField(name, prover.symbolOf(name), name.Text()),
-		valuesUnder(prover.changedType(assigned.Expression()), []string{name.Text()})...)
+		valuesUnder(prover.changedType(assigned.Expression()), nameSet{name.Text(): true})...)
 
 	for _, declared := range written {
-		prover.heldByWeaker(declared, stored, identityOf(object))
-		prover.obligateShape(declared, stored, where)
+		prover.storeUnder(declared, object, stored, where)
 	}
+
+	for _, asked := range prover.askedByObject(assigned.Expression(), object, nameSet{name.Text(): true}) {
+		prover.storeUnder(asked.shape, object, stored, where.at("", nil, asked.optional))
+	}
+}
+
+// storeUnder stores a value in a part of an object that has a declared type.
+func (prover *prover) storeUnder(declared *shape, object, stored value, where place) {
+	prover.heldByWeaker(declared, stored, identityOf(object))
+	prover.obligateShape(declared, stored, where)
 }
 
 // assignLength stores a new length: a longer length leaves holes, which are
@@ -111,13 +120,20 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 func (prover *prover) assignKeyed(
 	access *shimast.ElementAccessExpression, object, stored value, where place,
 ) {
-	for _, declared := range prover.keyedTypes(access) {
-		if stored.source != nil && prover.keepsWritten(declared, stored.source, stored) {
-			continue
-		}
+	names, _ := prover.analyzer.namesOfKey(access.ArgumentExpression)
 
-		prover.heldByWeaker(declared, stored, identityOf(object))
-		prover.obligateShape(declared, stored, where)
+	keep := func(declared *shape, optional bool) {
+		if stored.source == nil || !prover.keepsWritten(declared, stored.source, stored) {
+			prover.storeUnder(declared, object, stored, where.at("", nil, optional))
+		}
+	}
+
+	for _, declared := range prover.keyedTypes(access) {
+		keep(declared, false)
+	}
+
+	for _, asked := range prover.askedByObject(access.Expression, object, names) {
+		keep(asked.shape, asked.optional)
 	}
 }
 
@@ -138,7 +154,7 @@ func (prover *prover) exposeUntyped(list *shimast.Node, changed value) {
 // returns nil when nothing is to be kept.
 //
 // The names are those of the positions that are written, or nil when they are not known.
-func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle, names []string) *shape {
+func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle, names nameSet) *shape {
 	declared := prover.objectType(expression)
 	if declared == nil || declared.unresolved {
 		declared = prover.declaredTypeOf(expression)
@@ -240,7 +256,7 @@ func (prover *prover) exposeCopied(target *shimast.Node, stored value) {
 
 		return inner.kind != shapeScalar
 	}) {
-		prover.exposePart(target, stored)
+		prover.exposePart(target, stored, map[visitedValue]bool{})
 	}
 }
 
@@ -257,23 +273,24 @@ func (prover *prover) assignPart(target *shimast.Node, stored value) {
 		prover.standsIn(target.AsBinaryExpression().Right)
 		prover.assignPart(target.AsBinaryExpression().Left, stored)
 	default:
-		prover.exposePart(target, stored)
+		prover.exposePart(target, stored, map[visitedValue]bool{})
 		prover.assign(target, prover.destructured(target, stored))
 	}
 }
 
 // exposePart exposes a value of which a target of a pattern gets a part that is
 // not followed: the type of the target can allow a write that breaks a condition
-// of it.
-func (prover *prover) exposePart(target *shimast.Node, stored value) {
-	if !prover.analyzer.isReference(target) {
+// of it. seen are the values that were followed already: a literal can name one
+// twice.
+func (prover *prover) exposePart(target *shimast.Node, stored value, seen map[visitedValue]bool) {
+	if !prover.analyzer.isReference(target) || !firstVisit(seen, stored) {
 		return
 	}
 
 	own := ownShapeOf(stored)
 	if own == nil {
 		for _, part := range partsOfValue(stored) {
-			prover.exposePart(target, part)
+			prover.exposePart(target, part, seen)
 		}
 
 		return
@@ -459,7 +476,7 @@ func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shap
 
 // filledPositions are the names of the positions of a tuple that a call such as
 // pair.fill(value, 1) writes, or nil when they are not known.
-func (analyzer *Analyzer) filledPositions(callee *shimast.Node) []string {
+func (analyzer *Analyzer) filledPositions(callee *shimast.Node) nameSet {
 	call := outerParent(callee).parent
 	length, isTuple := analyzer.lengthOfTuple(callee.Expression())
 
@@ -484,9 +501,9 @@ func (analyzer *Analyzer) filledPositions(callee *shimast.Node) []string {
 		bounds[index] = min(position, length)
 	}
 
-	positions := []string{}
+	positions := nameSet{}
 	for position := bounds[settings.FirstElement]; position < bounds[singleArgument]; position++ {
-		positions = append(positions, strconv.Itoa(position))
+		positions[strconv.Itoa(position)] = true
 	}
 
 	return positions
@@ -495,12 +512,12 @@ func (analyzer *Analyzer) filledPositions(callee *shimast.Node) []string {
 // positionNamed is the position of a list that an expression names, or false when it is not one
 // number from the first position on.
 func (analyzer *Analyzer) positionNamed(expression *shimast.Node) (int, bool) {
-	names, known := analyzer.namesOfKey(expression)
-	if !known || len(names) != singleMember {
+	name, known := analyzer.singleNameOfKey(expression)
+	if !known {
 		return settings.FirstElement, false
 	}
 
-	position, notANumber := strconv.Atoi(names[settings.FirstElement])
+	position, notANumber := strconv.Atoi(name)
 
 	return position, notANumber == nil && position >= settings.FirstElement
 }

@@ -90,24 +90,35 @@ func (sort Sort) SMT() string {
 // Term is an SMT-LIB2 expression with its sort.
 type Term struct {
 	origin *origin
-	Text   string
-	Sort   Sort
+	// uses are the definitions the text names (named).
+	uses *definitions
+	Text string
+	Sort Sort
 }
 
 // origin is what a number was made from, for the operations that have a
 // cheaper encoding for it.
 type origin struct {
 	literal *float64
-	// lengthOf is the text whose length the number is, or empty.
-	lengthOf string
+	// lengthOf is the text whose length the number is, or nil.
+	lengthOf *Term
 	// bits is the bit vector whose double the number is, the result of a bitwise
-	// operator, or empty.
-	bits string
+	// operator, or nil.
+	bits *Term
 	// bigInteger marks a number that a counterexample shows as a bigint.
 	bigInteger bool
 }
 
-func term(text string, sort Sort) Term { return Term{Text: text, Sort: sort, origin: nil} }
+func term(text string, sort Sort) Term { return termWith(text, sort, nil) }
+
+func termWith(text string, sort Sort, uses *definitions) Term {
+	return Term{Text: text, Sort: sort, origin: nil, uses: uses}
+}
+
+// composed is a term whose text contains the texts of its operands.
+func composed(text string, sort Sort, operands ...Term) Term {
+	return namedParts(termWith(text, sort, usesOf(operands...)))
+}
 
 // Number encodes a float64 by its exact bit pattern, so the term denotes the
 // very double JavaScript produces for the literal.
@@ -131,7 +142,8 @@ func Number(number float64) Term {
 	return Term{
 		Text:   fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exponent, mantissa),
 		Sort:   Float,
-		origin: &origin{literal: &literal, lengthOf: "", bits: "", bigInteger: false},
+		uses:   nil,
+		origin: &origin{literal: &literal, lengthOf: nil, bits: nil, bigInteger: false},
 	}
 }
 
@@ -149,7 +161,7 @@ func (term *Term) NumberLiteral() (float64, bool) {
 // madeFrom is what the term was made from, empty when that is not known.
 func (term *Term) madeFrom() origin {
 	if term.origin == nil {
-		return origin{literal: nil, lengthOf: "", bits: "", bigInteger: false}
+		return origin{literal: nil, lengthOf: nil, bits: nil, bigInteger: false}
 	}
 
 	return *term.origin
@@ -205,7 +217,9 @@ func apply(sort Sort, head string, arguments ...Term) Term {
 		parts = append(parts, argument.Text)
 	}
 
-	return term(settings.OpenParenthesis+strings.Join(parts, settings.Space)+settings.CloseParenthesis, sort)
+	text := settings.OpenParenthesis + strings.Join(parts, settings.Space) + settings.CloseParenthesis
+
+	return named(termWith(text, sort, usesOf(arguments...)))
 }
 
 // Arithmetic applies a JavaScript arithmetic operator (+ - * /) to two doubles.
@@ -292,11 +306,10 @@ func Concatenate(left, right Term) Term { return apply(String, "str.++", left, r
 // Length is the length of a string as a double. str.len counts the characters
 // of z3, which are the UTF-16 code units JavaScript counts (StringLiteral).
 func Length(operand Term) Term {
-	return Term{
-		Text:   "((_ to_fp 11 53) RNE (to_real (str.len " + operand.Text + ")))",
-		Sort:   Float,
-		origin: &origin{literal: nil, lengthOf: operand.Text, bits: "", bigInteger: false},
-	}
+	length := composed("((_ to_fp 11 53) RNE (to_real (str.len "+operand.Text+")))", Float, operand)
+	length.origin = &origin{literal: nil, lengthOf: &operand, bits: nil, bigInteger: false}
+
+	return length
 }
 
 // compareLength decides value.length <operator> literal in integer arithmetic.
@@ -315,14 +328,14 @@ func compareLength(operator string, left, right Term) (Term, bool) {
 		strictEqual:             strictEqual,
 		strictNotEqual:          strictNotEqual,
 	}
-	if left.madeFrom().lengthOf == "" && right.madeFrom().lengthOf != "" {
+	if left.madeFrom().lengthOf == nil && right.madeFrom().lengthOf != nil {
 		left, right, operator = right, left, flipped[operator]
 	}
 
 	text := left.madeFrom().lengthOf
 
 	number, isLiteral := right.NumberLiteral()
-	if text == "" || !isLiteral {
+	if text == nil || !isLiteral {
 		return none, false
 	}
 
@@ -331,17 +344,17 @@ func compareLength(operator string, left, right Term) (Term, bool) {
 		return none, false
 	}
 
-	length := "(str.len " + text + settings.CloseParenthesis
+	length := "(str.len " + text.Text + settings.CloseParenthesis
 
 	switch operator {
 	case strictEqual:
-		return term("(= "+length+settings.Space+integer+settings.CloseParenthesis, Boolean), true
+		return composed("(= "+length+settings.Space+integer+settings.CloseParenthesis, Boolean, *text), true
 	case strictNotEqual:
-		return term("(not (= "+length+settings.Space+integer+"))", Boolean), true
+		return composed("(not (= "+length+settings.Space+integer+"))", Boolean, *text), true
 	default:
-		return term(
+		return composed(
 			settings.OpenParenthesis+operator+settings.Space+length+settings.Space+integer+settings.CloseParenthesis,
-			Boolean,
+			Boolean, *text,
 		), true
 	}
 }

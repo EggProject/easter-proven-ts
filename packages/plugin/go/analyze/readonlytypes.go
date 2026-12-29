@@ -22,35 +22,33 @@ func (analyzer *Analyzer) readonlyThroughout(current *shimchecker.Type) bool {
 		return known
 	}
 
-	result := analyzer.readonlyInside(current, map[*shimchecker.Type]bool{})
+	result := analyzer.newTypeSearch().isReadonly(current)
 	analyzer.readonlyTypes[current] = result
 
 	return result
 }
 
-// readonlyInside searches a type that can refer to itself. A generic type can
-// make a new type at every step, so the search ends after a number of types,
-// and then the value counts as one that can be written.
-func (analyzer *Analyzer) readonlyInside(current *shimchecker.Type, seen map[*shimchecker.Type]bool) bool {
-	inside := func(part *shimchecker.Type) bool { return analyzer.readonlyInside(part, seen) }
-
+// isReadonly searches a type that can refer to itself. A generic type can
+// make a new type at every step, so the search has an end (typeSearch), and then
+// the value counts as one that can be written.
+func (search *typeSearch) isReadonly(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return false
-	case seen[current], !analyzer.isReferenceType(current):
+	case search.leaves(current):
 		return true
-	case len(seen) >= settings.MaximumSearchedTypes:
+	case search.isEndless():
 		return false
 	default:
 	}
 
-	seen[current] = true
+	search.enter(current)
 
 	if current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
-		return all(current.Types(), inside)
+		return all(current.Types(), search.isReadonly)
 	}
 
-	return analyzer.readonlyObject(current, inside)
+	return search.analyzer.readonlyObject(current, search.isReadonly)
 }
 
 // readonlyObject does it for a type that is no union.
@@ -135,9 +133,49 @@ func isMethodSymbol(member *shimast.Symbol) bool {
 // isMethodReplaced reports whether the project writes a member under a name,
 // or under one that is not known.
 func (analyzer *Analyzer) isMethodReplaced(name string) bool {
+	return analyzer.memberIndex().replacedIn(name, func(memberFunction) bool { return true })
+}
+
+// isReplacedIn is isMethodReplaced for a class that a namespace, a class or an object
+// literal holds, here its declaration: a value that is put into another object under a
+// name that is not known replaces nothing in this one, new cannot run an arrow function,
+// and Object.assign writes the member, too.
+func (analyzer *Analyzer) isReplacedIn(name string, holder *shimast.Node) bool {
+	index := analyzer.memberIndex()
+	if !index.complete || analyzer.isCopied(name, holder) {
+		return true
+	}
+
+	current := analyzer.checker.GetTypeAtLocation(holder)
+	if symbol := analyzer.symbolOf(holder); symbol != nil {
+		current = shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)
+	}
+
+	return index.replacedIn(name, func(member memberFunction) bool {
+		return (member.declaration == nil || member.declaration.Kind != shimast.KindArrowFunction) &&
+			analyzer.canHaveUnnamed(member, name, current)
+	})
+}
+
+// isCopied reports whether Object.assign can write a class or a function under a name into
+// an object that was there before: another object of the project has one under that name.
+// The type of the source does not show every member that it brings.
+func (analyzer *Analyzer) isCopied(name string, holder *shimast.Node) bool {
 	index := analyzer.memberIndex()
 
-	return index.replaced[name] || index.replaced[anyName]
+	return index.copies && (slices.ContainsFunc(index.under(memberKey{name: name, kind: calledMember}),
+		func(member memberFunction) bool { return member.owner != holder }) ||
+		slices.ContainsFunc(analyzer.exporters(name), func(exporter *shimast.Node) bool {
+			// Two blocks of one namespace are one object.
+			return analyzer.checker.GetMergedSymbol(exporter.Symbol()) != analyzer.symbolOf(holder)
+		}))
+}
+
+// replacedIn reports whether a member with a name is written, where fits says whether a
+// function under a name that is not known can come into the object asked for.
+func (index *memberIndex) replacedIn(name string, fits func(member memberFunction) bool) bool {
+	return index.replaced[name] || index.replaced[anyName] ||
+		slices.ContainsFunc(index.writtenInto[name], fits) || slices.ContainsFunc(index.writtenInto[anyName], fits)
 }
 
 // isPlainFunction reports whether every value of a type is a function or a

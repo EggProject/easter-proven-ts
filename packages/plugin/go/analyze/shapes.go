@@ -673,7 +673,7 @@ func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
 
 	switch {
 	case symbol.Flags()&shimast.SymbolFlagsTypeParameter != noFlags:
-		return analyzer.standsFor(symbol)
+		return analyzer.shapeOfParameter(symbol)
 	case isStandardLibraryFile(sourceFileOf(declaration)):
 		return analyzer.standardLibraryShape(typeNode, symbol, declaration)
 	default:

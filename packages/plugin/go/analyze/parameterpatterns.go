@@ -326,8 +326,9 @@ func (prover *prover) assumeBound(bound patternName, text string) {
 	}
 
 	prover.declared[symbol] = part
-	prover.state[symbol] = prover.assumeFresh(part, text, bound.name)
-	prover.escape(text, prover.state[symbol])
-	prover.observeValue(text, prover.state[symbol])
-	prover.recordBorrowed("parameter "+text, part, prover.state[symbol])
+	assumed := prover.assumeFresh(part, text, bound.name)
+	prover.state.set(symbol, assumed)
+	prover.escape(text, assumed)
+	prover.observeValue(text, assumed)
+	prover.recordBorrowed("parameter "+text, part, assumed)
 }

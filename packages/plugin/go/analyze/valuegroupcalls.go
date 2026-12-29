@@ -108,6 +108,13 @@ func (reader *groupReader) construct(call *groupCall, made *construction) {
 
 	reader.runs(call, nil, disturbed)
 	reader.usedBy(call, effects)
+
+	if !analyzer.namesClass(call.callee) && call.callee.Kind != shimast.KindSuperKeyword &&
+		reader.inScope(analyzer.constructedBy(call.node)) {
+		// The class is a value: it reaches what it captured.
+		reader.unseen(reader.groupOf(call.callee))
+	}
+
 	joinGroups(call.result, reader.nestedClass(call.callee))
 	reader.copied(reader.nestedClass(call.callee), call.result)
 	joinGroups(append(reader.disturbedArguments(call, disturbed),
@@ -158,7 +165,8 @@ func (reader *groupReader) usedBy(call *groupCall, effects *functionEffects) {
 // goesOn reports whether a call can still run when the function that is read
 // ends.
 func (reader *groupReader) goesOn(call *shimast.Node, abandoned bool) bool {
-	return !settlesHere(reader.analyzer, call, reader.scope) || canAbandon(call, abandoned) && isFailureIgnored(call)
+	return !settlesHere(reader.analyzer, call, reader.scope) ||
+		canAbandon(call, abandoned) && reader.analyzer.isFailureIgnored(call)
 }
 
 func (reader *groupReader) usedValue(

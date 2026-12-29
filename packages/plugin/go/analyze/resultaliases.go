@@ -193,12 +193,7 @@ func (prover *prover) aliasLiteral(alias *resultAlias) {
 
 	switch argument := alias.argument; {
 	case argument.object != nil && argument.object.merged != nil:
-		whenTrue, whenFalse := *alias, *alias
-		whenTrue.argument = objectOf(argument.object.merged.whenTrue)
-		whenFalse.argument = objectOf(argument.object.merged.whenFalse)
-
-		prover.aliasResult(&whenTrue)
-		prover.aliasResult(&whenFalse)
+		prover.aliasChoices(alias)
 	case argument.object != nil:
 		for _, literalField := range argument.object.literal {
 			prover.aliasPart(alias, literalField.value)
@@ -209,6 +204,16 @@ func (prover *prover) aliasLiteral(alias *resultAlias) {
 		}
 	default:
 		prover.aliasUnknown(alias)
+	}
+}
+
+// aliasChoices handles an argument that is one of several objects.
+func (prover *prover) aliasChoices(alias *resultAlias) {
+	for _, choice := range alias.argument.object.choices() {
+		chosen := *alias
+		chosen.argument = objectOf(choice)
+
+		prover.aliasResult(&chosen)
 	}
 }
 
@@ -258,7 +263,7 @@ func (analyzer *Analyzer) canBreak(held, relied *shape) bool {
 		return false
 	}
 
-	targets, sources := objectsIn(held), objectsIn(relied)
+	targets, sources := analyzer.objectsIn(held), analyzer.objectsIn(relied)
 
 	return slices.ContainsFunc(targets, func(target *shape) bool {
 		return slices.ContainsFunc(sources, func(source *shape) bool {
@@ -281,28 +286,22 @@ func (analyzer *Analyzer) canBreakAs(held, relied *shape) bool {
 }
 
 // objectsIn are the types of the objects a value of a type can hold, itself
-// first, and of every value whose type does not show what it holds.
-func objectsIn(declared *shape) []*shape {
-	return objectsInside(declared, map[*shape]bool{})
-}
+// first, and of every value whose type does not show what it holds. The caller
+// does not change the list.
+func (analyzer *Analyzer) objectsIn(declared *shape) []*shape {
+	known, found := analyzer.typeObjects[declared]
+	if !found {
+		numbers := analyzer.objectPairs.valued.in(declared)
+		known = make([]*shape, settings.EmptyLength, len(numbers))
 
-func objectsInside(declared *shape, seen map[*shape]bool) []*shape {
-	if seen[declared] || holdsNoObject(declared) {
-		return nil
+		for _, number := range numbers {
+			known = append(known, analyzer.objectPairs.valued.shapes[number])
+		}
+
+		analyzer.typeObjects[declared] = known
 	}
 
-	seen[declared] = true
-
-	var found []*shape
-	if declared.kind != shapeUnion && declared.kind != shapeIntersection {
-		found = append(found, declared)
-	}
-
-	for _, inner := range partsOfShape(declared) {
-		found = append(found, objectsInside(inner, seen)...)
-	}
-
-	return found
+	return known
 }
 
 // holdsNoObject reports whether a value of the type is never an object.
@@ -395,8 +394,16 @@ func (analyzer *Analyzer) typeOccursIn(result, container *shimast.Node) bool {
 
 	wanted = analyzer.checker.GetNonNullableType(wanted)
 
-	return analyzer.typeHolds(analyzer.checker.GetTypeAtLocation(container),
-		func(part *shimchecker.Type) bool { return analyzer.isOneType(part, wanted) }, map[*shimchecker.Type]bool{})
+	pair := typePair{first: analyzer.checker.GetTypeAtLocation(container), second: wanted}
+
+	occurs, found := analyzer.occurring[pair]
+	if !found {
+		occurs = analyzer.newTypeSearch().holds(pair.first,
+			func(part *shimchecker.Type) bool { return analyzer.isOneType(part, wanted) })
+		analyzer.occurring[pair] = occurs
+	}
+
+	return occurs
 }
 
 // isOneType reports whether two types are the same one. An alias of a generic type
@@ -432,7 +439,7 @@ func (analyzer *Analyzer) hasDeclaredInside(container, object *shape) bool {
 		return false
 	}
 
-	return slices.ContainsFunc(objectsIn(container), func(part *shape) bool {
+	return slices.ContainsFunc(analyzer.objectsIn(container), func(part *shape) bool {
 		return part.kind == object.kind && (part.isList() || part.declaration == object.declaration) &&
 			analyzer.hasSameConditions(part, object)
 	})
@@ -440,7 +447,7 @@ func (analyzer *Analyzer) hasDeclaredInside(container, object *shape) bool {
 
 // hasNamedInside is hasTypeInside for a type that only its fields show.
 func (analyzer *Analyzer) hasNamedInside(container, object *shape) bool {
-	named := sameNamed(container, object)
+	named := analyzer.sameNamed(container, object)
 
 	return len(named) > settings.EmptyLength &&
 		all(named, func(part *shape) bool { return analyzer.hasSameConditions(part, object) })
@@ -465,8 +472,8 @@ func (current *shape) hasOwnMembers() bool {
 
 // sameNamed are the types in a container with the fields of a type. The declaration does not
 // show that two types are one when an alias or a conditional type gives one of them.
-func sameNamed(container, wanted *shape) []*shape {
-	return slices.DeleteFunc(objectsIn(container), func(part *shape) bool {
+func (analyzer *Analyzer) sameNamed(container, wanted *shape) []*shape {
+	return slices.DeleteFunc(slices.Clone(analyzer.objectsIn(container)), func(part *shape) bool {
 		return part.kind != wanted.kind || len(part.fields) != len(wanted.fields) ||
 			!all(wanted.fields, func(asked *field) bool {
 				named, found := part.field(asked.name)
@@ -481,31 +488,30 @@ func objectsOf(declared *shape) []*shape {
 	return slices.DeleteFunc(flattened(declared), holdsNoObject)
 }
 
-// typeHolds searches a type for a wanted one. A type can refer to itself, and
-// can make a new type at every step: the search ends after a number of types,
-// and then the wanted one counts as one that does not occur, which keeps less.
-func (analyzer *Analyzer) typeHolds(
-	container *shimchecker.Type, wanted func(part *shimchecker.Type) bool, seen map[*shimchecker.Type]bool,
-) bool {
+// holds searches a type for a wanted one. A type can refer to itself, and
+// can make a new type at every step: the search has an end (typeSearch), and
+// then isEndless tells that a false is no answer. For typeOccursIn it keeps less.
+func (search *typeSearch) holds(container *shimchecker.Type, wanted func(part *shimchecker.Type) bool) bool {
+	analyzer := search.analyzer
+	inside := func(part *shimchecker.Type) bool { return search.holds(part, wanted) }
+
 	switch {
-	case container == nil || seen[container] || len(seen) >= settings.MaximumSearchedTypes:
+	case container == nil || search.seen[container] || search.isEndless():
 		return false
 	case wanted(container):
 		return true
 	case !analyzer.isReferenceType(container):
 		return false
 	case container.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		return slices.ContainsFunc(container.Types(), func(member *shimchecker.Type) bool {
-			return analyzer.typeHolds(member, wanted, seen)
-		})
+		return slices.ContainsFunc(container.Types(), inside)
+	case search.leaves(container):
+		return false
 	}
 
-	seen[container] = true
+	search.enter(container)
 
 	if analyzer.isArrayLike(container) {
-		return slices.ContainsFunc(analyzer.typeArguments(container), func(element *shimchecker.Type) bool {
-			return analyzer.typeHolds(element, wanted, seen)
-		})
+		return slices.ContainsFunc(analyzer.typeArguments(container), inside)
 	}
 
 	if analyzer.declaredOutside(container.Symbol()) {
@@ -514,7 +520,7 @@ func (analyzer *Analyzer) typeHolds(
 
 	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, container),
 		func(property *shimast.Symbol) bool {
-			return analyzer.typeHolds(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property), wanted, seen)
+			return inside(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
 		})
 }
 
@@ -523,12 +529,13 @@ func (analyzer *Analyzer) typeHolds(
 func (prover *prover) loosenValue(current value) {
 	switch {
 	case current.object != nil && current.object.merged != nil:
-		prover.loosenValue(objectOf(current.object.merged.whenTrue))
-		prover.loosenValue(objectOf(current.object.merged.whenFalse))
+		for _, choice := range current.object.choices() {
+			prover.loosenValue(objectOf(choice))
+		}
 	case current.object != nil:
-		current.object.identity.loosen()
+		prover.loosen(current.object.identity)
 	case current.array != nil:
-		current.array.identity.loosen()
+		prover.loosen(current.array.identity)
 	default:
 	}
 }
@@ -537,8 +544,9 @@ func (prover *prover) loosenValue(current value) {
 // allows writing what the value has as readonly.
 func (prover *prover) loosenTo(declared *shape, stored value) {
 	if stored.object != nil && stored.object.merged != nil {
-		prover.loosenTo(declared, objectOf(stored.object.merged.whenTrue))
-		prover.loosenTo(declared, objectOf(stored.object.merged.whenFalse))
+		for _, choice := range stored.object.choices() {
+			prover.loosenTo(declared, objectOf(choice))
+		}
 
 		return
 	}
@@ -590,22 +598,20 @@ func loosensField(target *shape, sourceField *field, seen map[shapePair]bool) bo
 // type of that reference does not keep the conditions of the place, the facts
 // of the container are unknown after the next write or call.
 func (prover *prover) heldByWeaker(declared *shape, stored value, container *identity) {
-	if stored.object != nil && stored.object.merged != nil {
-		prover.heldByWeaker(declared, objectOf(stored.object.merged.whenTrue), container)
-		prover.heldByWeaker(declared, objectOf(stored.object.merged.whenFalse), container)
-
-		return
-	}
-
 	if container == nil {
 		return
 	}
 
-	prover.heldIn(declared, identityOf(stored), container)
+	if stored.object != nil && stored.object.merged != nil {
+		for _, choice := range stored.object.choices() {
+			prover.heldByWeaker(declared, objectOf(choice), container)
+		}
 
-	if stored.source != nil && prover.analyzer.canBeObject(stored.source) {
-		container.hold(stored.source)
+		return
 	}
+
+	prover.heldIn(declared, identityOf(stored), container)
+	prover.holdSource(stored, container)
 
 	if own := ownShapeOf(stored); own != nil {
 		prover.heldAs(declared, own, container)
@@ -620,6 +626,13 @@ func (prover *prover) heldAs(declared, own *shape, container *identity) {
 
 	if loosens(own, declared, map[shapePair]bool{}) {
 		container.loose = true
+	}
+}
+
+// holdSource records what gave the object that a container holds.
+func (prover *prover) holdSource(stored value, container *identity) {
+	if stored.source != nil && prover.analyzer.canBeObject(stored.source) {
+		container.hold(stored.source)
 	}
 }
 
@@ -650,10 +663,26 @@ func (current *identity) isLoose() bool {
 
 // loosen records that another reference can write what the declared type of
 // the object, or of one of its origins, has as readonly.
-func (current *identity) loosen() {
-	current.loose = true
+func (prover *prover) loosen(object *identity) {
+	prover.loosenings++
+	object.loosenOnce(prover.loosenings)
+}
 
-	for _, origin := range current.sources() {
-		origin.loosen()
+// loosenOnce visits each origin once: two objects can have the same one, so the
+// ways to it double with every step. The number of the walk is kept in the
+// object, because a set of the visited ones costs memory for every call.
+func (current *identity) loosenOnce(walk int) {
+	if current.loosenedIn == walk {
+		return
+	}
+
+	current.loosenedIn, current.loose = walk, true
+
+	for _, origin := range current.origins {
+		origin.loosenOnce(walk)
+	}
+
+	for _, origin := range current.elementOrigins {
+		origin.loosenOnce(walk)
 	}
 }

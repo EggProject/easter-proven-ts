@@ -92,7 +92,7 @@ func programOf(test *testing.T, directory, source string) *driver.Program {
 	test.Helper()
 
 	files := map[string]string{
-		"main.ts":       source,
+		singleFile:      source,
 		"tsconfig.json": `{"compilerOptions": {"strict": true}, "files": ["main.ts"]}`,
 	}
 	for name, text := range files {
@@ -121,7 +121,7 @@ func programOf(test *testing.T, directory, source string) *driver.Program {
 }
 
 func mainFile(program *driver.Program, directory string) *shimast.SourceFile {
-	return program.SourceFile(filepath.Join(directory, "main.ts"))
+	return program.SourceFile(filepath.Join(directory, singleFile))
 }
 
 // A type agrees inside of itself only when the whole type does. What was found out

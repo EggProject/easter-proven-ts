@@ -274,9 +274,11 @@ func (prover *prover) isMappedIn(object *shimchecker.Type, name string) bool {
 }
 
 // isMadeForType reports whether the compiler has made a symbol for a field that
-// belongs to no declaration.
+// belongs to no declaration. The one it makes for globalThis.Date, which several files
+// of the library declare, is no property.
 func isMadeForType(symbol *shimast.Symbol) bool {
-	return symbol.Flags()&shimast.SymbolFlagsTransient != noFlags && shimast.SymbolParentOf(symbol) == nil
+	return symbol.Flags()&shimast.SymbolFlagsTransient != noFlags &&
+		symbol.Flags()&shimast.SymbolFlagsProperty != noFlags && shimast.SymbolParentOf(symbol) == nil
 }
 
 // dependsOnObject reports whether the type of a member is known only from the
@@ -537,8 +539,8 @@ func (analyzer *Analyzer) listedTypes(expression *shimast.Node) []*shimchecker.T
 func (analyzer *Analyzer) listedUnderKey(access *shimast.ElementAccessExpression) []*shimchecker.Type {
 	container := analyzer.checker.GetTypeAtLocation(access.Expression)
 
-	if names, known := analyzer.namesOfKey(access.ArgumentExpression); known && len(names) == singleMember {
-		if property := analyzer.checker.GetPropertyOfType(container, names[settings.FirstElement]); property != nil {
+	if name, known := analyzer.singleNameOfKey(access.ArgumentExpression); known {
+		if property := analyzer.checker.GetPropertyOfType(container, name); property != nil {
 			return typeParts(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
 		}
 	}
@@ -779,7 +781,7 @@ func (prover *prover) elementType(access *shimast.Node) *shape {
 
 	var parts []*shape
 
-	for _, name := range names {
+	for _, name := range names.sorted() {
 		found := prover.memberOrElement(container, name)
 		if found == nil {
 			return nil
@@ -806,7 +808,7 @@ func (prover *prover) elementTypeOf(container *shape) *shape {
 		return prover.analyzer.elementOf(container)
 	}
 
-	return prover.analyzer.unionOf(append(partsOf(container), container.indexed))
+	return prover.analyzer.unionOf(append(shapesIn(container), container.indexed))
 }
 
 // elementOf is the type of every element of an array, a tuple or a Set, and of every

@@ -1,10 +1,60 @@
 package analyze
 
-import shimast "github.com/microsoft/typescript-go/shim/ast"
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+)
 
 // An object the function gives away can be changed through every type that it
 // has there. The questions here find the variables whose objects can not be in
 // it, so that their facts stay.
+
+// isMadeAfter reports whether an expression is a constant that holds only the literal
+// it is declared with, and the function that declares it has got the object of the
+// variable, a parameter, before that. The literal then is another object, and none of
+// its fields can lead to the first one, because only its own fields are used.
+func (analyzer *Analyzer) isMadeAfter(source *shimast.Node, symbol *shimast.Symbol) bool {
+	source = skipOuter(source)
+	if source.Kind != shimast.KindIdentifier || !isParameter(symbol) {
+		return false
+	}
+
+	made := analyzer.valueSymbol(source)
+	literal := constantInitializer(made)
+	got := functionAround(symbol.ValueDeclaration())
+
+	return literal != nil && got != nil && within(literal, got) && analyzer.holdsNoOther(skipOuter(literal)) &&
+		!analyzer.assignedAnywhere(got)[symbol.Name()] && analyzer.holdsOneObject(analyzer.bindingType(made)) &&
+		analyzer.onlyItsFields(got, made)
+}
+
+// holdsNoOther reports whether an expression is an object literal with no other object
+// in it. Its fields are read, because an assertion, a computed name or a spread can put
+// one there that the type of the literal does not show.
+func (analyzer *Analyzer) holdsNoOther(expression *shimast.Node) bool {
+	return expression.Kind == shimast.KindObjectLiteralExpression &&
+		!slices.ContainsFunc(expression.Properties(), func(property *shimast.Node) bool {
+			return property.Kind != shimast.KindPropertyAssignment || analyzer.isReference(property.Initializer())
+		})
+}
+
+// onlyItsFields reports whether code names a constant, after its declaration, only to
+// read or write a field that its type shows. Behind an assertion, in a call and under
+// another name it can get a field that holds another object.
+func (analyzer *Analyzer) onlyItsFields(code *shimast.Node, constant *shimast.Symbol) bool {
+	if code.Kind == shimast.KindIdentifier && code.Text() == constant.Name() &&
+		code.Parent != constant.ValueDeclaration() && analyzer.valueSymbol(code) == constant {
+		return code.Parent.Kind == shimast.KindPropertyAccessExpression
+	}
+
+	// ForEachChild stops at the first other use.
+	return !code.ForEachChild(func(child *shimast.Node) bool { return !analyzer.onlyItsFields(child, constant) })
+}
+
+func (analyzer *Analyzer) holdsOneObject(declared *shape) bool {
+	return declared != nil && declared.kind == shapeObject && len(analyzer.objectsIn(declared)) == singleMember
+}
 
 // reportsGiven reports whether a variable holds an object with no object inside
 // that an expression can only be, or reach, when it was given away: the
@@ -12,13 +62,13 @@ import shimast "github.com/microsoft/typescript-go/shim/ast"
 // an object that the function makes of a class of the project, or, for a variable
 // that is declared with a literal, an object from outside the function.
 func (prover *prover) reportsGiven(source *shimast.Node, symbol *shimast.Symbol, own *shape) bool {
-	if symbol == nil || len(objectsIn(own)) != singleMember {
+	if symbol == nil || len(prover.analyzer.objectsIn(own)) != singleMember {
 		return false
 	}
 
 	literal := prover.holdsLiteral(symbol)
 
-	return literal && prover.isFromOutside(source) ||
+	return literal && prover.isFromOutside(source) || prover.analyzer.isMadeAfter(source, symbol) ||
 		(literal || isParameter(symbol)) && prover.namesNewObject(source)
 }
 
@@ -35,16 +85,66 @@ func (prover *prover) isFromOutside(expression *shimast.Node) bool {
 	return symbol == nil || symbol.ValueDeclaration() == nil || !within(symbol.ValueDeclaration(), prover.scope)
 }
 
-// holdsLiteral reports whether a variable is declared with an object literal and
-// never assigned.
+// holdsLiteral reports whether a variable is declared with an object literal and gets
+// no object that exists somewhere else.
 func (prover *prover) holdsLiteral(symbol *shimast.Symbol) bool {
 	declaration := symbol.ValueDeclaration()
 
 	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
 		declaration.Initializer() != nil &&
 		skipOuter(declaration.Initializer()).Kind == shimast.KindObjectLiteralExpression &&
-		(isConstant(symbol) || !prover.volatile[symbol.Name()] &&
-			!prover.analyzer.assignedNames(prover.scope)[symbol.Name()])
+		(isConstant(symbol) || !prover.getsAnother(symbol))
+}
+
+// getsAnother reports whether something assigns a variable after its declaration. One
+// that the function captured can also be assigned by the function around it, or by
+// another one there; a new literal is no object that something else holds.
+func (prover *prover) getsAnother(symbol *shimast.Symbol) bool {
+	name, declaration := symbol.Name(), symbol.ValueDeclaration()
+
+	around := functionAround(declaration)
+	if around != nil && !within(declaration, prover.scope) {
+		return prover.analyzer.assignedAnywhere(around)[name] && prover.analyzer.getsKnownObject(around, symbol)
+	}
+
+	return prover.volatile[name] || prover.analyzer.assignedNames(prover.scope)[name]
+}
+
+// getsKnownObject reports whether code assigns a variable anything but a new literal.
+func (analyzer *Analyzer) getsKnownObject(code *shimast.Node, symbol *shimast.Symbol) bool {
+	return isRedeclaration(code) && code.Symbol() == symbol ||
+		analyzer.assigns(code, symbol) && !assignsLiteral(code) ||
+		code.ForEachChild(func(child *shimast.Node) bool { return analyzer.getsKnownObject(child, symbol) })
+}
+
+// assigns reports whether a node itself assigns a variable, also through a pattern.
+func (analyzer *Analyzer) assigns(node *shimast.Node, symbol *shimast.Symbol) bool {
+	assigned := assignedExpression(node)
+	if assigned == nil {
+		return false
+	}
+
+	found := false
+
+	forEachTarget(assigned, func(target *shimast.Node) {
+		found = found || target.Kind == shimast.KindIdentifier && target.Text() == symbol.Name() &&
+			analyzer.valueSymbol(target) == symbol
+	})
+
+	return found
+}
+
+// assignsLiteral reports whether an assignment gives one name an object literal, and
+// nothing else: the value of the assignment is that object, too.
+func assignsLiteral(node *shimast.Node) bool {
+	if node.Kind != shimast.KindBinaryExpression || node.Parent.Kind != shimast.KindExpressionStatement {
+		return false
+	}
+
+	binary := node.AsBinaryExpression()
+
+	return skipOuter(binary.Left).Kind == shimast.KindIdentifier &&
+		skipOuter(binary.Right).Kind == shimast.KindObjectLiteralExpression
 }
 
 func isParameter(symbol *shimast.Symbol) bool {

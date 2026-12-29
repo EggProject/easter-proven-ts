@@ -276,7 +276,7 @@ func (analyzer *Analyzer) isContractFree(current *shape, seen map[*shape]bool) b
 		current.open && !analyzer.hidesNoContract(current, seen):
 		return false
 	default:
-		return !slices.ContainsFunc(partsOf(current), func(part *shape) bool {
+		return !slices.ContainsFunc(shapesIn(current), func(part *shape) bool {
 			return !analyzer.isContractFree(part, seen)
 		})
 	}
@@ -299,8 +299,8 @@ func (analyzer *Analyzer) hidesNoContract(current *shape, seen map[*shape]bool) 
 		})
 }
 
-// partsOf are the members and the types of the fields of a shape.
-func partsOf(current *shape) []*shape {
+// shapesIn are the members and the types of the fields of a shape.
+func shapesIn(current *shape) []*shape {
 	parts := slices.Clone(current.members)
 	for _, member := range current.fields {
 		parts = append(parts, member.shape)

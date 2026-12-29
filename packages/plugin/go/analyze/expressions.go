@@ -126,7 +126,7 @@ func (prover *prover) isGivenByCall(node *shimast.Node, result value) bool {
 	case shimast.KindCallExpression, shimast.KindTaggedTemplateExpression:
 		return true
 	case shimast.KindIdentifier:
-		return read != node && prover.state[prover.symbolOf(read)].source != nil
+		return read != node && prover.state.at(prover.symbolOf(read)).source != nil
 	default:
 		return false
 	}
@@ -269,7 +269,7 @@ func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbo
 		return prover.opaqueOf(identifier, name+" (assigned in a nested function)")
 	}
 
-	if current, found := prover.state[symbol]; found && symbol != nil {
+	if current, found := prover.state.get(symbol); found && symbol != nil {
 		return current
 	}
 

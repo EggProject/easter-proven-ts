@@ -31,6 +31,8 @@ type fileEdits struct {
 	file     *shimast.SourceFile
 	helpers  map[string]*shape
 	names    map[*shape]string
+	// lastNumbers are the numbers of the last names with each base (uniqueName).
+	lastNumbers map[string]int
 	// recursions tell which shapes are recursive.
 	recursions map[*shape]recursion
 	// classes are the classes of the standard library the helpers check.
@@ -61,6 +63,8 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 		helpers:  map[string]*shape{},
 		names:    map[*shape]string{},
 		edits:    nil,
+
+		lastNumbers: map[string]int{},
 
 		checksArrays:   false,
 		checksResolved: false,

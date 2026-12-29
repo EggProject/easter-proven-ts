@@ -586,7 +586,7 @@ func (analyzer *Analyzer) intrinsicShape(typeNode, declaration *shimast.Node) *s
 		return analyzer.notStructural(typeNode)
 	}
 
-	stands := analyzer.standsFor(parameters[settings.FirstElement].Symbol())
+	stands := analyzer.shapeOfParameter(parameters[settings.FirstElement].Symbol())
 	if declaration.Name().Text() == "NoInfer" {
 		return stands
 	}

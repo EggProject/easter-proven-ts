@@ -87,13 +87,18 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 	callee := walker.operands(node)
 	walker.checkedByPredicate(node)
 
-	switch declaration := walker.analyzer.projectCallee(node); {
+	declaration := walker.analyzer.projectCallee(node)
+	if declaration == nil {
+		walker.inheritedConstructor(node)
+	}
+
+	switch {
 	case declaration != nil:
 		effects := walker.analyzer.calledEffects(node, declaration)
 		walker.throwsCaptured(declaration)
 		walker.applyCall(node, effects, walker.lentTo(node, declaration, effects))
 		walker.rejects(node, declaration, effects)
-	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
+	case node.Kind == shimast.KindCallExpression && walker.analyzer.isArrayMethodCall(node):
 		walker.arrayMethod(node, callee)
 	case walker.analyzer.declaredInStandardLibrary(node) && walker.analyzer.hidesName(callee):
 		walker.writtenThrough(callee.Expression())
@@ -101,7 +106,6 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 	case walker.analyzer.declaredInStandardLibrary(node):
 		walker.standardCall(node, callee)
 	case walker.isDefaultConstructor(node):
-		walker.defaultConstructor(node)
 	default:
 		walker.outsideCall(node)
 	}
@@ -184,25 +188,138 @@ func (walker *ownershipWalker) isDefaultConstructor(node *shimast.Node) bool {
 		walker.analyzer.isProjectFile(sourceFileOf(symbol.ValueDeclaration()))
 }
 
-// defaultConstructor records in a summary what the fields of a class without
-// a constructor run when an object is made. The fields of a class it extends
-// are not followed: they count as code that is not visible.
-func (walker *ownershipWalker) defaultConstructor(node *shimast.Node) {
-	class := walker.symbolOf(skipOuter(node.Expression())).ValueDeclaration()
-	walker.initializers(class)
-
-	if class.ClassLikeData().HeritageClauses != nil {
-		walker.unanalysedCall()
-	}
-}
-
-// initializers walks the values of the fields of a class in a summary: they
-// run before the body of its constructor.
-func (walker *ownershipWalker) initializers(class *shimast.Node) {
+// inheritedConstructor records in a summary what the fields run when new or super(...)
+// makes an object and TypeScript shows no constructor of the project for it. A
+// field can hold a function that makes an object of the same class or of another one,
+// so what the fields do is found once for each class, as for a function (effectsOf),
+// and not again at every such place.
+func (walker *ownershipWalker) inheritedConstructor(node *shimast.Node) {
 	if walker.summary == nil {
 		return
 	}
 
+	made := walker.analyzer.constructionOf(node)
+	if made == nil {
+		walker.hiddenClass(classValue(node))
+
+		return
+	}
+
+	for _, run := range made.runs {
+		walker.runs(walker.analyzer.effectsOf(run))
+	}
+
+	walker.hiddenClass(made.library)
+
+	if made.replaced {
+		walker.runs(anyEffects())
+	}
+}
+
+// hiddenClass records that the class which an expression stands for is not known. One
+// of the project can write every variable of the project in its fields, also behind the
+// type of a class of the library, which it can extend. Only a name that is declared
+// outside of the project always stands for a class from there; a field with such a
+// name, like constructor, can hold every class.
+func (walker *ownershipWalker) hiddenClass(made *shimast.Node) {
+	if made == nil || walker.analyzer.namesLibraryClass(walker.analyzer.standsFor(made)) {
+		return
+	}
+
+	walker.unanalysedCall()
+
+	if !walker.analyzer.namesPackageClass(walker.analyzer.standsFor(made)) {
+		walker.runs(anyEffects())
+	}
+}
+
+// namesPackageClass reports whether what an expression stands for (standsFor) is a class
+// of a package: a name that the package declares, also as a member of its module. A
+// variable of a module of the package can get another class; a global one is written
+// under its name, as one of the library.
+func (analyzer *Analyzer) namesPackageClass(made *shimast.Node) bool {
+	declaration := made
+	if made.Kind == shimast.KindIdentifier {
+		declaration = declarationOf(analyzer.valueSymbol(made))
+	}
+
+	if declaration == nil || analyzer.isProjectFile(sourceFileOf(declaration)) ||
+		isStandardLibraryFile(sourceFileOf(declaration)) {
+		return false
+	}
+
+	return isClass(declaration) || declaration.Kind == shimast.KindVariableDeclaration &&
+		(isConstantDeclaration(declaration) ||
+			isGlobalVariable(declaration) && !analyzer.isMethodReplaced(nameText(declaration.Name())))
+}
+
+// isGlobalVariable reports whether every file can name a variable without an import: it
+// is declared at the top level of a file that is no module, or in declare global.
+func isGlobalVariable(variable *shimast.Node) bool {
+	around := variable.Parent.Parent.Parent
+	if around.Kind == shimast.KindSourceFile {
+		return around.AsSourceFile().ExternalModuleIndicator == nil
+	}
+
+	return around.Kind == shimast.KindModuleBlock &&
+		around.Parent.AsModuleDeclaration().Keyword == shimast.KindGlobalKeyword
+}
+
+// namesLibraryClass reports whether an expression always stands for a class of the
+// library: a global name, or a member of a global object, also one that a constant takes
+// out of it with a pattern.
+func (analyzer *Analyzer) namesLibraryClass(made *shimast.Node) bool {
+	if isMemberAccess(made) {
+		name, known := analyzer.accessedName(made)
+
+		return known && analyzer.namesLibrary(made) && analyzer.isGlobalMember(made.Expression(), name)
+	}
+
+	return made.Kind == shimast.KindIdentifier && (analyzer.isLibraryName(made) ||
+		analyzer.isGlobalElement(declarationOf(analyzer.valueSymbol(made))))
+}
+
+// isGlobalElement reports whether a constant takes a class of the library out of a
+// global object: const { NumberFormat } = Intl.
+func (analyzer *Analyzer) isGlobalElement(element *shimast.Node) bool {
+	if element == nil || element.Kind != shimast.KindBindingElement || !isPlainElement(element) ||
+		!isConstantDeclaration(element.Parent.Parent) || element.Parent.Parent.Initializer() == nil {
+		return false
+	}
+
+	object, name := element.Parent.Parent.Initializer(), nameText(keyOfPart(element))
+
+	return analyzer.isGlobalMember(object, name) &&
+		inStandardLibrary(analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(object), name))
+}
+
+// isGlobalMember reports whether a global object still has the member under a name that
+// the library gave it. The object can be one of globalThis itself: globalThis.Intl.
+func (analyzer *Analyzer) isGlobalMember(object *shimast.Node, name string) bool {
+	object = skipOuter(object)
+
+	if len(analyzer.runMembers(memberKey{name: name, kind: placedMember})) > settings.EmptyLength {
+		return false
+	}
+
+	if isMemberAccess(object) {
+		outer, known := analyzer.accessedName(object)
+
+		return known && isGlobalObject(object.Expression()) && analyzer.isGlobalMember(object.Expression(), outer)
+	}
+
+	return isGlobalObject(object) || analyzer.isLibraryName(object)
+}
+
+func isGlobalObject(object *shimast.Node) bool {
+	object = skipOuter(object)
+
+	return object.Kind == shimast.KindIdentifier && object.Text() == globalObjectName
+}
+
+// initializers walks the values of the fields of a class in its summary, or in that
+// of its constructor: they run before the body of the constructor.
+func (walker *ownershipWalker) initializers(class *shimast.Node) {
 	for _, value := range initialValues(class) {
 		walker.expression(value)
 	}
@@ -266,18 +383,87 @@ func (walker *ownershipWalker) arrayMethod(node, callee *shimast.Node) {
 	}
 }
 
-// runsArguments reports whether a call calls an array method that runs the
-// functions among its arguments: a method that stores its arguments holds a
-// function and does not run it.
-func (walker *ownershipWalker) runsArguments(call *shimast.Node) bool {
-	if !walker.isArrayMethodCall(call) {
+// isCallback reports whether a node is the argument of a call that a function
+// of the standard library runs before it returns and does not keep. Its
+// parameter is declared as a function there: concat and the first value of
+// reduce take a value of any type, and give a function back instead of running
+// it.
+func (analyzer *Analyzer) isCallback(node *shimast.Node) bool {
+	placed := outerParent(node)
+	if placed.parent == nil || placed.parent.Kind != shimast.KindCallExpression {
 		return false
 	}
 
-	method, _ := walker.analyzer.accessedName(skipOuter(call.Expression()))
-	_, stores := arrayChangeArguments()[method]
+	index := slices.Index(placed.parent.Arguments(), placed.child)
+	if index < settings.FirstElement ||
+		!analyzer.isArrayMethodCall(placed.parent) && !analyzer.runsBeforeReturn(placed.parent) {
+		return false
+	}
 
-	return !stores
+	parameters := analyzer.checker.GetResolvedSignature(placed.parent).Declaration().Parameters()
+
+	return index < len(parameters) && parameters[index].Type() != nil &&
+		parameters[index].Type().Kind == shimast.KindFunctionType
+}
+
+// keepsCallback reports whether a method of the project that can stand in the
+// place of the one a callback is given to can run it later: a class that
+// extends Array has a forEach of its own.
+func (analyzer *Analyzer) keepsCallback(node *shimast.Node) bool {
+	placed := outerParent(node)
+	call := placed.parent
+	index := slices.Index(call.Arguments(), placed.child)
+
+	return slices.ContainsFunc(analyzer.standIns(calleeOf(call)), func(member memberFunction) bool {
+		effect := analyzer.atArgument(analyzer.effectsBehind(member), call.Arguments(), index)
+
+		return effect.kept != nil || effect.returned || effect.awaited != nil
+	})
+}
+
+// standIns are the functions of the project that can stand in the place of the
+// function of the standard library that a callee names. Only a function put
+// there replaces one of a global object, of a text, or of what the library made
+// in place.
+//
+// A project can also hide such an object behind an assertion, the type any or an
+// unknown name. To count that would refuse most callbacks of a large project.
+func (analyzer *Analyzer) standIns(callee *shimast.Node) []memberFunction {
+	if !isMemberAccess(callee) {
+		return nil
+	}
+
+	name, _ := analyzer.accessedName(callee)
+	object := callee.Expression()
+	receiver := analyzer.checker.GetTypeAtLocation(object)
+	needsPlaced := analyzer.isNamespace(callee) || !analyzer.canBeObject(object) || analyzer.isMadeInPlace(object)
+	key := memberKey{name: name, kind: calledMember}
+
+	return slices.DeleteFunc(analyzer.surelyStandIn(key, receiver), func(member memberFunction) bool {
+		return member.given || needsPlaced && !member.placed || !analyzer.canHaveUnnamed(member, name, receiver)
+	})
+}
+
+// surelyStandIn are the functions that replace one of the library in objects of
+// a type for sure: the project puts it into an object of the library under this
+// name, or a class that extends one of the library has it.
+func (analyzer *Analyzer) surelyStandIn(key memberKey, receiver *shimchecker.Type) []memberFunction {
+	return slices.DeleteFunc(slices.Clone(analyzer.memberIndex().functions[key]), func(member memberFunction) bool {
+		return !member.placed && (!member.inherits || !analyzer.canBeOwnedBy(ownerOf(member), receiver))
+	})
+}
+
+// canBeOwnedBy reports whether an object of a type can be one of a class, or of one
+// that is not known. The objects of a class with type parameters have every type for
+// them, so only its members count.
+func (analyzer *Analyzer) canBeOwnedBy(owner *shimast.Node, receiver *shimchecker.Type) bool {
+	if owner == nil {
+		return true
+	}
+
+	made := analyzer.typeOfOwner(owner)
+
+	return analyzer.canBeOneObject(made, receiver) || analyzer.hasTypeOf(made, receiver)
 }
 
 // callbacks applies what the functions a method of the standard library runs
@@ -493,15 +679,15 @@ func (analyzer *Analyzer) declaredInStandardLibrary(node *shimast.Node) bool {
 
 // isArrayMethodCall reports whether a call calls a method of an array that
 // the standard library declares, under a name that is known.
-func (walker *ownershipWalker) isArrayMethodCall(call *shimast.Node) bool {
+func (analyzer *Analyzer) isArrayMethodCall(call *shimast.Node) bool {
 	callee := skipOuter(call.Expression())
-	if !isMemberAccess(callee) || walker.analyzer.hidesName(callee) {
+	if !isMemberAccess(callee) || analyzer.hidesName(callee) {
 		return false
 	}
 
-	receiver := walker.analyzer.checker.GetTypeAtLocation(callee.Expression())
+	receiver := analyzer.checker.GetTypeAtLocation(callee.Expression())
 
-	return receiver != nil && walker.analyzer.isArrayLike(receiver) && walker.analyzer.declaredInStandardLibrary(call)
+	return analyzer.isArrayReceiver(receiver) && analyzer.declaredInStandardLibrary(call)
 }
 
 // projectCallee is the declaration of a function of the project a call
@@ -670,8 +856,8 @@ func (walker *ownershipWalker) identifierHolders(identifier *shimast.Node) []*ho
 
 // symbolHolders are the holders of the value of the binding a symbol names.
 func (walker *ownershipWalker) symbolHolders(symbol *shimast.Symbol) []*holder {
-	if holders, found := walker.state.holders[symbol]; found {
-		return slices.Clone(holders)
+	if holders, found := walker.state.holders.get(symbol); found {
+		return slices.Clone(holders.elements)
 	}
 
 	if outer := walker.holderOf(symbol); outer != nil {
@@ -774,7 +960,7 @@ func (walker *ownershipWalker) resultHolders(node *shimast.Node) []*holder {
 	switch declaration := walker.analyzer.projectCallee(node); {
 	case declaration != nil:
 		return unionOfHolders(walker.returnedHolders(node, declaration), walker.capturedResults(declaration))
-	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
+	case node.Kind == shimast.KindCallExpression && walker.analyzer.isArrayMethodCall(node):
 		return walker.arrayResultHolders(node, callee)
 	case !walker.analyzer.holdsReferences(node) && !walker.analyzer.isObjectLike(node), walker.copiesValues(node),
 		walker.analyzer.copiesArgument(node):
@@ -789,7 +975,7 @@ func (walker *ownershipWalker) resultHolders(node *shimast.Node) []*holder {
 // this function has to a value that it did.
 func (walker *ownershipWalker) keptBack(holders []*holder, call *shimast.Node) []*holder {
 	return slices.DeleteFunc(slices.Clone(holders), func(current *holder) bool {
-		record, moved := walker.state.moved[current]
+		record, moved := walker.state.moved.get(current)
 
 		return moved && !record.later && record.at.Parent == call
 	})
@@ -1036,6 +1222,12 @@ func (analyzer *Analyzer) isObjectLike(node *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(node)
 
 	return analyzer.isReferenceType(current) && (current == nil || !analyzer.isArrayLike(current))
+}
+
+// isArrayReceiver is isArrayLike for the object of a call, which nil stands for when the
+// call has none.
+func (analyzer *Analyzer) isArrayReceiver(receiver *shimchecker.Type) bool {
+	return receiver != nil && analyzer.isArrayLike(receiver)
 }
 
 // isArrayLike reports whether a type is an array or a tuple, readonly or not.

@@ -438,8 +438,7 @@ func (reader *groupReader) heritage(node *shimast.Node) {
 	}
 
 	for _, extended := range clause.Types.Nodes {
-		if base := skipOuter(extended.Expression()); !reader.analyzer.namesClass(base) &&
-			!reader.analyzer.namesLibrary(base) {
+		if base := skipOuter(extended.Expression()); !reader.analyzer.extendsSeen(base) {
 			reader.unseen(reader.groupOf(base))
 		}
 	}
@@ -659,7 +658,9 @@ func (reader *groupReader) suspend(node *shimast.Node) {
 		return
 	}
 
-	if function != nil {
+	// What a function captured waits once: another await of it adds nothing.
+	if function != nil && !reader.suspended[function] {
+		reader.suspended[function] = true
 		captured := newValueGroup()
 		reader.joinCaptured(captured, function)
 		captured.hold()

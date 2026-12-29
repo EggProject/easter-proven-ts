@@ -347,7 +347,7 @@ func (prover *prover) listedArray(values []value, label string) *arrayHandle {
 		identity: newIdentity(), split: nil,
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
-			indexed: map[int]value{}, quantified: nil, read: nil, at: nil,
+			indexed: map[int]value{}, quantified: nil, instantiating: false, read: nil, at: nil,
 		},
 	}
 }

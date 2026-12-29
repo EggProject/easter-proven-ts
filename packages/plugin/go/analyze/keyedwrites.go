@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,25 @@ import (
 // of the key shows which fields it can be: the value has to satisfy all of
 // them.
 
+// nameSet are the names a key can stand for, or nil when they are not known. It
+// is a set because each of them is looked for among the fields of an object, and
+// a type can have thousands of both.
+type nameSet map[string]bool
+
+// sorted are the names in the same order in every run.
+func (names nameSet) sorted() []string { return slices.Sorted(maps.Keys(names)) }
+
+// hasOne reports whether one of the names fits.
+func (names nameSet) hasOne(fits func(name string) bool) bool {
+	for name := range names {
+		if fits(name) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // keyedTypes are the declared types of the fields that object[key] can write,
 // or one shape without checks when no field is known.
 func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*shape {
@@ -30,7 +50,7 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 
 	// number[] & { label: string } also has a field that is no position of the list.
 	fields := prover.fieldsNamed(access, func(name string) bool {
-		return !known || slices.Contains(names, name) && (elements == nil || !isNumberName(name))
+		return !known || names[name] && (elements == nil || !isNumberName(name))
 	})
 
 	// The key can be one of a Record or an index signature, also when a field has
@@ -56,8 +76,8 @@ func askedOrAnything(asked []*shape) []*shape {
 
 // elementsUnder is elementsWritten for a key in brackets, or nil when the names of the key are
 // known and none is a position of a list.
-func (analyzer *Analyzer) elementsUnder(list *shape, names []string) []*shape {
-	if names != nil && !slices.ContainsFunc(names, isNumberName) {
+func (analyzer *Analyzer) elementsUnder(list *shape, names nameSet) []*shape {
+	if names != nil && !names.hasOne(isNumberName) {
 		return nil
 	}
 
@@ -65,9 +85,9 @@ func (analyzer *Analyzer) elementsUnder(list *shape, names []string) []*shape {
 }
 
 // isListPosition reports whether a key names a position of a list and never a field of it.
-func (analyzer *Analyzer) isListPosition(key *shimast.Node, names []string) bool {
+func (analyzer *Analyzer) isListPosition(key *shimast.Node, names nameSet) bool {
 	if names != nil {
-		return all(names, isNumberName)
+		return !names.hasOne(func(name string) bool { return !isNumberName(name) })
 	}
 
 	return analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsNumberLike != noFlags
@@ -78,7 +98,7 @@ func (analyzer *Analyzer) isListPosition(key *shimast.Node, names []string) bool
 // for some keys only when the key can be one of them. An object of a union or an
 // intersection has those of every part. What a type the plugin does not analyse
 // asks for is not known.
-func valuesUnder(written *shape, names []string) []*shape {
+func valuesUnder(written *shape, names nameSet) []*shape {
 	if written == nil {
 		return nil
 	}
@@ -92,7 +112,7 @@ func valuesUnder(written *shape, names []string) []*shape {
 }
 
 // valuesOfParts is valuesUnder for the parts of a union or an intersection.
-func (current *shape) valuesOfParts(names []string) []*shape {
+func (current *shape) valuesOfParts(names nameSet) []*shape {
 	if current.kind != shapeUnion && current.kind != shapeIntersection {
 		return nil
 	}
@@ -106,7 +126,7 @@ func (current *shape) valuesOfParts(names []string) []*shape {
 }
 
 // valuesOf is valuesUnder for the signatures of the type itself.
-func (current *shape) valuesOf(names []string) []*shape {
+func (current *shape) valuesOf(names nameSet) []*shape {
 	var found []*shape
 
 	if current.indexed != nil && !current.partlyIndexed &&
@@ -132,8 +152,18 @@ type signatureShape struct {
 
 // fitsOne reports whether one of the names can be a key of the signature: a key
 // whose names are not known can.
-func (signature *signatureShape) fitsOne(names []string) bool {
-	return names == nil || slices.ContainsFunc(names, signature.fits)
+func (signature *signatureShape) fitsOne(names nameSet) bool {
+	if names == nil {
+		return true
+	}
+
+	for name := range names {
+		if signature.fits(name) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // fits reports whether a name can be a key of the signature. Of a template only
@@ -171,7 +201,7 @@ const negativeZeroName = "-0"
 // an array. A number never is.
 func (analyzer *Analyzer) canNameLength(key *shimast.Node) bool {
 	if names, known := analyzer.namesOfKey(key); known {
-		return slices.Contains(names, lengthProperty)
+		return names[lengthProperty]
 	}
 
 	return analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsNumberLike == noFlags
@@ -185,7 +215,9 @@ const symbolNamePrefix = "\xFE"
 func isSymbolName(name string) bool { return strings.HasPrefix(name, symbolNamePrefix) }
 
 // areSymbolNames reports whether a key of known names is always a symbol.
-func areSymbolNames(names []string) bool { return names != nil && all(names, isSymbolName) }
+func areSymbolNames(names nameSet) bool {
+	return names != nil && !names.hasOne(func(name string) bool { return !isSymbolName(name) })
+}
 
 // fieldsNamed are the types of the fields of an object whose names fit.
 func (prover *prover) fieldsNamed(access *shimast.ElementAccessExpression, fits func(name string) bool) []*shape {
@@ -205,7 +237,7 @@ func (prover *prover) fieldsNamed(access *shimast.ElementAccessExpression, fits 
 // elementsWritten are the types of the elements of an array or a tuple that a
 // write can reach, or nil for another object. One of several lists asks for all of theirs.
 // The names are those of the key, or nil when they are not known.
-func (analyzer *Analyzer) elementsWritten(list *shape, names []string) []*shape {
+func (analyzer *Analyzer) elementsWritten(list *shape, names nameSet) []*shape {
 	if list == nil {
 		return nil
 	}
@@ -237,7 +269,7 @@ func (analyzer *Analyzer) elementsWritten(list *shape, names []string) []*shape 
 	}
 }
 
-func (analyzer *Analyzer) elementsOfAll(lists []*shape, names []string) []*shape {
+func (analyzer *Analyzer) elementsOfAll(lists []*shape, names nameSet) []*shape {
 	var elements []*shape
 
 	for _, list := range lists {
@@ -258,7 +290,7 @@ func (analyzer *Analyzer) elementsOfAll(lists []*shape, names []string) []*shape
 	return elements
 }
 
-func positionsNamed(tuple *shape, names []string) []*shape {
+func positionsNamed(tuple *shape, names nameSet) []*shape {
 	if names == nil {
 		return tuple.members
 	}
@@ -266,7 +298,7 @@ func positionsNamed(tuple *shape, names []string) []*shape {
 	elements := []*shape{}
 
 	for index, member := range tuple.members {
-		if slices.Contains(names, strconv.Itoa(index)) {
+		if names[strconv.Itoa(index)] {
 			elements = append(elements, member)
 		}
 	}
@@ -276,7 +308,7 @@ func positionsNamed(tuple *shape, names []string) []*shape {
 
 // elementWritten is the type that what is put into a list has to be of, or nil. The names are
 // those of the positions that it can get, or nil when they are not known.
-func (analyzer *Analyzer) elementWritten(list *shape, names []string) *shape {
+func (analyzer *Analyzer) elementWritten(list *shape, names nameSet) *shape {
 	elements := analyzer.elementsWritten(list, names)
 	if len(elements) == settings.EmptyLength {
 		return nil
@@ -303,7 +335,7 @@ func (analyzer *Analyzer) unionParts(current *shimchecker.Type) []*shimchecker.T
 
 // namesOfKey are the names a key in brackets can stand for, or false when its
 // type does not list them, or is no proof of them (namedkeys.go).
-func (analyzer *Analyzer) namesOfKey(key *shimast.Node) ([]string, bool) {
+func (analyzer *Analyzer) namesOfKey(key *shimast.Node) (nameSet, bool) {
 	if !analyzer.isNamedKey(key) {
 		return nil, false
 	}
@@ -311,15 +343,26 @@ func (analyzer *Analyzer) namesOfKey(key *shimast.Node) ([]string, bool) {
 	const named = shimchecker.TypeFlagsStringOrNumberLiteral | shimchecker.TypeFlagsUniqueESSymbol
 
 	parts := analyzer.unionParts(analyzer.checker.GetTypeAtLocation(key))
-	names := make([]string, settings.EmptyLength, len(parts))
+	names := make(nameSet, len(parts))
 
 	for _, part := range parts {
 		if part.Flags()&named == noFlags {
 			return nil, false
 		}
 
-		names = append(names, shimchecker.GetPropertyNameFromType(part))
+		names[shimchecker.GetPropertyNameFromType(part)] = true
 	}
 
 	return names, true
+}
+
+// singleNameOfKey is the only name that the type of a key allows, or false when it allows
+// several or none is known.
+func (analyzer *Analyzer) singleNameOfKey(key *shimast.Node) (string, bool) {
+	names, known := analyzer.namesOfKey(key)
+	if !known || len(names) != singleMember {
+		return "", false
+	}
+
+	return names.sorted()[settings.FirstElement], true
 }

@@ -2,8 +2,8 @@ package analyze_test
 
 import "testing"
 
-// endOfFunction ends a function whose statements stand in one line.
-const endOfFunction = " }\n"
+// endOfOneLine ends a function whose statements stand in one line.
+const endOfOneLine = " }\n"
 
 // boxedValue has a generic type, so that only the object says what value is.
 const boxedValue = `
@@ -26,7 +26,7 @@ func TestWrongWritesThroughAVariableWithSeveralValues(test *testing.T) {
 		"an assignment in a row": "let other = first; let box = first; box = other = second; box.set(-1);",
 	} {
 		programs[name] = reportedProgram{want: isViolated(), source: boxedValue + `
-export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body + endOfFunction}
+export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body + endOfOneLine}
 	}
 
 	programs["a value that a function assigns"] = reportedProgram{
@@ -59,7 +59,7 @@ func TestVariablesWhoseValuesAreNotFollowed(test *testing.T) {
 		},
 	} {
 		programs[name] = reportedProgram{want: body.want, source: boxedValue + `
-export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body.source + endOfFunction}
+export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body.source + endOfOneLine}
 	}
 
 	programs["an object in a field without a type"] = reportedProgram{want: isViolated(), source: boxedValue + `
@@ -87,7 +87,7 @@ func TestCorrectWritesThroughAVariableWithSeveralValues(test *testing.T) {
 		"a field of a literal":  "let { box } = { box: second }; box = first; box.set(-1);",
 	} {
 		programs[name] = boxedValue + `
-export function correct(first: Box<number>, second: Box<PositiveNumber>): void { ` + body + endOfFunction
+export function correct(first: Box<number>, second: Box<PositiveNumber>): void { ` + body + endOfOneLine
 	}
 
 	expectCorrectPrograms(test, programs)
@@ -121,7 +121,7 @@ interface Item { price: PositiveNumber }
 type Held = { -readonly [Key in keyof Item]: Item[Key] };`},
 	} {
 		programs[name] = reportedProgram{want: declared.want, source: declared.source + `
-export function wrong(held: Held): void { held["price"] = -1;` + endOfFunction}
+export function wrong(held: Held): void { held["price"] = -1;` + endOfOneLine}
 	}
 
 	expectWrongPrograms(test, programs)

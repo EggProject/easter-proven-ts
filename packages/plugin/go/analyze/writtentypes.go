@@ -19,13 +19,6 @@ func (analyzer *Analyzer) writtenType(expression *shimast.Node) *shape {
 	}
 
 	expression = skipOuter(expression)
-	if analyzer.resolvingTypes[expression] {
-		// first = this.second; second = this.first: no annotation shows the type.
-		return nil
-	}
-
-	analyzer.resolvingTypes[expression] = true
-	defer delete(analyzer.resolvingTypes, expression)
 
 	switch expression.Kind {
 	case shimast.KindIdentifier:
@@ -287,6 +280,14 @@ func (analyzer *Analyzer) memberType(symbol *shimast.Symbol) *shape {
 		return nil
 	}
 
+	return analyzer.writtenTypes.answer(typeQuestion{symbol: symbol, about: memberValue}, func() *shape {
+		return analyzer.madeMemberType(symbol)
+	})
+}
+
+// madeMemberType is the type of the value that a field without a declared type
+// is made with.
+func (analyzer *Analyzer) madeMemberType(symbol *shimast.Symbol) *shape {
 	switch declaration := symbol.ValueDeclaration(); declaration.Kind {
 	case shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
 		if declaration.Initializer() == nil {
@@ -356,15 +357,9 @@ func (analyzer *Analyzer) bindingType(symbol *shimast.Symbol) *shape {
 		return nil
 	}
 
-	if known, found := analyzer.bindingTypes[symbol]; found {
-		return known
-	}
-
-	// A variable can be read from itself.
-	analyzer.bindingTypes[symbol] = nil
-	analyzer.bindingTypes[symbol] = analyzer.declarationType(symbol.ValueDeclaration())
-
-	return analyzer.bindingTypes[symbol]
+	return analyzer.writtenTypes.answer(typeQuestion{symbol: symbol, about: variableValue}, func() *shape {
+		return analyzer.declarationType(symbol.ValueDeclaration())
+	})
 }
 
 func (analyzer *Analyzer) declarationType(declaration *shimast.Node) *shape {
@@ -475,15 +470,24 @@ func (analyzer *Analyzer) spreadType(list *shimast.Node) *shape {
 // with, also under the name of a constant, or nil.
 func (analyzer *Analyzer) givenElementType(list *shimast.Node) *shape {
 	list = skipOuter(list)
-	if list.Kind == shimast.KindIdentifier {
-		initializer := constantInitializer(analyzer.valueSymbol(list))
-		if initializer == nil {
-			return nil
-		}
-
-		list = skipOuter(initializer)
+	if list.Kind != shimast.KindIdentifier {
+		return analyzer.listedElementType(list)
 	}
 
+	symbol := analyzer.valueSymbol(list)
+
+	initializer := constantInitializer(symbol)
+	if initializer == nil {
+		return nil
+	}
+
+	return analyzer.writtenTypes.answer(typeQuestion{symbol: symbol, about: constantElements}, func() *shape {
+		return analyzer.listedElementType(skipOuter(initializer))
+	})
+}
+
+// listedElementType is the type of the elements of an array literal, or nil.
+func (analyzer *Analyzer) listedElementType(list *shimast.Node) *shape {
 	if list.Kind != shimast.KindArrayLiteralExpression || len(list.Elements()) == settings.EmptyLength {
 		return nil
 	}
@@ -651,12 +655,14 @@ func (analyzer *Analyzer) privateClassShape(class *shimast.Node) *shape {
 // can hold a part of the other. A type that is not known can break it.
 func (analyzer *Analyzer) keepsConditions(held, relied *shape) bool {
 	if relied != nil && !analyzer.hasConditions(relied) &&
-		!slices.ContainsFunc(objectsIn(relied), analyzer.hasConditions) {
+		!slices.ContainsFunc(analyzer.objectsIn(relied), analyzer.hasConditions) {
 		return true
 	}
 
 	return held != nil && relied != nil &&
-		!slices.ContainsFunc(objectsIn(held), func(target *shape) bool { return analyzer.writeBreaks(target, relied) })
+		!slices.ContainsFunc(analyzer.objectsIn(held), func(target *shape) bool {
+			return analyzer.writeBreaks(target, relied)
+		})
 }
 
 // keepsConditionsOf is keepsConditions for two references that reach a value of
@@ -670,9 +676,16 @@ func (analyzer *Analyzer) keepsConditionsOf(value, held, relied *shape) bool {
 	}
 
 	value, _ = optionalInner(value)
+	sources := slices.DeleteFunc(slices.Clone(analyzer.objectsIn(relied)), func(source *shape) bool {
+		return !analyzer.hasConditions(source)
+	})
 
-	return !slices.ContainsFunc(objectsIn(held), func(target *shape) bool {
-		return slices.ContainsFunc(objectsIn(relied), func(source *shape) bool {
+	if len(sources) == settings.EmptyLength {
+		return true
+	}
+
+	return !slices.ContainsFunc(analyzer.objectsIn(held), func(target *shape) bool {
+		return slices.ContainsFunc(sources, func(source *shape) bool {
 			return analyzer.breaksAs(value, target, source)
 		})
 	})
@@ -681,15 +694,20 @@ func (analyzer *Analyzer) keepsConditionsOf(value, held, relied *shape) bool {
 // breaksAs reports whether a write to an object of type target can break a
 // condition of one of type source when a value can be, or have in it, both.
 func (analyzer *Analyzer) breaksAs(value, target, source *shape) bool {
-	if !isPlainObject(target) || !isPlainObject(source) {
+	return analyzer.breaksTogether(isPlainObject(target) && isPlainObject(source) &&
+		fits(value, target) && fits(value, source), target, source)
+}
+
+// breaksTogether is breaksAs, where fitting says that the value has the fields of both.
+func (analyzer *Analyzer) breaksTogether(fitting bool, target, source *shape) bool {
+	switch {
+	case !isPlainObject(target) || !isPlainObject(source):
 		return analyzer.hasConditions(source) && analyzer.writeBreaks(target, source)
-	}
-
-	if fits(value, target) && fits(value, source) {
+	case fitting:
 		return !analyzer.preservesShown(target, source)
+	default:
+		return !areUnrelated(target, source) && analyzer.weakerName(target, source)
 	}
-
-	return !areUnrelated(target, source) && analyzer.weakerName(target, source)
 }
 
 // fits reports whether a value of a type can stand where an object with some
@@ -736,7 +754,7 @@ func isWeakType(declared *shape) bool {
 // outside the project is no object of the project.
 func (analyzer *Analyzer) writeBreaks(target, relied *shape) bool {
 	if target.indexed != nil {
-		return slices.ContainsFunc(objectsIn(relied), func(source *shape) bool {
+		return slices.ContainsFunc(analyzer.objectsIn(relied), func(source *shape) bool {
 			return analyzer.weakerIndexed(target, source)
 		})
 	}
@@ -745,7 +763,7 @@ func (analyzer *Analyzer) writeBreaks(target, relied *shape) bool {
 	case shapeFunction:
 		return false
 	case shapeObject, shapeArray, shapeMap, shapeSet, shapeTuple:
-		return slices.ContainsFunc(objectsIn(relied), func(source *shape) bool {
+		return slices.ContainsFunc(analyzer.objectsIn(relied), func(source *shape) bool {
 			return analyzer.weakerIndexed(target, source)
 		})
 	default:
@@ -826,7 +844,7 @@ func isStructural(declared *shape) bool {
 
 // writesReadonlyPart is writesReadonly for a place that holds a value or a part of it:
 // an element of a list, or an object that a union can be.
-func writesReadonlyPart(held, given *shape) bool {
+func (analyzer *Analyzer) writesReadonlyPart(held, given *shape) bool {
 	if writesReadonly(held, given, map[shapePair]bool{}) {
 		return true
 	}
@@ -835,8 +853,8 @@ func writesReadonlyPart(held, given *shape) bool {
 		return false
 	}
 
-	return slices.ContainsFunc(heldParts(held, given), func(target *shape) bool {
-		return slices.ContainsFunc(objectsIn(given), func(source *shape) bool {
+	return slices.ContainsFunc(analyzer.heldParts(held, given), func(target *shape) bool {
+		return slices.ContainsFunc(analyzer.objectsIn(given), func(source *shape) bool {
 			return canBeOneObject(target, source) && writesReadonly(target, source, map[shapePair]bool{})
 		})
 	})
@@ -844,12 +862,12 @@ func writesReadonlyPart(held, given *shape) bool {
 
 // heldParts are the types in a place that can hold a value or a part of it. In a place of
 // the same type each part of the value stands at the place of that part.
-func heldParts(held, given *shape) []*shape {
+func (analyzer *Analyzer) heldParts(held, given *shape) []*shape {
 	if held == given || held.declaration != nil && held.declaration == given.declaration && held.name == given.name {
 		return []*shape{held}
 	}
 
-	return objectsIn(held)
+	return analyzer.objectsIn(held)
 }
 
 // writesReadonly reports whether a place of type held allows a write that a

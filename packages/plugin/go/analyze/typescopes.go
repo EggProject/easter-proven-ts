@@ -178,9 +178,9 @@ func (analyzer *Analyzer) markComplete(resolved *shape) {
 	}
 }
 
-// standsFor is the shape a type parameter stands for: its type argument in the
+// shapeOfParameter is the shape a type parameter stands for: its type argument in the
 // scope, or what its constraint allows.
-func (analyzer *Analyzer) standsFor(symbol *shimast.Symbol) *shape {
+func (analyzer *Analyzer) shapeOfParameter(symbol *shimast.Symbol) *shape {
 	if analyzer.scope != nil {
 		if known, found := analyzer.scope.parameters[symbol]; found {
 			return known

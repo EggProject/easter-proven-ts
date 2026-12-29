@@ -569,6 +569,12 @@
         "contains": ["Contract violated: return value[] of withZeroWrong"]
       },
       {
+        "code": "CP100",
+        "file": "src/array-spread.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of whileTheSecondIsEmpty"]
+      },
+      {
         "code": "CP200",
         "file": "src/array-text.ts",
         "line": 4,

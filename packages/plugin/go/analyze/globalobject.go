@@ -8,6 +8,7 @@ import (
 )
 
 const (
+	// globalObjectName names the object that holds every global value.
 	globalObjectName = "globalThis"
 	// globalObject starts the name of every built-in object in the generated
 	// code. The module can have a class or an import with the name Map, and that

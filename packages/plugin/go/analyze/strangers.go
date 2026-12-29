@@ -264,9 +264,12 @@ func (analyzer *Analyzer) asksStrangers(asked strangeWrite) bool {
 		return known
 	}
 
+	reached := analyzer.reachedValue(asked.value)
 	answer := false
+
 	for parameter := range analyzer.strangers() {
-		answer = answer || analyzer.canDo(parameter, asked)
+		answer = answer || parameter.does(asked.question) && reached.isReachedBy(parameter.entry) &&
+			(asked.question != canBreak || reached.isBrokenBy(parameter.declared))
 	}
 
 	analyzer.strangeWrites[asked] = answer
@@ -274,35 +277,19 @@ func (analyzer *Analyzer) asksStrangers(asked strangeWrite) bool {
 	return answer
 }
 
-// canDo reports whether a function does through one parameter what is asked.
-func (analyzer *Analyzer) canDo(parameter lentParameter, asked strangeWrite) bool {
-	if !analyzer.canReach(parameter.entry, asked.value) {
+// does reports whether a function does with one parameter what is asked, when it reaches a
+// value through it. What it breaks depends on the value.
+func (parameter lentParameter) does(question strangeQuestion) bool {
+	switch question {
+	case canWait:
+		return parameter.waits
+	case canWrite:
+		return parameter.written
+	case canBreak:
+		return true
+	default:
 		return false
 	}
-
-	if asked.question == canWait {
-		return parameter.waits
-	}
-
-	if asked.question == canWrite {
-		return parameter.written && analyzer.canReach(parameter.declared, asked.value)
-	}
-
-	return !analyzer.canShare(parameter.declared, asked.value, asked.value) ||
-		parameter.declared != nil && (analyzer.breaksHidden(parameter.declared, asked.value) ||
-			analyzer.breaksUnseen(parameter.declared, asked.value))
-}
-
-// breaksHidden reports whether a write through one type breaks a condition of another when
-// each of the two asks for a field that the other one does not show. An object can have all
-// of them, and the type of a callback can hide the ones that its function asks for.
-func (analyzer *Analyzer) breaksHidden(through, value *shape) bool {
-	return slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
-		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool {
-			// The fields that the two share are cheap to compare, the types of the project are not.
-			return analyzer.breaksShared(target, source) && analyzer.haveCommonObject(target, source)
-		})
-	})
 }
 
 // breaksShared reports whether a write through one object type breaks a condition of a
@@ -313,16 +300,6 @@ func (analyzer *Analyzer) breaksShared(target, source *shape) bool {
 
 		return found && (!written.readonly || !holdsNoObject(written.shape)) &&
 			!analyzer.preservesShown(written.shape, relied.shape)
-	})
-}
-
-// canReach reports whether an object that a value of a type is, or holds, can be one
-// that a function reaches through another type.
-func (analyzer *Analyzer) canReach(through, value *shape) bool {
-	return through == nil || value == nil || slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
-		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool {
-			return analyzer.canBeSame(target, source) || analyzer.haveCommonObject(target, source)
-		})
 	})
 }
 
@@ -431,6 +408,7 @@ func (walker *ownershipWalker) lentToStranger(
 	})
 
 	if len(stays) > settings.EmptyLength {
+		walker.lends = true
 		walker.places(stays, placedValue{
 			declared: walker.heldAs(lent), at: record.at, from: record.at, into: record.into, lent: true, written: "",
 		})
@@ -448,6 +426,47 @@ func (analyzer *Analyzer) effectsOfOther(member memberFunction, receiver *shimch
 		return effects
 	}
 
+	return effects.storedElsewhere()
+}
+
+// acceptedMembers are the functions that every object with the name of a member can have,
+// without those that are refused as a receiver. A program asks at each of its calls.
+func (analyzer *Analyzer) acceptedMembers(key memberKey, receiver *shimchecker.Type) []memberFunction {
+	index := analyzer.memberIndex()
+
+	asked := askedMember{key: key, ofArray: analyzer.isArrayReceiver(receiver), receiver: receiver}
+
+	accepted, found := index.accepted[asked]
+	if !found {
+		accepted = slices.DeleteFunc(slices.Clone(analyzer.candidatesFor(key, receiver).always),
+			func(member memberFunction) bool { return analyzer.isRefusedAs(member, receiver) })
+		index.accepted[asked] = accepted
+	}
+
+	return accepted
+}
+
+// refusesStore reports whether acceptedMembers leaves a function out, when one with the
+// effects keeps an argument.
+func (analyzer *Analyzer) refusesStore(
+	effects *functionEffects, key memberKey, receiver *shimchecker.Type,
+) bool {
+	return effects.stores() &&
+		len(analyzer.acceptedMembers(key, receiver)) < len(analyzer.candidatesFor(key, receiver).always)
+}
+
+// stores reports whether a body is seen to keep an argument: only then it matters whether
+// the type of the receiver shows the function (storedElsewhere).
+func (effects *functionEffects) stores() bool {
+	return effects.further.storesInSight() || slices.ContainsFunc(effects.parameters, parameterEffect.storesInSight)
+}
+
+func (effect parameterEffect) storesInSight() bool {
+	return effect.kept != nil && !effect.kept.isGuessed() || effect.escaped != nil && !effect.escaped.isGuessed()
+}
+
+// storedElsewhere are the effects of a function that the type of the receiver does not show.
+func (effects *functionEffects) storedElsewhere() *functionEffects {
 	result := effects.copied()
 	result.further = result.further.storedElsewhere()
 
