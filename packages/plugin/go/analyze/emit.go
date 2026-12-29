@@ -48,8 +48,10 @@ type fileEdits struct {
 	// lastNumbers are the numbers of the last names with each base (uniqueName).
 	lastNumbers map[string]int
 	names       map[*shape]string
-	prefix      string
-	edits       []edit
+	// remembered are the shapes that contain themselves.
+	remembered rememberedChecks
+	prefix     string
+	edits      []edit
 	// checksArrays is set when a helper checks an array or a tuple, which
 	// needs the captured Array.isArray.
 	checksArrays bool
@@ -78,6 +80,8 @@ type fileEdits struct {
 	notesParts   bool
 	// countsWalks is set when a loop counts the objects that it walks.
 	countsWalks bool
+	// remembersParts is set when a check remembers the values that it has met.
+	remembersParts bool
 	// states is the number of variables that these checks declare.
 	states int
 }
@@ -87,8 +91,9 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		file:    file,
 		prefix:  generatedPrefix(string(file.FileName())),
 		helpers: map[string]*shape{}, lastNumbers: map[string]int{},
-		names: map[*shape]string{},
-		edits: nil,
+		names:      map[*shape]string{},
+		remembered: rememberedChecks{judged: map[*shape]bool{}, remembers: map[*shape]bool{}},
+		edits:      nil,
 
 		checksArrays:      false,
 		checksResolved:    false,
@@ -105,6 +110,7 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		checksCycles:      false,
 		notesParts:        false,
 		countsWalks:       false,
+		remembersParts:    false,
 		states:            settings.EmptyLength,
 	}
 }
@@ -440,13 +446,16 @@ func (edits *fileEdits) render() string {
 
 	var helpers strings.Builder
 	if len(names) > settings.EmptyLength {
-		helpers.WriteString(edits.sharedHelpersSource())
+		edits.rememberChecks()
 
 		for _, helperName := range names {
 			helpers.WriteString(edits.shapeHelperSource(helperName, edits.helpers[helperName]))
 		}
+
+		helpers.WriteString(edits.sharedHelpersSource())
 	}
 
+	helpers.WriteString(edits.memorySource())
 	helpers.WriteString(edits.guardHelpersSource())
 	helpers.WriteString(edits.cycleHelpersSource())
 
@@ -476,6 +485,12 @@ func (edits *fileEdits) captureLibrary() {
 	if edits.checksCycles {
 		edits.captureForCycles()
 	}
+
+	if edits.checksCycles || edits.remembersParts {
+		edits.capture(visitedHelper, edits.global(mapTypeName))
+	}
+
+	edits.captureForMemory()
 
 	if edits.copiesSteps {
 		edits.capture(iteratorKey, edits.global(symbolTypeName)+".iterator")

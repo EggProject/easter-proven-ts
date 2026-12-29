@@ -449,6 +449,12 @@ const (
 	// StructurePathLimit is the number of steps that the message of this check shows of the
 	// way to the cycle.
 	StructurePathLimit = 16
+	// CheckDepthWithoutMemory and CheckStepsWithoutMemory are how deep the emitted check of a
+	// type that contains itself goes, and how many objects it visits, before it remembers them.
+	// The depth is far below the 6,000 objects in each other that fill the stack, and a check
+	// of so many objects takes a few milliseconds.
+	CheckDepthWithoutMemory = 500
+	CheckStepsWithoutMemory = 100000
 	// NodeModules is the directory npm installs packages in, and PackageFile the
 	// file that describes a package.
 	NodeModules = "node_modules"

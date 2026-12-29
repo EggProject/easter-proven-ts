@@ -33,8 +33,6 @@ const (
 	endBlock          = "; } "
 	orElse            = " || "
 	argumentSeparator = ", "
-	// returnFirstFailure ends the loop over the parts of a collection.
-	returnFirstFailure = "; if (failure !== \"\") { return failure; } } "
 )
 
 // checkerName returns the name of the helper that checks a value against a
@@ -164,7 +162,7 @@ func (edits *fileEdits) sharedHelpersSource() string {
 		edits.prefix + describeHelper + "(value); } "
 	check := functionKeyword + edits.prefix + checkHelper +
 		"(value: unknown, check: (value: unknown, path: string, location: string) => string, " +
-		"path: string, location: string): any { const failure = check(value, path, location); " +
+		"path: string, location: string): any { " + edits.withMemory("check(value, path, location)") +
 		"if (failure !== \"\") { const violation = new " + edits.global(rangeErrorTypeName) + "(\"" +
 		settings.ViolationPrefix + "\" + failure); " +
 		"violation.name = \"ContractViolation\"; throw violation; } return value; } "
@@ -190,8 +188,8 @@ func (edits *fileEdits) sharedHelpersSource() string {
 // shape. It returns "" when the value satisfies the shape, and otherwise the
 // violation of the first part that breaks it, with the path of that part.
 func (edits *fileEdits) shapeHelperSource(name string, current *shape) string {
-	return functionKeyword + edits.prefix + name + "(value: unknown, path: string, location: string): string { " +
-		"const checked: any = value; " + edits.shapeCheckBody(current) + " } "
+	return functionKeyword + edits.prefix + name + "(checked: any, path: string, location: string): string { " +
+		edits.shapeCheckBody(current) + " } "
 }
 
 // fail renders the violation of the shape itself.
@@ -298,6 +296,25 @@ func (*fileEdits) firstFailure(checks []string) string {
 	return "return " + strings.Join(checks, orElse) + " || \"\";"
 }
 
+// returnFirstFailure ends the loop over the parts of a collection.
+func (edits *fileEdits) returnFirstFailure(current *shape) string {
+	return "; if (failure !== \"\") { return " + edits.leaves(current, "failure") + "; } } "
+}
+
+// noBrokenPart ends the check of a collection behind this loop.
+func (edits *fileEdits) noBrokenPart(current *shape) string {
+	return "return " + edits.leaves(current, "\"\"") + ";"
+}
+
+// firstBrokenPart is firstFailure for the parts of a value.
+func (edits *fileEdits) firstBrokenPart(current *shape, checks []string) string {
+	if !edits.remembered.remembers[current] {
+		return edits.firstFailure(checks)
+	}
+
+	return edits.enters(current) + "return " + edits.leaves(current, strings.Join(checks, orElse)) + ";"
+}
+
 // memberChecks renders the checks of the members of a union or
 // intersection on the same value.
 func (edits *fileEdits) memberChecks(current *shape, valueText, pathText string) []string {
@@ -329,7 +346,7 @@ func (edits *fileEdits) objectCheckBody(current *shape) string {
 		checks = append(checks, check)
 	}
 
-	return failIf + isObjectCondition + failThen + edits.fail(current) + endBlock + edits.firstFailure(checks)
+	return failIf + isObjectCondition + failThen + edits.fail(current) + endBlock + edits.firstBrokenPart(current, checks)
 }
 
 // stopsWhenLarger starts a round of the check of a value, and ends it when the value got
@@ -346,8 +363,8 @@ func (edits *fileEdits) arrayCheckBody(current *shape) string {
 
 	loop := ""
 	if check != "" {
-		loop = "let rounds = checked.length; for (let index = 0; index < checked.length; index++) { " +
-			edits.stopsWhenLarger(current) + check + returnFirstFailure
+		loop = edits.enters(current) + "let rounds = checked.length; for (let index = 0; index < checked.length; index++) { " +
+			edits.stopsWhenLarger(current) + check + edits.returnFirstFailure(current) + edits.noBrokenPart(current)
 	}
 
 	return failIf + edits.isArrayCondition() + failThen + edits.fail(current) + endBlock + loop + noViolation
@@ -369,9 +386,7 @@ func (edits *fileEdits) tupleCheckBody(current *shape) string {
 		settings.CloseParenthesis +
 		failThen + edits.fail(
 		current,
-	) + endBlock + edits.firstFailure(
-		checks,
-	)
+	) + endBlock + edits.firstBrokenPart(current, checks)
 }
 
 func (edits *fileEdits) unionCheckBody(current *shape) string {
@@ -405,8 +420,8 @@ func (edits *fileEdits) mapCheckBody(current *shape) string {
 
 	loop := ""
 	if len(checks) > settings.EmptyLength {
-		loop = "let rounds = checked.size; for (const entry of checked.entries()) { " + edits.stopsWhenLarger(current) +
-			strings.Join(checks, orElse) + returnFirstFailure
+		loop = edits.enters(current) + "let rounds = checked.size; for (const entry of checked.entries()) { " + edits.stopsWhenLarger(current) +
+			strings.Join(checks, orElse) + edits.returnFirstFailure(current) + edits.noBrokenPart(current)
 	}
 
 	return failIf + condition + failThen + edits.fail(current) + endBlock + loop + noViolation
@@ -418,10 +433,10 @@ func (edits *fileEdits) setCheckBody(current *shape) string {
 
 	loop := ""
 	if check := edits.part(current.element(), "element", "path + \" element\""); check != "" {
-		loop = "let rounds = checked.size; for (const element of checked.values()) { " + edits.stopsWhenLarger(
+		loop = edits.enters(current) + "let rounds = checked.size; for (const element of checked.values()) { " + edits.stopsWhenLarger(
 			current,
 		) +
-			check + returnFirstFailure
+			check + edits.returnFirstFailure(current) + edits.noBrokenPart(current)
 	}
 
 	return failIf + condition + failThen + edits.fail(current) + endBlock + loop + noViolation

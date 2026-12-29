@@ -225,6 +225,8 @@
     "tests/fixtures/termination-review-loops-wrong",
     "tests/fixtures/termination-review-shared-correct",
     "tests/fixtures/termination-review-shared-wrong",
+    "tests/fixtures/termination-review-silent-correct",
+    "tests/fixtures/termination-review-silent-wrong",
     "tests/fixtures/termination-review-structures-correct",
     "tests/fixtures/termination-review-structures-wrong",
     "tests/fixtures/termination-review-traversals-correct",

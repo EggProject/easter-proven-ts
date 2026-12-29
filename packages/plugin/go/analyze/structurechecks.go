@@ -438,7 +438,6 @@ func (edits *fileEdits) cycleHelpersSource() string {
 func (edits *fileEdits) captureForCycles() {
 	edits.capture(descriptorHelper, edits.global(objectTypeName)+".getOwnPropertyDescriptor")
 	edits.capture(prototypeHelper, edits.global(objectTypeName)+".getPrototypeOf")
-	edits.capture(visitedHelper, edits.global(mapTypeName))
 
 	if edits.notesParts {
 		edits.insert(edits.firstStatementPosition(), "let "+edits.prefix+passedNote+" = false; ")
