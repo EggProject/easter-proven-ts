@@ -140,14 +140,16 @@ func exitCodeOf(test *testing.T, command, compilerOptions string) int {
 	return run([]string{command, "--cwd=" + directory})
 }
 
-// TestTheBundlerCommandReportsDeclarationErrors verifies that transform, after which
-// nothing writes a declaration file, reports the errors of these files.
-func TestTheBundlerCommandReportsDeclarationErrors(test *testing.T) {
+// TestTheBundlerCommandWritesNoDeclarationFile verifies that transform does not
+// refuse a program for an error of a declaration file, which no bundler writes.
+// With "noEmit" TypeScript itself reports the error in every command.
+func TestTheBundlerCommandWritesNoDeclarationFile(test *testing.T) {
 	test.Parallel()
 
 	for options, want := range map[string]int{
-		`"declaration": false`: exitSuccess,
-		`"declaration": true`:  exitErrors,
+		`"declaration": false`:                exitSuccess,
+		`"declaration": true`:                 exitSuccess,
+		`"declaration": true, "noEmit": true`: exitErrors,
 	} {
 		if code := exitCodeOf(test, transformCommand, options); code != want {
 			test.Errorf("%s: want exit code %d, got %d", options, want, code)

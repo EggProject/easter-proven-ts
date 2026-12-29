@@ -85,7 +85,7 @@ func runProject(test *testing.T, project temporaryProject, arguments ...string) 
 	analyzer := analyze.New(program, directory, options, solver)
 	reported := analyzer.TypeScriptDiagnostics()
 	result := analyzer.Run()
-	reported = append(reported, analyzer.DeclarationErrors()...)
+	reported = append(reported, analyzer.DeclarationErrors(reported)...)
 	reported = append(reported, result.Diagnostics...)
 
 	messages := make([]string, settings.EmptyLength, len(reported))

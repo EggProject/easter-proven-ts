@@ -46,10 +46,6 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 		}), unusedExpectations(shown)...)
 	}
 
-	analyzer.foundByTypeScript = slices.ContainsFunc(reported, func(one driver.Diagnostic) bool {
-		return containsError(found, &one)
-	})
-
 	return reported
 }
 
@@ -168,19 +164,19 @@ func hasErrorIn(reported []driver.Diagnostic, file *shimast.SourceFile) bool {
 }
 
 // DeclarationErrors returns the errors of the declaration files that TypeScript
-// would write, for a run after which it writes none. TypeScript finds them only
-// while it writes, or with "noEmit" when it has found no other error, so it has
-// not looked when it found one that stays hidden. It has to be called after
-// TypeScriptDiagnostics.
-func (analyzer *Analyzer) DeclarationErrors() []driver.Diagnostic {
+// would write and that are not among the known ones. TypeScript finds them only
+// while it writes, or with "noEmit" when it has found no other error.
+func (analyzer *Analyzer) DeclarationErrors(known []driver.Diagnostic) []driver.Diagnostic {
 	program := analyzer.program.TSProgram
-	if analyzer.foundByTypeScript || !program.Options().GetEmitDeclarations() {
+	if !program.Options().GetEmitDeclarations() {
 		return nil
 	}
 
-	return analyzer.withoutForeignDeclarations(
-		typeScriptDiagnostics(program.GetDeclarationDiagnostics(context.Background(), nil)),
-	)
+	found := typeScriptDiagnostics(program.GetDeclarationDiagnostics(context.Background(), nil))
+
+	return slices.DeleteFunc(analyzer.withoutForeignDeclarations(found), func(one driver.Diagnostic) bool {
+		return containsError(known, &one)
+	})
 }
 
 // filesToAskAgain returns the files of the project that TypeScript is asked for

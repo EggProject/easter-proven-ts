@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	shimcompiler "github.com/microsoft/typescript-go/shim/compiler"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
@@ -233,9 +234,8 @@ func execute(command string, arguments []string) int {
 		stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics),
 	)
 
-	typeScriptDiagnostics = append(
-		typeScriptDiagnostics, unwrittenDeclarationErrors(command, loaded.program, analyzer, stopping)...,
-	)
+	typeScriptDiagnostics = append(typeScriptDiagnostics,
+		unwrittenDeclarationErrors(command, loaded.program, analyzer, typeScriptDiagnostics, stopping)...)
 	all := slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
 
 	report.Report(
@@ -255,19 +255,32 @@ func execute(command string, arguments []string) int {
 	return code
 }
 
-// unwrittenDeclarationErrors returns the errors of the declaration files when the
-// command does not go on to an emit, which reports them itself.
+// unwrittenDeclarationErrors returns the errors of the declaration files that are
+// not among the known ones, when the command has to look for them.
 func unwrittenDeclarationErrors(
 	command string,
 	program *driver.Program,
 	analyzer *analyze.Analyzer,
+	known []driver.Diagnostic,
 	stopping int,
 ) []driver.Diagnostic {
-	if stopping == noErrors && command == buildCommand && !program.TSProgram.Options().NoEmit.IsTrue() {
+	if !asksForDeclarationErrors(command, program, stopping) {
 		return nil
 	}
 
-	return asEmitted(program, analyzer.DeclarationErrors())
+	return asEmitted(program, analyzer.DeclarationErrors(known))
+}
+
+// asksForDeclarationErrors reports whether the command has to look for the errors
+// of the declaration files itself. The emit of build reports them, when it is
+// reached. A bundler writes no declaration file, so transform does not look for
+// them; only with "noEmit" TypeScript itself reports them in every command.
+func asksForDeclarationErrors(command string, program *driver.Program, stopping int) bool {
+	if program.TSProgram.Options().NoEmit.IsTrue() {
+		return true
+	}
+
+	return command == checkCommand || (command == buildCommand && stopping > noErrors)
 }
 
 // analyzerFor makes the analyzer of a command insert runtime checks only when the
@@ -474,6 +487,13 @@ func asEmitted(analysed *driver.Program, reported []driver.Diagnostic) []driver.
 	if len(reported) == settings.EmptyLength {
 		return nil
 	}
+
+	// With these options TypeScript stops before it makes a declaration file.
+	compilerOptions := analysed.TSProgram.Options()
+	noEmit, noEmitOnError := compilerOptions.NoEmit, compilerOptions.NoEmitOnError
+	compilerOptions.NoEmit, compilerOptions.NoEmitOnError = shimcore.TSFalse, shimcore.TSFalse
+
+	defer func() { compilerOptions.NoEmit, compilerOptions.NoEmitOnError = noEmit, noEmitOnError }()
 
 	_, emitted, emitError := analysed.EmitAllRaw(discard)
 	if emitError != nil {

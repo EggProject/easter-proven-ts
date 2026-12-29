@@ -225,9 +225,6 @@ type Analyzer struct {
 	ownership bool
 	// runtimeChecks makes the run return the files with the runtime checks inserted.
 	runtimeChecks bool
-	// foundByTypeScript is whether an error is left that TypeScript found by itself
-	// (TypeScriptDiagnostics).
-	foundByTypeScript bool
 }
 
 // New creates an analyzer for program.
@@ -281,7 +278,6 @@ func New(
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:         true,
 		runtimeChecks:     true,
-		foundByTypeScript: false,
 		library:           nil,
 		diagnostics:       nil,
 		proved:            noneProved,

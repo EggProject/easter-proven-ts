@@ -48,6 +48,11 @@ const MISSING_ANNOTATIONS = [
  */
 
 /**
+ * An error that stands in a project beside those of its declaration files: the file with it, and what else is reported.
+ * @typedef {{ readonly commands: readonly (readonly string[])[], readonly name: string, readonly options: ProjectOptions, readonly others: readonly string[], readonly text: string, readonly written: string }} OtherError
+ */
+
+/**
  * The projects, and the codes that TypeScript reports for each.
  * @type {readonly { readonly options: ProjectOptions, readonly expected: readonly string[] }[]}
  */
@@ -158,6 +163,50 @@ for (const command of [["check"], ["build"], ["build", "--emit"]]) {
     });
     assert.deepEqual(places, [...UNNAMED_TYPES, "src/unproven.ts:2:72 - error TS100"]);
   });
+}
+
+/**
+ * What TypeScript has found or stopped at before must not decide whether these errors are reported, where, and with the suggested repair.
+ * @type {readonly OtherError[]}
+ */
+const OTHER_ERRORS = [
+  {
+    commands: [["check"], ["build", "--emit"]],
+    name: "an error that a comment hides",
+    options: { declaration: true },
+    others: ["src/hidden.ts:2:7 - error TS2322"],
+    text: '// @ts-ignore\nconst wrong: number = "text";\nexport const right = wrong;\n',
+    written: "src/hidden.ts",
+  },
+  {
+    commands: [["check"], ["build"]],
+    name: "a harmless error that a comment hides, without an emit",
+    options: { declaration: true, noEmit: true, noUnusedParameters: true },
+    others: [],
+    text: "// @ts-ignore\nexport function right(unused: number): number { return 1; }\n",
+    written: "src/hidden.ts",
+  },
+  {
+    commands: [["check"], ["build", "--emit"]],
+    name: "an error of a package that noCheck hides",
+    options: { declaration: true, noCheck: true, noEmitOnError: true },
+    others: [],
+    text: "export interface Shape {\n  readonly size: number;\n}\nexport declare const wrong: Missing;\n",
+    written: "node_modules/market/node_modules/inner/index.d.ts",
+  },
+];
+
+for (const { commands, name, options, others, text, written } of OTHER_ERRORS) {
+  const project = { files: { ...FILES, [written]: text }, options, plugins: PLUGINS };
+  for (const command of commands) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each test runs ttsc with all processors
+    await test(`ttsc ${command.join(" ")} reports them beside ${name}`, async () => {
+      const { output, places } = await resultOf(command, project);
+      const expected = [...others, ...UNNAMED_TYPES];
+      assert.deepEqual(new Set(places), new Set(expected));
+      assert.match(output, /Add a type annotation to the variable Counter\./u);
+    });
+  }
 }
 
 await test("ttsc build reports a file that it cannot write beside them", async () => {
