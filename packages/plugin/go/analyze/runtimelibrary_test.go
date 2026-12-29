@@ -178,7 +178,7 @@ func TestJavaScriptOfAnInstalledLibrary(test *testing.T) {
 			"import library = require("+library+");\nexport { library };\n", libraryScript+notOfTheLibrary,
 		),
 		"another index.js, require() in JavaScript": changed(
-			"import \"./entry.js\";\n", nearScript+notOfTheLibrary,
+			"import \"./entry.js\";\n", nearScript+notOfTheLibrary, "runForever is used as a value here",
 		).withFile("src/entry.js", "const library = require("+library+");\nexports.run = library.runForever;\n").
 			withOption(allowJavaScriptOption, true).withOption("checkJs", true).withOption(outputOption, outputFolder),
 		"another index.js, only a type": changed("export type { PositiveNumber } from " + library + ";\n"),

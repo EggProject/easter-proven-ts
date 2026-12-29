@@ -535,7 +535,7 @@ A `Promise` that was stored before may be settled already, and an `await` of a s
 
 The main loop of a server has no end, and no proof can give it one. It is written with `runForever` of `@easter-proven-ts/types`, which calls its callback, waits for it and does this again. The plugin does not prove that `runForever` ends. It proves the rest: every round ends, and every round lets other work run, because an `await` stands on every path that ends the round normally.
 
-`runForever` is known by the digest of the library and not by its name, so a function of a project with the same name gets no exception. The round has to be written into the call. A wait counts as none only when it is proven to end with the microtasks: `await undefined`, `await Promise.resolve()`, a function whose own waits are of this kind. A `Promise` that was made in front of the rounds can be settled already, and nothing shows it; for it there is only the warning at the `await`.
+`runForever` is known by the digest of the library and not by its name, so a function of a project with the same name gets no exception. The round has to be written into the call. A wait counts as none only when it is proven to end with the microtasks: `await undefined`, `await Promise.resolve()`, a function whose own waits are of this kind. A `Promise` that was made in front of the rounds can be settled already, and nothing shows it; for it there is only the warning at the `await`, or at the value that a round without `async` gives.
 
 An `await` is a border of the proof. Whether the `Promise` behind it settles is not proven yet, so each `await` gets the warning `CP201`, and the build does not fail for it.
 

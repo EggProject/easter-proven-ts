@@ -135,7 +135,8 @@ type UnsettledReport struct {
 	Location string
 	Function string
 	// Place is the keyword that waits: "await", or "yield", "yield*" and
-	// "return" of an async generator.
+	// "return" of an async generator. It is "round" for what a round of runForever
+	// gives without a keyword.
 	Place string
 	// Promise says what the place waits for: "the awaited Promise".
 	Promise string

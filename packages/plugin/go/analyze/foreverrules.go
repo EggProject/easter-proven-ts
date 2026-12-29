@@ -12,7 +12,7 @@ import (
 )
 
 // isRunForever reports whether an expression names runForever of the library: an
-// imported name, or a property of a namespace import, that leads to the library
+// imported name, or a property of an imported module, that leads to the library
 // through files that the plugin analyses. The declaration of a value alone does
 // not say what runs: an object of the type of the library, a package that
 // exports the name again and a declared namespace can hold another function. A
@@ -28,7 +28,9 @@ func (analyzer *Analyzer) isRunForever(expression *shimast.Node) bool {
 		return specifier != nil && analyzer.isDeclaredByLibrary(analyzer.checker.GetSymbolAtLocation(expression)) &&
 			analyzer.givesRunForever(analyzer.importedFile(specifier), importedName(specifier), nil)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		namespace := analyzer.importOf(skipOuter(expression.Expression()), shimast.KindNamespaceImport)
+		module := skipOuter(expression.Expression())
+		namespace := cmp.Or(analyzer.importOf(module, shimast.KindNamespaceImport),
+			analyzer.importOf(module, shimast.KindImportEqualsDeclaration))
 		name, isKnown := analyzer.accessedName(expression)
 
 		return namespace != nil && isKnown && analyzer.isDeclaredByLibrary(analyzer.memberNamed(expression, name)) &&
@@ -91,15 +93,36 @@ func importedName(specifier *shimast.Node) string {
 // importedFile is the file that the import declaration around a node names, or
 // nil when TypeScript finds none.
 func (analyzer *Analyzer) importedFile(node *shimast.Node) *shimast.SourceFile {
-	for node != nil && node.Kind != shimast.KindImportDeclaration && node.Kind != shimast.KindExportDeclaration {
+	for node != nil && node.Kind != shimast.KindImportDeclaration && node.Kind != shimast.KindExportDeclaration &&
+		node.Kind != shimast.KindImportEqualsDeclaration {
 		node = node.Parent
 	}
 
-	if node == nil || node.ModuleSpecifier() == nil {
+	if node == nil {
 		return nil
 	}
 
-	return findModule(analyzer.program, sourceFileOf(node), node.ModuleSpecifier()).file
+	specifier := moduleSpecifier(node)
+	if specifier == nil {
+		return nil
+	}
+
+	return findModule(analyzer.program, sourceFileOf(node), specifier).file
+}
+
+// moduleSpecifier is the text that names the module of an import or an export, or nil, as for
+// import name = Namespace.member.
+func moduleSpecifier(declaration *shimast.Node) *shimast.Node {
+	if declaration.Kind != shimast.KindImportEqualsDeclaration {
+		return declaration.ModuleSpecifier()
+	}
+
+	reference := declaration.AsImportEqualsDeclaration().ModuleReference
+	if reference.Kind != shimast.KindExternalModuleReference {
+		return nil
+	}
+
+	return reference.Expression()
 }
 
 // givesRunForever reports whether a module exports runForever of the library
@@ -242,6 +265,10 @@ func (analyzer *Analyzer) looksLikeRunForever(call *shimast.Node) bool {
 func (analyzer *Analyzer) isHiddenMention(node *shimast.Node) bool {
 	switch parent := node.Parent; {
 	case isModuleName(node), parent.Kind == shimast.KindBindingElement && parent.PropertyName() == node:
+		return false
+	case parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == node && isAssignmentTarget(parent):
+		// The name on the left of an assignment gets the function. In JavaScript, TypeScript takes
+		// exports.run = library.runForever for an export of the function under another name.
 		return false
 	case parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == node:
 		return !isCalleeOfCall(withOuter(parent)) && analyzer.standsForRunForever(node)

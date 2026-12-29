@@ -121,6 +121,13 @@
       {
         "code": "CP201",
         "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 15,
+        "contains": ["Not proven that (anonymous function) goes on after this round."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
         "file": "src/rounds-in-rounds.ts",
         "line": 10
       },
@@ -162,6 +169,13 @@
           "End not proven for a round of runForever in returnedInRound",
           "the round waits here for another runForever, which never ends, so there is no second round"
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/rounds-in-rounds.ts",
+        "line": 30,
+        "contains": ["Not proven that (anonymous function) goes on after this round."]
       },
       {
         "code": "CP200",
@@ -318,6 +332,13 @@
           "Wait not proven: a round of runForever in throughNamespace may let no other code run.",
           "the round has no await, so between two rounds no timer and no request gets its turn"
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 23,
+        "contains": ["Not proven that (anonymous function) goes on after this round."]
       }
     ]
   }

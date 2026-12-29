@@ -17,22 +17,26 @@ const (
 	promiseOfRound     = "each Promise this loop waits for"
 	promiseOfDispose   = "the Promise of the disposal at the end of its scope"
 	promiseOfGenerator = "the Promise that an async generator awaits here"
+	promiseOfOneRound  = "the Promise that the round gives"
 )
 
-// enclosingCode is the code around a node: the name of its function, and
-// whether that is an async generator, which awaits what it yields and returns.
+// enclosingCode is the code around a node: the name of its function, whether that is an async
+// generator, which awaits what it yields and returns, and whether it is a round of runForever that
+// is not async, so that runForever awaits what it returns.
 type enclosingCode struct {
 	function         string
 	isAsyncGenerator bool
+	isPlainRound     bool
 }
 
 // warnAwaits warns at every place of a file where the program goes on only
 // when a Promise settles (CP201): an await, a for await, an await using, and a
-// yield, a yield* and a return of an async generator. A Promise that never
+// yield, a yield* and a return of an async generator, and at what a round of
+// runForever gives without an await of its own. A Promise that never
 // settles leaves the code behind it waiting for ever, and nothing proves yet
 // that one settles.
 func (analyzer *Analyzer) warnAwaits(file *shimast.SourceFile) {
-	around := enclosingCode{function: moduleTopLevel, isAsyncGenerator: false}
+	around := enclosingCode{function: moduleTopLevel, isAsyncGenerator: false, isPlainRound: false}
 	analyzer.warnAwaitsIn(file, file.AsNode(), around)
 }
 
@@ -45,7 +49,10 @@ func (analyzer *Analyzer) warnAwaitsIn(file *shimast.SourceFile, node *shimast.N
 		// decorator run in the code around it, and an await cannot stand in
 		// a parameter.
 		if shimast.IsFunctionLike(node) && child == node.Body() {
-			body := enclosingCode{function: functionName(node), isAsyncGenerator: isAsyncGenerator(node)}
+			body := enclosingCode{
+				function: functionName(node), isAsyncGenerator: isAsyncGenerator(node),
+				isPlainRound: analyzer.isPlainRound(node),
+			}
 			analyzer.warnAwaitsIn(file, child, body)
 		} else {
 			analyzer.warnAwaitsIn(file, child, around)
@@ -73,6 +80,9 @@ func (analyzer *Analyzer) warnAwaitAt(file *shimast.SourceFile, node *shimast.No
 	case around.isAsyncGenerator && analyzer.awaitsItself(node):
 		place, promise = placeInGenerator(node), promiseOfGenerator
 		awaited = nodeText(file, node.Expression())
+	case around.isPlainRound && analyzer.givesOfRound(node) != nil:
+		node = analyzer.givesOfRound(node)
+		place, promise, awaited = "round", promiseOfOneRound, nodeText(file, node)
 	default:
 		return
 	}
@@ -85,6 +95,34 @@ func (analyzer *Analyzer) warnAwaitAt(file *shimast.SourceFile, node *shimast.No
 		Awaited:  awaited,
 	}
 	analyzer.report(file, node, diagnostic.UnsettledPromise, report.Format())
+}
+
+// isPlainRound reports whether a function is a round that is written into a call of runForever and
+// is not async.
+func (analyzer *Analyzer) isPlainRound(function *shimast.Node) bool {
+	argument := withOuter(function)
+	call := argument.Parent
+
+	return !isAsync(function) && call != nil && analyzer.callsRunForever(call) &&
+		len(call.Arguments()) > settings.EmptyLength && call.Arguments()[settings.FirstArgument] == argument
+}
+
+// givesOfRound is what a node of such a round gives runForever to wait for, or nil: the value of a
+// return, or the body without braces. The call of another runForever has its own error.
+func (analyzer *Analyzer) givesOfRound(node *shimast.Node) *shimast.Node {
+	given := node
+	if node.Kind == shimast.KindReturnStatement {
+		given = node.Expression()
+	} else if node.Parent == nil || node.Parent.Kind != shimast.KindArrowFunction || node.Parent.Body() != node ||
+		node.Kind == shimast.KindBlock {
+		return nil
+	}
+
+	if given == nil || analyzer.callsRunForever(given) || !analyzer.canBePromise(given) {
+		return nil
+	}
+
+	return given
 }
 
 // isAsyncGenerator reports whether a function is an async generator. It awaits

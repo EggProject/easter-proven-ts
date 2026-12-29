@@ -17,8 +17,10 @@ func TestLibraryInEveryKindOfModule(test *testing.T) {
 		moduleOfECMAScript = "esnext"
 		importOfTypes      = "import type { PositiveNumber } from \"" + settings.LibraryPackage + endOfImport +
 			"export type Price = PositiveNumber;\n"
-		required = "import library = require(\"" + settings.LibraryPackage + "\");\n" +
-			"export const start = library.runForever;\n"
+		required = "import library = require(\"" + settings.LibraryPackage + "\");\n"
+		called   = required + "export const start = (): Promise<never> => library.runForever(async (): Promise<void> => " +
+			"{ await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 1); }); });\n"
+		taken = required + "export const start = library.runForever;\n"
 	)
 
 	projects := map[string]*replacement{}
@@ -37,7 +39,10 @@ func TestLibraryInEveryKindOfModule(test *testing.T) {
 
 		// TS1202 refuses "import x = require()" in the output of ES modules.
 		if module != moduleOfECMAScript {
-			projects[module+", require()"] = inModule(importOfTypes + required)
+			projects[module+", require()"] = replacementIn("", importOfTypes+called, "goes on after this await").
+				withOption(moduleOption, module)
+			projects[module+", require() and the function as a value"] = replacementIn("", importOfTypes+taken,
+				"runForever is used as a value here").withOption(moduleOption, module)
 		}
 	}
 
