@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -319,7 +318,7 @@ func (walker *ownershipWalker) expressionWalkers() map[shimast.Kind]func(express
 // awaitExpression walks await operand: the operand runs first, and the code
 // after it can run after the function returned its promise.
 func (walker *ownershipWalker) awaitExpression(node *shimast.Node) {
-	started := maps.Clone(walker.state.started)
+	started := walker.state.started.copied()
 	operand := node.Expression()
 	walker.expression(operand)
 	walker.settles(operand)
@@ -571,7 +570,7 @@ func (walker *ownershipWalker) operandMoved(operand *shimast.Node, later []*shim
 	}
 
 	for _, current := range walker.spreadOrValueHolders(operand) {
-		record, moved := walker.state.moved[current]
+		record, moved := walker.state.moved.get(current)
 		if moved && slices.ContainsFunc(later, func(other *shimast.Node) bool { return inside(record.at, other) }) {
 			walker.reportUseAfterMove(operand, nodeText(walker.file, operand), &record)
 
@@ -695,7 +694,20 @@ func (walker *ownershipWalker) assignedName(target, value *shimast.Node) {
 		walker.holdsParts(target, value)
 	default:
 		walker.storedOutside(value, target.Text()+", a variable declared outside this function", current.declared)
+		walker.renewsCaptured(target, current)
 	}
+}
+
+// renewsCaptured handles a captured variable that gets another object: what the
+// variable held is no part of it, and the other names of the old object keep it.
+func (walker *ownershipWalker) renewsCaptured(target *shimast.Node, current *holder) {
+	if !current.isCaptured() {
+		return
+	}
+
+	walker.rebinds(target, current.symbol, walker.symbolHolders(current.symbol), nil)
+	walker.state.holders.set(current.symbol, listOf([]*holder{current}))
+	walker.state.reached.remove(current.symbol)
 }
 
 // assignedPattern assigns a part of value to every target of a destructuring
@@ -861,7 +873,7 @@ func (walker *ownershipWalker) changedHolders(holders []*holder, written bool) {
 			effect := walker.effectOn(current)
 			effect.changed, effect.written = true, effect.written || written
 		case holderOuter, holderCaptured:
-			walker.summary.written[current.symbol] = true
+			walker.summary.addWritten(current.symbol)
 		default:
 			walker.summary.unknown = true
 		}
@@ -891,29 +903,61 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 		return
 	}
 
+	walker.namesCaptured(containers)
+
+	own := walker.ownHolders(container, containers)
 	if slices.ContainsFunc(containers, func(current *holder) bool { return current.kind != holderLocal }) {
-		walker.keptInside(containers, added, placedValue{
+		walker.keptInside(containers, own, added, placedValue{
 			declared: declared, at: value, from: value, into: place, lent: false, written: "",
 		})
+	}
+
+	if skipOuter(container).Kind == shimast.KindIdentifier {
+		containers = own
 	}
 
 	if walker.summary == nil {
 		walker.storesParts(container, value, containers)
 	}
 
-	if name := skipOuter(container); name.Kind == shimast.KindIdentifier {
-		// The value goes into this object, and not into those stored in it.
-		containers = walker.state.reachedBy(walker.symbolOf(name))
-	}
-
 	walker.state.stores(containers, added)
 }
 
-// keptInside records that a container that lives on holds a value.
-func (walker *ownershipWalker) keptInside(containers, added []*holder, place placedValue) {
+// namesCaptured gives the captured variables among the holders of a container an
+// entry in the state: the variable holds from now on what is stored in it, as
+// every other name of the container does.
+func (walker *ownershipWalker) namesCaptured(containers []*holder) {
+	for _, current := range containers {
+		if current.isCaptured() && !walker.state.holders.has(current.symbol) &&
+			current == walker.holderOf(current.symbol) {
+			walker.state.holders.set(current.symbol, listOf([]*holder{current}))
+		}
+	}
+}
+
+// ownHolders are the holders of a container without those of the values stored in
+// it: a value goes into this object, and not into the others.
+func (walker *ownershipWalker) ownHolders(container *shimast.Node, containers []*holder) []*holder {
+	name, _ := walker.pathTo(container)
+	if name == nil {
+		return containers
+	}
+
+	return walker.state.reachedBy(walker.symbolOf(name))
+}
+
+// keptInside records that a container that lives on holds a value. own are the
+// holders of the container itself. A captured one also has a place for a value
+// that it already holds, because no other rule sees the two places together.
+func (walker *ownershipWalker) keptInside(containers, own, added []*holder, place placedValue) {
 	walker.keep(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
 		return slices.Contains(containers, current) && !walker.isLoosened(current, place.at, place.declared)
 	}), place.at, walker.placeOf(place.at), place.declared)
+
+	if slices.ContainsFunc(own, (*holder).isCaptured) {
+		containers = own
+	}
+
 	walker.places(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
 		return slices.Contains(containers, current)
 	}), place)
@@ -934,7 +978,7 @@ func mayHold(containers, added []*holder) bool {
 		return false
 	}
 
-	captured := slices.ContainsFunc(containers, func(current *holder) bool { return current.kind == holderCaptured })
+	captured := slices.ContainsFunc(containers, (*holder).isCaptured)
 	if captured && slices.ContainsFunc(added, (*holder).heldElsewhere) {
 		return false
 	}
@@ -951,7 +995,12 @@ func mayHold(containers, added []*holder) bool {
 // heldElsewhere reports whether something other than the function, the
 // function around it or the object a constructor makes holds the value.
 func (current *holder) heldElsewhere() bool {
-	return !current.owned() && current.kind != holderCaptured && current.kind != holderConstructed
+	return !current.owned() && !current.isCaptured() && current.kind != holderConstructed
+}
+
+// isCaptured reports whether this function took the value from the one around it.
+func (current *holder) isCaptured() bool {
+	return current.kind == holderCaptured
 }
 
 // nested walks a nested function or class: what it captures is used at this
@@ -965,13 +1014,7 @@ func (walker *ownershipWalker) nested(node *shimast.Node) {
 
 	captured := walker.captures(node)
 	for _, current := range captured {
-		if current.at == current.name {
-			walker.usedHolders(current.name, walker.capturedHolders(current.name))
-		} else {
-			walker.usedThrough(current.at, current.name, node)
-		}
-
-		walker.loosens(node, walker.capturedHolders(current.name), walker.capturedType(node, current.name))
+		walker.usedIn(node, current)
 	}
 
 	switch {
@@ -986,6 +1029,19 @@ func (walker *ownershipWalker) nested(node *shimast.Node) {
 
 	if walker.summary != nil {
 		walker.summarizeNested(node)
+	}
+}
+
+// usedIn is the use of a captured name where the nested function is made.
+func (walker *ownershipWalker) usedIn(nested *shimast.Node, captured capturedName) {
+	if captured.at == captured.name {
+		walker.usedHolders(captured.name, walker.capturedHolders(captured.name))
+	} else {
+		walker.usedThrough(captured.at, captured.name, nested)
+	}
+
+	if len(walker.sharedParts) > settings.EmptyLength {
+		walker.loosens(nested, walker.capturedHolders(captured.name), walker.capturedType(nested, captured.name))
 	}
 }
 
@@ -1099,13 +1155,14 @@ func (walker *ownershipWalker) passedToProjectFunction(node *shimast.Node) bool 
 // capturedByLaterFunction moves the mutable values a function that can run
 // after the call returns captures into it: using them afterwards is a second
 // holder (CP403), and a value the function does not own cannot move (CP402).
-// place is where the function is made, or named before that.
+// place is where the function is made, or named before that. A variable that the
+// function walked captured itself stays with the function that declares it.
 func (walker *ownershipWalker) capturedByLaterFunction(function, place *shimast.Node, captured []capturedName) {
 	location := walker.analyzer.location(walker.file, function)
 	handled := map[*holder]bool{}
 
 	mutable := slices.DeleteFunc(slices.Clone(captured), func(current capturedName) bool {
-		return !walker.analyzer.isReference(current.name)
+		return !walker.analyzer.isReference(current.name) || walker.isCapturedName(current.name)
 	})
 
 	for _, current := range mutable {
@@ -1127,7 +1184,7 @@ func (walker *ownershipWalker) capturedByLaterFunction(function, place *shimast.
 		walker.moveInto(current.name, holders, &record, suggestion)
 
 		if symbol := walker.symbolOf(current.name); symbol != nil && walker.isWritable(symbol) {
-			walker.state.released[symbol] = releasedVariable{record: record, place: place}
+			walker.state.released.set(symbol, releasedVariable{record: record, place: place})
 		}
 	}
 }
@@ -1147,7 +1204,7 @@ func (walker *ownershipWalker) newlyCaptured(
 	var holders []*holder
 
 	for _, current := range walker.capturedHolders(identifier) {
-		if current.mutable && !handled[current] && !walker.holdsAlready(function, walker.state.moved[current].by) {
+		if current.mutable && !handled[current] && !walker.holdsAlready(function, walker.state.moved.at(current).by) {
 			handled[current] = true
 			holders = append(holders, current)
 		}
@@ -1161,8 +1218,8 @@ func (walker *ownershipWalker) newlyCaptured(
 func (walker *ownershipWalker) capture(function *shimast.Node, captured []capturedName) {
 	for _, name := range captured {
 		for _, current := range walker.capturedHolders(name.name) {
-			if _, found := walker.state.captured[current]; !found {
-				walker.state.captured[current] = function
+			if !walker.state.captured.has(current) {
+				walker.state.captured.set(current, function)
 			}
 		}
 	}
@@ -1175,7 +1232,7 @@ func (walker *ownershipWalker) capturedHolders(identifier *shimast.Node) []*hold
 		return walker.receiverHolders(identifier)
 	}
 
-	return walker.state.holders[walker.symbolOf(identifier)]
+	return walker.state.heldBy(walker.symbolOf(identifier))
 }
 
 // summarizeNested walks the body of a nested function, or of the members of
@@ -1212,7 +1269,7 @@ func (walker *ownershipWalker) elementsGivenTo(function *shimast.Node) []*holder
 	switch {
 	case placed.parent == nil || placed.parent.Kind != shimast.KindCallExpression:
 		return nil
-	case walker.runsArguments(placed.parent):
+	case walker.analyzer.isArrayMethodCall(placed.parent) && walker.analyzer.isCallback(function):
 	case walker.analyzer.runsCallbacks(placed.parent):
 		return walker.argumentHolders(placed.parent, skipOuter(placed.parent.Expression()))
 	default:
@@ -1288,8 +1345,7 @@ func (walker *ownershipWalker) runsOnlyHere(node *shimast.Node) bool {
 	placed := outerParent(node)
 
 	return !walker.goesOnLater(node) && placed.parent != nil && placed.parent.Kind == shimast.KindCallExpression &&
-		(placed.parent.Expression() == placed.child || walker.runsArguments(placed.parent) ||
-			walker.analyzer.runsBeforeReturn(placed.parent))
+		(placed.parent.Expression() == placed.child || walker.runsAsCallback(node))
 }
 
 // resumesLater reports whether a function is async and awaits: the part
@@ -1306,10 +1362,26 @@ func resumesLater(function *shimast.Node) bool {
 }
 
 // goesOnLater reports whether the code of a function can run after the call of
-// the function returned: the part after an await, and the body of a generator,
-// which runs when something asks its iterator for a value.
+// the function returned: the part after an await, the body of a generator,
+// which runs when something asks its iterator for a value, and a function
+// expression that gives itself away.
 func (walker *ownershipWalker) goesOnLater(function *shimast.Node) bool {
-	return resumesLater(function) || isGenerator(function) && !walker.isIteratedHere(function)
+	return resumesLater(function) || walker.givesItselfAway(function) ||
+		isGenerator(function) && !walker.isIteratedHere(function)
+}
+
+// givesItselfAway reports whether a function expression uses its own name, which
+// only its own code can see, other than by letting it run right there.
+func (walker *ownershipWalker) givesItselfAway(function *shimast.Node) bool {
+	if function.Kind != shimast.KindFunctionExpression || function.Name() == nil {
+		return false
+	}
+
+	places := walker.analyzer.usesIn(walker.file).places[walker.symbolOf(function.Name())]
+
+	return slices.ContainsFunc(places, func(name *shimast.Node) bool {
+		return !isCallee(name) && !walker.runsAsCallback(name) && !walker.passedToProjectFunction(name)
+	})
 }
 
 // isIteratedHere reports whether everything that uses a nested generator
@@ -1322,41 +1394,35 @@ func (walker *ownershipWalker) isIteratedHere(function *shimast.Node) bool {
 		return isIterated(placed.parent)
 	}
 
-	name := function.Name()
-	if placed.parent != nil && placed.parent.Kind == shimast.KindVariableDeclaration &&
-		isConstantDeclaration(placed.parent) {
-		name = placed.parent.Name()
+	declaration := function
+	if function.Kind == shimast.KindFunctionExpression {
+		declaration = placed.parent
 	}
 
-	return name != nil && name.Kind == shimast.KindIdentifier && function.Kind != shimast.KindMethodDeclaration &&
-		walker.isIteratedByName(name)
+	if !isNamedOnce(declaration) {
+		return false
+	}
+
+	return walker.isIteratedByName(declaration.Name()) &&
+		(function.Name() == nil || walker.isIteratedByName(function.Name()))
+}
+
+// isNamedOnce reports whether a node declares a name that always stands for one
+// function: a function declaration, or a constant.
+func isNamedOnce(declaration *shimast.Node) bool {
+	return declaration != nil && (declaration.Kind == shimast.KindFunctionDeclaration ||
+		declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration)) &&
+		declaration.Name() != nil
 }
 
 func (walker *ownershipWalker) isIteratedByName(name *shimast.Node) bool {
-	symbol, scope := walker.symbolOf(name), walker.function
-	if scope == nil {
-		scope = walker.file.AsNode()
+	if name.Kind != shimast.KindIdentifier {
+		return false
 	}
 
-	return symbol != nil && walker.iteratesEvery(scope, symbol)
-}
+	symbol := walker.symbolOf(name)
 
-// iteratesEvery reports whether every name of a generator function in a node
-// is such a call.
-func (walker *ownershipWalker) iteratesEvery(node *shimast.Node, symbol *shimast.Symbol) bool {
-	if node.Kind == shimast.KindIdentifier && !isDeclarationName(node) && walker.symbolOf(node) == symbol {
-		return isCallee(node) && isIterated(outerParent(node).parent)
-	}
-
-	iterated := true
-
-	node.ForEachChild(func(child *shimast.Node) bool {
-		iterated = walker.iteratesEvery(child, symbol)
-
-		return !iterated
-	})
-
-	return iterated
+	return symbol != nil && !walker.analyzer.usesIn(walker.file).kept[symbol]
 }
 
 // isIterated reports whether the iterator an expression gives is run to its end
@@ -1424,42 +1490,14 @@ func (walker *ownershipWalker) escapes(node *shimast.Node) bool {
 }
 
 // localFunctionEscapes reports whether a local function binding is used
-// other than by calling it.
+// other than by calling it. A callback of an array counts as such a use: the
+// type of the array does not show whether it has a forEach of its own.
 func (walker *ownershipWalker) localFunctionEscapes(symbol *shimast.Symbol) bool {
-	if symbol == nil {
-		return true
-	}
-
-	scope := walker.function
-	if scope == nil {
-		scope = walker.file.AsNode()
-	}
-
-	escaping, found := walker.analyzer.escapingFunctions[scope]
-	if !found {
-		escaping = map[*shimast.Symbol]bool{}
-		walker.collectEscaping(scope, escaping)
-		walker.analyzer.escapingFunctions[scope] = escaping
-	}
-
-	return escaping[symbol]
+	return symbol == nil || walker.analyzer.usesIn(walker.file).escaping[symbol]
 }
 
-// collectEscaping collects the bindings that node or a node in it names other
-// than as the function a call calls. One walk answers for every function in it.
-func (walker *ownershipWalker) collectEscaping(node *shimast.Node, escaping map[*shimast.Symbol]bool) {
-	if node.Kind == shimast.KindIdentifier && !isDeclarationName(node) {
-		parent := node.Parent
-		if parent == nil || parent.Kind != shimast.KindCallExpression || parent.Expression() != node {
-			escaping[walker.symbolOf(node)] = true
-		}
-
-		return
-	}
-
-	node.ForEachChild(func(child *shimast.Node) bool {
-		walker.collectEscaping(child, escaping)
-
-		return false
-	})
+// runsAsCallback reports whether a function, or its own name, is written as a
+// callback that runs before the call it is given to returns.
+func (walker *ownershipWalker) runsAsCallback(function *shimast.Node) bool {
+	return walker.analyzer.isCallback(function) && !walker.analyzer.keepsCallback(function)
 }

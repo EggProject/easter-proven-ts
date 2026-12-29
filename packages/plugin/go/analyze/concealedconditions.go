@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -23,8 +22,13 @@ type conditionSearch struct {
 // concealsCondition reports whether a type whose structure is not read can ask for a
 // condition.
 func (analyzer *Analyzer) concealsCondition(declared *shape) bool {
-	return hidesParts(declared) && declared != analyzer.plainValue &&
-		(declared.written == nil || analyzer.reachesCondition(declared.written))
+	if !hidesParts(declared) || declared == analyzer.plainValue {
+		return false
+	}
+
+	return declared.written == nil || remembered(analyzer.concealed, declared, func() bool {
+		return analyzer.reachesCondition(declared.written)
+	})
 }
 
 // assertedValue is the type of a value after an assertion or a predicate, which says
@@ -77,7 +81,9 @@ func (analyzer *Analyzer) reachesCondition(annotation *shimast.Node) bool {
 		return true
 	}
 
-	maps.Copy(analyzer.conditionFree, met.symbols)
+	for named := range met.symbols {
+		analyzer.conditionBound[named] = false
+	}
 
 	return false
 }
@@ -122,15 +128,20 @@ func (analyzer *Analyzer) declaresCondition(named *shimast.Symbol, met condition
 		return true
 	}
 
-	if met.symbols[named] || analyzer.conditionFree[named] {
-		return false
+	if known, found := analyzer.conditionBound[named]; found || met.symbols[named] {
+		return known
 	}
 
 	met.symbols[named] = true
 
-	return slices.ContainsFunc(named.Declarations(), func(declaration *shimast.Node) bool {
+	states := slices.ContainsFunc(named.Declarations(), func(declaration *shimast.Node) bool {
 		return !isStandardLibraryFile(sourceFileOf(declaration)) && analyzer.searchCondition(declaration, met)
 	})
+	if states {
+		analyzer.conditionBound[named] = true
+	}
+
+	return states
 }
 
 // holdsCondition is searchCondition for a type that TypeScript infers, such as the one of
@@ -237,9 +248,28 @@ func (analyzer *Analyzer) isOneAnnotation(first, second *shape) bool {
 		return false
 	}
 
-	return nodeText(sourceFileOf(first.written), first.written) ==
-		nodeText(sourceFileOf(second.written), second.written) &&
-		slices.Equal(analyzer.namesIn(first.written), analyzer.namesIn(second.written))
+	firstNames, secondNames := analyzer.annotatedNames(first), analyzer.annotatedNames(second)
+
+	return firstNames.text == secondNames.text && slices.Equal(firstNames.names, secondNames.names)
+}
+
+// annotatedNames is the text of an annotation, with the declarations behind its names.
+type annotatedNames struct {
+	text  string
+	names []*shimast.Symbol
+}
+
+func (analyzer *Analyzer) annotatedNames(declared *shape) *annotatedNames {
+	known, found := analyzer.annotations[declared]
+	if !found {
+		known = &annotatedNames{
+			text:  nodeText(sourceFileOf(declared.written), declared.written),
+			names: analyzer.namesIn(declared.written),
+		}
+		analyzer.annotations[declared] = known
+	}
+
+	return known
 }
 
 // namesIn are the declarations behind the names of an annotation.
@@ -267,9 +297,20 @@ func (analyzer *Analyzer) isLibraryInterface(declared *shape) bool {
 		return false
 	}
 
-	named := resolveTypeSymbol(analyzer.checker, declared.reference.AsTypeReferenceNode().TypeName)
+	named := analyzer.referredSymbol(declared)
 
 	return named != nil && len(named.Declarations()) > settings.EmptyLength &&
 		named.Declarations()[settings.FirstElement].Kind == shimast.KindInterfaceDeclaration &&
 		isStandardLibraryFile(sourceFileOf(named.Declarations()[settings.FirstElement]))
+}
+
+// referredSymbol is the symbol that the reference of a type names, or nil.
+func (analyzer *Analyzer) referredSymbol(declared *shape) *shimast.Symbol {
+	known, found := analyzer.referred[declared]
+	if !found {
+		known = resolveTypeSymbol(analyzer.checker, declared.reference.AsTypeReferenceNode().TypeName)
+		analyzer.referred[declared] = known
+	}
+
+	return known
 }

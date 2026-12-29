@@ -4,6 +4,7 @@
 package testenvironment
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,7 +38,17 @@ func missing(test *testing.T, what string) {
 //
 //nolint:gochecknoglobals // the tests of a package share it on purpose
 var locateZ3 = sync.OnceValues(func() (*solvers.Binary, error) {
-	return solvers.Locate(solvers.Z3, RepositoryRoot())
+	binary, locateError := solvers.Locate(solvers.Z3, RepositoryRoot())
+	if locateError != nil {
+		return nil, fmt.Errorf("locating z3: %w", locateError)
+	}
+
+	verifyError := binary.Verify()
+	if verifyError != nil {
+		return nil, fmt.Errorf("verifying z3: %w", verifyError)
+	}
+
+	return binary, nil
 })
 
 // Z3 returns the z3 binary of the platform package the repository builds

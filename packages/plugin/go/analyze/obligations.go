@@ -95,6 +95,25 @@ func (analyzer *Analyzer) hasConditions(declared *shape) bool {
 	return found
 }
 
+// isAnalysed reports whether the prover can prove every condition inside a
+// shape for a value of that shape. A condition in a part it does not analyse,
+// such as a union or a tuple, is always CP200, also for a value that was checked.
+func (analyzer *Analyzer) isAnalysed(declared *shape) bool {
+	if known, found := analyzer.analysed[declared]; found {
+		return known
+	}
+
+	known := findPart(declared, func(part *shape) bool {
+		inner, _ := optionalInner(part)
+
+		return inner.kind != shapeScalar && inner.kind != shapeObject && inner.kind != shapeArray &&
+			analyzer.hasConditions(inner)
+	}, map[*shape]bool{}) == nil
+	analyzer.analysed[declared] = known
+
+	return known
+}
+
 // obligateShape records that a value stored in a place satisfies the shape
 // declared there: every field of an object, every element of an array and
 // every number, string or boolean with a library contract.
@@ -135,18 +154,23 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 // that code can have changed through a type without these conditions cannot be
 // taken as one that has them.
 func (prover *prover) obligateUnderKeys(declared *shape, stored value, where place) {
-	if prover.analyzer.asksUnderKeys(declared) && prover.changedUnderKeys(declared, stored) {
+	if prover.analyzer.asksUnderKeys(declared) && prover.changedUnderKeys(declared, stored, map[visitedValue]bool{}) {
 		prover.obligateUnknown(declared, where, where.target.what(where.path)+
 			" (it can have been changed through a type without its conditions)")
 	}
 }
 
 // changedUnderKeys reports whether code can have changed a value, or one that a
-// literal holds, through a type without the conditions of the declared type.
-func (prover *prover) changedUnderKeys(declared *shape, stored value) bool {
+// literal holds, through a type without the conditions of the declared type. seen
+// are the values that were asked for already: a literal can name one twice.
+func (prover *prover) changedUnderKeys(declared *shape, stored value, seen map[visitedValue]bool) bool {
 	changed := identityOf(stored)
 	if changed == nil {
 		return prover.sourceChanged(declared, stored.source)
+	}
+
+	if !firstVisit(seen, stored) {
+		return false
 	}
 
 	guaranteed := changed.contractAt(prover.epoch)
@@ -155,7 +179,7 @@ func (prover *prover) changedUnderKeys(declared *shape, stored value) bool {
 	}
 
 	return slices.ContainsFunc(partsOfValue(stored), func(part value) bool {
-		return prover.changedUnderKeys(declared, part)
+		return prover.changedUnderKeys(declared, part, seen)
 	})
 }
 
@@ -321,6 +345,10 @@ func (prover *prover) obligateObject(declared *shape, stored value, where place)
 	defer recorded()
 
 	for _, declaredField := range declared.fields {
+		if prover.keepsField(declared, stored.object, declaredField) {
+			continue
+		}
+
 		prover.obligateField(declaredField, stored.object, where)
 	}
 }

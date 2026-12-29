@@ -122,8 +122,18 @@ func TestPassedNamesAreReported(test *testing.T) {
 func loaded(test *testing.T, text string) *Analyzer {
 	test.Helper()
 
+	return loadedFiles(test, map[string]string{"main.ts": text})
+}
+
+// loadedFiles is an analyzer for a program of some files; main.ts names the others.
+func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
+	test.Helper()
+
 	directory := test.TempDir()
-	writeSource(test, filepath.Join(directory, "main.ts"), text)
+	for name, text := range texts {
+		writeSource(test, filepath.Join(directory, name), text)
+	}
+
 	writeSource(test, filepath.Join(directory, "tsconfig.json"),
 		`{"compilerOptions":{"strict":true},"files":["main.ts"]}`)
 

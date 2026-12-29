@@ -83,6 +83,8 @@
     "tests/fixtures/library-runs-hidden-function",
     "tests/fixtures/library-runs-nothing-harmful",
     "tests/fixtures/library-runs-project-code",
+    "tests/fixtures/long-formulas",
+    "tests/fixtures/long-formulas-undecided",
     "tests/fixtures/loophole-declaration-errors",
     "tests/fixtures/loophole-declared-data",
     "tests/fixtures/loophole-declared-javascript",

@@ -19,16 +19,74 @@ func (prover *prover) unrolledCounterexample(current *loop, obligation *obligati
 		return ""
 	}
 
+	left := settings.EmptyLength
+
 	for iterations := range len(current.unrolled) + singleArgument {
-		if found := prover.counterexampleAfter(current, obligation, iterations); found != "" {
+		found, isLeft := prover.counterexampleAfter(current, obligation, iterations)
+		if found != "" {
 			return found
+		}
+
+		if isLeft {
+			left++
 		}
 	}
 
-	tried.unrolled = "unrolling up to " + strconv.Itoa(len(current.unrolled)) + iterationsText(len(current.unrolled)) +
-		" from the start of the loop found no counterexample"
+	tried.unrolled = current.triedIterations(left)
 
 	return ""
+}
+
+// counterexampleAfter is the counterexample after a number of iterations, or "", and
+// whether this number is left out (triedIterations).
+func (prover *prover) counterexampleAfter(current *loop, obligation *obligation, iterations int) (string, bool) {
+	asked := prover.questionAfter(current, obligation, iterations)
+	if prover.dependsOnOther(current, asked) {
+		return "", true
+	}
+
+	found := prover.counterexampleOf(asked, obligation)
+	if found == "" {
+		return "", false
+	}
+
+	if current.guardAfterBody && !prover.isInBody(current, obligation) {
+		// The iteration that ends at the condition has run, too.
+		iterations++
+	}
+
+	return "after " + strconv.Itoa(iterations) + iterationsText(iterations) + " of the " + current.kind +
+		" at " + current.location + ": " + found, false
+}
+
+// triedIterations says what the unrolling of a loop tried without a counterexample.
+// Some numbers of iterations are left out, because their state depends on another
+// loop.
+func (current *loop) triedIterations(left int) string {
+	const reason = "a value at the start of the loop comes from another loop"
+	if left > len(current.unrolled) {
+		return "bounded unrolling is not used: " + reason
+	}
+
+	tried := "unrolling up to " + strconv.Itoa(len(current.unrolled)) + iterationsText(len(current.unrolled)) +
+		" from the start of the loop found no counterexample"
+	if left == settings.EmptyLength {
+		return tried
+	}
+
+	return tried + ", without " + strconv.Itoa(left) + " of the numbers of iterations: " + reason
+}
+
+// dependsOnOther reports whether a question about a loop from its start depends on
+// the state of another loop, which the values at the start can bring in. Only the
+// invariants limit that state, so a counterexample can have a value that no run
+// reaches. The hypotheses are read as the question has them: one about the state
+// of the loop is there about its state after the iterations.
+func (prover *prover) dependsOnOther(current *loop, asked *question) bool {
+	terms := append([]smt.Term{asked.goal, asked.shown}, asked.path...)
+
+	return slices.ContainsFunc(prover.loopsBehind(terms, prover.hypothesesAt(asked.known, asked.replacements)),
+		func(behind *loop) bool { return behind != current })
 }
 
 // iterationsText is " iteration" or " iterations".
@@ -55,9 +113,9 @@ func (current *loop) stateAfter(iterations int) unrolledIteration {
 	return unrolledIteration{path: current.entryPath, state: initial, observe: nil}
 }
 
-// counterexampleAfter checks an obligation with the state of the loop after
-// a number of iterations, and returns the counterexample it finds, or "".
-func (prover *prover) counterexampleAfter(current *loop, obligation *obligation, iterations int) string {
+// questionAfter asks an obligation with the state of the loop after a number of
+// iterations.
+func (prover *prover) questionAfter(current *loop, obligation *obligation, iterations int) *question {
 	after := current.stateAfter(iterations)
 	state, path := after.state, after.path
 
@@ -79,12 +137,16 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 		shown = smt.Substitute(obligation.term, replacements)
 	}
 
-	asked := &question{
+	return &question{
 		replacements: replacements, known: prover.allPositions(), path: assumed, goal: goal, shown: shown,
 		observe: prover.unrolledObservations(current, obligation, iterations, shown, replacements),
 	}
+}
 
-	result, solveError := prover.decide(asked)
+// counterexampleOf is the counterexample that z3 finds for a question about an
+// obligation, or "".
+func (prover *prover) counterexampleOf(asked *question, obligation *obligation) string {
+	result, solveError := prover.decideWithAll(asked)
 	if solveError != nil || result.Status != smt.Disproved {
 		return ""
 	}
@@ -94,8 +156,7 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 		return ""
 	}
 
-	return "after " + strconv.Itoa(iterations) + iterationsText(iterations) + " of the " + current.kind + " at " +
-		current.location + ": " + renderModel(model, obligation.shows)
+	return renderModel(model, obligation.shows)
 }
 
 // iterationFacts tie the length of an iterated array to the iterations: the
@@ -107,13 +168,18 @@ func (prover *prover) iterationFacts(current *loop, obligation *obligation, iter
 	}
 
 	count := smt.Number(float64(iterations))
-	position := prover.obligationIndex(obligation)
-
-	if position >= current.obligations.start && position < current.obligations.end {
-		return []smt.Term{smt.Compare(settings.GreaterThan, *current.iterationLength, count)}
+	if !prover.isInBody(current, obligation) {
+		return []smt.Term{smt.Compare("===", *current.iterationLength, count)}
 	}
 
-	return []smt.Term{smt.Compare("===", *current.iterationLength, count)}
+	return []smt.Term{smt.Compare(settings.GreaterThan, *current.iterationLength, count)}
+}
+
+// isInBody reports whether an obligation stands in the body of a loop.
+func (prover *prover) isInBody(current *loop, obligation *obligation) bool {
+	position := prover.obligationIndex(obligation)
+
+	return position >= current.obligations.start && position < current.obligations.end
 }
 
 // obligationIndex is the position of an obligation in the list.

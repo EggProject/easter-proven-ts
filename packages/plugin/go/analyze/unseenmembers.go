@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -162,50 +161,50 @@ func (analyzer *Analyzer) completed(declared *shape) *shape {
 // in a member that one of the two shapes leaves out. Types that refer to each other meet a
 // question again that is still open, which then adds nothing.
 func (analyzer *Analyzer) breaksUnseen(through, value *shape) bool {
-	asked := shapePair{target: through, source: value}
-	if known, found := analyzer.unseenBreaks[asked]; found {
-		return known
+	return slices.ContainsFunc(analyzer.objectPairs.reached.in(through), func(target int) bool {
+		return slices.ContainsFunc(analyzer.objectPairs.valued.in(value), func(source int) bool {
+			return analyzer.breaksUnseenPart(objectPair{target: target, source: source})
+		})
+	})
+}
+
+func (analyzer *Analyzer) breaksUnseenPart(asked objectPair) bool {
+	pairs := analyzer.objectPairs
+
+	if answer := *pairs.at(asked); answer&unseenAsked != noAnswer {
+		return answer&unseenBroken != noAnswer
 	}
 
-	if analyzer.openBreaks[asked] {
+	target, source := pairs.reached.shapes[asked.target], pairs.valued.shapes[asked.source]
+	if target == source || analyzer.openBreaks[asked] {
 		return false
 	}
 
 	first := len(analyzer.openBreaks) == settings.EmptyLength
 	analyzer.openBreaks[asked] = true
 
-	breaks := analyzer.breaksUnseenPart(through, value)
+	breaks := analyzer.breaksUnseenIn(target, source)
 	if breaks {
-		analyzer.unseenBreaks[asked] = true
+		*pairs.at(asked) |= unseenAsked | unseenBroken
+	}
+
+	if first && !breaks {
+		analyzer.answerOpenBreaks()
 	}
 
 	if first {
-		// Only at its end one without a break is answered: every question it met has none.
-		if !breaks {
-			maps.Copy(analyzer.unseenBreaks, withoutBreak(analyzer.openBreaks))
-		}
-
 		clear(analyzer.openBreaks)
 	}
 
 	return breaks
 }
 
-func withoutBreak(asked map[shapePair]bool) map[shapePair]bool {
-	answers := make(map[shapePair]bool, len(asked))
-	for question := range asked {
-		answers[question] = false
+// answerOpenBreaks answers the questions that the first one met, when it ends without a
+// break: none of them has one.
+func (analyzer *Analyzer) answerOpenBreaks() {
+	for question := range analyzer.openBreaks {
+		*analyzer.objectPairs.at(question) |= unseenAsked
 	}
-
-	return answers
-}
-
-func (analyzer *Analyzer) breaksUnseenPart(through, value *shape) bool {
-	return slices.ContainsFunc(objectsIn(through), func(target *shape) bool {
-		return slices.ContainsFunc(objectsIn(value), func(source *shape) bool {
-			return target != source && analyzer.breaksUnseenIn(target, source)
-		})
-	})
 }
 
 func (analyzer *Analyzer) breaksUnseenIn(target, source *shape) bool {
@@ -269,9 +268,9 @@ func (analyzer *Analyzer) isOneGeneric(first, second *shape) bool {
 		return false
 	}
 
-	named := resolveTypeSymbol(analyzer.checker, first.reference.AsTypeReferenceNode().TypeName)
+	named := analyzer.referredSymbol(first)
 
-	return named != nil && named == resolveTypeSymbol(analyzer.checker, second.reference.AsTypeReferenceNode().TypeName)
+	return named != nil && named == analyzer.referredSymbol(second)
 }
 
 // breaksArguments compares the type arguments of one generic type, or of two of the

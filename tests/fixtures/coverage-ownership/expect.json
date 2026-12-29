@@ -95,6 +95,22 @@
         "contains": ["Contract not proven for argument item.price of read in readWrong."]
       },
       {
+        "code": "CP403",
+        "file": "src/callback-under-its-name.ts",
+        "line": 29,
+        "contains": [
+          "item is used after it was captured by the function at src/callback-under-its-name.ts:25, which can run after firstValueWrong returns"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/function-that-keeps-itself.ts",
+        "line": 26,
+        "contains": [
+          "item is used after it was captured by the function at src/function-that-keeps-itself.ts:21, which can run after storedByItselfWrong returns"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/library-runs-getter.ts",
         "line": 17,
@@ -221,6 +237,54 @@
         "file": "src/using-declaration.ts",
         "line": 18,
         "contains": ["Contract not proven for return value of leasedPriceWrong"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 27,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:26"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 28,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:26"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 57,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:56"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 58,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:56"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 71,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:69"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-in-a-captured-object.ts",
+        "line": 72,
+        "contains": [
+          "cart is used after it was moved into saved at src/value-in-a-captured-object.ts:69"
+        ]
       },
       {
         "code": "CP200",

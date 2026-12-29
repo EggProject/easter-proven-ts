@@ -47,7 +47,7 @@ const cases = [
       ...PLUGIN,
       "fixtures:output-folder",
       "go:analyze",
-      "go:main",
+      "go:plugin",
       "go:predicate",
       "go:smt",
       "lint-go",

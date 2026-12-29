@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"maps"
 	"slices"
 	"strconv"
 
@@ -58,7 +57,7 @@ type unrolledIteration struct {
 type loop struct {
 	stateNames map[string]bool
 	// before is the state of the bindings when the loop starts.
-	before map[*shimast.Symbol]value
+	before *sharedMap[*shimast.Symbol, value]
 	// guard is the loop condition evaluated at the start of an iteration
 	// (for, while), or nil.
 	guard *smt.Term
@@ -93,6 +92,11 @@ type loop struct {
 	bodyHypotheses int
 	observeStart   int
 	obligations    span
+	// unrolledHypotheses are the positions of the hypotheses that the unrolled
+	// iterations made.
+	unrolledHypotheses span
+	// guardAfterBody marks do...while, whose condition follows the body.
+	guardAfterBody bool
 }
 
 // loopSpecification describes a loop to runLoop.
@@ -219,7 +223,7 @@ func (prover *prover) runRepeated(code *shimast.Node, run func()) {
 	observe, text := len(prover.observe), len(prover.hypothesisText)
 
 	for exposed := len(prover.exposures); ; exposed = len(prover.exposures) {
-		prover.state = copyState(before)
+		prover.state = before.copied()
 
 		run()
 
@@ -236,28 +240,86 @@ func (prover *prover) runRepeated(code *shimast.Node, run func()) {
 
 // exposesOneOf reports whether one of the exposures gave an object that the
 // variables of a state hold to a name of a weaker type.
-func exposesOneOf(before map[*shimast.Symbol]value, exposures []exposure) bool {
-	exposed := map[*identity]bool{}
+func exposesOneOf(before *sharedMap[*shimast.Symbol, value], exposures []exposure) bool {
+	exposed := exposedSince(exposures)
+	if len(exposed) == settings.EmptyLength {
+		return false
+	}
 
-	for _, before := range exposures {
-		if before.aliasedSince == notExposed && before.object.aliasedSince != notExposed {
-			exposed[before.object] = true
+	wanted := &identitySearch{
+		holds: func(reached *identity) bool { return exposed[reached] }, seen: nil, elements: true,
+	}
+	seen := map[visitedValue]bool{}
+
+	for _, held := range before.entries() {
+		if holdsIdentity(held, wanted, seen) {
+			return true
 		}
 	}
 
-	return len(exposed) > settings.EmptyLength && holdsIdentity(slices.Collect(maps.Values(before)), exposed)
+	return false
 }
 
-func holdsIdentity(values []value, wanted map[*identity]bool) bool {
-	return slices.ContainsFunc(values, func(current value) bool {
-		if current.object != nil && current.object.merged != nil {
-			merged := current.object.merged
+// exposedSince are the objects that were exposed after the exposures were noted.
+func exposedSince(exposures []exposure) map[*identity]bool {
+	exposed := map[*identity]bool{}
 
-			return holdsIdentity([]value{objectOf(merged.whenTrue), objectOf(merged.whenFalse)}, wanted)
+	for _, noted := range exposures {
+		if noted.aliasedSince == notExposed && noted.object.aliasedSince != notExposed {
+			exposed[noted.object] = true
 		}
+	}
 
-		return wanted[identityOf(current)] || holdsIdentity(partsOfValue(current), wanted)
-	})
+	return exposed
+}
+
+// holdsIdentity reports whether a value is, can be or holds a wanted object. An array
+// also holds the elements of the arrays that it got them from, as in
+// [...load().filter(isOpen)].
+// Several values can hold one object, so each is searched once: the ways to it
+// double with every condition and every literal that names it twice.
+func holdsIdentity(current value, wanted *identitySearch, seen map[visitedValue]bool) bool {
+	if current.object != nil && current.object.merged != nil {
+		return slices.ContainsFunc(current.object.choices(), func(choice *objectValue) bool {
+			return holdsIdentity(objectOf(choice), wanted, seen)
+		})
+	}
+
+	if !firstVisit(seen, current) {
+		return false
+	}
+
+	held := identityOf(current)
+
+	return held != nil && wanted.findsAt(reachedIdentity{identity: held, elements: true}) ||
+		slices.ContainsFunc(partsOfValue(current), func(part value) bool { return holdsIdentity(part, wanted, seen) })
+}
+
+// visitedValue is an object or an array that a walk has met, as the prover knows
+// it there. One object can be known in several ways, which share its identity: a
+// literal has no type, and the variable it was assigned to gives it one.
+type visitedValue struct {
+	object *objectValue
+	array  *arrayHandle
+}
+
+func visitOf(current value) visitedValue {
+	return visitedValue{object: current.object, array: current.array}
+}
+
+// firstVisit reports whether a walk meets a value for the first time, and
+// records that it did. What is no known object is new every time.
+func firstVisit(seen map[visitedValue]bool, current value) bool {
+	visit := visitOf(current)
+	if seen[visit] {
+		return false
+	}
+
+	if identityOf(current) != nil {
+		seen[visit] = true
+	}
+
+	return true
 }
 
 // loopExit is the state after a loop and the condition under which it is left.
@@ -273,6 +335,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		stateNames:       map[string]bool{},
 		before:           nil,
 		iterationLength:  specification.iterationLength,
+		guardAfterBody:   specification.guardAfterBody,
 		guard:            nil,
 		guardText:        "",
 		location:         prover.analyzer.location(prover.file, specification.node),
@@ -294,13 +357,15 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		bodyHypotheses:   settings.EmptyLength,
 		observeStart:     len(prover.observe),
 		obligations:      span{start: settings.EmptyLength, end: settings.EmptyLength},
+
+		unrolledHypotheses: span{start: settings.EmptyLength, end: settings.EmptyLength},
 	}
 
 	prover.startLoopEpoch(specification)
-	current.before = copyState(prover.state)
+	current.before = prover.state.copied()
 
 	for _, symbol := range specification.carried {
-		prover.carry(current, symbol, current.before[symbol])
+		prover.carry(current, symbol, current.before.at(symbol))
 	}
 
 	current.stateEnd = len(prover.declarations)
@@ -314,7 +379,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 // other value is unknown in the loop and after it.
 func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value) {
 	if !initial.isScalar() {
-		prover.state[symbol] = unknownValue()
+		prover.state.set(symbol, unknownValue())
 		current.unknown = append(current.unknown, symbol)
 
 		return
@@ -334,7 +399,7 @@ func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value
 	)
 
 	carried := scalarValue(valueState)
-	prover.state[symbol] = carried.withAbsent(absentState)
+	prover.state.set(symbol, carried.withAbsent(absentState))
 	prover.observe = append(
 		prover.observe,
 		smt.Observed{Label: name + " (at the start of an iteration)", Term: valueState},
@@ -344,7 +409,7 @@ func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value
 // runMainIteration runs the body once from the state constants and records
 // the state at its end, and returns the state after the loop.
 func (prover *prover) runMainIteration(current *loop, specification *loopSpecification) loopExit {
-	headState := copyState(prover.state)
+	headState := prover.state.copied()
 	guard, stopped := prover.runIteration(specification)
 
 	current.endPath = prover.path
@@ -374,16 +439,16 @@ func (prover *prover) runMainIteration(current *loop, specification *loopSpecifi
 func (prover *prover) exitOf(
 	current *loop,
 	specification *loopSpecification,
-	headState map[*shimast.Symbol]value,
+	headState *sharedMap[*shimast.Symbol, value],
 	guard smt.Term,
 	stopped bool,
 ) loopExit {
 	exit := loopExit{values: make([]value, len(current.bindings)), condition: smt.BooleanLiteral(true)}
 
 	for index, binding := range current.bindings {
-		exit.values[index] = headState[binding.symbol]
+		exit.values[index] = headState.at(binding.symbol)
 		if specification.guardAfterBody {
-			exit.values[index] = prover.state[binding.symbol]
+			exit.values[index] = prover.state.at(binding.symbol)
 		}
 	}
 
@@ -401,7 +466,7 @@ func (prover *prover) exitOf(
 // nextValue is the value of a carried binding at the end of the body, as a
 // number, string or boolean of its sort.
 func (prover *prover) nextValue(current *loop, binding loopBinding) value {
-	next := prover.state[binding.symbol]
+	next := prover.state.at(binding.symbol)
 	sort := current.slots[binding.value].state.Sort
 
 	if !next.isScalar() || next.term.Sort != sort {
@@ -446,11 +511,11 @@ func (prover *prover) runIteration(specification *loopSpecification) (smt.Term, 
 func (prover *prover) leaveLoop(current *loop, specification *loopSpecification, exit loopExit) {
 	prover.state = current.before
 	for index, binding := range current.bindings {
-		prover.state[binding.symbol] = exit.values[index]
+		prover.state.set(binding.symbol, exit.values[index])
 	}
 
 	for _, symbol := range current.unknown {
-		prover.state[symbol] = unknownValue()
+		prover.state.set(symbol, unknownValue())
 	}
 
 	prover.path = appendTerm(current.entryPath, exit.condition)
@@ -460,7 +525,7 @@ func (prover *prover) leaveLoop(current *loop, specification *loopSpecification,
 // unroll executes up to settings.MaximumUnrolledIterations iterations from the state
 // before the loop, for bounded unrolling. Their obligations are dropped:
 // the main iteration records them. Their hypotheses stay, because they only
-// describe new constants.
+// describe new constants, but a question is asked without them first (decide).
 func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 	if current.unrollReason != "" {
 		return
@@ -473,7 +538,8 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 	), prover.path, len(
 		prover.hypothesisText,
 	)
-	prover.state, prover.path = copyState(current.before), current.entryPath
+	prover.state, prover.path = current.before.copied(), current.entryPath
+	current.unrolledHypotheses.start = len(prover.hypotheses)
 
 	for iteration := range settings.MaximumUnrolledIterations {
 		prover.startLoopEpoch(specification)
@@ -498,6 +564,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 		})
 	}
 
+	current.unrolledHypotheses.end = len(prover.hypotheses)
 	prover.obligations, prover.observe = prover.obligations[:obligations], prover.observe[:observe]
 	prover.path, prover.hypothesisText = path, prover.hypothesisText[:text]
 	prover.startLoopEpoch(specification)

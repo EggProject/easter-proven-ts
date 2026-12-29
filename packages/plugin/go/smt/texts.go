@@ -43,12 +43,14 @@ func textLength(text Term) string { return "(str.len " + text.Text + settings.Cl
 func LengthAtMost(text Term, longest float64) Term {
 	limit, _ := integerLiteral(longest)
 
-	return term("(<= "+textLength(text)+settings.Space+limit+settings.CloseParenthesis, Boolean)
+	return composed("(<= "+textLength(text)+settings.Space+limit+settings.CloseParenthesis, Boolean, text)
 }
 
 // NotShorter says that a text has at least as many code units as another one.
 func NotShorter(text, other Term) Term {
-	return term("(>= "+textLength(text)+settings.Space+textLength(other)+settings.CloseParenthesis, Boolean)
+	return composed(
+		"(>= "+textLength(text)+settings.Space+textLength(other)+settings.CloseParenthesis, Boolean, text, other,
+	)
 }
 
 // IsNotEmpty says that a text has at least one code unit.
@@ -105,17 +107,17 @@ func Slice(text Term, start float64, end *float64) Term {
 		until = clampedIndex(text, *end)
 	}
 
-	return substring(text.Text, from, difference(until, from))
+	return substring(text.Text, from, difference(until, from), text)
 }
 
 // textStart is the position of the first unit of a text.
 const textStart = "0"
 
 // substring is the part of a text from a position on with a length at most.
-func substring(text, from, length string) Term {
+func substring(text, from, length string, operands ...Term) Term {
 	call := strings.Join([]string{"(str.substr", text, from, length}, settings.Space)
 
-	return term(call+settings.CloseParenthesis, String)
+	return composed(call+settings.CloseParenthesis, String, operands...)
 }
 
 // difference is the difference of two integers.
@@ -168,7 +170,7 @@ func Trimmed(text, before, result, after Term) []Term {
 	whiteSpace := "(re.union " + strings.Join(units, settings.Space) + settings.CloseParenthesis
 	other := "(re.diff re.allchar " + whiteSpace + settings.CloseParenthesis
 	matches := func(text Term, pattern string) Term {
-		return term("(str.in_re "+text.Text+settings.Space+pattern+settings.CloseParenthesis, Boolean)
+		return composed("(str.in_re "+text.Text+settings.Space+pattern+settings.CloseParenthesis, Boolean, text)
 	}
 
 	return []Term{
@@ -194,7 +196,7 @@ func PaddedStart(text Term, length int, filler Term) Term {
 	}
 
 	limit, _ := integerLiteral(float64(length))
-	padding := substring(repeated, textStart, difference(limit, textLength(text)))
+	padding := substring(repeated, textStart, difference(limit, textLength(text)), text, filler)
 
 	return Concatenate(padding, text)
 }
@@ -202,6 +204,12 @@ func PaddedStart(text Term, length int, filler Term) Term {
 // IsTextLiteral reports whether a term is a text that is known.
 func (term *Term) IsTextLiteral() bool {
 	return term.Sort == String && strings.HasPrefix(term.Text, settings.QuotationMark)
+}
+
+// IsOperation reports whether a term is made from others: no constant, and no
+// literal of a text or a boolean.
+func (term *Term) IsOperation() bool {
+	return strings.HasPrefix(opened(*term).Text, settings.OpenParenthesis)
 }
 
 // Holds says that a text contains another one.
@@ -256,7 +264,9 @@ func Before(text, separator Term) Term {
 	position := strings.Join([]string{"(str.indexof", text.Text, separator.Text, textStart}, settings.Space)
 
 	return IfThenElse(
-		Holds(text, separator), substring(text.Text, textStart, position+settings.CloseParenthesis), text,
+		Holds(text, separator),
+		substring(text.Text, textStart, position+settings.CloseParenthesis, text, separator),
+		text,
 	)
 }
 
@@ -266,7 +276,7 @@ func Behind(text, separator Term) Term {
 	position := strings.Join([]string{"(+ (str.indexof", text.Text, separator.Text, textStart}, settings.Space) +
 		settings.CloseParenthesis + settings.Space + textLength(separator) + settings.CloseParenthesis
 
-	return substring(text.Text, position, textLength(text))
+	return substring(text.Text, position, textLength(text), text, separator)
 }
 
 // ClampedPosition is ToClampedIndex of ECMAScript as a double: the index without
