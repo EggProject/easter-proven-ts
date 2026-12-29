@@ -46,7 +46,15 @@ type callGraph struct {
 	knownShared map[sharedRun]bool
 	places      map[*shimast.Node]*sharedRuns
 	inOrder     []*recursivePart
-	undecided   []undecidedCall
+	// calls is what a place calls beside its edges.
+	calls map[*shimast.Node]*placeCalls
+	// listed are the functions of the library that end, methods their names, and changing
+	// the ones of changingFunctions. Each is filled when somebody asks for it.
+	listed   map[string]endingFunction
+	methods  map[string]bool
+	changing map[string]bool
+	// undecided are in the order in which they were found.
+	undecided []undecidedCall
 }
 
 // undecidedPlace is a reason at a place, which is recorded once.
@@ -134,7 +142,8 @@ func newEmptyGraph(analyzer *Analyzer) *callGraph {
 		parts: map[*shimast.Node]*recursivePart{}, inOrder: nil, undecided: nil,
 		files: map[*shimast.SourceFile]int{}, reasons: map[undecidedPlace]bool{},
 		shared: map[*shimast.Node][]sharedRun{}, knownShared: map[sharedRun]bool{},
-		places: map[*shimast.Node]*sharedRuns{},
+		places: map[*shimast.Node]*sharedRuns{}, calls: map[*shimast.Node]*placeCalls{}, listed: nil, methods: nil,
+		changing: nil,
 	}
 }
 

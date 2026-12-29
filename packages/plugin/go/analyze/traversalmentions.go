@@ -170,7 +170,7 @@ func (analyzer *Analyzer) runsInCall(call *shimast.Node) bool {
 		sortMethod,
 		toSortedMethod,
 	}, callee.Name().Text()) &&
-		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(callee.Expression())) != noCollection
+		analyzer.isMethodOfCollection(callee)
 }
 
 // inValues searches the functions that code can run which the search does not see.

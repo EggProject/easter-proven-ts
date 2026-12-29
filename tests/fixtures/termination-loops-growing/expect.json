@@ -89,12 +89,6 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
-        "line": 116,
-        "contains": ["Contract not proven for return value of Box.size"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/main.ts",
         "line": 126,
         "contains": [
           "end of the for loop in growingBehindGetter",

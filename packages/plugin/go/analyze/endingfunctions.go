@@ -211,15 +211,15 @@ func listFunctions() []endingGroup {
 		{arrayConstructorName, arrayClauses, fromMethod, runs.converting()},
 		{arrayConstructorName, arrayClauses, "fromAsync", runs.converting().calling(thenMethod)},
 		{
-			"IteratorObject",
+			iteratorTypeName,
 			"sec-iterator.prototype.",
 			"drop every filter find flatMap forEach map reduce some take toArray",
 			runs.overriding().calling("next return"),
 		},
 		{arrayConstructorName, arrayClauses, "isArray of", keeps},
-		{"IteratorConstructor", "sec-iterator.", "concat from zip zipKeyed", runs.converting()},
-		{"Generator", "sec-generator.prototype.", "next return throw", keeps},
-		{"AsyncGenerator", "sec-asyncgenerator-prototype-", "next return throw", keeps},
+		{iteratorConstructor, "sec-iterator.", "concat from zip zipKeyed", runs.converting()},
+		{"Generator", "sec-generator.prototype.", iteratorSteps, keeps},
+		{"AsyncGenerator", "sec-asyncgenerator-prototype-", iteratorSteps, keeps},
 	}
 }
 
@@ -242,10 +242,10 @@ func collectionFunctions() []endingGroup {
 			"symmetricDifference union", keeps.runningOwn().calling("has keys next")},
 		{weakSetTypeName, "sec-weakset.prototype.", "add delete has", keeps},
 		{"WeakRef", "sec-weak-ref.prototype.", "deref", keeps},
-		{"DisposableStack", "sec-disposablestack.prototype.", "adopt defer move use", keeps},
-		{"DisposableStack", "sec-disposablestack.prototype.", "dispose", keeps.runningHeld()},
-		{"AsyncDisposableStack", "sec-asyncdisposablestack.prototype.", "adopt defer move use", keeps},
-		{"AsyncDisposableStack", "sec-asyncdisposablestack.prototype.", "disposeAsync", keeps.runningHeld()},
+		{disposableStack, "sec-disposablestack.prototype.", "adopt defer move use", keeps},
+		{disposableStack, "sec-disposablestack.prototype.", "dispose", keeps.runningHeld()},
+		{asyncDisposableStack, "sec-asyncdisposablestack.prototype.", "adopt defer move use", keeps},
+		{asyncDisposableStack, "sec-asyncdisposablestack.prototype.", "disposeAsync", keeps.runningHeld()},
 		{mapTypeName, keyed, getOrInsertMethod, keeps},
 		{mapTypeName, keyed, getOrInsertComputedMethod, runs},
 		{weakMapTypeName, weak, getOrInsertMethod, keeps},
@@ -302,14 +302,31 @@ func named(names, added string) string {
 	return strings.ReplaceAll(names, nameSeparator, added+nameSeparator) + added
 }
 
+// matching are the members of a regular expression that a function of the library calls:
+// RegExpExec calls exec, which the program can give the object itself, and the methods of a
+// text call the ones with a well-known symbol
+// (https://tc39.es/ecma262/multipage/text-processing.html#sec-regexpexec).
+func matching() string {
+	return strings.Join([]string{
+		execMethod, symbolMember(matchMethod), symbolMember(matchAllMethod), symbolMember(replaceMethod),
+		symbolMember(searchMethod), symbolMember(splitMethod),
+	}, nameSeparator)
+}
+
 func textFunctions() []endingGroup {
 	converting := behaving(runsCallbacks).converting()
 
 	return []endingGroup{
 		{stringObject, "sec-string.prototype.", "at charAt charCodeAt codePointAt concat endsWith includes indexOf " +
-			"isWellFormed lastIndexOf localeCompare match matchAll normalize padEnd padStart repeat replace " +
-			"replaceAll search slice split startsWith substr substring toLocaleLowerCase toLocaleUpperCase " +
+			"isWellFormed lastIndexOf localeCompare normalize padEnd padStart repeat " +
+			"slice startsWith substr substring toLocaleLowerCase toLocaleUpperCase " +
 			"toLowerCase toString toUpperCase toWellFormed trim trimEnd trimStart valueOf", converting.runningOwn()},
+		{
+			stringObject,
+			"sec-string.prototype.",
+			"match matchAll replace replaceAll search split",
+			converting.runningOwn().calling(matching()),
+		},
 		{stringConstructorName, "sec-string.", "fromCharCode fromCodePoint raw", converting},
 		{"NumberConstructor", "sec-number.", "isFinite isInteger isNaN isSafeInteger parseFloat parseInt", converting},
 		{
@@ -329,7 +346,12 @@ func textFunctions() []endingGroup {
 		{"BigIntConstructor", "sec-bigint.", "asIntN asUintN", converting},
 		{symbolConstructorName, "sec-symbol.", "for keyFor", converting},
 		{symbolTypeName, "sec-symbol.prototype.", "toString valueOf", converting},
-		{"RegExp", "sec-regexp.prototype.", "exec test toString", converting.runningOwn()},
+		{
+			regularExpressionName,
+			"sec-regexp.prototype.",
+			"exec test toString",
+			converting.runningOwn().calling(matching()),
+		},
 		{"DateConstructor", "sec-date.", "now parse UTC", converting},
 		{dateObject, "sec-date.prototype.", "getDate getDay getFullYear getHours getMilliseconds getMinutes getMonth " +
 			"getSeconds getTime getTimezoneOffset getUTCDate getUTCDay getUTCFullYear getUTCHours getUTCMilliseconds " +
@@ -491,6 +513,8 @@ func symbolFunctions() []endingGroup {
 
 	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
 
+	matches := runs.runningOwn().calling(matching())
+
 	return []endingGroup{
 		{"", "sec-array.prototype-%symbol.iterator%", named("Array ReadonlyArray", iteratorSuffix), keeps},
 		{"", "sec-%typedarray%.prototype-%symbol.iterator%", named(typedArrayNames(), iteratorSuffix), keeps},
@@ -498,11 +522,11 @@ func symbolFunctions() []endingGroup {
 		{"", "sec-map.prototype-%symbol.iterator%", named("Map ReadonlyMap", iteratorSuffix), keeps},
 		{"", "sec-set.prototype-%symbol.iterator%", named(everySet, iteratorSuffix), keeps},
 		{"", "sec-%iteratorprototype%-%symbol.iterator%", named(iterators, iteratorSuffix), keeps},
-		{"", "sec-regexp.prototype-%symbol.match%", "RegExp.[Symbol.match]", runs.runningOwn()},
-		{"", "sec-regexp-prototype-%symbol.matchall%", "RegExp.[Symbol.matchAll]", runs.runningOwn()},
-		{"", "sec-regexp.prototype-%symbol.replace%", "RegExp.[Symbol.replace]", runs.runningOwn()},
-		{"", "sec-regexp.prototype-%symbol.search%", "RegExp.[Symbol.search]", runs.runningOwn()},
-		{"", "sec-regexp.prototype-%symbol.split%", "RegExp.[Symbol.split]", runs.runningOwn()},
+		{"", "sec-regexp.prototype-%symbol.match%", "RegExp.[Symbol.match]", matches},
+		{"", "sec-regexp-prototype-%symbol.matchall%", "RegExp.[Symbol.matchAll]", matches},
+		{"", "sec-regexp.prototype-%symbol.replace%", "RegExp.[Symbol.replace]", matches},
+		{"", "sec-regexp.prototype-%symbol.search%", "RegExp.[Symbol.search]", matches},
+		{"", "sec-regexp.prototype-%symbol.split%", "RegExp.[Symbol.split]", matches},
 		{"", "sec-symbol.prototype-%symbol.toprimitive%", "Symbol.[Symbol.toPrimitive]", keeps},
 		{"", "sec-date.prototype-%symbol.toprimitive%", "Date.[Symbol.toPrimitive]", runs.runningOwn()},
 		{"", "sec-function.prototype-%symbol.hasinstance%", "Function.[Symbol.hasInstance]", keeps.converting()},

@@ -49,9 +49,41 @@ export function f(box: Box): number {
   return sum;
 }
 
+=== an iterator that Object.assign gives a list
+want: [CP200] End not proven for the for...of over found in f
+want: the program replaces an operation of the built-in lists
+// The key is a symbol, so the name of the member stands nowhere.
+const found: number[] = [2];
+export function setUp(): void {
+  Object.assign(found, {
+    [Symbol.iterator]: (): Iterator<number> => ({
+      next: (): IteratorResult<number> => ({ done: false, value: 1 }),
+    }),
+  });
+}
+export function f(): number {
+  let last = 0;
+  for (const value of found) {
+    last = value;
+  }
+  return last;
+}
+
+=== elements that Object.assign gives a list
+// A number is no method, whatever its key is.
+export function f(items: readonly number[]): number {
+  const copy: number[] = [];
+  Object.assign(copy, { [String(items.length)]: 1 });
+  let last = copy.length;
+  for (const item of items) {
+    last = item;
+  }
+  return last;
+}
+
 === a called proxy
 want: [CP200] End not proven for the for...of over list in f
-want: run(list)
+want: given.at(0)?.push(1)
 // The handler runs in place of the function.
 const list: number[] = [1];
 const run: (items: number[]) => void = new Proxy((_items: number[]): void => {}, {

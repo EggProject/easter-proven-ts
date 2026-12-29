@@ -282,6 +282,73 @@ func Conjuncts(current Term) []Term {
 	return conjuncts
 }
 
+// Affirmed is what a negation negates, or the term itself when it is none.
+func Affirmed(current Term) Term {
+	content := opened(current)
+
+	parts := listParts(content.Text)
+	if len(parts) == settings.EmptyLength || parts[settings.FirstElement] != listNot {
+		return current
+	}
+
+	return Affirmed(termWith(parts[len(parts)-singleTerm], Boolean, content.uses))
+}
+
+// Required are terms that follow from a term, each once: its conjuncts and, where two paths
+// come together in an if-then-else, what both of them require.
+func Required(current Term) []Term {
+	return requirements{}.of(current)
+}
+
+// requirements are the answers of Required by the text of a term. Both paths behind a branch
+// have the conditions in front of it, so without them the work would double at each branch.
+type requirements map[string][]Term
+
+func (known requirements) of(current Term) []Term {
+	if required, found := known[current.Text]; found {
+		return required
+	}
+
+	var required []Term
+
+	added := map[string]bool{}
+
+	for _, conjunct := range Conjuncts(current) {
+		for _, one := range append([]Term{conjunct}, known.byBoth(conjunct)...) {
+			if !added[one.Text] {
+				added[one.Text] = true
+				required = append(required, one)
+			}
+		}
+	}
+
+	known[current.Text] = required
+
+	return required
+}
+
+// byBoth are the terms that both results of an if-then-else require.
+func (known requirements) byBoth(conjunct Term) []Term {
+	content := opened(conjunct)
+
+	parts := listParts(content.Text)
+	if len(parts) != conditionalParts || parts[settings.FirstElement] != listChoice {
+		return nil
+	}
+
+	first := known.of(termWith(parts[len(parts)-singleTerm-singleTerm], Boolean, content.uses))
+	inSecond := map[string]bool{}
+
+	for _, other := range known.of(termWith(parts[len(parts)-singleTerm], Boolean, content.uses)) {
+		inSecond[other.Text] = true
+	}
+
+	return slices.DeleteFunc(slices.Clone(first), func(one Term) bool { return !inSecond[one.Text] })
+}
+
+// conditionalParts are the parts of (ite condition first second).
+const conditionalParts = 4
+
 // Relax turns a strict comparison of two doubles into the comparison that
 // also holds when they are equal (< into <=, > into >=), and reports false
 // for any other term.

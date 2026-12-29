@@ -99,7 +99,8 @@ func (prover *prover) holds(knowledge *roundKnowledge, goal smt.Term) bool {
 
 // startCandidates are predicates about the numbers of a loop that can hold in every
 // round and that no condition of the library has to name: a number is an integer, is
-// finite, and stays on one side of zero or of its value in front of the loop.
+// finite, and stays on one side of zero or of its value in front of the loop, or is the
+// result of a search.
 func startCandidates(current *loop) []candidate {
 	var candidates []candidate
 
@@ -115,6 +116,7 @@ func startCandidates(current *loop) []candidate {
 			smt.IsInteger(slot.state), smt.IsFinite(slot.state),
 			smt.Compare(settings.GreaterOrEqual, slot.state, nothing),
 			smt.Compare(settings.LessOrEqual, slot.state, nothing),
+			smt.Compare(settings.GreaterOrEqual, slot.state, smt.Number(noPosition)),
 			smt.Compare(settings.GreaterOrEqual, slot.state, slot.initial),
 			smt.Compare(settings.LessOrEqual, slot.state, slot.initial),
 		} {
@@ -180,9 +182,9 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 // measuresOfVariable are the directions in which one variable of a loop can move.
 func (prover *prover) measuresOfVariable(current *loop, binding *loopBinding, loopNode *shimast.Node) []measure {
 	value, absent := &current.slots[binding.value], &current.slots[binding.absent]
-	state := prover.overState(value.state, current)
-	next := prover.overState(value.next, current)
-	present := []smt.Term{smt.Not(absent.state), smt.Not(prover.overState(absent.next, current))}
+	state := prover.overRound(value.state, current)
+	next := prover.overRound(value.next, current)
+	present := []smt.Term{smt.Not(absent.state), smt.Not(prover.overRound(absent.next, current))}
 
 	moving := func(strict, weak smt.Term) measure {
 		return measure{
@@ -248,11 +250,11 @@ func (found *growth) isAssignedElsewhere(symbol *shimast.Symbol) bool {
 func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKnowledge {
 	path := make([]smt.Term, settings.EmptyLength, len(current.endPath))
 	for _, condition := range current.endPath {
-		path = append(path, prover.overState(condition, current))
+		path = append(path, prover.overRound(condition, current))
 	}
 
 	found := prover.analyzer.growthIn(loopNode)
-	path = slices.DeleteFunc(path, prover.doubtOf(current, found).isAbout)
+	path = conditionsWithout(path, prover.doubtOf(current, found).isAbout)
 
 	replaced := prover.analyzer.searchListReplacements()
 	if found.isNone() && replaced.changed == "" && replaced.arrays == "" {
@@ -264,6 +266,26 @@ func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKn
 	}
 
 	return prover.steadyKnowledge(current, found, path)
+}
+
+// conditionsWithout are the conditions of a path without those that say something about a
+// value that isDoubted knows. What such a condition says beside this stays: behind
+// if (item === undefined) { continue; } one condition holds both paths, and each of them
+// says that index < items.length.
+func conditionsWithout(path []smt.Term, isDoubted func(condition smt.Term) bool) []smt.Term {
+	kept := make([]smt.Term, settings.EmptyLength, len(path))
+
+	for _, condition := range path {
+		if !isDoubted(condition) {
+			kept = append(kept, condition)
+
+			continue
+		}
+
+		kept = append(kept, slices.DeleteFunc(smt.Required(condition), isDoubted)...)
+	}
+
+	return kept
 }
 
 // steadyKnowledge is what may be assumed about a round of a loop that can make

@@ -1,0 +1,251 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/for-each-in-a-loop.ts",
+        "line": 7,
+        "contains": [
+          "Contract not proven for end of the while loop in forEachInALoop.",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/group-alias-later.ts",
+        "line": 4,
+        "contains": ["from is stored in map: from is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/group-alias-later.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over from in groupAliasLater.",
+          "names.push(value) at src/group-alias-later.ts:10 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/group-given-map.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over from in groupGivenMap.",
+          "names.push(value) at src/group-given-map.ts:8 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/group-given-map.ts",
+        "line": 15,
+        "contains": ["(anonymous function) needs an explicit return type annotation."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/group-given-map.ts",
+        "line": 17,
+        "contains": [
+          "all and new Map([[\"a\", all]]) are passed to groupGivenMap together, and parameter result of groupGivenMap can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/group-map-of-map.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over from in groupMapOfMap.",
+          "names.push(value) at src/group-map-of-map.ts:7 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/group-record-alias.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over from in groupRecordAlias.",
+          "names.push(value) at src/group-record-alias.ts:6 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/group-returned.ts",
+        "line": 5,
+        "contains": ["result is used after it was moved into keep at src/group-returned.ts:4."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/group-returned.ts",
+        "line": 10,
+        "contains": [
+          "from is used after it was moved into one at src/group-returned.ts:10 in an earlier iteration of the loop."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/group-returned.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the for...of over from in groupReturned.",
+          "names.push(value) at src/group-returned.ts:15 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/group-returned.ts",
+        "line": 13,
+        "contains": ["from is used after it was moved into one at src/group-returned.ts:10."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/group-same-list.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over from in groupSameList.",
+          "names.push(value) at src/group-same-list.ts:10 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/group-set-of-from.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over from in groupSetOfFrom.",
+          "names.push(value) at src/group-set-of-from.ts:6 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper-same.ts",
+        "line": 4,
+        "contains": [
+          "Contract not proven for end of the while loop in helperSame.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/in-a-callback.ts",
+        "line": 9,
+        "contains": [
+          "Contract not proven for end of the while loop in (anonymous function).",
+          "no variable of the loop changes in a way that brings its end closer: it only waits until something else changes"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inner-stays.ts",
+        "line": 4,
+        "contains": [
+          "Contract not proven for end of the for loop in innerStays.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/made-by-callback.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over values in madeByCallback.",
+          "names.push(value) at src/made-by-callback.ts:10 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/made-by-callback.ts",
+        "line": 9,
+        "contains": [
+          "result is used after it was moved into parameter the elements of result.forEach at src/made-by-callback.ts:4, which stores it at src/made-by-callback.ts:5."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/made-by-callback.ts",
+        "line": 10,
+        "contains": [
+          "names is used after it was moved into parameter the elements of result.forEach at src/made-by-callback.ts:4, which stores it at src/made-by-callback.ts:5."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/made-list-goes-into-the-parameter.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over from in madeListGoesIntoTheParameter.",
+          "from.set(name + \"b\", names) at src/made-list-goes-into-the-parameter.ts:8 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/made-list-goes-into-the-parameter.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over values in madeListGoesIntoTheParameter.",
+          "names.push(value) at src/made-list-goes-into-the-parameter.ts:6 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/made-list-shared-by-name.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over values in madeListSharedByName.",
+          "names.push(value) at src/made-list-shared-by-name.ts:6 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/made-map-taken-from.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over values in madeMapTakenFrom.",
+          "names.push(value) at src/made-map-taken-from.ts:9 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-same.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for end of the while loop in patternSame.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/taken-by-alias.ts",
+        "line": 6,
+        "contains": [
+          "Contract not proven for end of the while loop in Jobs.run.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/taken-by-subclass.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for end of the while loop in Jobs.run.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/taken-in-a-branch.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for end of the while loop in Jobs.run.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/truthy-half.ts",
+        "line": 3,
+        "contains": [
+          "Contract violated: end of the while loop in truthyHalf can break that every run of the loop ends."
+        ]
+      }
+    ]
+  }
+}

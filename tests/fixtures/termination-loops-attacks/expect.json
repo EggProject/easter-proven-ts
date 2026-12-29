@@ -218,7 +218,7 @@
         "file": "src/hidden-growth.ts",
         "line": 37,
         "contains": [
-          "end of the for...of loop in boundElement",
+          "End not proven for the for...of over from in boundElement.",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -260,12 +260,6 @@
           "End not proven for the for...of over from in ownMember",
           "runForever of @easter-proven-ts/types"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/hidden-growth.ts",
-        "line": 85,
-        "contains": ["end of the for loop in sameShape", "runForever of @easter-proven-ts/types"]
       },
       {
         "code": "CP401",
@@ -545,15 +539,6 @@
         "line": 57,
         "contains": [
           "End not proven for the for...of over values in byDefault",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-list.ts",
-        "line": 76,
-        "contains": [
-          "End not proven for the for...of over values in Replaced.addAll",
           "runForever of @easter-proven-ts/types"
         ]
       },

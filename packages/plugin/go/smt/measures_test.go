@@ -1,8 +1,11 @@
 package smt_test
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -31,6 +34,23 @@ func TestHasOperationOn(test *testing.T) {
 		if smt.HasOperationOn(asked.term, asked.sort) != asked.want {
 			test.Errorf("%s has an operation on %v: want %t", asked.term.Text, asked.sort, asked.want)
 		}
+	}
+}
+
+// TestIsShorterDefinesItsTexts verifies that the question about two long texts declares every
+// name that stands in place of one of them.
+func TestIsShorterDefinesItsTexts(test *testing.T) {
+	test.Parallel()
+
+	letter := smt.Variable("letter", smt.String)
+
+	text := smt.Concatenate(letter, letter)
+	for strings.HasPrefix(text.Text, settings.OpenParenthesis) {
+		text = smt.Concatenate(text, letter)
+	}
+
+	if !slices.Contains(smt.Symbols(smt.IsShorter(letter, text)), "str.++") {
+		test.Error("the text has a name that nothing defines")
 	}
 }
 

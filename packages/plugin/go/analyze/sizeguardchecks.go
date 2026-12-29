@@ -304,12 +304,46 @@ func (analyzer *Analyzer) guardLimits(edits *fileEdits, loop *shimast.Node, limi
 
 	for _, read := range reads {
 		state := names[nodeText(edits.file, read)]
-		direction := strconv.Itoa(int(limits[read]))
-		others := []string{"", state, direction, analyzer.guardedName(edits, read)}
-
-		edits.wrap(read, settings.OpenParenthesis+state+assignment+edits.prefix+limitHelper+settings.OpenParenthesis,
-			strings.Join(others, argumentSeparator)+settings.CloseParenthesis)
+		analyzer.guardLimit(edits, read, limits[read], state, analyzer.largestLimit(loop, read, limits[read], state))
 	}
+}
+
+// guardLimit checks one read of a limit, whose last value is in the variable state.
+func (analyzer *Analyzer) guardLimit(
+	edits *fileEdits, read *shimast.Node, direction limitGuard, state, largest string,
+) {
+	others := []string{"", largest, strconv.Itoa(int(direction)), analyzer.guardedName(edits, read)}
+
+	before := settings.OpenParenthesis + state + assignment + edits.prefix + limitHelper + settings.OpenParenthesis
+	after := strings.Join(others, argumentSeparator) + settings.CloseParenthesis
+
+	if direction == fallsAlways && !isLengthRead(read) {
+		// The list itself is read: its length is checked, and then the list is given.
+		before = settings.OpenParenthesis + before
+		after = memberSeparator + lengthProperty + after + argumentSeparator + nodeText(edits.file, read) +
+			settings.CloseParenthesis
+	}
+
+	edits.wrap(read, before, after)
+}
+
+// largestLimit is the text of what a read may be at most: the last value, or the length that
+// the loop itself gives the list by a write at a number.
+func (analyzer *Analyzer) largestLimit(
+	loop, read *shimast.Node, direction limitGuard, state string,
+) string {
+	if direction != neverRises || !isLengthRead(read) {
+		return state
+	}
+
+	longest := analyzer.growthIn(loop).numberedLength(read.Expression())
+	if longest == settings.Zero {
+		return state
+	}
+
+	limit := strconv.FormatFloat(longest, 'f', settings.EmptyLength, settings.DoubleBits)
+
+	return settings.OpenParenthesis + state + " < " + limit + " ? " + limit + " : " + state + settings.CloseParenthesis
 }
 
 // firstLimit is the limit before the first read: the largest length there is, or a
@@ -318,10 +352,12 @@ func firstLimit(read *shimast.Node, direction limitGuard) string {
 	switch {
 	case direction == staysSame:
 		return undefinedText
+	case direction == fallsAlways:
+		return infinityName
 	case read.Name().Text() == lengthProperty:
 		return strconv.Itoa(longestArray)
 	case direction == neverRises:
-		return "Infinity"
+		return infinityName
 	default:
 		return "-Infinity"
 	}

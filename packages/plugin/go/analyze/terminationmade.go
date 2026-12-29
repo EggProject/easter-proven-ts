@@ -174,3 +174,117 @@ func (search *madeSearch) setsMade(use *shimast.Node) bool {
 		len(call.Arguments()) == argumentsOfSetting && !hidesArguments(call) &&
 		search.isMade(call.Arguments()[settings.SecondArgument])
 }
+
+// staysInside reports whether every value of an expression was made in this call of a
+// function and stays in the variables that hold it while a loop runs, such as the lists in
+// const groups = new Map<string, string[]>(): then no other expression stands for one.
+func (analyzer *Analyzer) staysInside(expression, other, loop *shimast.Node) bool {
+	function := outerFunction(loop)
+	search := &madeSearch{analyzer: analyzer, function: function, variables: map[*shimast.Symbol]bool{}}
+
+	if function == nil || !search.isMade(expression) || holdsOutsideFunctions(other, search.isHolder) {
+		return false
+	}
+
+	return search.keepsAllUntil(analyzer.outermostLoop(loop, function).End())
+}
+
+// outermostLoop is the outermost loop around a loop in a function, or the loop itself.
+func (analyzer *Analyzer) outermostLoop(loop, function *shimast.Node) *shimast.Node {
+	for around := analyzer.loopAround(loop); around != nil && isInside(around, function); {
+		loop, around = around, analyzer.loopAround(around)
+	}
+
+	return loop
+}
+
+// keepsAllUntil reports whether every use of the variables before a position keeps their
+// values. The uses in other functions count wherever they stand.
+func (search *madeSearch) keepsAllUntil(end int) bool {
+	for symbol := range search.variables {
+		if !search.analyzer.everyUse(symbol, func(use *shimast.Node) bool {
+			return outerFunction(use) == search.function && use.Pos() >= end || search.keeps(use)
+		}) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// isHolder reports whether an expression names one of the variables that were looked at.
+func (search *madeSearch) isHolder(expression *shimast.Node) bool {
+	symbol := search.analyzer.variableOf(expression)
+
+	return symbol != nil && search.variables[symbol]
+}
+
+// keeps reports whether the place of an expression gives its value to nothing but the
+// variables that were looked at, and to the caller at the end.
+func (search *madeSearch) keeps(expression *shimast.Node) bool {
+	node := withOuter(expression)
+	parent := node.Parent
+
+	switch parent.Kind {
+	case shimast.KindVariableDeclaration:
+		return parent.Name() == node || search.isHolder(parent.Name())
+	case shimast.KindReturnStatement, shimast.KindExpressionStatement, shimast.KindIfStatement,
+		shimast.KindTypeOfExpression:
+		return true
+	case shimast.KindBinaryExpression:
+		return search.keepsOperand(parent, node)
+	case shimast.KindConditionalExpression:
+		return parent.AsConditionalExpression().Condition == node || search.keeps(parent)
+	case shimast.KindCallExpression:
+		return search.setsInHolder(parent, node)
+	default:
+		return search.keepsMember(parent, node)
+	}
+}
+
+func (search *madeSearch) keepsOperand(operation, operand *shimast.Node) bool {
+	sides := operation.AsBinaryExpression()
+
+	switch sides.OperatorToken.Kind {
+	case shimast.KindEqualsToken, shimast.KindQuestionQuestionEqualsToken, shimast.KindBarBarEqualsToken:
+		return search.isHolder(sides.Left) && (sides.Left == operand || sides.Right == operand) &&
+			withOuter(operation).Parent.Kind == shimast.KindExpressionStatement
+	case shimast.KindQuestionQuestionToken, shimast.KindBarBarToken:
+		return search.keeps(operation)
+	default:
+		_, isEquality := equalityOperators()[sides.OperatorToken.Kind]
+
+		return isEquality
+	}
+}
+
+// keepsMember is keeps for the object of an access: a member that is no object, a method of
+// the library that gets no function and whose result is dropped or is no object, and what
+// groups.get(key) gives where that stays inside.
+func (search *madeSearch) keepsMember(access, object *shimast.Node) bool {
+	if !isMemberAccess(access) || access.Expression() != object {
+		return false
+	}
+
+	analyzer := search.analyzer
+	call := callOf(access)
+
+	if call == nil {
+		return analyzer.isPrimitive(access)
+	}
+
+	if analyzer.useOfMember(access) == sharesValue ||
+		slices.ContainsFunc(call.Arguments(), analyzer.mayBeFunction) {
+		return false
+	}
+
+	return withOuter(call).Parent.Kind == shimast.KindExpressionStatement || analyzer.isPrimitive(call) ||
+		access.Kind == shimast.KindPropertyAccessExpression && access.Name().Text() == getMethod && search.keeps(call)
+}
+
+// setsInHolder reports whether a call is groups.set(key, value) for one of the variables.
+func (search *madeSearch) setsInHolder(call, value *shimast.Node) bool {
+	return isMethodCall(call, setMethod) && slices.Contains(call.Arguments(), value) &&
+		search.isHolder(skipOuter(call.Expression()).Expression()) &&
+		withOuter(call).Parent.Kind == shimast.KindExpressionStatement
+}

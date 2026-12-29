@@ -1,0 +1,75 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "bytes.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "callback-parameter.js",
+      "expression": "module.probe()",
+      "returns": 6
+    },
+    {
+      "module": "generator-call.js",
+      "expression": "module.probe()",
+      "returns": ["a", "a"]
+    },
+    {
+      "module": "group-objects.js",
+      "expression": "module.probe()",
+      "returns": 2
+    },
+    {
+      "module": "instance-of.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "library-calls.js",
+      "expression": "module.probe()",
+      "returns": "c|{\"name\":\"a\",\"count\":0,\"tags\":[\"b\"],\"scores\":{\"c\":1}}|a|a|1970-01-01T00:00:00.000Z|A|a|{\"name\":\"a\",\"count\":0,\"tags\":[\"b\"],\"scores\":{\"c\":1}}|1"
+    },
+    {
+      "module": "matches.js",
+      "expression": "module.probe()",
+      "returns": ["a", "a"]
+    },
+    {
+      "module": "new-method.js",
+      "expression": "module.probe()",
+      "returns": "a"
+    },
+    {
+      "module": "static.js",
+      "expression": "module.probe()",
+      "returns": "a"
+    },
+    {
+      "module": "subclass.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "this-add.js",
+      "expression": "module.probe()"
+    },
+    {
+      "module": "this-walk.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "throw-catch.js",
+      "expression": "module.probe()",
+      "returns": ["no name"]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -13,6 +14,8 @@ import (
 // Set, a Map or a text another iterator, push, pop, shift, unshift or length than
 // ECMAScript does, or "" for a kind that does not occur.
 type listReplacements struct {
+	// given are the names of the methods that Object.assign gives a list, a Set or a Map.
+	given map[string]bool
 	// arrays is a place that can make such a list: a class that extends a built-in
 	// one and declares such an operation, a Proxy, or an assertion that makes a list
 	// of an object that is none.
@@ -42,6 +45,9 @@ func (analyzer *Analyzer) replacedOperationOf(list *shimast.Node) string {
 		return found.changed
 	case analyzer.isArrayLike(analyzer.presentType(list)):
 		return found.arrays
+	case analyzer.hasLengthOfList(list):
+		// Such as string[] | string, or a list of the library with further fields.
+		return cmp.Or(found.arrays, found.collections)
 	default:
 		return found.collections
 	}
@@ -76,7 +82,9 @@ func (analyzer *Analyzer) searchListReplacements() *listReplacements {
 		return analyzer.listOperations
 	}
 
-	found := &listReplacements{arrays: "", collections: "", changed: "", prototypes: false, texts: false}
+	found := &listReplacements{
+		given: map[string]bool{}, arrays: "", collections: "", changed: "", prototypes: false, texts: false,
+	}
 	analyzer.listOperations = found
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -98,6 +106,10 @@ func (analyzer *Analyzer) collectReplacements(
 	}
 
 	if found.changed == "" && analyzer.changesLists(node) {
+		found.changed = analyzer.location(file, node)
+	}
+
+	if found.changed == "" && analyzer.assignsUnknownMethods(node, found.given) {
 		found.changed = analyzer.location(file, node)
 	}
 
@@ -196,6 +208,54 @@ func (analyzer *Analyzer) changesLists(node *shimast.Node) bool {
 	return changes
 }
 
+// assignsUnknownMethods notes the names of the methods that Object.assign gives a list, a Set
+// or a Map, and reports whether it can give others too.
+func (analyzer *Analyzer) assignsUnknownMethods(call *shimast.Node, given map[string]bool) bool {
+	if call.Kind != shimast.KindCallExpression || writerName(calleeOf(call)) != assignMethod ||
+		len(call.Arguments()) == settings.EmptyLength {
+		return false
+	}
+
+	target := analyzer.checker.GetTypeAtLocation(call.Arguments()[settings.FirstArgument])
+
+	return !saysNothing(target) && analyzer.mayBeList(target) &&
+		slices.ContainsFunc(call.Arguments()[settings.SecondArgument:], func(source *shimast.Node) bool {
+			return source.Kind == shimast.KindSpreadElement ||
+				!analyzer.noteNames(analyzer.checker.GetTypeAtLocation(source), given)
+		})
+}
+
+// noteNames notes the names of the members that a value of a type has, and reports whether
+// these are all that can be a function. What a list itself has are its elements, and a member
+// with a symbol as its key can be the iterator, which every traversal runs.
+func (analyzer *Analyzer) noteNames(current *shimchecker.Type, given map[string]bool) bool {
+	if saysNothing(current) {
+		return false
+	}
+
+	others := analyzer.checker.GetStringIndexType(current)
+	isWhole := others == nil || isPrimitiveType(others)
+
+	if !analyzer.isArrayLike(current) {
+		for _, member := range analyzer.checker.GetPropertiesOfType(current) {
+			given[member.Name()] = true
+			isWhole = isWhole && !isSymbolName(member.Name())
+		}
+	}
+
+	return isWhole
+}
+
+// givesMethod reports whether the program gives the object of a call another method with the
+// name that the call uses, as in list.at = own. A class that extends a list, and a function
+// that defines members of every name, count for every method (searchListReplacements).
+func (analyzer *Analyzer) givesMethod(object *shimast.Node, method string) bool {
+	return !analyzer.isPrimitive(object) && (analyzer.searchListReplacements().given[method] ||
+		slices.ContainsFunc(analyzer.accessorsByName()[method], func(code memberCode) bool {
+			return code.changed != nil && analyzer.canServe(code, object)
+		}))
+}
+
 // definesOperation reports whether a name is one of a function that gives an object
 // other operations, unless it is called for an object of a class of the program.
 func (analyzer *Analyzer) definesOperation(name *shimast.Node) bool {
@@ -249,7 +309,8 @@ func (analyzer *Analyzer) isPrototypeOfAnotherClass(name *shimast.Node) bool {
 
 	class := skipOuter(access.Expression())
 
-	return class.Kind == shimast.KindIdentifier && class.Text() != stringObject && class.Text() != "RegExp" &&
+	return class.Kind == shimast.KindIdentifier && class.Text() != stringObject &&
+		class.Text() != regularExpressionName &&
 		(analyzer.isGlobalLibrary(class) || analyzer.declaredClass(class) != nil)
 }
 

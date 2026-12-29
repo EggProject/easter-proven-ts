@@ -3,10 +3,12 @@ package analyze
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -48,14 +50,22 @@ func skipOuter(node *shimast.Node) *shimast.Node {
 	}
 }
 
-// condition evaluates a branch condition. A condition that is not a boolean
-// (truthiness of a number, a string or an object) is an unanalysed boolean.
+// condition evaluates a branch condition. A number is true unless it is zero or NaN
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toboolean). The
+// truthiness of a string is an unanalysed boolean.
 func (prover *prover) condition(node *shimast.Node) smt.Term {
 	result := prover.value(node)
 
 	switch {
 	case result.isScalar() && result.term.Sort == smt.Boolean:
 		return smt.And(smt.Not(absentTerm(result)), result.term)
+	case result.isScalar() && result.term.Sort == smt.Float:
+		nothing := smt.Number(settings.Zero)
+
+		return smt.And(smt.Not(absentTerm(result)), smt.Or(
+			smt.Compare(settings.LessThan, result.term, nothing),
+			smt.Compare(settings.GreaterThan, result.term, nothing),
+		))
 	case result.object != nil || result.array != nil:
 		// An object or array is truthy; undefined is not.
 		return smt.Not(absentTerm(result))
@@ -282,7 +292,7 @@ func (prover *prover) globalNumber(identifier *shimast.Node) (value, bool) {
 		return unknownValue(), false
 	}
 
-	globals := map[string]float64{"NaN": math.NaN(), "Infinity": math.Inf(settings.PositiveSign)}
+	globals := map[string]float64{"NaN": math.NaN(), infinityName: math.Inf(settings.PositiveSign)}
 
 	number, found := globals[identifier.Text()]
 	if !found {
@@ -331,17 +341,50 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	name := access.Name().Text()
 
 	switch {
-	case name == lengthProperty && object.isScalar() && object.term.Sort == smt.String:
-		length := prover.lengthOfText(object.term, nodeText(prover.file, node))
-
-		return scalarValue(prover.whenPresent(node, absentTerm(object), length))
-	case name == lengthProperty && object.array != nil:
-		return scalarValue(prover.snapshotOf(object.array).length)
+	case name == lengthProperty && object.object == nil:
+		return prover.lengthOf(node, object)
 	case object.object != nil:
 		return prover.readField(object.object, name, node)
 	default:
 		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
+}
+
+// lengthOf is the value of value.length: known for a text and for an array of the prover, a
+// length for every other list, and nothing for anything else.
+func (prover *prover) lengthOf(node *shimast.Node, object value) value {
+	switch {
+	case object.isScalar() && object.term.Sort == smt.String:
+		length := prover.lengthOfText(object.term, nodeText(prover.file, node))
+
+		return scalarValue(prover.whenPresent(node, absentTerm(object), length))
+	case object.array != nil:
+		return scalarValue(prover.snapshotOf(object.array).length)
+	case prover.analyzer.hasLengthOfList(node.Expression()):
+		// The array has its own check of the length at run time; its elements are not known.
+		length := prover.opaqueOf(node, nodeText(prover.file, node))
+		prover.assume([]smt.Term{textLengthFact(length.term)}, nodeText(prover.file, node)+": a length")
+
+		return length
+	default:
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+}
+
+// hasLengthOfList reports whether every value of an expression is a list or a text, so
+// that its length is an integer from 0 to 2 ** 53 - 1, whatever the type says further
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-lengthofarraylike).
+func (analyzer *Analyzer) hasLengthOfList(expression *shimast.Node) bool {
+	current := analyzer.checker.GetTypeAtLocation(expression)
+	if current == nil {
+		return false
+	}
+
+	return !slices.ContainsFunc(membersOf(current), func(member *shimchecker.Type) bool {
+		kind := analyzer.collectionOf(member)
+
+		return kind != listCollection && kind != fixedCollection
+	})
 }
 
 // literalIndex returns the array index a value is when it is a number

@@ -1,0 +1,413 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// This file decides whether a loop takes at least one element from a list in every round:
+// the condition asks the list for an element, every path of a round takes one or puts a
+// shorter list in its place, and the code of the program adds none. A length is an integer
+// that is not negative, so it cannot fall for ever. The list can be a parameter or stand in
+// a field, where other code reaches it too: the emitted code checks in every round that the
+// length has fallen.
+
+// takenList is a list that a loop is asked to shorten.
+type takenList struct {
+	prover *prover
+	found  *growth
+	// list is the expression in the condition of the loop: a variable, or a path such as
+	// this.#waiting.
+	list *shimast.Node
+}
+
+// takesFromList reports whether every round of a loop shortens the list whose length a part
+// of its condition asks for.
+func (prover *prover) takesFromList(loop, part *shimast.Node) bool {
+	found := prover.analyzer.growthIn(loop)
+
+	read := prover.askedLength(found, part)
+	if read == nil || found.unknown || outerAssertion(read.Expression()) != nil {
+		return false
+	}
+
+	taken := &takenList{prover: prover, found: found, list: skipOuter(read.Expression())}
+
+	return prover.analyzer.isArrayLike(prover.analyzer.checker.GetTypeAtLocation(taken.list)) &&
+		prover.analyzer.replacedOperationOf(taken.list) == "" && taken.staysOne() && taken.getsNothing() &&
+		everyRound(loop, taken.isTakenBy) && taken.checksFall(read)
+}
+
+// checksFall notes the check of the length, and reports whether it has a place. It is the
+// only one that the end of the loop needs.
+func (taken *takenList) checksFall(read *shimast.Node) bool {
+	clear(taken.found.limits)
+
+	return taken.found.checks(read, fallsAlways)
+}
+
+// takesFromPath reports whether a variable that the condition of a loop asks for a value
+// gets the next element of a list behind a path, such as this.#waiting, once in every
+// round. An empty list gives undefined, which ends the loop, so the length falls at every
+// place that takes, and the emitted code checks that there.
+func (prover *prover) takesFromPath(loop *shimast.Node, variable *shimast.Symbol) bool {
+	analyzer := prover.analyzer
+	found := analyzer.growthIn(loop)
+	call := analyzer.onlyTaking(loop, variable)
+
+	if call == nil || found.unknown {
+		return false
+	}
+
+	receiver := skipOuter(call.Expression()).Expression()
+	if outerAssertion(receiver) != nil {
+		return false
+	}
+
+	taken := &takenList{prover: prover, found: found, list: skipOuter(receiver)}
+
+	return analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(taken.list)) &&
+		analyzer.replacedOperationOf(taken.list) == "" && taken.staysOne() && taken.getsNothing() &&
+		taken.isTakenByCall(call) && everyRound(loop, func(node *shimast.Node) bool { return node == call }) &&
+		taken.checksFall(taken.list)
+}
+
+// onlyTaking is the call of pop or shift that gives a variable its value, when nothing else
+// writes it in a loop and the call runs at most once in a round, or nil.
+func (analyzer *Analyzer) onlyTaking(loop *shimast.Node, variable *shimast.Symbol) *shimast.Node {
+	writes := slices.DeleteFunc(slices.Clone(analyzer.usesOf(variable)), func(use *shimast.Node) bool {
+		return !canWriteIn(use, loop)
+	})
+	if len(writes) != singleMember {
+		return nil
+	}
+
+	use := writes[settings.FirstElement]
+
+	assignment := withOuter(use).Parent
+	if !isPlainAssignment(assignment) || outerFunction(use) != outerFunction(loop) || analyzer.loopAround(use) != loop {
+		return nil
+	}
+
+	taking := skipOuter(assignment.AsBinaryExpression().Right)
+	if !isMethodCall(taking, popMethod) && !isMethodCall(taking, shiftMethod) {
+		return nil
+	}
+
+	return taking
+}
+
+// isPlainAssignment reports whether a node is an assignment with =.
+func isPlainAssignment(node *shimast.Node) bool {
+	return node.Kind == shimast.KindBinaryExpression &&
+		node.AsBinaryExpression().OperatorToken.Kind == shimast.KindEqualsToken
+}
+
+// loopAround is the innermost loop around a node.
+func (analyzer *Analyzer) loopAround(node *shimast.Node) *shimast.Node {
+	for node = node.Parent; node != nil; node = node.Parent {
+		if analyzer.loopKind(node) != "" {
+			return node
+		}
+	}
+
+	return nil
+}
+
+// askedLength is the length that is at least one where a condition is true, or nil:
+// values.length, values.length !== 0, or a comparison with a smaller number.
+func (prover *prover) askedLength(found *growth, condition *shimast.Node) *shimast.Node {
+	condition = skipOuter(condition)
+	if isLengthRead(condition) {
+		return condition
+	}
+
+	sides := lessThan(condition)
+	if sides.larger != nil && isLengthRead(sides.larger) {
+		least := settings.Zero
+		if sides.canBeEqual {
+			least = singleMember
+		}
+
+		if prover.isAtLeast(found, sides.smaller, float64(least)) {
+			return sides.larger
+		}
+	}
+
+	return lengthNotZero(condition)
+}
+
+// lengthNotZero is the length that a condition such as values.length !== 0 asks for, or nil.
+func lengthNotZero(condition *shimast.Node) *shimast.Node {
+	for _, pair := range differentSides(condition) {
+		if read := skipOuter(pair[settings.FirstArgument]); isLengthRead(read) &&
+			isWrittenZero(pair[settings.SecondArgument]) {
+			return read
+		}
+	}
+
+	return nil
+}
+
+// isLengthRead reports whether an expression reads a member with the name length.
+func isLengthRead(expression *shimast.Node) bool {
+	return expression.Kind == shimast.KindPropertyAccessExpression && expression.Name().Text() == lengthProperty
+}
+
+// isAtLeast reports whether an expression is a number that does not change in a loop and
+// is not below a least one: such a literal, or a variable that is proven to hold one.
+func (prover *prover) isAtLeast(found *growth, expression *shimast.Node, least float64) bool {
+	if number, isNumber := literalNumber(expression); isNumber {
+		return number >= least
+	}
+
+	symbol := prover.analyzer.variableOf(expression)
+	if symbol == nil || !found.isFixed(symbol) {
+		return false
+	}
+
+	known, isKnown := prover.state.get(symbol)
+
+	return isKnown && known.isScalar() && !known.mayBeAbsent() && known.term.Sort == smt.Float &&
+		prover.proves(prover.allPositions(), prover.path,
+			smt.Compare(settings.GreaterOrEqual, known.term, smt.Number(least)))
+}
+
+// staysOne reports whether the expression gives one list in every round, or is a variable
+// that gets nothing in the loop but shorter parts of its own list.
+func (taken *takenList) staysOne() bool {
+	if taken.found.keepsValue(taken.list) {
+		return true
+	}
+
+	variable := taken.prover.analyzer.variableOf(taken.list)
+	if variable == nil {
+		return false
+	}
+
+	loop := taken.found.loop
+
+	return !slices.ContainsFunc(taken.prover.analyzer.usesOf(variable), func(use *shimast.Node) bool {
+		return canWriteIn(use, loop) && (outerFunction(use) != outerFunction(loop) || !taken.isShortenedAt(use))
+	})
+}
+
+// isShortenedAt reports whether the assignment that writes a variable gives it a shorter
+// part of its own list.
+func (taken *takenList) isShortenedAt(use *shimast.Node) bool {
+	target := withOuter(use)
+
+	spread := target.Parent
+	if spread.Kind == shimast.KindSpreadElement && spread.Parent.Kind == shimast.KindArrayLiteralExpression {
+		target = withOuter(spread.Parent)
+	}
+
+	return taken.isReplacedBy(target.Parent)
+}
+
+// getsNothing reports whether no code of the loop adds an element to the list. A write at
+// a number puts one into a list that is too short for it.
+func (taken *takenList) getsNothing() bool {
+	found := taken.found
+
+	if variable := taken.prover.analyzer.variableOf(taken.list); variable != nil && found.enlarged[variable] {
+		return false
+	}
+
+	return (found.keepsUnnamed() || found.enlargesOtherLists(taken.list)) &&
+		!slices.ContainsFunc(found.numbered, func(target *shimast.Node) bool {
+			return found.analyzer.canMeet(target.Expression(), taken.list)
+		})
+}
+
+// isTakenBy reports whether a node takes an element from the list whenever it has one.
+func (taken *takenList) isTakenBy(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindCallExpression:
+		return taken.isTakenByCall(node)
+	case shimast.KindPrefixUnaryExpression:
+		unary := node.AsPrefixUnaryExpression()
+
+		return unary.Operator == shimast.KindMinusMinusToken && taken.isLength(unary.Operand)
+	case shimast.KindPostfixUnaryExpression:
+		unary := node.AsPostfixUnaryExpression()
+
+		return unary.Operator == shimast.KindMinusMinusToken && taken.isLength(unary.Operand)
+	case shimast.KindBinaryExpression:
+		return taken.isReplacedBy(node) || taken.shortensLength(node)
+	default:
+		return false
+	}
+}
+
+// isList reports whether an expression is the list. The path of the list gives the same
+// value in every round (staysOne), so one text stands for one list.
+func (taken *takenList) isList(expression *shimast.Node) bool {
+	analyzer := taken.prover.analyzer
+	expression = skipOuter(expression)
+
+	if variable := analyzer.variableOf(taken.list); variable != nil {
+		return analyzer.variableOf(expression) == variable
+	}
+
+	return expression.Kind == taken.list.Kind &&
+		nodeText(sourceFileOf(expression), expression) == nodeText(sourceFileOf(taken.list), taken.list)
+}
+
+// isLength reports whether an expression is the length of the list.
+func (taken *takenList) isLength(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	return isLengthRead(expression) && taken.isList(expression.Expression())
+}
+
+// isMethodOfList reports whether a node calls a method of the library on the list.
+func (taken *takenList) isMethodOfList(node *shimast.Node, method string) bool {
+	return isMethodCall(node, method) && taken.prover.analyzer.callsStandardLibrary(node) &&
+		taken.isList(skipOuter(node.Expression()).Expression())
+}
+
+// isTakenByCall is isTakenBy for a call: pop, shift, and splice from the start of the list
+// that takes at least one element and puts none in
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.splice).
+func (taken *takenList) isTakenByCall(call *shimast.Node) bool {
+	if taken.isMethodOfList(call, popMethod) || taken.isMethodOfList(call, shiftMethod) {
+		return true
+	}
+
+	arguments := call.Arguments()
+
+	return taken.isMethodOfList(call, spliceMethod) && takesOnly(call) &&
+		isWrittenZero(arguments[settings.FirstArgument]) &&
+		(len(arguments) == singleArgument ||
+			taken.prover.isAtLeast(taken.found, arguments[settings.SecondArgument], singleMember))
+}
+
+// takesOnly reports whether a call of splice puts no element into the list.
+func takesOnly(call *shimast.Node) bool {
+	const startAndCount = 2
+
+	arguments := call.Arguments()
+
+	return len(arguments) > settings.EmptyLength && len(arguments) <= startAndCount &&
+		!slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
+			return argument.Kind == shimast.KindSpreadElement
+		})
+}
+
+func isWrittenZero(expression *shimast.Node) bool {
+	number, isNumber := literalNumber(expression)
+
+	return isNumber && number == settings.Zero
+}
+
+// shortensLength reports whether an assignment gives the length of the list a smaller
+// number. A length that is no integer or negative is an error, which ends the loop
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraysetlength).
+func (taken *takenList) shortensLength(node *shimast.Node) bool {
+	assignment := node.AsBinaryExpression()
+
+	return taken.isLength(assignment.Left) && lessensLength(node, taken.isLength)
+}
+
+// lessensLength reports whether an assignment to a length writes zero or takes a positive
+// number away from it. isSame says which expression reads the same length.
+func lessensLength(node *shimast.Node, isSame func(expression *shimast.Node) bool) bool {
+	assignment := node.AsBinaryExpression()
+
+	switch assignment.OperatorToken.Kind {
+	case shimast.KindMinusEqualsToken:
+		return isPositiveInteger(assignment.Right)
+	case shimast.KindEqualsToken:
+		if isWrittenZero(assignment.Right) {
+			return true
+		}
+
+		right := skipOuter(assignment.Right)
+
+		return right.Kind == shimast.KindBinaryExpression &&
+			right.AsBinaryExpression().OperatorToken.Kind == shimast.KindMinusToken &&
+			isSame(right.AsBinaryExpression().Left) && isPositiveInteger(right.AsBinaryExpression().Right)
+	default:
+		return false
+	}
+}
+
+// isReplacedBy reports whether an assignment gives the variable of the list a part of it
+// without its first elements: list = list.slice(1), [first, ...list] = list, or list = rest
+// behind const [first, ...rest] = list.
+func (taken *takenList) isReplacedBy(node *shimast.Node) bool {
+	if !isPlainAssignment(node) || taken.prover.analyzer.variableOf(taken.list) == nil {
+		return false
+	}
+
+	target, source := skipOuter(node.AsBinaryExpression().Left), skipOuter(node.AsBinaryExpression().Right)
+
+	if target.Kind == shimast.KindArrayLiteralExpression {
+		return taken.isList(source) && taken.endsWithList(target.AsArrayLiteralExpression().Elements.Nodes)
+	}
+
+	return taken.isList(target) && outerAssertion(node.AsBinaryExpression().Right) == nil && taken.isLaterPart(source)
+}
+
+// isLaterPart reports whether an expression is the list without its first elements.
+func (taken *takenList) isLaterPart(source *shimast.Node) bool {
+	if source.Kind == shimast.KindIdentifier {
+		return taken.isRest(taken.prover.analyzer.variableOf(source))
+	}
+
+	return taken.isMethodOfList(source, sliceMethod) && len(source.Arguments()) > settings.EmptyLength &&
+		isPositiveInteger(source.Arguments()[settings.FirstArgument])
+}
+
+// endsWithList reports whether the targets of a pattern are at least one element and then
+// the list with the rest, as in [first, ...list].
+func (taken *takenList) endsWithList(targets []*shimast.Node) bool {
+	if len(targets) <= singleMember {
+		return false
+	}
+
+	last := targets[len(targets)-singleMember]
+
+	return last.Kind == shimast.KindSpreadElement && taken.isList(last.Expression())
+}
+
+// isPositiveInteger reports whether an expression is a written number of at least one.
+func isPositiveInteger(expression *shimast.Node) bool {
+	number, isNumber := literalNumber(expression)
+
+	return isNumber && number >= singleMember
+}
+
+// isRestBehindElement reports whether a node is the rest in a pattern such as
+// [first, ...rest].
+func isRestBehindElement(node *shimast.Node) bool {
+	return node.Kind == shimast.KindBindingElement && node.AsBindingElement().DotDotDotToken != nil &&
+		node.Parent.Kind == shimast.KindArrayBindingPattern &&
+		len(node.Parent.AsBindingPattern().Elements.Nodes) > singleMember
+}
+
+// isRest reports whether a variable is a constant that every round makes from the list with
+// a pattern, without the first element, and that gets no element.
+func (taken *takenList) isRest(variable *shimast.Symbol) bool {
+	if variable == nil || variable.ValueDeclaration() == nil || taken.found.enlarged[variable] {
+		return false
+	}
+
+	element := variable.ValueDeclaration()
+	if !isRestBehindElement(element) {
+		return false
+	}
+
+	declaration := element.Parent.Parent
+
+	return declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration) &&
+		isInside(declaration, taken.found.loop) && taken.isList(declaration.Initializer()) &&
+		!slices.ContainsFunc(taken.found.numbered, func(target *shimast.Node) bool {
+			return taken.prover.analyzer.variableOf(target.Expression()) == variable
+		})
+}

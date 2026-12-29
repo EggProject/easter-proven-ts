@@ -69,17 +69,14 @@ func (run *execution) evaluateNumber(node *shimast.Node) (executedValue, bool) {
 }
 
 func (run *execution) evaluateIdentifier(node *shimast.Node) (executedValue, bool) {
-	const (
-		notNumber = "NaN"
-		unlimited = "Infinity"
-	)
+	const notNumber = "NaN"
 
 	switch name := node.Text(); {
 	case name == undefinedText:
 		return undefinedValue(), true
 	case name == notNumber && run.analyzer.isGlobalLibrary(node):
 		return numberValue(math.NaN()), true
-	case name == unlimited && run.analyzer.isGlobalLibrary(node):
+	case name == infinityName && run.analyzer.isGlobalLibrary(node):
 		return numberValue(math.Inf(settings.PositiveSign)), true
 	default:
 	}

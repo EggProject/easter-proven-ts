@@ -463,3 +463,37 @@ func (analyzer *Analyzer) isIteratorName(expression *shimast.Node) bool {
 		skipOuter(expression.Expression()).Text() == symbolObject &&
 		analyzer.isGlobalLibrary(skipOuter(expression.Expression()))
 }
+
+// keptByFunctions are the functions of the standard library that read a value
+// they get and neither change nor keep it.
+func keptByFunctions() []string {
+	return []string{
+		fromMethod,
+		"fromEntries",
+		isArrayMethod,
+		stringifyMethod,
+		"log",
+		"info",
+		"warn",
+		"error",
+		"debug",
+		keysMethod,
+		valuesMethod,
+		entriesMethod,
+		concatMethod,
+		hasMethod,
+		getMethod,
+		includesMethod,
+		indexOfMethod,
+		unionMethod,
+		intersectionMethod,
+		differenceMethod,
+		symmetricDifferenceMethod,
+		isSubsetOfMethod,
+		isSupersetOfMethod,
+		isDisjointFromMethod,
+		"max",
+		"min",
+		"is",
+	}
+}

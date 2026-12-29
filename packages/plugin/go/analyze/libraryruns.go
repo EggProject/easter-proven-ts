@@ -85,12 +85,12 @@ func promiseNames() []string { return []string{thenName, "catch", "finally"} }
 
 func matchNames() []string {
 	return []string{
-		symbolNameSign + "match", symbolNameSign + matchAllMethod, symbolNameSign + replaceMethod,
-		symbolNameSign + "search", symbolNameSign + "split", "exec",
+		symbolNameSign + matchMethod, symbolNameSign + matchAllMethod, symbolNameSign + replaceMethod,
+		symbolNameSign + searchMethod, symbolNameSign + "split", "exec",
 	}
 }
 
-func matchGetters() []string { return append(flagGetters(), flagsName, "lastIndex", "source") }
+func matchGetters() []string { return append(flagGetters(), flagsName, lastIndexField, "source") }
 
 // runMembers are the functions of the project that the library can run for a
 // key of one of its kinds.

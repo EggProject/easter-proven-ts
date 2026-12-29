@@ -254,12 +254,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/console-table-iterates.ts",
-        "line": 9,
-        "contains": ["End not proven for the recursion Steps.next -> next -> Steps.next."]
-      },
-      {
         "code": "CP100",
         "file": "src/console-table-iterates.ts",
         "line": 13,
@@ -272,6 +266,14 @@
         "contains": [
           "End not proven for product.price - 5 in wrong",
           "it runs code that is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/console-table-iterates.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the recursion Steps.next -> (anonymous function) -> Steps.next."
         ]
       },
       {
@@ -290,14 +292,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/console-writes-json.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the recursion Steps.next -> (anonymous function) -> Steps.next."
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/console-writes-json.ts",
         "line": 13,
@@ -311,6 +305,12 @@
           "End not proven for product.price - 5 in wrong",
           "it runs code that is not known"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/console-writes-json.ts",
+        "line": 9,
+        "contains": ["End not proven for the recursion Steps.next -> next -> Steps.next."]
       },
       {
         "code": "CP100",
@@ -1267,12 +1267,6 @@
       {
         "code": "CP200",
         "file": "src/method-gets-functions.ts",
-        "line": 6,
-        "contains": ["End not proven for the recursion Runner.push -> Loud.has -> Runner.push."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/method-gets-functions.ts",
         "line": 8,
         "contains": [
           "End not proven for runner.push(...[spoil]) in show",
@@ -1293,6 +1287,14 @@
         "file": "src/method-gets-functions.ts",
         "line": 12,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-gets-functions.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the recursion Runner.push -> (anonymous function) -> Runner.push."
+        ]
       },
       {
         "code": "CP100",

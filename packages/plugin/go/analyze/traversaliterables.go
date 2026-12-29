@@ -259,6 +259,10 @@ const (
 // the standard library; checkTraversals relies on them because a value with an
 // iterator of its own under such a type is an error of its own.
 func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
+	if current != nil && current.Flags()&shimchecker.TypeFlagsTypeParameter != noFlags {
+		current = analyzer.checker.GetBaseConstraintOfType(current)
+	}
+
 	switch {
 	case current == nil:
 		return noCollection
@@ -268,7 +272,11 @@ func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
 		return listCollection
 	}
 
-	symbol := current.Symbol()
+	return collectionOfLibrary(current.Symbol())
+}
+
+// collectionOfLibrary is collectionOf for the name of a type.
+func collectionOfLibrary(symbol *shimast.Symbol) collection {
 	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
 		!isStandardLibraryFile(sourceFileOf(symbol.Declarations()[settings.FirstElement])) {
 		return noCollection
@@ -281,9 +289,55 @@ func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
 		// A view over a resizable buffer can get longer, but never beyond the length that
 		// the buffer was made with.
 		return fixedCollection
+	case slices.ContainsFunc(symbol.Declarations(), extendsList):
+		return listCollection
 	default:
 		return noCollection
 	}
+}
+
+// extendsList reports whether a declaration of the library is an interface of a list with
+// further fields, such as RegExpMatchArray or TemplateStringsArray.
+func extendsList(declaration *shimast.Node) bool {
+	if declaration.Kind != shimast.KindInterfaceDeclaration {
+		return false
+	}
+
+	clauses := declaration.AsInterfaceDeclaration().HeritageClauses
+
+	return clauses != nil && slices.ContainsFunc(clauses.Nodes, func(clause *shimast.Node) bool {
+		return slices.ContainsFunc(clause.AsHeritageClause().Types.Nodes, func(base *shimast.Node) bool {
+			name := base
+			if base.Kind == shimast.KindTypeReference {
+				name = base.AsTypeReferenceNode().TypeName
+			}
+
+			return name.Kind == shimast.KindIdentifier &&
+				slices.Contains([]string{arrayTypeName, readonlyArrayTypeName}, name.Text())
+		})
+	})
+}
+
+// isCollectionType reports whether every value of a type is a list, a text, a Set or a Map.
+// undefined and null have no elements: whoever asks one for them stops with an error.
+func (analyzer *Analyzer) isCollectionType(current *shimchecker.Type) bool {
+	if current == nil {
+		return false
+	}
+
+	members := presentMembers(current)
+
+	return len(members) > settings.EmptyLength &&
+		!slices.ContainsFunc(members, func(member *shimchecker.Type) bool {
+			return analyzer.collectionOf(member) == noCollection
+		})
+}
+
+// presentMembers are the types of a union without undefined and null, or the type alone.
+func presentMembers(current *shimchecker.Type) []*shimchecker.Type {
+	return slices.DeleteFunc(slices.Clone(membersOf(current)), func(member *shimchecker.Type) bool {
+		return member.Flags()&shimchecker.TypeFlagsNullable != noFlags
+	})
 }
 
 // endOfValue is endOf for a value that only its type describes.

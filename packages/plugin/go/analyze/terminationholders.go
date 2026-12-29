@@ -89,7 +89,7 @@ func (analyzer *Analyzer) makesList(call *shimast.Node) bool {
 		valuesMethod,
 		entriesMethod,
 		splitMethod,
-		"match",
+		matchMethod,
 		spliceMethod,
 		"getOwnPropertyNames",
 	}, name.Text()) && analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(call))

@@ -875,12 +875,6 @@
       {
         "code": "CP200",
         "file": "src/regular-expression-matches.ts",
-        "line": 9,
-        "contains": ["Contract not proven for return value of matched"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/regular-expression-matches.ts",
         "line": 12,
         "contains": ["Contract not proven for return value of matchedAll"]
       },
