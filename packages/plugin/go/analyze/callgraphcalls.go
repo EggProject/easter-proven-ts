@@ -504,8 +504,13 @@ func (flow *programFlow) isDirect(call *callFlow, target *entity) bool {
 // addRun adds the edge to a function, unless a place starts a new turn of the function that
 // it stands in.
 func (flow *programFlow) addRun(runner, site, function *shimast.Node, isDirect bool) {
+	run := codeRun{from: runner, code: function, site: site, direct: isDirect}
+
 	if function != nearestFunction(site) || !flow.startsNewTurn(site) {
-		flow.graph.add(codeRun{from: runner, code: function, site: site, direct: isDirect})
+		flow.graph.add(run)
+	} else {
+		calls := flow.graph.callsAt(site)
+		calls.turns = append(calls.turns, run)
 	}
 }
 

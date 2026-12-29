@@ -98,9 +98,13 @@ func (analyzer *Analyzer) isReadArgument(argument *shimast.Node, method string) 
 // isUndecidedCall reports whether the proof that calls end reports a call already,
 // because the code that it runs is not known.
 func (analyzer *Analyzer) isUndecidedCall(call *shimast.Node) bool {
-	return analyzer.recursion != nil && slices.ContainsFunc(
-		analyzer.recursion.graph.undecided, func(other undecidedCall) bool { return other.site == call },
-	)
+	if analyzer.recursion == nil {
+		return false
+	}
+
+	calls := analyzer.recursion.graph.calls[call]
+
+	return calls != nil && calls.isUndecided
 }
 
 // walksParameter reports whether a function of the standard library declares that it

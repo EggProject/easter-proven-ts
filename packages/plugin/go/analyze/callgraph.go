@@ -358,5 +358,6 @@ func (graph *callGraph) component(code *shimast.Node) *recursivePart { return gr
 func (graph *callGraph) undecide(site *shimast.Node, waiting bool, reasons ...string) {
 	reason := strings.Join(reasons, "; ")
 	graph.reasons[undecidedPlace{site: site, reason: reason}] = true
+	graph.callsAt(site).isUndecided = true
 	graph.undecided = append(graph.undecided, undecidedCall{site: site, reason: reason, waiting: waiting})
 }

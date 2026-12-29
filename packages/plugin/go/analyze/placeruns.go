@@ -19,8 +19,14 @@ import (
 type placeCalls struct {
 	// library are the names of the functions of the library that run there.
 	library map[string]bool
+	// turns are the calls that start a new turn of the function around them. They are no edges,
+	// because the function does not run itself again before it ends, but a round of a loop
+	// runs its code up to the first await.
+	turns []codeRun
 	// isOpen says that the place calls a value that code outside of the project gives.
 	isOpen bool
+	// isUndecided says that the target or the end of the call is not known.
+	isUndecided bool
 	// onLibraryObject says that the object of the call can be one that the library made,
 	// such as a Set behind a class of the project with a method add.
 	onLibraryObject bool
@@ -30,7 +36,9 @@ type placeCalls struct {
 func (graph *callGraph) callsAt(site *shimast.Node) *placeCalls {
 	calls, found := graph.calls[site]
 	if !found {
-		calls = &placeCalls{library: map[string]bool{}, isOpen: false, onLibraryObject: false}
+		calls = &placeCalls{
+			library: map[string]bool{}, turns: nil, isOpen: false, isUndecided: false, onLibraryObject: false,
+		}
 		graph.calls[site] = calls
 	}
 
@@ -101,8 +109,7 @@ func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
 	}
 
 	found.library = slices.Sorted(maps.Keys(calls.library))
-
-	found.runs = analyzer.withoutElements(site, found.runs)
+	found.runs = analyzer.withoutElements(site, slices.Concat(found.runs, calls.turns))
 
 	return found, !analyzer.callsUnknown(site, calls)
 }

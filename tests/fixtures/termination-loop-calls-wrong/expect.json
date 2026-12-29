@@ -728,6 +728,19 @@
         ]
       },
       {
+        "code": "CP201",
+        "file": "src/next-turn-of-the-method.ts",
+        "line": 11,
+        "contains": ["Not proven that Ticker.tick goes on after this await."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP200",
+        "file": "src/next-turn-of-the-method.ts",
+        "line": 13,
+        "contains": ["Contract not proven for end of the for loop in Ticker.tick."]
+      },
+      {
         "code": "CP200",
         "file": "src/other-list-behind-get.ts",
         "line": 6,
