@@ -51,9 +51,38 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 
 	flow.throwGiven(run)
 
-	if !flow.runCollection(run) {
+	switch {
+	case flow.given == nil && run.behaviour.maps:
+		flow.runMapping(run)
+	case !flow.runCollection(run):
 		flow.runListed(run, owner)
+	default:
 	}
+}
+
+// runMapping follows map and flatMap of a list in the search for calls. The new list holds what
+// the callback gives, and for flatMap the elements of the lists that it gives, but nothing that
+// the callback gets (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.map).
+func (flow *programFlow) runMapping(run *libraryRun) {
+	call := run.call
+	made := flow.madeBy(call.site)
+	elements := flow.member(made, elementsName)
+	runs := flow.callbacksGetting(call.site, elements, newCell())
+
+	run.contents = runs.given
+	flow.gatherValues(run)
+	flow.runCallbacks(call, elements, call.arguments)
+	flow.runOwn(call, run.behaviour, run.contents)
+	flow.move(flow.groupElements(flow.groupOf(runs.returned)), elements)
+	flow.put(call.result, made)
+
+	// ArraySpeciesCreate can make the new list with the class of the object of the call, or with
+	// one that is not known.
+	flow.each(call.receiver, func(held *entity) {
+		if held.kind != objectEntity || isClass(held.node) {
+			flow.put(call.result, held)
+		}
+	})
 }
 
 // runListed follows a function of the library by the way in which it behaves.

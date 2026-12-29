@@ -54,6 +54,8 @@ type endingFunction struct {
 	simple bool
 	// flattens says that it reads lists inside of lists as deep as its argument says.
 	flattens bool
+	// maps says that the list that it makes holds only what its callback gives.
+	maps bool
 }
 
 // endingGroup are functions of the same interfaces that behave alike. The clause
@@ -145,6 +147,12 @@ func (function endingFunction) flattening() endingFunction {
 	return function
 }
 
+func (function endingFunction) mapping() endingFunction {
+	function.maps = true
+
+	return function
+}
+
 func (function endingFunction) overriding() endingFunction {
 	function.overrides = true
 
@@ -154,7 +162,7 @@ func (function endingFunction) overriding() endingFunction {
 func behaving(way callbackWay) endingFunction {
 	return endingFunction{
 		clause: "", callbacks: way, converts: false, overrides: false, species: false, deep: false, held: false,
-		named: false, reveals: false, simple: false, calls: "", flattens: false,
+		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
 	}
 }
 
@@ -204,7 +212,8 @@ func listFunctions() []endingGroup {
 		{arrayTypeName, array, "copyWithin fill pop push reverse shift unshift", keeps},
 		{arrayTypeName, array, spliceMethod, keeps.makingSame()},
 		{lists, array, "concat toSpliced with", keeps.makingSame()},
-		{lists, array, "filter flatMap map slice", runs.makingSame()},
+		{lists, array, "filter slice", runs.makingSame()},
+		{lists, array, "flatMap map", runs.makingSame().mapping()},
 		{lists, array, flatMethod, runs.makingSame().flattening()},
 		{lists, array, "join toString", runs.runningOwn()},
 		{lists, array, toLocaleStringMember, runs.runningOwn().readingTrees().calling(toLocaleStringMember)},

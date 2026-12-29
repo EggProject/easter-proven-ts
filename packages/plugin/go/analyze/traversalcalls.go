@@ -97,17 +97,19 @@ func (analyzer *Analyzer) argumentTraversals(
 	return found
 }
 
-// walksArgument reports whether a call reads the elements of an argument, or can do it.
+// walksArgument reports whether a call reads the elements of an argument, or can do it. concat
+// asks its argument once for the length and never for an iterator, so a hidden one does not run.
 func (analyzer *Analyzer) walksArgument(call *shimast.Node, position int, signature *shimchecker.Signature) bool {
 	argument := call.Arguments()[position]
-	isRead := analyzer.isReadArgument(argument, analyzer.standardMethod(call))
+	method := analyzer.standardMethod(call)
+	isRead := analyzer.isReadArgument(argument, method)
 
 	if signature == nil || !analyzer.callsStandardLibrary(call) {
 		return isRead
 	}
 
 	return (analyzer.walksParameter(signature, position) || analyzer.canWalkUnknown(call, position)) &&
-		(isRead || analyzer.hidesIterator(argument))
+		(isRead || method != concatMethod && analyzer.hidesIterator(argument))
 }
 
 // callText is the text of a call in a message.
