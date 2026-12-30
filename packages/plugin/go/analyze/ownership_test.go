@@ -509,13 +509,13 @@ export function closed(counter: Counter): number { counter.close(); return count
 // TestDisproofThroughAHypothesisAboutAnUnanalysedValueIsUnproven verifies
 // that a counterexample connected to an unanalysed value only through a
 // hypothesis is CP200 listing that value, not CP100: lowestPrice is 10, so
-// the first price is at least 10, but the prover does not analyse constants
-// declared outside the function.
+// the first price is at least 10, but the prover does not calculate Math.ceil
+// for a constant declared outside the function.
 func TestDisproofThroughAHypothesisAboutAnUnanalysedValueIsUnproven(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-const lowestPrice = 10;
+const lowestPrice = Math.ceil(9.5);
 export function firstPrice(prices: readonly number[]): PositiveOrZeroNumber {
   if (prices.length > 0 && prices.every((price: number): boolean => Number.isFinite(price) && price >= lowestPrice)) {
     return prices[0];
