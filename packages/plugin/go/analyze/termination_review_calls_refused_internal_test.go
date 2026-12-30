@@ -14,6 +14,7 @@ import (
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 const (
@@ -24,6 +25,8 @@ const (
 	noOwner = "-"
 	// languageLibrary begins the name of each file of the library of TypeScript.
 	languageLibrary = "lib."
+	// readCells are what one conversion reads: the argument itself, and what is in it.
+	readCells = 2
 )
 
 // TestEveryFunctionOfTheLibraryIsListed compares the lists of the functions that end with the
@@ -177,4 +180,28 @@ func unlistedNames(test *testing.T) map[string]bool {
 	}
 
 	return names
+}
+
+// TestSignaturesOfOneFunctionConvertOnce counts what String(value) converts. When its two
+// signatures, the one of the call and the one of new, each converted everything, the graph of a
+// program with many conversions of unknown values took nearly twice the time.
+func TestSignaturesOfOneFunctionConvertOnce(test *testing.T) {
+	test.Parallel()
+
+	analyzer := loaded(test, "export function text(value: unknown): string { return String(value); }\n")
+	files := analyzer.followedFiles()
+	flow := analyzer.newValueFlow(newEmptyGraph(analyzer), files)
+	flow.follow(files)
+
+	converted := settings.EmptyLength
+
+	for step := range flow.handled {
+		if step.way == toJSONMember {
+			converted++
+		}
+	}
+
+	if converted != readCells {
+		test.Errorf("String(value) converts %d cells, not %d", converted, readCells)
+	}
 }

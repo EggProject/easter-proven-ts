@@ -267,8 +267,14 @@ func (flow *programFlow) makeResult(run *libraryRun) {
 	run.read = run.contents
 
 	// The function converts neither its result nor, when it only reads its arguments, gives them.
-	if run.isListed && (run.behaviour.named || run.behaviour.callbacks == readsCallbacks) {
-		run.read, _ = flow.result(run.call.site, run.contents, run.name)
+	// The signatures of one function, such as String(value) and new String(value), share the cell:
+	// a cell for each made them convert everything twice.
+	switch {
+	case run.isListed && run.behaviour.callbacks == readsCallbacks:
+		run.read, _ = flow.result(run.call.site, run.contents, onlyRead)
+	case run.isListed && run.behaviour.named:
+		run.read, _ = flow.result(run.call.site, run.contents, readAndGiven)
+	default:
 	}
 
 	if run.behaviour.callbacks != readsCallbacks {

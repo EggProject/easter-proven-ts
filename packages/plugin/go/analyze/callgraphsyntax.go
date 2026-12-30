@@ -26,6 +26,10 @@ const (
 	ancestorMember    = "__proto__"
 	// keptByLibrary is the way to what an object of the library calls when it is disposed of.
 	keptByLibrary = "kept"
+	// onlyRead is the way to what a function of the library reads and does not give, and
+	// readAndGiven the way to what it reads and gives in a new object.
+	onlyRead     = "read"
+	readAndGiven = "read and given"
 )
 
 // followedSymbols are the well-known symbols whose members the graph runs where
