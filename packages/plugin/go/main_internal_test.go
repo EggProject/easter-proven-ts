@@ -21,8 +21,6 @@ const (
 	checkedFile = "checked.ts"
 	plainFile   = "plain.ts"
 	foreignFile = "node_modules/market/index.d.ts"
-	// configurationFile is the configuration of each project.
-	configurationFile = "tsconfig.json"
 )
 
 // writtenProject writes the project and returns the flags of its build.
@@ -37,7 +35,7 @@ func writtenProject(test *testing.T) flags {
 	}
 
 	for name, text := range map[string]string{
-		configurationFile: `{ "compilerOptions": { "strict": true, "skipLibCheck": true, "target": "ES2022",` +
+		settings.ConfigurationFile: `{ "compilerOptions": { "strict": true, "skipLibCheck": true, "target": "ES2022",` +
 			` "lib": ["ES2022"], "module": "preserve", "types": [] }, "files": ["checked.ts", "plain.ts"] }`,
 		checkedFile: "export function add(first: number, second: number): number { return first + second; }\n",
 		plainFile:   "import type { Price } from \"market\";\nexport const price: Price = 1;\n",
@@ -57,7 +55,7 @@ func writtenProject(test *testing.T) flags {
 	}
 
 	return flags{
-		workingDirectory: directory, configurationPath: filepath.Join(directory, configurationFile),
+		workingDirectory: directory, configurationPath: filepath.Join(directory, settings.ConfigurationFile),
 		pluginsJSON: "", outputDirectory: filepath.Join(directory, "output"), emit: true,
 	}
 }
@@ -121,8 +119,9 @@ func exitCodeOf(test *testing.T, command, compilerOptions string) int {
 	directory := test.TempDir()
 
 	for name, text := range map[string]string{
-		configurationFile: `{ "compilerOptions": { "strict": true, ` + compilerOptions + ` }, "files": ["main.ts"] }`,
-		"main.ts":         "export const Counter = class { private count = 0; };\n",
+		settings.ConfigurationFile: `{ "compilerOptions": { "strict": true, ` + compilerOptions +
+			` }, "files": ["main.ts"] }`,
+		"main.ts": "export const Counter = class { private count = 0; };\n",
 	} {
 		writeError := os.WriteFile(filepath.Join(directory, name), []byte(text), settings.PrivateFileMode)
 		if writeError != nil {

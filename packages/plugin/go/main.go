@@ -120,7 +120,7 @@ func flagSetters() map[string]func(commandFlags *flags, text string) {
 func parseFlags(arguments []string) (flags, error) {
 	commandFlags := flags{
 		workingDirectory:  "",
-		configurationPath: "tsconfig.json",
+		configurationPath: settings.ConfigurationFile,
 		pluginsJSON:       "",
 		outputDirectory:   "",
 		emit:              false,

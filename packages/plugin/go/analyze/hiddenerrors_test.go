@@ -293,7 +293,9 @@ func TestDeclarationErrorBehindTextOfAnotherPlugin(test *testing.T) {
 
 	loadOptions.SourcePreamble = "/** A banner.\n */\n"
 
-	program, _, loadError := driver.LoadProgram(directory, filepath.Join(directory, configurationFile), loadOptions)
+	program, _, loadError := driver.LoadProgram(
+		directory, filepath.Join(directory, settings.ConfigurationFile), loadOptions,
+	)
 	if loadError != nil {
 		test.Fatal(loadError)
 	}

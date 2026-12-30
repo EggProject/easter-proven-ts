@@ -92,8 +92,8 @@ func programOf(test *testing.T, directory, source string) *driver.Program {
 	test.Helper()
 
 	files := map[string]string{
-		singleFile:      source,
-		"tsconfig.json": `{"compilerOptions": {"strict": true}, "files": ["main.ts"]}`,
+		singleFile:                 source,
+		settings.ConfigurationFile: `{"compilerOptions": {"strict": true}, "files": ["main.ts"]}`,
 	}
 	for name, text := range files {
 		writeError := os.WriteFile(filepath.Join(directory, name), []byte(text), settings.PrivateFileMode)
@@ -105,7 +105,7 @@ func programOf(test *testing.T, directory, source string) *driver.Program {
 	var loadOptions driver.LoadProgramOptions
 
 	program, parseDiagnostics, loadError := driver.LoadProgram(
-		directory, filepath.Join(directory, "tsconfig.json"), loadOptions)
+		directory, filepath.Join(directory, settings.ConfigurationFile), loadOptions)
 	if loadError != nil || len(parseDiagnostics) > settings.EmptyLength {
 		test.Fatal(loadError, parseDiagnostics)
 	}
