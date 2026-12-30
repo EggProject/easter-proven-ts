@@ -316,3 +316,312 @@ export function lent(box: Box<number>): void { const loose: Box<number> = box; l
 === a condition in a type that changes the case of a text
 want: Contract not proven for parameter name in shouted
 export function shouted(name: Uppercase<NonEmptyString>): string { return name; }
+
+=== a list in a field that is made of two types built alike
+want: Contract not proven for return value of first
+want: Contract not proven for return value of last
+want: Contract not proven for return value of literal
+function good(): Good { return { price: 1 }; }
+function item(): Item { return { price: -1 }; }
+class Shelf { first = [good(), item()]; last = [item(), good()]; literal = [good(), { price: -1 }]; }
+export function first(shelf: Shelf): PositiveOrZeroNumber { return shelf.first[1]!.price; }
+export function last(shelf: Shelf): PositiveOrZeroNumber { return shelf.last[0]!.price; }
+export function literal(shelf: Shelf): PositiveOrZeroNumber { return shelf.literal[1]!.price; }
+
+=== a value behind a condition, in a field, a list and a constant, that is of two types built alike
+want: Contract not proven for return value of held
+want: Contract not proven for return value of listed
+want: Contract not proven for return value of named
+want: Contract not proven for return value of spread
+want: Contract not proven for return value of collected
+function good(): Good { return { price: 1 }; }
+function item(): Item { return { price: -1 }; }
+const chosen = Math.random() > 0.5 ? good() : item();
+class Shelf {
+  held = { item: Math.random() > 0.5 ? good() : item() }; listed = [Math.random() > 0.5 ? good() : item()];
+  named = [chosen]; spread = [...[item()], good()]; collected = [[good()], [item()]];
+}
+export function held(shelf: Shelf): PositiveOrZeroNumber { return shelf.held.item.price; }
+export function listed(shelf: Shelf): PositiveOrZeroNumber { return shelf.listed[0]!.price; }
+export function named(shelf: Shelf): PositiveOrZeroNumber { return shelf.named[0]!.price; }
+export function spread(shelf: Shelf): PositiveOrZeroNumber { return shelf.spread[0]!.price; }
+export function collected(shelf: Shelf): PositiveOrZeroNumber { return shelf.collected[1]![0]!.price; }
+
+=== a type parameter that stands for two types built alike
+want: Contract not proven for return value of wrong
+function good(): Good { return { price: 1 }; }
+function item(): Item { return { price: -1 }; }
+function either<Type>(first: Type, second: Type): Type { return Math.random() > 0.5 ? first : second; }
+class Shelf { items = [either(item(), good())]; }
+export function wrong(shelf: Shelf): PositiveOrZeroNumber { return shelf.items[0]!.price; }
+
+=== typeof a constant and a namespace that hold two types built alike
+want: Contract not proven for return value of constant
+want: Contract not proven for return value of member
+function good(): Good { return { price: 1 }; }
+function item(): Item { return { price: -1 }; }
+const all = [good(), item()];
+namespace Shop { export const listed = [good(), item()]; }
+export function constant(given: typeof all): PositiveOrZeroNumber { return given[1]!.price; }
+export function member(shop: typeof Shop): PositiveOrZeroNumber { return shop.listed[1]!.price; }
+
+=== a field that is made of one type
+function good(): Good { return { price: 1 }; }
+class Shelf { listed = [good(), good()]; held = { inner: { items: [good()] } }; }
+export function listed(shelf: Shelf): PositiveOrZeroNumber { return shelf.listed[0]!.price; }
+export function held(shelf: Shelf): PositiveOrZeroNumber { return shelf.held.inner.items[0]!.price; }
+
+=== new instances of a class with a get, in a list, behind a condition and beside null
+class Money { get cents(): PositiveOrZeroNumber { return 1; } size(): number { return 1; } }
+export function listed(): Money[] { return [new Money(), new Money()]; }
+export function held(): { first: Money; second: Money } { return { first: new Money(), second: new Money() }; }
+export function chosen(flag: boolean): Money { return flag ? new Money() : new Money(); }
+export function orNull(flag: boolean): Money | null { return flag ? new Money() : null; }
+export function orUndefined(flag: boolean): Money | undefined { return flag ? new Money() : undefined; }
+
+=== a new instance of a looser class behind a condition
+want: Contract violated: return value.cents of chosen
+want: Contract violated: return value.cents of orNull
+want: Contract violated: return value.cents of orUndefined
+class Money { get cents(): PositiveOrZeroNumber { return 1; } }
+class Loose { get cents(): number { return -1; } }
+export function chosen(flag: boolean): Money { return flag ? new Money() : new Loose(); }
+export function orNull(flag: boolean): Money | null { return flag ? new Loose() : null; }
+export function orUndefined(flag: boolean): Money | undefined { return flag ? new Loose() : undefined; }
+
+=== a new instance that was changed under a weaker type
+want: Contract not proven for return value[0] of listed
+want: Contract not proven for return value of chosen
+want: Contract not proven for return value of orNull
+function good(): Good { return { price: 1 }; }
+class Shelf { held = good(); size(): number { return 1; } }
+interface Weak { held: Item }
+function lower(weak: Weak): void { weak.held.price = -1; }
+export function listed(): Shelf[] { const shelf = new Shelf(); lower(shelf); return [shelf, new Shelf()]; }
+export function chosen(flag: boolean): Shelf { const shelf = flag ? new Shelf() : new Shelf(); lower(shelf); return shelf; }
+export function orNull(flag: boolean): Shelf | null {
+  const shelf = flag ? new Shelf() : null; if (shelf !== null) { lower(shelf); } return shelf;
+}
+
+=== a list in two bases of an interface
+want: Contract violated: argument items[0] of item.prices.push in pushed
+want: Contract violated: value assigned to item.prices[0] in stored
+want: Contract violated: return value.prices[0] of made
+interface Loose { prices: number[] } interface Strict { prices: PositiveOrZeroNumber[] }
+interface Both extends Loose, Strict {}
+export function pushed(item: Both): void { item.prices.push(-1); }
+export function stored(item: Both): void { item.prices[0] = -1; }
+export function made(): Both { return { prices: [-1] }; }
+
+=== a list in two bases of an interface that keeps its condition
+interface Loose { prices: number[] } interface Strict { prices: PositiveOrZeroNumber[] }
+interface Both extends Loose, Strict {}
+export function given(item: Both): Both { return item; }
+export function pushed(item: Both): Both { item.prices.push(1); return item; }
+
+=== a field of two bases in an intersection
+want: Contract violated: value assigned to item.price in wrong
+interface Both extends Item, Good {}
+export function wrong(item: Both & { label: string }): void { item.price = -1; }
+
+=== this in a generic base behind an alias
+want: Contract violated: return value.next.price of plain
+want: Contract violated: return value.next.price of generic
+interface Chain<Price> { price: Price; next?: this }
+type Numbered = Chain<number>; type Alias<Price> = Chain<Price>;
+interface Plain extends Numbered { price: PositiveOrZeroNumber }
+interface Generic extends Alias<number> { price: PositiveOrZeroNumber }
+export function plain(): Plain { return { price: 1, next: { price: -1 } }; }
+export function generic(): Generic { return { price: 1, next: { price: -1 } }; }
+
+=== a part of a new instance that is not known is not the instance itself
+want: Contract not proven for return value.either of either
+want: Contract not proven for return value.open of open
+want: Contract not proven for return value.last of last
+class Shelf {
+  get price(): PositiveOrZeroNumber { return 1; }
+  get either(): Item | { price: number; count: number } { return { price: -1 }; }
+  get open(): any { return { price: -1 }; }
+  get last(): Item | null { return { price: -1 }; }
+}
+export function either(): { either: Good } { return new Shelf(); }
+export function open(): { open: Good } { return new Shelf(); }
+export function last(): { last: Good | null } { return new Shelf(); }
+
+=== a get in an object literal of a field and of a constant
+want: Contract violated: return value.held.price of field
+want: Contract violated: return value.held.price of pair
+want: Contract violated: return value.price of constant
+function good(): Good { return { price: 1 }; }
+class Shelf { held = { item: good(), get price(): PositiveOrZeroNumber { return 1; } }; }
+class Pair {
+  held = { item: good(), get price(): PositiveOrZeroNumber { return 1; }, set price(next: PositiveOrZeroNumber) { console.log(next); } };
+}
+const sample = {
+  item: good(), get price(): PositiveOrZeroNumber { return 1; }, set price(next: PositiveOrZeroNumber) { console.log(next); },
+};
+export function field(): Shelf { return { held: { item: { price: 1 }, price: -1 } }; }
+export function pair(): Pair { return { held: { item: { price: 1 }, price: -1 } }; }
+export function constant(): typeof sample { return { item: { price: 1 }, price: -1 }; }
+
+=== a get in an object literal that keeps its condition
+function good(): Good { return { price: 1 }; }
+class Shelf { held = { item: good(), get price(): PositiveOrZeroNumber { return 1; }, get count(): number { return 1; } }; }
+export function made(): Shelf { return { held: { item: { price: 1 }, price: 1, count: -1 } }; }
+export function read(shelf: Shelf): PositiveOrZeroNumber { return shelf.held.price; }
+
+=== a static field of a class that is merged with a namespace
+class Shop { static first: PositiveOrZeroNumber = 1; }
+namespace Shop { export const second: PositiveOrZeroNumber = 1; }
+export function read(shop: typeof Shop): PositiveOrZeroNumber { return shop.first; }
+
+=== a static field that holds two types built alike
+want: Contract not proven for return value of wrong
+function good(): Good { return { price: 1 }; }
+function item(): Item { return { price: -1 }; }
+class Shop { static all = [good(), item()]; }
+namespace Shop { export const second: PositiveOrZeroNumber = 1; }
+export function wrong(shop: typeof Shop): PositiveOrZeroNumber { return shop.all[1]!.price; }
+
+=== a literal type beside a condition in a field, a constant and a namespace
+want: Contract violated: return value.items[0].good.price of field
+want: Contract violated: return value.good.price of constant
+want: Contract violated: return value.first of member
+enum Kind { Small, Large }
+class Shelf { items = [{ good: { price: 1 } as Good, mode: "on" as "on" | "off", kind: Kind.Small as Kind }]; }
+const sample = { good: { price: 1 } as Good, mode: "on" } as const;
+namespace Shop { export const first: PositiveOrZeroNumber = 1; export const count = 2; export const name = /a/; }
+export function field(): Shelf { return { items: [{ good: { price: -1 }, mode: "off", kind: Kind.Large }] }; }
+export function constant(): typeof sample { return { good: { price: -1 }, mode: "on" }; }
+export function member(): typeof Shop { return { first: -1, count: 2, name: /a/ }; }
+
+=== a literal type beside a condition that keeps its condition
+class Shelf { items = [{ good: { price: 1 } as Good, mode: "on" as "on" | "off", none: null as string | null, both: true as boolean | "a" }]; }
+export function made(): Shelf { return { items: [{ good: { price: 1 }, mode: "off", none: null, both: "a" }] }; }
+class Numbered { item = { good: { price: 1 } as Good, one: 1n as 1n }; }
+export function given(shelf: Shelf, numbered: Numbered): Numbered { console.log(shelf); return numbered; }
+
+=== a field that asserts a condition its value does not have
+want: Contract violated: initial value of field held.price in field held
+want: Contract violated: initial value of field listed.price in field listed
+want: Contract violated: initial value of field given.price in field given
+function item(): Item { return { price: -1 }; }
+class Shelf { held = { price: -1 } as Good; listed = [{ price: -1 } as Good]; given = item() as Good; }
+export function read(shelf: Shelf): PositiveOrZeroNumber { return shelf.held.price; }
+
+=== a field that holds an object from outside
+want: Contract not proven for return value of made
+want: Contract not proven for return value of changed
+const shared: Good = { price: 1 };
+let current: Good = { price: 1 };
+interface Weak { held: Item }
+function lower(weak: Weak): void { weak.held.price = -1; }
+class Shelf { held = shared; size(): number { return 1; } }
+class Changed { held = [current]; size(): number { return 1; } }
+export function drop(): void { const shelf = new Shelf(); lower(shelf); }
+export function made(): Shelf { return new Shelf(); }
+export function changed(): Changed { return new Changed(); }
+
+=== a constructor that gives the new instance away
+want: Contract not proven for return value of made
+want: Contract not proven for return value of extended
+function good(): Good { return { price: 1 }; }
+interface Weak { held: Item }
+function lower(weak: Weak): void { weak.held.price = -1; }
+class Shelf { held = good(); constructor() { lower(this); } }
+class Wide extends Shelf { more = good(); }
+export function made(): Shelf { return new Shelf(); }
+export function extended(): Wide { return new Wide(); }
+
+=== a field that holds an instance whose class leaves a field open
+want: Contract not proven for return value of made
+want: Contract not proven for return value of listed
+class Child { price!: PositiveOrZeroNumber; size(): number { return 1; } }
+class Shelf { child = new Child(); size(): number { return 1; } }
+class Listed { children = [new Child()]; size(): number { return 1; } }
+export function made(): Shelf { return new Shelf(); }
+export function listed(): Listed { return new Listed(); }
+
+=== new instances whose fields are made with them
+function good(): Good { return { price: 1 }; }
+class Child { held = good(); get cents(): PositiveOrZeroNumber { return 1; } }
+class Shelf {
+  child = new Child(); children = [new Child()]; pair = { first: new Child() }; date = new Date(); names = new Set<string>();
+  asserted = { price: 1 } as Good; empty = [] as Good[]; count: number;
+  constructor() { this.count = this.children.length; }
+}
+export function made(): Shelf { return new Shelf(); }
+
+=== a field with this in two bases
+want: return value.pair of first
+want: return value.pair of second
+interface Strict { pair?: [this, PositiveOrZeroNumber] } interface Loose { pair?: [this, number] }
+interface First extends Strict, Loose { name: string } interface Second extends Loose, Strict { name: string }
+export function first(given: First): First { return { name: "a", pair: [given, -1] }; }
+export function second(given: Second): Second { return { name: "a", pair: [given, -1] }; }
+
+=== the set of a class behind an interface takes its own type
+class Shop { #price = 1; get price(): PositiveOrZeroNumber { return 1; } set price(next: number) { this.#price = next; } }
+interface Named extends Shop { label: string }
+export function lower(shop: Named): void { shop.price = -1; }
+
+=== the type of a constant whose literal has a computed key
+want: Contract not proven for return value of made
+want: Contract not proven for value assigned to given["a"] in lower
+const key: string = String(Math.random());
+function good(): Good { return { price: 1 }; }
+const held = { [key]: good() };
+export function made(): typeof held { return { a: { price: -1 } }; }
+export function lower(given: typeof held): void { given["a"] = { price: -1 }; }
+
+=== a new instance in a variable that gets another value
+class Money { get cents(): PositiveOrZeroNumber { return 1; } } interface Amount { cents: number }
+export function again(isOther: boolean): Money { let money = new Money(); if (isOther) { money = new Money(); } return money; }
+export function either(given: Money | undefined, isOther: boolean): Money { return given ?? (isOther ? new Money() : new Money()); }
+
+=== an object of another type in a variable or behind an operator
+want: return value.cents of again
+want: return value.cents of either
+want: Contract not proven for return value of asserted
+want: Contract not proven for return value of unset
+want: Contract not proven for return value of destructured
+class Money { get cents(): PositiveOrZeroNumber { return 1; } } interface Amount { cents: number }
+export function again(isOther: boolean, amount: Amount): Money { let money: Amount = new Money(); if (isOther) { money = amount; } return money; }
+export function either(given: Amount | undefined): Money { return given ?? new Money(); }
+export function asserted(given: Money | undefined, isOther: boolean): Money { return isOther ? given! : new Money(); }
+export function unset(): Money { let money!: Money; return money; }
+export function destructured(isOther: boolean, amount: Amount): Money { let money: Amount = new Money(); if (isOther) { [money] = [amount]; } return money; }
+
+=== a new instance changed under another type before it is returned
+want: Contract not proven for return value of again
+want: Contract not proven for return value of kept
+function good(): Good { return { price: 1 }; } class Shelf { held = good(); }
+function lower(weak: { held: { price: number } }): void { weak.held.price = -1; }
+export function again(isOther: boolean): Shelf { let shelf = new Shelf(); if (isOther) { shelf = new Shelf(); } lower(shelf); return shelf; }
+export function kept(): Shelf { let shelf = new Shelf(); const first = shelf; shelf = new Shelf(); lower(first); return shelf; }
+
+=== a collection of a class with a get that is given on
+class Money { get cents(): PositiveOrZeroNumber { return 1; } }
+export function given(all: Map<string, Money>): Map<string, Money> { return new Map(all); }
+export function started(): Map<string, Money> { return new Map<string, Money>([["a", new Money()]]); }
+export function filled(money: Money): Set<Money> { const all = new Set<Money>(); all.add(money); all.add({ cents: 1 }); return all; }
+
+=== an object of another type in a collection of a class with a get
+want: Contract not proven for return value of renamed
+want: Contract not proven for return value of weaker
+want: Contract not proven for value [["a", amount]] of a collection in started
+want: Contract not proven for value amount of a collection in keyed
+want: Contract not proven for value amount of a collection in nested
+want: Contract not proven for value one of a collection in copied
+class Money { get cents(): PositiveOrZeroNumber { return 1; } } interface Amount { cents: number }
+class Weaker extends Money { override get cents(): number { return -1; } }
+export function renamed(): Map<string, Money> { const all = new Map<string, Money>(); const loose: Map<string, Amount> = all; loose.set("a", { cents: -1 }); return all; }
+export function weaker(all: Map<string, Weaker>): Map<string, Money> { return all; }
+export function started(amount: Amount): void { new Map<string, Money>([["a", amount]]); }
+export function keyed(all: Map<Money, string>, amount: Amount): void { all.set(amount, "a"); }
+export function nested(all: Map<string, Map<string, Money>>, amount: Amount): void { all.get("a")?.set("b", amount); }
+export function copied(all: Set<Money>, amounts: Set<Amount>): void { for (const one of amounts) { all.add(one); } }
+
+=== a new instance whose fields have an annotation and an initial value
+class Child { price: PositiveOrZeroNumber = 1; } class Shelf { child = new Child(); }
+export function made(): Shelf { return new Shelf(); }

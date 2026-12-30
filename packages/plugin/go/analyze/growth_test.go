@@ -163,12 +163,40 @@ func sharingPrograms() []growingProgram {
 	}
 }
 
+// inferredPrograms use the type of the value before twice, in a type that nobody writes.
+func inferredPrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "a constant that lists the one before twice, in a field", steps: settings.ManyDoublingSteps,
+			start: "interface Priced { price: PositiveOrZeroNumber }\n" +
+				"function made(): Priced { return { price: 1 }; }\nconst list0 = [made()];\n",
+			step: "const list# = [list#-, list#-];\n",
+			end: "class Shelf { held = { list: list# }; }\n" +
+				"export function kept(shelf: Shelf): Shelf { return shelf; }\n",
+		},
+		{
+			name: "a constant that holds the one before twice, in a field", steps: settings.ManyDoublingSteps,
+			start: "interface Priced { price: PositiveOrZeroNumber }\n" +
+				"function made(): Priced { return { price: 1 }; }\nconst held0 = { one: made() };\n",
+			step: "const held# = { left: held#-, right: held#- };\n",
+			end: "class Shelf { held = { all: [held#] }; }\n" +
+				"export function kept(shelf: Shelf): Shelf { return shelf; }\n",
+		},
+		{
+			name: "a namespace that holds the one before twice, given as its type", steps: settings.ManyDoublingSteps,
+			start: "namespace Shop0 { export const price: PositiveOrZeroNumber = 1; }\n",
+			step:  "namespace Shop# { export const left = Shop#-; export const right = Shop#-; }\n",
+			end:   "export function kept(shop: typeof Shop#): typeof Shop# { return shop; }\n",
+		},
+	}
+}
+
 // TestTheWaysToOneThingAreWalkedOnce verifies that the analysis does not repeat
 // its work for every way that leads to an object, a type or a part.
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestTheWaysToOneThingAreWalkedOnce(test *testing.T) {
-	programs := slices.Concat(growingPrograms(), sharingPrograms())
+	programs := slices.Concat(growingPrograms(), sharingPrograms(), inferredPrograms())
 
 	// The first analysis also loads what every later one uses.
 	allocated(test, programs[settings.FirstElement].text(firstStep))

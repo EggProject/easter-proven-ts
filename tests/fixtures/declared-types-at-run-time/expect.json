@@ -278,6 +278,35 @@
       "expression": "module.readsOf({ price: -1 })",
       "throws": "ContractViolation",
       "message": "violated at readsOf parameter counted.price (src/fields-of-a-class.ts:29): got -1"
+    },
+    {
+      "module": "fields-of-a-class.js",
+      "expression": "module.mappedPrice(new module.Unasked())",
+      "throws": "ContractViolation",
+      "message": "violated at mappedPrice parameter asked.price (src/fields-of-a-class.ts:41): got -1"
+    },
+    {
+      "module": "fields-of-a-class.js",
+      "expression": "module.firstPrice(new module.Unasked())",
+      "throws": "ContractViolation",
+      "message": "violated at firstPrice parameter both.price (src/fields-of-a-class.ts:45): got -1"
+    },
+    {
+      "module": "fields-of-a-class.js",
+      "expression": "module.lastPrice(new module.Unasked())",
+      "throws": "ContractViolation",
+      "message": "violated at lastPrice parameter both.price (src/fields-of-a-class.ts:49): got -1"
+    },
+    {
+      "module": "fields-of-a-class.js",
+      "expression": "module.firstOf(module.Sale)",
+      "returns": 1
+    },
+    {
+      "module": "fields-of-a-class.js",
+      "expression": "module.firstOf({ first: 1, second: -1 })",
+      "throws": "ContractViolation",
+      "message": "violated at firstOf parameter sale.second (src/fields-of-a-class.ts:62): got -1"
     }
   ]
 }

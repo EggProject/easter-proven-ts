@@ -1049,21 +1049,30 @@ func (analyzer *Analyzer) extend(resolved, base *shape) {
 func (analyzer *Analyzer) joinFields(fields, added []*field) []*field {
 	for _, next := range added {
 		earlier := fieldNamed(fields, next.name)
-		if earlier == nil || earlier.shape.kind == shapeFunction ||
-			analyzer.identityOf(earlier.shape) == analyzer.identityOf(next.shape) {
+		if earlier == nil || earlier.shape.kind == shapeFunction {
 			fields = replaceFields(fields, []*field{next})
 
 			continue
 		}
 
-		joined := *next
-		joined.shape = analyzer.intersectionOf([]*shape{earlier.shape, next.shape})
-		joined.optional = earlier.optional && next.optional
-		joined.readonly = earlier.readonly && next.readonly
-		fields = replaceFields(fields, []*field{&joined})
+		fields = replaceFields(fields, []*field{analyzer.joinedField(earlier, next)})
 	}
 
 	return fields
+}
+
+// joinedField is a field that satisfies the types of two others of its name.
+func (analyzer *Analyzer) joinedField(earlier, next *field) *field {
+	joined := *next
+	joined.computed = analyzer.areChecked(earlier, next)
+
+	if analyzer.identityOf(earlier.shape) != analyzer.identityOf(next.shape) {
+		joined.shape = analyzer.listOfBoth(earlier.shape, next.shape)
+		joined.optional = earlier.optional && next.optional
+		joined.readonly = earlier.readonly && next.readonly
+	}
+
+	return &joined
 }
 
 // unsupportedField stands for a part of an object type the plugin cannot check.
@@ -1370,9 +1379,18 @@ func (analyzer *Analyzer) accessorShape(getter *shimast.Node, name string) *shap
 	}
 }
 
+// membersOf are the members of a class, an interface or an object literal.
+func membersOf(declaration *shimast.Node) []*shimast.Node {
+	if declaration.Kind == shimast.KindObjectLiteralExpression {
+		return declaration.Properties()
+	}
+
+	return declaration.Members()
+}
+
 // setterAnnotation is the type that the set beside a get takes, or nil.
 func (analyzer *Analyzer) setterAnnotation(getter *shimast.Node, name string) *shimast.Node {
-	for _, member := range getter.Parent.Members() {
+	for _, member := range membersOf(getter.Parent) {
 		if setterName, _ := analyzer.fieldName(member); member.Kind == shimast.KindSetAccessor && setterName == name {
 			return writtenAnnotation(member)
 		}

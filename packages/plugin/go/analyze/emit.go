@@ -43,7 +43,7 @@ type fileEdits struct {
 	// needs the captured Array.isArray.
 	checksArrays bool
 	// readsOwn is set when a helper asks whether an object holds a value itself, which
-	// needs the captured Object.hasOwn.
+	// needs the captured Object.prototype.hasOwnProperty.
 	readsOwn bool
 	// checksResolved is set when a function returns a Promise whose resolved
 	// value is checked, which needs the checkResolved helper.
@@ -425,8 +425,9 @@ func (edits *fileEdits) render() string {
 	}
 
 	if edits.readsOwn {
-		edits.insert(edits.firstStatementPosition(), edits.capture(
-			hasOwnHelper, "((value: object, name: string) => boolean)", globalObject+"Object.hasOwn"))
+		// The declarations of a library before ES2022 have no Object.hasOwn.
+		edits.insert(edits.firstStatementPosition(), edits.capture(hasOwnHelper,
+			"((value: object, name: string) => boolean)", boundMethod("Object.prototype.hasOwnProperty")))
 	}
 
 	if captures := edits.classCaptures() + edits.caseCaptures() + edits.visitCaptures(); captures != "" {

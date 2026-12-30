@@ -155,7 +155,7 @@ func (walk *thisWalk) inherited(declaration *shimast.Node) []*field {
 	var inherited []*field
 
 	for _, extended := range extends {
-		inherited = walk.addInherited(inherited, extended)
+		inherited = walk.analyzer.joinFields(inherited, walk.inheritedFrom(extended))
 	}
 
 	if len(declaration.TypeParameters()) == settings.EmptyLength {
@@ -165,9 +165,21 @@ func (walk *thisWalk) inherited(declaration *shimast.Node) []*field {
 	return inherited
 }
 
-// addInherited adds the fields of one extended type.
-func (walk *thisWalk) addInherited(inherited []*field, extended *shimast.Node) []*field {
+// inheritedFrom are the fields of one extended type.
+func (walk *thisWalk) inheritedFrom(extended *shimast.Node) []*field {
 	analyzer := walk.analyzer
+
+	var inherited []*field
+
+	if alias := aliasOfReference(resolveTypeSymbol(analyzer.checker, referencedName(extended))); alias != nil {
+		// The type arguments behind the name can be those that the name gets here.
+		analyzer.within(analyzer.scopeOfUse(extended, alias), func() {
+			inherited = walk.inheritedFrom(alias.Type())
+		})
+
+		return inherited
+	}
+
 	bases := analyzer.extendedDeclarations(extended)
 
 	// withBases runs a task for each declaration of the base, with resolved as this.
@@ -181,7 +193,7 @@ func (walk *thisWalk) addInherited(inherited []*field, extended *shimast.Node) [
 	}
 
 	withBases(func(base *shimast.Node) {
-		inherited = replaceFields(inherited, walk.inherited(base))
+		inherited = analyzer.joinFields(inherited, walk.inherited(base))
 	})
 
 	var own []*field
@@ -208,26 +220,31 @@ func (analyzer *Analyzer) extendedDeclarations(extended *shimast.Node) []*shimas
 	})
 }
 
-// aliasedType is the class or interface behind the name of a type alias without type
-// parameters, or else the symbol itself.
+// aliasedType is the class or interface behind the name of a type alias, or else the symbol
+// itself.
 func (analyzer *Analyzer) aliasedType(symbol *shimast.Symbol) *shimast.Symbol {
-	if len(symbol.Declarations()) != singleMember {
-		return symbol
-	}
-
-	alias := symbol.Declarations()[settings.FirstElement]
-	if !isTypeAlias(alias) || len(alias.TypeParameters()) > settings.EmptyLength {
-		return symbol
-	}
-
-	body := alias.Type()
-	if body.Kind == shimast.KindTypeReference && len(body.TypeArguments()) == settings.EmptyLength {
-		if named := resolveTypeSymbol(analyzer.checker, body.AsTypeReferenceNode().TypeName); named != nil {
+	if alias := aliasOfReference(symbol); alias != nil {
+		if named := resolveTypeSymbol(analyzer.checker, referencedName(alias.Type())); named != nil {
 			return analyzer.aliasedType(named)
 		}
 	}
 
 	return symbol
+}
+
+// aliasOfReference is the declaration of a type alias that is another name of a declared type,
+// with or without type arguments, or nil.
+func aliasOfReference(symbol *shimast.Symbol) *shimast.Node {
+	if symbol == nil || len(symbol.Declarations()) != singleMember {
+		return nil
+	}
+
+	alias := symbol.Declarations()[settings.FirstElement]
+	if !isTypeAlias(alias) || alias.Type().Kind != shimast.KindTypeReference {
+		return nil
+	}
+
+	return alias
 }
 
 // withoutDeclared are the inherited fields that a class or interface does not declare again.

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -27,7 +28,7 @@ func (prover *prover) fieldType(name *shimast.Node) *shape {
 	object := name.Parent.Expression()
 	if !prover.hasSeveralTypes(object, symbol) {
 		if declared := prover.writtenType(name, symbol); declared != nil {
-			return declared
+			return cmp.Or(prover.fieldOfWhole(object, name.Text()), declared)
 		}
 	}
 
@@ -52,7 +53,7 @@ func (prover *prover) askedOfField(name *shimast.Node, symbol *shimast.Symbol, t
 	object := name.Parent.Expression()
 	if !prover.hasSeveralTypes(object, symbol) {
 		if asked := prover.askedByDeclarations(name, symbol); asked != nil {
-			return prover.withAskedByType(append(asked, prover.readAfterSet(object, symbol, text)...), object, text)
+			return prover.withAskedByType(asked, object, symbol, text)
 		}
 	}
 
@@ -67,20 +68,52 @@ func (prover *prover) askedOfField(name *shimast.Node, symbol *shimast.Symbol, t
 	return []*shape{prover.openField(name)}
 }
 
-// withAskedByType adds what the whole type of an object asks of a field that it does not declare
-// itself: of two extended interfaces, TypeScript names only the field of the first one.
-func (prover *prover) withAskedByType(asked []*shape, object *shimast.Node, text string) []*shape {
+// isWrittenByClass reports whether a write into a field runs the set of a class, which can take
+// another type than the get gives and proves itself what it does with the value.
+func (prover *prover) isWrittenByClass(object *shimast.Node, symbol *shimast.Symbol, text string) bool {
 	declared := prover.objectType(object)
-	if declared == nil || declared.kind != shapeObject || declared.declaration == nil ||
-		declared.declaration.Kind != shimast.KindInterfaceDeclaration {
+	if declared == nil || len(typedSets(symbol)) == settings.EmptyLength {
+		return false
+	}
+
+	written, found := declared.field(text)
+
+	return found && written.computed
+}
+
+// withAskedByType adds what the get of a field and the whole type of an object ask of a value
+// stored in it, which the declaration of the field does not show.
+func (prover *prover) withAskedByType(
+	asked []*shape, object *shimast.Node, symbol *shimast.Symbol, text string,
+) []*shape {
+	asked = append(asked, prover.readAfterSet(object, symbol, text)...)
+	if prover.isWrittenByClass(object, symbol, text) {
 		return asked
 	}
 
-	if held, found := prover.analyzer.valueUnder(declared, text); found && prover.analyzer.hasConditions(held) {
+	if held := prover.fieldOfWhole(object, text); held != nil {
 		return prover.analyzer.appendAlike(asked, held)
 	}
 
 	return asked
+}
+
+// fieldOfWhole is the type with a condition that a field has in an interface, or in an
+// intersection, which has no declaration of its own. It is nil for another object and for a
+// field without a condition. Of two extended interfaces, TypeScript names only the field of the
+// first one.
+func (prover *prover) fieldOfWhole(object *shimast.Node, text string) *shape {
+	declared := prover.objectType(object)
+	if declared == nil || declared.kind != shapeObject ||
+		declared.declaration != nil && declared.declaration.Kind != shimast.KindInterfaceDeclaration {
+		return nil
+	}
+
+	if held, found := prover.analyzer.valueUnder(declared, text); found && prover.analyzer.hasConditions(held) {
+		return held
+	}
+
+	return nil
 }
 
 // withAskedBySets adds the types that the sets of a field ask for, when the object can be one of

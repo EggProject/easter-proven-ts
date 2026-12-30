@@ -330,8 +330,8 @@ func (edits *fileEdits) isArrayCondition() string {
 	return edits.prefix + isArrayHelper + "()(checked)"
 }
 
-// hasOwnCondition accepts an object that holds a value of its own under a name: Object.hasOwn
-// as the module captured it when it loaded.
+// hasOwnCondition accepts an object that holds a value of its own under a name:
+// Object.prototype.hasOwnProperty as the module captured it when it loaded.
 func (edits *fileEdits) hasOwnCondition(name string) string {
 	edits.readsOwn = true
 
