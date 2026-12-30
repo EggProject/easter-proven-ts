@@ -310,12 +310,13 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 	prover := analyzer.newProver(file, functionName(function), function, code...)
 
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
+	// The default value of a parameter can give this to a weaker type.
+	prover.followFields(code)
+
 	for _, parameter := range function.Parameters() {
 		prover.bindParameter(parameter)
 		prover.followParameter(parameter)
 	}
-
-	prover.followFields(code)
 
 	body := function.Body()
 	if body.Kind != shimast.KindBlock {

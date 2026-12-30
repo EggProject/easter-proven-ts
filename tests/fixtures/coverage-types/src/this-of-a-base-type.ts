@@ -11,6 +11,12 @@ interface Priced extends Alias {
   price: PositiveNumber;
 }
 
+type Same<Value> = Value;
+
+interface PricedAgain extends Same<Chain> {
+  price: PositiveNumber;
+}
+
 interface Compared {
   same(other: this): number;
 }
@@ -57,5 +63,13 @@ export function overloadedWrong(item: Item): number {
 }
 
 export function besideStaticWrong(): Strict {
+  return { price: 1, next: { price: -1 } };
+}
+
+export function behindParameter(): PricedAgain {
+  return { price: 1, next: { price: 2 } };
+}
+
+export function behindParameterWrong(): PricedAgain {
   return { price: 1, next: { price: -1 } };
 }

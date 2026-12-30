@@ -684,6 +684,7 @@ func (prover *prover) bindUnknownElement(element *shimast.Node) {
 	prover.implicitName(binding.PropertyName)
 
 	prover.standsIn(binding.Initializer)
+	prover.obligateTakenName(element)
 
 	switch name := element.Name(); {
 	case name == nil:

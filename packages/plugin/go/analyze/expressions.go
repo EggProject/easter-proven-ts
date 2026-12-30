@@ -147,7 +147,12 @@ func (prover *prover) unmodelledValue(node *shimast.Node) value {
 	default:
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node))
+	unmodelled := prover.opaqueOf(node, nodeText(prover.file, node))
+	if node.Kind == shimast.KindThisKeyword {
+		unmodelled.source = node
+	}
+
+	return unmodelled
 }
 
 // runsNothing reports whether an expression that the prover knows nothing about runs no
@@ -394,6 +399,7 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	access := node.AsPropertyAccessExpression()
 
 	object := prover.value(access.Expression)
+	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
 
 	if access.QuestionDotToken != nil || access.Name() == nil {
@@ -434,6 +440,7 @@ const lengthProperty = "length"
 func (prover *prover) elementAccess(node *shimast.Node) value {
 	access := node.AsElementAccessExpression()
 	object := prover.value(access.Expression)
+	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
 
 	index := skipOuter(access.ArgumentExpression)
