@@ -149,30 +149,41 @@ function use(): Condition {
 	}
 }
 
-// TestAKeyIsNamedInEachFile verifies that a wrong type predicate in one file counts there,
-// also when another file was asked for the names of the same key before.
+// TestAKeyIsNamedInEachFile verifies that a wrong type predicate in a file that imports a
+// key counts for this file and for the name that it stands with, and for no other,
+// whichever of them is asked first.
 func TestAKeyIsNamedInEachFile(test *testing.T) {
 	test.Parallel()
 
-	modules := []moduleFile{
-		{name: "key.ts", text: libraryImport + `
-export interface Order { discount: number; price: PositiveOrZeroNumber }
+	const (
+		imports   = `import { key, key as used, type Order } from "./key";` + lineEnd
+		predicate = `function isDiscount(name: string): name is "discount" { return name !== ""; }` + lineEnd
+		right     = `export function right(order: Order): void { order[key] = 1; }` + lineEnd
+		renamed   = `export function right(order: Order): void { order[used] = 1; }` + lineEnd
+		wrong     = `export function wrong(order: Order): void { if (isDiscount(key)) { order[key] = -1; } }` + lineEnd
+	)
+
+	declaring := moduleFile{name: "key.ts", text: `
+import type { NegativeNumber, PositiveOrZeroNumber } from "@easter-proven-ts/types";
+export interface Order { discount: number; price: PositiveOrZeroNumber; debt: NegativeNumber }
 export const key: "discount" | "price" = "price";
-export function right(order: Order): void { order[key] = 1; }
-`},
-		{name: mainModule, text: `
-import { key as asked, key as used, right, type Order } from "./key";
-function isDiscount(name: string): name is "discount" { return name !== ""; }
-export function first(order: Order): void { right(order); order[used] = 1; }
-export function wrong(order: Order): void { if (isDiscount(asked)) { order[asked] = -1; } }
-`},
-	}
+`}
+	ownWrite := `export function own(order: Order): void { order[key] = 1; }` + lineEnd
+	asking := moduleFile{name: declaring.name, text: declaring.text + ownWrite}
+	// Neither of the two files imports the other, so the project lists them in this order.
+	rightFile := moduleFile{name: "right.ts", text: imports + right}
+	wrongFile := moduleFile{name: mainModule, text: imports + predicate + wrong}
 
-	for range modules {
-		if !strings.Contains(strings.Join(projectMessages(test, modules), lineEnd), "value assigned to") {
-			test.Errorf("the write under the key passes when %s is analysed first", modules[settings.FirstElement].name)
-		}
-
-		slices.Reverse(modules)
+	for name, modules := range map[string][]moduleFile{
+		"the declaring file":   {asking, wrongFile},
+		"the right file first": {declaring, rightFile, wrongFile},
+		"the wrong file first": {declaring, wrongFile, rightFile},
+		"the right name first": {declaring, {name: mainModule, text: imports + predicate + renamed + wrong}},
+		"the wrong name first": {declaring, {name: mainModule, text: imports + predicate + wrong + renamed}},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, projectMessages(test, modules), "value assigned to order[key] in wrong")
+		})
 	}
 }
