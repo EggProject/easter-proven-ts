@@ -294,7 +294,11 @@ func (search *listSearch) other(list, parent *shimast.Node) {
 func (search *listSearch) handedOn(list, parent *shimast.Node) {
 	switch parent.Kind {
 	case shimast.KindArrayLiteralExpression:
-		search.held(list, parent)
+		if call := search.found.appliedIn(parent); call != nil {
+			search.argument(list, call)
+		} else {
+			search.held(list, parent)
+		}
 	case shimast.KindYieldExpression:
 		search.yielded(list, parent)
 	case shimast.KindJsxExpression:
@@ -302,6 +306,18 @@ func (search *listSearch) handedOn(list, parent *shimast.Node) {
 	default:
 		search.stop(list, changesPartList)
 	}
+}
+
+// appliedIn is the call that hands the elements of a list on as arguments, as in
+// Reflect.apply(add, undefined, [1, 2]), or nil: no other code gets the list itself.
+func (found *structures) appliedIn(arguments *shimast.Node) *shimast.Node {
+	call := withOuter(arguments).Parent
+	if call.Kind != shimast.KindCallExpression || skipOuter(call.Expression()) == arguments ||
+		found.analyzer.functionHandedOn(call) == nil {
+		return nil
+	}
+
+	return call
 }
 
 // held follows a list that is an element of another one.
@@ -533,6 +549,10 @@ func (search *listSearch) assigned(target *shimast.Node) {
 
 // argument follows a list into the functions that a call runs.
 func (search *listSearch) argument(list, call *shimast.Node) {
+	if search.found.analyzer.bindsForCall(call) {
+		call = withOuter(call).Parent
+	}
+
 	if handed := search.found.handedIn(call); handed != nil && !handed.isList && search.isHandedOn(list, handed) {
 		// Object.freeze(list) gives the list itself.
 		search.use(call)

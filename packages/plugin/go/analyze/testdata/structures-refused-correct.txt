@@ -738,3 +738,30 @@ const held: Page = { children: [] };
 class Tree { readonly children: readonly Tree[]; constructor(children: readonly Tree[]) { this.children = children; } }
 function walk(tree: Tree): number { let level: readonly Tree[] = [tree]; let count = 0; while (level.length > 0) { count += 1; level = level.flatMap((node: Tree): readonly Tree[] => node.children); } return count; }
 export function run(): number { return walk(new Tree([new Tree([]), new Tree([new Tree([])])])); }
+
+=== a tree through Reflect.apply
+interface Tree { readonly left?: Tree }
+export function depth(tree: Tree): number { return tree.left === undefined ? 1 : 1 + Reflect.apply(depth, undefined, [tree.left]); }
+
+=== a tree through bind
+interface Tree { readonly left?: Tree }
+export function depth(tree: Tree): number { return tree.left === undefined ? 1 : 1 + depth.bind(undefined, tree.left)(); }
+
+=== handed on, tree list bind
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth.bind(undefined, part)(); } return n; }
+
+=== handed on, tree list given reflect
+interface Item { readonly parts: Item[] }
+function count(items: readonly Item[]): number { let n = 0; for (const item of items) { n += 1 + Reflect.apply(count, undefined, [item.parts]); } return n; }
+export function run(item: Item): number { return Reflect.apply(count, undefined, [item.parts]); }
+
+=== handed on, tree list reflect
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = Reflect.apply(depth, undefined, [part]); } return n; }
+
+=== handed on, tree made reflect
+interface Item { readonly parts: readonly Item[] }
+function make(parts: readonly Item[]): Item { return { parts }; }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = Reflect.apply(depth, undefined, [part]); } return n; }
+export function run(): number { const leaf = Reflect.apply(make, undefined, [[]]); const root = make.bind(undefined, [leaf])(); return depth(root); }

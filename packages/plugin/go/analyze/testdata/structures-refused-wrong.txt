@@ -1173,3 +1173,118 @@ class More extends Array<Tree> { constructor(...given: Tree[]) { super(); held.p
 class Tree { readonly children: Tree[]; constructor(children: Tree[]) { this.children = children; } }
 function walk(tree: Tree): number { let level: readonly Tree[] = [tree]; let count = 0; while (level.length > 0) { count = 1; level = level.flatMap((node: Tree): readonly Tree[] => node.children); } return count; }
 export function run(): number { const list = new More(); const root = new Tree(list); list.push(root); return walk(root); }
+
+=== handed on, tree arguments kept closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth(part); } return n; }
+function put(...given: [Item[], Item]): void { given[0].push(given[1]); }
+export function run(): number { const item: Item = { parts: [] }; Reflect.apply(put, undefined, [item.parts, item]); return depth(item); }
+
+=== handed on, tree assign applied closes
+want: End not proven for the recursion depth -> depth
+interface Tree { left?: Tree }
+export function depth(tree: Tree): number { return tree.left === undefined ? 1 : 1 + depth(tree.left); }
+export function run(): number { const tree: Tree = {}; Object.assign.apply(undefined, [tree, { left: tree }]); return depth(tree); }
+
+=== handed on, tree assign reflected closes
+want: End not proven for the recursion depth -> depth
+interface Tree { left?: Tree }
+export function depth(tree: Tree): number { return tree.left === undefined ? 1 : 1 + depth(tree.left); }
+export function run(): number { const tree: Tree = {}; Reflect.apply(Object.assign, undefined, [tree, { left: tree }]); return depth(tree); }
+
+=== handed on, tree call closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth(part); } return n; }
+function put(to: Item[], item: Item): void { to.push(item); }
+export function run(): number { const item: Item = { parts: [] }; put.call(undefined, item.parts, item); return depth(item); }
+
+=== handed on, tree chosen reflect closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth(part); } return n; }
+function put(to: Item[], item: Item): void { to.push(item); }
+function look(to: Item[], item: Item): void { console.log(to.length, item); }
+export function run(is: boolean): number { const item: Item = { parts: [] }; const chosen = is ? put : look; Reflect.apply(chosen, undefined, [item.parts, item]); return depth(item); }
+
+=== handed on, tree held bind closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth(part); } return n; }
+function put(to: Item[], item: Item): void { to.push(item); }
+export function run(): number { const item: Item = { parts: [] }; const bound = put.bind(undefined, item.parts); bound(item); return depth(item); }
+
+=== handed on, tree reflect set closes
+want: End not proven for the recursion depth -> depth
+interface Tree { left?: Tree }
+export function depth(tree: Tree): number { return tree.left === undefined ? 1 : 1 + depth(tree.left); }
+export function run(): number { const tree: Tree = {}; Reflect.set(tree, "left", tree); return depth(tree); }
+
+=== handed on, tree second list closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth(part); } return n; }
+function put(names: readonly string[], to: Item[], item: Item): void { console.log(names); to.push(item); }
+export function run(): number { const item: Item = { parts: [] }; Reflect.apply(put, undefined, [[], item.parts, item]); return depth(item); }
+
+=== handed on, tree this reflect closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth(part); } return n; }
+function put(this: Item[], item: Item): void { this.push(item); }
+export function run(): number { const item: Item = { parts: [] }; Reflect.apply(put, item.parts, [item]); return depth(item); }
+
+=== handed on, apply as this closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth.apply(undefined, [part]); } return n; }
+function put(this: Item[], item: Item): void { this.push(item); }
+export function run(): number { const item: Item = { parts: [] }; Reflect.apply(put, item.parts, [item]); return depth(item); }
+
+=== handed on, apply list closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth.apply(undefined, [part]); } return n; }
+function put(to: Item[], item: Item): void { to.push(item); }
+export function run(): number { const item: Item = { parts: [] }; put.apply(undefined, [item.parts, item]); return depth(item); }
+
+=== handed on, bind as this closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth.apply(undefined, [part]); } return n; }
+function put(this: Item[], item: Item): void { this.push(item); }
+export function run(): number { const item: Item = { parts: [] }; put.bind(item.parts)(item); return depth(item); }
+
+=== handed on, bind closes
+want: End not proven for the recursion depth -> depth
+interface Tree { left?: Tree }
+export function depth(tree: Tree): number { return tree.left === undefined ? 1 : 1 + depth.bind(undefined, tree.left)(); }
+function close(tree: Tree, by: Tree): void { tree.left = by; }
+export function run(): number { const tree: Tree = {}; close.bind(undefined, tree)(tree); return depth(tree); }
+
+=== handed on, bind list closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = depth.bind(undefined, part)(); } return n; }
+function put(to: Item[], item: Item): void { to.push(item); }
+export function run(): number { const item: Item = { parts: [] }; put.bind(undefined, item.parts)(item); return depth(item); }
+
+=== handed on, reflect closes
+want: End not proven for the recursion depth -> depth
+interface Tree { left?: Tree }
+export function depth(tree: Tree): number { return tree.left === undefined ? 1 : 1 + Reflect.apply(depth, undefined, [tree.left]); }
+function close(tree: Tree): void { tree.left = tree; }
+export function run(): number { const tree: Tree = {}; Reflect.apply(close, undefined, [tree]); return depth(tree); }
+
+=== handed on, reflect list closes
+want: End not proven for the recursion depth -> depth
+interface Item { readonly parts: Item[] }
+export function depth(item: Item): number { let n = 0; for (const part of item.parts) { n = Reflect.apply(depth, undefined, [part]); } return n; }
+function put(to: Item[], item: Item): void { to.push(item); }
+export function run(): number { const item: Item = { parts: [] }; Reflect.apply(put, undefined, [item.parts, item]); return depth(item); }
+
+=== handed on, reflect same
+want: End not proven for the recursion depth -> depth
+interface Tree { left?: Tree }
+export function depth(tree: Tree): number { return tree.left === undefined ? 1 : 1 + Reflect.apply(depth, undefined, [tree]); }

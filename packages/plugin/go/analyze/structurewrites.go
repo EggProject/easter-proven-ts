@@ -553,8 +553,13 @@ func (found *structures) changesObjects(access *shimast.Node, name string) bool 
 		return isWriteTarget(access)
 	}
 
-	return object.Kind == shimast.KindIdentifier && found.isOfLibrary(object) &&
+	return object.Kind == shimast.KindIdentifier && found.isOfLibrary(object) && !found.handsOn(listedCallOf(access)) &&
 		found.changesWith(object.Text(), listedCallOf(access), name)
+}
+
+// handsOn reports whether a call only runs a function of the program, whose code is searched too.
+func (found *structures) handsOn(call *shimast.Node) bool {
+	return call != nil && call.Kind == shimast.KindCallExpression && found.analyzer.functionHandedOn(call) != nil
 }
 
 // changesWith is changesObjects for a function of an object of the library.
