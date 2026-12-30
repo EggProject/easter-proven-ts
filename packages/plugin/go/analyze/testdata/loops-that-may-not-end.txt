@@ -1431,3 +1431,161 @@ export function f(text: string): number { let at = 0; while (at < text.length) {
 === order skip spaces then one too small
 want: [CP200]
 export function f(most: number): number { let at = 9007199254740990; while (at < most) { while (at < most && at % 2 === 1) { at++; } at++; } return at; }
+
+=== objects apply index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); Reflect.apply(a.addFrom, a, [a]); }
+
+=== objects apply of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); Reflect.apply(a.addFrom, a, [a]); }
+
+=== objects assigned field
+want: [CP200]
+class Basket { #items: number[] = [1]; public addFrom(other: Basket): void { this.#items = other.#items; for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects assigned parameter
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { other = this; for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects bound index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); const go = a.addFrom.bind(a); go(a); }
+
+=== objects bound of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); const go = a.addFrom.bind(a); go(a); }
+
+=== objects by key index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); a['addFrom'](a); }
+
+=== objects by key of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); a['addFrom'](a); }
+
+=== objects callback index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); [a].forEach((one) => { a.addFrom(one); }); }
+
+=== objects callback of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); [a].forEach((one) => { a.addFrom(one); }); }
+
+=== objects function with this
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { const run = function (this: Basket): void { for (const value of other.#items) { this.#items.push(value); } }; run.call(other); } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects given back
+want: [CP200]
+let only: Basket | undefined; class Basket { readonly #items: number[] = [1]; public constructor() { if (only !== undefined) { return only; } only = this; } public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects interface index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); interface Adder { addFrom(other: Basket): void } const adder: Adder = a; adder.addFrom(a); }
+
+=== objects interface of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); interface Adder { addFrom(other: Basket): void } const adder: Adder = a; adder.addFrom(a); }
+
+=== objects private field function
+want: [CP200]
+class Basket { private readonly items: number[] = [1]; public static move(to: Basket, from: Basket): void { for (const value of from.items) { to.items.push(value); } } } export function f(): void { const one = new Basket(); Basket.move(one, one); }
+
+=== objects same index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); a.addFrom(a); }
+
+=== objects same of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); a.addFrom(a); }
+
+=== objects second name index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); const b = a; a.addFrom(b); }
+
+=== objects second name of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); const b = a; a.addFrom(b); }
+
+=== objects shared list
+want: [CP200]
+const shared: number[] = [1]; class Basket { readonly #items: number[] = shared; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects static list
+want: [CP200]
+class Basket { static readonly #items: number[] = [1]; public addFrom(other: typeof Basket): void { for (const value of other.#items) { Basket.#items.push(value); } } } export function f(): void { new Basket().addFrom(Basket); }
+
+=== objects swapped await index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public async addFrom(other: Basket): Promise<void> { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); await Promise.resolve(); } } } export async function f(): Promise<void> { const first = new Basket(); const second = new Basket(); const one = first.addFrom(second); const two = second.addFrom(first); await one; await two; }
+
+=== objects swapped await
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public async addFrom(other: Basket): Promise<void> { for (const value of other.#items) { this.#items.push(value); await Promise.resolve(); } } } export async function f(): Promise<void> { const first = new Basket(); const second = new Basket(); const one = first.addFrom(second); const two = second.addFrom(first); await one; await two; }
+
+=== objects swapped callback
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket, run: () => void): void { for (const value of other.#items) { this.#items.push(value); run(); } } } export function f(): void { const first = new Basket(); const second = new Basket(); first.addFrom(second, () => { second.addFrom(first, () => {}); }); }
+
+=== objects swapped generator
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public *addFrom(other: Basket): Generator<number, void> { for (const value of other.#items) { this.#items.push(value); yield value; } } } export function f(): void { const first = new Basket(); const second = new Basket(); const one = first.addFrom(second); const two = second.addFrom(first); let left = 2; while (left > 0) { left = 0; if (one.next().done !== true) { left++; } if (two.next().done !== true) { left++; } } }
+
+=== objects swapped in a function
+want: [CP200]
+const a = (): Basket => first; class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket, run: () => void): void { for (const value of other.#items) { this.#items.push(value); run(); } } } const first = new Basket(); const second = new Basket(); export function f(): void { a().addFrom(second, () => { second.addFrom(first, () => {}); }); }
+
+=== objects swapped recursion
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket, depth: number): void { for (const value of other.#items) { this.#items.push(value); if (depth > 0) { other.addFrom(this, 0); } } } } export function f(): void { new Basket().addFrom(new Basket(), 1); }
+
+=== bound add other key
+want: [CP200]
+export function f(): void { const all = new Set<number>([1]); const add = all.add.bind(all); for (const value of all) { add(value + 1); } }
+
+=== bound min replaced
+want: [CP200]
+const from: number[] = [1]; Math.min = (...values: number[]): number => from.push(...values); const low = Math.min;
+export function f(): void { for (const value of from) { low(value); } }
+
+=== bound push in callback
+want: [CP200]
+export function f(): void { const list: number[] = [1]; const put = list.push.bind(list); const run = (value: number): void => { put(value); }; for (const value of list) { run(value); } }
+
+=== bound push of earlier call
+want: [CP200]
+let kept: ((value: number) => number) | undefined; let first: number[] = [];
+export function f(): void { const list: number[] = [1]; const put = list.push.bind(list); if (kept === undefined) { kept = put; first = list; } for (const value of first) { kept(value); } }
+
+=== bound push of other object
+want: [CP200]
+const stored: number[] = [1]; const other: number[] = []; const put = other.push.bind(stored);
+export function f(): void { for (const value of stored) { put(value); } }
+
+=== bound push replaced
+want: [CP200]
+const from: number[] = [1]; const stored: number[] = []; stored.push = (...values: number[]): number => from.push(...values); const put = stored.push.bind(stored);
+export function f(): void { for (const value of from) { put(value); } }
+
+=== bound push to itself index
+want: [CP200]
+export function f(): number { const list = [1]; const put = list.push.bind(list); let last = 0; for (let i = 0; i < list.length; i++) { last = put(i); } return last; }
+
+=== bound push to itself
+want: [CP200]
+export function f(): number { const list = [1]; const put = list.push.bind(list); let last = 0; for (const value of list) { last = put(value); } return last; }
+
+=== bound push to second name
+want: [CP200]
+const stored: number[] = [1]; const same = stored; const put = same.push.bind(same);
+export function f(): void { for (const value of stored) { put(value); } }
+
+=== bound push with given argument
+want: [CP200]
+const stored: number[] = [1]; const put = stored.push.bind(stored, 1);
+export function f(): void { for (const value of stored) { put(); } }
+
+=== bound reassigned
+want: [CP200]
+export function f(): void { const from: number[] = [1]; let list: number[] = from; const put = list.push.bind(list); list = []; for (const value of from) { put(value); } }

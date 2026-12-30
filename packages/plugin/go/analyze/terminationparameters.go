@@ -442,6 +442,16 @@ func (analyzer *Analyzer) ownListField(expression *shimast.Node) *shimast.Symbol
 		return nil
 	}
 
+	return analyzer.listOfObject(expression)
+}
+
+// listOfObject is ownListField for a field of any object, such as other.items.
+func (analyzer *Analyzer) listOfObject(expression *shimast.Node) *shimast.Symbol {
+	expression = skipOuter(expression)
+	if expression.Kind != shimast.KindPropertyAccessExpression {
+		return nil
+	}
+
 	symbol := analyzer.checker.GetSymbolAtLocation(expression.Name())
 	if symbol == nil || symbol.ValueDeclaration() == nil {
 		return nil

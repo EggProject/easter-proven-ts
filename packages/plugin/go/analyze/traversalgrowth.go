@@ -534,7 +534,7 @@ func (growth *growthSearch) inNew(node *shimast.Node) {
 		growth.inConstruction(node)
 	case !analyzer.callsPlatform(node):
 		growth.inOtherCall(node)
-	case !growth.givesArguments(node):
+	case !growth.givesArguments(node, skipOuter(node.Expression())):
 		growth.adds(node)
 	default:
 		growth.inFunctionOfLibrary(node)
@@ -851,8 +851,10 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 		return
 	}
 
-	// A variable with a method of the library in it, such as all.add.bind(all), says
-	// nothing about the object that the method changes, and neither does tools[0].
+	callee = growth.analyzer.heldMethod(callee)
+
+	// A variable with a method of the library in it that is no constant says nothing about
+	// the object that the method changes, and neither does tools[0].
 	switch {
 	case !growth.analyzer.callsPlatform(call),
 		callee.Kind == shimast.KindElementAccessExpression && accessedName(callee) == nil:
@@ -884,7 +886,7 @@ func (growth *growthSearch) inLibrary(call, callee *shimast.Node) {
 		growth.adds(call)
 	}
 
-	if !growth.givesArguments(call) {
+	if !growth.givesArguments(call, callee) {
 		growth.adds(call)
 	}
 
@@ -910,12 +912,12 @@ func (growth *growthSearch) inMethod(call, receiver *shimast.Node, method string
 // leaves it as it is: a function that only reads what it gets does, and a method of an
 // array, a Set or a Map changes its object and none of its arguments. A function such as
 // Object.assign can change them.
-func (growth *growthSearch) givesArguments(call *shimast.Node) bool {
+func (growth *growthSearch) givesArguments(call, callee *shimast.Node) bool {
 	analyzer := growth.analyzer
 	name := analyzer.libraryCall(call)
 
 	return name != "" && analyzer.recursion.graph.onlyReads(name) ||
-		call.Kind == shimast.KindCallExpression && analyzer.isMethodOfCollection(skipOuter(call.Expression())) ||
+		call.Kind == shimast.KindCallExpression && analyzer.isMethodOfCollection(callee) ||
 		!slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
 			return !isFunctionExpression(skipOuter(argument)) && growth.mayBeHeld(skipOuter(argument))
 		})
@@ -1040,7 +1042,9 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	}
 
 	return !growth.areApart(growth.rootBehind(expression), growth.root) && !growth.isMadeAfter(expression) &&
-		analyzer.canMeet(expression, growth.held) && !analyzer.staysInside(expression, growth.held, growth.whole)
+		analyzer.canMeet(expression, growth.held) &&
+		!analyzer.staysInside(expression, growth.held, growth.whole) &&
+		!analyzer.areListsOfTwoObjects(expression, growth.held)
 }
 
 // isMadeAfter reports whether the function has got the value that is read from its

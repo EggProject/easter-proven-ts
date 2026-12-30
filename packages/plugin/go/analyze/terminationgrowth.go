@@ -759,6 +759,8 @@ func (found *growth) inCall(call *shimast.Node) {
 		return
 	}
 
+	callee = analyzer.heldMethod(callee)
+
 	switch name := accessedName(callee); {
 	case analyzer.runsNoCode(call):
 	case !analyzer.callsPlatform(call):
@@ -1629,7 +1631,8 @@ func (found *growth) enlargesOtherLists(expression *shimast.Node) bool {
 
 	return !slices.ContainsFunc(places, func(place *shimast.Node) bool {
 		return found.analyzer.canMeet(place, expression) &&
-			!found.analyzer.staysInside(place, expression, found.loop)
+			!found.analyzer.staysInside(place, expression, found.loop) &&
+			!found.analyzer.areListsOfTwoObjects(place, expression)
 	})
 }
 

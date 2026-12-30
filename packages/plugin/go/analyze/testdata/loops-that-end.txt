@@ -815,3 +815,59 @@ export function f(text: string): number { let at = 0; while (at < text.length) {
 
 === order skip spaces then one
 export function f(text: string): number { let at = 0; while (at < text.length) { while (at < text.length && text[at] === " ") { at++; } if (at < text.length) { at++; } } return at; }
+
+=== objects fields of two parameters
+interface Basket { readonly items: number[] }
+export function addFrom(to: Basket, from: Basket): void { for (const value of from.items) { to.items.push(value); } }
+
+=== objects private field function
+class Basket { private readonly items: number[] = [1]; public static move(to: Basket, from: Basket): void { for (const value of from.items) { to.items.push(value); } } } export function f(): void { Basket.move(new Basket(), new Basket()); }
+
+=== objects this and parameter index
+export class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } }
+
+=== objects two index
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); const b = new Basket(); a.addFrom(b); b.addFrom(a); }
+
+=== objects two new index
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects two new of
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects two of
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); const b = new Basket(); a.addFrom(b); b.addFrom(a); }
+
+=== bound c1
+const stored: number[] = [];
+export function storeAll(from: readonly number[]): void { for (const value of from) { stored.push(value); } }
+
+=== bound c2
+const stored: number[] = [];
+const put = (value: number): number => stored.push(value);
+export function storeAll(from: readonly number[]): void { for (const value of from) { put(value); } }
+
+=== bound c3
+export function both(list: readonly number[]): boolean { const known = new Set<number>([1]); const has = (value: number): boolean => known.has(value); let last = false; for (const value of list) { last = has(value); } return last; }
+
+=== bound c4
+export function lowest(list: readonly number[]): number { let last = 0; for (const value of list) { last = Math.min(value, 1); } return last; }
+
+=== bound floor index
+export function f(list: readonly number[]): number { const floor = Math.floor; let sum = 0; for (let i = 0; i < list.length; i++) { sum = floor(i); } return sum; }
+
+=== bound log
+export function f(list: readonly string[]): void { const log = console.log; for (const text of list) { log(text); } }
+
+=== bound set of map
+export function f(names: readonly string[]): void { const counts = new Map<string, number>(); const set = counts.set.bind(counts); for (const name of names) { set(name, 1); } }
+
+=== bound module push
+// run: m.storeAll([1,2])
+const stored: number[] = [];
+const put = stored.push.bind(stored);
+export function storeAll(from: readonly number[]): void { for (const value of from) { put(value); } }
+
+=== bound exported class
+// run: (new m.Basket()).addFrom(new m.Basket())
+export class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } }

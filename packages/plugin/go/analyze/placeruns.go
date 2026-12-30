@@ -345,18 +345,67 @@ func (graph *callGraph) ending() map[string]endingFunction {
 	return graph.listed
 }
 
+// heldMethod is what a constant holds as a method of the library, which its call runs: the
+// Math.min of const low = Math.min, and the list.push of const put = list.push.bind(list), where the
+// variable list stands for the same object as long as put exists. Every other callee is given back
+// as it is.
+func (analyzer *Analyzer) heldMethod(callee *shimast.Node) *shimast.Node {
+	symbol := analyzer.variableOf(callee)
+	if symbol == nil || !isConstant(symbol) || symbol.ValueDeclaration().Initializer() == nil {
+		return callee
+	}
+
+	held := skipOuter(symbol.ValueDeclaration().Initializer())
+	if held.Kind == shimast.KindPropertyAccessExpression && analyzer.isPlatformName(skipOuter(held.Expression())) {
+		return held
+	}
+
+	if method := analyzer.boundMethod(held); method != nil && (outerFunction(symbol.ValueDeclaration()) == nil ||
+		analyzer.runsWith(callee, symbol.ValueDeclaration())) {
+		return method
+	}
+
+	return callee
+}
+
+// boundMethod is the list.push of list.push.bind(list), or nil: the object of the method is the one that
+// it is bound to, and a variable holds it that never gets another value.
+func (analyzer *Analyzer) boundMethod(bind *shimast.Node) *shimast.Node {
+	if bind.Kind != shimast.KindCallExpression || !analyzer.runsPlainly(bind, bindMethod) ||
+		len(bind.Arguments()) != singleArgument {
+		return nil
+	}
+
+	method := skipOuter(skipOuter(bind.Expression()).Expression())
+	if method.Kind != shimast.KindPropertyAccessExpression {
+		return nil
+	}
+
+	object := analyzer.variableOf(method.Expression())
+	if object == nil || object != analyzer.variableOf(bind.Arguments()[settings.FirstArgument]) ||
+		analyzer.isAssignedAnywhere(object) {
+		return nil
+	}
+
+	return method
+}
+
 // libraryCall is the name of the function of the library that a call or a new names, when
 // this is a function that ends and that the program gives no other value, or "".
 func (analyzer *Analyzer) libraryCall(call *shimast.Node) string {
 	declaration := analyzer.declarationOfCall(call)
-	if analyzer.recursion == nil || declaration == nil || !isPlatformFile(sourceFileOf(declaration)) ||
-		analyzer.isReplacedCallee(calleeOf(call)) {
+	if analyzer.recursion == nil || declaration == nil || !isPlatformFile(sourceFileOf(declaration)) {
+		return ""
+	}
+
+	callee := analyzer.heldMethod(calleeOf(call))
+	if analyzer.isReplacedCallee(callee) {
 		return ""
 	}
 
 	name := listedName(libraryName(declaration))
 	if _, isListed := analyzer.recursion.graph.ending()[name]; !isListed ||
-		!analyzer.recursion.graph.onlyReads(name) && !analyzer.belongsToOwner(calleeOf(call), name) {
+		!analyzer.recursion.graph.onlyReads(name) && !analyzer.belongsToOwner(callee, name) {
 		return ""
 	}
 
