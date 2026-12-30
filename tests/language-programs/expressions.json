@@ -1,0 +1,1682 @@
+{
+  "parenthesized": {
+    "value": "({it})"
+  },
+  "as": {
+    "value": "({it} as {kind})"
+  },
+  "angle": {
+    "value": "(<{kind}>{it})",
+    "notInJsx": true
+  },
+  "satisfies": {
+    "value": "({it} satisfies {kind})"
+  },
+  "nonNull": {
+    "value": "maybe{number}!",
+    "before": "const maybe{number}: {kind} | undefined = {it};"
+  },
+  "nonNullOperand": {
+    "value": "({it})!"
+  },
+  "conditionalTrue": {
+    "value": "(one > 0 ? {it} : {start})"
+  },
+  "conditionalFalse": {
+    "value": "(one < 0 ? {start} : {it})"
+  },
+  "conditionalTest": {
+    "value": "{start}",
+    "before": "void (({it} as unknown) === one ? 1 : 2);",
+    "runs": true
+  },
+  "comma": {
+    "value": "(void 0, {it})"
+  },
+  "commaLeft": {
+    "value": "{start}",
+    "before": "void ({it}, 1);",
+    "runs": true
+  },
+  "andRight": {
+    "value": "(one > 0 && {it})",
+    "only": "boolean"
+  },
+  "andValue": {
+    "value": "((one > 0) === true ? {it} : {start})"
+  },
+  "andLeft": {
+    "value": "({it} && true)",
+    "only": "boolean"
+  },
+  "andNumberRight": {
+    "value": "(one && {it})",
+    "only": "number"
+  },
+  "andNumberLeft": {
+    "value": "{start}",
+    "before": "void ({it} && 1);",
+    "runs": true
+  },
+  "orLeft": {
+    "value": "({it} || {start})"
+  },
+  "orRight": {
+    "value": "(nothing || {it})"
+  },
+  "coalesceRight": {
+    "value": "(nothing ?? {it})"
+  },
+  "coalesceMaybe": {
+    "value": "(maybe{number} ?? {start})",
+    "before": "const maybe{number}: {kind} | undefined = {it};"
+  },
+  "plusLeft": {
+    "value": "({it} + 0)",
+    "only": "number"
+  },
+  "plusRight": {
+    "value": "(0 + {it})",
+    "only": "number"
+  },
+  "minusLeft": {
+    "value": "({it} - 0)",
+    "only": "number"
+  },
+  "minusRight": {
+    "value": "(0 - (0 - {it}))",
+    "only": "number"
+  },
+  "timesLeft": {
+    "value": "({it} * 1)",
+    "only": "number"
+  },
+  "timesRight": {
+    "value": "(1 * {it})",
+    "only": "number"
+  },
+  "divideLeft": {
+    "value": "({it} / 1)",
+    "only": "number"
+  },
+  "divideRight": {
+    "value": "(1 / {it})",
+    "only": "number"
+  },
+  "remainderLeft": {
+    "value": "({it} % 10)",
+    "only": "number"
+  },
+  "remainderRight": {
+    "value": "{start}",
+    "before": "void (7 % {it});",
+    "runs": true,
+    "only": "number"
+  },
+  "powerLeft": {
+    "value": "(({it}) ** 1)",
+    "only": "number"
+  },
+  "powerRight": {
+    "value": "{start}",
+    "before": "void (2 ** {it});",
+    "runs": true,
+    "only": "number"
+  },
+  "shiftLeft": {
+    "value": "({it} << 0)",
+    "only": "number"
+  },
+  "shiftRight": {
+    "value": "({it} >> 0)",
+    "only": "number"
+  },
+  "shiftUnsigned": {
+    "value": "{start}",
+    "before": "void ({it} >>> 0);",
+    "runs": true,
+    "only": "number"
+  },
+  "shiftLeftBy": {
+    "value": "{start}",
+    "before": "void (1 << {it});",
+    "runs": true,
+    "only": "number"
+  },
+  "shiftRightBy": {
+    "value": "{start}",
+    "before": "void (1 >> {it});",
+    "runs": true,
+    "only": "number"
+  },
+  "shiftUnsignedBy": {
+    "value": "{start}",
+    "before": "void (1 >>> {it});",
+    "runs": true,
+    "only": "number"
+  },
+  "bitAndLeft": {
+    "value": "({it} & -1)",
+    "only": "number"
+  },
+  "bitAndRight": {
+    "value": "(-1 & {it})",
+    "only": "number"
+  },
+  "bitOrLeft": {
+    "value": "({it} | 0)",
+    "only": "number"
+  },
+  "bitOrRight": {
+    "value": "(0 | {it})",
+    "only": "number"
+  },
+  "bitXorLeft": {
+    "value": "({it} ^ 0)",
+    "only": "number"
+  },
+  "bitXorRight": {
+    "value": "(0 ^ {it})",
+    "only": "number"
+  },
+  "less": {
+    "value": "{start}",
+    "before": ["const seen{number}: boolean = ({it} as number) < 2;", "void seen{number};"],
+    "runs": true,
+    "only": "number"
+  },
+  "lessOrEqual": {
+    "value": "{start}",
+    "before": ["const seen{number}: boolean = ({it} as number) <= 2;", "void seen{number};"],
+    "runs": true,
+    "only": "number"
+  },
+  "greater": {
+    "value": "{start}",
+    "before": ["const seen{number}: boolean = ({it} as number) > 2;", "void seen{number};"],
+    "runs": true,
+    "only": "number"
+  },
+  "greaterOrEqual": {
+    "value": "{start}",
+    "before": ["const seen{number}: boolean = ({it} as number) >= 2;", "void seen{number};"],
+    "runs": true,
+    "only": "number"
+  },
+  "equal": {
+    "value": "{start}",
+    "before": ["const seen{number}: boolean = ({it} as number) == 2;", "void seen{number};"],
+    "runs": true,
+    "only": "number"
+  },
+  "notEqual": {
+    "value": "{start}",
+    "before": ["const seen{number}: boolean = ({it} as number) != 2;", "void seen{number};"],
+    "runs": true,
+    "only": "number"
+  },
+  "same": {
+    "value": "{start}",
+    "before": ["const seen{number}: boolean = ({it} as number) === 2;", "void seen{number};"],
+    "runs": true,
+    "only": "number"
+  },
+  "notSame": {
+    "value": "{start}",
+    "before": ["const seen{number}: boolean = ({it} as number) !== 2;", "void seen{number};"],
+    "runs": true,
+    "only": "number"
+  },
+  "lessRight": {
+    "value": "{start}",
+    "before": "void (2 < {it});",
+    "runs": true,
+    "only": "number"
+  },
+  "sameRight": {
+    "value": "{start}",
+    "before": "void (one === {it});",
+    "runs": true,
+    "only": "number"
+  },
+  "sameTrue": {
+    "value": "(({it}) === true)",
+    "only": "boolean"
+  },
+  "notSameTrue": {
+    "value": "(({it}) !== false)",
+    "only": "boolean"
+  },
+  "not": {
+    "value": "(!!({it}))",
+    "only": "boolean"
+  },
+  "notRun": {
+    "value": "{start}",
+    "before": "void !({it});",
+    "runs": true
+  },
+  "unaryPlus": {
+    "value": "(+({it}))",
+    "only": "number"
+  },
+  "negated": {
+    "value": "(-(-({it})))",
+    "only": "number"
+  },
+  "complement": {
+    "value": "(~~({it}))",
+    "only": "number"
+  },
+  "prefixIncrement": {
+    "value": "++counted{number}",
+    "before": "let counted{number}: number = {it} - 1;",
+    "only": "number"
+  },
+  "prefixDecrement": {
+    "value": "--counted{number}",
+    "before": "let counted{number}: number = {it} + 1;",
+    "only": "number"
+  },
+  "postfixIncrement": {
+    "value": "counted{number}",
+    "before": ["let counted{number}: number = {it} - 1;", "counted{number}++;"],
+    "only": "number"
+  },
+  "postfixDecrement": {
+    "value": "counted{number}",
+    "before": ["let counted{number}: number = {it} + 1;", "counted{number}--;"],
+    "only": "number"
+  },
+  "postfixValue": {
+    "value": "counted{number}++",
+    "before": "let counted{number}: number = {it};",
+    "only": "number"
+  },
+  "incrementIndex": {
+    "value": "{start}",
+    "before": ["const list{number}: number[] = [1, 2];", "list{number}[Math.abs({it}) % 2]!++;"],
+    "runs": true,
+    "only": "number"
+  },
+  "typeof": {
+    "value": "{start}",
+    "before": "void typeof ({it});",
+    "runs": true
+  },
+  "void": {
+    "value": "{start}",
+    "before": "void ({it});",
+    "runs": true
+  },
+  "delete": {
+    "value": "{start}",
+    "before": [
+      "const table{number}: Record<string, number> = { a: 1 };",
+      "delete table{number}[`${{it}}`];"
+    ],
+    "runs": true
+  },
+  "deleteObject": {
+    "value": "{start}",
+    "before": "delete ({ a: {it} } as { a?: {kind} }).a;",
+    "runs": true
+  },
+  "in": {
+    "value": "{start}",
+    "before": "void (`${{it}}` in { a: 1 });",
+    "runs": true
+  },
+  "inRight": {
+    "value": "{start}",
+    "before": "void (\"a\" in { a: {it} });",
+    "runs": true
+  },
+  "instanceofLeft": {
+    "value": "{start}",
+    "before": "void (({ a: {it} }) instanceof Object);",
+    "runs": true
+  },
+  "instanceofRight": {
+    "value": "{start}",
+    "before": "void ({} instanceof class { static readonly a: {kind} = {it}; });",
+    "runs": true
+  },
+  "await": {
+    "value": "(await {it})",
+    "asynchronous": true
+  },
+  "awaitPromise": {
+    "value": "(await Promise.resolve({it}))",
+    "asynchronous": true
+  },
+  "template": {
+    "value": "Number(`${{it}}`)",
+    "only": "number"
+  },
+  "templateMiddle": {
+    "value": "Number(`${0}${{it}}`.slice(1))",
+    "only": "number"
+  },
+  "templateRun": {
+    "value": "{start}",
+    "before": "void `a${{it}}b`;",
+    "runs": true
+  },
+  "taggedTemplate": {
+    "value": "tag{number}`a${{it}}`",
+    "before": "function tag{number}(_texts: TemplateStringsArray, given: {kind}): {kind} { return given; }"
+  },
+  "taggedTemplateObject": {
+    "value": "tags{number}({it})`a`",
+    "before": "const tags{number} = (given: {kind}): ((texts: TemplateStringsArray) => {kind}) => (_texts: TemplateStringsArray): {kind} => given;"
+  },
+  "arrayElement": {
+    "value": "[{it}][0]!"
+  },
+  "arrayElementSecond": {
+    "value": "[{start}, {it}][1]!"
+  },
+  "arraySpread": {
+    "value": "[...[{it}]][0]!"
+  },
+  "arrayHole": {
+    "value": "[, {it}][1]!"
+  },
+  "arrayVariable": {
+    "value": "list{number}[0]!",
+    "before": "const list{number}: {kind}[] = [{it}];"
+  },
+  "arrayIndex": {
+    "value": "{start}",
+    "before": "void [1, 2][{it}];",
+    "runs": true,
+    "only": "number"
+  },
+  "arrayWrite": {
+    "value": "list{number}[0]!",
+    "before": ["const list{number}: {kind}[] = [{start}];", "list{number}[0] = {it};"]
+  },
+  "arrayWriteIndex": {
+    "value": "{start}",
+    "before": ["const list{number}: number[] = [1, 2];", "list{number}[Math.abs({it})] = 1;"],
+    "runs": true,
+    "only": "number"
+  },
+  "property": {
+    "value": "({ a: {it} }).a"
+  },
+  "propertyVariable": {
+    "value": "box{number}.a",
+    "before": "const box{number}: { a: {kind} } = { a: {it} };"
+  },
+  "propertyShorthand": {
+    "value": "({ short{number} }).short{number}",
+    "before": "const short{number}: {kind} = {it};"
+  },
+  "propertyText": {
+    "value": "({ \"a b\": {it} })[\"a b\"]"
+  },
+  "propertyNumber": {
+    "value": "({ 1: {it} })[1]"
+  },
+  "propertyComputed": {
+    "value": "({ [\"a\"]: {it} }).a"
+  },
+  "propertyComputedKey": {
+    "value": "{start}",
+    "before": "void { [`${{it}}`]: 1 };",
+    "runs": true
+  },
+  "propertySpread": {
+    "value": "({ ...{ a: {it} } }).a"
+  },
+  "propertySpreadLater": {
+    "value": "({ a: {start}, ...spread{number} }).a",
+    "before": "const spread{number}: { a?: {kind} } = { a: {it} };"
+  },
+  "propertyWrite": {
+    "value": "box{number}.a",
+    "before": ["const box{number}: { a: {kind} } = { a: {start} };", "box{number}.a = {it};"]
+  },
+  "elementWrite": {
+    "value": "box{number}[\"a\"]",
+    "before": ["const box{number}: { a: {kind} } = { a: {start} };", "box{number}[\"a\"] = {it};"]
+  },
+  "propertyOptionalChain": {
+    "value": "(box{number}?.a ?? {start})",
+    "before": "const box{number}: { a: {kind} } | undefined = { a: {it} };"
+  },
+  "elementOptionalChain": {
+    "value": "(box{number}?.[\"a\"] ?? {start})",
+    "before": "const box{number}: { a: {kind} } | undefined = { a: {it} };"
+  },
+  "objectMethod": {
+    "value": "({ a(): {kind} { {before}return {it}; } }).a()"
+  },
+  "objectGetter": {
+    "value": "({ get a(): {kind} { {before}return {it}; } }).a"
+  },
+  "objectSetter": {
+    "value": "kept{number}",
+    "before": [
+      "let kept{number}: {kind} = {start};",
+      "({ set a(given: {kind}) { kept{number} = given; } }).a = {it};"
+    ]
+  },
+  "objectSetterBody": {
+    "value": "kept{number}",
+    "before": [
+      "let kept{number}: {kind} = {start};",
+      "({ set a(_given: {kind}) { {before}kept{number} = {it}; } }).a = {start};"
+    ]
+  },
+  "objectThis": {
+    "value": "box{number}.read()",
+    "before": "const box{number}: { a: {kind}; read(): {kind} } = { a: {it}, read(): {kind} { return this.a; } };"
+  },
+  "prototypeProperty": {
+    "value": "(Object.getPrototypeOf(box{number}).a as {kind})",
+    "before": "const box{number}: object = { __proto__: { a: {it} } };"
+  },
+  "arrowExpression": {
+    "value": "((): {kind} => {it})()"
+  },
+  "arrowBlock": {
+    "value": "((): {kind} => { {before}return {it}; })()"
+  },
+  "functionExpression": {
+    "value": "(function (): {kind} { {before}return {it}; })()"
+  },
+  "functionExpressionNamed": {
+    "value": "(function named{number}(): {kind} { {before}return {it}; })()"
+  },
+  "functionDeclaration": {
+    "value": "made{number}()",
+    "before": "function made{number}(): {kind} { {before}return {it}; }"
+  },
+  "functionVariable": {
+    "value": "made{number}()",
+    "before": "const made{number} = (): {kind} => {it};"
+  },
+  "callArgument": {
+    "value": "same{number}({it})",
+    "before": "const same{number} = (given: {kind}): {kind} => given;"
+  },
+  "callSecond": {
+    "value": "second{number}(1, {it})",
+    "before": "function second{number}(_first: number, given: {kind}): {kind} { return given; }"
+  },
+  "callSpread": {
+    "value": "same{number}(...given{number})",
+    "before": [
+      "const same{number} = (given: {kind}): {kind} => given;",
+      "const given{number}: [{kind}] = [{it}];"
+    ]
+  },
+  "callRest": {
+    "value": "rest{number}({it})",
+    "before": "function rest{number}(...given: {kind}[]): {kind} { return given[0]!; }"
+  },
+  "callOptional": {
+    "value": "same{number}?.({it})",
+    "before": "const same{number} = (given: {kind}): {kind} => given;"
+  },
+  "callGeneric": {
+    "value": "same{number}<{kind}>({it})",
+    "before": "function same{number}<Value>(given: Value): Value { return given; }"
+  },
+  "callDefault": {
+    "value": "given{number}()",
+    "before": "function given{number}(given: {kind} = {it}): {kind} { return given; }"
+  },
+  "callOptionalParameter": {
+    "value": "given{number}({it})",
+    "before": "function given{number}(given?: {kind}): {kind} { return given ?? {start}; }"
+  },
+  "callObjectParameter": {
+    "value": "given{number}({ a: {it} })",
+    "before": "function given{number}({ a }: { a: {kind} }): {kind} { return a; }"
+  },
+  "callObjectDefault": {
+    "value": "given{number}({})",
+    "before": "function given{number}({ a = {it} }: { a?: {kind} }): {kind} { return a; }"
+  },
+  "callArrayParameter": {
+    "value": "given{number}([{it}])",
+    "before": "function given{number}([a]: [{kind}]): {kind} { return a; }"
+  },
+  "callThis": {
+    "value": "given{number}.call({ a: {it} })",
+    "before": "function given{number}(this: { a: {kind} }): {kind} { return this.a; }"
+  },
+  "callCallback": {
+    "value": "run{number}((): {kind} => {it})",
+    "before": "function run{number}(make: () => {kind}): {kind} { return make(); }"
+  },
+  "callCallbackArgument": {
+    "value": "kept{number}",
+    "before": [
+      "let kept{number}: {kind} = {start};",
+      "function give{number}(take: (given: {kind}) => void): void { take({it}); }",
+      "give{number}((given: {kind}): void => { kept{number} = given; });"
+    ]
+  },
+  "callReturned": {
+    "value": "make{number}({it})()",
+    "before": "const make{number} = (given: {kind}): (() => {kind}) => (): {kind} => given;"
+  },
+  "callOverloaded": {
+    "value": "over{number}({it})",
+    "module": [
+      "function over{number}(given: {kind}): {kind};",
+      "function over{number}(given: string): string;",
+      "function over{number}(given: {kind} | string): {kind} | string { return given; }"
+    ]
+  },
+  "callLibrary": {
+    "value": "Number({it})",
+    "only": "number"
+  },
+  "callForEach": {
+    "value": "kept{number}",
+    "before": [
+      "let kept{number}: {kind} = {start};",
+      "[{it}].forEach((given: {kind}): void => { kept{number} = given; });"
+    ]
+  },
+  "callMap": {
+    "value": "[1].map((_one: number): {kind} => {it})[0]!"
+  },
+  "callReduce": {
+    "value": "[{it}].reduce((_all: {kind}, one: {kind}): {kind} => one, {start})"
+  },
+  "constDeclaration": {
+    "value": "made{number}",
+    "before": "const made{number}: {kind} = {it};"
+  },
+  "constInferred": {
+    "value": "made{number}",
+    "before": "const made{number} = {it};"
+  },
+  "letDeclaration": {
+    "value": "made{number}",
+    "before": "let made{number}: {kind} = {it};"
+  },
+  "varDeclaration": {
+    "value": "made{number}",
+    "before": "var made{number}: {kind} = {it};"
+  },
+  "varBefore": {
+    "value": "made{number}",
+    "before": ["made{number} = {it};", "var made{number}: {kind};"]
+  },
+  "definiteAssignment": {
+    "value": "made{number}",
+    "before": ["let made{number}!: {kind};", "made{number} = {it};"]
+  },
+  "secondDeclaration": {
+    "value": "made{number}",
+    "before": [
+      "const other{number}: number = 1, made{number}: {kind} = {it};",
+      "void other{number};"
+    ]
+  },
+  "usingDeclaration": {
+    "value": "held{number}.a",
+    "before": "using held{number}: Disposable & { a: {kind} } = { a: {it}, [Symbol.dispose](): void {} };"
+  },
+  "usingDisposal": {
+    "value": "{start}",
+    "before": [
+      "{ using held{number}: Disposable = { [Symbol.dispose](): void { {before}void {it}; } };",
+      "void held{number}; }"
+    ],
+    "runs": true
+  },
+  "usingDisposalValue": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "{ using held{number}: Disposable = { [Symbol.dispose](): void { {before}out{number} = {it}; } };",
+      "void held{number}; }"
+    ]
+  },
+  "awaitUsing": {
+    "value": "held{number}.a",
+    "before": "await using held{number}: AsyncDisposable & { a: {kind} } = { a: {it}, async [Symbol.asyncDispose](): Promise<void> {} };",
+    "asynchronous": true
+  },
+  "assignment": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", "out{number} = {it};"]
+  },
+  "assignmentValue": {
+    "value": "(out{number} = {it})",
+    "before": ["let out{number}: {kind} = {start};", "void out{number};"]
+  },
+  "assignmentChain": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "let other{number}: {kind} = {start};",
+      "out{number} = other{number} = {it};",
+      "void other{number};"
+    ]
+  },
+  "plusEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = 0;", "sum{number} += {it};"],
+    "only": "number"
+  },
+  "minusEquals": {
+    "value": "(0 - sum{number})",
+    "before": ["let sum{number}: number = 0;", "sum{number} -= {it};"],
+    "only": "number"
+  },
+  "timesEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = 1;", "sum{number} *= {it};"],
+    "only": "number"
+  },
+  "divideEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = {it};", "sum{number} /= 1;"],
+    "only": "number"
+  },
+  "divideEqualsBy": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = 1;", "sum{number} /= {it};"],
+    "only": "number"
+  },
+  "remainderEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = {it};", "sum{number} %= 10;"],
+    "only": "number"
+  },
+  "powerEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = {it};", "sum{number} **= 1;"],
+    "only": "number"
+  },
+  "shiftLeftEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = {it};", "sum{number} <<= 0;"],
+    "only": "number"
+  },
+  "shiftRightEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = {it};", "sum{number} >>= 0;"],
+    "only": "number"
+  },
+  "shiftUnsignedEquals": {
+    "value": "{start}",
+    "before": ["let sum{number}: number = 1;", "sum{number} >>>= {it};", "void sum{number};"],
+    "runs": true,
+    "only": "number"
+  },
+  "andEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = -1;", "sum{number} &= {it};"],
+    "only": "number"
+  },
+  "orEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = 0;", "sum{number} |= {it};"],
+    "only": "number"
+  },
+  "xorEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = 0;", "sum{number} ^= {it};"],
+    "only": "number"
+  },
+  "logicalOrEquals": {
+    "value": "(sum{number} ?? {start})",
+    "before": ["let sum{number}: {kind} | undefined = nothing;", "sum{number} ||= {it};"]
+  },
+  "logicalAndEquals": {
+    "value": "sum{number}",
+    "before": ["let sum{number}: number = 1;", "sum{number} &&= {it};"],
+    "only": "number"
+  },
+  "coalesceEquals": {
+    "value": "(sum{number} ?? {start})",
+    "before": ["let sum{number}: {kind} | undefined = nothing;", "sum{number} ??= {it};"]
+  },
+  "compoundProperty": {
+    "value": "box{number}.a",
+    "before": ["const box{number}: { a: number } = { a: 0 };", "box{number}.a += {it};"],
+    "only": "number"
+  },
+  "objectPattern": {
+    "value": "a{number}",
+    "before": "const { a: a{number} }: { a: {kind} } = { a: {it} };"
+  },
+  "objectPatternDefault": {
+    "value": "a{number}",
+    "before": "const { a: a{number} = {it} }: { a?: {kind} } = {};"
+  },
+  "objectPatternNested": {
+    "value": "a{number}",
+    "before": "const { b: { a: a{number} } }: { b: { a: {kind} } } = { b: { a: {it} } };"
+  },
+  "objectPatternRest": {
+    "value": "rest{number}.a",
+    "before": [
+      "const { b: b{number}, ...rest{number} }: { a: {kind}; b: number } = { a: {it}, b: 1 };",
+      "void b{number};"
+    ]
+  },
+  "objectPatternKey": {
+    "value": "a{number}",
+    "before": "const { [\"a\"]: a{number} }: { a: {kind} } = { a: {it} };"
+  },
+  "objectPatternKeyRun": {
+    "value": "{start}",
+    "before": ["const { [`${{it}}`]: a{number} }: Record<string, number> = {};", "void a{number};"],
+    "runs": true
+  },
+  "arrayPattern": {
+    "value": "a{number}",
+    "before": "const [a{number}]: [{kind}] = [{it}];"
+  },
+  "arrayPatternHole": {
+    "value": "a{number}",
+    "before": "const [, a{number}]: [number, {kind}] = [1, {it}];"
+  },
+  "arrayPatternDefault": {
+    "value": "a{number}",
+    "before": "const [a{number} = {it}]: {kind}[] = [];"
+  },
+  "arrayPatternRest": {
+    "value": "rest{number}[0]!",
+    "before": [
+      "const [b{number}, ...rest{number}]: [number, {kind}] = [1, {it}];",
+      "void b{number};"
+    ]
+  },
+  "objectAssignment": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", "({ a: out{number} } = { a: {it} });"]
+  },
+  "objectAssignmentShorthand": {
+    "value": "a{number}",
+    "before": ["let a{number}: {kind} = {start};", "({ a{number} } = { a{number}: {it} });"]
+  },
+  "objectAssignmentDefault": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "({ a: out{number} = {it} } = {} as { a?: {kind} });"
+    ]
+  },
+  "objectAssignmentShorthandDefault": {
+    "value": "a{number}",
+    "before": [
+      "let a{number}: {kind} = {start};",
+      "({ a{number} = {it} } = {} as { a{number}?: {kind} });"
+    ]
+  },
+  "objectAssignmentRest": {
+    "value": "rest{number}.a",
+    "before": [
+      "let rest{number}: { a: {kind} } = { a: {start} };",
+      "let b{number}: number = 1;",
+      "({ b: b{number}, ...rest{number} } = { a: {it}, b: 1 });",
+      "void b{number};"
+    ]
+  },
+  "objectAssignmentProperty": {
+    "value": "box{number}.c",
+    "before": [
+      "const box{number}: { c: {kind} } = { c: {start} };",
+      "({ a: box{number}.c } = { a: {it} });"
+    ]
+  },
+  "arrayAssignment": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", "[out{number}] = [{it}];"]
+  },
+  "arrayAssignmentDefault": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", "[out{number} = {it}] = [] as {kind}[];"]
+  },
+  "arrayAssignmentRest": {
+    "value": "rest{number}[0]!",
+    "before": ["let rest{number}: {kind}[] = [];", "[...rest{number}] = [{it}];"]
+  },
+  "arrayAssignmentElement": {
+    "value": "box{number}.c",
+    "before": ["const box{number}: { c: {kind} } = { c: {start} };", "[box{number}.c] = [{it}];"]
+  },
+  "arrayAssignmentTarget": {
+    "value": "{start}",
+    "before": ["const list{number}: number[] = [1, 2];", "[list{number}[Math.abs({it})]] = [3];"],
+    "runs": true,
+    "only": "number"
+  },
+  "block": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", "{ {before}out{number} = {it}; }"]
+  },
+  "expressionStatement": {
+    "value": "{start}",
+    "before": "{it};",
+    "runs": true
+  },
+  "emptyStatement": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", ";", "out{number} = {it};"]
+  },
+  "debuggerStatement": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", "debugger;", "out{number} = {it};"]
+  },
+  "ifThen": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", "if (one > 0) { {before}out{number} = {it}; }"]
+  },
+  "ifElse": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "if (one < 0) { void 0; } else { {before}out{number} = {it}; }"
+    ]
+  },
+  "ifElseIf": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "if (one < 0) { void 0; } else if (one > 0) { {before}out{number} = {it}; }"
+    ]
+  },
+  "ifWithoutBlock": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", "if (one > 0) out{number} = {it};"]
+  },
+  "ifCondition": {
+    "value": "{start}",
+    "before": "if (({it} as unknown) === one) { void 0; }",
+    "runs": true
+  },
+  "whileBody": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "let turn{number}: number = 0;",
+      "while (turn{number} < 1) { turn{number}++; {before}out{number} = {it}; }"
+    ]
+  },
+  "whileCondition": {
+    "value": "{start}",
+    "before": "while (({it} as unknown) === \"never\") { void 0; }",
+    "runs": true
+  },
+  "whileConditionValue": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "while (((out{number} = {it}) as unknown) === \"never\") { break; }"
+    ]
+  },
+  "doBody": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "do { {before}out{number} = {it}; } while (one < 0);"
+    ]
+  },
+  "doCondition": {
+    "value": "{start}",
+    "before": "do { void 0; } while (({it} as unknown) === \"never\");",
+    "runs": true
+  },
+  "forInitializer": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (out{number} = {it}; one < 0; ) { void 0; }"
+    ]
+  },
+  "forInitializerDeclaration": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (let index{number}: {kind} = {it}; ; ) { out{number} = index{number}; break; }"
+    ]
+  },
+  "forCondition": {
+    "value": "{start}",
+    "before": "for (; ({it} as unknown) === \"never\"; ) { void 0; }",
+    "runs": true
+  },
+  "forIncrement": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (let turn{number}: number = 0; turn{number} < 1; turn{number}++, out{number} = {it}) { void 0; }"
+    ]
+  },
+  "forBody": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (let turn{number}: number = 0; turn{number} < 1; turn{number}++) { {before}out{number} = {it}; }"
+    ]
+  },
+  "forInExpression": {
+    "value": "{start}",
+    "before": "for (const key{number} in { a: {it} }) { void key{number}; }",
+    "runs": true
+  },
+  "forInBody": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const key{number} in { a: 1 }) { void key{number}; {before}out{number} = {it}; }"
+    ]
+  },
+  "forInAssigned": {
+    "value": "{start}",
+    "before": [
+      "let key{number}: string = \"\";",
+      "for (key{number} in { a: {it} }) { void key{number}; }"
+    ],
+    "runs": true
+  },
+  "forOfExpression": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const value{number} of [{it}]) { out{number} = value{number}; }"
+    ]
+  },
+  "forOfAssigned": {
+    "value": "out{number}",
+    "before": ["let out{number}: {kind} = {start};", "for (out{number} of [{it}]) { void 0; }"]
+  },
+  "forOfPattern": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const [value{number}] of [[{it}]] as [{kind}][]) { out{number} = value{number}; }"
+    ]
+  },
+  "forOfPatternDefault": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const { a = {it} } of [{}] as { a?: {kind} }[]) { out{number} = a; }"
+    ]
+  },
+  "forOfBody": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const value{number} of [1]) { void value{number}; {before}out{number} = {it}; }"
+    ]
+  },
+  "forOfProperty": {
+    "value": "box{number}.a",
+    "before": [
+      "const box{number}: { a: {kind} } = { a: {start} };",
+      "for (box{number}.a of [{it}]) { void 0; }"
+    ]
+  },
+  "forAwait": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for await (const value{number} of [{it}]) { out{number} = value{number}; }"
+    ],
+    "asynchronous": true
+  },
+  "forAwaitPromise": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for await (const value{number} of [Promise.resolve({it})]) { out{number} = value{number}; }"
+    ],
+    "asynchronous": true
+  },
+  "breakStatement": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const value{number} of [1, 2]) { void value{number}; {before}out{number} = {it}; break; }"
+    ]
+  },
+  "continueStatement": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const value{number} of [1, 2]) { if (value{number} > 1) { continue; } {before}out{number} = {it}; }"
+    ]
+  },
+  "labeledBreak": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "outer{number}: { {before}out{number} = {it}; if (one > 0) { break outer{number}; } out{number} = {start}; }"
+    ]
+  },
+  "labeledContinue": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "outer{number}: for (const value{number} of [1, 2]) { for (;;) { if (value{number} > 1) { continue outer{number}; } {before}out{number} = {it}; break; } }"
+    ]
+  },
+  "switchExpression": {
+    "value": "{start}",
+    "before": "switch ({it}) { default: break; }",
+    "runs": true
+  },
+  "switchCaseExpression": {
+    "value": "{start}",
+    "before": "switch ({start} as {kind}) { case {it}: break; default: break; }",
+    "runs": true
+  },
+  "switchCaseBody": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "switch (one) { case 1: {before}out{number} = {it}; break; default: break; }"
+    ]
+  },
+  "switchDefault": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "switch (one) { case 5: break; default: {before}out{number} = {it}; }"
+    ]
+  },
+  "switchFallThrough": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "switch (one) { case 1: void 0; case 2: {before}out{number} = {it}; break; default: break; }"
+    ]
+  },
+  "tryBlock": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "try { {before}out{number} = {it}; } catch { void 0; }"
+    ]
+  },
+  "catchBlock": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "try { throw new Error(\"a\"); } catch { {before}out{number} = {it}; }"
+    ]
+  },
+  "catchVariable": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "try { throw new Error(\"a\"); } catch (error{number}) { void error{number}; {before}out{number} = {it}; }"
+    ]
+  },
+  "finallyBlock": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "try { void 0; } finally { {before}out{number} = {it}; }"
+    ]
+  },
+  "throwExpression": {
+    "value": "caught{number}",
+    "before": [
+      "let caught{number}: {kind} = {start};",
+      "class Failure{number} extends Error { readonly a: {kind}; constructor(given: {kind}) { super(\"a\"); this.a = given; } }",
+      "try { throw new Failure{number}({it}); } catch (error) { if (error instanceof Failure{number}) { caught{number} = error.a; } }"
+    ]
+  },
+  "throwRun": {
+    "value": "{start}",
+    "before": "try { throw new Error(`${{it}}`); } catch { void 0; }",
+    "runs": true
+  },
+  "tryReturn": {
+    "value": "((): {kind} => { try { {before}return {it}; } finally { void 0; } })()"
+  },
+  "finallyReturn": {
+    "value": "((): {kind} => { try { return {start}; } finally { {before}return {it}; } })()"
+  },
+  "classField": {
+    "value": "new Made{number}().a",
+    "before": "class Made{number} { readonly a: {kind} = {it}; }"
+  },
+  "classFieldInferred": {
+    "value": "new Made{number}().a",
+    "before": "class Made{number} { a = {it}; }"
+  },
+  "classFieldText": {
+    "value": "new Made{number}()[\"a b\"]",
+    "before": "class Made{number} { \"a b\": {kind} = {it}; }"
+  },
+  "classPrivateField": {
+    "value": "new Made{number}().read()",
+    "before": "class Made{number} { readonly #a: {kind} = {it}; read(): {kind} { return this.#a; } }"
+  },
+  "classPrivateIn": {
+    "value": "new Made{number}().read(new Made{number}())",
+    "before": "class Made{number} { readonly #a: {kind} = {it}; read(other: object): {kind} { return #a in other ? other.#a : {start}; } }"
+  },
+  "classAccessor": {
+    "value": "new Made{number}().a",
+    "before": "class Made{number} { accessor a: {kind} = {it}; }"
+  },
+  "classStaticField": {
+    "value": "Made{number}.a",
+    "before": "class Made{number} { static readonly a: {kind} = {it}; }"
+  },
+  "classStaticBlock": {
+    "value": "Made{number}.a",
+    "before": "class Made{number} { static a: {kind} = {start}; static { {before}Made{number}.a = {it}; } }"
+  },
+  "classStaticBlockThis": {
+    "value": "Made{number}.a",
+    "before": "class Made{number} { static a: {kind}; static { {before}this.a = {it}; } }"
+  },
+  "classStaticMethod": {
+    "value": "Made{number}.a()",
+    "before": "class Made{number} { static a(): {kind} { {before}return {it}; } }"
+  },
+  "classConstructor": {
+    "value": "new Made{number}({it}).a",
+    "before": "class Made{number} { readonly a: {kind}; constructor(given: {kind}) { this.a = given; } }"
+  },
+  "classConstructorBody": {
+    "value": "new Made{number}().a",
+    "before": "class Made{number} { readonly a: {kind}; constructor() { {before}this.a = {it}; } }"
+  },
+  "classParameterProperty": {
+    "value": "new Made{number}({it}).a",
+    "before": "class Made{number} { constructor(public readonly a: {kind}) {} }"
+  },
+  "classConstructorDefault": {
+    "value": "new Made{number}().a",
+    "before": "class Made{number} { constructor(readonly a: {kind} = {it}) {} }"
+  },
+  "classNewTarget": {
+    "value": "new Made{number}({it}).a",
+    "before": "class Made{number} { readonly a: {kind}; constructor(given: {kind}) { this.a = new.target === undefined ? {start} : given; } }"
+  },
+  "classMethod": {
+    "value": "new Made{number}().a()",
+    "before": "class Made{number} { a(): {kind} { {before}return {it}; } }"
+  },
+  "classMethodComputed": {
+    "value": "{start}",
+    "before": ["class Made{number} { [`${{it}}`](): number { return 1; } }", "void Made{number};"],
+    "runs": true
+  },
+  "classPrivateMethod": {
+    "value": "new Made{number}().read()",
+    "before": "class Made{number} { #a(): {kind} { {before}return {it}; } read(): {kind} { return this.#a(); } }"
+  },
+  "classGetter": {
+    "value": "new Made{number}().a",
+    "before": "class Made{number} { get a(): {kind} { {before}return {it}; } }"
+  },
+  "classSetter": {
+    "value": "made{number}.kept",
+    "before": [
+      "class Made{number} { kept: {kind} = {start}; set a(given: {kind}) { this.kept = given; } }",
+      "const made{number}: Made{number} = new Made{number}();",
+      "made{number}.a = {it};"
+    ]
+  },
+  "classSetterBody": {
+    "value": "made{number}.kept",
+    "before": [
+      "class Made{number} { kept: {kind} = {start}; set a(_given: {kind}) { {before}this.kept = {it}; } }",
+      "const made{number}: Made{number} = new Made{number}();",
+      "made{number}.a = {start};"
+    ]
+  },
+  "classFieldWrite": {
+    "value": "made{number}.a",
+    "before": [
+      "class Made{number} { a: {kind} = {start}; }",
+      "const made{number}: Made{number} = new Made{number}();",
+      "made{number}.a = {it};"
+    ]
+  },
+  "classFieldArrow": {
+    "value": "new Made{number}().a()",
+    "before": "class Made{number} { readonly a = (): {kind} => {it}; }"
+  },
+  "classExpression": {
+    "value": "new (class { readonly a: {kind} = {it}; })().a"
+  },
+  "classExpressionNamed": {
+    "value": "new Made{number}().a",
+    "before": "const Made{number} = class Inner{number} { a: {kind} = {it}; };"
+  },
+  "classInherited": {
+    "value": "new Lower{number}().a",
+    "before": [
+      "class Upper{number} { readonly a: {kind} = {it}; }",
+      "class Lower{number} extends Upper{number} {}"
+    ]
+  },
+  "classSuperCall": {
+    "value": "new Lower{number}().a",
+    "before": [
+      "class Upper{number} { constructor(readonly a: {kind}) {} }",
+      "class Lower{number} extends Upper{number} { constructor() { super({it}); } }"
+    ]
+  },
+  "classSuperMethod": {
+    "value": "new Lower{number}().b()",
+    "before": [
+      "class Upper{number} { a(): {kind} { {before}return {it}; } }",
+      "class Lower{number} extends Upper{number} { b(): {kind} { return super.a(); } }"
+    ]
+  },
+  "classSuperElement": {
+    "value": "new Lower{number}().b()",
+    "before": [
+      "class Upper{number} { a(): {kind} { {before}return {it}; } }",
+      "class Lower{number} extends Upper{number} { b(): {kind} { return super[\"a\"](); } }"
+    ]
+  },
+  "classOverride": {
+    "value": "read{number}(new Lower{number}())",
+    "before": [
+      "class Upper{number} { a(): {kind} { return {start}; } }",
+      "class Lower{number} extends Upper{number} { override a(): {kind} { {before}return {it}; } }",
+      "function read{number}(given: Upper{number}): {kind} { return given.a(); }"
+    ]
+  },
+  "classAbstract": {
+    "value": "read{number}(new Lower{number}())",
+    "before": [
+      "abstract class Upper{number} { abstract a(): {kind}; }",
+      "class Lower{number} extends Upper{number} { a(): {kind} { {before}return {it}; } }",
+      "function read{number}(given: Upper{number}): {kind} { return given.a(); }"
+    ]
+  },
+  "classImplements": {
+    "value": "read{number}(new Lower{number}())",
+    "before": [
+      "interface Upper{number} { a(): {kind} }",
+      "class Lower{number} implements Upper{number} { a(): {kind} { {before}return {it}; } }",
+      "function read{number}(given: Upper{number}): {kind} { return given.a(); }"
+    ]
+  },
+  "classHeritage": {
+    "value": "new Lower{number}().a",
+    "before": "class Lower{number} extends (class { readonly a: {kind} = {it}; }) {}"
+  },
+  "classHeritageCall": {
+    "value": "new Lower{number}().a",
+    "before": [
+      "function mixed{number}(given: {kind}): new () => { readonly a: {kind} } { return class { readonly a: {kind} = given; }; }",
+      "class Lower{number} extends mixed{number}({it}) {}"
+    ]
+  },
+  "classGeneric": {
+    "value": "new Made{number}<{kind}>({it}).a",
+    "before": "class Made{number}<Value> { constructor(readonly a: Value) {} }"
+  },
+  "classIndexSignature": {
+    "value": "(new Made{number}()[\"a\"] ?? {start})",
+    "before": "class Made{number} { [key: string]: {kind}; a: {kind} = {it}; }"
+  },
+  "classSemicolon": {
+    "value": "new Made{number}().a",
+    "before": "class Made{number} { ; readonly a: {kind} = {it}; ; }"
+  },
+  "classDecorator": {
+    "value": "{start}",
+    "before": [
+      "function noted{number}(_given: {kind}): (target: unknown, context: ClassDecoratorContext) => void { return (): void => {}; }",
+      "@noted{number}({it}) class Made{number} {}",
+      "void Made{number};"
+    ],
+    "runs": true
+  },
+  "classMethodDecorator": {
+    "value": "new Made{number}().a()",
+    "before": [
+      "function changed{number}(given: {kind}): (target: () => {kind}, context: ClassMethodDecoratorContext) => () => {kind} { return (): (() => {kind}) => (): {kind} => given; }",
+      "class Made{number} { @changed{number}({it}) a(): {kind} { return {start}; } }"
+    ]
+  },
+  "classFieldDecorator": {
+    "value": "new Made{number}().a",
+    "before": [
+      "function changed{number}(given: {kind}): (target: undefined, context: ClassFieldDecoratorContext) => (value: {kind}) => {kind} { return (): ((value: {kind}) => {kind}) => (_value: {kind}): {kind} => given; }",
+      "class Made{number} { @changed{number}({it}) a: {kind} = {start}; }"
+    ]
+  },
+  "yieldValue": {
+    "value": "(steps{number}.next().value as {kind})",
+    "before": "const steps{number} = (function* (): Generator<{kind}, void, undefined> { {before}yield {it}; })();"
+  },
+  "yieldLoop": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const value{number} of (function* (): Generator<{kind}, void, undefined> { {before}yield {it}; })()) { out{number} = value{number}; }"
+    ]
+  },
+  "yieldStar": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const value{number} of (function* (): Generator<{kind}, void, undefined> { {before}yield* [{it}]; })()) { out{number} = value{number}; }"
+    ]
+  },
+  "yieldReceived": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "const steps{number} = (function* (): Generator<number, void, {kind}> { out{number} = yield 1; })();",
+      "steps{number}.next();",
+      "steps{number}.next({it});"
+    ]
+  },
+  "generatorReturn": {
+    "value": "(steps{number}.next().value as {kind})",
+    "before": "const steps{number} = (function* (): Generator<never, {kind}, undefined> { {before}return {it}; })();"
+  },
+  "generatorMethod": {
+    "value": "[...{ *a(): Generator<{kind}, void, undefined> { {before}yield {it}; } }.a()][0]!"
+  },
+  "asyncArrow": {
+    "value": "(await (async (): Promise<{kind}> => {it})())",
+    "asynchronous": true
+  },
+  "asyncFunction": {
+    "value": "(await made{number}())",
+    "before": "async function made{number}(): Promise<{kind}> { {before}return {it}; }",
+    "asynchronous": true
+  },
+  "asyncMethod": {
+    "value": "(await { async a(): Promise<{kind}> { {before}return {it}; } }.a())",
+    "asynchronous": true
+  },
+  "asyncGenerator": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for await (const value{number} of (async function* (): AsyncGenerator<{kind}, void, undefined> { {before}yield {it}; })()) { out{number} = value{number}; }"
+    ],
+    "asynchronous": true
+  },
+  "promiseThen": {
+    "value": "(await Promise.resolve(1).then((): {kind} => {it}))",
+    "asynchronous": true
+  },
+  "asyncBeforeAwait": {
+    "value": "{start}",
+    "before": "void (async (): Promise<void> => { {before}void {it}; await Promise.resolve(); })();",
+    "runs": true
+  },
+  "moduleConstant": {
+    "value": "made{number}",
+    "module": "{before}const made{number}: {kind} = {it};"
+  },
+  "moduleVariable": {
+    "value": "made{number}",
+    "module": ["{before}let made{number}: {kind} = {it};", "made{number} = made{number};"]
+  },
+  "moduleClassField": {
+    "value": "new Made{number}().a",
+    "module": "{before}class Made{number} { a: {kind} = {it}; }"
+  },
+  "enumMember": {
+    "value": "Kind{number}.a",
+    "module": "{before}enum Kind{number} { a = {it} }",
+    "only": "number"
+  },
+  "enumMemberElement": {
+    "value": "Kind{number}[\"a\"]",
+    "module": "{before}enum Kind{number} { a = {it} }",
+    "only": "number"
+  },
+  "enumMemberNext": {
+    "value": "Kind{number}.b",
+    "module": [
+      "{before}const lower{number}: number = {it} - 1;",
+      "enum Kind{number} { a = lower{number}, b = a + 1 }"
+    ],
+    "only": "number"
+  },
+  "enumLocal": {
+    "value": "Kind{number}.a",
+    "before": "enum Kind{number} { a = {it} }",
+    "only": "number"
+  },
+  "namespaceConstant": {
+    "value": "Space{number}.a",
+    "module": "namespace Space{number} { {before}export const a: {kind} = {it}; }"
+  },
+  "namespaceFunction": {
+    "value": "Space{number}.a()",
+    "module": "namespace Space{number} { export function a(): {kind} { {before}return {it}; } }"
+  },
+  "namespaceNested": {
+    "value": "Space{number}.Inner.a",
+    "module": "namespace Space{number}.Inner { {before}export const a: {kind} = {it}; }"
+  },
+  "namespaceAlias": {
+    "value": "alias{number}",
+    "module": [
+      "namespace Space{number} { {before}export const a: {kind} = {it}; }",
+      "import alias{number} = Space{number}.a;"
+    ]
+  },
+  "namespaceVariable": {
+    "value": "Space{number}.a",
+    "before": "Space{number}.a = {it};",
+    "module": "namespace Space{number} { export let a: {kind} = {start}; }"
+  },
+  "importNamed": {
+    "value": "made{number}",
+    "module": "import { made{number} } from \"./other{number}\";",
+    "file": "{before}export const made{number}: {kind} = {it};"
+  },
+  "importRenamed": {
+    "value": "mine{number}",
+    "module": "import { made as mine{number} } from \"./other{number}\";",
+    "file": ["{before}const own: {kind} = {it};", "export { own as made };"]
+  },
+  "importText": {
+    "value": "mine{number}",
+    "module": "import { \"a b\" as mine{number} } from \"./other{number}\";",
+    "file": ["{before}const own: {kind} = {it};", "export { own as \"a b\" };"]
+  },
+  "importDefault": {
+    "value": "mine{number}",
+    "module": "import mine{number} from \"./other{number}\";",
+    "file": ["{before}const own: {kind} = {it};", "export default own;"]
+  },
+  "importDefaultExpression": {
+    "value": "mine{number}",
+    "module": "import mine{number} from \"./other{number}\";",
+    "file": "{before}export default {it};"
+  },
+  "importNamespace": {
+    "value": "all{number}.made",
+    "module": "import * as all{number} from \"./other{number}\";",
+    "file": "{before}export const made: {kind} = {it};"
+  },
+  "importEquals": {
+    "value": "all{number}.made",
+    "module": "import all{number} = require(\"./other{number}\");",
+    "file": "{before}export const made: {kind} = {it};"
+  },
+  "importExportEquals": {
+    "value": "mine{number}",
+    "module": "import mine{number} = require(\"./other{number}\");",
+    "file": ["{before}const own: {kind} = {it};", "export = own;"]
+  },
+  "importReexported": {
+    "value": "made{number}",
+    "module": "import { made{number} } from \"./again{number}\";",
+    "file": "{before}export const made{number}: {kind} = {it};",
+    "reexport": "export * from \"./other{number}\";"
+  },
+  "importReexportedNamed": {
+    "value": "made{number}",
+    "module": "import { made{number} } from \"./again{number}\";",
+    "file": "{before}export const made: {kind} = {it};",
+    "reexport": "export { made as made{number} } from \"./other{number}\";"
+  },
+  "importReexportedNamespace": {
+    "value": "all{number}.made",
+    "module": "import { all{number} } from \"./again{number}\";",
+    "file": "{before}export const made: {kind} = {it};",
+    "reexport": "export * as all{number} from \"./other{number}\";"
+  },
+  "importFunction": {
+    "value": "made{number}()",
+    "module": "import { made{number} } from \"./other{number}\";",
+    "file": "export function made{number}(): {kind} { {before}return {it}; }"
+  },
+  "importDynamic": {
+    "value": "(await import(\"./other{number}\")).made",
+    "file": "{before}export const made: {kind} = {it};",
+    "asynchronous": true
+  },
+  "importRequire": {
+    "value": "(require(\"./other{number}\") as { made: {kind} }).made",
+    "module": "declare function require(name: string): unknown;",
+    "file": "{before}export const made: {kind} = {it};"
+  },
+  "importDynamicArgument": {
+    "value": "{start}",
+    "before": "void import(`./none${{it}}`).catch((): void => {});",
+    "runs": true
+  },
+  "jsxAttribute": {
+    "value": "(<Show{number} a={{it}} />).a",
+    "jsx": true
+  },
+  "jsxAttributeSpread": {
+    "value": "(<Show{number} {...{ a: {it} }} />).a",
+    "jsx": true
+  },
+  "jsxElement": {
+    "value": "(<Show{number} a={{it}}></Show{number}>).a",
+    "jsx": true
+  },
+  "jsxChild": {
+    "value": "(<Hold{number}>{{it}}</Hold{number}>).a",
+    "jsx": true
+  },
+  "jsxChildText": {
+    "value": "(<Text{number} a={{it}}>text</Text{number}>).a",
+    "jsx": true
+  },
+  "jsxFragment": {
+    "value": "{start}",
+    "before": "void (<>{{it}}</>);",
+    "runs": true,
+    "jsx": true
+  },
+  "jsxFragmentAttribute": {
+    "value": "{start}",
+    "before": "void (<><Show{number} a={{it}} /></>);",
+    "runs": true,
+    "jsx": true
+  },
+  "jsxIntrinsic": {
+    "value": "{start}",
+    "before": "void (<div title={`${{it}}`} />);",
+    "runs": true,
+    "jsx": true
+  },
+  "jsxNamespaced": {
+    "value": "{start}",
+    "before": "void (<div a:b={{it}} />);",
+    "runs": true,
+    "jsx": true
+  },
+  "jsxMember": {
+    "value": "(<Parts{number}.Show a={{it}} />).a",
+    "before": "const Parts{number} = { Show: Show{number} };",
+    "jsx": true
+  },
+  "jsxAttributeElement": {
+    "value": "(<Wrap{number} b=<Show{number} a={{it}} /> />).a",
+    "jsx": true
+  },
+  "bigint": {
+    "value": "Number(BigInt({it}))",
+    "only": "number"
+  },
+  "regularExpression": {
+    "value": "{start}",
+    "before": "void /a/u.test(`${{it}}`);",
+    "runs": true
+  },
+  "mapGet": {
+    "value": "(map{number}.get(\"a\") ?? {start})",
+    "before": "const map{number}: Map<string, {kind}> = new Map([[\"a\", {it}]]);"
+  },
+  "setValue": {
+    "value": "out{number}",
+    "before": [
+      "let out{number}: {kind} = {start};",
+      "for (const value{number} of new Set<{kind}>([{it}])) { out{number} = value{number}; }"
+    ]
+  },
+  "importMeta": {
+    "value": "{it}",
+    "module": "void import.meta;",
+    "ecmascript": true
+  },
+  "importDefer": {
+    "value": "all{number}.made",
+    "module": "import defer * as all{number} from \"./other{number}.js\";",
+    "file": "{before}export const made: {kind} = {it};",
+    "ecmascript": true
+  },
+  "exportDefaultFunction": {
+    "value": "mine{number}()",
+    "module": "import mine{number} from \"./other{number}\";",
+    "file": "export default function (): {kind} { {before}return {it}; }"
+  },
+  "exportDefaultClass": {
+    "value": "new Mine{number}().a()",
+    "module": "import Mine{number} from \"./other{number}\";",
+    "file": "export default class { a(): {kind} { {before}return {it}; } }"
+  },
+  "taggedTemplateGeneric": {
+    "value": "tag{number}<{kind}>`a${{it}}`",
+    "before": "function tag{number}<Value>(_texts: TemplateStringsArray, given: Value): Value { return given; }"
+  },
+  "jsxGeneric": {
+    "value": "(<Choose{number}<{kind}> a={{it}} />).a",
+    "before": "function Choose{number}<Value extends {kind}>(given: { a: Value }): JSX.Element { return given; }",
+    "jsx": true
+  },
+  "jsxGenericElement": {
+    "value": "(<Choose{number}<{kind}> a={{it}}></Choose{number}>).a",
+    "before": "function Choose{number}<Value extends {kind}>(given: { a: Value }): JSX.Element { return given; }",
+    "jsx": true
+  },
+  "instantiationExpression": {
+    "value": "(same{number}<{kind}>)({it})",
+    "before": "function same{number}<Value>(given: Value): Value { return given; }"
+  },
+  "classModifiers": {
+    "value": "new Made{number}().read()",
+    "before": "class Made{number} { private readonly a: {kind} = {it}; protected b(): {kind} { return this.a; } public read(): {kind} { return this.b(); } }"
+  },
+  "importAttributes": {
+    "value": "data{number}.made",
+    "module": "import data{number} from \"./data{number}.json\" with { type: \"json\" };",
+    "data": "{ \"made\": {it} }",
+    "only": "number",
+    "ecmascript": true
+  }
+}
