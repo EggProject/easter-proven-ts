@@ -233,6 +233,8 @@ func (follower *importFollower) imported(specifier *shimast.Node, name string) *
 			importing: sourceFileOf(specifier),
 			specifier: specifier.Text(), exported: name, member: "",
 		}}
+	case name == "" && module.Exports().Get(exportEquals) != nil:
+		return follower.symbol(module.Exports().Get(exportEquals))
 	case name == "":
 		return &importedValue{
 			module: module, ofPackage: packageImport{importing: nil, specifier: "", exported: "", member: ""},
@@ -261,6 +263,10 @@ func (follower *importFollower) export(module *shimast.Symbol, name string) *imp
 		return nil
 	}
 
+	if whole := module.Exports().Get(exportEquals); whole != nil {
+		return follower.ofWhole(whole, name)
+	}
+
 	if own := module.Exports().Get(name); own != nil {
 		return follower.symbol(own)
 	}
@@ -272,6 +278,16 @@ func (follower *importFollower) export(module *shimast.Symbol, name string) *imp
 	}
 
 	return nil
+}
+
+// ofWhole follows a name of a module with export =, whose value is also its default export.
+func (follower *importFollower) ofWhole(whole *shimast.Symbol, name string) *importedValue {
+	object := follower.symbol(whole)
+	if name == defaultExport {
+		return object
+	}
+
+	return follower.member(object, name)
 }
 
 // exportedAgain are the names that a module takes from others with export *. They are read

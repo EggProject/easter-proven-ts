@@ -85,6 +85,16 @@ func callsThroughFiles() []callThroughFiles {
 			callOfPrices,
 			`import * as prices from "pricing"; export const { priceOf } = prices;`, "",
 		},
+		{
+			`import own = require("./prices.js"); @ own(amount)`,
+			`import prices = require("pricing"); export = prices.priceOf;`, "",
+		},
+		{
+			`import own from "./prices.js"; @ own(amount)`,
+			`import { priceOf } from "pricing"; export = priceOf;`, "",
+		},
+		{`import own = require("./prices.js"); @ own.priceOf(amount)`, wholePackageAgain, ""},
+		{callOfPrices, wholePackageAgain, ""},
 		{ // A name of its own comes before the same one of export *.
 			callOfPrices,
 			`export * from "./further.js"; export { priceOf } from "pricing";`,
@@ -92,6 +102,9 @@ func callsThroughFiles() []callThroughFiles {
 		},
 	}
 }
+
+// wholePackageAgain exports the object with all names of the package.
+const wholePackageAgain = `import prices = require("pricing"); export = prices;`
 
 // projectOfCall is a project with a call, and a package with the types and the script.
 func projectOfCall(one callThroughFiles, types, script string) temporaryProject {

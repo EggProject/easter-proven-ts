@@ -104,6 +104,8 @@ func (manifests *packageManifests) filesWithExtensions(place string) []string {
 
 // siblingsOf are the files beside a path without an extension whose names are the path and an
 // extension that a tool can add, except those of extensionsOfTools and of require.
+// A bundler that keeps its results does not see such a file that comes later, because ttsc
+// takes files as inputs and no folder.
 func (manifests *packageManifests) siblingsOf(name string) []string {
 	folder := path.Dir(name)
 

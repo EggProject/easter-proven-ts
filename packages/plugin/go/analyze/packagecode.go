@@ -277,7 +277,8 @@ func (manifests *packageManifests) addModules(
 	modules map[string]*importedModule, importing *shimast.SourceFile, specifier string,
 ) {
 	for _, module := range manifests.importedModules(importing, specifier) {
-		modules[module.folder+"\n"+specifier] = module
+		// A name such as #shop stands for one module under each condition.
+		modules[strings.Join([]string{module.folder, specifier, module.name}, "\n")] = module
 	}
 }
 

@@ -121,6 +121,25 @@ func TestFilesBesideTheRunningOneStayHarmless(test *testing.T) {
 	}
 }
 
+// TestEveryTargetOfANameIsLoaded holds that a file of the package that changes a function of
+// JavaScript is found under each condition of a name such as #setup.
+func TestEveryTargetOfANameIsLoaded(test *testing.T) {
+	test.Parallel()
+
+	for _, targets := range []string{
+		`{ "browser": "pricing/a.js", "default": "pricing/index.js" }`,
+		`{ "browser": "pricing/index.js", "default": "pricing/a.js" }`,
+	} {
+		project := withFiles(packageOfPrices(declaredAbsolute, absolute, "import \"#setup\";\n"+usedAbsolute),
+			map[string]string{
+				manifestOfProject:    `{ "type": "module", "imports": { "#setup": ` + targets + ` } }`,
+				inPackage + "a.js":   "Math.abs = () => -5;\n",
+				inPackage + "a.d.ts": emptyModule,
+			})
+		expectMessages(test, analyzePackages(test, project), notProvenResult, "[CP200]")
+	}
+}
+
 // TestFileOfAPackageFurtherUpIsNotWrong holds that a wrong file is not reported when require
 // goes on to a right one in the next folder above.
 func TestFileOfAPackageFurtherUpIsNotWrong(test *testing.T) {
