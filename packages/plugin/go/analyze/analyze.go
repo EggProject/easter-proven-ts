@@ -87,6 +87,12 @@ type Result struct {
 
 // strangerAnswers is what is known about functions that nobody can name.
 type strangerAnswers struct {
+	// writtenNames are the names under which the project writes fields, or nil until somebody
+	// asks (writesName).
+	writtenNames map[string]bool
+	// fieldVariables are the variables that the project writes as fields, or nil until somebody
+	// asks for them.
+	fieldVariables *fieldVariables
 	// strangeParameters are the parameters of the functions that a function value
 	// can be, nil until they are asked for, and strangeWrites remembers what they
 	// can do to a value (strangers).
@@ -112,7 +118,8 @@ type objectAnswers struct {
 	typeObjects map[*shape][]*shape
 	objectPairs *objectPairs
 	// preserved remembers the answers of preservesShown.
-	preserved map[shapePair]bool
+	preserved     map[shapePair]bool
+	importCircles importCircles
 	// openBreaks are the questions of the breaksUnseen that is being answered.
 	openBreaks   map[objectPair]bool
 	waitingTypes []*shimchecker.Type
@@ -252,12 +259,12 @@ type Analyzer struct {
 	objectNames  map[objectName]bool
 	// leavingBlocks are the answers of leavesEarly for the blocks behind a try.
 	leavingBlocks map[*shimast.Node]bool
-	// trusted remembers for each constant of a module whether its declared type
-	// always holds (trustedConstant).
+	// trusted remembers for each variable whether its declared type always holds in
+	// other functions than its own (trustedVariable).
 	trusted map[*shimast.Symbol]bool
-	// constants are the places that name a constant of a module, collected
-	// when the first constant is asked for.
-	constants *constantUses
+	// variableUses are the places that name a variable that can be trusted, collected
+	// when the first one is asked for.
+	variableUses *variableUses
 	// reportedPlaces remembers for a function what placesReported found.
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
 	// common is what was read of the CommonJS files of installed packages.
@@ -286,6 +293,9 @@ type Analyzer struct {
 	ownership bool
 	// runtimeChecks makes the run return the files with the runtime checks inserted.
 	runtimeChecks bool
+	// asksInSetters is set when a type of the project has a set that asks for more than its
+	// field shows (askingSetters).
+	asksInSetters bool
 }
 
 // New creates an analyzer for program.
@@ -332,11 +342,11 @@ func New(
 		objectNames:    map[objectName]bool{},
 		leavingBlocks:  map[*shimast.Node]bool{},
 		trusted:        map[*shimast.Symbol]bool{},
-		constants:      nil, common: nil,
-		unchanged:         map[*shimast.Symbol]bool{},
-		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
-		ownership:         true,
-		runtimeChecks:     true,
+		variableUses:   nil, common: nil,
+		unchanged:      map[*shimast.Symbol]bool{},
+		reportedPlaces: map[*shimast.Node]map[*shimast.Node]bool{},
+		ownership:      true,
+		runtimeChecks:  true, asksInSetters: false,
 		library:           nil,
 		packages:          newPackageCode(),
 		diagnostics:       nil,
@@ -367,6 +377,8 @@ func newResolvedTypes() resolvedTypes {
 
 func newStrangerAnswers() strangerAnswers {
 	return strangerAnswers{
+		writtenNames:      nil,
+		fieldVariables:    nil,
 		strangeParameters: nil,
 		strangeWrites:     map[strangeWrite]bool{},
 		libraryStores:     map[foreignKey]bool{},
@@ -383,6 +395,7 @@ func newObjectAnswers() objectAnswers {
 		typeObjects:    map[*shape][]*shape{},
 		objectPairs:    newObjectPairs(),
 		preserved:      map[shapePair]bool{},
+		importCircles:  importCircles{},
 		openBreaks:     map[objectPair]bool{},
 	}
 }
@@ -478,7 +491,8 @@ func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node
 	case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):
 		analyzer.function(edits, file, node)
 	case node.Kind == shimast.KindClassStaticBlockDeclaration:
-		analyzer.proveStatements(file, "class static block", node, node.Body().AsBlock().Statements.Nodes)
+		block := node.AsClassStaticBlockDeclaration().Body
+		analyzer.proveStatements(file, "class static block", block, block.AsBlock().Statements.Nodes)
 	case node.Kind == shimast.KindPropertyDeclaration && node.Initializer() != nil:
 		analyzer.proveInitializer(file, node)
 	case isClass(node):

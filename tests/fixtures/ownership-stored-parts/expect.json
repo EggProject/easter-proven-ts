@@ -15,6 +15,12 @@
         "contains": ["item is used after it was moved into saved at src/default-in-callee.ts:11"]
       },
       {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value.price of made"],
+        "file": "src/default-in-callee.ts",
+        "line": 11
+      },
+      {
         "code": "CP401",
         "file": "src/default-of-a-pattern.ts",
         "line": 20,
@@ -61,10 +67,22 @@
         ]
       },
       {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value.price of made"],
+        "file": "src/default-of-nested-pattern.ts",
+        "line": 6
+      },
+      {
         "code": "CP100",
         "file": "src/default-of-parameter.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-of-parameter.ts",
+        "line": 8,
+        "contains": ["Contract not proven for parameter mine.price of keep when it returns"]
       },
       {
         "code": "CP401",
@@ -141,10 +159,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of run"],
         "file": "src/one-object-twice-fact-local.ts",
-        "line": 4,
-        "contains": ["Contract violated: return value of run can break PositiveOrZeroNumber"]
+        "line": 4
       },
       {
         "code": "CP100",
@@ -153,10 +171,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of run"],
         "file": "src/one-object-twice-fact.ts",
-        "line": 4,
-        "contains": ["Contract violated: return value of run can break PositiveOrZeroNumber"]
+        "line": 4
       },
       {
         "code": "CP100",
@@ -260,9 +278,9 @@
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of read in run"],
         "file": "src/one-object-twice-weaker.ts",
-        "line": 9,
-        "contains": ["Contract not proven for argument item of read in run."]
+        "line": 9
       },
       {
         "code": "CP100",
@@ -401,12 +419,6 @@
         "contains": [
           "item is used after it was moved into parameter item of keepFixed at src/readonly-stored-twice.ts:13, which stores it at src/readonly-stored-twice.ts:12"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/default-of-parameter.ts",
-        "line": 8,
-        "contains": ["Contract not proven for parameter mine.price of keep when it returns"]
       }
     ]
   }

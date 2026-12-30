@@ -130,6 +130,7 @@ func (analyzer *Analyzer) isAnalysed(declared *shape) bool {
 // every number, string or boolean with a library contract.
 func (prover *prover) obligateShape(declared *shape, stored value, where place) {
 	prover.exposeTo(declared, stored)
+	prover.obligateSetters(declared, stored, where)
 
 	if !where.written || stored.source == nil || !prover.keepsWritten(declared, stored.source, stored) {
 		prover.obligateParts(declared, stored, where)

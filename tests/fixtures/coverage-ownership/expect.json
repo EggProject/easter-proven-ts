@@ -3,6 +3,28 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP401",
+        "contains": [
+          "item is used after it was moved into parameter first of keep at src/argument-behind-a-list.ts:17, which stores it at src/argument-behind-a-list.ts:12."
+        ],
+        "file": "src/argument-behind-a-list.ts",
+        "line": 21
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of storedWrong."],
+        "file": "src/argument-behind-a-list.ts",
+        "line": 21
+      },
+      {
+        "code": "CP401",
+        "contains": [
+          "coin is used after it was moved into parameter coin of store at src/argument-of-a-function-value.ts:20, which can store it, because its body is not visible"
+        ],
+        "file": "src/argument-of-a-function-value.ts",
+        "line": 22
+      },
+      {
         "code": "CP200",
         "contains": ["Contract not proven for argument item after lower"],
         "file": "src/borrowed-in-callback.ts",
@@ -10,9 +32,33 @@
       },
       {
         "code": "CP200",
+        "contains": [
+          "Contract not proven for variable item.price of (anonymous function) when it returns."
+        ],
+        "file": "src/borrowed-in-callback.ts",
+        "line": 14
+      },
+      {
+        "code": "CP200",
         "contains": ["Contract not proven for argument item after lower"],
         "file": "src/borrowed-in-callback.ts",
         "line": 20
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for variable item.price of (anonymous function) when it returns."
+        ],
+        "file": "src/borrowed-in-callback.ts",
+        "line": 21
+      },
+      {
+        "code": "CP403",
+        "contains": [
+          "item is used after it was captured by the function at src/callback-under-its-name.ts:25, which can run after firstValueWrong returns"
+        ],
+        "file": "src/callback-under-its-name.ts",
+        "line": 29
       },
       {
         "code": "CP200",
@@ -52,9 +98,61 @@
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of read in readWrong."],
+        "file": "src/changed-by-the-pass-before.ts",
+        "line": 16
+      },
+      {
+        "code": "CP403",
+        "contains": [
+          "shared is passed to changeWhileInherited, which runs code that can change shared"
+        ],
+        "file": "src/fields-of-a-hidden-class.ts",
+        "line": 38
+      },
+      {
+        "code": "CP403",
+        "contains": [
+          "shared is passed to changeWhileConstant, which runs code that can change shared"
+        ],
+        "file": "src/fields-of-a-hidden-class.ts",
+        "line": 41
+      },
+      {
+        "code": "CP403",
+        "contains": [
+          "item is used after it was captured by the function at src/function-that-keeps-itself.ts:21, which can run after storedByItselfWrong returns"
+        ],
+        "file": "src/function-that-keeps-itself.ts",
+        "line": 26
+      },
+      {
+        "code": "CP200",
         "contains": ["Contract not proven for return value of changedWrong"],
         "file": "src/library-runs-getter.ts",
         "line": 17
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument 2 of prices.set in spoil"],
+        "file": "src/map-set.ts",
+        "line": 4
+      },
+      {
+        "code": "CP401",
+        "contains": [
+          "item is used after it was moved into parameter item of reader.keep at src/method-of-the-same-name.ts:25, which stores it at src/method-of-the-same-name.ts:13."
+        ],
+        "file": "src/method-of-the-same-name.ts",
+        "line": 27
+      },
+      {
+        "code": "CP401",
+        "contains": [
+          "item is used after it was moved into parameter item of new Reader().keep at src/method-of-the-same-name.ts:30, which stores it at src/method-of-the-same-name.ts:13."
+        ],
+        "file": "src/method-of-the-same-name.ts",
+        "line": 32
       },
       {
         "code": "CP200",
@@ -97,6 +195,20 @@
         "line": 21
       },
       {
+        "code": "CP401",
+        "contains": [
+          "item is used after it was moved into parameter item of reader.add at src/object-behind-a-class.ts:15, which can store it, because its body is not visible"
+        ],
+        "file": "src/object-behind-a-class.ts",
+        "line": 19
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of storedWrong."],
+        "file": "src/object-behind-a-class.ts",
+        "line": 19
+      },
+      {
         "code": "CP403",
         "contains": [
           "{ draft: item, product: item } goes into the result of bothWrong, and holds one object twice, as item and as item: the type of one of them allows a write that breaks a condition of the other"
@@ -123,6 +235,14 @@
         "line": 12
       },
       {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: return value of keptAllWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ],
+        "file": "src/stored-parts.ts",
+        "line": 22
+      },
+      {
         "code": "CP200",
         "contains": ["Contract not proven for return value of cloned"],
         "file": "src/structured-clone.ts",
@@ -139,184 +259,6 @@
         "contains": ["Contract not proven for return value of leasedPriceWrong"],
         "file": "src/using-declaration.ts",
         "line": 18
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of priceOf"],
-        "file": "src/weak-reference.ts",
-        "line": 8
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for parameter reference in priceOf"],
-        "file": "src/weak-reference.ts",
-        "line": 7
-      },
-      {
-        "code": "CP401",
-        "contains": [
-          "item is used after it was moved into parameter first of keep at src/argument-behind-a-list.ts:17, which stores it at src/argument-behind-a-list.ts:12."
-        ],
-        "file": "src/argument-behind-a-list.ts",
-        "line": 21
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of storedWrong."],
-        "file": "src/argument-behind-a-list.ts",
-        "line": 21
-      },
-      {
-        "code": "CP401",
-        "contains": [
-          "coin is used after it was moved into parameter coin of store at src/argument-of-a-function-value.ts:20, which can store it, because its body is not visible"
-        ],
-        "file": "src/argument-of-a-function-value.ts",
-        "line": 22
-      },
-      {
-        "code": "CP200",
-        "contains": [
-          "Contract not proven for variable item.price of (anonymous function) when it returns."
-        ],
-        "file": "src/borrowed-in-callback.ts",
-        "line": 14
-      },
-      {
-        "code": "CP200",
-        "contains": [
-          "Contract not proven for variable item.price of (anonymous function) when it returns."
-        ],
-        "file": "src/borrowed-in-callback.ts",
-        "line": 21
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for argument item.price of read in readWrong."],
-        "file": "src/changed-by-the-pass-before.ts",
-        "line": 16
-      },
-      {
-        "code": "CP401",
-        "contains": [
-          "item is used after it was moved into parameter item of reader.keep at src/method-of-the-same-name.ts:25, which stores it at src/method-of-the-same-name.ts:13."
-        ],
-        "file": "src/method-of-the-same-name.ts",
-        "line": 27
-      },
-      {
-        "code": "CP401",
-        "contains": [
-          "item is used after it was moved into parameter item of new Reader().keep at src/method-of-the-same-name.ts:30, which stores it at src/method-of-the-same-name.ts:13."
-        ],
-        "file": "src/method-of-the-same-name.ts",
-        "line": 32
-      },
-      {
-        "code": "CP401",
-        "contains": [
-          "item is used after it was moved into parameter item of reader.add at src/object-behind-a-class.ts:15, which can store it, because its body is not visible"
-        ],
-        "file": "src/object-behind-a-class.ts",
-        "line": 19
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of storedWrong."],
-        "file": "src/object-behind-a-class.ts",
-        "line": 19
-      },
-      {
-        "code": "CP100",
-        "contains": [
-          "Contract violated: return value of keptAllWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
-        ],
-        "file": "src/stored-parts.ts",
-        "line": 22
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of itemsWrong."],
-        "file": "src/value-under-a-key.ts",
-        "line": 22
-      },
-      {
-        "code": "CP403",
-        "contains": [
-          "item is changed or given away while lower still uses it: that call was started before, and goes on after its await at src/work-after-a-failure.ts:7."
-        ],
-        "file": "src/work-after-a-failure.ts",
-        "line": 19
-      },
-      {
-        "code": "CP100",
-        "contains": [
-          "Contract violated: return value of caughtWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
-        ],
-        "file": "src/work-after-a-failure.ts",
-        "line": 22
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of open"],
-        "file": "src/value-under-a-key.ts",
-        "line": 10
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of open"],
-        "file": "src/value-under-a-key.ts",
-        "line": 11
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of itemsWrong"],
-        "file": "src/value-under-a-key.ts",
-        "line": 19
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of itemsRead"],
-        "file": "src/value-under-a-key.ts",
-        "line": 24
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of itemsRead"],
-        "file": "src/value-under-a-key.ts",
-        "line": 27
-      },
-      {
-        "code": "CP403",
-        "contains": [
-          "item is used after it was captured by the function at src/callback-under-its-name.ts:25, which can run after firstValueWrong returns"
-        ],
-        "file": "src/callback-under-its-name.ts",
-        "line": 29
-      },
-      {
-        "code": "CP403",
-        "contains": [
-          "shared is passed to changeWhileInherited, which runs code that can change shared"
-        ],
-        "file": "src/fields-of-a-hidden-class.ts",
-        "line": 38
-      },
-      {
-        "code": "CP403",
-        "contains": [
-          "item is used after it was captured by the function at src/function-that-keeps-itself.ts:21, which can run after storedByItselfWrong returns"
-        ],
-        "file": "src/function-that-keeps-itself.ts",
-        "line": 26
-      },
-      {
-        "code": "CP403",
-        "contains": [
-          "shared is passed to changeWhileConstant, which runs code that can change shared"
-        ],
-        "file": "src/fields-of-a-hidden-class.ts",
-        "line": 41
       },
       {
         "code": "CP401",
@@ -365,6 +307,70 @@
         ],
         "file": "src/value-in-a-captured-object.ts",
         "line": 72
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of open"],
+        "file": "src/value-under-a-key.ts",
+        "line": 10
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of open"],
+        "file": "src/value-under-a-key.ts",
+        "line": 11
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of itemsWrong"],
+        "file": "src/value-under-a-key.ts",
+        "line": 19
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of itemsWrong."],
+        "file": "src/value-under-a-key.ts",
+        "line": 22
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of itemsRead"],
+        "file": "src/value-under-a-key.ts",
+        "line": 24
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of itemsRead"],
+        "file": "src/value-under-a-key.ts",
+        "line": 27
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for parameter reference in priceOf"],
+        "file": "src/weak-reference.ts",
+        "line": 7
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of priceOf"],
+        "file": "src/weak-reference.ts",
+        "line": 8
+      },
+      {
+        "code": "CP403",
+        "contains": [
+          "item is changed or given away while lower still uses it: that call was started before, and goes on after its await at src/work-after-a-failure.ts:7."
+        ],
+        "file": "src/work-after-a-failure.ts",
+        "line": 19
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: return value of caughtWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ],
+        "file": "src/work-after-a-failure.ts",
+        "line": 22
       }
     ]
   }

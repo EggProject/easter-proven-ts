@@ -1,0 +1,222 @@
+=== catch as
+want: Contract not proven for parameter i.price of f when it returns
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+export function f(i: Failure): void { try { throw i; } catch (e) { (e as { price: number }).price = -1; } }
+
+=== catch any
+want: Contract not proven for parameter i.price of f when it returns
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+export function f(i: Failure): void { try { throw i; } catch (e: any) { e.price = -1; } }
+
+=== catch const
+want: Contract not proven for parameter i.price of f when it returns
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+export function f(i: Failure): void { try { throw i; } catch (e) { const w = e as { price: number }; w.price = -1; } }
+
+=== catch pass
+want: Contract not proven for parameter i.price of f when it returns
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+function lower(p: { price: number }): void { p.price = -1; }
+export function f(i: Failure): void { try { throw i; } catch (e) { lower(e as { price: number }); } }
+
+=== catch typed ok
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+export function f(i: Failure): void { try { throw i; } catch (e) { (e as Failure).price = 2; } }
+
+=== catch read ok
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+export function f(i: Failure): void { try { throw i; } catch (e) { console.log(e); } }
+
+=== catch param of called
+want: Contract not proven for parameter i.price of f when it returns
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+function t(i: Failure): void { throw i; }
+export function f(i: Failure): void { try { t(i); } catch (e) { (e as { price: number }).price = -1; } }
+
+=== loop P
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { for (const { price } of [{ price: -1 }] as readonly Good[]) { return price; } return 0; }
+
+=== loop item P
+want: Contract violated: return value of f
+export function f(): PositiveOrZeroNumber { for (const item of [{ price: -1 }] as readonly Good[]) { return item.price; } return 0; }
+
+=== setter let
+want: Contract not proven for initial value of variable p in f
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(): number { const p: Item = new Offer(); p.price = -1; return p.price; }
+
+=== setter as
+want: Contract not proven for parameter o.held of f when it returns
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): void { (o as Item).price = -1; }
+
+=== setter any
+want: Contract not proven for parameter o.held of f when it returns
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): void { const p: any = o; p.price = -1; }
+
+=== setter return
+want: Contract not proven for return value of f
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): Item { return o; }
+
+=== setter nested
+want: Contract not proven for return value of f
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): { held: Item } { return { held: o }; }
+
+=== setter array
+want: Contract not proven for return value of f
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer[]): Item[] { return o; }
+
+=== setter only
+want: Contract not proven for return value of f
+class Offer { private held: PositiveOrZeroNumber = 1; set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): Item { return o; }
+
+=== setter readonly ok
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): { readonly price: number } { return o; }
+
+=== setter own
+want: Contract violated: value assigned to o.price in f
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): void { o.price = -1; }
+
+=== setter sub ok
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+class Sub extends Offer {}
+export function f(o: Sub): Offer { return o; }
+
+=== setter sub
+want: Contract not proven for return value of f
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+class Sub extends Offer {}
+export function f(o: Sub): Item { return o; }
+
+=== setter interface
+want: Contract not proven for return value of f
+interface Offer { get price(): number; set price(next: PositiveOrZeroNumber); }
+export function f(o: Offer): Item { return o; }
+
+=== map field
+want: Contract not proven for initial value of field prices in field prices
+want: Contract violated: argument 2 of this.prices.set in Shop.put
+class Shop { prices: Map<string, PositiveOrZeroNumber> = new Map(); put(): void { this.prices.set("a", -1); } }
+
+=== map chained
+want: Contract violated: argument 2 of p.set("a", 1).set in f
+export function f(p: Map<string, PositiveOrZeroNumber>): void { p.set("a", 1).set("b", -1); }
+
+=== map optional
+want: Contract violated: argument 2 of p?.set in f
+export function f(p: Map<string, PositiveOrZeroNumber> | undefined): void { p?.set("a", -1); }
+
+=== map call
+want: Contract not proven for return value of pick
+want: Contract violated: argument 2 of pick().set in f
+function pick(): Map<string, PositiveOrZeroNumber> { return new Map<string, PositiveOrZeroNumber>(); }
+export function f(): void { pick().set("a", -1); }
+
+=== map quoted
+want: Contract violated: argument 2 of p["set"] in f
+export function f(p: Map<string, PositiveOrZeroNumber>): void { p["set"]("a", -1); }
+
+=== map objects
+want: Contract violated: argument 2.price of p.set in f
+export function f(p: Map<string, Good>): void { p.set("a", { price: -1 }); }
+
+=== map objects ok
+export function f(p: Map<string, Good>, item: Good): void { p.set("a", { price: 1 }); p.set("b", item); }
+
+=== map contextual
+want: Contract not proven for return value of f
+export function f(): Map<string, PositiveOrZeroNumber> { return new Map([["a", -1]]); }
+
+=== map contextual var
+want: Contract not proven for initial value of variable p in f
+export function f(): void { const p: Map<string, PositiveOrZeroNumber> = new Map([["a", -1]]); console.log(p.size); }
+
+=== map copy ok
+export function f(p: Map<string, PositiveOrZeroNumber>): number { const q = new Map<string, PositiveOrZeroNumber>(p); return q.size; }
+
+=== map copy
+want: Contract not proven for entries of Map in f
+export function f(p: Map<string, number>): number { const q = new Map<string, PositiveOrZeroNumber>(p); return q.size; }
+
+=== set copy ok
+export function f(p: readonly PositiveOrZeroNumber[]): number { return new Set<PositiveOrZeroNumber>(p).size; }
+
+=== set copy
+want: Contract not proven for entries of Set in f
+export function f(p: readonly number[]): number { return new Set<PositiveOrZeroNumber>(p).size; }
+
+=== map entries var ok
+export function f(p: readonly (readonly [string, PositiveOrZeroNumber])[]): number { return new Map<string, PositiveOrZeroNumber>(p).size; }
+
+=== map computed
+want: Contract not proven for argument 2 of p.getOrInsertComputed in f
+export function f(p: Map<string, PositiveOrZeroNumber>): void { p.getOrInsertComputed("a", (): number => -1); }
+
+=== map computed ok
+export function f(p: Map<string, PositiveOrZeroNumber>): void { p.getOrInsertComputed("a", (): PositiveOrZeroNumber => 1); }
+
+=== map generic class
+want: Contract violated: argument 2 of b.held.set in f
+class Box<T> { held: Map<string, T> = new Map<string, T>(); }
+export function f(b: Box<PositiveOrZeroNumber>): void { b.held.set("a", -1); }
+
+=== map unknown value ok
+export function f(p: Map<string, number>, v: number): void { p.set("a", v); }
+
+=== map loop ok
+export function f(p: Map<string, PositiveOrZeroNumber>, items: readonly Good[]): void { for (const item of items) { p.set("a", item.price); } }
+
+=== map read back ok
+export function f(p: Map<string, PositiveOrZeroNumber>): void { const x = p.get("a"); if (x !== undefined) { p.set("b", x); } }
+
+=== map spread
+want: Contract not proven for argument 1 of p.set in f
+export function f(p: Map<string, PositiveOrZeroNumber>, a: [string, number]): void { p.set(...a); }
+
+=== map sub
+want: Contract not proven for parameter p in f
+want: Contract violated: argument 2 of p.set in f
+class Prices extends Map<string, PositiveOrZeroNumber> {}
+export function f(p: Prices): void { p.set("a", -1); }
+
+=== map this
+want: Contract violated: argument 2 of this.set in Prices.put
+class Prices extends Map<string, PositiveOrZeroNumber> { put(): void { this.set("a", -1); } }
+
+=== map super
+want: Contract violated: entries[0][1] of super in Prices.constructor
+class Prices extends Map<string, PositiveOrZeroNumber> { constructor() { super([["a", -1]]); } }
+
+=== weakset
+want: Contract not proven for parameter p in f
+want: Contract violated: argument 1.price of p.add in f
+export function f(p: WeakSet<Good>): void { p.add({ price: -1 }); }
+
+=== map alias type
+want: Contract violated: argument 2 of p.set in f
+type Prices = Map<string, PositiveOrZeroNumber>;
+export function f(p: Prices): void { p.set("a", -1); }
+
+=== map alias new
+want: Contract violated: entries[0][1] of Made in f
+const Made = Map;
+export function f(): number { return new Made<string, PositiveOrZeroNumber>([["a", -1]]).size; }
+
+=== catch usual ok
+export function f(item: Good): PositiveOrZeroNumber { try { item.price = 1; JSON.parse("1"); } catch (e) { console.error(e); throw new Error("x", { cause: e }); } return item.price; }
+
+=== catch rethrow ok
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+export function f(i: Failure): void { try { throw i; } catch (e) { throw e; } }
+
+=== catch other ok
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+export function f(i: Failure, o: Good): void { try { throw i; } catch (e) { if (e instanceof Failure) { console.log(e.price); } } o.price = 1; }

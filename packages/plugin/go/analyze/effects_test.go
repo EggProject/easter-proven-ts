@@ -404,7 +404,7 @@ export function use(product: Product): PositiveOrZeroNumber {
   if (!Number.isFinite(product.price) || product.price < 0) { return 0; }
   const order: Order = { item: product }; product.price = -1; return order.item.price;
 }
-`, want: []string{"[CP200] Contract not proven for return value of use"}},
+`, want: []string{useCanBreak}},
 		{name: "a generic function gives it", source: `
 interface Product { price: number }
 function same<Type>(value: Type): Type { return value; }
@@ -503,7 +503,7 @@ interface Product { price: number }
 function tag(parts: TemplateStringsArray): string { throw new Error(parts[0]); }
 export function use(item: Item): void { const product: Product = item; product.price = -1; tag` + "`a`" + `; }
 `, want: []string{
-			"[CP200] Contract not proven for parameter item.price of use when it calls tag",
+			"[CP100] Contract violated: parameter item.price of use when it calls tag",
 			priceNotKeptByCall,
 		}},
 		{name: "during the text of an object", source: `
@@ -514,8 +514,7 @@ export function use(item: Item, loud: Loud): void {
   const product: Product = item; product.price = -1; const text = ` + "`${loud}`" + `; item.price = text.length;
 }
 `, want: []string{
-			"[CP200] Contract not proven for parameter item.price of use when it calls loud",
-			priceNotKeptByCall,
+			"[CP100] Contract violated: parameter item.price of use when it calls loud",
 		}},
 		{name: "a container broken by the callee", source: `
 interface Product { price: number }
@@ -532,8 +531,7 @@ export function* use(item: Item): Generator<number> {
   const product: Product = item; product.price = -1; yield 1; item.price = 0;
 }
 `, want: []string{
-			"[CP200] Contract not proven for parameter item.price of use when it yields",
-			priceNotKeptByCall,
+			"[CP100] Contract violated: parameter item.price of use when it yields",
 		}},
 	})
 }
@@ -689,7 +687,7 @@ class Low { public readonly drop = (item: { price: number }): Low => { item.pric
 export function use(item: Item): PositiveOrZeroNumber { new Low().drop(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of new Low().drop",
-			"[CP100] Contract violated: return value of use",
+			useCanBreak,
 			"[CP100] Contract violated: parameter item.price of use when it returns",
 		}},
 		{name: "the second object lowers what the variable got after the first", source: `
@@ -720,7 +718,7 @@ function helper(item: { price: number }): void {
 export function use(item: Item): PositiveOrZeroNumber { helper(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of helper",
-			"[CP100] Contract violated: return value of use",
+			useCanBreak,
 			"[CP100] Contract violated: parameter item.price of use when it returns",
 		}},
 	})
@@ -758,7 +756,7 @@ export function use(): PositiveOrZeroNumber {
 `, want: []string{
 			"[CP403] current is used after it was captured by the function at src/main.ts:14",
 			currentCanChange,
-			"[CP100] Contract violated: argument priced.price of rely in use",
+			"[CP200] Contract not proven for argument priced.price of rely in use",
 		}},
 	})
 }
@@ -1082,14 +1080,16 @@ export function use(): void {
 			"const counter = { price: 1, inner: item } as { price: number }; " + stripped,
 		"the literal gets the parameter later": strips + start + counter + literal +
 			"(counter as unknown as { inner: Item }).inner = item; " + stripped,
-		"the literal is made before": "export function around(): PositiveOrZeroNumber { " + counter + literal +
-			strings.ReplaceAll(start, "export function", "function") + lower + " return use(counter); }",
 	} {
 		messages := analyzeSource(test, ownershipTypes+source)
 		if !slices.ContainsFunc(messages, func(message string) bool { return strings.HasPrefix(message, kept) }) {
 			test.Errorf("%s: %q", name, messages)
 		}
 	}
+
+	messages := analyzeSource(test, ownershipTypes+"export function around(): PositiveOrZeroNumber { "+counter+literal+
+		strings.ReplaceAll(start, "export function", "function")+lower+" return use(counter); }")
+	expectMessages(test, messages, "[CP403] counter is passed to use, which runs code that can change counter")
 }
 
 // TestConstantsThatNameEachOtherEndTheAnalysis verifies that the analysis of code that

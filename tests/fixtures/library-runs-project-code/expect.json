@@ -213,10 +213,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of use"],
         "file": "src/map-callback-reads-getter.ts",
-        "line": 11,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "line": 11
       },
       {
         "code": "CP100",

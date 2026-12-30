@@ -1,6 +1,5 @@
 === wrong push unknown
 want: Contract not proven for argument items[0] of list.push in Shop.run
-want: Contract violated: initial value of variable one in Shop.run
 want: Contract not proven for field own.price of Shop.run when it returns
 class Shop { public constructor(private readonly own: Good) {} public run(): void { const list: Good[] = []; list.push(this.own); const one: { price: number } = list[0]!; one.price = -1; } }
 export function use(): void { new Shop({ price: 1 }).run(); }
@@ -18,7 +17,6 @@ export function use(): void { new Shop({ price: 1 }).run(); }
 
 === wrong index unknown
 want: Contract not proven for value assigned to list[0] in Shop.run
-want: Contract violated: initial value of variable one in Shop.run
 want: Contract not proven for field own.price of Shop.run when it returns
 class Shop { public constructor(private readonly own: Good) {} public run(): void { const list: Good[] = [{ price: 1 }]; list[0] = this.own; const one: { price: number } = list[0]; one.price = -1; } }
 export function use(): void { new Shop({ price: 1 }).run(); }

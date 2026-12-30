@@ -387,6 +387,11 @@ func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
 		return nil
 	}
 
+	return analyzer.partInPattern(element)
+}
+
+// partInPattern is the type of what a name in a pattern reads, without its default value.
+func (analyzer *Analyzer) partInPattern(element *shimast.Node) *shape {
 	around := analyzer.declarationType(element.Parent.Parent)
 	if around == nil {
 		return analyzer.givenPartType(element)

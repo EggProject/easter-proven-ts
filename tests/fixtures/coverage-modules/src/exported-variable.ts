@@ -7,3 +7,6 @@ export function lowered(): void {
 export function read(): PositiveOrZeroNumber {
   return limit;
 }
+export function readWrong(): PositiveOrZeroNumber {
+  return limit - 2;
+}

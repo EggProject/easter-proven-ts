@@ -1,11 +1,11 @@
 === a literal and the variable that got it in one object
-want: may have been changed through a reference whose type has no contract
+want: => returns -5
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let kept: Checked; const held: { left: Loose; right: Loose } = { left: (kept = { price: 1 }), right: kept }; held.left.price = -5; return kept.price; }
 
 === a literal and the variable that got it in one tuple
-want: may have been changed through a reference whose type has no contract
+want: => returns -5
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let kept: Checked; const held: [Loose, Loose] = [(kept = { price: 1 }), kept]; held[0].price = -5; return kept.price; }
@@ -18,7 +18,7 @@ function lower(held: { left: Loose; right: Loose }): void { held.left.price = -5
 export function run(): PositiveOrZeroNumber { let kept: Checked; lower({ left: (kept = { price: 1 }), right: kept }); return kept.price; }
 
 === two assignments of one literal
-want: may have been changed through a reference whose type has no contract
+want: => returns -5
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let kept: Checked; let other: Loose; other = kept = { price: 1 }; other.price = -5; return kept.price; }
@@ -30,7 +30,7 @@ interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let other: Loose; let kept: Checked; kept = other = { price: 1 }; other.price = -5; return kept.price; }
 
 === an assignment as the first value of a constant
-want: may have been changed through a reference whose type has no contract
+want: => returns -5
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let kept: Checked; const other: Loose = (kept = { price: 1 }); other.price = -5; return kept.price; }

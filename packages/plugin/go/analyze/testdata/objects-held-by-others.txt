@@ -5,12 +5,12 @@ function weak(w: { p: number }): void { w.p = -1; }
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; let o: { i: Part } = { i: first }; weak(first); return o.i.p; }
 
 === nested weak alias
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; let o: { i: Part } = { i: first }; const w: { p: number } = first; w.p = -1; return o.i.p; }
 
 === nested weak alias before
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; const w: { p: number } = first; let o: { i: Part } = { i: first }; w.p = -1; return o.i.p; }
 
@@ -20,7 +20,7 @@ type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; let o: { i: Part } = { i: first }; const w = (): void => { first.p = -1; }; w(); return o.i.p; }
 
 === nested alias untyped
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; let o: { i: Part } = { i: first }; const w = first; w.p = -1; return o.i.p; }
 
@@ -36,7 +36,7 @@ type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; let o: { i: Part } = { i: first }; Object.assign(first, { p: -1 }); return o.i.p; }
 
 === spread in
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; const r = { i: first }; let o: { i: Part } = { ...r }; first.p = -1; return o.i.p; }
 
@@ -77,18 +77,18 @@ type Part = { p: PositiveOrZeroNumber };
 export function use(n: number): PositiveOrZeroNumber { let first = { p: 1 }; let o: { i: Part } = { i: first }; switch (n) { case 1: first = { p: 3 }; break; default: } first.p = -1; return o.i.p; }
 
 === deep write
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { a: { p: 1 } }; let o: { i: { a: Part } } = { i: first }; first.a.p = -1; return o.i.a.p; }
 
 === deep write after call
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 function log(n: number): void { }
 export function use(): PositiveOrZeroNumber { const first = { a: { p: 1 } }; let o: { i: { a: Part } } = { i: first }; log(1); first.a.p = -1; return o.i.a.p; }
 
 === deep alias after call
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 function log(n: number): void { }
 export function use(): PositiveOrZeroNumber { const first = { a: { p: 1 } }; let o: { i: { a: Part } } = { i: first }; log(1); const w = first.a; log(1); w.p = -1; return o.i.a.p; }
@@ -99,22 +99,22 @@ type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const list = [{ p: 1 }]; let o: { i: Part[] } = { i: list }; for (const e of list) { e.p = -1; } return o.i[0]?.p ?? 1; }
 
 === destructured
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { a: { p: 1 } }; let o: { i: { a: Part } } = { i: first }; const { a } = first; a.p = -1; return o.i.a.p; }
 
 === pattern target
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; let o: { i: Part } = { i: first }; [first.p] = [-1]; return o.i.p; }
 
 === decrement
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 0 }; let o: { i: Part } = { i: first }; first.p--; return o.i.p; }
 
 === bracket
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 0 }; let o: { i: Part } = { i: first }; first["p"] = -1; return o.i.p; }
 
@@ -125,16 +125,16 @@ function wrap(z: Part): { i: Part } { return { i: z }; }
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; const o = wrap(first); first.p = -1; return o.i.p; }
 
 === let alias
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { let first = { p: 1 }; let o: { i: Part } = { i: first }; first.p = -1; return o.i.p; }
 
 === let typed declared after
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; let o: { i: Part }; o = { i: first }; first.p = -1; return o.i.p; }
 
 === let nested deeper
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; let o: { i: { j: Part } } = { i: { j: first } }; first.p = -1; return o.i.j.p; }

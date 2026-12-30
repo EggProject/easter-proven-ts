@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument price of baseOf in derived"],
+        "file": "src/destructuring-default-call.ts",
+        "line": 11
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument price of need in offeredToCallback"],
+        "file": "src/destructuring-default-call.ts",
+        "line": 16
+      }
+    ]
+  }
+}

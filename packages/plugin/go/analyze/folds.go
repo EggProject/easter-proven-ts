@@ -116,7 +116,7 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 			return false
 		},
 		iterationLength: nil, node: node, guard: nil, kind: method + " loop", unrollReason: "",
-		carried: []*shimast.Symbol{symbol}, guardAfterBody: false, changes: false,
+		carried: []*shimast.Symbol{symbol}, guardAfterBody: false, changes: false, entered: noEpoch, run: unseenRun(),
 	}
 
 	prover.iterate(specification, receiver)
@@ -244,11 +244,12 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	source := receiver.array
 	copied, called := prover.snapshotOf(source), prover.epoch
 
-	prover.sortingRan(node, callee, method)
+	prover.sortingRan(node, callee, receiver, method)
 
 	result := &arrayHandle{
-		element: nil, given: givenElement(source), label: label, mutable: false, epoch: prover.epoch, fresh: true,
-		identity: newIdentity(), split: groupsOf(source),
+		element: nil, given: givenElement(source), label: label, mutable: false, isInner: false,
+		epoch: prover.epoch, fresh: true,
+		identity: madeIdentity(), split: groupsOf(source),
 		snapshot: &arraySnapshot{
 			length: copied.length,
 			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
@@ -256,7 +257,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 
 				return prover.unordered(element, elementLabel), facts
 			},
-			indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil,
+			indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false, read: nil,
 			at: nil, literal: false,
 		},
 	}
@@ -272,9 +273,15 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 }
 
 // sortingRan starts a new epoch when sorting can have changed something.
-func (prover *prover) sortingRan(node, callee *shimast.Node, method string) {
-	if method == sortMethod || slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
+func (prover *prover) sortingRan(node, callee *shimast.Node, sorted value, method string) {
+	changes := slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback)
+	if method == sortMethod || changes {
+		before := prover.epoch
 		prover.nextEpoch()
+
+		if !changes && prover.followedMethod(node, callee, sorted) != "" {
+			prover.recordListChange(before, &listChange{list: sorted.array, derive: keepsLength})
+		}
 	}
 
 	if len(node.Arguments()) == settings.EmptyLength {
@@ -285,10 +292,20 @@ func (prover *prover) sortingRan(node, callee *shimast.Node, method string) {
 	}
 }
 
-// unorderedReason describes a value read from a sorted array.
-const unorderedReason = " (its position after sorting is not modelled)"
+// equalUnknown is a value that nobody knows, equal to a scalar one: its facts still hold, and a
+// disproof does not rely on it.
+func (prover *prover) equalUnknown(current value, reason, label string) value {
+	equal := prover.opaqueValue(current.term.Sort, reason)
+	prover.assume([]smt.Term{smt.Equal(equal.term, current.term)}, label)
+	equal.absent = current.absent
 
-// unordered is a value read from a sorted array, which a disproof must not
+	return equal
+}
+
+// unorderedReason describes a value read from an array after its elements moved or changed.
+const unorderedReason = " (its position after the array changed is not modelled)"
+
+// unordered is a value read from an array after a change, such as sorting, which a disproof must not
 // rely on, because the position it was read from is not modelled: a number,
 // string or boolean is a new unanalysed constant equal to it (so its facts
 // still hold), the fields of an object are read the same way, and an array
@@ -296,11 +313,7 @@ const unorderedReason = " (its position after sorting is not modelled)"
 func (prover *prover) unordered(current value, label string) value {
 	switch {
 	case current.isScalar():
-		equal := prover.opaqueValue(current.term.Sort, label+unorderedReason)
-		prover.assume([]smt.Term{smt.Equal(equal.term, current.term)}, label+": an element of the sorted array")
-		equal.absent = current.absent
-
-		return equal
+		return prover.equalUnknown(current, label+unorderedReason, label+": an element of the changed array")
 	case current.object != nil:
 		copied := *current.object
 		copied.unordered = true

@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"math"
+	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -77,9 +78,15 @@ func (prover *prover) increment(target *shimast.Node, operator shimast.Kind, old
 // assign stores a value in an assignment target. A binding, field or element
 // declared with a type gets the obligations of that type for the stored value.
 func (prover *prover) assign(assigned *shimast.Node, stored value) {
+	prover.assignChosen(assigned, stored, stored)
+}
+
+// assignChosen is assign for a target that holds one value afterwards, and has the obligations
+// for the one that it is given.
+func (prover *prover) assignChosen(assigned *shimast.Node, given, stored value) {
 	assigned = skipOuter(assigned)
 	if assigned.Kind != shimast.KindIdentifier {
-		prover.assignMember(assigned, stored)
+		prover.assignMember(assigned, given, stored)
 
 		return
 	}
@@ -89,24 +96,77 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	declared, found := prover.declared[symbol]
-	if found {
-		prover.obligateShape(declared, stored, place{
+	_, isMet := prover.declared[symbol]
+	declared := prover.declaredOf(symbol)
+
+	switch {
+	case declared == nil:
+		declared = anythingShape()
+	case !isMet && prover.keepsCaptured(assigned, declared, given), prover.analyzer.keepsTuplePart(assigned, declared):
+	default:
+		prover.obligateShape(declared, given, place{
 			node:      assigned.Parent,
 			target:    target("value assigned to "+assigned.Text(), "", storesText+assigned.Text(), equalsText),
 			path:      "",
 			condition: nil,
 			optional:  false,
-			written:   false,
+			written:   !isMet,
 		})
-	} else {
-		declared = anythingShape()
 	}
 
 	if prover.state.has(symbol) {
 		prover.state.set(symbol, prover.bound(stored, declared, assigned.Text()))
 		prover.escape(assigned.Text(), stored)
+	} else {
+		prover.setOutside(symbol, stored)
 	}
+}
+
+// keepsCaptured is keepsWritten for a name that a function around this one declares: what is
+// assigned to it is often captured, too, and every value of a captured name has its type.
+func (prover *prover) keepsCaptured(assigned *shimast.Node, declared *shape, stored value) bool {
+	if !isGivenRight(assigned) {
+		return false
+	}
+
+	right := skipOuter(assigned.Parent.AsBinaryExpression().Right)
+	if right.Kind == shimast.KindIdentifier && !prover.state.has(prover.symbolOf(right)) {
+		stored = unknownValue()
+	}
+
+	return prover.keepsWritten(declared, right, stored)
+}
+
+// keepsTuplePart reports whether a name in an array pattern gets the member of a tuple whose
+// type asks for all that the type of the name does: [first] = pair. A list can be shorter.
+func (analyzer *Analyzer) keepsTuplePart(assigned *shimast.Node, declared *shape) bool {
+	pattern := assigned.Parent
+	if pattern.Kind != shimast.KindArrayLiteralExpression || !analyzer.hasConditions(declared) {
+		return false
+	}
+
+	source := sourceOfPattern(pattern)
+	if source == nil {
+		return false
+	}
+
+	whole, position := analyzer.checkedType(source), slices.Index(pattern.Elements(), assigned)
+
+	return whole != nil && whole.kind == shapeTuple && position != notFound && position < len(whole.members) &&
+		analyzer.fulfils(whole.members[position], declared, map[shapePair]bool{})
+}
+
+// isGivenRight reports whether the right operand of an assignment is what a target gets.
+func isGivenRight(assigned *shimast.Node) bool {
+	parent := assigned.Parent
+	if parent.Kind != shimast.KindBinaryExpression || parent.AsBinaryExpression().Left != assigned {
+		return false
+	}
+
+	operator := parent.AsBinaryExpression().OperatorToken.Kind
+	_, computes := compoundOperators()[operator]
+
+	return isAssignmentOperator(operator) && !computes
 }
 
 // evaluateTarget evaluates the object and the key of the member an assignment
@@ -231,14 +291,9 @@ func (prover *prover) compoundAssignment(node *shimast.Node) value {
 
 	operation, modelled := compoundOperators()[expression.OperatorToken.Kind]
 	if !modelled {
-		stored := prover.logicalAssigned(node)
-		if !stored.isKnown() {
-			stored.source = node
-		}
+		chosen := prover.logicalAssigned(node)
 
-		prover.assign(expression.Left, stored)
-
-		return stored
+		return prover.assignLogically(expression, &chosen)
 	}
 
 	left := prover.value(expression.Left)
@@ -254,13 +309,39 @@ func (prover *prover) compoundAssignment(node *shimast.Node) value {
 	return stored
 }
 
-// logicalAssigned is the value that &&=, ||= or ??= stores.
-func (prover *prover) logicalAssigned(node *shimast.Node) value {
-	if node.AsBinaryExpression().OperatorToken.Kind == shimast.KindQuestionQuestionEqualsToken {
-		return prover.nullish(node)
+// assignLogically stores what &&=, ||= or ??= gives. Only the right operand is a new value, and
+// only when it ran: the left one has the type of its place already.
+func (prover *prover) assignLogically(expression *shimast.BinaryExpression, chosen *chosenOperand) value {
+	stored, path := chosen.result, prover.path
+	if !stored.isKnown() {
+		stored.source = expression.AsNode()
 	}
 
-	return prover.logical(node)
+	if chosen.right.source == nil {
+		chosen.right.source = expression.Right
+	}
+
+	prover.path = appendTerm(path, chosen.ran)
+	prover.assignChosen(expression.Left, chosen.right, stored)
+	prover.path = path
+
+	return stored
+}
+
+// logicalAssigned is the value that &&=, ||= or ??= stores.
+func (prover *prover) logicalAssigned(node *shimast.Node) chosenOperand {
+	if node.AsBinaryExpression().OperatorToken.Kind == shimast.KindQuestionQuestionEqualsToken {
+		return prover.nullishOperand(node)
+	}
+
+	return prover.logicalOperand(node)
+}
+
+// chosenOperand is the result of &&, || or ??, and what the right operand gives when it ran.
+type chosenOperand struct {
+	result value
+	right  value
+	ran    smt.Term
 }
 
 // operation evaluates a binary operator without side effects of its own.
@@ -306,7 +387,7 @@ func undefinedComparison(operator shimast.Kind, left, right value) (smt.Term, bo
 		left, right = right, left
 	}
 
-	if !isUndefined(right) || !left.isKnown() {
+	if !isUndefined(right) || !left.isKnown() && !isUndefined(left) {
 		return none, false
 	}
 
@@ -401,7 +482,9 @@ func (prover *prover) arithmetic(node *shimast.Node, operation string, left, rig
 // lets it, so its obligations get that guard. The left operand decides by its
 // boolean, which is false for undefined, and the result is the operand itself,
 // which can still be undefined (ECMAScript, Binary Logical Operators).
-func (prover *prover) logical(node *shimast.Node) value {
+func (prover *prover) logical(node *shimast.Node) value { return prover.logicalOperand(node).result }
+
+func (prover *prover) logicalOperand(node *shimast.Node) chosenOperand {
 	expression := node.AsBinaryExpression()
 	left := prover.value(expression.Left)
 	path := prover.path
@@ -414,27 +497,35 @@ func (prover *prover) logical(node *shimast.Node) value {
 		prover.path = appendTerm(path, rightRuns(expression, decided))
 	}
 
-	before := prover.state.copied()
+	before := prover.branching()
 	right := prover.value(expression.Right)
-	after := prover.state
+	after := prover.here()
 
 	prover.path = path
 	if !isCondition || !right.isScalar() || right.term.Sort != smt.Boolean {
 		ran := prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term
-		prover.state = mergeState(ran, after, before)
+		prover.joinPaths(ran, after, before)
 
-		return prover.unknownOperand(node, left, right, ran)
+		return chosenOperand{result: prover.unknownOperand(node, left, right, ran), right: right, ran: ran}
 	}
+
+	ran := rightRuns(expression, decided)
 
 	if isAnd(expression) {
-		prover.state = mergeState(decided, after, before)
+		prover.joinPaths(decided, after, before)
 
-		return withAbsentOperand(scalarValue(smt.And(decided, right.term)), left, right, decided)
+		return chosenOperand{
+			result: withAbsentOperand(scalarValue(smt.And(decided, right.term)), left, right, ran),
+			right:  right, ran: ran,
+		}
 	}
 
-	prover.state = mergeState(decided, before, after)
+	prover.joinPaths(decided, before, after)
 
-	return withAbsentOperand(scalarValue(smt.Or(decided, right.term)), unknownValue(), right, smt.Not(decided))
+	return chosenOperand{
+		result: withAbsentOperand(scalarValue(smt.Or(decided, right.term)), unknownValue(), right, ran),
+		right:  right, ran: ran,
+	}
 }
 
 // isAnd reports whether an operator is && or &&=, not || or ||=.
@@ -487,7 +578,9 @@ func withAbsentOperand(result, left, right value, ran smt.Term) value {
 // nullish evaluates left ?? right, an unknown value that is undefined only when
 // both operands are. The right one runs when the left one is undefined or null, so
 // its obligations get that guard, and what it assigns is assigned only then.
-func (prover *prover) nullish(node *shimast.Node) value {
+func (prover *prover) nullish(node *shimast.Node) value { return prover.nullishOperand(node).result }
+
+func (prover *prover) nullishOperand(node *shimast.Node) chosenOperand {
 	expression := node.AsBinaryExpression()
 	left, path := prover.value(expression.Left), prover.path
 
@@ -496,30 +589,34 @@ func (prover *prover) nullish(node *shimast.Node) value {
 		ran = prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term
 	}
 
-	before := prover.state.copied()
+	before := prover.branching()
 	prover.path = appendTerm(path, ran)
 	right := prover.value(expression.Right)
-	prover.state, prover.path = mergeState(ran, prover.state, before), path
+	prover.joinPaths(ran, prover.here(), before)
+	prover.path = path
 
 	result := prover.chosen(node, left, right)
-	if !result.isScalar() || left.isKnown() && !left.mayBeAbsent() {
-		return result
+	if result.isScalar() && (!left.isKnown() || left.mayBeAbsent()) {
+		result = withAbsentOperand(result, unknownValue(), right, ran)
 	}
 
-	return withAbsentOperand(result, unknownValue(), right, ran)
+	return chosenOperand{result: result, right: right, ran: ran}
 }
 
 func (prover *prover) conditional(node *shimast.Node) value {
 	expression := node.AsConditionalExpression()
 	condition := prover.condition(expression.Condition)
-	before, path := prover.state.copied(), prover.path
+	start, path := prover.branching(), prover.path
 	prover.path = appendTerm(path, condition)
 	whenTrue := prover.value(expression.WhenTrue)
-	trueState := prover.state
-	prover.state, prover.path = before.copied(), appendTerm(path, smt.Not(condition))
+	trueEnd := prover.here()
+	prover.startFrom(start)
+	prover.path = appendTerm(path, smt.Not(condition))
 	whenFalse := prover.value(expression.WhenFalse)
 
-	prover.state, prover.path = mergeState(condition, trueState, prover.state), path
+	prover.joinPaths(condition, trueEnd, prover.here())
+	prover.path = path
+
 	if whenTrue.isScalar() && whenFalse.isScalar() && whenTrue.term.Sort == whenFalse.term.Sort {
 		return mergeValue(condition, whenTrue, whenFalse)
 	}

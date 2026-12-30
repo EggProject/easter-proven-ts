@@ -365,7 +365,9 @@ func (prover *prover) collectionOf(name string, list *shimast.Node) *shape {
 // writtenCollection is the type of new Map<string, Item>(), or nil for a class of the standard
 // library that is no collection the plugin checks.
 func (prover *prover) writtenCollection(call *shimast.Node, name string) *shape {
-	if build, found := standardLibraryShapes()[name]; !found || len(call.TypeArguments()) != build.arguments {
+	build, found := standardLibraryShapes()[name]
+	if name != weakMapTypeName && name != weakSetTypeName &&
+		(!found || len(call.TypeArguments()) != build.arguments) {
 		return nil
 	}
 

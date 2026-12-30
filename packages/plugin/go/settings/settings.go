@@ -75,6 +75,9 @@ const (
 	// find no more than two. Each further iteration adds a query for every
 	// obligation that no iteration breaks.
 	MaximumUnrolledIterations = 3
+	// MaximumFollowedChanges is how many writes and conditions one read of a field goes
+	// back through. Behind them, the field has only its type.
+	MaximumFollowedChanges = 1000
 	// CommonQuestions is how often the goals without a constant are proven in one
 	// question: once for all, and once more without those that are false. Every
 	// goal it does not prove gets a question of its own.

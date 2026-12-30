@@ -231,10 +231,10 @@ export function withoutAwait(): number {
 	)
 }
 
-// TestBorrowedParameterChangedThroughAnAliasIsUnprovenWhenItAwaits verifies
+// TestBorrowedParameterChangedThroughAnAliasIsReportedWhenItAwaits verifies
 // that a borrowed parameter must have its declared type at an await, where
 // its caller runs again, as when the function returns.
-func TestBorrowedParameterChangedThroughAnAliasIsUnprovenWhenItAwaits(test *testing.T) {
+func TestBorrowedParameterChangedThroughAnAliasIsReportedWhenItAwaits(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, ownershipTypes+`
@@ -248,7 +248,7 @@ export async function changed(item: Item): Promise<void> {
 	expectMessages(
 		test,
 		messages,
-		"[CP200] Contract not proven for parameter item.price of changed when it awaits",
+		"[CP100] Contract violated: parameter item.price of changed when it awaits",
 		"[CP200] Contract not proven for parameter item.price of changed when it returns",
 	)
 }

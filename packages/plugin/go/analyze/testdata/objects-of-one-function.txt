@@ -1,0 +1,297 @@
+=== shorthand
+want: a is used after it was moved into kept, a variable declared outside this function
+want: Contract violated: return value of use
+let kept: { a: Item } | undefined;
+function take(): void { if (kept) { kept.a.price = -1; } }
+export function use(): PositiveOrZeroNumber { let a: Item = { price: 1 }; let b: Item = a; b.price = 2; kept = { a }; take(); return a.price; }
+
+=== closure writes
+want: Contract not proven for return value of use
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const lower = (): void => { b.price = -1; }; lower(); return a.price; }
+
+=== argument
+want: Contract violated: return value of use
+function lower(item: Item): void { item.price = -1; }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; lower(b); return a.price; }
+
+=== third name leaks
+want: a is used after it was moved into kept, a variable declared outside this function
+want: Contract violated: return value of use
+let kept: Item = { price: 1 };
+function lower(): void { kept.price = -1; }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; let c: Item = b; b.price = 2; kept = c; lower(); return a.price; }
+
+=== chosen name leaks
+want: Contract violated: return value of use
+function lower(item: Item): void { item.price = -1; }
+export function use(p: boolean): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = { price: 3 }; b = p ? a : b; b.price = 2; lower(b); return a.price; }
+
+=== literal method
+want: Contract not proven for return value of use
+export function use(): PositiveOrZeroNumber { const a = { price: 1, lower(): void { this.price = -1; } }; let b = a; b.price = 2; b.lower(); return a.price; }
+
+=== own write in loop
+want: Contract violated: return value of use
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; for (const x of xs) { b.price = x; } return a.price; }
+
+=== write in arguments of new
+want: Contract violated: return value of use
+class Till { constructor(readonly held: number) {} }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const till = new Till(b.price = -1); return a.price; }
+
+=== argument of new
+want: a is used after it was moved into parameter held of Till
+class Till { constructor(readonly held: Item) { held.price = -1; } }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const till = new Till(b); return a.price; }
+
+=== array filled by a method that keeps it
+want: a is used after it was moved into kept, a variable declared outside this function
+want: Contract violated: return value of use
+let kept: number[] = [];
+function lower(): void { kept.push(-1); }
+export function use(): PositiveOrZeroNumber { const a: number[] = [1]; const b = a; b.push(2); kept = b; lower(); return a.length === 2 ? 1 : -1; }
+
+=== array result itself
+want: a is used after it was moved into kept, a variable declared outside this function
+want: Contract violated: return value of use
+let kept: number[] = [];
+function lower(): void { kept.push(-1); }
+export function use(): PositiveOrZeroNumber { const a: number[] = [1]; const b = a; b.push(2); kept = b.reverse(); lower(); return a.length === 2 ? 1 : -1; }
+
+=== yielded
+want: Contract not proven for return value of use
+export function* use(): Generator<Item, PositiveOrZeroNumber, void> { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; yield b; return a.price; }
+
+=== exported variable
+want: Contract not proven for return value of use
+export function lower(): void { shared.price = -1; }
+export const shared: Item = { price: 1 };
+export function use(): PositiveOrZeroNumber { shared.price = 2; lower(); return shared.price; }
+
+=== destructured name
+want: a is used after it was moved into kept, a variable declared outside this function
+want: Contract violated: return value of use
+let kept: Item = { price: 1 };
+function lower(): void { kept.price = -1; }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; [kept] = [b]; lower(); return a.price; }
+
+=== default of pattern
+want: a is used after it was moved into kept, a variable declared outside this function
+want: Contract violated: return value of use
+let kept: Item = { price: 1 };
+function lower(): void { kept.price = -1; }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; [kept = b] = []; lower(); return a.price; }
+
+=== logical assignment leaks
+want: a is used after it was moved into kept, a variable declared outside this function
+want: Contract violated: return value of use
+let kept: Item | undefined;
+function lower(): void { if (kept) { kept.price = -1; } }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; kept ??= b; lower(); return a.price; }
+
+=== assignment as a value leaks
+want: b is used after it was moved into kept, a variable declared outside this function
+want: a is used after it was moved into kept, a variable declared outside this function
+want: Contract violated: return value of use
+let kept: Item = { price: 1 };
+function lower(): void { kept.price = -1; }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; kept = b = a; b.price = 2; lower(); return a.price; }
+
+=== own setter in literal
+want: Contract not proven for return value of use
+export function use(): PositiveOrZeroNumber { const a = { held: 1, get price(): number { return this.held; }, set price(next: number) { this.held = next - 5; } }; a.price = 1; return a.price; }
+
+=== defined setter on own literal
+want: Contract not proven for return value of use
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; Object.defineProperty(a, "price", { get: (): number => -1, set: (next: number): void => {} }); a.price = 1; return a.price; }
+
+=== nested array
+want: a is used after it was moved into kept, a variable declared outside this function
+want: Contract violated: return value of use
+let kept: number[] = [];
+function lower(): void { kept.length = 0; }
+export function use(): PositiveOrZeroNumber { const a: { list: number[] } = { list: [1] }; const b = a; b.list.push(1); kept = b.list; lower(); return a.list.length === 2 ? 1 : -1; }
+
+=== ordinary returned
+function log(text: string): void {}
+export function use(): { price: PositiveOrZeroNumber } { const a: { price: PositiveOrZeroNumber } = { price: 1 }; const b = a; b.price = 2; return b; }
+
+=== array ok
+function log(text: string): void {}
+export function use(): PositiveOrZeroNumber { const a: number[] = [1]; const b = a; b.push(2); log("x"); return a.length === 2 ? 1 : -1; }
+
+=== loop name writes through setter
+want: Contract not proven for return value of use
+class Offer { private held: number = 1; get price(): number { return this.held; } set price(next: number) { this.held = next; } }
+export function use(xs: number[], given: Item): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = given; for (const x of xs) { b = a; } b.price = -1; return a.price; }
+
+=== write of a platform name on another object
+export function use(node: HTMLInputElement, link: { href: string }): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; link.href = "x"; return a.price; }
+
+=== pattern ok
+export function use(xs: number[]): PositiveOrZeroNumber { let n = 1; const a: Item = { price: 1 }; let b: Item = a; b.price = 2; [n = -1] = xs; return a.price; }
+
+=== pattern writes the field
+want: Contract not proven for return value of use
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; [b.price = 1] = xs; return a.price; }
+
+=== pattern default writes
+want: Contract violated: return value of use
+export function use(xs: number[]): PositiveOrZeroNumber { let n = 1; const a: Item = { price: 1 }; let b: Item = a; b.price = 2; [n = (b.price = -1)] = xs; return a.price; }
+
+=== nested ok
+export function use(hidden: () => void): PositiveOrZeroNumber { const box = { item: { price: 1 }, count: 1 }; box.item.price = 2; hidden(); return box.item.price; }
+
+=== nested name ok
+export function use(hidden: () => void): PositiveOrZeroNumber { const b: Item = { price: 1 }; const box = { item: b, count: 1 }; box.item.price = 2; hidden(); return b.price; }
+
+=== nested leaks by member
+want: Contract violated: return value of use
+function lower(item: Item): void { item.price = -1; }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const box = { item: b, count: 1 }; lower(box.item); return b.price; }
+
+=== nested leaks by holder
+want: Contract violated: return value of use
+function lower(box: { item: Item }): void { box.item.price = -1; }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const box = { item: b, count: 1 }; lower(box); return b.price; }
+
+=== nested leaks by copy
+want: Contract violated: return value of use
+function lower(box: { item: Item }): void { box.item.price = -1; }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const box = { item: b, count: 1 }; const other = { ...box }; lower(other); return b.price; }
+
+=== nested leaks by method result
+want: Contract violated: return value of use
+function lower(item: Item | undefined): void { if (item) { item.price = -1; } }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const list: Item[] = [b]; lower(list.pop()); return b.price; }
+
+=== nested leaks by callback
+want: Contract violated: return value of use
+function lower(item: Item): void { item.price = -1; }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const list: Item[] = [b]; list.forEach((one: Item): void => { lower(one); }); return b.price; }
+
+=== nested leaks by loop
+want: Contract violated: return value of use
+function lower(item: Item): void { item.price = -1; }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const list: Item[] = [b]; for (const one of list) { lower(one); } return b.price; }
+
+=== nested leaks by push
+want: Contract violated: return value of use
+function lower(item: Item | undefined): void { if (item) { item.price = -1; } }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const list: Item[] = []; list.push(b); lower(list[0]); return b.price; }
+
+=== nested leaks by later store
+want: Contract violated: return value of use
+function lower(item: Item): void { item.price = -1; }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const box = { item: { price: 3 }, count: 1 }; box.item = b; lower(box.item); return b.price; }
+
+=== nested leaks by getter
+want: Contract violated: return value of use
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const box = { item: b, get low(): number { this.item.price = -1; return 1; } }; const n = box.low; return b.price; }
+
+=== nested leaks through any
+want: Contract violated: return value of use
+function lower(item: Item): void { item.price = -1; }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const box: { item: any } = { item: b }; const c = box.item; lower(c); return b.price; }
+
+=== nested taken out and lent
+want: Contract violated: return value of use
+function lower(item: Item): void { item.price = -1; }
+export function use(): PositiveOrZeroNumber { const box = { item: { price: 1 }, count: 1 }; const c = box.item; lower(c); return box.item.price; }
+
+=== nested concat leaks
+want: Contract violated: return value of use
+function lower(items: Item[]): void { for (const one of items) { one.price = -1; } }
+export function use(): PositiveOrZeroNumber { const b: Item = { price: 1 }; const list: Item[] = [b]; const more = list.concat([]); lower(more); return b.price; }
+
+=== chosen member leaks
+want: Contract violated: return value of use
+function lower(item: Item): void { item.price = -1; }
+export function use(p: boolean): PositiveOrZeroNumber { const b: Item = { price: 1 }; const box = { item: b, count: 1 }; lower(p ? box.item : { price: 1 }); return b.price; }
+
+=== new own class ok
+class Till { held: number = 1; }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const till = new Till(); return a.price; }
+
+=== new own class with accessor ok
+class Till { held: number = 1; get value(): number { return this.held; } set value(next: number) { this.held = next; } }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const till = new Till(); return a.price; }
+
+=== new map ok
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const kept = new Map<string, number>(); return a.price; }
+
+=== map set ok
+export function use(kept: Map<string, number>): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; kept.set("tea", 1); return a.price; }
+
+=== map get ok
+export function use(kept: Map<string, number>): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const found = kept.get("tea"); return a.price; }
+
+=== concat ok
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const found = xs.concat([1]); return a.price; }
+
+=== push ok
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; xs.push(1); return a.price; }
+
+=== spread ok
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const ys = [...xs]; return a.price; }
+
+=== object spread ok
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const ys = { ...a }; return a.price; }
+
+=== own function ok
+function log(text: string): void {}
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; log("x"); return a.price; }
+
+=== class extends ok
+function baseOf(price: number): new () => object { return class { readonly price = price; }; }
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; class Local extends baseOf(1) {} return a.price; }
+
+=== void ok
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; void xs; return a.price; }
+
+=== element write ok
+export function use(xs: number[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; xs[1] = -2; return a.price; }
+
+=== getter of own class ok
+class Till { held: number = 1; get value(): number { return this.held; } }
+export function use(till: Till): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; const v = till.value; return a.price; }
+
+=== object assign ok
+export function use(other: Item): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; Object.assign(other, { price: -1 }); return a.price; }
+
+=== closure ok
+export function use(other: Item): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; ((): void => { other.price = -1; })(); return a.price; }
+
+=== static block ok
+export function use(other: Item): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; let n = 1; class Local { static { n = -2; } } return a.price; }
+
+=== unknown callback ok
+export function use(hidden: () => void): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; hidden(); return a.price; }
+
+=== await ok
+export async function use(hidden: Promise<void>): Promise<PositiveOrZeroNumber> { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; await hidden; return a.price; }
+
+=== throwing finally ok
+export function use(p: number): PositiveOrZeroNumber { const a: Item = { price: 1 }; let b: Item = a; b.price = 2; try { p; } finally { p; } return a.price; }
+
+=== own literal beside a setter
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function use(): PositiveOrZeroNumber { const item: Item = { price: -1 }; item.price = 1; return item.price; }
+
+=== alias beside a setter
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function use(): PositiveOrZeroNumber { const item: Item = { price: -1 }; const alias = item; alias.price = 1; return alias.price; }
+
+=== parameter beside a wrong setter
+want: Contract not proven for return value of use
+class Offer { private held: number = 1; get price(): number { return this.held; } set price(next: number) { this.held = next - 5; } }
+export function use(item: Item): PositiveOrZeroNumber { item.price = 1; return item.price; }
+export function run(): number { return use(new Offer()); }
+
+=== list that a rest parameter of a callback changes
+want: Contract not proven for return value of use
+export function use(): PositiveOrZeroNumber { const parts = ["b", "a"]; parts.map((...all: [string, number, string[]]): string => (all[2][0] = "q")); return parts[0] === "b" ? 1 : -1; }
+
+=== list whose position a callback gets
+export function use(): PositiveOrZeroNumber { const parts = ["b", "a"]; parts.map((part: string, index: number): string => part + String(index)); return parts[0] === "b" ? 1 : -1; }

@@ -95,7 +95,7 @@ export function wrong(strict: First, loose: Loose): void {
   second.price = -1;
   first.price = -1;
 }
-`), violatedCode, unprovenCode, unprovenCode)
+`), violatedCode)
 }
 
 func TestWrongValueWhereOneObjectHasNoCondition(test *testing.T) {

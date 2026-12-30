@@ -1,9 +1,9 @@
 === a spread
-want: Contract not proven for return value of f
+want: Contract violated: return value of f
 export function f(): PositiveOrZeroNumber { const held: { item: Good } = { item: { price: 1 } }; const copy: { item: Item } = { ...held }; copy.item.price = -1; return held.item.price; }
 
 === a pattern
-want: Contract not proven for return value of f
+want: Contract violated: return value of f
 export function f(): PositiveOrZeroNumber { const held: { item: Good } = { item: { price: 1 } }; const { item } = held; const other: Item = item; other.price = -1; return held.item.price; }
 
 === a pattern in a pattern

@@ -9,16 +9,34 @@
         "contains": ["Cannot assign to 'value' because it is a read-only property"]
       },
       {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of read"],
+        "file": "src/expected.ts",
+        "line": 11
+      },
+      {
         "code": "TS2540",
         "file": "src/ignored.ts",
         "line": 10,
         "contains": ["Cannot assign to 'value' because it is a read-only property"]
       },
       {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of read"],
+        "file": "src/ignored.ts",
+        "line": 11
+      },
+      {
         "code": "TS2540",
         "file": "src/unchecked.ts",
         "line": 10,
         "contains": ["Cannot assign to 'value' because it is a read-only property"]
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of read"],
+        "file": "src/unchecked.ts",
+        "line": 11
       }
     ]
   },

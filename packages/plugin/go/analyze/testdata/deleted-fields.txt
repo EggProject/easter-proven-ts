@@ -1,0 +1,53 @@
+=== delete own ok
+export function f(): PositiveOrZeroNumber { const offer: { discount?: number } = { discount: 1 }; delete offer.discount; return offer.discount === undefined ? 1 : -1; }
+
+=== delete own bad
+want: Contract violated: return value of f
+export function f(): PositiveOrZeroNumber { const offer: { discount?: number } = { discount: 1 }; delete offer.discount; return offer.discount === undefined ? -1 : 1; }
+
+=== delete own quoted ok
+export function f(): PositiveOrZeroNumber { const offer: { discount?: number } = { discount: 1 }; delete offer["discount"]; return offer.discount === undefined ? 1 : -1; }
+
+=== delete alias bad
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const full: { discount: PositiveOrZeroNumber } = { discount: 1 }; const offer: { discount?: PositiveOrZeroNumber } = full; delete offer.discount; return full.discount; }
+
+=== delete param alias
+want: Contract not proven for parameter full.discount of f when it returns
+export function f(full: { discount: PositiveOrZeroNumber }): void { const offer: { discount?: PositiveOrZeroNumber } = full; delete offer.discount; }
+
+=== delete own computed bad
+want: Contract not proven for return value of f
+export function f(key: "a" | "b"): PositiveOrZeroNumber { const offer: { a?: PositiveOrZeroNumber; b?: PositiveOrZeroNumber } = { a: 1, b: 2 }; delete offer[key]; return offer.a === undefined ? -1 : 1; }
+
+=== delete in bad
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const offer: { discount?: number } = { discount: 1 }; delete offer.discount; return "discount" in offer ? 1 : -1; }
+
+=== undefined in bad
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const offer: { discount?: number | undefined } = { discount: 1 }; offer.discount = undefined; return "discount" in offer ? -1 : 1; }
+
+=== delete key order
+want: Contract violated: return value of f
+export function f(): PositiveOrZeroNumber { let n: number = 1; const offer: { a?: number } = { a: 1 }; const box = { offer }; delete (n = -1, box).offer.a; return n; }
+
+=== write undefined ok
+export function f(): PositiveOrZeroNumber { const offer: { discount?: number | undefined } = { discount: 1 }; offer.discount = undefined; return offer.discount === undefined ? 1 : -1; }
+
+=== write undefined param ok
+export function f(offer: { discount?: number | undefined }): PositiveOrZeroNumber { offer.discount = undefined; return offer.discount === undefined ? 1 : -1; }
+
+=== const undefined ok
+export function f(): PositiveOrZeroNumber { const x: number | undefined = undefined as number | undefined; return x === undefined ? 1 : -1; }
+
+=== literal undefined ok
+export function f(): PositiveOrZeroNumber { const offer: { discount?: number | undefined } = { discount: undefined }; return offer.discount === undefined ? 1 : -1; }
+
+=== write undefined bad
+want: Contract violated: return value of f
+export function f(): PositiveOrZeroNumber { const offer: { discount?: number | undefined } = { discount: 1 }; offer.discount = undefined; return offer.discount === undefined ? -1 : 1; }
+
+=== write null bad
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const offer: { discount?: number | undefined | null } = { discount: 1 }; offer.discount = null; return offer.discount === undefined ? 1 : -1; }

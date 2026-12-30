@@ -14,14 +14,13 @@ const followingEpoch = 1
 func (prover *prover) nextEpoch() {
 	prover.epoch = prover.reserveEpoch()
 	prover.disturbed = true
+	prover.forgetOutside()
 }
 
 // nextOwnEpoch is nextEpoch for code that runs no other: a write, which has the
 // obligations of the type it writes through, or this.
 func (prover *prover) nextOwnEpoch() {
-	disturbed := prover.disturbed
-	prover.nextEpoch()
-	prover.disturbed = disturbed
+	prover.epoch = prover.reserveEpoch()
 }
 
 // reserveEpoch is an epoch for code that runs beside the current one, such as a
@@ -65,9 +64,7 @@ func (prover *prover) at(epoch int, evaluate func()) {
 
 	prover.epoch, prover.past = current, past
 
-	if prover.newestEpoch != newest {
-		prover.nextEpoch()
-	}
+	prover.forgetSince(current, newest)
 }
 
 // inPresent evaluates code in the present epoch, also inside at: an object that two

@@ -510,8 +510,7 @@ func (prover *prover) lend(lent lending) {
 			prover.expose(lentIdentity)
 		}
 
-		lentIdentity.contract, lentIdentity.contractEpoch, lentIdentity.contractCall = current.contract, prover.epoch,
-			lent.call
+		lentIdentity.contracts[prover.epoch] = lentContract{declared: current.contract, call: lent.call}
 
 		if current.value.object != nil {
 			current.value.object.forgetAfter(lent.before)
@@ -688,22 +687,26 @@ func (prover *prover) obligateBorrowed(borrowed *borrowedValue, node *shimast.No
 	})
 }
 
-// trustedValue is a constant declared outside the function: a value of its
+// trustedValue is a variable declared outside the function: a value of its
 // declared type where nothing else can have changed it, an unanalysed value
 // otherwise.
 func (prover *prover) trustedValue(identifier *shimast.Node, symbol *shimast.Symbol) value {
 	symbol = prover.analyzer.withoutAlias(symbol)
 	name := identifier.Text()
 
-	if !prover.analyzer.trustedConstant(symbol) {
-		return prover.opaqueOf(identifier, name+" (declared outside this function)")
+	if symbol != nil && !beginsWithItsType(identifier, symbol) {
+		return prover.opaqueOf(identifier, name+outsideReason)
+	}
+
+	if !prover.analyzer.trustedVariable(symbol) {
+		return prover.outsideScalar(identifier)
 	}
 
 	declared := prover.analyzer.shapeOf(symbol.ValueDeclaration().Type())
 	trusted := prover.assumeFresh(declared, name, identifier)
 
 	if known := identityOf(trusted); known != nil {
-		known.outer, known.loose = true, true
+		known.outer, known.loose, known.trustedIn = true, true, prover.epoch
 	}
 
 	prover.escape(name, trusted)

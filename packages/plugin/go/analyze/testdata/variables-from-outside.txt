@@ -1,0 +1,1026 @@
+=== local nullish ok
+export function use(item: Good): number { let kept: Good | undefined; kept ??= item; return 1; }
+
+=== module nullish ok
+let kept: Good | undefined;
+export function use(item: Good): void { kept ??= item; }
+
+=== module or ok
+let kept: Good | undefined;
+export function use(item: Good): void { kept ||= item; }
+
+=== module and ok
+let kept: Good = { price: 1 };
+export function use(item: Good): void { kept &&= item; }
+
+=== module nullish weak
+want: Contract not proven for value assigned to kept.price in use
+let kept: Good | undefined;
+export function use(item: Item): void { kept ??= item; }
+
+=== module nullish spoiled
+want: Contract not proven for value assigned to kept.price in use
+want: Contract violated: parameter item.price of use when it returns
+let kept: Good | undefined;
+export function use(item: Good): void { const weak: Item = item; weak.price = -1; kept ??= item; }
+
+=== module nullish literal
+want: Contract not proven for value assigned to kept.price in use
+let kept: Good | undefined;
+export function use(): void { kept ??= { price: -1 }; }
+
+=== module nullish number
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber | undefined;
+export function use(price: number): void { kept ??= price; }
+
+=== module nullish number ok
+let kept: PositiveOrZeroNumber | undefined;
+export function use(price: number): void { kept ??= price >= 0 && price < 9 ? price : 0; }
+
+=== local nullish weak
+want: Contract not proven for value assigned to kept.price in use
+export function use(item: Item): number { let kept: Good | undefined; kept ??= item; return kept.price; }
+
+=== field nullish refused
+want: Contract not proven for parameter box.item.price of use when it returns
+want: Contract not proven for parameter item.price of use when it returns
+export function use(box: { item?: Good }, item: Good): void { box.item ??= item; }
+
+=== field nullish weak
+want: Contract violated: value assigned to box.item.price in use
+want: Contract not proven for parameter box.item.price of use when it returns
+export function use(box: { item?: Good }, item: Item): void { box.item ??= item; }
+
+=== module pattern ok
+let kept: Good = { price: 1 };
+export function use(source: [Good]): void { [kept] = source; }
+
+=== module pattern list refused
+want: Contract violated: value assigned to kept in use
+let kept: Good = { price: 1 };
+export function use(source: Good[]): void { [kept] = source; }
+
+=== module pattern literal ok
+let kept: Good = { price: 1 };
+export function use(item: Good): void { [kept] = [item]; }
+
+=== module pattern object ok
+let kept: Good = { price: 1 };
+export function use(box: { item: Good }): void { ({ item: kept } = box); }
+
+=== module pattern object weak
+want: Contract violated: value assigned to kept.price in use
+let kept: Good = { price: 1 };
+export function use(box: { item: Item }): void { ({ item: kept } = box); }
+
+=== module pattern weak
+want: Contract not proven for value assigned to kept in use
+let kept: Good = { price: 1 };
+export function use(source: [Item]): void { [kept] = source; }
+
+=== local pattern ok
+export function use(source: [Good]): void { let kept: Good = { price: 1 }; [kept] = source; }
+
+=== local pattern object ok
+export function use(box: { item: Good }): void { let kept: Good = { price: 1 }; ({ item: kept } = box); }
+
+=== module pattern default ok
+let kept: Good = { price: 1 };
+export function use(item: Good, box: { item?: Good }): void { ({ item: kept = item } = box); }
+
+=== module pattern default weak
+want: Contract not proven for value assigned to kept in use
+let kept: Good = { price: 1 };
+export function use(item: Item, box: { item?: Good }): void { ({ item: kept = item } = box); }
+
+=== module from pattern ok
+let kept: Good = { price: 1 };
+export function use(item: Good, box: { value?: Good }): void { const { value = item } = box; kept = value; }
+
+=== module from pattern weak
+want: Contract not proven for value assigned to kept in use
+let kept: Good = { price: 1 };
+export function use(item: Item, box: { value?: Good }): void { const { value = item } = box; kept = value; }
+
+=== shorthand refused
+want: { item } is stored in kept, a variable declared outside this function: item is declared outside this function
+want: Contract not proven for value assigned to kept.item in set
+let kept: { item: Good } | undefined;
+export function use(item: Good): void { const set = (): void => { kept = { item }; }; set(); }
+
+=== shorthand weak
+want: { item } is stored in kept, a variable declared outside this function: item is declared outside this function
+want: Contract not proven for value assigned to kept.item in set
+let kept: { item: Good } | undefined;
+export function use(item: Item): void { const set = (): void => { kept = { item }; }; set(); }
+
+=== longhand captured refused
+want: { item: item } is stored in kept, a variable declared outside this function: item is declared outside this function
+let kept: { item: Good } | undefined;
+export function use(item: Good): void { const set = (): void => { kept = { item: item }; }; set(); }
+
+=== loop element ok
+const cache = new Map<string, Good>();
+export function use(): void { const items: Good[] = [{ price: 1 }, { price: 2 }]; for (const one of items) { cache.set("a", one); } }
+
+=== loop element of parameter ok
+const cache = new Map<string, Good>();
+export function use(items: Good[]): void { for (const one of items) { cache.set("a", one); } }
+
+=== loop element literal wrong
+want: Contract violated: argument 2.price of cache.set in use
+const cache = new Map<string, Good>();
+export function use(): void { const items: Item[] = [{ price: 1 }, { price: -2 }]; for (const one of items) { cache.set("a", one); } }
+
+=== loop element pushed ok
+const cache: Good[] = [];
+export function use(): void { const items: Good[] = [{ price: 1 }, { price: 2 }]; for (const one of items) { cache.push(one); } }
+
+=== loop element assigned ok
+let kept: Good = { price: 1 };
+export function use(): void { const items: Good[] = [{ price: 1 }, { price: 2 }]; for (const one of items) { kept = one; } }
+
+=== a return
+export function use(): PositiveOrZeroNumber { const items: Good[] = [{ price: 1 }, { price: 2 }]; for (const one of items) { return one.price; } return 1; }
+
+=== b map single
+export function use(cache: Map<string, Good>): void { const items: Good[] = [{ price: 1 }]; for (const one of items) { cache.set("a", one); } }
+
+=== c map returned after
+const cache = new Map<string, Good>();
+export function use(): void { const items: Good[] = [{ price: 1 }]; const one = items[0]; if (one !== undefined) { cache.set("a", one); } }
+
+=== d number set
+export function use(cache: Set<PositiveOrZeroNumber>): void { const items: PositiveOrZeroNumber[] = [1, 2]; for (const one of items) { cache.add(one); } }
+
+=== e number wrong
+want: Contract violated: argument 1 of cache.add in use
+export function use(cache: Set<PositiveOrZeroNumber>): void { const items: number[] = [1, -2]; for (const one of items) { cache.add(one); } }
+
+=== f return object
+export function use(): Good { const items: Good[] = [{ price: 1 }, { price: 2 }]; for (const one of items) { return one; } return { price: 1 }; }
+
+=== g only log
+export function use(): PositiveOrZeroNumber { const items: Good[] = [{ price: 1 }, { price: 2 }]; for (const one of items) { console.log(1); if (one.price < 0) { return -1; } } return 1; }
+
+=== h call need
+function need(item: Good): void { item.price = 3; }
+export function use(): void { const items: Good[] = [{ price: 1 }, { price: 2 }]; for (const one of items) { need(one); } }
+
+=== i param array
+function need(item: Good): void { item.price = 3; }
+export function use(items: Good[]): void { for (const one of items) { need(one); } }
+
+=== j local let
+function need(item: Good): void { item.price = 3; }
+export function use(): void { const items: Good[] = [{ price: 1 }]; for (const one of items) { const p: PositiveOrZeroNumber = one.price; need({ price: 1 }); } }
+
+=== k local after change
+function need(item: Good): void { item.price = 3; }
+export function use(): void { const items: Good[] = [{ price: 1 }]; for (const one of items) { need({ price: 1 }); const p: PositiveOrZeroNumber = one.price; } }
+
+=== l nothing after
+function need(item: Good): void { }
+export function use(): void { const items: Good[] = [{ price: 1 }]; for (const one of items) { need(one); } }
+
+=== m while
+function need(item: Good): void { item.price = 3; }
+export function use(): void { const items: Good[] = [{ price: 1 }]; const one = items[0]; if (one) { need(one); need(one); } }
+
+=== n plain alias
+want: Contract violated: initial value of variable p in use
+function spoil(item: Item): void { item.price = -3; }
+export function use(): void { const items: Item[] = [{ price: 1 }]; for (const one of items) { spoil({ price: 1 }); const p: PositiveOrZeroNumber = one.price; } }
+
+=== o plain spoil
+want: Contract not proven for initial value of variable p in use
+function spoil(item: Item): void { item.price = -3; }
+export function use(): void { const items: Good[] = [{ price: 1 }]; for (const one of items) { spoil(one); const p: PositiveOrZeroNumber = one.price; } }
+
+=== p field local
+function need(item: Good): void { item.price = 3; }
+export function use(): void { const box: { item: Good } = { item: { price: 1 } }; need(box.item); need(box.item); }
+
+=== q field plain spoil
+want: Contract violated: initial value of variable p in use
+function spoil(item: Item): void { item.price = -3; }
+export function use(): void { const box: { item: Good } = { item: { price: 1 } }; spoil(box.item); const p: PositiveOrZeroNumber = box.item.price; }
+
+=== tuple second ok
+let kept: Good = { price: 1 };
+export function use(source: [Item, Good]): void { [, kept] = source; }
+
+=== tuple first weak
+want: Contract not proven for value assigned to kept in use
+let kept: Good = { price: 1 };
+export function use(source: [Item, Good]): void { [kept] = source; }
+
+=== tuple optional
+want: Contract not proven for value assigned to kept in use
+let kept: Good | undefined = { price: 1 };
+export function use(source: [Item?]): void { [kept] = source; }
+
+=== tuple number ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(source: [PositiveOrZeroNumber, number]): void { [kept] = source; }
+
+=== tuple number second
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(source: [PositiveOrZeroNumber, number]): void { [, kept] = source; }
+
+=== tuple rest
+want: Contract not proven for parameter source in use
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(source: [PositiveOrZeroNumber, ...number[]]): void { [, kept] = source; }
+
+=== tuple default
+want: Contract not proven for parameter source in use
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(source: [PositiveOrZeroNumber?]): void { [kept = -1] = source; }
+
+=== default null
+want: Contract not proven for value assigned to kept in use
+let kept: Good | null = { price: 1 };
+export function use(item: Good, box: { value?: Item | null }): void { const { value = item } = box; kept = value; }
+
+=== default number ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(first: PositiveOrZeroNumber, box: { value?: PositiveOrZeroNumber }): void { const { value = first } = box; kept = value; }
+
+=== default number weak
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(first: number, box: { value?: PositiveOrZeroNumber }): void { const { value = first } = box; kept = value; }
+
+=== default part weak
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(first: PositiveOrZeroNumber, box: { value?: number }): void { const { value = first } = box; kept = value; }
+
+=== default nested weak
+want: Contract not proven for value assigned to kept in use
+let kept: Good = { price: 1 };
+export function use(item: Good, box: { inner: { value?: Item } }): void { const { inner: { value = item } } = box; kept = value; }
+
+=== default let weak
+want: Contract violated: value assigned to kept.price in use
+let kept: Good = { price: 1 };
+export function use(item: Good, box: { value?: Good }, plain: Item): void { let { value = item } = box; value = plain; kept = value; }
+
+=== captured shorthand number ok
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(n: PositiveOrZeroNumber): void { const set = (): void => { kept = { n }; }; set(); }
+
+=== captured longhand number ok
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(n: PositiveOrZeroNumber): void { const set = (): void => { kept = { n: n }; }; set(); }
+
+=== captured longhand number weak
+want: Contract not proven for value assigned to kept.n in set
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(n: number): void { const set = (): void => { kept = { n: n }; }; set(); }
+
+=== captured list ok
+let kept: PositiveOrZeroNumber[] = [];
+export function use(n: PositiveOrZeroNumber): void { const set = (): void => { kept = [n]; }; set(); }
+
+=== captured shorthand number weak
+want: Contract not proven for value assigned to kept.n in set
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(n: number): void { const set = (): void => { kept = { n }; }; set(); }
+
+=== captured list weak
+want: Contract not proven for value assigned to kept[0] in set
+let kept: PositiveOrZeroNumber[] = [];
+export function use(n: number): void { const set = (): void => { kept = [n]; }; set(); }
+
+=== captured nested ok
+let kept: { list: { n: PositiveOrZeroNumber }[] } | undefined;
+export function use(n: PositiveOrZeroNumber): void { const set = (): void => { kept = { list: [{ n }] }; }; set(); }
+
+=== captured nested weak
+want: Contract not proven for value assigned to kept.list[0].n in set
+let kept: { list: { n: PositiveOrZeroNumber }[] } | undefined;
+export function use(n: number): void { const set = (): void => { kept = { list: [{ n }] }; }; set(); }
+
+=== captured outer let ok
+export function use(n: PositiveOrZeroNumber): number { let kept: { n: PositiveOrZeroNumber } = { n: 1 }; const set = (): void => { kept = { n }; }; set(); return kept.n; }
+
+=== captured outer let weak
+want: Contract not proven for value assigned to kept.n in set
+export function use(n: number): number { let kept: { n: PositiveOrZeroNumber } = { n: 1 }; const set = (): void => { kept = { n }; }; set(); return kept.n; }
+
+=== captured reassigned
+want: Contract not proven for value assigned to kept.n in set
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(): void { let n: number = 1; const set = (): void => { kept = { n }; }; n = -1; set(); }
+
+=== captured spread weak
+want: Contract not proven for value assigned to kept.n in set
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(from: { n: number }): void { const set = (): void => { kept = { ...from }; }; set(); }
+
+=== captured spread refused
+want: Contract not proven for value assigned to kept.n in set
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(from: { n: PositiveOrZeroNumber }): void { const set = (): void => { kept = { ...from }; }; set(); }
+
+=== captured no initial
+want: Contract not proven for value assigned to kept.n in set
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(): void { let n: PositiveOrZeroNumber; const set = (): void => { kept = { n }; }; set(); n = 1; }
+
+=== captured no initial plain
+want: Contract not proven for value assigned to kept in set
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { let n: PositiveOrZeroNumber; const set = (): void => { kept = n; }; set(); n = 1; }
+
+=== module constant ok
+const least: PositiveOrZeroNumber = 1;
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(): void { kept = { n: least }; }
+
+=== module let ok
+let least: PositiveOrZeroNumber = 1;
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(): void { kept = { n: least }; least = 2; }
+
+=== module update ok
+let kept: { n: PositiveOrZeroNumber; m: number } = { n: 1, m: 2 };
+export function use(n: PositiveOrZeroNumber): void { kept = { ...kept, n }; }
+
+=== module update other ok
+let kept: { n: PositiveOrZeroNumber; m: number } = { n: 1, m: 2 };
+export function use(): void { kept = { ...kept, m: -1 }; }
+
+=== module update weak
+want: Contract violated: value assigned to kept.n in use
+let kept: { n: PositiveOrZeroNumber; m: number } = { n: 1, m: 2 };
+export function use(n: number): void { kept = { ...kept, n }; }
+
+=== module update list refused
+want: [...kept, item] is stored in kept, a variable declared outside this function: kept is declared outside this function
+want: Contract not proven for value assigned to kept[] in use
+let kept: Good[] = [];
+export function use(item: Good): void { kept = [...kept, item]; }
+
+=== module update list weak
+want: [...kept, item] is stored in kept, a variable declared outside this function: kept is declared outside this function
+want: Contract not proven for value assigned to kept[] in use
+let kept: Good[] = [];
+export function use(item: Item): void { kept = [...kept, item]; }
+
+=== module filter refused
+want: kept.filter((one: Good): boolean => one.price > 2) is stored in kept, a variable declared outside this function: kept is declared outside this function
+want: Contract not proven for value assigned to kept[] in use
+let kept: Good[] = [];
+export function use(): void { kept = kept.filter((one: Good): boolean => one.price > 2); }
+
+=== module map ok
+let kept: Good[] = [];
+export function use(): void { kept = kept.map((one: Good): Good => ({ ...one, price: 1 })); }
+
+=== module map weak
+want: Contract violated: value assigned to kept[].price in use
+want: Contract violated: return value.price of (anonymous function)
+let kept: Good[] = [];
+export function use(): void { kept = kept.map((one: Good): Good => ({ ...one, price: -1 })); }
+
+=== module slice refused
+want: kept.slice(1) is stored in kept, a variable declared outside this function: kept is declared outside this function
+want: Contract not proven for value assigned to kept[] in use
+let kept: Good[] = [];
+export function use(): void { kept = kept.slice(1); }
+
+=== module sum ok
+let total: PositiveOrZeroNumber = 1;
+export function use(n: PositiveOrZeroNumber): void { const next: number = Math.min(total + n, 1000); total = next > 0 ? next : 0; }
+
+=== module counter
+want: Contract not proven for value assigned to total in use
+let total: PositiveOrZeroNumber = 1;
+export function use(): void { total -= 1; }
+
+=== module late refused
+want: kept is stored in copy, a variable declared outside this function: kept is declared outside this function
+let kept: Good | undefined;
+let copy: Good = { price: 1 };
+export function use(): void { if (kept !== undefined) { copy = kept; } }
+
+=== list spread ok
+let kept: PositiveOrZeroNumber[] = [];
+export function use(n: PositiveOrZeroNumber): void { kept = [...kept, n]; }
+
+=== list spread weak
+want: Contract violated: value assigned to kept[] in use
+let kept: PositiveOrZeroNumber[] = [];
+export function use(n: number): void { kept = [...kept, n]; }
+
+=== list filter ok
+let kept: PositiveOrZeroNumber[] = [];
+export function use(): void { kept = kept.filter((n: PositiveOrZeroNumber): boolean => n > 2); }
+
+=== list map ok
+let kept: PositiveOrZeroNumber[] = [];
+export function use(): void { kept = kept.map((n: PositiveOrZeroNumber): PositiveOrZeroNumber => n > 5 ? 5 : n); }
+
+=== list map weak
+want: Contract violated: value assigned to kept[] in use
+let kept: PositiveOrZeroNumber[] = [];
+export function use(): void { kept = kept.map((n: PositiveOrZeroNumber): number => -n - 1); }
+
+=== list slice refused
+want: Contract not proven for value assigned to kept[] in use
+let kept: PositiveOrZeroNumber[] = [];
+export function use(): void { kept = kept.slice(1); }
+
+=== list concat refused
+want: Contract not proven for value assigned to kept[] in use
+let kept: PositiveOrZeroNumber[] = [];
+export function use(n: PositiveOrZeroNumber): void { kept = kept.concat([n]); }
+
+=== list concat weak
+want: Contract not proven for value assigned to kept[] in use
+let kept: PositiveOrZeroNumber[] = [];
+export function use(n: number): void { kept = kept.concat([n]); }
+
+=== list sorted refused
+want: Contract not proven for argument a of the sort comparator in use
+want: Contract not proven for argument b of the sort comparator in use
+want: Contract not proven for value assigned to kept[] in use
+let kept: PositiveOrZeroNumber[] = [];
+export function use(): void { kept = [...kept].sort((a: PositiveOrZeroNumber, b: PositiveOrZeroNumber): number => a - b); }
+
+=== list other ok
+let from: PositiveOrZeroNumber[] = [];
+let kept: PositiveOrZeroNumber[] = [];
+export function use(): void { kept = [...from]; }
+
+=== list other weak
+want: Contract violated: value assigned to kept[] in use
+let from: number[] = [];
+let kept: PositiveOrZeroNumber[] = [];
+export function use(): void { kept = [...from]; }
+
+=== list object map ok
+let kept: Good[] = [];
+export function use(): void { kept = kept.map((one: Good): Good => ({ price: 1 })); }
+
+=== field of module ok
+let state: { kept: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] } = { kept: 1, list: [] };
+export function use(n: PositiveOrZeroNumber): void { state.kept = n; state.list = [...state.list, n]; }
+
+=== field of module weak
+want: Contract violated: value assigned to state.list[] in use
+let state: { kept: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] } = { kept: 1, list: [] };
+export function use(n: number): void { state.list = [...state.list, n]; }
+
+=== field update ok
+let state: { kept: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] } = { kept: 1, list: [] };
+export function use(n: PositiveOrZeroNumber): void { state = { ...state, list: [...state.list, n] }; }
+
+=== field update weak
+want: Contract violated: value assigned to state.list[] in use
+let state: { kept: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] } = { kept: 1, list: [] };
+export function use(n: number): void { state = { ...state, list: [...state.list, n] }; }
+
+=== choice ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(first: boolean, n: PositiveOrZeroNumber): void { kept = first ? n : 0; }
+
+=== choice object refused
+want: Contract not proven for value assigned to kept in use
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(first: boolean, n: PositiveOrZeroNumber): void { kept = first ? { n } : undefined; }
+
+=== choice kept refused
+want: first ? { n } : kept is stored in kept, a variable declared outside this function: kept is declared outside this function
+want: Contract not proven for value assigned to kept in use
+let kept: { n: PositiveOrZeroNumber } = { n: 1 };
+export function use(first: boolean, n: PositiveOrZeroNumber): void { kept = first ? { n } : kept; }
+
+=== max ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(n: PositiveOrZeroNumber): void { kept = Math.max(kept, n); }
+
+=== max kept weak
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(n: number): void { kept = Math.min(kept, n); }
+
+=== guard ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(n: PositiveOrZeroNumber): void { if (n > kept) { kept = n; } }
+
+=== call ok
+let kept: PositiveOrZeroNumber = 1;
+function read(): PositiveOrZeroNumber { return 3; }
+export function use(): void { kept = read(); }
+
+=== call object ok
+let kept: { n: PositiveOrZeroNumber } = { n: 1 };
+function read(): { n: PositiveOrZeroNumber } { return { n: 3 }; }
+export function use(): void { kept = read(); }
+
+=== await ok
+let kept: PositiveOrZeroNumber = 1;
+async function read(): Promise<PositiveOrZeroNumber> { return 3; }
+export async function use(): Promise<void> { kept = await read(); }
+
+=== entries refused
+want: Contract not proven for initial value of variable found in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(all: Map<string, PositiveOrZeroNumber>): void { const found: PositiveOrZeroNumber | undefined = all.get("a"); if (found !== undefined) { kept = found; } }
+
+=== entries fallback refused
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(all: Map<string, PositiveOrZeroNumber>): void { kept = all.get("a") ?? 0; }
+
+=== spread rest refused
+want: Contract violated: value assigned to kept.n in use
+let kept: { n: PositiveOrZeroNumber } = { n: 1 };
+export function use(change: { n?: PositiveOrZeroNumber }): void { kept = { ...kept, ...change }; }
+
+=== increment ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (kept < 100) { kept += 1; } }
+
+=== toggled ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { kept = kept === 1 ? 0 : 1; }
+
+=== find refused
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+let list: PositiveOrZeroNumber[] = [];
+export function use(): void { kept = list.find((n: PositiveOrZeroNumber): boolean => n > 3) ?? 0; }
+
+=== length ok
+let kept: PositiveOrZeroNumber = 1;
+let list: string[] = [];
+export function use(): void { kept = list.length; }
+
+=== index refused
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+let list: PositiveOrZeroNumber[] = [];
+export function use(): void { kept = list[0] ?? 0; }
+
+=== guarded decrement ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (kept >= 1) { kept -= 1; } }
+
+=== guarded decrement after call
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(run: () => void): void { if (kept >= 1) { run(); kept -= 1; } }
+
+=== guarded decrement in loop
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(times: number): void { if (kept >= 1) { for (let i: number = 0; i < times; i += 1) { kept -= 1; } } }
+
+=== guarded decrement in while ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { while (kept >= 1) { kept -= 1; } }
+
+=== twice decrement
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (kept >= 1) { kept -= 1; kept -= 1; } }
+
+=== branch write
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(a: boolean): void { if (kept >= 1) { if (a) { kept = 0; } kept -= 1; } }
+
+=== plain guard refused
+want: Contract not proven for value assigned to kept in use
+let from: number = 1;
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (from >= 0) { kept = from; } }
+
+=== plain guard finite ok
+let from: number = 1;
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (Number.isFinite(from) && from >= 0) { kept = from; } }
+
+=== after await
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export async function use(wait: () => Promise<void>): Promise<void> { if (kept >= 1) { await wait(); kept -= 1; } }
+
+=== optional guard ok
+let from: PositiveOrZeroNumber | undefined;
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (from !== undefined) { kept = from; } }
+
+=== optional weak
+want: Contract not proven for value assigned to kept in use
+let from: number | undefined;
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (from !== undefined) { kept = from; } }
+
+=== weak alias list
+want: Contract not proven for value assigned to kept[] in use
+let from: PositiveOrZeroNumber[] = [];
+let kept: PositiveOrZeroNumber[] = [];
+export function spoil(): void { const weak: number[] = from; weak.push(-1); }
+export function use(): void { kept = [...from]; }
+
+=== weak alias object spread
+want: Contract not proven for value assigned to kept.n in use
+let from: { n: PositiveOrZeroNumber } = { n: 1 };
+let kept: { n: PositiveOrZeroNumber } = { n: 1 };
+export function spoil(): void { const weak: { n: number } = from; weak.n = -1; }
+export function use(): void { kept = { ...from }; }
+
+=== weak alias by map
+want: (one: { n: PositiveOrZeroNumber }): { n: PositiveOrZeroNumber } => { weak = one; return { ...one }; } cannot be moved into parameter the elements of from.map, which stores it
+want: Contract not proven for value assigned to from[] in spoil
+want: one is used after it was moved into weak, a variable declared outside this function
+want: Contract not proven for return value of use
+let from: { n: PositiveOrZeroNumber }[] = [];
+let weak: { n: number } = { n: 1 };
+export function spoil(): void { from = from.map((one: { n: PositiveOrZeroNumber }): { n: PositiveOrZeroNumber } => { weak = one; return { ...one }; }); weak.n = -1; }
+export function use(): PositiveOrZeroNumber { return from[0]?.n ?? 0; }
+
+=== captured closure list ok
+export function use(): (n: PositiveOrZeroNumber) => void { let list: PositiveOrZeroNumber[] = []; return (n: PositiveOrZeroNumber): void => { list = [...list, n]; }; }
+
+=== captured closure count ok
+export function use(): () => PositiveOrZeroNumber { let count: PositiveOrZeroNumber = 0; return (): PositiveOrZeroNumber => { count = count > 50 ? 0 : count + 1; return count; }; }
+
+=== toggle objects refused
+want: Contract not proven for value assigned to items[] in use
+want: Contract not proven for return value of (anonymous function)
+let items: { n: PositiveOrZeroNumber; done: boolean }[] = [];
+export function use(at: number): void { items = items.map((one: { n: PositiveOrZeroNumber; done: boolean }, index: number): { n: PositiveOrZeroNumber; done: boolean } => index === at ? { ...one, done: true } : { ...one }); }
+
+=== slice weak local alias
+want: Contract not proven for parameter list[] of use when it calls list.slice
+want: Contract not proven for value assigned to kept[] in use
+want: Contract not proven for parameter list[] of use when it returns
+let kept: PositiveOrZeroNumber[] = [];
+export function use(list: PositiveOrZeroNumber[]): void { const weak: number[] = list; weak.push(-1); kept = list.slice(0); }
+
+=== slice weak outside alias
+want: Contract not proven for value assigned to kept[] in use
+let kept: PositiveOrZeroNumber[] = [];
+let from: PositiveOrZeroNumber[] = [];
+export function spoil(): void { const weak: number[] = from; weak.push(-1); }
+export function use(): void { kept = from.slice(0); }
+
+=== slice weak element
+want: Contract not proven for value assigned to kept[] in use
+let kept: PositiveOrZeroNumber[] = [];
+export function use(from: number[]): void { kept = from.slice(0); }
+
+=== concat weak element
+want: Contract not proven for value assigned to kept[] in use
+let kept: PositiveOrZeroNumber[] = [];
+export function use(from: PositiveOrZeroNumber[], n: number): void { kept = from.concat(n); }
+
+=== get cast weak
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(from: Map<string, number>): void { kept = (from as Map<string, PositiveOrZeroNumber>).get("a") ?? 0; }
+
+=== get weak fallback
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(from: Map<string, PositiveOrZeroNumber>): void { kept = from.get("a") ?? -1; }
+
+=== get weak alias call
+want: Contract not proven for parameter from of use when it calls from.get
+want: Contract not proven for value assigned to kept in use
+want: Contract not proven for parameter from of use when it returns
+let kept: PositiveOrZeroNumber = 1;
+function spoil(from: Map<string, number>): void { from.set("a", -1); }
+export function use(from: Map<string, PositiveOrZeroNumber>): void { spoil(from); kept = from.get("a") ?? 1; }
+
+=== choice weak
+want: Contract not proven for value assigned to kept in use
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(first: boolean, n: number): void { kept = first ? { n } : undefined; }
+
+=== choice computed weak
+want: Contract not proven for value assigned to kept in use
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(first: boolean, n: PositiveOrZeroNumber): void { kept = first ? { n: n - 1 } : undefined; }
+
+=== choice computed refused
+want: Contract not proven for value assigned to kept in use
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(first: boolean, n: PositiveOrZeroNumber): void { kept = first ? { n: Math.min(n + 1, 5) } : undefined; }
+
+=== clear ok
+let kept: { n: PositiveOrZeroNumber } | undefined;
+export function use(): void { kept = undefined; }
+
+=== let weak call
+want: Contract violated: variable kept.price of use when it returns
+let kept: Good = { price: 1 };
+function spoil(item: Item): void { item.price = -1; }
+export function use(): void { spoil(kept); }
+
+=== let weak list call
+want: Contract violated: variable kept[] of use when it returns
+let kept: PositiveOrZeroNumber[] = [];
+function spoil(list: number[]): void { list.push(-1); }
+export function use(): void { spoil(kept); }
+
+=== let weak read after
+want: Contract not proven for return value[] of use
+let kept: PositiveOrZeroNumber[] = [];
+export function spoil(): void { const weak: number[] = kept; weak.push(-1); }
+export function use(): PositiveOrZeroNumber[] { return [...kept]; }
+
+=== let weak argument read after
+want: Contract not proven for return value of need
+want: Contract not proven for argument list of need in use
+let kept: PositiveOrZeroNumber[] = [];
+function need(list: PositiveOrZeroNumber[]): PositiveOrZeroNumber { return list[0] ?? 0; }
+export function spoil(): void { const weak: number[] = kept; weak.push(-1); }
+export function use(): PositiveOrZeroNumber { return need(kept); }
+
+=== held weaker
+want: made is used after it was moved into kept, a variable declared outside this function
+want: Contract not proven for return value of use
+let kept: PositiveOrZeroNumber[] = [];
+let weak: number[] = [];
+export function link(): void { const made: PositiveOrZeroNumber[] = [1]; kept = made; weak = made; }
+export function spoil(): void { weak.push(-1); }
+export function use(): PositiveOrZeroNumber { return kept[0] ?? 0; }
+
+=== call resets
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+function reset(): void { kept = 0; }
+export function use(): void { if (kept >= 1) { reset(); kept -= 1; } }
+
+=== callback resets
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(list: number[]): void { if (kept >= 1) { list.forEach((n: number): void => { kept = 0; }); kept -= 1; } }
+
+=== map callback resets
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(list: number[]): void { if (kept >= 1) { const made: number[] = list.map((n: number): number => { kept = 0; return n; }); kept -= 1; } }
+
+=== inner function resets
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { const reset = (): void => { kept = 0; }; if (kept >= 1) { reset(); kept -= 1; } }
+
+=== getter resets
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { get item(): number { kept = 0; return 1; } }
+export function use(box: Box): void { if (kept >= 1) { const n: number = box.item; kept -= 1; } }
+
+=== setter resets
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { set item(n: number) { kept = 0; } }
+export function use(box: Box): void { if (kept >= 1) { box.item = 2; kept -= 1; } }
+
+=== constructor resets
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { constructor() { kept = 0; } }
+export function use(): void { if (kept >= 1) { const box: Box = new Box(); kept -= 1; } }
+
+=== implicit text resets
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { toString(): string { kept = 0; return "a"; } }
+export function use(box: Box): void { if (kept >= 1) { const text: string = `${box}`; kept -= 1; } }
+
+=== iterator resets
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+function* walk(): Generator<number, void, unknown> { kept = 0; yield 1; }
+export function use(): void { if (kept >= 1) { for (const n of walk()) { console.log(n); } kept -= 1; } }
+
+=== try writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(run: () => void): void { if (kept >= 1) { try { kept = 0; run(); } catch (e: unknown) { kept -= 1; } } }
+
+=== switch writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(n: number): void { if (kept >= 1) { switch (n) { case 1: kept = 0; break; default: } kept -= 1; } }
+
+=== logical writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(n: number): void { if (kept >= 1) { n > 1 && (kept = 0); kept -= 1; } }
+
+=== nullish writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(n: number | undefined): void { if (kept >= 1) { n ?? (kept = 0); kept -= 1; } }
+
+=== pattern writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (kept >= 1) { [kept] = [0]; kept -= 1; } }
+
+=== pattern object writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(box: { n: PositiveOrZeroNumber }): void { if (kept >= 1) { ({ n: kept } = box); kept -= 1; } }
+
+=== for of target writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(list: PositiveOrZeroNumber[]): void { if (kept >= 1) { for (kept of list) { console.log(1); } kept -= 1; } }
+
+=== labelled break writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(n: number): void { if (kept >= 1) { out: { kept = 0; if (n > 1) { break out; } kept = 3; } kept -= 1; } }
+
+=== namespace writes
+want: Contract violated: value assigned to kept in use
+namespace State { export let kept: PositiveOrZeroNumber = 1; export function lower(): void { State.kept = 0; } export function use(): void { if (kept >= 1) { State.kept = 0; kept -= 1; } } }
+
+=== static block writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (kept >= 1) { class Box { static { kept = 0; } } kept -= 1; } }
+
+=== default writes
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+function reset(n: number = (kept = 0)): void { }
+export function use(): void { if (kept >= 1) { reset(); kept -= 1; } }
+
+=== list push after length
+want: Contract violated: return value of use
+let list: PositiveOrZeroNumber[] = [];
+function clear(): void { list.pop(); }
+export function use(): PositiveOrZeroNumber { if (list.length > 0) { clear(); return list.length - 1; } return 0; }
+
+=== list replaced after length
+want: Contract violated: return value of use
+let list: PositiveOrZeroNumber[] = [];
+function clear(): void { list = []; }
+export function use(): PositiveOrZeroNumber { if (list.length > 0) { clear(); return list.length - 1; } return 0; }
+
+=== list popped here
+want: Contract violated: return value of use
+let list: PositiveOrZeroNumber[] = [];
+export function use(): PositiveOrZeroNumber { if (list.length > 0) { list.pop(); return list.length - 1; } return 0; }
+
+=== list length ok
+let list: PositiveOrZeroNumber[] = [];
+export function use(): PositiveOrZeroNumber { if (list.length > 0) { return list.length - 1; } return 0; }
+
+=== pure call between ok
+let kept: PositiveOrZeroNumber = 1;
+function half(n: number): number { return n / 2; }
+export function use(): void { if (kept >= 1) { const h: number = half(3); kept -= 1; } }
+
+=== log between ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { if (kept >= 1) { console.log("x"); kept -= 1; } }
+
+=== eval
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(run: Function): void { if (kept >= 1) { run(); kept -= 1; } }
+
+=== setter by key
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { set item(n: number) { kept = 0; } }
+export function use(box: Box, key: "item"): void { if (kept >= 1) { box[key] = 2; kept -= 1; } }
+
+=== setter in pattern
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { set item(n: number) { kept = 0; } }
+export function use(box: Box): void { if (kept >= 1) { [box.item] = [2]; kept -= 1; } }
+
+=== setter in object pattern
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { set item(n: number) { kept = 0; } }
+export function use(box: Box): void { if (kept >= 1) { ({ n: box.item } = { n: 2 }); kept -= 1; } }
+
+=== setter by increment
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { get item(): number { return 1; } set item(n: number) { kept = 0; } }
+export function use(box: Box): void { if (kept >= 1) { box.item++; kept -= 1; } }
+
+=== setter by interface
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { get item(): number { return 1; } set item(n: number) { kept = 0; } }
+interface Weak { item: number }
+export function use(box: Weak): void { if (kept >= 1) { box.item = 3; kept -= 1; } }
+
+=== setter in for target
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { set item(n: number) { kept = 0; } }
+export function use(box: Box): void { if (kept >= 1) { for (box.item of [1]) { console.log(1); } kept -= 1; } }
+
+=== literal setter
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(): void { const box = { set item(n: number) { kept = 0; } }; if (kept >= 1) { box.item = 3; kept -= 1; } }
+
+=== assign runs setter
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { set item(n: number) { kept = 0; } }
+export function use(box: Box): void { if (kept >= 1) { Object.assign(box, { item: 1 }); kept -= 1; } }
+
+=== private setter
+want: Contract not proven for value assigned to kept in Box.use
+let kept: PositiveOrZeroNumber = 1;
+export class Box { set #item(n: number) { kept = 0; } use(): void { if (kept >= 1) { this.#item = 3; kept -= 1; } } }
+
+=== super setter
+want: Contract not proven for value assigned to kept in Box.use
+let kept: PositiveOrZeroNumber = 1;
+class Base { set item(n: number) { kept = 0; } }
+export class Box extends Base { use(): void { if (kept >= 1) { super.item = 3; kept -= 1; } } }
+
+=== spread getter
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { get item(): number { kept = 0; return 1; } }
+export function use(box: Box): void { if (kept >= 1) { const copy = { ...box }; kept -= 1; } }
+
+=== pattern getter
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { get item(): number { kept = 0; return 1; } }
+export function use(box: Box): void { if (kept >= 1) { const { item } = box; kept -= 1; } }
+
+=== comparison runs code
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { valueOf(): number { kept = 0; return 1; } }
+export function use(box: Box): void { if (kept >= 1) { const n: boolean = box < box; kept -= 1; } }
+
+=== instanceof runs code
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { static [Symbol.hasInstance](one: unknown): boolean { kept = 0; return true; } }
+export function use(box: object): void { if (kept >= 1) { const n: boolean = box instanceof Box; kept -= 1; } }
+
+=== using disposes
+want: Contract not proven for initial value of variable box in use
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+class Box { [Symbol.dispose](): void { kept = 0; } }
+export function use(): void { if (kept >= 1) { { using box: Box = new Box(); } kept -= 1; } }
+
+=== await between
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export async function use(wait: Promise<void>): Promise<void> { if (kept >= 1) { await wait; kept -= 1; } }
+
+=== await plain between
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export async function use(): Promise<void> { if (kept >= 1) { await undefined; kept -= 1; } }
+
+=== yield between
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function* use(): Generator<number, void, unknown> { if (kept >= 1) { yield 1; kept -= 1; } }
+
+=== tagged template
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+function tag(parts: TemplateStringsArray): string { kept = 0; return ""; }
+export function use(): void { if (kept >= 1) { const text: string = tag`a`; kept -= 1; } }
+
+=== optional call
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export function use(run?: () => void): void { if (kept >= 1) { run?.(); kept -= 1; } }
+
+=== for await
+want: Contract not proven for value assigned to kept in use
+let kept: PositiveOrZeroNumber = 1;
+export async function use(list: Promise<number>[]): Promise<void> { if (kept >= 1) { for await (const n of list) { console.log(n); } kept -= 1; } }
+
+=== own field write ok
+let kept: PositiveOrZeroNumber = 1;
+interface Box { amountHeld: number }
+export function use(box: Box): void { if (kept >= 1) { box.amountHeld = 3; kept -= 1; } }

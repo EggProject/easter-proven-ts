@@ -81,7 +81,7 @@ func (analyzer *Analyzer) typeMayBeThenable(current *shimchecker.Type) bool {
 func (prover *prover) awaitExpression(node *shimast.Node) value {
 	result := prover.settled(node.Expression(), node)
 	prover.obligateBorrowedAt(node, diagnostic.WhenItAwaits)
-	prover.nextEpoch()
+	prover.runsElsewhere(unseenRun())
 
 	return result
 }
@@ -92,7 +92,7 @@ func (prover *prover) awaitExpression(node *shimast.Node) value {
 func (prover *prover) yieldExpression(node *shimast.Node) value {
 	prover.walk(node)
 	prover.obligateBorrowedAt(node, diagnostic.WhenItYields)
-	prover.nextEpoch()
+	prover.runsElsewhere(unseenRun())
 	prover.resumed = prover.epoch
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
@@ -343,10 +343,10 @@ func (prover *prover) listedArray(values []value, label string) *arrayHandle {
 	}
 
 	return &arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
-		identity: newIdentity(), split: nil,
+		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch, fresh: true,
+		identity: madeIdentity(), split: nil,
 		snapshot: &arraySnapshot{
-			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
+			literal: true, parts: parts, taken: nil, length: smt.Number(float64(len(parts))), element: nil,
 			indexed: map[int]value{}, quantified: nil, instantiating: false, read: nil, at: nil,
 		},
 	}

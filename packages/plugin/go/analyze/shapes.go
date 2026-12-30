@@ -66,6 +66,9 @@ type shape struct {
 	use *typeScope
 	// promised is the type argument of a Promise of the standard library.
 	promised *shape
+	// weak are the key and the value of a WeakMap, or the element of a WeakSet. Nobody can
+	// list what they hold, so no check at run time reads it.
+	weak []*shape
 	// reference is a generic type with its type arguments whose structure is not read:
 	// Promise<Item>, Box<Item>.
 	reference *shimast.Node
@@ -84,6 +87,8 @@ type shape struct {
 	texts []string
 	// fields are the fields of an object, in declaration order.
 	fields []*field
+	// setters are the fields of an object whose set asks for more than the field shows.
+	setters []*field
 	// members are the members of a union or intersection, the elements of a
 	// tuple, the element of an array or Set, or the key and value of a Map.
 	members []*shape
@@ -167,7 +172,8 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, reference: nil, written: nil,
-		dependent: false, literal: "", texts: nil, fields: nil, signature: nil, scope: nil, use: nil, promised: nil,
+		dependent: false, literal: "", texts: nil, fields: nil, setters: nil, signature: nil,
+		scope: nil, use: nil, promised: nil, weak: nil,
 		inferred: false, readonly: false, unresolved: false,
 		open: false, contractFree: false, enumeration: nil, void: false, indexed: nil, signatures: nil,
 		partlyIndexed: false, writableKeys: false, outside: false, fixed: false,
@@ -642,6 +648,7 @@ func (analyzer *Analyzer) typeLiteralShape(typeNode *shimast.Node) *shape {
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
 	resolved.fields = withOverloads(analyzer.memberFields(typeNode.Members()))
 	resolved.open = analyzer.hasHiddenMember(typeNode.Members())
+	resolved.setters = analyzer.askingSetters(resolved, typeNode.Members())
 	analyzer.addIndexes(resolved, typeNode.Members())
 
 	return resolved
@@ -878,15 +885,24 @@ func (analyzer *Analyzer) collectionShape(typeNode *shimast.Node, name string) *
 
 	build, found := standardLibraryShapes()[name]
 	if !found || len(members) != build.arguments {
-		resolved := analyzer.outsideShape(typeNode)
-		if analyzer.promisedType(typeNode) != nil {
-			resolved.promised = members[elementMember]
-		}
-
-		return resolved
+		return analyzer.unlistedShape(typeNode, name, members)
 	}
 
 	return build.shape(nodeText(sourceFileOf(typeNode), typeNode), members)
+}
+
+// unlistedShape is the shape of a type of the library whose contents no check can list.
+func (analyzer *Analyzer) unlistedShape(typeNode *shimast.Node, name string, members []*shape) *shape {
+	resolved := analyzer.outsideShape(typeNode)
+	if analyzer.promisedType(typeNode) != nil {
+		resolved.promised = members[elementMember]
+	}
+
+	if name == weakMapTypeName || name == weakSetTypeName {
+		resolved.weak = members
+	}
+
+	return resolved
 }
 
 // withRecordIndex gives a Record whose keys are not all known the type of the
@@ -976,18 +992,24 @@ func (analyzer *Analyzer) fillFields(resolved *shape, declarations []*shimast.No
 // addMembers adds the fields that the declarations of an interface or class
 // have themselves.
 func (analyzer *Analyzer) addMembers(resolved *shape, declarations []*shimast.Node) {
-	var own []*field
+	own := make([]*field, settings.EmptyLength, len(declarations))
 
-	for _, declaration := range declarations {
-		if declaration.Kind == shimast.KindInterfaceDeclaration || isClassLike(declaration) {
-			own = append(own, analyzer.memberFields(declaration.Members())...)
-			own = append(own, analyzer.assignedFields(declaration)...)
-			resolved.open = resolved.open || analyzer.hasHiddenMember(declaration.Members())
-			analyzer.addIndexes(resolved, declaration.Members())
-		}
+	withMembers := slices.DeleteFunc(slices.Clone(declarations), func(declaration *shimast.Node) bool {
+		return declaration.Kind != shimast.KindInterfaceDeclaration && !isClassLike(declaration)
+	})
+
+	for _, declaration := range withMembers {
+		own = append(own, analyzer.memberFields(declaration.Members())...)
+		own = append(own, analyzer.assignedFields(declaration)...)
+		resolved.open = resolved.open || analyzer.hasHiddenMember(declaration.Members())
+		analyzer.addIndexes(resolved, declaration.Members())
 	}
 
 	resolved.fields = replaceFields(resolved.fields, withOverloads(own))
+
+	for _, declaration := range withMembers {
+		resolved.setters = replaceFields(resolved.setters, analyzer.askingSetters(resolved, declaration.Members()))
+	}
 }
 
 // withOverloads makes one field of the overloads of a method. Which of them a
@@ -1031,6 +1053,7 @@ func (analyzer *Analyzer) extend(resolved, base *shape) {
 
 	resolved.fields = replaceFields(resolved.fields, fields)
 	resolved.open = resolved.open || !known
+	resolved.setters = replaceFields(resolved.setters, base.setters)
 
 	if !known && base.kind != shapeObject && analyzer.mayHaveConditions(base) {
 		resolved.fields = append(resolved.fields, unsupportedField(base.name))

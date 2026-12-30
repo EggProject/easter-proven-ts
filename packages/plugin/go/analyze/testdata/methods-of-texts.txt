@@ -19,7 +19,6 @@ interface I { n: number }
 export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.startsWith("a"); return m ? 1 : i.n; }
 
 === a callback that only reads
-want: return value of f
 interface I { n: number }
 export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.replace("a", (a: string): string => a); return m === "" ? 1 : i.n; }
 

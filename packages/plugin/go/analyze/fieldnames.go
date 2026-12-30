@@ -29,10 +29,9 @@ func nameText(name *shimast.Node) string {
 // JavaScript has one name and one field. While every name has one spelling, the
 // fields of TypeScript are those of JavaScript.
 //
-// It compares the names that namedField finds in the files that mayRead allows.
-// A name in any other place is not compared, for example the value of a constant
-// key or a type argument
-// (https://github.com/EggProject/easter-proven-ts/issues/34, point 12).
+// It compares every name and every text that spelledName finds in the files that mayRead
+// allows, because the type of a key can give a name that stands anywhere: a type argument, a
+// constant, the keys of a mapped type, a type that an alias names.
 func (analyzer *Analyzer) checkFieldNames() {
 	split := analyzer.splitFieldNames()
 	if len(split) == settings.EmptyLength {
@@ -82,14 +81,14 @@ func (analyzer *Analyzer) spellingsOf(names []*shimast.Node) map[string][]string
 	return spellings
 }
 
-// visitFieldNames calls visit for every name that namedField finds in the files
+// visitFieldNames calls visit for every name that spelledName finds in the files
 // that mayRead allows and whose text contains part. The files of packages count
 // too, because the prover reads the fields that a function of a package returns.
 func (analyzer *Analyzer) visitFieldNames(part string, visit func(name *shimast.Node)) {
 	var walk func(node *shimast.Node) bool
 
 	walk = func(node *shimast.Node) bool {
-		if name := namedField(node); name != nil {
+		if name := spelledName(node); name != nil {
 			visit(name)
 		}
 
@@ -104,38 +103,14 @@ func (analyzer *Analyzer) visitFieldNames(part string, visit func(name *shimast.
 	}
 }
 
-// namedField is the name by which node declares, writes or reads a field, or nil:
-// an identifier, a string literal or a template without a substitution, also in
-// brackets and parentheses. The name of a variable, a parameter, a function or
-// another declaration counts too, although it is no field, so checkFieldNames
-// also rejects a correct program in which only such a name is the other
-// spelling. The value of a constant key, as in named[key], and a type argument,
-// as in Record<"name", number>, are not found.
-func namedField(node *shimast.Node) *shimast.Node {
-	name := node.Name()
-
+// spelledName is node when it spells a name that can be the one of a field, or nil: an
+// identifier, a string literal or a template without a substitution. The name of a variable
+// and a text that is no key count too, although they are no field, so checkFieldNames also
+// rejects a correct program in which only such a text is the other spelling.
+func spelledName(node *shimast.Node) *shimast.Node {
 	switch node.Kind {
-	case shimast.KindElementAccessExpression:
-		name = node.AsElementAccessExpression().ArgumentExpression
-	case shimast.KindBindingElement:
-		if property := node.AsBindingElement().PropertyName; property != nil {
-			name = property
-		}
-	default:
-	}
-
-	if name != nil && name.Kind == shimast.KindComputedPropertyName {
-		name = name.Expression()
-	}
-
-	if name == nil {
-		return nil
-	}
-
-	name = skipOuter(name)
-	switch name.Kind {
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
-		return name
+		return node
 	default:
 		return nil
 	}

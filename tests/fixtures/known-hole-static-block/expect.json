@@ -1,7 +1,0 @@
-{
-  "check": {
-    "exit": 2,
-    "diagnostics": [],
-    "crashes": "panic: runtime error: invalid memory address or nil pointer dereference"
-  }
-}

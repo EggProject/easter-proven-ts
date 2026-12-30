@@ -145,7 +145,7 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 	}
 
 	writeSource(test, filepath.Join(directory, settings.ConfigurationFile),
-		`{"compilerOptions":{"strict":true},"files":["main.ts"]}`)
+		`{"compilerOptions":{"strict":true,"jsx":"preserve"},"files":["main.ts"]}`)
 
 	var options driver.LoadProgramOptions
 

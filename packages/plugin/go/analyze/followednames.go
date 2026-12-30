@@ -151,7 +151,7 @@ func (prover *prover) eachName(visit func(name *followedName)) {
 // part of it.
 func (prover *prover) canBe(source *shimast.Node, name *followedName) bool {
 	if name.field == nil {
-		return prover.valueGroups().canBe(source, name.symbol)
+		return prover.valueGroups().canBe(source, name.symbol) || prover.canBeCaught(source, name.symbol)
 	}
 
 	if read, found := prover.analyzer.readFromThis(source); found {

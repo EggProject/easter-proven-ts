@@ -27,16 +27,30 @@ func (list sharedList[Element]) with(added ...Element) (sharedList[Element], boo
 }
 
 func (list sharedList[Element]) withNext(element Element) sharedList[Element] {
-	length := len(list.elements)
-	if list.taken == nil || *list.taken != length || cap(list.elements) == length {
+	longer := appended(list.elements, list.taken, element)
+
+	return sharedList[Element](longer)
+}
+
+// longerList is what appended gives.
+type longerList[Element any] struct {
+	taken    *int
+	elements []Element
+}
+
+// appended is a list with more elements at its end. Copies of one list share its array: taken
+// is how many places of the array some copy uses.
+func appended[Element any](elements []Element, taken *int, added ...Element) longerList[Element] {
+	length := len(elements)
+	if taken == nil || *taken != length || cap(elements) < length+len(added) {
 		// Another copy went on in this array, or it is full.
-		list.elements, list.taken = slices.Grow(slices.Clone(list.elements), length+singleArgument), new(int)
+		elements, taken = slices.Grow(slices.Clone(elements), length+len(added)), new(int)
 	}
 
-	list.elements = append(list.elements, element)
-	*list.taken = len(list.elements)
+	elements = append(elements, added...)
+	*taken = len(elements)
 
-	return list
+	return longerList[Element]{elements: elements, taken: taken}
 }
 
 // listOf is a list of elements, each once.

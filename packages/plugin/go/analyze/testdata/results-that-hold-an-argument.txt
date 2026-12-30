@@ -8,12 +8,12 @@ class E { price: PositiveOrZeroNumber = 1; on(): () => void { const l: { price: 
 export function f(e: E): PositiveOrZeroNumber { const off = e.on(); off(); return e.price; }
 
 === the result changes this
-want: Contract not proven for parameter e.price of f when it calls off
+want: Contract not proven for return value of f
 class E { price: PositiveOrZeroNumber = 1; on(): () => void { return (): void => { this.price = 7; }; } }
 export function f(e: E): PositiveOrZeroNumber { const off = e.on(); e.price = 9; const b = e.price; off(); return e.price - b; }
 
 === the result changes the argument
-want: Contract not proven for parameter p.price of f when it calls go
+want: Contract not proven for return value of f
 type P = { price: PositiveOrZeroNumber };
 function lend(p: P): () => void { return (): void => { p.price = 7; }; }
 export function f(p: P): PositiveOrZeroNumber { const go = lend(p); p.price = 9; const b = p.price; go(); return p.price - b; }
@@ -33,7 +33,7 @@ function run(): void { for (const c of calls) { c(); } }
 export function f(p: P): PositiveOrZeroNumber { keep(p); run(); return p.price; }
 
 === the result is put into a field
-want: Contract not proven for parameter p.price of f when it calls b.go
+want: Contract not proven for return value of f
 type P = { price: PositiveOrZeroNumber }; class Box { go: () => void = (): void => {}; }
 function lend(p: P): () => void { return (): void => { p.price = 7; }; }
 export function f(b: Box, p: P): PositiveOrZeroNumber { b.go = lend(p); p.price = 9; const x = p.price; b.go(); return p.price - x; }

@@ -112,14 +112,17 @@ type loopSpecification struct {
 	carried         []*shimast.Symbol
 	// guardAfterBody marks do...while, whose condition follows the body.
 	guardAfterBody bool
-	// changes is set when an iteration can change an object.
+	// changes is set when an iteration can change an object, run is what the code of the loop
+	// can have done since the epoch before it, which is entered.
 	changes bool
+	run     codeRun
+	entered int
 }
 
 // startLoopEpoch starts a new epoch for a loop that can change an object.
 func (prover *prover) startLoopEpoch(specification *loopSpecification) {
 	if specification.changes {
-		prover.nextEpoch()
+		prover.startsRun(specification.entered, specification.run)
 	}
 }
 
@@ -178,9 +181,13 @@ func waits(code *shimast.Node) bool {
 // runLoop executes a loop: the state it carries becomes new constants, the
 // body runs once for an arbitrary iteration, an invariant over the state is
 // inferred (Houdini) and assumed, and the state after the loop is the state
-// at the start of an iteration whose condition is false.
+// that a condition leaves when it is false.
 func (prover *prover) runLoop(specification *loopSpecification) {
 	specification.changes = prover.analyzer.canChange(specification.node)
+	specification.entered, specification.run = prover.epoch, prover.runOf(specification.node)
+
+	prover.forgetOutside()
+
 	loopsBefore, readByIndex := len(prover.loops), prover.readByIndex
 
 	if len(specification.carried) > settings.EmptyLength {
@@ -416,8 +423,7 @@ func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value
 // runMainIteration runs the body once from the state constants and records
 // the state at its end, and returns the state after the loop.
 func (prover *prover) runMainIteration(current *loop, specification *loopSpecification) loopExit {
-	headState := prover.state.copied()
-	guard, stopped := prover.runIteration(specification)
+	guard, tested, stopped := prover.runIteration(specification)
 
 	current.endPath = prover.path
 	current.obligations.end = len(prover.obligations)
@@ -437,23 +443,22 @@ func (prover *prover) runMainIteration(current *loop, specification *loopSpecifi
 		current.slots[binding.value].next, current.slots[binding.absent].next = next.term, absentTerm(next)
 	}
 
-	return prover.exitOf(current, specification, headState, guard, stopped)
+	return prover.exitOf(current, specification, tested, guard, stopped)
 }
 
-// exitOf is the state after the loop: the state at the start of an
-// iteration whose condition is false, or for do...while the state at the end
-// of a body after which the condition is false.
+// exitOf is the state after the loop: the state that the condition leaves when it
+// is false, before the body, or for do...while after the body.
 func (prover *prover) exitOf(
 	current *loop,
 	specification *loopSpecification,
-	headState *sharedMap[*shimast.Symbol, value],
+	tested *sharedMap[*shimast.Symbol, value],
 	guard smt.Term,
 	stopped bool,
 ) loopExit {
 	exit := loopExit{values: make([]value, len(current.bindings)), condition: smt.BooleanLiteral(true)}
 
 	for index, binding := range current.bindings {
-		exit.values[index] = headState.at(binding.symbol)
+		exit.values[index] = tested.at(binding.symbol)
 		if specification.guardAfterBody {
 			exit.values[index] = prover.state.at(binding.symbol)
 		}
@@ -494,16 +499,21 @@ func (prover *prover) nextValue(current *loop, binding loopBinding) value {
 
 // runIteration evaluates the condition before the body (for, while), runs
 // the iteration and evaluates the condition after the body (do...while). It
-// returns the condition and whether every path through the body stopped.
-func (prover *prover) runIteration(specification *loopSpecification) (smt.Term, bool) {
+// returns the condition, the state right after it when it stands before the body, which
+// while (count-- > 0) has changed, and whether every path through the body stopped.
+func (prover *prover) runIteration(
+	specification *loopSpecification,
+) (smt.Term, *sharedMap[*shimast.Symbol, value], bool) {
 	guard := smt.BooleanLiteral(true)
 	if specification.guard != nil && !specification.guardAfterBody {
 		guard = prover.condition(specification.guard)
 		prover.path = appendTerm(prover.path, guard)
 	}
 
+	tested := prover.state.copied()
+
 	if specification.iteration() {
-		return guard, true
+		return guard, tested, true
 	}
 
 	if specification.guard != nil && specification.guardAfterBody {
@@ -511,7 +521,7 @@ func (prover *prover) runIteration(specification *loopSpecification) (smt.Term, 
 		prover.path = appendTerm(prover.path, guard)
 	}
 
-	return guard, false
+	return guard, tested, false
 }
 
 // leaveLoop sets the state after the loop.
@@ -553,7 +563,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 		observed := len(prover.observe)
 
 		prover.unrolledPosition = iteration
-		_, stopped := prover.runIteration(specification)
+		_, _, stopped := prover.runIteration(specification)
 		prover.unrolledPosition = notUnrolling
 
 		if stopped {
