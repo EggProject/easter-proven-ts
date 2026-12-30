@@ -399,6 +399,40 @@ func stepsOfLists() []string {
 	return []string{iteratorSymbol, valuesMethod, keysMethod, entriesMethod, nextName, lengthProperty}
 }
 
+// operationsBehind are the operations on which the elements of a value rest: those of a traversal for
+// a value that a place holds, and every operation, which is nil, for one that a call can give, such as
+// values.slice(), which an own class can answer with the list itself.
+func (analyzer *Analyzer) operationsBehind(iterable *shimast.Node) []string {
+	if analyzer.isHeldValue(iterable) {
+		return stepsOfLists()
+	}
+
+	return nil
+}
+
+// isHeldValue reports whether a parameter, a field, an element or a constant with the value of one of
+// them gives an expression its value.
+func (analyzer *Analyzer) isHeldValue(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+	if isMemberRead(expression) {
+		return analyzer.isHeldValue(expression.Expression())
+	}
+
+	symbol := analyzer.variableOf(expression)
+
+	switch {
+	case expression.Kind == shimast.KindThisKeyword:
+		return true
+	case symbol == nil || symbol.ValueDeclaration() == nil:
+		return false
+	case symbol.ValueDeclaration().Kind == shimast.KindParameter:
+		return true
+	default:
+		return isNamedConstant(symbol.ValueDeclaration()) && symbol.ValueDeclaration().Initializer() != nil &&
+			analyzer.isHeldValue(symbol.ValueDeclaration().Initializer())
+	}
+}
+
 // endOfValue is endOf for a value that only its type describes.
 func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimchecker.Type) string {
 	kinds := search.analyzer.collectionsOf(current)
@@ -407,7 +441,7 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 		return unknownIterator
 	}
 
-	place := search.analyzer.replacedOperationOf(iterable, stepsOfLists()...)
+	place := search.analyzer.replacedOperationOf(iterable, search.analyzer.operationsBehind(iterable)...)
 	if place != "" && len(kinds) > settings.EmptyLength {
 		return "the program replaces an operation of the built-in lists at " + place + ", so " +
 			nodeText(sourceFileOf(iterable), iterable) + " can have elements without an end"
