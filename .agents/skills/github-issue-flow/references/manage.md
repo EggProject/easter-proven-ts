@@ -427,6 +427,7 @@ Egy HTML oldal, amelyen fentről lefelé halad a munka: soronként egy kör, osz
 - **Mikor:** több issue vagy egy milestone tervezésekor mindig, a létrehozás előtt és után is. Egy függőségi él minden változása után is, hogy a körkörös függőség kiderüljön ([Dependencies](#dependencies-what-an-issue-waits-for-and-what-waits-for-it), 4. lépés). Máskor akkor, ha a user HTML-ben kéri a gráfot; ha nem mondja, mermaid ábrát kap ([work.md](work.md#indítás-és-párhuzamosság)).
 - **Adat:** a meglévő issue-k adatait a `graph-json` tölti le, az ágens nem emlékezetből írja. Csak a létrehozás előtti gráf JSON-ját írja az ágens, a leírt tervből.
 - **Külsős issue-ja:** a cím és a felirat helyett `(külsős írta, a címét a read mutatja)` áll, mint a listákban ([outsiders.md](outsiders.md)); az issue a dobozra kattintva olvasható.
+- **The page goes to the user exactly as `graph-html` wrote it:** its colors, texts and layout are not edited, and nothing is added to it, unless the user asked for exactly that change.
 - **Hely:** a JSON és a HTML az operációs rendszer ideiglenes mappájában marad, a repóba nem kerül.
 
 ```mermaid
@@ -444,17 +445,19 @@ flowchart TD
     N --> C
     F -->|igen, más hiba| G["A megnevezett hibák javítása a JSON-ban"]
     G --> E
-    F -->|nem| H["A user megnyitja a HTML-t"]
+    F -->|nem| H["The user opens the HTML, exactly as graph-html wrote it"]
     H --> I{"Terv, amelyet a user jóváhagyott?"}
     I -->|igen| J["Draft issue-k létrehozása a blokkolóikkal"]
     J --> C
     I -->|nem, a terven változtat| B
     I -->|nem terv, kész gráf| K(["Kész"])
+    I -->|"no plan, but the user asks for another label"| O["The agent changes the label in the JSON"]
+    O --> E
 ```
 
 1. **A létrehozás előtt.** Az ágens a `mktemp -d` mappájába írja a `graph.json` fájlt, és lefuttatja a `graph-html` parancsot, amely a HTML-t egy másik ideiglenes mappába írja, és kiírja az útvonalát. A még nem létező issue `id`-je egy rövid szöveg, `url`-je nincs, ezért a doboza nem kattintható.
 2. **A létrehozás után.** A `graph-json --draft` letölti az issue-kat (az új issue-k még Draftok), és kiírja a JSON útvonalát. Ahol a cím nem fér el a dobozban, a `label` üres, és egy `pótolandó:` sor jelzi: a feliratot a terv JSON-jából veszed át, vagy megírod. Utána `graph-html`.
-3. **Kész repóról.** Ugyanez `--draft` nélkül: a Draft issue-k kimaradnak. Ha egy issue-t egy kimaradt Draft vagy egy másik repó issue-ja blokkol, `figyelmeztetés:` sor jelzi, mert ez a nyíl nem látszik: ezt a sort a HTML-lel együtt megmutatod a usernek, mert az issue a gráfon korábbi körben áll, mint ahogy indulhat.
+3. **Kész repóról.** Ugyanez `--draft` nélkül: a Draft issue-k kimaradnak. Ha egy issue-t egy kimaradt Draft vagy egy másik repó issue-ja blokkol, `figyelmeztetés:` sor jelzi, mert ez a nyíl nem látszik: ezt a sort szó szerint, az üzenetben mutatod meg a usernek, nem a HTML-be írva, mert az issue a gráfon korábbi körben áll, mint ahogy indulhat.
 
 ```bash
 node scripts/github-issue-flow.mjs graph-json --repo OWNER/REPO --draft
@@ -476,7 +479,7 @@ A JSON alakja, egy meglévő és egy tervezett issue-val:
 }
 ```
 
-- `label`: a doboz felirata, legfeljebb 3 sor, soronként 19 karakter. A teljes `title` a doboz fölé állva olvasható. The user has to understand the label without the title: name the problem or the result in plain words. The name of a workflow, or a term that only the issue explains, says nothing in a box.
+- `label`: a doboz felirata, legfeljebb 3 sor, soronként 19 karakter. A teljes `title` a doboz fölé állva olvasható. A label that `graph-json` filled in stays as it is, unless the user asked for another one or approved another one in the plan; you write only the missing ones, and those of a plan. The user has to understand such a label without the title: name the problem or the result in plain words. The name of a workflow, or a term that only the issue explains, says nothing in a box.
 - `repo`: a böngészőfül címébe kerül, elhagyható.
 - `milestones`: a nyitott milestone-ok neve az oszlopok sorrendjében, a szín is ebből jön. A `graph-json` a lezárt issue-kkal együtt számolja, így egy elkészült issue nem változtatja meg az oszlopok sorrendjét és színét. Amelyik milestone-ban nincs megjeleníthető issue, annak nincs oszlopa. Tervnél elhagyható, akkor a szkript a tervezett issue-kból számolja.
 - `blockedBy`: csak a blokkolók `id`-je. A köröket, a színeket és a más úton is következő (csak kiemeléskor látszó) nyilakat a szkript számolja.
