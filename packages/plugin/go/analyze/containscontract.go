@@ -119,12 +119,14 @@ func declaredTypes(declaration *shimast.Node) []*shimast.Node {
 		// typeof names a function: its type is what it takes and returns.
 		return signatureTypes(declaration)
 	case shimast.KindVariableDeclaration, shimast.KindParameter, shimast.KindPropertySignature,
-		shimast.KindPropertyDeclaration, shimast.KindBindingElement, shimast.KindPropertyAssignment,
-		shimast.KindShorthandPropertyAssignment:
+		shimast.KindPropertyDeclaration, shimast.KindBindingElement, shimast.KindPropertyAssignment:
 		if function := functionIn(declaration); function != nil {
 			return signatureTypes(function)
 		}
 
+		return valueOrigins(declaration)
+	case shimast.KindShorthandPropertyAssignment:
+		// { price } has no initial value that could be a function: its name leads to the value.
 		return valueOrigins(declaration)
 	default:
 		return nil

@@ -808,3 +808,17 @@ class Goods { price: PositiveOrZeroNumber = 1;
 class Money { get cents(): PositiveOrZeroNumber { return 1; } }
 export function typed(all: Set<Money>): boolean { return typeof all.add === "function"; }
 export function same(all: Set<Money>): boolean { return all.add === Set.prototype.add; }
+
+=== typeof a field that is written without its value
+const price: number = 1; const item = { price }; type Price = typeof item.price; const shop = { price: item.price };
+function base(value: number): new () => { readonly size: number } { return class { readonly size: number = value; }; }
+export function field(given: Price): Price { return given; }
+export function object(given: typeof shop): typeof shop { return given; }
+export class Lower extends base({ price }.price) {}
+
+=== a wrong value for typeof a field that is written without its value
+want: Contract not proven for return value of fieldWrong
+want: Contract not proven for return value of objectWrong
+const price: PositiveOrZeroNumber = 1; const item = { price }; type Price = typeof item.price; const shop = { price: item.price };
+export function fieldWrong(): Price { return -1; }
+export function objectWrong(): typeof shop { return { price: -1 }; }
