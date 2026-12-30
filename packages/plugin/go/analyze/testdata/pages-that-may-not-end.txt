@@ -431,3 +431,11 @@ export function f(): void { window.addEventListener("go", run); run(); }
 === attribute of listener copied
 want: [CP200] End not proven for list.append(document.createElement("p")) in f
 export function f(from: { name: string }, to: Element, list: Element): void { to.setAttribute(from.name, "run()"); list.append(document.createElement("p")); }
+
+=== tag made body
+want: [CP200] End not proven for the for...of over document.getElementsByTagName("LI") in f
+export function f(): void { for (const item of document.getElementsByTagName("LI")) { console.log(item.id); document.body.append(document.createElement("li")); } }
+
+=== tag markup body
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(): void { const found = document.getElementsByTagName("p"); for (let index = 0; index < found.length; index += 1) { document.body.innerHTML += "<p></p>"; } }

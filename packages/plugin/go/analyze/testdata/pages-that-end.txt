@@ -350,3 +350,9 @@ export function link(node: Node): void { if (node.nodeType === Node.TEXT_NODE) {
 export function render(template: HTMLTemplateElement, list: Element, names: readonly string[]): void { for (const name of names) { const made = document.importNode(template.content, true); const title = made.querySelector("h2"); if (title !== null) { title.textContent = name; } list.append(made); } }
 export function link(node: Node): void { if (node.nodeType === Node.TEXT_NODE) { const mark = document.createElement("mark"); mark.textContent = node.textContent; node.parentNode?.replaceChild(mark, node); return; } for (const child of [...node.childNodes]) { link(child); } }
 export const badge = (node: Element): void => node.childNodes.forEach((child: Node): void => { if (child instanceof Element) { child.append(document.createTextNode("!")); badge(child); } });
+
+=== tag made other
+export function f(): void { for (const item of document.getElementsByTagName("h2")) { console.log(item.id); document.body.append(document.createElement("li")); } }
+
+=== tag markup other
+export function f(): void { const found = document.getElementsByTagName("p"); for (let index = 0; index < found.length; index += 1) { document.body.innerHTML += "<pre></pre>"; } }

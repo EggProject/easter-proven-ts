@@ -185,7 +185,9 @@ func (page *pageGrowth) addsByCall(call *shimast.Node) bool {
 		return page.addsName(name.Text(), arguments)
 	}
 
-	return page.insertsAt(name.Text(), callee.Expression()) && page.makesNode(arguments[settings.FirstArgument])
+	return (page.insertsAt(name.Text(), callee.Expression()) ||
+		isInsertion(name.Text()) && page.isBodyOfTagged(callee.Expression())) &&
+		page.makesNode(arguments[settings.FirstArgument])
 }
 
 // insertsAt reports whether a function puts a node among the elements of the collection.
@@ -219,7 +221,15 @@ func (page *pageGrowth) addsByText(assignment *shimast.Node) bool {
 	target := skipOuter(expression.Left)
 	name := accessedName(target)
 
-	if name == nil || !page.appends(target, expression) || !page.isParent(target.Expression()) {
+	if name == nil || !page.appends(target, expression) {
+		return false
+	}
+
+	if page.isBodyOfTagged(target.Expression()) {
+		return name.Text() == markupMember && page.beginsWithTagged(expression)
+	}
+
+	if !page.isParent(target.Expression()) {
 		return false
 	}
 
@@ -277,7 +287,8 @@ func (page *pageGrowth) namesElement(expression *shimast.Node) bool {
 // already only moves. A text is a node, but no element.
 func (page *pageGrowth) makesNode(node *shimast.Node) bool {
 	node = page.analyzer.behindConstant(skipOuter(node))
-	isElement := page.held.Name().Text() == childrenList
+	tag := page.taggedName()
+	isElement := tag != "" || page.held.Name().Text() == childrenList
 
 	if page.analyzer.isPrimitive(node) {
 		return !isElement
@@ -287,7 +298,7 @@ func (page *pageGrowth) makesNode(node *shimast.Node) bool {
 
 	return node.Kind == shimast.KindCallExpression && isInside(node, page.loop) && name != nil && slices.Contains(
 		[]string{"createElement", "createElementNS"}, name.Text(),
-	)
+	) && (tag == "" || page.makesTagged(node))
 }
 
 // calleeOrNode is the function that a call names, or the node itself.
