@@ -1,0 +1,755 @@
+{
+  "plain": {
+    "type": "{type}",
+    "make": "{it}",
+    "read": "{from}"
+  },
+  "parenthesized": {
+    "type": "(({type}))",
+    "make": "{it}",
+    "read": "{from}"
+  },
+  "array": {
+    "type": "({type})[]",
+    "make": "[{it}]",
+    "read": "{from}[0]!"
+  },
+  "readonlyArray": {
+    "type": "readonly ({type})[]",
+    "make": "[{it}]",
+    "read": "{from}[0]!"
+  },
+  "arrayReference": {
+    "type": "Array<{type}>",
+    "make": "[{it}]",
+    "read": "{from}[0]!"
+  },
+  "readonlyArrayReference": {
+    "type": "ReadonlyArray<{type}>",
+    "make": "[{it}]",
+    "read": "{from}[0]!"
+  },
+  "tuple": {
+    "type": "[{type}]",
+    "make": "[{it}]",
+    "read": "{from}[0]"
+  },
+  "tupleSecond": {
+    "type": "[number, {type}]",
+    "make": "[1, {it}]",
+    "read": "{from}[1]"
+  },
+  "tupleNamed": {
+    "type": "[first: {type}]",
+    "make": "[{it}]",
+    "read": "{from}[0]"
+  },
+  "tupleOptional": {
+    "type": "[({type})?]",
+    "make": "[{it}]",
+    "read": "{from}[0]!"
+  },
+  "tupleNamedOptional": {
+    "type": "[first?: {type}]",
+    "make": "[{it}]",
+    "read": "{from}[0]!"
+  },
+  "tupleRest": {
+    "type": "[number, ...({type})[]]",
+    "make": "[1, {it}]",
+    "read": "{from}[1]!"
+  },
+  "tupleNamedRest": {
+    "type": "[first: number, ...rest: ({type})[]]",
+    "make": "[1, {it}]",
+    "read": "{from}[1]!"
+  },
+  "tupleReadonly": {
+    "type": "readonly [{type}]",
+    "make": "[{it}]",
+    "read": "{from}[0]"
+  },
+  "literal": {
+    "type": "{ a: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "literalReadonly": {
+    "type": "{ readonly a: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "literalOptional": {
+    "type": "{ a?: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a!"
+  },
+  "literalText": {
+    "type": "{ \"a b\": {type} }",
+    "make": "{ \"a b\": {it} }",
+    "read": "{from}[\"a b\"]"
+  },
+  "literalNumber": {
+    "type": "{ 1: {type} }",
+    "make": "{ 1: {it} }",
+    "read": "{from}[1]"
+  },
+  "literalComputed": {
+    "type": "{ [\"a\"]: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "literalSymbol": {
+    "type": "{ [mark{number}]: {type} }",
+    "make": "{ [mark{number}]: {it} }",
+    "read": "((all: any): any => all[Object.getOwnPropertySymbols(all)[0]!])({from})",
+    "module": "const mark{number}: unique symbol = Symbol(\"a\");"
+  },
+  "method": {
+    "type": "{ a(): {type} }",
+    "make": "{ a(): {type} { return {it}; } }",
+    "read": "{from}.a()"
+  },
+  "methodArrow": {
+    "type": "{ a(): {type} }",
+    "make": "{ a: () => ({it}) }",
+    "read": "{from}.a()"
+  },
+  "getter": {
+    "type": "{ get a(): {type} }",
+    "make": "{ get a(): {type} { return {it}; } }",
+    "read": "{from}.a"
+  },
+  "callSignature": {
+    "type": "{ (): {type} }",
+    "make": "(): {type} => ({it})",
+    "read": "({from})()"
+  },
+  "constructSignature": {
+    "type": "{ new (): { a: {type} } }",
+    "make": "class { a: {type} = {it}; }",
+    "read": "new ({from})().a"
+  },
+  "functionType": {
+    "type": "(() => {type})",
+    "make": "(): {type} => ({it})",
+    "read": "({from})()"
+  },
+  "functionTypeBare": {
+    "type": "(() => {type})",
+    "make": "() => ({it})",
+    "read": "({from})()"
+  },
+  "functionGeneric": {
+    "type": "(<Value>(given: Value) => {type})",
+    "make": "<Value,>(_given: Value): {type} => ({it})",
+    "read": "({from})(1)"
+  },
+  "constructorType": {
+    "type": "(new () => { a: {type} })",
+    "make": "class { a: {type} = {it}; }",
+    "read": "new ({from})().a"
+  },
+  "constructorAbstract": {
+    "type": "(abstract new () => { a: {type} })",
+    "make": "class { a: {type} = {it}; }",
+    "read": "new (class extends ({from}) {})().a"
+  },
+  "indexSignature": {
+    "type": "{ [key: string]: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}[\"a\"]!"
+  },
+  "indexSignatureNumber": {
+    "type": "{ [key: number]: {type} }",
+    "make": "{ 1: {it} }",
+    "read": "{from}[1]!"
+  },
+  "indexSignatureTemplate": {
+    "type": "{ [key: `a${string}`]: {type} }",
+    "make": "{ ab: {it} }",
+    "read": "{from}[\"ab\"]!"
+  },
+  "interface": {
+    "type": "Shape{number}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "interface Shape{number} { a: {type} }"
+  },
+  "interfaceExtended": {
+    "type": "Shape{number}",
+    "make": "{ a: {it}, b: 1 }",
+    "read": "{from}.a",
+    "module": [
+      "interface Base{number} { a: {type} }",
+      "interface Shape{number} extends Base{number} { b: number }"
+    ]
+  },
+  "interfaceMerged": {
+    "type": "Shape{number}",
+    "make": "{ a: {it}, b: 1 }",
+    "read": "{from}.a",
+    "module": ["interface Shape{number} { b: number }", "interface Shape{number} { a: {type} }"]
+  },
+  "interfaceGeneric": {
+    "type": "Shape{number}<{type}>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "interface Shape{number}<Value> { a: Value }"
+  },
+  "interfaceGenericExtended": {
+    "type": "Shape{number}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": [
+      "interface Base{number}<Value> { a: Value }",
+      "interface Shape{number} extends Base{number}<{type}> {}"
+    ]
+  },
+  "interfaceThis": {
+    "type": "Shape{number}",
+    "make": "made{number}({it})",
+    "read": "{from}.own().a",
+    "module": [
+      "interface Shape{number} { a: {type}; own(): this }",
+      "function made{number}(a: {type}): Shape{number} { return { a, own(): Shape{number} { return this; } } as Shape{number}; }"
+    ]
+  },
+  "alias": {
+    "type": "Alias{number}",
+    "make": "{it}",
+    "read": "{from}",
+    "module": "type Alias{number} = {type};"
+  },
+  "aliasObject": {
+    "type": "Alias{number}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "type Alias{number} = { a: {type} };"
+  },
+  "aliasGeneric": {
+    "type": "Alias{number}<{type}>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "type Alias{number}<Value> = { a: Value };"
+  },
+  "aliasGenericPlain": {
+    "type": "Alias{number}<{type}>",
+    "make": "{it}",
+    "read": "{from}",
+    "module": "type Alias{number}<Value> = Value;"
+  },
+  "aliasDefault": {
+    "type": "Alias{number}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "type Alias{number}<Value = {type}> = { a: Value };"
+  },
+  "aliasConstraint": {
+    "type": "Alias{number}<{type}>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "type Alias{number}<Value extends unknown> = { a: Value };"
+  },
+  "aliasRecursive": {
+    "type": "Alias{number}",
+    "make": "{ a: {it}, next: null }",
+    "read": "{from}.a",
+    "module": "type Alias{number} = { a: {type}; next: Alias{number} | null };"
+  },
+  "aliasRecursiveDeep": {
+    "type": "Alias{number}",
+    "make": "{ a: null, next: { a: {it}, next: null } }",
+    "read": "{from}.next!.a!",
+    "module": "type Alias{number} = { a: {type} | null; next: Alias{number} | null };"
+  },
+  "unionUndefined": {
+    "type": "({type} | undefined)",
+    "make": "{it}",
+    "read": "({from})!"
+  },
+  "unionNull": {
+    "type": "({type} | null)",
+    "make": "{it}",
+    "read": "({from})!"
+  },
+  "unionText": {
+    "type": "{ a: {type} | symbol }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "unionObjects": {
+    "type": "({ a: {type} } | { a: {type}; b: number })",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "unionDiscriminated": {
+    "type": "({ kind: \"a\"; a: {type} } | { kind: \"b\" })",
+    "make": "{ kind: \"a\", a: {it} }",
+    "read": "{from}.a"
+  },
+  "intersection": {
+    "type": "({ a: {type} } & { b: number })",
+    "make": "{ a: {it}, b: 1 }",
+    "read": "{from}.a"
+  },
+  "intersectionInterface": {
+    "type": "(Shape{number} & { b: number })",
+    "make": "{ a: {it}, b: 1 }",
+    "read": "{from}.a",
+    "module": "interface Shape{number} { a: {type} }"
+  },
+  "intersectionUnknown": {
+    "type": "({type} & unknown)",
+    "make": "{it}",
+    "read": "{from}"
+  },
+  "conditional": {
+    "type": "Chosen{number}<string>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "type Chosen{number}<Value> = Value extends string ? { a: {type} } : { b: number };"
+  },
+  "conditionalPlain": {
+    "type": "Chosen{number}<string>",
+    "make": "{it}",
+    "read": "{from}",
+    "module": "type Chosen{number}<Value> = Value extends string ? {type} : boolean;"
+  },
+  "conditionalInfer": {
+    "type": "Inner{number}<{ a: {type} }>",
+    "make": "{it}",
+    "read": "{from}",
+    "module": "type Inner{number}<Value> = Value extends { a: infer Found } ? Found : never;"
+  },
+  "conditionalInferConstraint": {
+    "type": "Inner{number}<[{type}]>",
+    "make": "{it}",
+    "read": "{from}",
+    "module": "type Inner{number}<Value> = Value extends [infer Found extends unknown] ? Found : never;"
+  },
+  "conditionalFalse": {
+    "type": "Chosen{number}<number>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "type Chosen{number}<Value> = Value extends string ? { b: number } : { a: {type} };"
+  },
+  "mapped": {
+    "type": "{ [Key in \"a\"]: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "mappedReadonly": {
+    "type": "{ readonly [Key in \"a\"]: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "mappedOptional": {
+    "type": "{ [Key in \"a\"]?: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a!"
+  },
+  "mappedKeyof": {
+    "type": "Mapped{number}<{ a: {type} }>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "type Mapped{number}<Value> = { [Key in keyof Value]: Value[Key] };"
+  },
+  "mappedWriteable": {
+    "type": "Mapped{number}<{ readonly a?: {type} }>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "type Mapped{number}<Value> = { -readonly [Key in keyof Value]-?: Value[Key] };"
+  },
+  "mappedNamed": {
+    "type": "Mapped{number}<{ a: {type} }>",
+    "make": "{ got_a: {it} }",
+    "read": "{from}.got_a",
+    "module": "type Mapped{number}<Value> = { [Key in keyof Value as `got_${string & Key}`]: Value[Key] };"
+  },
+  "indexedAccess": {
+    "type": "Shape{number}[\"a\"]",
+    "make": "{it}",
+    "read": "{from}",
+    "module": "interface Shape{number} { a: {type} }"
+  },
+  "indexedAccessElement": {
+    "type": "({type})[][number]",
+    "make": "{it}",
+    "read": "{from}"
+  },
+  "indexedAccessKeyof": {
+    "type": "Shape{number}[keyof Shape{number}]",
+    "make": "{it}",
+    "read": "{from}",
+    "module": "interface Shape{number} { a: {type} }"
+  },
+  "typeofQuery": {
+    "type": "typeof shown{number}",
+    "make": "{it}",
+    "read": "{from}",
+    "module": "declare const shown{number}: {type};"
+  },
+  "typeofFunction": {
+    "type": "typeof shown{number}",
+    "make": "(): {type} => ({it})",
+    "read": "({from})()",
+    "module": "declare function shown{number}(): {type};"
+  },
+  "typeofGeneric": {
+    "type": "typeof shown{number}<{type}>",
+    "make": "(): {type} => ({it})",
+    "read": "({from})()",
+    "module": "declare function shown{number}<Value>(): Value;"
+  },
+  "keyofTable": {
+    "type": "{ [Key in keyof Shape{number}]: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "interface Shape{number} { a: number }"
+  },
+  "qualified": {
+    "type": "Space{number}.Shape",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "namespace Space{number} { export interface Shape { a: {type} } }"
+  },
+  "qualifiedAlias": {
+    "type": "Space{number}.Alias",
+    "make": "{it}",
+    "read": "{from}",
+    "module": "namespace Space{number} { export type Alias = {type}; }"
+  },
+  "class": {
+    "type": "Made{number}",
+    "make": "new Made{number}({it})",
+    "read": "{from}.a",
+    "module": "class Made{number} { constructor(public a: {type}) {} }"
+  },
+  "classField": {
+    "type": "Made{number}",
+    "make": "filled{number}({it})",
+    "read": "{from}.a!",
+    "module": [
+      "class Made{number} { a?: {type}; }",
+      "function filled{number}(given: {type}): Made{number} { const made: Made{number} = new Made{number}(); made.a = given; return made; }"
+    ]
+  },
+  "classAsShape": {
+    "type": "Made{number}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a!",
+    "module": "class Made{number} { a: {type} | undefined = undefined; }"
+  },
+  "classGeneric": {
+    "type": "Made{number}<{type}>",
+    "make": "new Made{number}<{type}>({it})",
+    "read": "{from}.a",
+    "module": "class Made{number}<Value> { constructor(public a: Value) {} }"
+  },
+  "classInherited": {
+    "type": "Lower{number}",
+    "make": "new Lower{number}({it})",
+    "read": "{from}.a",
+    "module": [
+      "class Upper{number}<Value> { constructor(public a: Value) {} }",
+      "class Lower{number} extends Upper{number}<{type}> {}"
+    ]
+  },
+  "classStatic": {
+    "type": "typeof Made{number}",
+    "make": "class { static a: {type} = {it}; }",
+    "read": "{from}.a",
+    "module": "declare class Made{number} { static a: {type}; }"
+  },
+  "promise": {
+    "type": "Promise<{type}>",
+    "make": "Promise.resolve({it})",
+    "read": "(await {from})",
+    "asynchronous": true,
+    "without": "promise promiseLike"
+  },
+  "promiseLike": {
+    "type": "PromiseLike<{type}>",
+    "make": "Promise.resolve({it})",
+    "read": "(await {from})",
+    "asynchronous": true,
+    "without": "promise promiseLike"
+  },
+  "map": {
+    "type": "Map<string, {type}>",
+    "make": "new Map([[\"a\", {it}]])",
+    "read": "{from}.get(\"a\")!"
+  },
+  "readonlyMap": {
+    "type": "ReadonlyMap<string, {type}>",
+    "make": "new Map([[\"a\", {it}]])",
+    "read": "{from}.get(\"a\")!"
+  },
+  "mapKey": {
+    "type": "Map<{type}, string>",
+    "make": "new Map([[{it}, \"a\"]])",
+    "read": "[...{from}.keys()][0]!"
+  },
+  "set": {
+    "type": "Set<{type}>",
+    "make": "new Set([{it}])",
+    "read": "[...{from}][0]!"
+  },
+  "readonlySet": {
+    "type": "ReadonlySet<{type}>",
+    "make": "new Set([{it}])",
+    "read": "[...{from}][0]!"
+  },
+  "iterable": {
+    "type": "Iterable<{type}>",
+    "make": "[{it}]",
+    "read": "[...{from}][0]!"
+  },
+  "generator": {
+    "type": "Generator<{type}, void, undefined>",
+    "make": "(function* (): Generator<{type}, void, undefined> { yield {it}; })()",
+    "read": "[...{from}][0]!"
+  },
+  "weakReference": {
+    "type": "WeakRef<{ a: {type} }>",
+    "make": "new WeakRef({ a: {it} })",
+    "read": "{from}.deref()!.a"
+  },
+  "partial": {
+    "type": "Partial<{ a: {type} }>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a!"
+  },
+  "required": {
+    "type": "Required<{ a?: {type} }>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "readonlyUtility": {
+    "type": "Readonly<{ a: {type} }>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "pick": {
+    "type": "Pick<{ a: {type}; b: number }, \"a\">",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "omit": {
+    "type": "Omit<{ a: {type}; b: number }, \"b\">",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "record": {
+    "type": "Record<string, {type}>",
+    "make": "{ a: {it} }",
+    "read": "{from}[\"a\"]!"
+  },
+  "recordLiteral": {
+    "type": "Record<\"a\", {type}>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "extract": {
+    "type": "Extract<{type} | string, {type}>",
+    "make": "{it}",
+    "read": "{from}"
+  },
+  "exclude": {
+    "type": "Exclude<{type} | string, string>",
+    "make": "{it}",
+    "read": "{from}"
+  },
+  "nonNullable": {
+    "type": "NonNullable<{type} | undefined>",
+    "make": "{it}",
+    "read": "{from}"
+  },
+  "returnType": {
+    "type": "ReturnType<() => {type}>",
+    "make": "{it}",
+    "read": "{from}"
+  },
+  "parameters": {
+    "type": "Parameters<(a: {type}) => void>",
+    "make": "[{it}]",
+    "read": "{from}[0]"
+  },
+  "awaited": {
+    "type": "Awaited<Promise<{type}>>",
+    "make": "{it}",
+    "read": "{from}",
+    "without": "promise promiseLike"
+  },
+  "noInfer": {
+    "type": "NoInfer<{type}>",
+    "make": "{it}",
+    "read": "{from}"
+  },
+  "instanceType": {
+    "type": "InstanceType<new () => { a: {type} }>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "constructorParameters": {
+    "type": "ConstructorParameters<new (a: {type}) => object>",
+    "make": "[{it}]",
+    "read": "{from}[0]"
+  },
+  "thisParameter": {
+    "type": "ThisParameterType<(this: { a: {type} }) => void>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "classTypeParameter": {
+    "type": "InstanceType<typeof Made{number}<{type}>>",
+    "make": "new Made{number}<{type}>({it})",
+    "read": "{from}.a",
+    "module": "const Made{number} = class<Value> { constructor(public a: Value) {} };"
+  },
+  "methodParameter": {
+    "type": "{ a<Value>(given: Value): {type} }",
+    "make": "{ a<Value>(_given: Value): {type} { return {it}; } }",
+    "read": "{from}.a(1)"
+  },
+  "methodOptional": {
+    "type": "{ a?(): {type} }",
+    "make": "{ a(): {type} { return {it}; } }",
+    "read": "{from}.a!()"
+  },
+  "callSignatureParameter": {
+    "type": "{ <Value>(given: Value): {type} }",
+    "make": "<Value,>(_given: Value): {type} => ({it})",
+    "read": "({from})(1)"
+  },
+  "constructSignatureParameter": {
+    "type": "{ new <Value>(given: Value): { a: {type} } }",
+    "make": "class<Value> { a: {type} = {it}; constructor(_given: Value) {} }",
+    "read": "new ({from})(1).a"
+  },
+  "constructorTypeParameter": {
+    "type": "(new <Value>(given: Value) => { a: {type} })",
+    "make": "class<Value> { a: {type} = {it}; constructor(_given: Value) {} }",
+    "read": "new ({from})(1).a"
+  },
+  "indexSignatureReadonly": {
+    "type": "{ readonly [key: string]: {type} }",
+    "make": "{ a: {it} }",
+    "read": "{from}[\"a\"]!"
+  },
+  "variance": {
+    "type": "Shape{number}<{type}>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "interface Shape{number}<out Value> { readonly a: Value }"
+  },
+  "constParameter": {
+    "type": "ReturnType<typeof shown{number}<{type}>>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "declare function shown{number}<const Value>(): { a: Value };"
+  },
+  "setterType": {
+    "type": "{ get a(): {type}; set a(given: {type}) }",
+    "make": "{ a: {it} }",
+    "read": "{from}.a"
+  },
+  "anyBeside": {
+    "type": "{ a: {type}; b: any }",
+    "make": "{ a: {it}, b: 1 }",
+    "read": "{from}.a"
+  },
+  "bigintBeside": {
+    "type": "{ a: {type}; b: bigint }",
+    "make": "{ a: {it}, b: 1n }",
+    "read": "{from}.a"
+  },
+  "recordOfObjects": {
+    "type": "Record<string, { a: {type} }>",
+    "make": "{ b: { a: {it} } }",
+    "read": "{from}[\"b\"]!.a"
+  },
+  "importTypeGeneric": {
+    "type": "import(\"./shapes{number}\").Shape<{type}>",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "file": "export interface Shape<Value> { a: Value }"
+  },
+  "importType": {
+    "type": "import(\"./shapes{number}\").Shape",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "file": ["export interface Shape { a: {type} }"],
+    "without": "literalSymbol"
+  },
+  "importTypeAlias": {
+    "type": "import(\"./shapes{number}\").Alias",
+    "make": "{it}",
+    "read": "{from}",
+    "file": ["export type Alias = {type};"],
+    "without": "literalSymbol"
+  },
+  "importedInterface": {
+    "type": "Shape{number}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "import type { Shape as Shape{number} } from \"./shapes{number}\";",
+    "file": ["export interface Shape { a: {type} }"],
+    "without": "literalSymbol"
+  },
+  "importedWithAttributes": {
+    "type": "Shape{number}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "import type { Shape as Shape{number} } from \"./shapes{number}\" with { \"resolution-mode\": \"import\" };",
+    "file": "export interface Shape { a: {type} }",
+    "without": "literalSymbol"
+  },
+  "importTypeAttributes": {
+    "type": "import(\"./shapes{number}\", { with: { \"resolution-mode\": \"import\" } }).Shape",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "file": "export interface Shape { a: {type} }",
+    "without": "literalSymbol"
+  },
+  "moduleAugmented": {
+    "type": "Shape{number}",
+    "make": "{ a: {it}, b: 1 }",
+    "read": "{from}.a",
+    "module": [
+      "import type { Shape as Shape{number} } from \"./shapes{number}\";",
+      "declare module \"./shapes{number}\" { interface Shape { a: {type} } }"
+    ],
+    "file": "export interface Shape { b: number }"
+  },
+  "ambientModule": {
+    "type": "Shape{number}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "import type { Shape as Shape{number} } from \"shapes{number}\";",
+    "declaration": "declare module \"shapes{number}\" { import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\"; export interface Shape { a: {type} } }",
+    "alone": true
+  },
+  "ambientModuleAttributes": {
+    "type": "Shape{number}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "import type { Shape as Shape{number} } from \"a.text{number}\" with { type: \"text\" };",
+    "declaration": "declare module \"*.text{number}\" with { type: \"text\" } { import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\"; export interface Shape { a: {type} } }",
+    "alone": true
+  },
+  "globalInterface": {
+    "type": "Global{inside}",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "module": "declare global { interface Global{inside} { a: {type} } }"
+  },
+  "namespaceExport": {
+    "type": "Global{inside}.Shape",
+    "make": "{ a: {it} }",
+    "read": "{from}.a",
+    "declaration": "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\nexport interface Shape { a: {type} }\nexport as namespace Global{inside};\n",
+    "alone": true
+  }
+}

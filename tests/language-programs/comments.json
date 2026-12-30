@@ -1,0 +1,251 @@
+{
+  "functionSignature": ["/** @type {() => Amount} */", "export function use() { return {it}; }"],
+  "variableSignature": ["/** @type {() => Amount} */", "export const use = () => {it};"],
+  "expressionSignature": [
+    "/** @type {() => Amount} */",
+    "export const use = function () { return {it}; };"
+  ],
+  "returns": ["/** @returns {Amount} */", "export function use() { return {it}; }"],
+  "returnsArrow": ["/** @returns {Amount} */", "export const use = () => {it};"],
+  "parameter": [
+    "/** @param {Amount} given @returns {Amount} */",
+    "function same(given) { return given; }",
+    "/** @returns {Amount} */",
+    "export function use() { return same({it}); }"
+  ],
+  "parameterOptional": [
+    "/** @param {Amount} [given] @returns {Amount} */",
+    "function same(given = {it}) { return given; }",
+    "/** @returns {Amount} */",
+    "export function use() { return same(); }"
+  ],
+  "variable": [
+    "/** @type {Amount} */",
+    "const held = {it};",
+    "/** @returns {Amount} */",
+    "export function use() { return held; }"
+  ],
+  "written": [
+    "/** @type {Amount} */",
+    "let held = 1;",
+    "/** @returns {Amount} */",
+    "export function use() { held = {it}; return held; }"
+  ],
+  "field": [
+    "class Made {",
+    "  /** @type {Amount} */",
+    "  held = {it};",
+    "}",
+    "/** @returns {Amount} */",
+    "export function use() { return new Made().held; }"
+  ],
+  "fieldInConstructor": [
+    "class Made {",
+    "  constructor() {",
+    "    /** @type {Amount} */",
+    "    this.held = {it};",
+    "  }",
+    "}",
+    "/** @returns {Amount} */",
+    "export function use() { return new Made().held; }"
+  ],
+  "methodSignature": [
+    "class Made {",
+    "  /** @type {() => Amount} */",
+    "  held() { return {it}; }",
+    "}",
+    "/** @returns {Amount} */",
+    "export function use() { return new Made().held(); }"
+  ],
+  "getter": [
+    "class Made {",
+    "  /** @returns {Amount} */",
+    "  get held() { return {it}; }",
+    "}",
+    "/** @returns {Amount} */",
+    "export function use() { return new Made().held; }"
+  ],
+  "property": [
+    "const made = {",
+    "  /** @type {Amount} */",
+    "  held: {it},",
+    "};",
+    "/** @returns {Amount} */",
+    "export function use() { return made.held; }"
+  ],
+  "propertyShorthand": [
+    "const held = {it};",
+    "const made = {",
+    "  /** @type {Amount} */",
+    "  held,",
+    "};",
+    "/** @returns {Amount} */",
+    "export function use() { return made.held; }"
+  ],
+  "propertyMethod": [
+    "const made = {",
+    "  /** @type {() => Amount} */",
+    "  held() { return {it}; },",
+    "};",
+    "/** @returns {Amount} */",
+    "export function use() { return made.held(); }"
+  ],
+  "propertyWritten": [
+    "/** @type {{ held?: number }} */",
+    "const made = {};",
+    "/** @type {Amount} */",
+    "made.held = {it};",
+    "/** @returns {Amount} */",
+    "export function use() { return made.held ?? 1; }"
+  ],
+  "cast": [
+    "/** @returns {Amount} */",
+    "export function use() { return /** @type {Amount} */ ({it}); }"
+  ],
+  "satisfies": [
+    "/** @satisfies {Amount} */",
+    "const held = {it};",
+    "/** @returns {Amount} */",
+    "export function use() { return held; }"
+  ],
+  "callback": [
+    "/**",
+    " * @callback Reads",
+    " * @returns {Amount}",
+    " */",
+    "/** @type {Reads} */",
+    "export const use = () => {it};"
+  ],
+  "typedefProperty": [
+    "/**",
+    " * @typedef {object} Shape",
+    " * @property {Amount} held",
+    " */",
+    "/** @returns {Shape} */",
+    "function made() { return { held: {it} }; }",
+    "/** @returns {Amount} */",
+    "export function use() { return made().held; }"
+  ],
+  "template": [
+    "/**",
+    " * @template Value",
+    " * @param {Value} given",
+    " * @returns {Value}",
+    " */",
+    "function same(given) { return given; }",
+    "/** @returns {Amount} */",
+    "export function use() { return same({it}); }"
+  ],
+  "overload": [
+    "/**",
+    " * @overload",
+    " * @param {Amount} given",
+    " * @returns {Amount}",
+    " */",
+    "/**",
+    " * @param {number} given",
+    " * @returns {number}",
+    " */",
+    "function same(given) { return given; }",
+    "/** @returns {Amount} */",
+    "export function use() { return same({it}); }"
+  ],
+  "thisType": [
+    "/**",
+    " * @this {{ held: Amount }}",
+    " * @returns {Amount}",
+    " */",
+    "function read() { return this.held; }",
+    "/** @returns {Amount} */",
+    "export function use() { return read.call({ held: {it} }); }"
+  ],
+  "nullable": [
+    "/** @returns {?Amount} */",
+    "function made() { return {it}; }",
+    "/** @returns {Amount} */",
+    "export function use() { return made() ?? 1; }"
+  ],
+  "defaultExport": [
+    "import made from \"./main.js\";",
+    "/** @type {Amount} */",
+    "export default {it};",
+    "/** @returns {Amount} */",
+    "export function use() { return made; }"
+  ],
+  "nonNullable": ["/** @returns {!Amount} */", "export function use() { return {it}; }"],
+  "optional": [
+    "/** @param {Amount=} given @returns {Amount} */",
+    "function given(given) { return given ?? 1; }",
+    "/** @returns {Amount} */",
+    "export function use() { return given({it}); }"
+  ],
+  "rest": [
+    "/** @param {...Amount} given @returns {Amount} */",
+    "function first(...given) { return given[0] ?? 1; }",
+    "/** @returns {Amount} */",
+    "export function use() { return first({it}); }"
+  ],
+  "anything": [
+    "/** @type {{ held: Amount, other: * }} */",
+    "const made = { held: {it}, other: 1 };",
+    "/** @returns {Amount} */",
+    "export function use() { return made.held; }"
+  ],
+  "augments": [
+    "/** @template Value */",
+    "class Upper {",
+    "  /** @param {Value} given */",
+    "  constructor(given) { this.held = given; }",
+    "}",
+    "/** @augments {Upper<Amount>} */",
+    "class Lower extends Upper {}",
+    "/** @returns {Amount} */",
+    "export function use() { return new Lower({it}).held; }"
+  ],
+  "implements": [
+    "/** @typedef {{ held: Amount }} Shape */",
+    "/** @implements {Shape} */",
+    "class Made { held = {it}; }",
+    "/** @returns {Amount} */",
+    "export function use() { return new Made().held; }"
+  ],
+  "imported": [
+    "/** @import { PositiveOrZeroNumber as Imported } from \"@easter-proven-ts/types\" */",
+    "/** @returns {Imported} */",
+    "export function use() { return {it}; }"
+  ],
+  "described": [
+    "class Made extends Date {",
+    "  /**",
+    "   * Has {@link Made}, {@linkcode Made} and {@linkplain Made}.",
+    "   * @see {Made}",
+    "   * @deprecated",
+    "   * @readonly",
+    "   * @public",
+    "   * @type {Amount}",
+    "   */",
+    "  held = {it};",
+    "  /**",
+    " * @override",
+    " * @returns {string}",
+    " */",
+    "  toString() { return \"\"; }",
+    "  /** @protected */",
+    "  kept = 1;",
+    "  /** @private */",
+    "  hidden = 1;",
+    "}",
+    "/**",
+    " * @throws {Error} Never.",
+    " * @unknown",
+    " * @returns {Amount}",
+    " */",
+    "export function use() { return new Made().held; }"
+  ],
+  "nameReference": [
+    "/** @typedef {{ held: Amount }} Shape */",
+    "/** @see {@link Shape#held} */",
+    "/** @returns {Amount} */",
+    "export function use() { return {it}; }"
+  ]
+}

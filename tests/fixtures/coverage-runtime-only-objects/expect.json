@@ -26,6 +26,18 @@
       "message": "violated at need parameter price (src/destructuring-default-call.ts:3): got -1"
     },
     {
+      "module": "destructuring-default-call.js",
+      "expression": "module.inACallee()",
+      "throws": "ContractViolation",
+      "message": "violated at need parameter price (src/destructuring-default-call.ts:3): got -1"
+    },
+    {
+      "module": "destructuring-default-call.js",
+      "expression": "module.namesAMethod()",
+      "throws": "ContractViolation",
+      "message": "violated at need parameter price (src/destructuring-default-call.ts:3): got -1"
+    },
+    {
       "module": "reflect-apply-argument.js",
       "expression": "module.applied()",
       "throws": "ContractViolation",

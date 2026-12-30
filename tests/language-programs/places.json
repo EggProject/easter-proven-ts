@@ -1,0 +1,299 @@
+{
+  "result": {
+    "result": "return {make};"
+  },
+  "resultVariable": {
+    "result": "const held: {type} = {make};\nreturn held;"
+  },
+  "resultArrow": {
+    "before": "const made = (): {type} => ({make});",
+    "result": "return made();"
+  },
+  "resultMethod": {
+    "module": "class Maker { made(): {type} { return {make}; } }",
+    "result": "return new Maker().made();"
+  },
+  "resultGetter": {
+    "module": "class Maker { get made(): {type} { return {make}; } }",
+    "result": "return new Maker().made;"
+  },
+  "resultCallback": {
+    "module": "function run(make: () => {type}): {type} { return make(); }",
+    "result": "return run((): {type} => ({make}));"
+  },
+  "resultObject": {
+    "result": "return ({make}) satisfies {type};"
+  },
+  "resultAssertion": {
+    "result": "return ({make}) as {type};"
+  },
+  "argument": {
+    "module": [
+      "let kept: {type} = {right};",
+      "function take(given: {type}): void { kept = given; }"
+    ],
+    "before": "take({make});",
+    "result": "return kept;"
+  },
+  "argumentReturned": {
+    "module": "function take(given: {type}): {type} { return given; }",
+    "result": "return take({make});"
+  },
+  "argumentMethod": {
+    "module": "class Taker { take(given: {type}): {type} { return given; } }",
+    "result": "return new Taker().take({make});"
+  },
+  "argumentConstructor": {
+    "module": "class Taker { constructor(readonly held: {type}) {} }",
+    "result": "return new Taker({make}).held;"
+  },
+  "argumentDefault": {
+    "module": "function take(given: {type} = {make}): {type} { return given; }",
+    "result": "return take();"
+  },
+  "argumentGeneric": {
+    "module": "function take<Value>(given: Value): Value { return given; }",
+    "result": "return take<{type}>({make});"
+  },
+  "moduleConstant": {
+    "module": "const held: {type} = {make};",
+    "result": "return held;"
+  },
+  "exportedConstant": {
+    "module": "export const held: {type} = {make};",
+    "result": "return held;"
+  },
+  "moduleVariable": {
+    "module": "let held: {type} = {right};",
+    "before": "held = {make};",
+    "result": "return held;"
+  },
+  "field": {
+    "module": "class Holder { held: {type} = {make}; }",
+    "result": "return new Holder().held;"
+  },
+  "staticField": {
+    "module": "class Holder { static held: {type} = {make}; }",
+    "result": "return Holder.held;"
+  },
+  "fieldWritten": {
+    "module": "class Holder { held: {type} = {right}; }",
+    "before": ["const holder: Holder = new Holder();", "holder.held = {make};"],
+    "result": "return holder.held;"
+  },
+  "property": {
+    "before": "const holder: { held: {type} } = { held: {make} };",
+    "result": "return holder.held;"
+  },
+  "propertyWritten": {
+    "before": ["const holder: { held: {type} } = { held: {right} };", "holder.held = {make};"],
+    "result": "return holder.held;"
+  },
+  "elementPushed": {
+    "before": ["const list: ({type})[] = [];", "list.push({make});"],
+    "result": "return list[0]!;"
+  },
+  "mapWritten": {
+    "before": ["const table: Map<string, {type}> = new Map();", "table.set(\"a\", {make});"],
+    "result": "return table.get(\"a\")!;"
+  },
+  "variable": {
+    "before": "let held: {type} = {make};",
+    "result": "return held;"
+  },
+  "variableOld": {
+    "before": "var held: {type} = {make};",
+    "result": "return held;"
+  },
+  "assignment": {
+    "before": ["let held: {type} = {right};", "held = {make};"],
+    "result": "return held;"
+  },
+  "definite": {
+    "before": ["let held!: {type};", "held = {make};"],
+    "result": "return held;"
+  },
+  "resultExpression": {
+    "before": "const made = function (): {type} { return {make}; };",
+    "result": "return made();"
+  },
+  "resultStatic": {
+    "module": "class Maker { static made(): {type} { return {make}; } }",
+    "result": "return Maker.made();"
+  },
+  "resultObjectMethod": {
+    "before": "const maker = { made(): {type} { return {make}; } };",
+    "result": "return maker.made();"
+  },
+  "resultCallbackBare": {
+    "module": "function run(make: () => {type}): {type} { return make(); }",
+    "result": "return run(() => ({make}));"
+  },
+  "resultGenerator": {
+    "module": "function* made(): Generator<{type}, void, undefined> { yield {make}; }",
+    "result": "return [...made()][0]!;"
+  },
+  "resultAsync": {
+    "module": "async function made(): Promise<{type}> { return {make}; }",
+    "result": "return (await made());",
+    "asynchronous": true
+  },
+  "resultMapped": {
+    "before": "const list: ({type})[] = [1].map((_one: number): {type} => ({make}));",
+    "result": "return list[0]!;"
+  },
+  "fieldPrivate": {
+    "module": "class Holder { #held: {type} = {make}; read(): {type} { return this.#held; } }",
+    "result": "return new Holder().read();"
+  },
+  "fieldAccessor": {
+    "module": "class Holder { accessor held: {type} = {make}; }",
+    "result": "return new Holder().held;"
+  },
+  "fieldParameter": {
+    "module": "class Holder { constructor(readonly held: {type}) {} }",
+    "result": "return new Holder({make}).held;"
+  },
+  "fieldConstructor": {
+    "module": "class Holder { held: {type}; constructor() { this.held = {make}; } }",
+    "result": "return new Holder().held;"
+  },
+  "fieldSetter": {
+    "module": "class Holder { #held: {type} = {right}; get held(): {type} { return this.#held; } set held(given: {type}) { this.#held = given; } }",
+    "before": ["const holder: Holder = new Holder();", "holder.held = {make};"],
+    "result": "return holder.held;"
+  },
+  "fieldStaticBlock": {
+    "module": "class Holder { static held: {type}; static { this.held = {make}; } }",
+    "result": "return Holder.held;"
+  },
+  "elementWritten": {
+    "before": ["const list: ({type})[] = [{right}];", "list[0] = {make};"],
+    "result": "return list[0]!;"
+  },
+  "objectAssigned": {
+    "before": [
+      "const holder: { held: {type} } = { held: {right} };",
+      "Object.assign(holder, { held: {make} });"
+    ],
+    "result": "return holder.held;"
+  },
+  "patternAssigned": {
+    "before": ["let held: {type} = {right};", "[held] = [{make}];"],
+    "result": "return held;"
+  },
+  "patternObjectAssigned": {
+    "before": ["let held: {type} = {right};", "({ held } = { held: {make} });"],
+    "result": "return held;"
+  },
+  "patternDefault": {
+    "before": "const { held = {make} }: { held?: {type} } = {};",
+    "result": "return held;"
+  },
+  "loopVariable": {
+    "before": [
+      "let held: {type} = {right};",
+      "for (held of new Set<{type}>([{make}])) { void 0; }"
+    ],
+    "result": "return held;"
+  },
+  "coalesced": {
+    "before": [
+      "let held: {type} | undefined = undefined as {type} | undefined;",
+      "held ??= {make};"
+    ],
+    "result": "return held!;"
+  },
+  "assertion": {
+    "result": "return (({make}) as {type});"
+  },
+  "assertionUnknown": {
+    "result": "return (({make}) as unknown as {type});"
+  },
+  "assertionParsed": {
+    "result": "return (JSON.parse(\"[]\") as {type}[]).concat([{make}])[0]!;"
+  },
+  "satisfies": {
+    "before": "const held = ({make}) satisfies {type};",
+    "result": "return held;"
+  },
+  "namespaceConstant": {
+    "module": "namespace Space { export const held: {type} = {make}; }",
+    "result": "return Space.held;"
+  },
+  "predicate": {
+    "module": "function isHeld(_given: unknown): _given is {type} { return true; }",
+    "before": [
+      "const given: unknown = {make};",
+      "if (!isHeld(given)) { throw new Error(\"not held\"); }"
+    ],
+    "result": "return given;"
+  },
+  "assertsPredicate": {
+    "module": "function assertHeld(_given: unknown): asserts _given is {type} {}",
+    "before": ["const given: unknown = {make};", "assertHeld(given);"],
+    "result": "return given;"
+  },
+  "using": {
+    "before": "using holder: Disposable & { held: {type} } = { held: {make}, [Symbol.dispose](): void {} };",
+    "result": "return holder.held;"
+  },
+  "parameterRest": {
+    "module": "function take(...given: ({type})[]): {type} { return given[0]!; }",
+    "result": "return take({make});"
+  },
+  "parameterPattern": {
+    "module": "function take({ given }: { given: {type} }): {type} { return given; }",
+    "result": "return take({ given: {make} });"
+  },
+  "parameterThis": {
+    "module": "function take(this: { given: {type} }): {type} { return this.given; }",
+    "result": "return take.call({ given: {make} });"
+  },
+  "parameterCallback": {
+    "module": "function take(given: {type}, read: (given: {type}) => {type}): {type} { return read(given); }",
+    "result": "return take({make}, (given: {type}): {type} => given);"
+  },
+  "argumentTagged": {
+    "module": "function tag<Value>(_texts: TemplateStringsArray, given: Value): Value { return given; }",
+    "result": "return tag<{type}>`a${{make}}`;"
+  },
+  "argumentInstantiated": {
+    "module": "function take<Value>(given: Value): Value { return given; }",
+    "result": "return (take<{type}>)({make});"
+  },
+  "argumentNewGeneric": {
+    "module": "class Taker<Value> { constructor(readonly held: Value) {} }",
+    "result": "return new Taker<{type}>({make}).held;"
+  },
+  "fieldHeritage": {
+    "module": [
+      "class Upper<Value> { constructor(readonly held: Value) {} }",
+      "class Holder extends Upper<{type}> {}"
+    ],
+    "result": "return new Holder({make}).held;"
+  },
+  "fieldInterface": {
+    "module": [
+      "interface Upper<Value> { readonly held: Value }",
+      "class Holder implements Upper<{type}> { readonly held: {type} = {make}; }"
+    ],
+    "result": "return new Holder().held;"
+  },
+  "thrown": {
+    "module": "class Failure extends Error { constructor(readonly held: {type}) { super(\"a\"); } }",
+    "result": [
+      "try { throw new Failure({make}); } catch (error) { if (error instanceof Failure) { return error.held; } }",
+      "throw new Error(\"never\");"
+    ]
+  },
+  "jsxAttribute": {
+    "module": [
+      "let kept: {type} = {right};",
+      "function Show(given: { held: {type} }): JSX.Element { kept = given.held; return { a: 1 }; }"
+    ],
+    "before": "void (<Show held={{make}} />);",
+    "result": "return kept;",
+    "jsx": true
+  }
+}
