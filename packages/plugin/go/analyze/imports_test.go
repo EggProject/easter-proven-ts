@@ -17,6 +17,7 @@ const noModuleDepth = 0
 const (
 	moduleDepthOption   = "maxNodeModuleJsDepth"
 	preserveLinksOption = "preserveSymlinks"
+	typesOption         = "types"
 	uncheckedJavaScript = "TypeScript does not check the types of this JavaScript file"
 	shopInModules       = "src/node_modules/shop/index.js"
 	shopInFolder        = "shop/index.js"

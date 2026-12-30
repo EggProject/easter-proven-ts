@@ -122,5 +122,5 @@ func (analyzer *Analyzer) isOwnSymbol(key *shimast.Node) bool {
 
 // isCaller reports whether a member is a function that calls the one before the point.
 func isCaller(member *shimast.Node) bool {
-	return slices.Contains([]string{bindMethod, "call", "apply"}, textOfKey(keyOfAccess(member)))
+	return callsItsObject(textOfKey(keyOfAccess(member)))
 }

@@ -57,7 +57,7 @@ func TestValuesThatUseEarlierOnesTwiceEnd(test *testing.T) {
 			test.Parallel()
 
 			// The result is not the question here: only a run that ends gives one.
-			analyzePackages(test, packageOfPrices(declaredClamp, code+rightClamp, usedClamp))
+			analyzeProject(test, packageOfPrices(declaredClamp, code+rightClamp, usedClamp))
 		})
 	}
 }
@@ -89,7 +89,7 @@ func TestAPackageFunctionTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 		script := "export function priceOf(amount) {\n" + program.text(steps) + "  return 0;\n}\n"
 		before := allocatedSoFar()
 
-		expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp, script, usedClamp)))
+		expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp, script, usedClamp)))
 
 		return allocatedSoFar() - before
 	}

@@ -134,7 +134,14 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 
 	directory := test.TempDir()
 	for name, text := range texts {
-		writeSource(test, filepath.Join(directory, name), text)
+		place := filepath.Join(directory, name)
+
+		folderError := os.MkdirAll(filepath.Dir(place), settings.TestDirectoryMode)
+		if folderError != nil {
+			test.Fatal(folderError)
+		}
+
+		writeSource(test, place, text)
 	}
 
 	writeSource(test, filepath.Join(directory, settings.ConfigurationFile),

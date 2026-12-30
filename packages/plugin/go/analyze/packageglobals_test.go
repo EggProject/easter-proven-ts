@@ -84,7 +84,7 @@ func TestHarmlessGlobalsStayProven(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
+			expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp,
 				script+"\n"+rightClamp, usedClamp)))
 		})
 	}
@@ -109,7 +109,7 @@ func renamedPackage(project temporaryProject, name string) temporaryProject {
 func TestNameOfAModuleOfARunnerIsNotProven(test *testing.T) {
 	test.Parallel()
 
-	expectMessages(test, analyzePackages(test,
+	expectMessages(test, analyzeProject(test,
 		renamedPackage(packageOfPrices(declaredClamp, rightClamp, usedClamp), "prices")))
 
 	for _, name := range []string{
@@ -138,7 +138,7 @@ func TestQuestionsAboutUnknownValuesHideNothing(test *testing.T) {
 			test.Parallel()
 
 			script := "export function priceOf(amount, parsed) { const seen = " + question + "; return -1; }\n"
-			expectMessages(test, analyzePackages(test, packageOfPrices(
+			expectMessages(test, analyzeProject(test, packageOfPrices(
 				"export declare function priceOf(amount: number, parsed?: object): PositiveOrZeroNumber;\n",
 				script, usedClamp)), wrongResultOf(runningModule))
 		})
@@ -153,7 +153,7 @@ func TestParametersNamedExportsAreNoExports(test *testing.T) {
 	inner := "(function (exports, module, require) { " +
 		"exports.priceOf = () => 0; module.exports = require; })({}, {}, 1); "
 
-	expectMessages(test, analyzePackages(test, commonPackage(inner+"exports.priceOf = () => -1;\n", rightPrices)),
+	expectMessages(test, analyzeProject(test, commonPackage(inner+"exports.priceOf = () => -1;\n", rightPrices)),
 		wrongResultOf(runningModule))
 	expectUndecided(test, commonPackage("(function (exports) { exports.priceOf = () => 0; })(exports);\n", rightPrices))
 }
