@@ -45,7 +45,9 @@ Of an installed package the plugin reads the types, and the JavaScript of [some 
 
 ### The JavaScript of a package
 
-When the project calls a function that a package exports by its name or as its default, or a member of the object that a CommonJS file gives as `module.exports`, and its types give it one signature whose result is written as `number`, `string`, `boolean` or a condition type, also with `| undefined`, the plugin reads the JavaScript that runs for the import. It runs nothing of it, and it does not believe a type that a comment there states. The declared type of other calls is believed without a message, such as that of a method of an exported object or class, and of a result such as `"a" | "b"` or `number | null` ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)).
+For some calls of a function of a package the plugin reads the JavaScript that runs for the import. It reads it for `export function priceOf`, for a default export and for `exports.priceOf = function () {}` of a CommonJS file, when the types of the package give the function one signature with a result such as `number`, `string`, `boolean`, `PositiveOrZeroNumber` or `number | undefined`. It runs nothing of it, and it does not believe a type that a comment there states.
+
+For other calls it believes the declared type without a message ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). These were run: a method of a class or of an object that an ES module exports, a function imported by a name such as `#shop` from the field `imports`, a function with two signatures, and a result such as `"a" | "b"`, `number | null` or `{ size: number }`.
 
 The plugin follows the called name back to the package: through `priceOf!`, `prices["priceOf"]`, a `const` that holds the function, `await import("pricing")`, `import prices = require("pricing")`, and files of the project that export it again with `export { priceOf } from` or `export * from`. It does not follow a `let`, or an object that the project makes, such as `{ ...prices }`, and it does not read a function that is handed on or called through another one, as in `amounts.map(priceOf)` and `priceOf.call(undefined, amount)` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageimports_test.go)).
 
@@ -78,9 +80,9 @@ Do not edit the file in `node_modules`, because the next installation overwrites
 
 ```mermaid
 flowchart TD
-  A["The project calls a function of an installed package"] --> B{"Is it excluded, or is the call or its declared result one that is not read, such as a method of an exported class, several signatures or an object?"}
-  B -->|yes| T["Its JavaScript is not read, and no message says so"]
-  B -->|no| C["Find every file that the import can run, one for each condition in exports that a runner can take"]
+  A["The project calls a function of an installed package"] --> B{"Is it one of the calls whose JavaScript the plugin reads, as described above, and is the package not in exclude?"}
+  B -->|no| T["The declared type is believed, without a message. For a package in exclude the result is an unknown value of that type"]
+  B -->|yes| C["Find every file that the import can run, one for each condition in exports that a runner can take"]
   C --> D{"What does the JavaScript of these files show?"}
   D -->|"every result has the declared type"| E["Passes. The call has the proven conditions too when only ES modules run, no file of the package imports another package, and none hands on a member whose name is only known at run time"]
   D -->|"a result breaks the type in every one of them"| F["CP100 in each file that can run"]
@@ -209,7 +211,7 @@ Tests: [JavaScript with a declaration file](https://github.com/EggProject/easter
 
 #### The conditions that a runner can reach
 
-In `imports` and `exports` of a `package.json` a runner takes the first condition that it sets ([Conditional exports](https://nodejs.org/api/packages.html#conditional-exports)), so the order decides. The plugin reads every condition except `types`, from the first one down to `default`, or until it has read both `import` and `require`, because every runner sets one of these. `"browser": "./src/own.js"` counts before `"default"` and not behind it. Of a list, the targets count up to the first one that every runner takes ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/entryconditions_test.go)).
+In `imports` and `exports` of a `package.json` a runner takes the first condition that it sets ([Conditional exports](https://nodejs.org/api/packages.html#conditional-exports)), so the order decides. The plugin reads the conditions except `types` in the written order. It stops behind `default`, and behind the second of `import` and `require`, when what stands there gives every runner a file, because every runner sets `default` and one of the other two. An object without its own `default`, such as `"import": { "node": "./index.js" }`, does not give every runner a file, so the conditions behind it count too. `"browser": "./src/own.js"` counts before `"default"` and not behind it. Of a list, the targets count up to the first one that every runner takes ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/entryconditions_test.go)).
 
 ### A declaration file that a tool generates
 
