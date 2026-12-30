@@ -59,8 +59,10 @@ type programFlow struct {
 	handled   map[handling]*valueCell
 	resolvers map[*shimast.Node]*entity
 	// hidden are the members that the language and the library read of an entity.
-	hidden    map[hiddenName]*hiddenMember
-	ending    map[string]endingFunction
+	hidden map[hiddenName]*hiddenMember
+	ending map[string]endingFunction
+	// fields are the fields of a page whose write ends.
+	fields    map[string]pageFields
 	bounds    map[*entity]*entity
 	callbacks map[*shimast.Node]*callbackRuns
 	// given follows where the values from outside come from. It is nil for the calls: they
@@ -147,6 +149,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		resolvers:        map[*shimast.Node]*entity{},
 		hidden:           map[hiddenName]*hiddenMember{},
 		ending:           followedFunctions(),
+		fields:           fieldsOfPage(),
 		bounds:           map[*entity]*entity{},
 		callbacks:        map[*shimast.Node]*callbackRuns{},
 		given:            nil,

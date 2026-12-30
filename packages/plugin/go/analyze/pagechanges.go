@@ -39,16 +39,24 @@ func (analyzer *Analyzer) writesPage(target *shimast.Node) bool {
 		analyzer.givenFlow().isChecked(object)
 }
 
-// markupMembers are the members of an element that make other elements from a text and put them into
-// the page. The load event of a new frame runs there at once
-// (https://html.spec.whatwg.org/multipage/iframe-embed-object.html#process-the-iframe-attributes).
-func markupMembers() []string { return []string{"innerHTML", "outerHTML"} }
-
-// writesMarkup reports whether a write can put new elements into the page.
-func writesMarkup(target *shimast.Node) bool {
+// writesMarkup reports whether a write can put new elements into the page, or run a script: the lists of
+// the fields say so, and a field that is in none of them can.
+func (analyzer *Analyzer) writesMarkup(target *shimast.Node) bool {
 	name := accessedName(target)
+	if name == nil {
+		return false
+	}
 
-	return name != nil && slices.Contains(markupMembers(), name.Text())
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+	if symbol == nil || !isFieldOfPage(symbol, analyzer.checker.GetTypeAtLocation(target.Expression())) ||
+		isInertField(symbol) {
+		return false
+	}
+
+	fields, isListed := analyzer.givenFlow().fields[symbol.Parent().Name()+memberSeparator+symbol.Name()]
+
+	return !isListed || fields.raises == insertsNodes ||
+		fields.raises == changesText && analyzer.givenFlow().events.makesScripts
 }
 
 // belongsToPage reports whether a page declares every type that an expression can have.

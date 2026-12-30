@@ -374,3 +374,56 @@ export function f(node: Element): void { let current: Element | null = node; whi
 === query in a while
 want: [CP200] Contract not proven for end of the while loop in f
 export function f(node: Element): void { while (node.querySelector("a") !== null) { console.log("a"); } }
+
+=== popstate address
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(): void { window.addEventListener("popstate", (): void => { location.hash = "a"; }); location.hash = "b"; }
+
+=== toggle dialog
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(dialog: HTMLDialogElement): void { dialog.addEventListener("beforetoggle", (): void => { dialog.close(); dialog.showModal(); }); dialog.showModal(); }
+
+=== reset circle
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(form: HTMLFormElement): void { form.addEventListener("reset", (): void => { form.reset(); }); form.reset(); }
+
+=== form data circle
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(form: HTMLFormElement): void { form.addEventListener("formdata", (): void => { console.log(new FormData(form).get("a")); }); console.log(new FormData(form).get("a")); }
+
+=== invalid circle
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(field: HTMLInputElement): void { field.oninvalid = (): void => { field.checkValidity(); }; field.checkValidity(); }
+
+=== popover field
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(node: HTMLElement): void { node.addEventListener("beforetoggle", (): void => { node.popover = null; node.popover = "auto"; node.showPopover(); }); node.popover = null; }
+
+=== request that waits
+want: [CP200] End not proven for request.open("GET", "/a", false) in f
+export function f(): void { const request = new XMLHttpRequest(); request.open("GET", "/a", false); request.send(); }
+
+=== walker with a filter
+want: [CP200] End not proven for document.createTreeWalker(root, NodeFilter.SHOW_ALL, filter) in f
+export function f(root: Node, filter: NodeFilter): TreeWalker { return document.createTreeWalker(root, NodeFilter.SHOW_ALL, filter); }
+
+=== field in no list
+want: [CP200] End not proven for video.disablePictureInPicture in f
+export function f(video: HTMLVideoElement): void { video.disablePictureInPicture = true; }
+
+=== assigned address
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(): void { window.addEventListener("popstate", (): void => { Object.assign(location, { hash: "a" }); }); location.hash = "b"; }
+
+=== address behind a key
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(key: "hash" | "search"): void { window.addEventListener("popstate", (): void => { location[key] = "a"; }); location.hash = "b"; }
+
+=== listener in parts of a text
+want: [CP200] End not proven for node.insertAdjacentHTML("beforeend", "<iframe on" + event + "=again()></iframe>") in again
+export function again(node: Element, event: string): void { node.insertAdjacentHTML("beforeend", "<iframe on" + event + "=again()></iframe>"); }
+
+=== text of a script
+want: [CP200] End not proven for the recursion run -> run
+function run(): void { const made = document.createElement("script"); document.body.append(made); made.textContent = "window.dispatchEvent(new Event('go'))"; }
+export function f(): void { window.addEventListener("go", run); run(); }

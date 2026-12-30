@@ -10,7 +10,7 @@ import (
 
 // callbackWay is what a function of the library does with the functions that it
 // gets.
-type callbackWay int
+type callbackWay uint8
 
 const (
 	// runsCallbacks calls them before it returns, or in the queue of microtasks,
@@ -35,8 +35,11 @@ type endingFunction struct {
 	// clause is the clause of the specification that shows it: a clause of
 	// ECMAScript (https://tc39.es/ecma262/), or a full address.
 	clause string
+	// events are the names of the events of a page that it raises, for raisesNamed.
+	events string
 	// calls are the names of the methods that it calls on what it gets.
-	calls     string
+	calls string
+	// callbacks is what it does with the functions that it gets.
 	callbacks callbackWay
 	// converts says that it converts or reads what it gets, so that toString,
 	// valueOf, toJSON, an accessor or an iterator of the project runs.
@@ -74,8 +77,8 @@ type endingFunction struct {
 	copies bool
 	// defines says that it writes the members or the prototype of an object by their names.
 	defines bool
-	// alone says that only a call without arguments ends.
-	alone bool
+	// plainFrom is the position from which on an argument leaves a call undecided (isPlainCall).
+	plainFrom uint8
 	// raises are the events of a page whose listeners it runs before it returns.
 	raises raisedEvents
 }
@@ -217,7 +220,8 @@ func behaving(way callbackWay) endingFunction {
 		clause: "", callbacks: way, converts: false, texts: false, apart: false,
 		overrides: false, species: false, deep: false, held: false,
 		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
-		indexed: false, copies: false, defines: false, alone: false, raises: raisesNothing,
+		indexed: false, copies: false, defines: false, plainFrom: settings.EmptyLength, raises: raisesNothing,
+		events: "",
 	}
 }
 
@@ -230,15 +234,22 @@ func endingFunctions() map[string]endingFunction {
 	for _, group := range slices.Concat(
 		listFunctions(), collectionFunctions(), bufferFunctions(), textFunctions(), numberFunctions(),
 		languageFunctions(), timeFunctions(), objectFunctions(), promiseFunctions(), webFunctions(), pageFunctions(),
-		exchangeFunctions(), canvasFunctions(),
+		exchangeFunctions(), canvasFunctions(), treeReaders(), stateReaders(),
 	) {
 		maps.Copy(functions, group.members())
 	}
 
-	for _, group := range slices.Concat(
+	addWhole(functions, slices.Concat(
 		constructingFunctions(), symbolFunctions(), plainFunctions(), platformFunctions(), webConstructors(),
-		pageConstructors(), nodeFunctions(), pageCollectionFunctions(),
-	) {
+		pageConstructors(), objectConstructors(), nodeFunctions(), pageCollectionFunctions(),
+	))
+
+	return functions
+}
+
+// addWhole adds functions whose names have their owner already, and whose prefix is the whole address.
+func addWhole(functions map[string]endingFunction, groups []endingGroup) {
+	for _, group := range groups {
 		function := group.behaviour
 		function.clause = group.prefix
 
@@ -246,8 +257,6 @@ func endingFunctions() map[string]endingFunction {
 			functions[name] = function
 		}
 	}
-
-	return functions
 }
 
 // followedFunctions are all functions that end, by their names.
@@ -257,7 +266,8 @@ func followedFunctions() map[string]endingFunction {
 		maps.Copy(functions, group.members())
 	}
 
-	functions["FormData.new"] = emptyFormData()
+	addWhole(functions, raisingConstructors())
+
 	for _, name := range listedNames("scroll scrollBy scrollTo") {
 		functions[name] = functions["Window"+memberSeparator+name]
 	}
@@ -868,7 +878,7 @@ func webFunctions() []endingGroup {
 				"time timeEnd timeLog trace warn",
 			reads.runningOwn().readingTrees(),
 		},
-		{"ParentNode", document + "parentnode-", "querySelector querySelectorAll", reads.finding()},
+		{parentTypeName, document + "parentnode-", "querySelector querySelectorAll", reads.finding()},
 		{"Document NonElementParentNode", document + "nonelementparentnode-", "getElementById", reads.finding()},
 		{
 			searchParametersName, address + "urlsearchparams-", "append delete get getAll has set sort",

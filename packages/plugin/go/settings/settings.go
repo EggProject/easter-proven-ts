@@ -64,6 +64,16 @@ const (
 	LayoutViewAddress = "https://drafts.csswg.org/cssom-view/"
 	StyleAddress      = "https://drafts.csswg.org/cssom/"
 	UserEventsAddress = "https://w3c.github.io/uievents/"
+	// SelectionAddress is the specification of what a person selected.
+	SelectionAddress  = "https://www.w3.org/TR/selection-api/"
+	AnimationsAddress = "https://drafts.csswg.org/web-animations-1/"
+	// AccessibilityAddress and the next ones are the specifications of single fields of elements.
+	AccessibilityAddress = "https://www.w3.org/TR/wai-aria-1.2/"
+	DrawingAddress       = "https://www.w3.org/TR/SVG2/types.html"
+	FileEntriesAddress   = "https://wicg.github.io/entries-api/"
+	GeometryAddress      = "https://www.w3.org/TR/geometry-1/"
+	MediaCaptureAddress  = "https://w3c.github.io/html-media-capture/"
+	ShadowAddress        = "https://drafts.csswg.org/css-shadow-1/"
 	// IdleCallbackAddress is the standard of requestIdleCallback.
 	IdleCallbackAddress   = "https://w3c.github.io/requestidlecallback/"
 	IntersectionAddress   = "https://w3c.github.io/IntersectionObserver/"

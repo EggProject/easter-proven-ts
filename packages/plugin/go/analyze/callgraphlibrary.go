@@ -249,7 +249,7 @@ func (flow *programFlow) throwGiven(run *libraryRun) {
 // do everything, and nothing shows that it ends.
 func (flow *programFlow) libraryRun(call *callFlow, target *entity, name string) *libraryRun {
 	behaviour, isListed := flow.ending[listedName(name)]
-	isListed = isListed && (!behaviour.alone || len(call.arguments) == settings.EmptyLength)
+	isListed = isListed && behaviour.isPlainCall(call.site)
 
 	if isListed {
 		call.known = true
@@ -497,31 +497,37 @@ const (
 // mix gives the members of every argument of Object.assign to the first one, and
 // runs the setters of the first one.
 func (flow *programFlow) mix(call *callFlow) {
+	setsFields := flow.writeAssigned(call.site)
+
 	for _, argument := range call.arguments {
 		given := newCell()
 		flow.put(given, flow.outside)
 		flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, given) })
 
 		flow.each(call.arguments[settings.FirstArgument], func(target *entity) {
-			flow.refuseShared(call.site, target)
+			if !setsFields {
+				flow.refuseShared(call.site, target)
+			}
+
 			flow.writeListeners(call, target, given)
-			flow.each(argument, func(held *entity) {
-				flow.put(target.copies, held)
-				// It writes a member __proto__ as an assignment does.
-				flow.move(flow.member(held, ancestorMember), target.parents)
-				flow.move(flow.member(held, anyMember), target.parents)
-			})
-			flow.each(target.setters, func(accessor *entity) {
-				flow.runHidden(
-					call.site,
-					accessor,
-					call.arguments[settings.FirstArgument],
-					[]*valueCell{given},
-					flow.ignored,
-				)
-			})
+			flow.mixInto(call, target, argument, given)
 		})
 	}
+}
+
+// mixInto is mix for one target and one argument, whose members are given.
+func (flow *programFlow) mixInto(call *callFlow, target *entity, argument, given *valueCell) {
+	flow.each(argument, func(held *entity) {
+		flow.put(target.copies, held)
+		// It writes a member __proto__ as an assignment does.
+		flow.move(flow.member(held, ancestorMember), target.parents)
+		flow.move(flow.member(held, anyMember), target.parents)
+	})
+	flow.each(target.setters, func(accessor *entity) {
+		flow.runHidden(
+			call.site, accessor, call.arguments[settings.FirstArgument], []*valueCell{given}, flow.ignored,
+		)
+	})
 }
 
 // madeBy is the object that the library makes at a place. The names of its

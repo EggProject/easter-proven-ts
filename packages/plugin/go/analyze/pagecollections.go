@@ -147,11 +147,18 @@ func (page *pageGrowth) adds(node *shimast.Node) bool {
 
 // takes reports whether a node can take something out of a page: then nothing says that the
 // collection gets longer.
-func (page *pageGrowth) takes(node *shimast.Node) bool {
+func (*pageGrowth) takes(node *shimast.Node) bool {
 	name := accessedName(skipOuter(node))
 
 	return name != nil && slices.Contains([]string{
-		"clear", "deleteRow", deleteMethod, "remove", "removeChild", "removeItem", "replaceChild", "replaceChildren",
+		"clear",
+		"deleteRow",
+		deleteMethod,
+		removeMethod,
+		"removeChild",
+		"removeItem",
+		"replaceChild",
+		"replaceChildren",
 		"replaceWith",
 	}, name.Text())
 }
@@ -174,24 +181,33 @@ func (page *pageGrowth) addsByCall(call *shimast.Node) bool {
 		return false
 	}
 
-	object := callee.Expression()
-	last := arguments[len(arguments)-singleArgument]
+	if page.isHeld(callee.Expression()) {
+		return page.addsName(name.Text(), arguments)
+	}
 
-	switch name.Text() {
-	case "append", "appendChild", "insertBefore", "prepend":
-		if page.isHeld(object) {
-			// A list of names and values keeps the ones that it has
-			// (https://url.spec.whatwg.org/#dom-urlsearchparams-append).
-			return page.keepsPairs()
-		}
+	return page.insertsAt(name.Text(), callee.Expression()) && page.makesNode(arguments[settings.FirstArgument])
+}
 
-		return page.isParent(object) && page.makesNode(arguments[settings.FirstArgument])
-	case "after", "before":
-		return page.isElement(object) && page.makesNode(arguments[settings.FirstArgument])
+// insertsAt reports whether a function puts a node among the elements of the collection.
+func (page *pageGrowth) insertsAt(name string, object *shimast.Node) bool {
+	if name == "after" || name == "before" {
+		return page.isElement(object)
+	}
+
+	return isInsertion(name) && page.isParent(object)
+}
+
+// addsName is addsByCall for a call that gives the collection itself a name that it does not have.
+func (page *pageGrowth) addsName(name string, arguments []*shimast.Node) bool {
+	switch name {
+	case appendMethod:
+		// A list of names and values keeps the ones that it has
+		// (https://url.spec.whatwg.org/#dom-urlsearchparams-append).
+		return page.keepsPairs()
 	case addMethod:
-		return page.isHeld(object) && page.isLongerName(last)
+		return page.isLongerName(arguments[len(arguments)-singleArgument])
 	case "setItem":
-		return page.isHeld(object) && page.isNewKey(arguments[settings.FirstArgument])
+		return page.isNewKey(arguments[settings.FirstArgument])
 	default:
 		return false
 	}
@@ -207,7 +223,7 @@ func (page *pageGrowth) addsByText(assignment *shimast.Node) bool {
 		return false
 	}
 
-	return name.Text() == "innerHTML" || name.Text() == "search"
+	return name.Text() == markupMember || name.Text() == "search"
 }
 
 // appends reports whether an assignment writes the old text of its target with another one behind it.
@@ -237,14 +253,14 @@ func (page *pageGrowth) isHeld(object *shimast.Node) bool {
 // node of node.children.
 func (page *pageGrowth) isParent(object *shimast.Node) bool {
 	return page.held.Kind == shimast.KindPropertyAccessExpression &&
-		slices.Contains([]string{"childNodes", "children", "searchParams"}, page.held.Name().Text()) &&
+		slices.Contains([]string{childNodesList, childrenList, "searchParams"}, page.held.Name().Text()) &&
 		page.analyzer.isSamePath(skipOuter(object), skipOuter(page.held.Expression()))
 }
 
 // isElement reports whether an expression names the child that the loop reads.
 func (page *pageGrowth) isElement(object *shimast.Node) bool {
 	return page.held.Kind == shimast.KindPropertyAccessExpression &&
-		slices.Contains([]string{"childNodes", "children"}, page.held.Name().Text()) &&
+		slices.Contains([]string{childNodesList, childrenList}, page.held.Name().Text()) &&
 		page.loop.Kind == shimast.KindForOfStatement && page.namesElement(object)
 }
 
@@ -261,7 +277,7 @@ func (page *pageGrowth) namesElement(expression *shimast.Node) bool {
 // already only moves. A text is a node, but no element.
 func (page *pageGrowth) makesNode(node *shimast.Node) bool {
 	node = page.analyzer.behindConstant(skipOuter(node))
-	isElement := page.held.Name().Text() == "children"
+	isElement := page.held.Name().Text() == childrenList
 
 	if page.analyzer.isPrimitive(node) {
 		return !isElement

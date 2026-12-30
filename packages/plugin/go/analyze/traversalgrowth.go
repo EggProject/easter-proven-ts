@@ -899,7 +899,7 @@ func (growth *growthSearch) addsKey(code, key *shimast.Node) {
 // name of an object that can be one of these. The setter of an object of another
 // program, which can add an element too, is stopped by the check of guardGrowth.
 func (growth *growthSearch) inWrite(target *shimast.Node) {
-	if writesMarkup(target) {
+	if growth.analyzer.writesMarkup(target) {
 		growth.inPlace(target, "")
 	}
 

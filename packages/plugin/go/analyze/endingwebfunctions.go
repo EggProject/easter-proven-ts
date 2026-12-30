@@ -11,6 +11,15 @@ import (
 const (
 	elementTypeName = "Element"
 	itemFunction    = "item"
+	parentTypeName  = "ParentNode"
+	pageElementName = "HTMLElement"
+	markupMember    = "innerHTML"
+	childNodesList  = "childNodes"
+	childrenList    = "children"
+	appendMethod    = "append"
+	removeMethod    = "remove"
+	selectionReader = "getSelection"
+	validityMethods = "checkValidity reportValidity"
 	abortMethod     = "abort"
 	addressName     = "URL"
 	formDataName    = "FormData"
@@ -56,7 +65,7 @@ func pageWriters() []endingGroup {
 
 	reads, texts := behaving(readsCallbacks).converting(), behaving(readsCallbacks).convertingTexts()
 
-	return slices.Concat(elementWriters(), eventRaisers(), []endingGroup{
+	return slices.Concat(elementWriters(), treeChangers(), eventRaisers(), namedRaisers(), []endingGroup{
 		{headersName, settings.FetchAddress + "#dom-headers-", "append delete set", texts},
 		{formDataName, settings.FormDataAddress + "#dom-formdata-", "append delete set", texts},
 		{storageName, pages + "webstorage.html#dom-storage-", "clear removeItem setItem", texts},
@@ -95,9 +104,9 @@ func elementWriters() []endingGroup {
 		{nodeName, document + nodePart, "appendChild insertBefore replaceChild", inserts},
 		{nodeName, document + nodePart, "cloneNode", keeps},
 		{nodeName, document + nodePart, "normalize removeChild", texts},
-		{"ParentNode", document + "parentnode-", "append prepend replaceChildren", inserts},
+		{parentTypeName, document + "parentnode-", "append prepend replaceChildren", inserts},
 		{"ChildNode", document + "childnode-", "after before replaceWith", inserts},
-		{"ChildNode", document + "childnode-", "remove", texts},
+		{"ChildNode", document + "childnode-", removeMethod, texts},
 		{elementTypeName, document + elementPart, "insertAdjacentElement", inserts},
 		{
 			elementTypeName,
@@ -108,12 +117,6 @@ func elementWriters() []endingGroup {
 		{elementTypeName, document + elementPart, "insertAdjacentText removeAttribute removeAttributeNS " +
 			"setAttribute setAttributeNS toggleAttribute", texts},
 		{"DOMTokenList", document + "domtokenlist-", "add remove replace toggle", texts},
-		{"HTMLSelectElement", settings.WebPagesAddress + "form-elements.html#dom-select-", "add", inserts},
-		{"HTMLSelectElement", settings.WebPagesAddress + "form-elements.html#dom-select-", "remove", texts},
-		{"HTMLTableElement", settings.WebPagesAddress + "tables.html#dom-table-", "createCaption createTBody " +
-			"createTFoot createTHead deleteCaption deleteRow deleteTFoot deleteTHead insertRow", texts},
-		{"HTMLTableRowElement", settings.WebPagesAddress + "tables.html#dom-tr-", "deleteCell insertCell", texts},
-		{"HTMLTableSectionElement", settings.WebPagesAddress + "tables.html#dom-tbody-", "deleteRow insertRow", texts},
 	}
 }
 
@@ -131,18 +134,9 @@ func eventRaisers() []endingGroup {
 	return []endingGroup{
 		{"EventTarget", settings.DocumentAddress + "#dom-eventtarget-", "dispatchEvent", raising(raisesGiven)},
 		{"AbortController", settings.DocumentAddress + "#dom-abortcontroller-", abortMethod, raising(raisesAbort)},
-		{"HTMLElement", pages, "click", raising(raisesAll)},
+		{pageElementName, pages, "click", raising(raisesAll)},
 		{"HTMLOrSVGOrMathMLElement", pages, "blur focus", raising(raisesFocus)},
 	}
-}
-
-// emptyFormData is the constructor of FormData. With a form it raises an event (https://
-// html.spec.whatwg.org/multipage/form-control-infrastructure.html#constructing-the-form-data-set).
-func emptyFormData() endingFunction {
-	making := behaving(readsCallbacks)
-	making.clause, making.alone = settings.FormDataAddress+"#dom-formdata", true
-
-	return making
 }
 
 // pageFunctions are the functions of a web page: its elements, its events, its requests and

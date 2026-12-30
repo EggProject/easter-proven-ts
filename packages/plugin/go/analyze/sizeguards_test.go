@@ -468,12 +468,18 @@ export function show(): void {
 }`, checksLimit},
 		"the first child again and again": {`
 export function clear(node: Element): void { while (node.firstChild) { node.firstChild.remove(); } }`, checksLimit},
-		"the rows of a table": {`
+		"the rows of a table": {
+			`
 export function clear(table: HTMLTableElement): void { while (table.rows.length > 1) { table.deleteRow(1); } }`,
-			checksLimit},
-		"children up to a number": {`
-export function fill(node: Element): void { while (node.children.length < 5) { node.append(document.createElement("i")); } }`,
-			checksLimit},
+			checksLimit,
+		},
+		"children up to a number": {
+			`
+export function fill(node: Element): void {
+  while (node.children.length < 5) { node.append(document.createElement("i")); }
+}`,
+			checksLimit,
+		},
 		"the parents of a node": {`
 export function climb(node: Element): void {
   let current: Element | null = node;

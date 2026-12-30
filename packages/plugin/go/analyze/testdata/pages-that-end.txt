@@ -298,3 +298,42 @@ export function f(node: Element): number { let count = 0; for (let current = nod
 
 === siblings removed
 export function f(node: Element): void { let current = node.nextSibling; while (current) { const next = current.nextSibling; current.remove(); current = next; } }
+
+=== hash circle in a task
+export function f(): void { window.addEventListener("hashchange", (): void => { location.hash = "a"; }); location.hash = "b"; }
+
+=== title
+export function f(): void { window.addEventListener("hashchange", (): void => { document.title = location.hash; }); }
+
+=== history in popstate
+export function f(): void { window.addEventListener("popstate", (): void => { history.replaceState(null, "", "/a"); }); history.pushState(null, "", "/b"); }
+
+=== dialog
+export function f(dialog: HTMLDialogElement, open: HTMLButtonElement): void { open.addEventListener("click", (): void => { dialog.showModal(); }); dialog.addEventListener("click", (): void => { dialog.close(); }); }
+
+=== form values
+export function f(form: HTMLFormElement): void { form.addEventListener("submit", (event: SubmitEvent): void => { event.preventDefault(); console.log(new FormData(form).get("a")); form.reset(); }); }
+
+=== selection
+export function f(input: HTMLInputElement): void { input.addEventListener("focus", (): void => { input.select(); }); input.focus(); }
+
+=== request
+export function f(): void { const request = new XMLHttpRequest(); request.addEventListener("load", (): void => { console.log(request.responseText); }); request.open("GET", "/a", true); request.send(); }
+
+=== walker
+export function f(root: Node): string[] { const all: string[] = []; const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); while (walker.nextNode() !== null) { all.push(walker.currentNode.nodeValue ?? ""); } return all; }
+
+=== style
+export function f(node: HTMLElement): void { node.style.color = "red"; node.style.setProperty("--a", "b"); node.dataset["a"] = "b"; node.ariaLabel = "a"; node.hidden = true; Object.assign(node.style, { color: "red" }); }
+
+=== dictionary
+export function f(): RequestInit { const options: RequestInit = {}; options.method = "POST"; return options; }
+
+=== element behind a map
+export function f(tag: "li" | "p", root: Element): void { root.append(document.createElement(tag)); }
+
+=== text with a name in a tag
+export function f(name: string, root: Element): void { root.innerHTML = `<p data-a="based on ${name}" ${name}="b">on ${name}</p>`; }
+
+=== options with a calculated name
+export function f(node: Element, key: "once" | "passive"): void { node.addEventListener("click", (): void => { console.log("a"); }, { [key]: true }); }

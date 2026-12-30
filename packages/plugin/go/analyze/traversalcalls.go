@@ -402,46 +402,54 @@ func (analyzer *Analyzer) derivedTraversal(file *shimast.SourceFile, call, calle
 // methods of an array read its length once and end.
 func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, callee *shimast.Node) []*traversal {
 	receiver := callee.Expression()
-	name, isNameOrText := analyzer.accessedName(callee)
 	current := analyzer.checker.GetTypeAtLocation(receiver)
-
-	if analyzer.holdsPageCollection(current) {
-		if name != forEachMethod || analyzer.hasPlaces(current) {
-			return nil
-		}
-
-		read := traversalOf(receiver, receiver, callText(file, call))
-		read.whole, read.code = call, call.Arguments()
-
-		return []*traversal{read}
-	}
-
 	kind := analyzer.collectionOf(current)
-	isIterator := kind == noCollection && analyzer.isIterable(receiver) &&
-		(!isNameOrText || slices.Contains([]string{
-			forEachMethod, "toArray", reduceMethod, someMethod, everyMethod, findMethod,
-		}, name))
 
-	if !isIterator && (kind != keyedCollection || name != forEachMethod) {
+	if !analyzer.readsReceiver(callee, kind, current) {
 		return nil
 	}
 
 	read := traversalOf(receiver, receiver, callText(file, call))
 	read.whole, read.code = call, call.Arguments()
 
-	if kind == keyedCollection && len(call.Arguments()) != settings.EmptyLength {
-		analyzer.addCallback(read, call.Arguments()[settings.FirstArgument], current)
+	if kind == keyedCollection {
+		analyzer.addCallback(read, call.Arguments(), current)
 	}
 
 	return []*traversal{read}
 }
 
+// readsReceiver reports whether a method reads its object, whose type and kind are given, to the end.
+func (analyzer *Analyzer) readsReceiver(callee *shimast.Node, kind collection, current *shimchecker.Type) bool {
+	name, isNameOrText := analyzer.accessedName(callee)
+
+	switch {
+	case analyzer.holdsPageCollection(current):
+		return name == forEachMethod && !analyzer.hasPlaces(current)
+	case kind == noCollection:
+		return (!isNameOrText || readsIterator(name)) && analyzer.isIterable(callee.Expression())
+	default:
+		return kind == keyedCollection && name == forEachMethod
+	}
+}
+
+// readsIterator reports whether a method of an iterator reads it to its end.
+func readsIterator(name string) bool {
+	return slices.Contains([]string{
+		forEachMethod, "toArray", reduceMethod, someMethod, everyMethod, findMethod,
+	}, name)
+}
+
 // addCallback adds what the function that forEach of a Set or a Map runs gets: the element,
 // its key and the collection itself, in this order.
-func (analyzer *Analyzer) addCallback(read *traversal, given *shimast.Node, current *shimchecker.Type) {
+func (analyzer *Analyzer) addCallback(read *traversal, given []*shimast.Node, current *shimchecker.Type) {
 	const collectionPosition = 2
 
-	callback := skipOuter(given)
+	if len(given) == settings.EmptyLength {
+		return
+	}
+
+	callback := skipOuter(given[settings.FirstArgument])
 	if !isFunctionExpression(callback) {
 		read.isShared = analyzer.canGetCollection(callback)
 

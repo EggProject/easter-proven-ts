@@ -399,7 +399,8 @@ func (flow *programFlow) writesList(site *shimast.Node) bool {
 // it could write this itself.
 func (flow *programFlow) refuseWritten(held, value *entity, use *memberUse) {
 	isGiven := value.kind == outsideEntity || value.kind == packageEntity
-	if (!isGiven || held.kind == libraryEntity) && !flow.isHandler(use) && !flow.addsGlobal(held, use) {
+	if (!isGiven || held.kind == libraryEntity) && !flow.isHandler(use) && !flow.setsField(use) &&
+		!flow.addsGlobal(held, use) {
 		flow.refuseShared(use.site, held)
 	}
 }
@@ -537,12 +538,12 @@ func (flow *programFlow) undecideOnce(site *shimast.Node, waiting bool, reason s
 // declaredMember adds what the declaration of a member gives. A member of a module or a
 // namespace is a variable, which its own code reads by its name.
 func (flow *programFlow) declaredMember(symbol *shimast.Symbol, use *memberUse) {
-	if symbol == nil {
-		return
-	}
-
 	if use.written != nil {
 		flow.writeDeclared(symbol, use)
+	}
+
+	if symbol == nil {
+		return
 	}
 
 	for _, declaration := range symbol.Declarations() {
@@ -573,6 +574,12 @@ func (flow *programFlow) isListedMethod(declaration *shimast.Node) bool {
 // writeDeclared gives a write to the variable of a module, or to a member that the platform
 // makes a text or a number of.
 func (flow *programFlow) writeDeclared(symbol *shimast.Symbol, use *memberUse) {
+	flow.writePage(symbol, use)
+
+	if symbol == nil {
+		return
+	}
+
 	if symbol.Flags()&shimast.SymbolFlagsVariable != noFlags {
 		flow.move(use.written, flow.variable(symbol))
 	}
@@ -580,10 +587,6 @@ func (flow *programFlow) writeDeclared(symbol *shimast.Symbol, use *memberUse) {
 	isPlatform := slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
 		return isPlatformFile(sourceFileOf(declaration))
 	})
-	if isPlatform && slices.Contains(markupMembers(), symbol.Name()) {
-		flow.runInserted(use.site)
-	}
-
 	if isPlatform && isPrimitiveType(flow.graph.analyzer.checker.GetTypeOfSymbol(symbol)) {
 		flow.convertValue(use.site, use.written)
 	}

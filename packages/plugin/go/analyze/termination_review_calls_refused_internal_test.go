@@ -35,7 +35,7 @@ const (
 func TestEveryFunctionOfTheLibraryIsListed(test *testing.T) {
 	test.Parallel()
 
-	declared, listed, unlisted := declaredFunctions(test), followedFunctions(), unlistedNames(test)
+	declared, listed, unlisted := declaredFunctions(test), followedFunctions(), unlistedNames(test, unlistedFunctions)
 
 	expectDeclared(test, declared, maps.Keys(listed))
 	expectDeclared(test, declared, maps.Keys(unlisted))
@@ -83,6 +83,25 @@ func TestAFunctionThatWritesIsNotReadAsOneThatOnlyReads(test *testing.T) {
 func declaredFunctions(test *testing.T) map[string]bool {
 	test.Helper()
 
+	declared := map[string]bool{}
+
+	for _, file := range libraryFiles(test) {
+		addFunctions(file.AsNode(), strings.HasPrefix(baseName(file), languageLibrary), declared)
+	}
+
+	// A member whose name is no text has none.
+	delete(declared, "")
+
+	return declared
+}
+
+// baseName is the name of a file without its folder.
+func baseName(file *shimast.SourceFile) string { return filepath.Base(string(file.FileName())) }
+
+// libraryFiles are the files of the platform in a program that uses the page and Node.js.
+func libraryFiles(test *testing.T) []*shimast.SourceFile {
+	test.Helper()
+
 	directory := realTemporaryDirectory(test)
 	configurationPath := filepath.Join(directory, "tsconfig.json")
 	typeRoots := filepath.ToSlash(filepath.Join(testenvironment.RepositoryRoot(), "node_modules", "@types"))
@@ -105,19 +124,9 @@ func declaredFunctions(test *testing.T) map[string]bool {
 		}
 	})
 
-	declared := map[string]bool{}
-
-	for _, file := range program.TSProgram.GetSourceFiles() {
-		if isPlatformFile(file) {
-			isLanguage := strings.HasPrefix(filepath.Base(string(file.FileName())), languageLibrary)
-			addFunctions(file.AsNode(), isLanguage, declared)
-		}
-	}
-
-	// A member whose name is no text has none.
-	delete(declared, "")
-
-	return declared
+	return slices.DeleteFunc(slices.Clone(program.TSProgram.GetSourceFiles()), func(file *shimast.SourceFile) bool {
+		return !isPlatformFile(file)
+	})
 }
 
 // addFunctions adds the names of the functions that a file declares.
@@ -156,11 +165,11 @@ func namesFunction(node *shimast.Node) bool {
 	}
 }
 
-// unlistedNames reads the names behind the reasons of unlistedFunctions.
-func unlistedNames(test *testing.T) map[string]bool {
+// unlistedNames reads the names behind the reasons of a file in testdata.
+func unlistedNames(test *testing.T, file string) map[string]bool {
 	test.Helper()
 
-	text, readError := fs.ReadFile(os.DirFS("testdata"), unlistedFunctions)
+	text, readError := fs.ReadFile(os.DirFS("testdata"), file)
 	if readError != nil {
 		test.Fatal(readError)
 	}

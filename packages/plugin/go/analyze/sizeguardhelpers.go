@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -136,7 +137,8 @@ func (edits *fileEdits) sizeSource() string {
 			edits.prefix + pairsHelper + "(held)"
 	}
 
-	return edits.pairsSource() + functionKeyword + edits.prefix + sizeHelper + heldParameter + violationPlace + "): number { " +
+	return edits.pairsSource() + functionKeyword + edits.prefix + sizeHelper + heldParameter + violationPlace +
+		"): number { " +
 		"const isView = " + edits.prefix + isViewHelper + "()(held); const size: unknown = " +
 		"isView ? held.buffer.maxByteLength ?? held.byteLength : " + edits.prefix + isArrayHelper +
 		"()(held) || held.size === " + edits.missing() + " ? " + counted + " : held.size; " +
@@ -151,7 +153,8 @@ func (edits *fileEdits) pairsSource() string {
 		return ""
 	}
 
-	return functionKeyword + edits.prefix + pairsHelper + "(held: any): number { const names = held.keys(); let size = 0; " +
+	return functionKeyword + edits.prefix + pairsHelper +
+		"(held: any): number { const names = held.keys(); let size = 0; " +
 		"while (size <= " + strconv.Itoa(longestArray) + " && !names.next().done) { size++; } return size; } "
 }
 
@@ -212,14 +215,16 @@ func (edits *fileEdits) callbackSource() string {
 }
 
 func (edits *fileEdits) limitSource() string {
+	moves := func(direction limitGuard, isWrong string) string {
+		return fmt.Sprintf("direction === %d ? %s : ", direction, isWrong)
+	}
+
 	return functionKeyword + edits.prefix + limitHelper +
 		"(value: any, before: any, direction: number, " + violationPlace +
-		"): any { if (typeof value !== \"number\" || " +
-		"(direction === " + strconv.Itoa(int(neverRises)) + " ? value > before : " +
-		"direction === " + strconv.Itoa(int(neverFalls)) + " ? value < before : " +
-		"direction === " + strconv.Itoa(int(fallsAlways)) + " ? !(value < before && value >= 0 && value % 1 === 0) : " +
-		"direction === " + strconv.Itoa(int(risesAlways)) + " ? !(value > before && value <= " +
-		strconv.Itoa(longestArray) + " && value % 1 === 0) : " +
+		"): any { if (typeof value !== \"number\" || (" +
+		moves(neverRises, "value > before") + moves(neverFalls, "value < before") +
+		moves(fallsAlways, "!(value < before && value >= 0 && value % 1 === 0)") +
+		moves(risesAlways, "!(value > before && value <= "+strconv.Itoa(longestArray)+" && value % 1 === 0)") +
 		"before === " + edits.missing() + " ? value > " + strconv.Itoa(longestArray) + " : value !== before)) { " +
 		edits.stops() + "} return value; } "
 }

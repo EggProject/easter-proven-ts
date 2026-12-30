@@ -33,7 +33,6 @@ const (
 
 // pageLoop is a loop along the nodes of a page.
 type pageLoop struct {
-	kind pageLoopKind
 	// part is the part of the condition that asks whether there is a further node: it is evaluated
 	// in every round.
 	part *shimast.Node
@@ -41,6 +40,7 @@ type pageLoop struct {
 	held *shimast.Node
 	// member is the list of the children that get fewer, or the member that a walk follows.
 	member string
+	kind   pageLoopKind
 }
 
 // endsOnPage reports whether a loop goes along the nodes of a page, and notes its check.
@@ -76,10 +76,10 @@ func (analyzer *Analyzer) pageLoopOf(loop, part *shimast.Node) (pageLoop, bool) 
 		return pageLoop{kind: walksNodes, part: part, held: asked, member: ""}, true
 	}
 
-	if held, member := analyzer.childrenAsked(asked); held != nil {
-		found := pageLoop{kind: emptiesNode, part: part, held: held, member: member}
+	if children := analyzer.childrenAsked(asked); children.parent != nil {
+		found := pageLoop{kind: emptiesNode, part: part, held: children.parent, member: children.list}
 
-		return found, analyzer.inEveryRound(loop, analyzer.takesNodeOf(held))
+		return found, analyzer.inEveryRound(loop, analyzer.takesNodeOf(children.parent))
 	}
 
 	variable := analyzer.variableOf(asked)
@@ -151,9 +151,15 @@ func (analyzer *Analyzer) stepsWalker(expression *shimast.Node) bool {
 		analyzer.belongsToPage(callee.Expression())
 }
 
-// childrenAsked is the node of which an expression reads the first or the last child, and the list
-// of those children, or nil.
-func (analyzer *Analyzer) childrenAsked(expression *shimast.Node) (*shimast.Node, string) {
+// askedChildren are the children of a node in one of its lists.
+type askedChildren struct {
+	parent *shimast.Node
+	list   string
+}
+
+// childrenAsked are the children of which an expression reads the first or the last one. Without them
+// there is no parent.
+func (analyzer *Analyzer) childrenAsked(expression *shimast.Node) askedChildren {
 	name := "hasChildNodes"
 	access := expression
 
@@ -163,17 +169,17 @@ func (analyzer *Analyzer) childrenAsked(expression *shimast.Node) (*shimast.Node
 		name = accessed.Text()
 	}
 
-	list, isKnown := map[string]string{
-		"firstChild": "childNodes", "lastChild": "childNodes", "hasChildNodes": "childNodes",
-		"firstElementChild": "children", "lastElementChild": "children",
+	children, isKnown := map[string]string{
+		"firstChild": childNodesList, "lastChild": childNodesList, "hasChildNodes": childNodesList,
+		"firstElementChild": childrenList, "lastElementChild": childrenList,
 	}[name]
 
 	if !isKnown || access.Kind != shimast.KindPropertyAccessExpression || access.Name().Text() != name ||
 		!analyzer.belongsToPage(access.Expression()) || !isRepeatablePath(access.Expression()) {
-		return nil, ""
+		return askedChildren{parent: nil, list: ""}
 	}
 
-	return access.Expression(), list
+	return askedChildren{parent: access.Expression(), list: children}
 }
 
 // isRepeatablePath reports whether an expression is a variable or this, or a member of one: it can be
@@ -197,25 +203,33 @@ func (analyzer *Analyzer) takesNodeOf(held *shimast.Node) func(node *shimast.Nod
 		node = chainOf(node)
 
 		if written, isWritten := analyzer.writtenMember(node); isWritten {
-			return slices.Contains([]string{"innerHTML", "innerText", lengthProperty, "textContent"}, written)
+			return slices.Contains([]string{markupMember, "innerText", lengthProperty, "textContent"}, written)
 		}
 
-		if node.Kind != shimast.KindCallExpression {
-			return false
-		}
-
-		callee := skipOuter(node.Expression())
-		name := accessedName(callee)
-
-		if name == nil || !analyzer.belongsToPage(callee.Expression()) {
-			return len(node.Arguments()) > settings.EmptyLength && !analyzer.callsPlatform(node)
-		}
-
-		return slices.Contains(emptyingMethods(), name.Text()) ||
-			slices.Contains(puttingMethods(), name.Text()) && len(node.Arguments()) > settings.EmptyLength &&
-				!(slices.Contains([]string{"append", "appendChild", "insertBefore", "prepend"}, name.Text()) &&
-					analyzer.isSamePath(callee.Expression(), held))
+		return node.Kind == shimast.KindCallExpression && analyzer.takesByCall(node, held)
 	}
+}
+
+// isInsertion reports whether a function puts nodes among the children of its object.
+func isInsertion(name string) bool {
+	return slices.Contains([]string{appendMethod, "appendChild", "insertBefore", "prepend"}, name)
+}
+
+// takesByCall is takesNodeOf for a call.
+func (analyzer *Analyzer) takesByCall(call, held *shimast.Node) bool {
+	callee := skipOuter(call.Expression())
+	name := accessedName(callee)
+	hasArguments := len(call.Arguments()) > settings.EmptyLength
+
+	if name == nil || !analyzer.belongsToPage(callee.Expression()) {
+		return hasArguments && !analyzer.callsPlatform(call)
+	}
+
+	putsBack := isInsertion(name.Text()) &&
+		analyzer.isSamePath(callee.Expression(), held)
+
+	return slices.Contains(emptyingMethods(), name.Text()) ||
+		slices.Contains(puttingMethods(), name.Text()) && hasArguments && !putsBack
 }
 
 // chainOf is the call of an optional chain for the expression in front of its ?., and every other
@@ -280,15 +294,23 @@ func assignedOperand(node *shimast.Node) *shimast.Node {
 func emptyingMethods() []string {
 	return []string{
 		clearMethod, "deleteCaption", "deleteCell", "deleteRow", "deleteTFoot", "deleteTHead", "extractContents",
-		"remove", "removeChild", "removeItem", "replaceChildren",
+		removeMethod, "removeChild", "removeItem", "replaceChildren",
 	}
 }
 
 // puttingMethods are the functions that put a node into a page: one that is there already moves.
 func puttingMethods() []string {
 	return []string{
-		"adoptNode", "after", "append", "appendChild", "before", "insertAdjacentElement", "insertBefore", "insertNode",
-		"moveBefore", "prepend",
+		"adoptNode",
+		"after",
+		appendMethod,
+		"appendChild",
+		"before",
+		"insertAdjacentElement",
+		"insertBefore",
+		"insertNode",
+		"moveBefore",
+		"prepend",
 	}
 }
 
@@ -305,16 +327,14 @@ func (analyzer *Analyzer) pageWalkOf(
 		}
 
 		given := analyzer.behindConstant(skipOuter(node.AsBinaryExpression().Right))
-		if held, member := analyzer.childrenAsked(given); held != nil && !analyzer.startsWith(held, variable) {
-			followed.kind, followed.held, followed.member = emptiesNode, held, member
+		if children := analyzer.childrenAsked(given); children.parent != nil &&
+			!analyzer.startsWith(children.parent, variable) {
+			followed.kind, followed.held, followed.member = emptiesNode, children.parent, children.list
 
-			return analyzer.inEveryRound(loop, analyzer.takesNodeOf(held))
+			return analyzer.inEveryRound(loop, analyzer.takesNodeOf(children.parent))
 		}
 
-		link := analyzer.linkFrom(given, variable)
-		if !slices.Contains(members, link) {
-			members = append(members, link)
-		}
+		members = append(members, analyzer.linkFrom(given, variable))
 
 		return holdsNode(given, analyzer.readsNode)
 	}
@@ -323,11 +343,23 @@ func (analyzer *Analyzer) pageWalkOf(
 		return *followed, false
 	}
 
-	if followed.kind == walksNodes && len(members) == singleMember && members[settings.FirstElement] != "" {
-		followed.kind, followed.member = followsLink, members[settings.FirstElement]
+	slices.Sort(members)
+
+	return *followed, followed.goesAlong(slices.Compact(members))
+}
+
+// goesAlong reports whether a walk is one that a rule follows, and notes the link of a walk that always
+// reads the same one.
+func (loop *pageLoop) goesAlong(members []string) bool {
+	if loop.kind == emptiesNode {
+		return len(members) == settings.EmptyLength
 	}
 
-	return *followed, followed.kind != emptiesNode || len(members) == settings.EmptyLength
+	if len(members) == singleMember && members[settings.FirstElement] != "" {
+		loop.kind, loop.member = followsLink, members[settings.FirstElement]
+	}
+
+	return true
 }
 
 // startsWith reports whether a path starts with a variable.
@@ -377,7 +409,7 @@ func (analyzer *Analyzer) readsNode(expression *shimast.Node) bool {
 // collection of a page, or of a storage, and every round makes it shorter, or longer up to the other
 // side. The emitted code checks that the length moves in every round.
 func (analyzer *Analyzer) changesPageLength(loop, part *shimast.Node) bool {
-	length, direction := analyzer.lengthCompared(part)
+	length, direction := lengthCompared(part)
 	if length == nil || !analyzer.isPageLength(length) || !isRepeatablePath(length) {
 		return false
 	}
@@ -415,37 +447,44 @@ func parentOfCollection(collection *shimast.Node) *shimast.Node {
 
 // lengthCompared is the length that a condition compares, and how it has to move so that the
 // condition is false in the end, or nil.
-func (analyzer *Analyzer) lengthCompared(condition *shimast.Node) (*shimast.Node, limitGuard) {
+func lengthCompared(condition *shimast.Node) (*shimast.Node, limitGuard) {
 	if sides := lessThan(condition); sides.larger != nil {
-		if larger := skipOuter(sides.larger); accessedNameIs(larger, lengthProperty) {
-			return larger, fallsAlways
-		}
-
-		if smaller := skipOuter(sides.smaller); accessedNameIs(smaller, lengthProperty) {
-			return smaller, risesAlways
-		}
-
-		return nil, staysSame
+		return lengthBetween(skipOuter(sides.smaller), skipOuter(sides.larger))
 	}
 
 	condition = skipOuter(condition)
 	if condition.Kind == shimast.KindBinaryExpression {
-		comparison := condition.AsBinaryExpression()
-		isDifferent := comparison.OperatorToken.Kind == shimast.KindExclamationEqualsEqualsToken ||
-			comparison.OperatorToken.Kind == shimast.KindExclamationEqualsToken
-
-		if !isDifferent || !isWrittenZero(skipOuter(comparison.Right)) {
-			return nil, staysSame
-		}
-
-		condition = skipOuter(comparison.Left)
+		condition = differentFromZero(condition.AsBinaryExpression())
 	}
 
-	if !accessedNameIs(condition, lengthProperty) {
+	if condition == nil || !accessedNameIs(condition, lengthProperty) {
 		return nil, staysSame
 	}
 
 	return condition, fallsAlways
+}
+
+// lengthBetween is lengthCompared for a condition that asks whether one value is less than another one.
+func lengthBetween(smaller, larger *shimast.Node) (*shimast.Node, limitGuard) {
+	switch {
+	case accessedNameIs(larger, lengthProperty):
+		return larger, fallsAlways
+	case accessedNameIs(smaller, lengthProperty):
+		return smaller, risesAlways
+	default:
+		return nil, staysSame
+	}
+}
+
+// differentFromZero is what a comparison asks to be another number than 0, or nil.
+func differentFromZero(comparison *shimast.BinaryExpression) *shimast.Node {
+	isDifferent := comparison.OperatorToken.Kind == shimast.KindExclamationEqualsEqualsToken ||
+		comparison.OperatorToken.Kind == shimast.KindExclamationEqualsToken
+	if !isDifferent || !isWrittenZero(skipOuter(comparison.Right)) {
+		return nil
+	}
+
+	return skipOuter(comparison.Left)
 }
 
 // putsNode reports whether a node of the code can put something into a page.
