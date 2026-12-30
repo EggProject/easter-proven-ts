@@ -448,8 +448,8 @@ func (analyzer *Analyzer) fieldAgrees(one *field, property *shimast.Symbol) bool
 }
 
 // isPlainProperty reports whether a property has a name that can be written as
-// text and is no accessor of a class, which has its own check.
+// text and is no set without a get, which has its own check.
 func isPlainProperty(property *shimast.Symbol) bool {
-	return !isSymbolName(property.Name()) &&
-		property.Flags()&(shimast.SymbolFlagsAccessor|shimast.SymbolFlagsPrototype) == noFlags
+	return !isSymbolName(property.Name()) && property.Flags()&shimast.SymbolFlagsPrototype == noFlags &&
+		property.Flags()&shimast.SymbolFlagsAccessor != shimast.SymbolFlagsSetAccessor
 }

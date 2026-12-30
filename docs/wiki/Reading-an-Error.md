@@ -372,7 +372,7 @@ The plugin could not decide. The code can be right or wrong, and the build fails
 | `truthiness of`                                                             | `if (text)`                                                                   | `if (text.length > 0)`                                                                                                                                                                                                                                            | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/truthiness.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/truthiness.ts)                                                        |
 | `??`                                                                        | `discount ?? 0`                                                               | `discount === undefined ? 0 : discount`                                                                                                                                                                                                                           | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/nullish.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/nullish.ts)                                                              |
 | `\| null value the prover does not analyse`                                 | `PositiveOrZeroNumber \| null`                                                | `PositiveOrZeroNumber \| undefined`                                                                                                                                                                                                                               | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/null-union.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/null-union.ts)                                                        |
-| `? :` between two objects                                                   | `return takeFirst ? first : second;`                                          | `if (takeFirst) { return first; }` and then `return second;`                                                                                                                                                                                                      | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/chosen-object.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/chosen-object.ts)                                                  |
+| `? :` between an object and a new one                                       | `return takeFirst ? first : { price: 1 };`                                    | `if (takeFirst) { return first; }` and then `return { price: 1 };`                                                                                                                                                                                                | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/chosen-object.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/chosen-object.ts)                                                  |
 | a call of a built-in, such as `Math.sin(angle)`, listed more than once      | the call written again after its test                                         | store it in a `const`, test the `const`, return the `const`                                                                                                                                                                                                       | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/repeated-call.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/repeated-call.ts)                                                  |
 | `assigned in a loop with break, continue or a label`                        | a variable set before `break`                                                 | `return` from the loop, [see below](#a-loop-has-a-break)                                                                                                                                                                                                          | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/loop.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/loop.ts)                                                                    |
 | `assigned in a loop or another statement`                                   | a variable set in the cases of a `switch`                                     | `return` in each case                                                                                                                                                                                                                                             | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/switch-assignment.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/switch-assignment.ts)                                          |
@@ -478,18 +478,18 @@ A value is stored in an object, and nothing written says which type this object 
 
 ```ts
 export class Shelf {
-  box = new WeakRef(emptyBox()).deref()!;
+  box = new WeakRef(pricedBox()).deref()!;
 }
 
-export function lower(shelf: Shelf): void {
-  shelf.box.value = -1;
+export function raise(shelf: Shelf): void {
+  shelf.box.value = 2;
 }
 ```
 
 ```text
-[CP200] Contract not proven for value assigned to shelf.box.value in lower.
+[CP200] Contract not proven for value assigned to shelf.box.value in raise.
   at:          src/unknown-object.ts:16
-  function:    lower
+  function:    raise
   obligation:  value assigned to shelf.box.value
   condition:   the type of shelf.box.value
   hypotheses:  (none)
@@ -497,11 +497,11 @@ export function lower(shelf: Shelf): void {
   suggestion:  guard the value before using it, for example with a comparison that throws or falls back
 ```
 
-Correct: write the type at the field or the variable that holds the object, with the condition when the object has one:
+Correct: write the type at the field or the variable that holds the object, with the condition when the object has one, and store a value that the plugin can follow there. What `deref()` returns stays `CP200` as a `Box<PositiveOrZeroNumber>`:
 
 ```ts
 export class Shelf {
-  box: Box<number> = new WeakRef(emptyBox()).deref()!;
+  box: Box<PositiveOrZeroNumber> = pricedBox();
 }
 ```
 

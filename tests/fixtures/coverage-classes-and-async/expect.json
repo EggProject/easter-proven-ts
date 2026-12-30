@@ -274,18 +274,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/classes-of-one-structure.ts",
-        "line": 13,
-        "contains": ["Contract not proven for return value of made"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/classes-of-one-structure.ts",
-        "line": 16,
-        "contains": ["Contract not proven for argument tea of priceOf in passed"]
-      },
-      {
-        "code": "CP200",
         "file": "src/disposable-stack.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of disposed"]
@@ -456,12 +444,6 @@
         "code": "CP200",
         "file": "src/never-settling-promise.ts",
         "line": 4,
-        "contains": ["Contract not proven for return value of read"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/overriding-field-type.ts",
-        "line": 10,
         "contains": ["Contract not proven for return value of read"]
       },
       {
@@ -642,12 +624,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/virtual-call-in-constructor.ts",
-        "line": 19,
-        "contains": ["Contract not proven for return value of made"]
-      },
-      {
-        "code": "CP200",
         "file": "src/accessor-decorator.ts",
         "line": 3,
         "contains": ["Contract not proven for parameter _target in lowered"]
@@ -719,6 +695,24 @@
         "file": "src/generic-accessors-with-two-types.ts",
         "line": 9,
         "contains": ["Contract not proven for value assigned to setting.value in loweredWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/classes-of-one-structure.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value.price of madeWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/classes-of-one-structure.ts",
+        "line": 25,
+        "contains": ["Contract violated: argument tea.price of priceOf in passedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overriding-field-type.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value.price of readWrong"]
       }
     ]
   }

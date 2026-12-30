@@ -4,16 +4,16 @@ interface Box<Value> {
   value: Value;
 }
 
-function emptyBox(): Box<number> {
+function pricedBox(): Box<PositiveOrZeroNumber> {
   return { value: 0 };
 }
 
 export class Shelf {
-  box = new WeakRef(emptyBox()).deref()!;
+  box = new WeakRef(pricedBox()).deref()!;
 }
 
-export function lower(shelf: Shelf): void {
-  shelf.box.value = -1;
+export function raise(shelf: Shelf): void {
+  shelf.box.value = 2;
 }
 
 export function priceOf(box: Box<PositiveOrZeroNumber>): PositiveOrZeroNumber {

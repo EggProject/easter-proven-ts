@@ -67,6 +67,7 @@ func (prover *prover) condition(node *shimast.Node) smt.Term {
 // asserted is the value of an expression that an assertion gives another type.
 func (prover *prover) asserted(node, assertion *shimast.Node) value {
 	result := prover.value(assertion.Expression())
+	prover.obligateAsserted(assertion, result)
 	prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
 
 	// A class that extends this one can ask for more than its own conditions.

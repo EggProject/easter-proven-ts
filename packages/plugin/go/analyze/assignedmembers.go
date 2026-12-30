@@ -45,13 +45,23 @@ func writtenOfAssigned(member *shimast.Symbol) *shimast.Node {
 	return nil
 }
 
+// firstStored is the value of the only assignment that declares a field, or nil.
+func firstStored(member *shimast.Symbol) *shimast.Node {
+	if len(member.Declarations()) != singleMember {
+		return nil
+	}
+
+	return member.Declarations()[settings.FirstElement].AsBinaryExpression().Right
+}
+
 // assignedFields are the fields of assignedMembers with their types.
 func (analyzer *Analyzer) assignedFields(class *shimast.Node) []*field {
 	members := assignedMembers(class)
 	fields := make([]*field, settings.EmptyLength, len(members))
 
 	for _, member := range members {
-		resolved := unresolvedShape()
+		var resolved *shape
+
 		stored := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, member)
 
 		switch written := writtenOfAssigned(member); {
@@ -60,12 +70,12 @@ func (analyzer *Analyzer) assignedFields(class *shimast.Node) []*field {
 		case analyzer.scope != nil && analyzer.hidesArgument(stored, map[*shimchecker.Type]bool{}):
 			resolved = newShape(shapeUnsupported, member.Name())
 		default:
-			resolved.contractFree = !mayBeObject(stored)
+			resolved = analyzer.storedShape(stored, firstStored(member), member.Name())
 		}
 
 		fields = append(fields, &field{
 			name: member.Name(), shape: resolved, optional: false, readonly: false, private: false,
-			numeric: false, method: false,
+			numeric: false, method: false, computed: false, inferred: writtenOfAssigned(member) == nil,
 		})
 	}
 
