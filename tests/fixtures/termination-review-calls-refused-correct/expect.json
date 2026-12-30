@@ -13,6 +13,18 @@
         "severity": "warning",
         "file": "src/response-parameter.ts",
         "line": 1
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/stack-defer-await-using.ts",
+        "line": 2
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/stack-defer-await-using.ts",
+        "line": 3
       }
     ]
   }

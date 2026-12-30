@@ -24,6 +24,8 @@ const (
 	returnMember      = "return"
 	doneValueMember   = "value"
 	ancestorMember    = "__proto__"
+	// keptByLibrary is the way to what an object of the library calls when it is disposed of.
+	keptByLibrary = "kept"
 )
 
 // followedSymbols are the well-known symbols whose members the graph runs where
@@ -460,10 +462,35 @@ func (flow *programFlow) runIterator(
 // asynchronous disposal gives
 // (https://tc39.es/proposal-explicit-resource-management/#sec-dispose).
 func (flow *programFlow) dispose(site *shimast.Node, value *valueCell) {
+	flow.runDisposal(site, value)
+
+	if kept, isNew := flow.result(site, value, keptByLibrary); isNew {
+		flow.gatherKept(value, kept)
+		flow.gatherKept(kept, kept)
+		flow.runCallbacks(flow.newCall(site, value, flow.ignored), kept, []*valueCell{kept})
+		flow.runDisposal(site, kept)
+	}
+}
+
+// runDisposal runs the methods of the program that dispose of a value.
+func (flow *programFlow) runDisposal(site *shimast.Node, value *valueCell) {
 	disposed, _ := flow.result(site, value, symbolMember(asyncDisposeName))
 	flow.runMember(site, value, symbolMember("dispose"), noArguments(), flow.ignored)
 	flow.runMember(site, value, symbolMember(asyncDisposeName), noArguments(), disposed)
 	flow.settle(site, disposed)
+}
+
+// gatherKept adds what the objects of the library among some values keep: a DisposableStack
+// calls it when it is disposed of, and no method of the program stands for that
+// (https://tc39.es/proposal-explicit-resource-management/#sec-disposablestack.prototype.defer).
+func (flow *programFlow) gatherKept(value, kept *valueCell) {
+	flow.each(value, func(held *entity) {
+		flow.family(held, map[*entity]bool{}, func(owner *entity) {
+			if owner.mixed || owner.kind == libraryEntity {
+				flow.membersOf(held, kept)
+			}
+		})
+	})
 }
 
 // settle is what awaiting a value gives. The method then of an object of the

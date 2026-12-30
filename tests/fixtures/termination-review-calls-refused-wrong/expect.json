@@ -504,6 +504,54 @@
       },
       {
         "code": "CP200",
+        "file": "src/stack-adopt-using.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion close -> (anonymous function) -> close."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/stack-defer-await-using.ts",
+        "line": 2
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-defer-await-using.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion close -> close."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/stack-defer-await-using.ts",
+        "line": 3
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-defer-move.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion close -> close."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-defer-using.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion close -> close."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-nested.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion close -> close."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-subclass.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion close -> close."]
+      },
+      {
+        "code": "CP200",
         "file": "src/super-constructor.ts",
         "line": 2,
         "contains": [
