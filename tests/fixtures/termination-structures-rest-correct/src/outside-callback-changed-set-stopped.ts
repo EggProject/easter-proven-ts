@@ -1,0 +1,1 @@
+export function reach(start: string, next: (seen: Set<string>) => readonly string[]): number { const seen = new Set<string>(); const open: string[] = [start]; while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); open.push(...next(seen)); } return seen.size; }

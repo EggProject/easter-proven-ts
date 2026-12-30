@@ -1,0 +1,201 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "13-correct-flag.js",
+      "expression": "module.f(1, true)",
+      "returns": 1
+    },
+    {
+      "module": "13-correct-flag.js",
+      "expression": "module.g(1)",
+      "returns": "1"
+    },
+    {
+      "module": "class-graph.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "distance-map.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "g3-graph-queue.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "g3-graph-recursion-foreach.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "g3-graph-stack.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "identifiers-record.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "levels.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "linked-list-cycle.js",
+      "expression": "module.run()",
+      "returns": true
+    },
+    {
+      "module": "memo-placeholder.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "outside-callback-changed-set-stopped.js",
+      "expression": "module.reach(\"a\", (seen) => { seen.clear(); return [\"a\"]; })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "outside-callback.js",
+      "expression": "module.reach(\"a\", (name) => name.length < 5 ? [name + \"x\", \"a\"] : [])",
+      "returns": 5
+    },
+    {
+      "module": "parents.js",
+      "expression": "module.run()",
+      "returns": ["a", "b"]
+    },
+    {
+      "module": "place-for-of.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "place-index.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "place-pop-too.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "place-while-post.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "recursion-default.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "recursion-inner.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "recursion-two-functions.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "state-flag-and-count-back.js",
+      "expression": "module.f(3, true)",
+      "returns": 0
+    },
+    {
+      "module": "state-flag-and-count.js",
+      "expression": "module.f(3, true)",
+      "returns": 0
+    },
+    {
+      "module": "state-flag-callback.js",
+      "expression": "module.f([1, 2], true)",
+      "returns": 2
+    },
+    {
+      "module": "state-flag-early-return.js",
+      "expression": "module.f(1, false)",
+      "returns": 2
+    },
+    {
+      "module": "state-flag-two-functions.js",
+      "expression": "module.f(1, true)",
+      "returns": 2
+    },
+    {
+      "module": "state-flag.js",
+      "expression": "module.f(1, true)",
+      "returns": 1
+    },
+    {
+      "module": "state-phase-switch.js",
+      "expression": "module.p('start')",
+      "returns": 1
+    },
+    {
+      "module": "state-phase.js",
+      "expression": "module.p('start')",
+      "returns": 1
+    },
+    {
+      "module": "state-type-date.js",
+      "expression": "module.g('2020-01-01')",
+      "returns": 1577836800000
+    },
+    {
+      "module": "state-type-lied-list-foreach-stopped.js",
+      "expression": "module.h(1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "state-type-lied-list-map-stopped.js",
+      "expression": "module.h(1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "state-type-list-map.js",
+      "expression": "module.h(1)",
+      "returns": 1
+    },
+    {
+      "module": "state-type-list.js",
+      "expression": "module.g('a')",
+      "returns": 1
+    },
+    {
+      "module": "state-type-nullish.js",
+      "expression": "module.g(null)",
+      "returns": 4
+    },
+    {
+      "module": "state-type-string.js",
+      "expression": "module.g(1)",
+      "returns": "1"
+    },
+    {
+      "module": "topological.js",
+      "expression": "module.run()",
+      "returns": ["b", "a"]
+    },
+    {
+      "module": "weak-set.js",
+      "expression": "module.run()",
+      "returns": 1
+    }
+  ]
+}

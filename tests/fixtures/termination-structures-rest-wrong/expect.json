@@ -1,0 +1,426 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/another-value.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/another-value.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of item.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/clear-in-function.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/clear-in-function.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of (graph.get(id) ?? []) in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/copied-in-map.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delete-in-round.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delete-in-round.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of item.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/fresh-set-in-round.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/fresh-set-in-round.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of item.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/g3-graph-queue.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/g3-graph-queue.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over node.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/g3-graph-recursion-foreach.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the forEach loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/g3-graph-recursion-foreach.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/g3-graph-recursion.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over node.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/g3-graph-recursion.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/g3-graph-stack.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/g3-graph-stack.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/graph-grows-map.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/graph-grows-map.ts",
+        "line": 1,
+        "contains": ["End not proven for the spread of (graph.get(id) ?? []) in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/identifiers-made.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/levels-fresh.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/levels-fresh.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over level in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/levels-fresh.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over item.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-zero-is-false.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-zero-is-false.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of item.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/memo-undefined.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over graph.get(id) ?? [] in visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/memo-undefined.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion visit -> visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/names-made.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in count."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/names-made.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over Object.keys(fields) in count."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-for-of-cycle.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over queue in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-for-of-cycle.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-for-of-pushes-itself.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over queue in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-index-back.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-index-back.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-index-cycle.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-index-cycle.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-reversed-elsewhere.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-reversed-elsewhere.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/place-reversed-elsewhere.ts",
+        "line": 3,
+        "contains": [
+          "list and (): void => { list.reverse(); } are passed to walk together, and parameter queue of walk can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-sort.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/place-sort.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-default-undefined.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over item.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-default-undefined.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-delete-behind.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over graph.get(id) ?? [] in visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-delete-behind.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion visit -> visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-fresh-set.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over item.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-fresh-set.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-made-names.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-copy-within.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-copy-within.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-flag-and-count-kept.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-flag-asserted.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-flag-callback-kept.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion h -> (anonymous function) -> h."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/state-flag-kept.ts",
+        "line": 1,
+        "contains": ["Endless recursion: f -> f calls itself again with the same arguments."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-flag-turned.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-phase-back.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion p -> p."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-phase-switch-through.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion p -> p."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-shadow.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion inner -> f -> inner."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-type-lied.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion g -> g."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-type-list-back.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion g -> g."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/state-type-stays.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion g -> g."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stored-after-push.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/test-forgotten.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/test-forgotten.ts",
+        "line": 1,
+        "contains": ["End not proven for the spread of (graph.get(id) ?? []) in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/there-lied.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/there-lied.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of (graph.get(name) ?? []) in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/there-null.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/there-null.ts",
+        "line": 1,
+        "contains": ["End not proven for the spread of (graph.get(name) ?? []) in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-changed-between.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in count."]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2
+  }
+}

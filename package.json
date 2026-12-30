@@ -238,6 +238,8 @@
     "tests/fixtures/termination-shared-lists-correct",
     "tests/fixtures/termination-shared-lists-elsewhere",
     "tests/fixtures/termination-shared-lists-wrong",
+    "tests/fixtures/termination-structures-rest-correct",
+    "tests/fixtures/termination-structures-rest-wrong",
     "tests/fixtures/termination-traversal-places",
     "tests/fixtures/termination-traversal-proven",
     "tests/fixtures/termination-traversal-undecided",

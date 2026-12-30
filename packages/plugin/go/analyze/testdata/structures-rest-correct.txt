@@ -1,0 +1,424 @@
+=== add-taken-test-pushed
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const open: Item[] = [start]; const seen = new Set<Item>(); let sum = 0; while (open.length > 0) { const item = open.shift(); if (item === undefined) { break; } seen.add(item); sum += 1; for (const next of item.edges) { if (!seen.has(next)) { open.push(next); } } } return sum; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== before-push-add-behind
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const open: Item[] = [start]; const seen = new Set<Item>([start]); let sum = 0; while (open.length > 0) { const item = open.shift(); if (item === undefined) { break; } sum += 1; for (const next of item.edges) { if (seen.has(next)) { continue; } open.push(next); seen.add(next); } } return sum; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== before-push
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const open: Item[] = [start]; const seen = new Set<Item>([start]); let sum = 0; while (open.length > 0) { const item = open.pop(); if (item === undefined) { break; } sum += 1; for (const next of item.edges) { if (!seen.has(next)) { seen.add(next); open.push(next); } } } return sum; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== children-destructured
+interface Item { readonly id: number; readonly children: readonly Item[] }
+export function count(root: Item): number { const seen = new Set<number>(); const open: Item[] = [root]; while (open.length > 0) { const item = open.pop(); if (!item) { break; } const { id, children } = item; if (seen.has(id)) { continue; } seen.add(id); for (const child of children) { open.push(child); } } return seen.size; }
+export function run(): number { const list: Item[] = []; const a: Item = { id: 1, children: list }; list.push(a); return count(a); }
+
+=== class-field
+interface Item { readonly name: string; edges: Item[] }
+class Walker { private readonly seen = new Set<Item>(); public walk(start: Item): number { const open: Item[] = [start]; let sum = 0; while (open.length > 0) { const item = open.pop(); if (item === undefined || this.seen.has(item)) { continue; } this.seen.add(item); sum += 1; open.push(...item.edges); } return sum; } }
+export function run(): number { const a: Item = { name: "a", edges: [] }; a.edges.push(a); return new Walker().walk(a); }
+
+=== class-graph
+export class Graph { private readonly edges = new Map<string, string[]>(); public add(from: string, to: string): void { const known = this.edges.get(from); if (known === undefined) { this.edges.set(from, [to]); } else { known.push(to); } } public reach(start: string): number { const seen = new Set<string>([start]); const open: string[] = [start]; while (open.length > 0) { const id = open.pop(); if (id === undefined) { break; } for (const next of this.edges.get(id) ?? []) { if (!seen.has(next)) { seen.add(next); open.push(next); } } } return seen.size; } }
+export function run(): number { const graph = new Graph(); graph.add("a", "b"); graph.add("b", "a"); return graph.reach("a"); }
+
+=== class-recursion
+interface Item { readonly name: string; readonly edges: readonly string[] }
+class Resolver { private readonly done = new Set<string>(); private readonly order: string[] = []; private readonly items: ReadonlyMap<string, Item>; public constructor(items: ReadonlyMap<string, Item>) { this.items = items; } public visit(name: string): void { if (this.done.has(name)) { return; } this.done.add(name); const item = this.items.get(name); if (item === undefined) { return; } for (const edge of item.edges) { this.visit(edge); } this.order.push(name); } public result(): number { return this.order.length; } }
+export function run(): number { const resolver = new Resolver(new Map<string, Item>([["a", { name: "a", edges: ["b"] }], ["b", { name: "b", edges: ["a"] }]])); resolver.visit("a"); return resolver.result(); }
+
+=== cycle-in-chain
+interface Link { readonly value: number; next?: Link }
+export function hasCycle(start: Link): boolean { const seen = new Set<Link>(); let current: Link | undefined = start; while (current !== undefined) { if (seen.has(current)) { return true; } seen.add(current); current = current.next; } return false; }
+export function run(): boolean { const a: Link = { value: 1 }; const b: Link = { value: 2, next: a }; a.next = b; return hasCycle(a); }
+
+=== cycle-in-condition
+interface Link { readonly value: number; next?: Link }
+export function count(start: Link): number { const seen = new Set<Link>(); let current: Link | undefined = start; while (current !== undefined && !seen.has(current)) { seen.add(current); current = current.next; } return seen.size; }
+export function run(): number { const a: Link = { value: 1 }; const b: Link = { value: 2, next: a }; a.next = b; return count(a); }
+
+=== depth-wrapper
+interface Item { readonly name: string; edges: Item[] }
+interface Step { readonly item: Item; readonly depth: number }
+export function walk(start: Item): number { const open: Step[] = [{ item: start, depth: 0 }]; const seen = new Set<Item>(); let deepest = 0; while (open.length > 0) { const step = open.pop(); if (step === undefined || seen.has(step.item)) { continue; } seen.add(step.item); deepest = Math.max(deepest, step.depth); for (const next of step.item.edges) { open.push({ item: next, depth: step.depth + 1 }); } } return deepest; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== distance-map
+export function distances(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const distance = new Map<string, number>([[start, 0]]); const open: string[] = [start]; while (open.length > 0) { const id = open.shift(); if (id === undefined) { break; } const known = distance.get(id) ?? 0; for (const next of graph.get(id) ?? []) { if (!distance.has(next)) { distance.set(next, known + 1); open.push(next); } } } return distance.size; }
+export function run(): number { return distances(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
+
+=== edge-list
+interface Edge { readonly from: string; readonly to: string }
+export function reach(edges: readonly Edge[], start: string): number { const seen = new Set<string>([start]); const open: string[] = [start]; while (open.length > 0) { const id = open.shift(); for (const edge of edges) { if (edge.from === id && !seen.has(edge.to)) { seen.add(edge.to); open.push(edge.to); } } } return seen.size; }
+export function run(): number { return reach([{ from: "a", to: "b" }, { from: "b", to: "a" }], "a"); }
+
+=== filter-unseen
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const seen = new Set<Item>(); const open: Item[] = [start]; let sum = 0; while (open.length > 0) { const item = open.shift(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); sum += 1; open.push(...item.edges.filter((next: Item): boolean => !seen.has(next))); } return sum; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; a.edges.push(a); return walk(a); }
+
+=== generator
+export function* walk(graph: ReadonlyMap<string, readonly string[]>, start: string): Generator<string, void, undefined> { const seen = new Set<string>([start]); const open: string[] = [start]; while (open.length > 0) { const id = open.shift(); if (id === undefined) { return; } yield id; for (const next of graph.get(id) ?? []) { if (!seen.has(next)) { seen.add(next); open.push(next); } } } }
+
+=== get-then-push
+export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): string[] { const seen = new Set<string>(); const open = [start]; while (open.length > 0) { const id = open.pop(); if (id === undefined) { continue; } if (seen.has(id)) { continue; } seen.add(id); const edges = graph.get(id); if (edges === undefined) { continue; } for (const edge of edges) { if (!seen.has(edge)) { open.push(edge); } } } return [...seen]; }
+export function run(): string[] { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
+
+=== identifiers-map
+export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const seen = new Set<string>(); const open: string[] = [start]; while (open.length > 0) { const id = open.pop(); if (id === undefined || seen.has(id)) { continue; } seen.add(id); open.push(...(graph.get(id) ?? [])); } return seen.size; }
+export function run(): number { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
+
+=== identifiers-numbers
+export function reach(graph: readonly (readonly number[])[], start: number): number { const seen = new Set<number>([start]); const open: number[] = [start]; while (open.length > 0) { const id = open.shift(); if (id === undefined) { break; } for (const next of graph[id] ?? []) { if (!seen.has(next)) { seen.add(next); open.push(next); } } } return seen.size; }
+export function run(): number { return reach([[1, Number.NaN], [0, -0]], 0); }
+
+=== identifiers-record
+export function reach(graph: Readonly<Record<string, readonly string[]>>, start: string): number { const seen = new Set<string>([start]); const open: string[] = [start]; while (open.length > 0) { const id = open.shift(); if (id === undefined) { break; } for (const next of graph[id] ?? []) { if (!seen.has(next)) { seen.add(next); open.push(next); } } } return seen.size; }
+export function run(): number { return reach({ a: ["b"], b: ["a"] }, "a"); }
+
+=== if-not-seen
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const open: Item[] = [start]; const seen = new Set<Item>(); let sum = 0; while (open.length > 0) { const item = open.pop(); if (item !== undefined && !seen.has(item)) { seen.add(item); sum += item.name.length; for (const next of item.edges) { open.push(next); } } } return sum; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== item-id
+interface Item { readonly id: string; edges: Item[] }
+export function walk(start: Item): number { const open: Item[] = [start]; const seen = new Set<string>(); while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item.id)) { continue; } seen.add(item.id); open.push(...item.edges); } return seen.size; }
+export function run(): number { const a: Item = { id: "a", edges: [] }; const b: Item = { id: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== levels
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const seen = new Set<Item>([start]); let level: Item[] = [start]; let depth = 0; while (level.length > 0) { const following: Item[] = []; for (const item of level) { for (const next of item.edges) { if (!seen.has(next)) { seen.add(next); following.push(next); } } } level = following; depth += 1; } return depth; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== linked-list-cycle
+interface Link { readonly value: number; next: Link | null }
+export function hasCycle(head: Link | null): boolean { const seen = new Set<Link>(); let current = head; while (current !== null) { if (seen.has(current)) { return true; } seen.add(current); current = current.next; } return false; }
+export function run(): boolean { const a: Link = { value: 1, next: null }; a.next = a; return hasCycle(a); }
+
+=== memo-placeholder
+export function total(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const memo = new Map<string, number>(); const visit = (id: string): number => { const known = memo.get(id); if (known !== undefined) { return known; } memo.set(id, 0); let sum = 1; for (const next of graph.get(id) ?? []) { sum += visit(next); } memo.set(id, sum); return sum; }; return visit(start); }
+export function run(): number { return total(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
+
+=== neighbours-function
+interface Item { readonly name: string; readonly edges: readonly Item[] }
+function neighbours(item: Item): readonly Item[] { return item.edges.filter((next: Item): boolean => next.name !== ""); }
+export function walk(start: Item): number { const open: Item[] = [start]; const seen = new Set<Item>(); let sum = 0; while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); sum += 1; open.push(...neighbours(item)); } return sum; }
+export function run(): number { const edges: Item[] = []; const a: Item = { name: "a", edges }; edges.push(a); return walk(a); }
+
+=== outside-callback
+export function reach(start: string, next: (name: string) => readonly string[]): number { const seen = new Set<string>(); const open: string[] = [start]; while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); open.push(...next(item)); } return seen.size; }
+
+=== outside-graph-object
+export interface Graph { neighbours(name: string): readonly string[] }
+export function reach(start: string, graph: Graph): number { const seen = new Set<string>(); const open: string[] = [start]; while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); open.push(...graph.neighbours(item)); } return seen.size; }
+
+=== own-graph
+interface Item { readonly name: string; edges: Item[] }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); const open: Item[] = [a]; const seen = new Set<Item>(); while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); open.push(...item.edges); } return seen.size; }
+
+=== parents
+export function ancestors(parents: Readonly<Record<string, string | undefined>>, start: string): string[] { const seen = new Set<string>(); let current: string | undefined = start; while (current !== undefined && !seen.has(current)) { seen.add(current); current = parents[current]; } return [...seen]; }
+export function run(): string[] { return ancestors({ a: "b", b: "a" }, "a"); }
+
+=== paths-as-list
+interface Item { readonly name: string; edges: Item[] }
+export function depths(start: Item): number { const seen = new Set<Item>(); const open: { readonly item: Item; readonly depth: number }[] = [{ item: start, depth: 0 }]; let deepest = 0; while (open.length > 0) { const step = open.pop(); if (step === undefined || seen.has(step.item)) { continue; } seen.add(step.item); deepest = Math.max(deepest, step.depth); for (const next of step.item.edges) { open.push({ item: next, depth: step.depth + 1 }); } } return deepest; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; a.edges.push(a); return depths(a); }
+
+=== place-asserted
+interface Tree { readonly value: number; children: Tree[] }
+export function walk(tree: Tree): number { let sum = 0; const queue: Tree[] = [tree]; for (let index = 0; index < queue.length; index++) { const node = queue[index]!; sum += node.value; queue.push(...node.children); } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== place-field
+interface Tree { readonly value: number; children: Tree[] }
+export function walk(tree: Tree): Tree[] { const result: Tree[] = [tree]; for (const node of result) { result.push(...node.children.filter((child: Tree): boolean => child.value > 1)); } return result; }
+export function start(tree: Tree): number { return walk(tree).length; }
+export function run(): number { return start({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== place-for-of
+interface Tree { readonly value: number; children: Tree[] }
+export function walk(tree: Tree): number { let sum = 0; const queue: Tree[] = [tree]; for (const node of queue) { sum += node.value; queue.push(...node.children); } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== place-for-of-inner
+interface Tree { readonly value: number; children: Tree[] }
+export function walk(tree: Tree): number { let sum = 0; const queue: Tree[] = [tree]; for (const node of queue) { for (const child of node.children) { queue.push(child); } } return queue.length; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== place-given-list
+interface Tree { readonly value: number; children: Tree[] }
+function walk(queue: Tree[]): number { let sum = 0; for (let index = 0; index < queue.length; index++) { const node = queue[index]; if (node === undefined) { break; } sum += node.value; queue.push(...node.children); } return sum; }
+export function start(tree: Tree): number { return walk([tree]); }
+export function run(): number { return start({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== place-index
+interface Tree { readonly value: number; children: Tree[] }
+export function walk(tree: Tree): number { let sum = 0; const queue: Tree[] = [tree]; for (let index = 0; index < queue.length; index++) { const node = queue[index]; if (node === undefined) { break; } sum += node.value; queue.push(...node.children); } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== place-larger
+interface Tree { readonly value: number; children: Tree[] }
+export function walk(tree: Tree): number { let sum = 0; const queue: Tree[] = [tree]; for (let index = 0; queue.length > index; index++) { const node = queue[index]; if (node === undefined) { break; } sum += node.value; queue.push(...node.children); } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== place-pop-too
+interface Tree { readonly value: number; children: Tree[] }
+export function walk(tree: Tree): number { let sum = 0; const queue: Tree[] = [tree]; for (let index = 0; index < queue.length; index++) { const node = queue[index]; if (node === undefined) { break; } sum += node.value; queue.push(...node.children); if (sum < 0) { queue.pop(); } } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== place-while
+interface Tree { readonly value: number; children: Tree[] }
+export function walk(tree: Tree): number { let sum = 0; const queue: Tree[] = [tree]; let index = 0; while (index < queue.length) { const node = queue[index]; index += 1; if (node === undefined) { continue; } sum += node.value; queue.push(...node.children); } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== place-while-post
+interface Tree { readonly value: number; children: Tree[] }
+export function walk(tree: Tree): number { let sum = 0; const queue: Tree[] = [tree]; let index = 0; while (index < queue.length) { const node = queue[index++]; if (node !== undefined) { sum += node.value; queue.push(...node.children); } } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== queue-for-of
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const queue: Item[] = [start]; const seen = new Set<Item>([start]); for (const item of queue) { for (const next of item.edges) { if (!seen.has(next)) { seen.add(next); queue.push(next); } } } return queue.length; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== queue-for-of-taken
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const queue: Item[] = [start]; const seen = new Set<Item>(); for (const item of queue) { if (seen.has(item)) { continue; } seen.add(item); queue.push(...item.edges); } return seen.size; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== queue-index
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const queue: Item[] = [start]; const seen = new Set<Item>([start]); for (let index = 0; index < queue.length; index++) { const item = queue[index]; if (item === undefined) { break; } for (const next of item.edges) { if (!seen.has(next)) { seen.add(next); queue.push(next); } } } return queue.length; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== queue-index-while
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const queue: Item[] = [start]; const seen = new Set<Item>([start]); let index = 0; while (index < queue.length) { const item = queue[index]; index += 1; if (item === undefined) { break; } for (const next of item.edges) { if (!seen.has(next)) { seen.add(next); queue.push(next); } } } return queue.length; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== recursion-add-in-caller
+export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const seen = new Set<string>([start]); const visit = (id: string): void => { for (const next of graph.get(id) ?? []) { if (!seen.has(next)) { seen.add(next); visit(next); } } }; visit(start); return seen.size; }
+export function run(): number { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
+
+=== recursion-default
+interface Item { readonly name: string; readonly edges: readonly Item[] }
+export function walk(item: Item, seen: Set<string> = new Set<string>()): number { if (seen.has(item.name)) { return 0; } seen.add(item.name); let sum = 1; for (const next of item.edges) { sum += walk(next, seen); } return sum; }
+export function run(): number { const edges: Item[] = []; const a: Item = { name: "a", edges }; edges.push(a); return walk(a); }
+
+=== recursion-inner-arrow
+export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const seen = new Set<string>(); const visit = (id: string): void => { if (!seen.has(id)) { seen.add(id); (graph.get(id) ?? []).forEach((next: string): void => { visit(next); }); } }; visit(start); return seen.size; }
+export function run(): number { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
+
+=== recursion-inner
+export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const seen = new Set<string>(); function visit(id: string): void { if (seen.has(id)) { return; } seen.add(id); for (const next of graph.get(id) ?? []) { visit(next); } } visit(start); return seen.size; }
+export function run(): number { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
+
+=== recursion-map-callback
+interface Item { readonly name: string; readonly edges: readonly Item[] }
+export function names(item: Item, seen: Set<string>): string { if (seen.has(item.name)) { return ""; } seen.add(item.name); return item.name + item.edges.map((next: Item): string => names(next, seen)).join(""); }
+export function run(): string { const edges: Item[] = []; const a: Item = { name: "a", edges }; edges.push(a); return names(a, new Set<string>()); }
+
+=== recursion-test-in-caller
+export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const seen = new Set<string>(); const visit = (id: string): void => { seen.add(id); for (const next of graph.get(id) ?? []) { if (!seen.has(next)) { visit(next); } } }; visit(start); return seen.size; }
+export function run(): number { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
+
+=== recursion-two-functions
+export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const seen = new Set<string>(); const visitAll = (ids: readonly string[]): void => { for (const id of ids) { visit(id); } }; const visit = (id: string): void => { if (seen.has(id)) { return; } seen.add(id); visitAll(graph.get(id) ?? []); }; visit(start); return seen.size; }
+export function run(): number { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
+
+=== stack-set
+interface Item { readonly name: string; edges: Item[] }
+export function walk(start: Item): number { const open: Item[] = [start]; const seen = new Set<Item>(); let sum = 0; while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); sum += 1; open.push(...item.edges); } return sum; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; const b: Item = { name: "b", edges: [a] }; a.edges.push(b); return walk(a); }
+
+=== state-flag-and-tree
+interface Tree { readonly kids: readonly Tree[] }
+export function f(tree: Tree, first: boolean): number { if (first) { return f(tree, false); } let sum = 1; for (const kid of tree.kids) { sum += f(kid, true); } return sum; }
+
+=== state-flag-callback
+export function f(list: readonly number[], again: boolean): number { return again ? list.map((one: number): number => f([one], false)).length : list.length; }
+
+=== state-flag-callback-inside
+export function h(list: readonly number[], again: boolean): number { return list.map((one: number): number => again ? h([one], false) : 1).length; }
+
+=== state-flag-callback-nested
+export function h(list: readonly number[], again: boolean): number { return list.map((one: number): number => list.map((two: number): number => again ? h([one, two], false) : 1).length).length; }
+
+=== state-flag-class
+export class Reader { read(n: number, again: boolean): number { if (again) { return this.read(n, false); } return n; } }
+
+=== state-flag
+export function f(n: number, again: boolean): number { return again ? f(n, false) : n; }
+
+=== state-flag-default
+export function f(n: number, again: boolean = true): number { return again ? f(n, false) : n; }
+
+=== state-flag-early-return
+export function f(n: number, done: boolean): number { if (done) { return n; } return f(n * 2, true); }
+
+=== state-flag-foreach
+export function h(list: readonly number[], again: boolean): void { if (again) { list.forEach((one: number): void => { h([one], false); }); } }
+
+=== state-flag-grows
+export function f(n: number, again: boolean): number { return again ? f(n + 1, false) : n; }
+
+=== state-flag-moved
+export function a(first: boolean, n: number): number { return first ? b(n, false) : n; }
+function b(n: number, second: boolean): number { return a(second, n); }
+
+=== state-flag-negated
+export function f(n: number, done: boolean): number { if (!done) { return f(n, true); } return n; }
+
+=== state-flag-optional
+export function f(n: number, done?: boolean): number { return done ? n : f(n, true); }
+
+=== state-flag-swapped
+export function f(left: boolean, right: boolean): number { return left ? f(right, false) : 0; }
+
+=== state-flag-third-parameter
+export function a(first: boolean, second: boolean): number { if (first) { return a(false, true); } if (second) { return a(false, false); } return 1; }
+
+=== state-flag-three-functions
+export function a(again: boolean): number { return b(again); }
+function b(again: boolean): number { return again ? c(false) : 1; }
+function c(again: boolean): number { return a(again); }
+
+=== state-flag-try
+export function f(text: string, again: boolean): number { try { return JSON.stringify(JSON.parse(text)).length; } catch { if (again) { return f("{}", false); } return 0; } }
+
+=== state-flag-turned
+export function f(n: number, again: boolean): number { return again ? f(n + 1, !again) : n; }
+
+=== state-flag-two-functions
+export function f(n: number, again: boolean): number { return again ? g(n, false) : n; }
+export function g(n: number, again: boolean): number { return f(n + 1, again); }
+
+=== state-phase
+type Phase = "start" | "middle" | "end";
+export function p(phase: Phase): number { if (phase === "start") { return p("middle"); } if (phase === "middle") { return p("end"); } return 1; }
+
+=== state-phase-or
+type Phase = "start" | "middle" | "end";
+export function p(phase: Phase): number { if (phase === "start" || phase === "middle") { return p("end"); } return 1; }
+
+=== state-phase-second-condition
+type Phase = "start" | "middle" | "end";
+export function p(phase: Phase): number { if (phase === "start" && phase.length > 1) { return p("end"); } return 1; }
+
+=== state-phase-switch
+type Phase = "start" | "middle" | "end";
+export function p(phase: Phase): number { switch (phase) { case "start": return p("middle"); case "middle": return p("end"); default: return 1; } }
+
+=== state-phase-switch-default
+type Phase = "start" | "middle" | "end";
+export function p(phase: Phase): number { switch (phase) { case "end": return 1; default: return p("end"); } }
+
+=== state-phase-switch-shared
+type Phase = "start" | "middle" | "end";
+export function p(phase: Phase): number { switch (phase) { case "start": case "middle": return p("end"); case "end": return 1; } }
+
+=== state-type-callback-parameter
+export function a(v: number | (() => number)): number { return typeof v === "function" ? v() : a((): number => v); }
+
+=== state-type-condition-constant
+export function g(v: string | number): string { const isNumber = typeof v === "number"; if (isNumber) { return g(`${v}`); } return v; }
+
+=== state-type-constant
+export function g(v: string | number): string { if (typeof v === "number") { const text = String(v); return g(text); } return v; }
+
+=== state-type
+export function g(v: string | number): string { return typeof v === "number" ? g("" + v) : v; }
+
+=== state-type-date
+export function g(v: string | Date): number { return typeof v === "string" ? g(new Date(v)) : v.getTime(); }
+
+=== state-type-date-instance
+export function g(v: string | Date): number { if (!(v instanceof Date)) { return g(new Date(v)); } return v.getTime(); }
+
+=== state-type-error
+export function g(v: unknown): string { return v instanceof Error ? v.message : g(new Error(String(v))); }
+
+=== state-type-fixed
+export function g(v: string | number): string { if (typeof v === "number") { return g(v.toFixed(2)); } return v; }
+
+=== state-type-list
+export function g(v: string | readonly string[]): number { if (!Array.isArray(v)) { return g([String(v)]); } return v.length; }
+
+=== state-type-list-map
+export function h(v: string | number): number { return typeof v === "number" ? [String(v)].map((one: string): number => h(one)).length : 1; }
+
+=== state-type-list-map-untyped
+export function h(v: string | number): number { return typeof v === "number" ? [1, 2].map((one: number): number => h(String(one))).length : 1; }
+
+=== state-type-list-split
+export function g(v: string | readonly string[]): number { if (typeof v === "string") { return g(v.split(",")); } return v.length; }
+
+=== state-type-list-typeof
+export function g(v: string | readonly string[]): number { if (typeof v === "string") { return g([v]); } return v.length; }
+
+=== state-type-method
+export function g(v: string | number): string { if (typeof v !== "string") { return g(v.toString()); } return v; }
+
+=== state-type-normalised
+interface Options { readonly name: string }
+export function a(options: string | Options): string { if (typeof options === "string") { return a({ name: options }); } return options.name; }
+
+=== state-type-null-undefined
+export function g(v?: number | null): number { if (v === undefined) { return g(null); } if (v === null) { return g(3); } return v; }
+
+=== state-type-nullish
+export function g(v: number | null): number { return v === null ? g(v ?? 4) : v; }
+
+=== state-type-own-function
+const text = (n: number): string => `${n}`;
+export function g(v: string | number): string { return typeof v === "number" ? g(text(v)) : v; }
+
+=== state-type-string
+export function g(v: string | number): string { if (typeof v !== "string") { return g(String(v)); } return v; }
+
+=== state-type-template
+export function g(v: string | number): string { return typeof v === "number" ? g(`${v}`) : v; }
+
+=== state-type-undefined
+export function g(v?: number): number { return v === undefined ? g(1) : v; }
+
+=== state-type-undefined-loose
+export function g(v: number | null): number { return v == null ? g(1) : v; }
+
+=== there-default
+interface Item { readonly name: string; readonly edges: Item[] }
+export function visit(item: Item, seen: Set<string> = new Set<string>()): number { if (seen.has(item.name)) { return 0; } seen.add(item.name); let sum = 1; const kept: Set<string> = seen; for (const next of item.edges) { sum += visit(next, kept); } return sum; }
+export function run(): number { const a: Item = { name: "a", edges: [] }; a.edges.push(a); return visit(a); }
+
+=== there-field-kept
+interface Step { readonly name: string; note: string }
+export function reach(start: string, graph: ReadonlyMap<string, readonly string[]>): number { const from = new Map<string, string>(); const open: Step[] = [{ name: start, note: "x" }]; let sum = 0; while (open.length > 0) { const step = open.pop(); if (step === undefined || from.get(step.name) !== undefined) { continue; }  from.set(step.name, step.note); sum += 1; for (const next of graph.get(step.name) ?? []) { open.push({ name: next, note: step.note }); } } return sum; }
+export function run(): number { return reach("a", new Map([["a", ["b"]], ["b", ["a"]]])); }
+
+=== there-null
+export function reach(start: string, graph: ReadonlyMap<string, readonly string[]>): number { const from = new Map<string, string | null>(); const open: string[] = [start]; let sum = 0; while (open.length > 0) { const name = open.pop(); if (name === undefined || from.get(name) !== undefined) { continue; } from.set(name, null); sum += 1; open.push(...(graph.get(name) ?? [])); } return sum; }
+export function run(): number { return reach("a", new Map([["a", ["b"]], ["b", ["a"]]])); }
+
+=== there-text
+export function reach(start: string, graph: ReadonlyMap<string, readonly string[]>): number { const from = new Map<string, string>(); const open: string[] = [start]; let sum = 0; while (open.length > 0) { const name = open.pop(); if (name === undefined || from.get(name) !== undefined) { continue; }  from.set(name, name); sum += 1; open.push(...(graph.get(name) ?? [])); } return sum; }
+export function run(): number { return reach("a", new Map([["a", ["b"]], ["b", ["a"]]])); }
+
+=== topological
+export function order(names: readonly string[], edges: ReadonlyMap<string, readonly string[]>): string[] { const done = new Set<string>(); const result: string[] = []; const visit = (name: string): void => { if (done.has(name)) { return; } done.add(name); (edges.get(name) ?? []).forEach((next: string): void => { visit(next); }); result.push(name); }; names.forEach((name: string): void => { visit(name); }); return result; }
+export function run(): string[] { return order(["a", "b"], new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]])); }
+
+=== visitor
+export function walk(graph: ReadonlyMap<string, readonly string[]>, start: string, visit: (id: string) => void): void { const seen = new Set<string>(); const open: string[] = [start]; while (open.length > 0) { const id = open.pop(); if (id === undefined || seen.has(id)) { continue; } seen.add(id); visit(id); open.push(...(graph.get(id) ?? [])); } }
+export function run(): number { walk(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a", (id: string): void => { console.log(id); }); return 1; }
+
+=== weak-set
+interface Item { readonly name: string; readonly edges: readonly Item[] }
+export function walk(start: Item): number { const open: Item[] = [start]; const seen = new WeakSet<Item>(); let sum = 0; while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); sum += 1; open.push(...item.edges); } return sum; }
+export function run(): number { const edges: Item[] = []; const a: Item = { name: "a", edges }; edges.push(a); return walk(a); }

@@ -1,0 +1,2 @@
+export function total(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const memo = new Map<string, number | undefined>(); const visit = (id: string): number => { const known = memo.get(id); if (known !== undefined) { return known; } memo.set(id, undefined); let sum = 1; for (const next of graph.get(id) ?? []) { sum += visit(next); } memo.set(id, sum); return sum; }; return visit(start); }
+export function run(): number { return total(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
