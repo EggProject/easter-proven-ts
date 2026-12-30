@@ -155,15 +155,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/numbers.ts",
-        "line": 73,
-        "contains": [
-          "end of the while loop in oppositeZeros",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/numbers.ts",
         "line": 81,

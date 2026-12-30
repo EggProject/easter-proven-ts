@@ -314,12 +314,6 @@
         "code": "CP200",
         "file": "src/loop-target.ts",
         "line": 11,
-        "contains": ["Contract not proven for end of the for...in loop in fieldInAForIn."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/loop-target.ts",
-        "line": 11,
         "contains": ["Contract not proven for value assigned to item.name in fieldInAForIn"]
       },
       {
@@ -351,12 +345,6 @@
         "file": "src/loop-target.ts",
         "line": 34,
         "contains": ["return value of keyWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/loop-target.ts",
-        "line": 37,
-        "contains": ["Contract not proven for end of the for...in loop in keyOfAnArray."]
       },
       {
         "code": "CP200",

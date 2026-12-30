@@ -320,13 +320,10 @@
         "contains": ["Contract violated: return value of knownWrong"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/integer-difference.ts",
-        "line": 4,
-        "contains": [
-          "Contract not proven for return value of distance",
-          "resource limit (rlimit) exhausted"
-        ]
+        "line": 16,
+        "contains": ["return value of distanceWrong can break PositiveOrZeroInteger"]
       },
       {
         "code": "CP200",
