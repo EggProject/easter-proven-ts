@@ -106,11 +106,11 @@ flowchart TD
     J --> K["list vagy waiting: ember ugyanott válaszol, answered"]
     K --> H
     I -->|nem| M["One code-review with --fix on the draft PR, by the skill pull-requests: every finding is closed, and the tests are green"]
-    Y --> I
     M --> L["gh pr ready: In review, the CI starts"]
     L --> Z{"What does the CI say?"}
     Z -->|"red, and a file has to change"| AA["gh pr ready --undo: In progress"]
     AA --> Y["It is repaired in the same pull request, and its tests are green"]
+    Y --> L
     Z -->|"red for another reason"| AB["Remove the cause and start the run again"]
     AB --> Z
     Z -->|green| N["Az ágens mergel (vagy a user, ha kéri): Done, kritériumok bizonyítékkal"]

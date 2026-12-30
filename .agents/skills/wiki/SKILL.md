@@ -60,7 +60,7 @@ flowchart TD
    - Look up every changed statement in the code, in a test or in a run, and compare every example with its linked test and every message letter by letter with the output.
    - Search every page for sentences about the same thing, because a change in one place can make another place false.
    - Read the page as an agent that knows only this page and has to repair a failed build, or to change the described code: what misleads it, and what hides the solution, is an error.
-7. **The review** is the one run of `code-review` with `--fix` for the whole pull request, as "The review" of the skill `pull-requests` says. After its repairs only the check by machine runs again.
+7. **The review** is the one run of `code-review` with `--fix` for the whole pull request, as "The review" of the skill `pull-requests` says. After its repairs the check by machine runs again, and the author corrects every sentence that a repair made false (ground rule 5).
 8. **Publication.** After the merge, the workflow that publishes the wiki replaces the whole content of the wiki with the content of the folder.
 
 ## The structure of a page
