@@ -1,0 +1,46 @@
+=== with a test
+export function f(n?: PositiveOrZeroNumber): PositiveOrZeroNumber { return n === undefined ? 1 : n; }
+
+=== with an own condition
+export function f(n?: number): PositiveOrZeroNumber { return n !== undefined && Number.isFinite(n) && n >= 0 ? n : 1; }
+
+=== list with a test
+export function f(n?: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber { return n !== undefined && n.length > 0 ? n[0] : 1; }
+
+=== the wrong branch
+want: [CP100] Contract violated: return value of f
+export function f(n?: PositiveOrZeroNumber): PositiveOrZeroNumber { return n === undefined ? -1 : n; }
+
+=== the type without a condition
+want: [CP100] Contract violated: return value of f
+export function f(n?: number): PositiveOrZeroNumber { return n === undefined ? 1 : n; }
+
+=== the value without a test
+want: return value of f
+export function f(n?: PositiveOrZeroNumber): PositiveOrZeroNumber { return n!; }
+
+=== element that may be missing
+want: Contract not proven for return value of f
+export function f(n?: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber { return n !== undefined ? n[0] ?? 0 : 1; }
+
+=== written through the parameter
+want: [CP100] Contract violated: value assigned to item.price in f
+export function f(item?: Good): void { if (item) { item.price = -1; } }
+
+=== optional field gets undefined
+export class Bag { item?: PositiveOrZeroNumber; set(item: PositiveOrZeroNumber | undefined): void { this.item = item; } }
+export class Box { #item?: PositiveOrZeroNumber; set(item?: PositiveOrZeroNumber): void { this.#item = item; } }
+export class Tin { constructor(public item?: PositiveOrZeroNumber) {} set(item?: PositiveOrZeroNumber): void { this.item = item; } }
+export function f(o: { item?: PositiveOrZeroNumber }): void { o.item = undefined; }
+
+=== optional field gets another number
+want: [CP100] Contract violated: value assigned to o.item in f
+export function f(o: { item?: PositiveOrZeroNumber }, n: number | undefined): void { o.item = n; }
+
+=== optional field read after undefined
+want: [CP100] Contract violated: return value of f
+export function f(o: { item?: PositiveOrZeroNumber }): PositiveOrZeroNumber { o.item = undefined; return o.item!; }
+
+=== field that is not optional
+want: [CP100] Contract violated: value assigned to o.item in f
+export function f(o: { item: PositiveOrZeroNumber }, n?: PositiveOrZeroNumber): void { o.item = n!; }

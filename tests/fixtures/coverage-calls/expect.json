@@ -303,16 +303,10 @@
         "contains": ["Contract not proven for return value of read"]
       },
       {
-        "code": "CP200",
-        "file": "src/optional-parameter.ts",
-        "line": 4,
-        "contains": ["Contract not proven for return value of known"]
-      },
-      {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/optional-parameter.ts",
         "line": 7,
-        "contains": ["Contract not proven for return value of knownWrong"]
+        "contains": ["Contract violated: return value of knownWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",

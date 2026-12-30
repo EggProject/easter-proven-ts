@@ -411,7 +411,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	prover.obligateDefault(declaration, declared, name.Text())
 
 	if declaration.QuestionToken != nil {
-		return
+		declared = optionalShape(declared)
 	}
 
 	prover.declared[symbol] = declared
