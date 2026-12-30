@@ -153,7 +153,7 @@ func (found *structures) canBeGivenAs(one, other *shimast.Node) bool {
 // isMadeOnWalk reports whether the call from outside that runs the code around a list has
 // made the list after its start: no value that a caller gave can have it as a part.
 func (found *structures) isMadeOnWalk(list *shimast.Node, seen map[*shimast.Node]bool) bool {
-	function := outerFunction(list)
+	function := found.runningFor(outerFunction(list))
 	if function == nil {
 		return false
 	}
@@ -169,6 +169,21 @@ func (found *structures) isMadeOnWalk(list *shimast.Node, seen map[*shimast.Node
 	}
 
 	return found.getsMadeOnWalk(symbol.ValueDeclaration(), seen)
+}
+
+// runningFor is the function whose call runs a function at once: the one around it for the callback of a
+// method of an array, and otherwise the function itself.
+func (found *structures) runningFor(function *shimast.Node) *shimast.Node {
+	for function != nil {
+		given := found.callbackCall(withOuter(function).Parent)
+		if given == nil || skipOuter(given.callback) != function {
+			return function
+		}
+
+		function = outerFunction(function)
+	}
+
+	return nil
 }
 
 // isGivenAway reports whether another program can have a list before the place where it stands. A

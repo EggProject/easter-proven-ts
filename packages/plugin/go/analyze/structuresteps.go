@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -13,6 +14,9 @@ import (
 // structuralPath says that a value is a part of the value of a variable.
 type structuralPath struct {
 	root *shimast.Symbol
+	// held is the list, or the callback of reduce, whose earlier values stand here too, or nil
+	// (whatItHeld). The root is nil when nothing else stands here.
+	held *shimast.Node
 	// names are the fields on the way.
 	names []string
 	// through are the declarations of the loops and callbacks on the way: each of the values
@@ -37,7 +41,7 @@ func (path *structuralPath) passing(variable *shimast.Node) *structuralPath {
 
 	return &structuralPath{
 		root: path.root, names: path.names, isLower: path.isLower, isRead: path.isRead, times: path.times,
-		through: append(slices.Clone(path.through), variable),
+		through: append(slices.Clone(path.through), variable), held: path.held,
 	}
 }
 
@@ -101,9 +105,18 @@ func (search *stepSearch) ofSources(sources *handedParts) *structuralPath {
 		return search.orNothing(joined(parts, search.ofSource, (*structuralPath).or), sources)
 	}
 
-	path := joined(parts, search.ofSource, (*structuralPath).and)
+	path := joined(parts, search.ofSource, (*structuralPath).and).ofSomething()
 	if sources.holdsNothing() {
 		return path.besideNothing()
+	}
+
+	return path
+}
+
+// ofSomething is nil for the path to no value at all.
+func (path *structuralPath) ofSomething() *structuralPath {
+	if path == nil || path.root == nil && path.held == nil {
+		return nil
 	}
 
 	return path
@@ -196,13 +209,13 @@ func (search *stepSearch) ofResults(source handedPart) *structuralPath {
 	path.isLower = path.isLower && (len(withParts) == len(results) ||
 		search.isHigherThanNothing(path.root, withOuter(callback).Parent))
 
-	return search.byCallback(path, callback)
+	return search.byCallback(path, callback).behind(callback)
 }
 
 // byCallback is the path to what a method gives with the results of a callback.
 func (search *stepSearch) byCallback(path *structuralPath, callback *shimast.Node) *structuralPath {
 	// The callback does not run for an empty list, which is no higher than another empty one.
-	path.isLower = path.isLower && (search.isFilled || !search.mayBeList(path.root))
+	path.isLower = path.isLower && (search.isFilled || path.root == nil || !search.mayBeList(path.root))
 
 	if !slices.ContainsFunc(path.through, func(variable *shimast.Node) bool { return variable.Parent == callback }) {
 		// Every element gives the same part.
@@ -225,6 +238,10 @@ func (search *stepSearch) isHigherThanNothing(root *shimast.Symbol, call *shimas
 }
 
 func (search *stepSearch) mayBeList(root *shimast.Symbol) bool {
+	if root == nil {
+		return true
+	}
+
 	analyzer := search.found.analyzer
 
 	return analyzer.mayHoldList(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, root))
@@ -258,7 +275,7 @@ func (search *stepSearch) orNothing(path *structuralPath, sources *handedParts) 
 
 	return &structuralPath{
 		root: path.root, names: path.names, isLower: path.isLower && (path.isRead || isHigher), isRead: path.isRead,
-		through: path.through, times: path.times,
+		through: path.through, times: path.times, held: path.held,
 	}
 }
 
@@ -351,7 +368,12 @@ func (path *structuralPath) and(other *structuralPath) *structuralPath {
 	}
 
 	both.isRead = path.isRead || other.isRead
-	if both.times != settings.EmptyLength {
+
+	switch {
+	case path.held != nil && other.held != nil:
+		both.times = settings.EmptyLength
+	case both.times == settings.EmptyLength || path.root == nil || other.root == nil:
+	default:
 		both.times = path.times + other.times
 	}
 
@@ -360,15 +382,20 @@ func (path *structuralPath) and(other *structuralPath) *structuralPath {
 
 // or is the path to two values of which one is given.
 func (path *structuralPath) or(other *structuralPath) *structuralPath {
-	if other == nil || path.root != other.root {
+	if other == nil || areApart(path.root, other.root) || areApart(path.held, other.held) {
 		return nil
 	}
 
+	if path.root == nil {
+		path, other = other, path
+	}
+
 	either := &structuralPath{
-		root: path.root, names: withNames(path.names, other.names...), times: max(path.times, other.times),
+		root: path.root, held: cmp.Or(path.held, other.held),
+		names: withNames(path.names, other.names...), times: max(path.times, other.times),
 		isLower: path.isLower && other.isLower, isRead: path.isRead && other.isRead,
 		through: slices.DeleteFunc(slices.Clone(path.through), func(variable *shimast.Node) bool {
-			return !slices.Contains(other.through, variable)
+			return other.root != nil && !slices.Contains(other.through, variable)
 		}),
 	}
 
@@ -379,6 +406,9 @@ func (path *structuralPath) or(other *structuralPath) *structuralPath {
 	return either
 }
 
+// areApart reports whether two paths begin at different things.
+func areApart[Thing any](one, other *Thing) bool { return one != other && one != nil && other != nil }
+
 // ofName is the path to the value of a variable that never changes.
 func (search *stepSearch) ofName(symbol *shimast.Symbol) *structuralPath {
 	if symbol == nil || symbol.ValueDeclaration() == nil {
@@ -387,15 +417,27 @@ func (search *stepSearch) ofName(symbol *shimast.Symbol) *structuralPath {
 
 	if search.isRoot(symbol) {
 		return &structuralPath{
-			root: symbol, names: nil, isLower: false, isRead: false, through: nil, times: singleArgument,
+			root: symbol, names: nil, isLower: false, isRead: false, through: nil, times: singleArgument, held: nil,
 		}
 	}
 
 	declaration := symbol.ValueDeclaration()
-	if search.found.getsOtherValues(symbol) || search.home != nil && !isInside(declaration, search.home) {
+	if search.home != nil && !isInside(declaration, search.home) {
 		return nil
 	}
 
+	switch {
+	case search.found.holdsList(symbol):
+		return search.ofList(symbol, func() *structuralPath { return search.ofDeclaration(declaration) })
+	case search.found.getsOtherValues(symbol):
+		return nil
+	default:
+		return search.ofConstant(declaration)
+	}
+}
+
+// ofConstant is the path to the value of a variable that has only the one of its declaration.
+func (search *stepSearch) ofConstant(declaration *shimast.Node) *structuralPath {
 	// The constant has its value before the condition is asked.
 	outer := search.isInBranch
 	search.isInBranch = false
@@ -475,20 +517,36 @@ func (found *structures) bindingSymbol(element *shimast.Node) *shimast.Symbol {
 // element.
 func (search *stepSearch) ofCallbackParameter(parameter *shimast.Node) *structuralPath {
 	callback := parameter.Parent
-	isPassed := search.passes(callback) || slices.Contains(search.followed, callback)
-
-	if !isFunctionExpression(callback) || !isPassed || parameter.Initializer() != nil ||
-		parameter.AsParameterDeclaration().DotDotDotToken != nil {
+	if !search.isPassed(callback) || takesOtherValues(parameter) {
 		return nil
 	}
 
-	given := search.found.callbackCall(withOuter(callback).Parent)
-	if given == nil || skipOuter(given.callback) != callback ||
-		slices.Index(parametersOf(callback), parameter) != given.position {
+	call := withOuter(callback).Parent
+
+	given := search.found.callbackCall(call)
+	if given == nil || skipOuter(given.callback) != callback {
 		return nil
 	}
 
-	return search.of(given.list).passing(parameter)
+	switch position := slices.Index(parametersOf(callback), parameter); {
+	case position == given.position && search.found.keepsOwnList(call, given.list):
+		return search.of(given.list).passing(parameter)
+	case position < given.position && slices.Contains(search.followed, callback):
+		// The first parameter of the callback of reduce has the start value or an earlier result.
+		return whatItHeld(callback)
+	default:
+		return nil
+	}
+}
+
+// isPassed reports whether the elements that a callback gets are followed.
+func (search *stepSearch) isPassed(callback *shimast.Node) bool {
+	return isFunctionExpression(callback) && (search.passes(callback) || slices.Contains(search.followed, callback))
+}
+
+// takesOtherValues reports whether a parameter can have another value than the argument in its place.
+func takesOtherValues(parameter *shimast.Node) bool {
+	return parameter.Initializer() != nil || parameter.AsParameterDeclaration().DotDotDotToken != nil
 }
 
 // callbackCall is a call of a method that runs a function with the elements of an array.
@@ -598,9 +656,15 @@ func (found *structures) isPart(field *shimast.Symbol, name string) bool {
 
 // withField is the path to a field of a value.
 func (search *stepSearch) withField(path *structuralPath, name string, isLower bool) *structuralPath {
+	times := path.times
+	if path.held != nil {
+		// The part of what a list held can stand beside it.
+		times = settings.EmptyLength
+	}
+
 	return &structuralPath{
 		root: path.root, names: withNames(path.names, name), isLower: path.isLower || isLower, through: path.through,
-		times:  path.times,
+		times: times, held: path.held,
 		isRead: path.isRead || isLower && !search.isInBranch,
 	}
 }

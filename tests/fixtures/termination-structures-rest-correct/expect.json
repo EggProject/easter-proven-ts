@@ -18,6 +18,11 @@
       "returns": "1"
     },
     {
+      "module": "back-recursive.js",
+      "expression": "module.run()",
+      "returns": 4
+    },
+    {
       "module": "class-graph.js",
       "expression": "module.run()",
       "returns": 2
@@ -56,6 +61,136 @@
       "module": "linked-list-cycle.js",
       "expression": "module.run()",
       "returns": true
+    },
+    {
+      "module": "list-and-or.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-chosen-variable.js",
+      "expression": "module.run()",
+      "returns": 11
+    },
+    {
+      "module": "list-concat-two.js",
+      "expression": "module.run()",
+      "returns": 15
+    },
+    {
+      "module": "list-concat-variable.js",
+      "expression": "module.run()",
+      "returns": 15
+    },
+    {
+      "module": "list-element-chosen.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "list-element-copied.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-element-defaulted.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-element-frozen.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-object-entries.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-object-values.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "list-own-children.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "list-push-foreach.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-push-index-walk.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-push-loop.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-push-map-walk.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-push-optional.js",
+      "expression": "module.run()",
+      "returns": 12
+    },
+    {
+      "module": "list-reduce-grandchildren.js",
+      "expression": "module.run()",
+      "returns": 5
+    },
+    {
+      "module": "list-reduce-spread.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-stack-collected.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-stack-concat.js",
+      "expression": "module.run()",
+      "returns": 15
+    },
+    {
+      "module": "list-stack-object-values.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "list-stack-reduce.js",
+      "expression": "module.run()",
+      "returns": 11
+    },
+    {
+      "module": "list-stack-twice.js",
+      "expression": "module.run()",
+      "returns": 11
+    },
+    {
+      "module": "list-two-lists.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "list-unshift-loop.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-written-index.js",
+      "expression": "module.run()",
+      "returns": 10
     },
     {
       "module": "memo-placeholder.js",

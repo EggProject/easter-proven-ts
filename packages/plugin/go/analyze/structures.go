@@ -34,6 +34,8 @@ type structures struct {
 	edges *runIndex
 	// cycles remembers which values were found to have no cycle.
 	cycles map[cycleQuestion]*obstacle
+	// filled remembers what the variables with a list get after their declaration.
+	filled map[*shimast.Symbol]*listContents
 	// loops are the loops that get a check in front of them, with the value to check.
 	loops map[*shimast.Node]loopStructure
 	known map[string]*structureObligation
@@ -71,7 +73,8 @@ func newStructures(analyzer *Analyzer) *structures {
 		analyzer: analyzer, index: nil, stores: nil, openSites: nil,
 		codeParts: map[*shimast.Node]*codePart{}, unchanged: map[string]*obstacle{},
 		edges:  nil,
-		cycles: map[cycleQuestion]*obstacle{}, asked: nil, known: map[string]*structureObligation{},
+		cycles: map[cycleQuestion]*obstacle{}, filled: map[*shimast.Symbol]*listContents{},
+		asked: nil, known: map[string]*structureObligation{},
 		settled: settings.EmptyLength, proven: nil, loops: map[*shimast.Node]loopStructure{},
 		givenInCall: nil, runners: nil,
 	}

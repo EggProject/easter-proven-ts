@@ -16,6 +16,42 @@
       },
       {
         "code": "CP200",
+        "file": "src/back-recursive.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-recursive.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-two-functions.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-two-functions.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-variable.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-variable.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
         "file": "src/clear-in-function.ts",
         "line": 2,
         "contains": ["Contract not proven for end of the while loop in reach."]
@@ -139,6 +175,456 @@
         "file": "src/levels-fresh.ts",
         "line": 2,
         "contains": ["End not proven for the for...of over item.edges in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-and-or.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-chosen-variable.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-concat-two.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-concat-variable.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-element-chosen.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-element-chosen.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-element-copied.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-element-copied.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-element-defaulted.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-element-defaulted.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-element-frozen.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-element-frozen.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-element-frozen.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-fill-map.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-fill-map.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-filled-by-alias.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-filled-by-alias.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-filled-by-helper.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-filled-by-helper.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-object-entries.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over Object.entries({ left: tree.left, right: tree }) in walk."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-object-entries.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-object-values.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over Object.values({ left: tree.left, right: tree }) in walk."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-object-values.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-at.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-at.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-foreach.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-foreach.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-index-walk.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-index-walk.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-loop.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-loop.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-map-walk.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-optional.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-optional.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-spread.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-spread.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-stack.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-push-stack.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-reduce-grandchildren.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-reduce-grandchildren.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-reduce-spread.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of all in (anonymous function)."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-reduce-spread.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-reduce-spread.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-splice-map.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-splice-map.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-stack-collected.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-stack-concat.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-stack-object-values.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-stack-object-values.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over Object.values({ left: tree.left, right: tree }) in walk."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-fill.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-fill.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-splice.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-splice.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-splice.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-unshift.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-unshift.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-unshift.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-write.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-write.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-then-write.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-two-lists.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-two-lists.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over odd in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-two-lists.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-unshift-loop.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-unshift-loop.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-unshift-map.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-unshift-map.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-write-map.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-write-map.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-written-index.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-written-index.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
       },
       {
         "code": "CP200",

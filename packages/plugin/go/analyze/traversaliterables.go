@@ -57,11 +57,8 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 
 		return firstReason(other.endOf(choice.WhenTrue), other.endOf(choice.WhenFalse))
 	case shimast.KindBinaryExpression:
-		expression := iterable.AsBinaryExpression()
-		if skipsRightSide(expression.OperatorToken.Kind) {
-			other := search.withOtherElements()
-
-			return firstReason(other.endOf(expression.Left), other.endOf(expression.Right))
+		if skipsRightSide(iterable.AsBinaryExpression().OperatorToken.Kind) {
+			return search.withOtherElements().endOfSides(iterable.AsBinaryExpression())
 		}
 	case shimast.KindIdentifier:
 		if made := search.analyzer.madeIterator(iterable); made != nil {
@@ -75,6 +72,17 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 	}
 
 	return search.endOfValue(iterable, search.analyzer.checker.GetTypeAtLocation(iterable))
+}
+
+// endOfSides is endOf for a side of an operator such as || and &&.
+func (search *traversalSearch) endOfSides(expression *shimast.BinaryExpression) string {
+	right := search.endOf(expression.Right)
+	if expression.OperatorToken.Kind == shimast.KindAmpersandAmpersandToken {
+		// The left side is given only when it counts as false: that is an empty text, or no iterable at all.
+		return right
+	}
+
+	return firstReason(search.endOf(expression.Left), right)
 }
 
 // endOfMade is endOf for a call or a new whose iterator is known.

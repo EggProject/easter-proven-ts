@@ -388,6 +388,9 @@ func (found *structures) handedOfObject(object *shimast.Node, name string) *hand
 	switch {
 	case slices.Contains([]string{"freeze", "seal", "preventExtensions"}, name):
 		return allOf(found.handedBy(object))
+	case (name == valuesMethod || name == entriesMethod) &&
+		skipOuter(object).Kind == shimast.KindObjectLiteralExpression:
+		return found.handedOfMembers(skipOuter(object))
 	case name == valuesMethod || name == entriesMethod:
 		// A list is as high as its highest element.
 		return allOf(handedPart{
@@ -397,6 +400,30 @@ func (found *structures) handedOfObject(object *shimast.Node, name string) *hand
 	default:
 		return nil
 	}
+}
+
+// handedOfMembers are the values of the fields of a literal, or nil when one of them has code of its own.
+func (found *structures) handedOfMembers(literal *shimast.Node) *handedParts {
+	members := allOf()
+	members.isList = true
+
+	for _, property := range literal.Properties() {
+		switch property.Kind {
+		case shimast.KindPropertyAssignment:
+			members.all = append(members.all, found.handedBy(property.Initializer()))
+		case shimast.KindShorthandPropertyAssignment:
+			members.all = append(members.all, found.handedBy(property.Name()))
+		case shimast.KindSpreadAssignment:
+			members.all = append(members.all, handedPart{
+				value: property.Expression(), place: property.Expression(), name: everyField, kind: handsField,
+				isCertain: false,
+			})
+		default:
+			return nil
+		}
+	}
+
+	return members
 }
 
 // handedOfDeclaration are the parts of the value that a declaration gives its variable, or that
