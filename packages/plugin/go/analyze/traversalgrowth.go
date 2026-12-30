@@ -389,7 +389,7 @@ func growingMethods() []string {
 }
 
 func shrinkingMethods() []string {
-	return []string{popMethod, shiftMethod, spliceMethod, "delete", "clear"}
+	return []string{popMethod, shiftMethod, spliceMethod, deleteMethod, clearMethod}
 }
 
 // inCode searches code, also the functions that are written in it: they can run
@@ -554,12 +554,24 @@ func (growth *growthSearch) inOtherCall(call *shimast.Node) {
 // inFunctionOfLibrary searches the code of the project that a function of the library runs.
 // inArguments and inMethod judge what the function does itself.
 func (growth *growthSearch) inFunctionOfLibrary(call *shimast.Node) {
+	if growth.analyzer.stepsList(call) {
+		return
+	}
+
 	if name := growth.analyzer.libraryCall(call); name == "" || runsGenerator(name) ||
 		!growth.analyzer.takesKnownArguments(call) {
 		growth.inUnknown(call)
 	} else {
 		growth.inPlace(call, name)
 	}
+}
+
+// stepsList reports whether a call is a step of an iterator that the library makes there over a list, a
+// Set or a Map, as in map.keys().next(): it runs no code of the project.
+func (analyzer *Analyzer) stepsList(call *shimast.Node) bool {
+	iterator := analyzer.receiverOf(call, nextName)
+
+	return iterator != nil && analyzer.givesListIterator(iterator)
 }
 
 // inPlace searches the code of the project that a node runs, when the call graph knows all of

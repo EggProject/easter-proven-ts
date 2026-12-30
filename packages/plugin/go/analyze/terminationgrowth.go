@@ -363,6 +363,10 @@ func (analyzer *Analyzer) runsForeignIterator(node *shimast.Node) bool {
 		return false
 	}
 
+	if node.Kind == shimast.KindArrayBindingPattern {
+		return !analyzer.takesFirstPlainly(node)
+	}
+
 	if node.Kind != shimast.KindSpreadElement && node.Kind != shimast.KindForOfStatement {
 		return true
 	}
@@ -439,13 +443,16 @@ func (found *growth) inMember(access *shimast.Node) {
 	}
 }
 
-// namesMemberOfList reports whether an access reads a member of a list, or the length of what
-// can be a list or a text: only what replacedOperationOf finds gives a list another one.
+// namesMemberOfList reports whether an access reads a member of a list, the size of a Set or a Map,
+// or the length of what can be a list or a text: only what replacedOperationOf finds gives it another
+// one.
 func (analyzer *Analyzer) namesMemberOfList(access *shimast.Node) bool {
 	object := access.Expression()
 
 	return analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(object)) ||
-		access.Name().Text() == lengthProperty && analyzer.hasLengthOfList(object)
+		access.Name().Text() == lengthProperty && analyzer.hasLengthOfList(object) ||
+		isSizeRead(access) && !isWriteTarget(access) && analyzer.isKeyedCollection(object) &&
+			analyzer.replacedOperationOf(object) == ""
 }
 
 func (found *growth) inAccessors(name string, access memberAccess) {

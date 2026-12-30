@@ -364,7 +364,7 @@ func (analyzer *Analyzer) guardLimit(
 	before := settings.OpenParenthesis + state + assignment + edits.prefix + limitHelper + settings.OpenParenthesis
 	after := strings.Join(others, argumentSeparator) + settings.CloseParenthesis
 
-	if direction == fallsAlways && !isLengthRead(read) {
+	if direction == fallsAlways && !isLengthRead(read) && !isSizeRead(read) {
 		// The list itself is read: its length is checked, and then the list is given.
 		before = settings.OpenParenthesis + before
 		after = memberSeparator + lengthProperty + after + argumentSeparator + nodeText(edits.file, read) +
@@ -422,14 +422,14 @@ func (analyzer *Analyzer) largestLimit(
 	return settings.OpenParenthesis + state + " < " + limit + " ? " + limit + " : " + state + settings.CloseParenthesis
 }
 
-// firstLimit is the limit before the first read: the largest length there is, or a
-// number that every other one passes.
+// firstLimit is the limit before the first read: the largest length there is, one more than it for a
+// length that has to be smaller, or a number that every other one passes.
 func firstLimit(read *shimast.Node, direction limitGuard) string {
 	switch {
 	case direction == staysSame:
 		return missingValue
 	case direction == fallsAlways:
-		return noLimit
+		return strconv.Itoa(longestArray + nextElement)
 	case read.Name().Text() == lengthProperty:
 		return strconv.Itoa(longestArray)
 	case direction == neverRises:

@@ -939,3 +939,33 @@ export function f(first: Part | null): void { let next = first; while (next !== 
 === nothing undefined by the value
 interface Part { readonly size: number }
 export function f(first?: Part): void { let next = first; while (next) { next = undefined; } }
+
+=== keys cleared
+export function f(set: Set<number>): void { while (set.size > 0) { set.clear(); } }
+
+=== keys empties all
+export function f(set: Set<number>): void { while (set.size > 0) { for (const key of set) { set.delete(key); } } }
+
+=== keys field of class
+export class Queue { readonly #waiting: Set<number> = new Set([1, 2]); run(): number { let sum = 0; while (this.#waiting.size > 0) { const [key] = this.#waiting; if (key === undefined) { break; } this.#waiting.delete(key); sum = key; } return sum; } }
+
+=== keys key written
+export function f(set: Set<string>): number { let count = 0; do { for (const key of set) { count = key.length; set.delete(key); break; } } while (set.size > 0); return count; }
+
+=== keys local map
+export function f(most: number): void { const map = new Map([[1, 1], [2, 2]]); while (map.size > most) { const key = map.keys().next().value; if (key === undefined) { break; } map.delete(key); } }
+
+=== keys map of this round
+export function f(map: Map<number, number>): void { while (map.size > 0) { const key = map.keys().next().value; if (key === undefined) { break; } map.delete(key); } }
+
+=== keys pattern of set
+export function f(set: Set<number>): void { while (set.size !== 0) { const [first] = set; if (first !== undefined) { set.delete(first); } else { return; } } }
+
+=== keys size by truth
+export function f(set: Set<number>): void { while (set.size) { const key = set.keys().next().value; if (key === undefined) { return; } set.delete(key); } }
+
+=== keys smallest by iterator
+export function f(map: Map<number, number>, most: number): void { while (map.size > most) { const key = map.keys().next().value; if (key === undefined) { break; } map.delete(key); } }
+
+=== keys stopped when filled by alias
+export function f(set: Set<number>, second: Set<number>): void { let next = 3; while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); second.add(next); next = (next + 1) % 9; } }

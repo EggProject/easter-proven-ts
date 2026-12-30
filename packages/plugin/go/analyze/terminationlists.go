@@ -19,7 +19,8 @@ import (
 func (prover *prover) movesList(loop *shimast.Node) bool {
 	return slices.ContainsFunc(prover.analyzer.factsOfRound(loop), func(fact shownFact) bool {
 		return prover.givesNothing(loop, fact) || prover.movesPosition(loop, fact) ||
-			prover.movesToward(loop, fact) || prover.takesFromList(loop, fact)
+			prover.movesToward(loop, fact) || prover.takesFromList(loop, fact) ||
+			prover.takesFromCollection(loop, fact)
 	})
 }
 
