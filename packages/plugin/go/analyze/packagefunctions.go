@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -61,7 +62,7 @@ func (analyzer *Analyzer) provePackageFunction(packaged *Analyzer, function *pac
 	case undecided.reason != "":
 		analyzer.noteUnproven(function, undecided.location, undecided.reason)
 	case len(packaged.diagnostics) == settings.EmptyLength:
-		function.conditions = analyzer.unstatedConditions(packaged, function, evaluators)
+		function.unstated = analyzer.unstatedConditions(packaged, function, evaluators)
 	default:
 	}
 }
@@ -574,17 +575,26 @@ func (current *shape) accepts(given packageValue) smt.Term {
 // unstatedConditions are the conditions of the library that every value of a function
 // has in every file, for a function whose declared type states none. A CommonJS file
 // gives none: every file of the program, also of another package that nobody reads here,
-// can put another function in the place of its export.
+// can put another function in the place of its export. The solver answers only when the
+// conditions are asked for, because most calls need none.
 func (analyzer *Analyzer) unstatedConditions(
 	packaged *Analyzer, function *packageFunction, evaluators []*packageEvaluator,
-) []*Contract {
+) func() []*Contract {
 	if function.returns.kind != shapeScalar || function.returns.contract.Predicate != nil ||
-		packaged.runsCommonModule(function) {
+		packaged.runsCommonModule(function) || analyzer.canBeChanged(packaged, function.folder) {
 		return nil
 	}
 
-	candidates := slices.DeleteFunc(slices.Clone(analyzer.libraryContracts()), func(contract *Contract) bool {
-		return contract.Primitive != function.returns.contract.Primitive || contract.Predicate == nil
+	return sync.OnceValue(func() []*Contract {
+		return provenOfLibrary(analyzer.libraryContracts(), function.returns.contract.Primitive, evaluators)
+	})
+}
+
+// provenOfLibrary are the conditions of the library for a number, a text or a boolean that
+// every value of a function has in every file.
+func provenOfLibrary(library []*Contract, primitive string, evaluators []*packageEvaluator) []*Contract {
+	candidates := slices.DeleteFunc(slices.Clone(library), func(contract *Contract) bool {
+		return contract.Primitive != primitive || contract.Predicate == nil
 	})
 
 	if slices.ContainsFunc(evaluators, func(evaluator *packageEvaluator) bool {
@@ -597,8 +607,7 @@ func (analyzer *Analyzer) unstatedConditions(
 
 	// Every condition holds for the values of a function that never returns, also two that
 	// exclude each other.
-	if len(proven) == settings.EmptyLength || !slices.ContainsFunc(evaluators, (*packageEvaluator).canReturn) ||
-		analyzer.canBeChanged(packaged, function.folder) {
+	if len(proven) == settings.EmptyLength || !slices.ContainsFunc(evaluators, (*packageEvaluator).canReturn) {
 		return nil
 	}
 
@@ -636,12 +645,12 @@ func (analyzer *Analyzer) runsCommonModule(function *packageFunction) bool {
 // a value of the other sign breaks them.
 func provenByAll(candidates []*Contract, evaluators []*packageEvaluator) []*Contract {
 	half := len(candidates) / settings.Halves
-	breaksEach := func(evaluator *packageEvaluator) bool { return evaluator.breaksEach(candidates, nil) }
+	isOpen := func(evaluator *packageEvaluator) bool { return !evaluator.keepsOne(candidates) }
 
 	switch {
 	case half == settings.EmptyLength:
 		return provenAlone(candidates, evaluators)
-	case slices.ContainsFunc(evaluators, breaksEach):
+	case slices.ContainsFunc(evaluators, isOpen):
 		return nil
 	default:
 		return slices.Concat(provenByAll(candidates[:half], evaluators), provenByAll(candidates[half:], evaluators))
@@ -667,9 +676,10 @@ func (evaluator *packageEvaluator) canReturn() bool {
 	})
 }
 
-// breaksEachWithoutNumbers asks breaksEach for the parameters NaN alone. A calculation with NaN
-// gives NaN, which no condition of the library allows, and the solver sees it without
-// calculating: a question about every number takes seconds for a % b or a * b / c.
+// breaksEachWithoutNumbers reports whether the parameters NaN alone break all conditions at
+// once. A calculation with NaN gives NaN, which no condition of the library allows, and the
+// solver sees it without calculating: a question about every number takes seconds for a % b or
+// a * b / c.
 func (evaluator *packageEvaluator) breaksEachWithoutNumbers(contracts []*Contract) bool {
 	if len(evaluator.numbers) == settings.EmptyLength {
 		return false
@@ -680,33 +690,50 @@ func (evaluator *packageEvaluator) breaksEachWithoutNumbers(contracts []*Contrac
 		others = append(others, smt.Not(smt.Equal(number, smt.Number(math.NaN()))))
 	}
 
-	return evaluator.breaksEach(contracts, others)
+	return !evaluator.every(oneOf(contracts, others), conditionsOfLibrary, func(decided decidedReturn) bool {
+		return !decided.isRefuted
+	})
 }
 
-// breaksEach reports whether one value of the function can break all of the conditions at
-// once, so that none of them is provable. Most functions end with one such question. except
-// has the cases that are left out.
-func (evaluator *packageEvaluator) breaksEach(contracts []*Contract, except []smt.Term) bool {
-	asked := evaluator.goalsOf(func(given packageValue) smt.Term {
+// keepsOne reports whether every value of the function is proven to keep one of the
+// conditions. Without this proof none of them alone gets a question, because each is harder
+// to prove. Most functions end with one such question.
+func (evaluator *packageEvaluator) keepsOne(contracts []*Contract) bool {
+	return evaluator.every(oneOf(contracts, nil), conditionsOfLibrary, decidedReturn.isProved)
+}
+
+// conditionsOfLibrary names several conditions at once in a question.
+const conditionsOfLibrary = "one of the conditions of the library"
+
+// oneOf is the goal that a value keeps one of the conditions, or is one of the cases that are
+// left out.
+func oneOf(contracts []*Contract, except []smt.Term) func(given packageValue) smt.Term {
+	return func(given packageValue) smt.Term {
 		conditions := slices.Clone(except)
 		for _, contract := range contracts {
 			conditions = append(conditions, shapeOfContract(contract).goal(given))
 		}
 
 		return smt.Or(conditions...)
-	})
+	}
+}
+
+// every asks for a goal about each value of the function until the answer to one does not hold.
+func (evaluator *packageEvaluator) every(
+	goalOf func(given packageValue) smt.Term, condition string, holds func(decided decidedReturn) bool,
+) bool {
+	asked := evaluator.goalsOf(goalOf)
 
 	for index := range evaluator.returns {
-		decided := evaluator.decideGoal(
-			asked.goals[index], asked.known, "one of the conditions of the library", &evaluator.returns[index],
-		)
-		if decided.isRefuted {
-			return true
+		if !holds(evaluator.decideGoal(asked.goals[index], asked.known, condition, &evaluator.returns[index])) {
+			return false
 		}
 	}
 
-	return false
+	return true
 }
+
+func (decided decidedReturn) isProved() bool { return decided.status == smt.Proved }
 
 func shapeOfContract(contract *Contract) *shape {
 	declared := newShape(shapeScalar, contract.Name)
@@ -717,30 +744,5 @@ func shapeOfContract(contract *Contract) *shape {
 
 // provesAll reports whether every value of the function keeps a condition.
 func (evaluator *packageEvaluator) provesAll(contract *Contract) bool {
-	asked := evaluator.goalsOf(shapeOfContract(contract).goal)
-
-	for index := range evaluator.returns {
-		decided := evaluator.decideGoal(asked.goals[index], asked.known, contract.Name, &evaluator.returns[index])
-		if decided.status != smt.Proved {
-			return false
-		}
-	}
-
-	return true
-}
-
-// assumeProvenByPackage adds what the code of a package proves about the result of a
-// call, which the types of the package do not state. The proof is about arguments of the
-// declared types, and nothing else at the call asks for a type without a condition.
-func (prover *prover) assumeProvenByPackage(call *shimast.Node, result value) {
-	function := prover.analyzer.packages.called[call]
-	if function == nil || !result.isScalar() || len(function.conditions) == settings.EmptyLength ||
-		!prover.analyzer.takesDeclaredTypes(function.declaration, call.Arguments()) {
-		return
-	}
-
-	for _, contract := range function.conditions {
-		prover.assume([]smt.Term{smt.ApplyPredicate(contract.Predicate, result.term)},
-			nodeText(prover.file, call)+": "+contract.Label()+", proven by the code of "+function.packageName)
-	}
+	return evaluator.every(shapeOfContract(contract).goal, contract.Name, decidedReturn.isProved)
 }

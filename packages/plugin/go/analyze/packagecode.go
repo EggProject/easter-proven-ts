@@ -36,6 +36,9 @@ type packageFunction struct {
 	// declaration is the signature in the types of the package.
 	declaration *shimast.Node
 	returns     *shape
+	// unstated gives the conditions that every file proves although the declared type
+	// states none. The first call asks the solver. It is nil when there can be none.
+	unstated func() []*Contract
 	// name is the exported name.
 	name string
 	// member is the name in the default export, as in prices.priceOf after import prices
@@ -51,9 +54,6 @@ type packageFunction struct {
 	// running are the paths of the files that can run, one for each condition of
 	// "exports" and each field that a bundler reads.
 	running []string
-	// conditions are the conditions that every file proves although the declared
-	// type states none.
-	conditions []*Contract
 	// hasUnread reports whether a file that can run is there without being read, so that it
 	// can be right.
 	hasUnread bool
@@ -117,6 +117,10 @@ func (analyzer *Analyzer) provePackageCode() error {
 		function.unread = cmp.Or(function.unread, notLoaded.reason)
 
 		analyzer.provePackageFunction(packaged, function)
+	}
+
+	if packaged != nil {
+		packaged.solver = analyzer.solver.WithLimit(settings.UnstatedConditionLimit)
 	}
 
 	analyzer.restsOnResolution()
@@ -483,7 +487,7 @@ func (analyzer *Analyzer) newPackageFunction(
 	function := &packageFunction{
 		declaration: declaration, returns: returns,
 		name: imported.exported, member: imported.member, packageName: module.packageName, folder: "",
-		unread: "", missing: "", hasUnread: false, running: nil, conditions: nil,
+		unread: "", missing: "", hasUnread: false, running: nil, unstated: nil,
 	}
 
 	types, _ := installedPackage(string(sourceFileOf(declaration).FileName()))

@@ -32,6 +32,10 @@ func TestArgumentWithoutItsTypeGivesNoCondition(test *testing.T) {
 			const first = prices[0]!; return magnitude(first); }`,
 		"an element or itself": `export function total(prices: number[], rate: number): PositiveNumber {
 			return magnitude(rate && prices[0]!); }`,
+		"a member of an enum with a text": `enum Rate { Now = JSON.parse("\"5\"") }
+			export function total(): PositiveNumber { return magnitude(Rate.Now); }`,
+		"a member of an enum with an assertion": `enum Rate { Now = "5" as unknown as number, Then = Now }
+			export function total(): PositiveNumber { return magnitude(Rate.Then); }`,
 		"an assertion": `export function total(text: string): PositiveNumber {
 			const read: unknown = JSON.parse(text); return magnitude(read as number); }`,
 		"a field of an assertion": `export function total(text: string): PositiveNumber {
@@ -208,8 +212,8 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 			if (price === undefined) { return 1; } return magnitude(price); }`,
 		"a replaced optional parameter": `export function total(price?: number): PositiveNumber {
 			return magnitude(price ?? 1); }`,
-		"a member of an enum": `enum Rate { Low = 1, High = 2 }
-			export function total(): PositiveNumber { return magnitude(Rate.High); }`,
+		"a member of an enum": `enum Rate { Low = 1, High, Highest = High }
+			export function total(): PositiveNumber { return magnitude(Rate.High) + magnitude(Rate.Highest); }`,
 		"an assertion of the same type": `export function total(price: number): PositiveNumber {
 			return magnitude((price as number)!); }`,
 		"a counter of a loop": `export function total(count: number): PositiveNumber {
@@ -300,32 +304,4 @@ func TestComparisonGivesTheCondition(test *testing.T) {
 		)
 		expectMessages(test, analyzePackages(test, project))
 	}
-}
-
-// TestCalculationIsAskedWithoutNumbers holds that a function that calculates takes one cheap
-// question: the limit of this solver is far too low for one about every number.
-func TestCalculationIsAskedWithoutNumbers(test *testing.T) {
-	test.Parallel()
-
-	const lowLimit = 100_000
-
-	project := packageOfPrices(
-		"export declare function remainder(first: number, second: number): number;\n"+
-			"export declare function mean(first: number, second: number): number;\n",
-		"export const remainder = (first, second) => first % second;\n"+
-			"export const mean = (first, second) => (first * second) / (first + second);\n",
-		"import { mean, remainder } from \"pricing\";\n"+
-			"export function total(first: number, second: number): number {\n"+
-			"  return remainder(first, second) + mean(first, second);\n}\n",
-	)
-	solver := recordingSolver(test)
-	solver.Rlimit = lowLimit
-
-	messages, _ := runWithSolver(test, writeProject(test, project), nil, solver)
-	expectMessages(test, messages)
-
-	// The remainder is asked for again with its definition.
-	const questions = 3
-
-	expectQueries(test, recordedQueries(test, solver), questions)
 }

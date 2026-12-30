@@ -200,7 +200,11 @@ func (values *typedValues) kindsOfMember(access *shimast.Node) valueKinds {
 	isLengthOfText := access.Name().Text() == lengthName &&
 		values.kindsOf(access.Expression()).within(textValues|undefinedValues)
 
-	if isLengthOfText || isConstantOfLibrary || values.analyzer.isMemberOfEnum(access) {
+	if values.analyzer.isMemberOfEnum(access) {
+		return values.kindsOfName(access.Name())
+	}
+
+	if isLengthOfText || isConstantOfLibrary {
 		return values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(access)) &^ undefinedValues
 	}
 
@@ -277,6 +281,11 @@ func (values *typedValues) firstKinds(declaration *shimast.Node) valueKinds {
 	switch {
 	case declaration.Kind == shimast.KindParameter:
 		return values.parameterKinds(declaration)
+	case declaration.Kind == shimast.KindEnumMember && declaration.Initializer() == nil:
+		// It counts on from the member before it, and TypeScript refuses one behind a text.
+		return numberValues
+	case declaration.Kind == shimast.KindEnumMember:
+		return values.kindsOf(declaration.Initializer())
 	case declaration.Kind == shimast.KindVariableDeclaration && declaration.Initializer() != nil &&
 		declaration.Parent.Flags&shimast.NodeFlagsBlockScoped != noFlags:
 		return values.kindsOf(declaration.Initializer())

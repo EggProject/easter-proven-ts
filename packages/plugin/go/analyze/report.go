@@ -11,6 +11,8 @@ import (
 
 // finish runs the solver on every obligation and reports CP100 or CP200.
 func (analyzer *Analyzer) finish(prover *prover) {
+	prover.assumeAwaited()
+
 	goals := make([]smt.Term, len(prover.obligations))
 	for index := range prover.obligations {
 		goals[index] = prover.obligations[index].goal

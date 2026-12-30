@@ -43,6 +43,11 @@ const (
 	// assignedInLoop in propagation-lost needs the most, 58,401,838
 	// (docs/performance.md).
 	ResourceLimit = 70_000_000
+	// UnstatedConditionLimit is the same limit for a query about a condition that the types
+	// of a package do not state. Without an answer the caller knows only the type, so it is
+	// smaller. Of 50 made-up functions, 18 gave conditions with it and 13 with 3,000,000
+	// (docs/performance.md).
+	UnstatedConditionLimit = 10_000_000
 	// TypeRecursionLimit is how often a generic type can stand inside of itself
 	// with other type arguments each time, before the plugin gives up. A type
 	// with two such parts doubles the work with each step: 8 steps take

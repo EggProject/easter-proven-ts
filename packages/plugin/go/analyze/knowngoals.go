@@ -15,13 +15,19 @@ const singleGoal = 1
 // their own: true, every hypothesis, and the goals without a constant that one
 // common question proves. The rows of a table of literals have only such goals.
 func (analyzer *Analyzer) knownGoals(prover *prover, goals []smt.Term) map[string]bool {
+	known := prover.knownFacts()
+	for _, goal := range analyzer.provenTogether(closedGoals(goals, known)) {
+		known[goal.Text] = true
+	}
+
+	return known
+}
+
+// knownFacts are the texts of true and of every hypothesis.
+func (prover *prover) knownFacts() map[string]bool {
 	known := map[string]bool{settings.TrueText: true}
 	for index := range prover.hypotheses {
 		known[prover.hypotheses[index].Text] = true
-	}
-
-	for _, goal := range analyzer.provenTogether(closedGoals(goals, known)) {
-		known[goal.Text] = true
 	}
 
 	return known
