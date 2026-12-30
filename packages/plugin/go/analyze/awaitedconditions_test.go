@@ -67,7 +67,7 @@ func TestConditionsAreKnownInLoops(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzePackages(test, packageOfPrices(declaredMagnitude, magnitudeCode,
+			expectMessages(test, analyzeProject(test, packageOfPrices(declaredMagnitude, magnitudeCode,
 				usedMagnitude+"export function total(price: number): PositiveNumber { "+function+" }")))
 		})
 	}

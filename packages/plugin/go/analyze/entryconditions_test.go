@@ -43,7 +43,7 @@ func TestOrderOfConditionsDecidesWhichFilesRun(test *testing.T) {
 		test.Run(conditions, func(test *testing.T) {
 			test.Parallel()
 
-			messages := analyzePackages(test, withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp),
+			messages := analyzeProject(test, withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp),
 				map[string]string{
 					modulesOfUses: startOfExports +
 						conditions + ` } }`,
@@ -128,7 +128,7 @@ func TestModuleBesideTheMainFileIsRead(test *testing.T) {
 	})
 	expectUndecided(test, project)
 
-	expectMessages(test, analyzePackages(test, withFiles(project, map[string]string{
+	expectMessages(test, analyzeProject(test, withFiles(project, map[string]string{
 		script: wrong + exportOfName,
 	})), wrongResultOf(script), wrongResultOf(module))
 }
@@ -140,7 +140,7 @@ func TestCopiesOfAPackageAreNotMixed(test *testing.T) {
 
 	project := packageOfPrices(declaredClamp, rightClamp, usedClamp)
 	project.options = map[string]any{"outDir": "./dist"}
-	expectMessages(test, analyzePackages(test, project))
+	expectMessages(test, analyzeProject(test, project))
 
 	expectUndecided(test, withFiles(project, map[string]string{
 		"dist/" + modulesOfUses: esModule, "dist/" + runningModule: wrongClamp,
@@ -187,7 +187,7 @@ func TestExportsInACircleEnd(test *testing.T) {
 	expectUndecided(test, withFiles(packageOfPrices(declaredClamp, other, usedClamp),
 		map[string]string{inPackage + "other.js": index}))
 
-	messages := analyzePackages(test, withFiles(packageOfPrices(declaredClamp, rightClamp, here), map[string]string{
+	messages := analyzeProject(test, withFiles(packageOfPrices(declaredClamp, rightClamp, here), map[string]string{
 		"src/first.ts": other, "src/other.ts": "export { priceOf } from \"./first.js\";\n",
 	}))
 	if len(messages) == settings.EmptyLength {

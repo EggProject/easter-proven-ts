@@ -40,12 +40,12 @@ func TestStatementsThatThrowProveNothing(test *testing.T) {
 	}
 
 	// This assignment succeeds.
-	expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
+	expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp,
 		"let limit; export function priceOf(amount) { limit = 5; return -1; }\n", usedClamp)),
 		wrongResultOf(runningModule))
 
 	// The second assignment throws, so the function gives no value.
-	expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
+	expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp,
 		"export function priceOf(amount) { const price = 0; price = -1; return price; }\n", usedClamp)))
 }
 
@@ -64,12 +64,12 @@ func TestCallsThroughEveryFormOfAnImportAreRead(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp, wrongClamp, main)),
+			expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp, wrongClamp, main)),
 				"[CP200]")
 		})
 	}
 
-	expectMessages(test, analyzePackages(test, withFiles(packageOfPrices(
+	expectMessages(test, analyzeProject(test, withFiles(packageOfPrices(
 		"declare function priceOf(amount: number): PositiveOrZeroNumber;\nexport = priceOf;\n",
 		wrong+"module.exports = priceOf;\n",
 		"import priceOf = require(\"pricing\");\n"+

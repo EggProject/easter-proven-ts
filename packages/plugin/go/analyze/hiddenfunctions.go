@@ -25,6 +25,7 @@ const (
 	matchMethod = "exec"
 	parseMethod = "parse"
 	bindMethod  = "bind"
+	applyMethod = "apply"
 )
 
 // wholeContext asks for the type a place expects as the compiler sees it.
@@ -277,7 +278,7 @@ func (search *hiddenFunctionSearch) writesFunction(call *shimast.Node) bool {
 	}
 
 	return slices.Contains(
-		[]string{assignMethod, setPrototypeMethod, bindMethod, "call", "apply"}, writerName(callee)) &&
+		[]string{assignMethod, setPrototypeMethod, bindMethod, "call", applyMethod}, writerName(callee)) &&
 		search.formsOf(arguments[settings.FirstElement]).own&functionForm != noForm
 }
 

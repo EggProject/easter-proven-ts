@@ -7,8 +7,10 @@ import (
 	"math"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -39,7 +41,7 @@ func (doubt packageDoubt) or(next packageDoubt) packageDoubt {
 
 // provePackageFunction proves the result of a function in every file that can run. A
 // result that breaks the declared type is CP100 at the place in the package. One that
-// stays undecided is noted, and the declared type stays believed. A proven one also
+// stays undecided is CP200 at each of its uses (reportUses). A proven one also
 // gets the conditions of the library that its type does not state.
 func (analyzer *Analyzer) provePackageFunction(packaged *Analyzer, function *packageFunction) {
 	unread, others := function.unread, otherFiles{unread: "", replaced: ""}
@@ -50,19 +52,23 @@ func (analyzer *Analyzer) provePackageFunction(packaged *Analyzer, function *pac
 	}
 
 	if unread != "" {
-		analyzer.noteUnproven(function, function.packageName, unread)
+		function.undecided = packageDoubt{location: "", reason: unread}
 
 		return
 	}
 
 	evaluators, undecided := analyzer.proveRunningFiles(packaged, function, others.replaced)
+	if undecided.reason == "" && len(packaged.diagnostics) == settings.EmptyLength &&
+		packaged.runsCommonModule(function) {
+		undecided.reason = analyzer.whyExportsChange(function)
+	}
 
 	packaged.reportFailuresOf(evaluators)
 	analyzer.diagnostics = append(analyzer.diagnostics, packaged.diagnostics...)
 
 	switch {
 	case undecided.reason != "":
-		analyzer.noteUnproven(function, undecided.location, undecided.reason)
+		function.undecided = undecided
 	case len(packaged.diagnostics) == settings.EmptyLength:
 		function.unstated = analyzer.unstatedConditions(packaged, function, evaluators)
 	default:
@@ -127,7 +133,7 @@ func (analyzer *Analyzer) proveRunningFiles(
 	}
 
 	return evaluators, undecided.or(packageDoubt{
-		location: function.packageName, reason: cmp.Or(function.missing, replaced),
+		location: "", reason: cmp.Or(function.missing, replaced),
 	})
 }
 
@@ -572,12 +578,46 @@ func (evaluator *packageEvaluator) decideGoal(
 	return decided
 }
 
-// goal is the condition under which a value is one of the declared shape: a number,
-// text or boolean with its condition, or undefined where the type allows it.
-func (current *shape) goal(given packageValue) smt.Term {
-	inner, optional := optionalInner(current)
+// isDecidable reports whether goal can say which numbers, texts and booleans a declared type
+// allows: those of a type such as number, PositiveNumber, "open" or null, and of a union of them.
+func (current *shape) isDecidable() bool {
+	switch current.kind {
+	case shapeScalar:
+		return true
+	case shapeUnion:
+		return all(current.members, (*shape).isDecidable)
+	case shapeLiteral:
+		_, isKnown := current.literalValue()
 
-	isRight := inner.accepts(given)
+		return isKnown || isNullish(current)
+	default:
+		return false
+	}
+}
+
+// literalValue is the value of a literal type, such as "open", -1 and true. Half of a surrogate
+// pair is written as utf8.RuneError here, so a text with that character can stand for another one.
+func (current *shape) literalValue() (smt.Term, bool) {
+	text, isTextOrNumber := literalText(current)
+
+	switch {
+	case current.literal == settings.TrueText || current.literal == settings.FalseText:
+		return smt.BooleanLiteral(current.literal == settings.TrueText), true
+	case !isTextOrNumber || strings.ContainsRune(text, utf8.RuneError):
+		return smt.BooleanLiteral(false), false
+	case isStringLiteralText(current.literal):
+		return smt.StringLiteral(text), true
+	default:
+		number, parseError := strconv.ParseFloat(text, settings.DoubleBits)
+
+		return smt.Number(number), parseError == nil
+	}
+}
+
+// goal is the condition under which a value is one of the declared shape: a number,
+// text or boolean with its condition, or undefined or null where the type allows it.
+func (current *shape) goal(given packageValue) smt.Term {
+	isRight, optional := current.accepts(given), acceptsUndefined(current)
 
 	switch {
 	case !given.mayBeAbsent():
@@ -591,16 +631,53 @@ func (current *shape) goal(given packageValue) smt.Term {
 	}
 }
 
-// accepts is the condition under which a number, text or boolean has a declared shape.
+// accepts is the condition under which a value that is not undefined has a declared shape.
 func (current *shape) accepts(given packageValue) smt.Term {
 	switch {
-	case !given.isScalar() || given.term.Sort != sortOfPrimitive(current.contract.Primitive):
+	case current.kind == shapeUnion:
+		return current.acceptsOne(given)
+	case current.kind == shapeLiteral:
+		return current.acceptsLiteral(given)
+	case !given.isScalar():
+		return smt.BooleanLiteral(false)
+	case given.term.Sort != sortOfPrimitive(current.contract.Primitive):
 		return smt.BooleanLiteral(false)
 	case current.contract.Predicate == nil:
 		return smt.BooleanLiteral(true)
 	default:
 		return smt.ApplyPredicate(current.contract.Predicate, given.term)
 	}
+}
+
+// acceptsLiteral is accepts for a literal type, such as "open", null and undefined.
+func (current *shape) acceptsLiteral(given packageValue) smt.Term {
+	switch {
+	case current.literal == nullText:
+		return smt.BooleanLiteral(given.kind == nullKind)
+	case !given.isScalar() || isNullish(current):
+		return smt.BooleanLiteral(false)
+	default:
+		written, _ := current.literalValue()
+
+		return strictEqual(given.term, written)
+	}
+}
+
+// acceptsOne is accepts for a union.
+func (current *shape) acceptsOne(given packageValue) smt.Term {
+	var conditions []smt.Term
+
+	for _, member := range current.members {
+		switch condition := member.accepts(given); condition.Text {
+		case settings.TrueText:
+			return condition
+		case settings.FalseText:
+		default:
+			conditions = append(conditions, condition)
+		}
+	}
+
+	return smt.Or(conditions...)
 }
 
 // unstatedConditions are the conditions of the library that every value of a function

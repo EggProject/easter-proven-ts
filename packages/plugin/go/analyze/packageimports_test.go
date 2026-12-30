@@ -141,11 +141,11 @@ func TestEveryNameOfAFunctionIsFollowed(test *testing.T) {
 
 		test.Run("wrong "+name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzePackages(test, projectOfCall(one, declaredClamp, wrongClamp)), "[CP100]")
+			expectMessages(test, analyzeProject(test, projectOfCall(one, declaredClamp, wrongClamp)), "[CP100]")
 		})
 		test.Run("right "+name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzePackages(test, projectOfCall(one, declaredNumber, rightClamp)))
+			expectMessages(test, analyzeProject(test, projectOfCall(one, declaredNumber, rightClamp)))
 		})
 	}
 }
@@ -162,17 +162,35 @@ func TestCallOfAnotherFunctionIsNotOfThePackage(test *testing.T) {
 			callOfPrices,
 			`export * from "pricing"; export const priceOf = ` + right, "",
 		},
+		{`import * as prices from "pricing"; const all = { ...prices, priceOf: ` + strings.TrimSuffix(right, ";") +
+			` }; @ all.priceOf(amount)`, "", ""},
+	} {
+		test.Run(one.call+one.prices, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeProject(test, projectOfCall(one, declaredClamp, wrongClamp)))
+		})
+	}
+}
+
+// TestCallOfAVariableThatCanChangeIsNotProven holds that a variable that held a function of a
+// package is not proven, because nothing tells which function it holds at the call.
+func TestCallOfAVariableThatCanChangeIsNotProven(test *testing.T) {
+	test.Parallel()
+
+	const right = `(amount: number): PositiveOrZeroNumber => (amount > 0 && Number.isFinite(amount) ? amount : 0);`
+
+	for _, one := range []callThroughFiles{
 		{
 			callOfPrices,
 			`import { priceOf as one } from "pricing"; export let priceOf = one; priceOf = ` + right, "",
 		},
-		{`import * as prices from "pricing"; const all = { ...prices, priceOf: ` + strings.TrimSuffix(right, ";") +
-			` }; @ all.priceOf(amount)`, "", ""},
 		{`import { priceOf } from "pricing"; let own = priceOf; own = ` + right + ` @ own(amount)`, "", ""},
 	} {
 		test.Run(one.call+one.prices, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzePackages(test, projectOfCall(one, declaredClamp, wrongClamp)))
+
+			messages := analyzeProject(test, projectOfCall(one, declaredClamp, wrongClamp))
+			expectPart(test, messages, notProvenResult+"pricing")
 		})
 	}
 }
@@ -192,7 +210,7 @@ func TestCallThroughAnotherFunctionIsNotRead(test *testing.T) {
 			test.Parallel()
 
 			project := projectOfCall(callThroughFiles{call: call, prices: "", further: ""}, declaredNumber, rightClamp)
-			expectMessages(test, analyzePackages(test, project), "[CP200]")
+			expectMessages(test, analyzeProject(test, project), "[CP200]")
 		})
 	}
 }

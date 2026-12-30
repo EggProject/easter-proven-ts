@@ -125,7 +125,7 @@ func TestMembersThatAreHandedOnGiveNoCondition(test *testing.T) {
 				script = takesWrap + script
 			}
 
-			expectMessages(test, analyzePackages(test, packageOfPrices(declaredAbsolute, script, usedAbsolute)), "")
+			expectMessages(test, analyzeProject(test, packageOfPrices(declaredAbsolute, script, usedAbsolute)), "")
 		})
 	}
 }
@@ -152,7 +152,7 @@ func TestMembersThatStayGiveTheCondition(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzePackages(test, packageOfPrices(declaredAbsolute, read+absolute, usedAbsolute)))
+			expectMessages(test, analyzeProject(test, packageOfPrices(declaredAbsolute, read+absolute, usedAbsolute)))
 		})
 	}
 }
@@ -226,7 +226,7 @@ func TestCommentsAndPatternsChangeNothing(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzePackages(test, withFiles(
+			expectMessages(test, analyzeProject(test, withFiles(
 				packageOfPrices(declaredClamp, wrongClamp+beside, usedClamp),
 				map[string]string{inPackage + "types.js": emptyModule})), wrongResultOf(runningModule))
 		})

@@ -1,4 +1,16 @@
 {
+  "packages": {
+    "price-tools": {
+      "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "export declare function lengthOf(text: string): number;\nexport declare function sizeOf(text: string): { size: number };\n",
+      "index.js": "export function lengthOf(text) {\n  return text.trim().length;\n}\n\nexport function sizeOf(text) {\n  return { size: lengthOf(text) };\n}\n"
+    },
+    "text-tools": {
+      "package.json": "{\n  \"name\": \"text-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "export declare function sizeOf(text: string): { size: number };\n",
+      "index.js": "export function sizeOf(text) {\n  return { size: text.trim().length };\n}\n"
+    }
+  },
   "check": {
     "exit": 0,
     "diagnostics": []

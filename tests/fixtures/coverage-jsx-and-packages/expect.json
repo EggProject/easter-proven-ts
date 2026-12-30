@@ -2,8 +2,8 @@
   "packages": {
     "price-tools": {
       "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
-      "index.d.ts": "export declare function lengthOf(text: string): number;\n",
-      "index.js": "export function lengthOf(text) {\n  return text.trim().length;\n}\n"
+      "index.d.ts": "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\nexport declare function lengthOf(text: string): number;\nexport declare function total(name: string): PositiveOrZeroNumber;\n",
+      "index.js": "export function lengthOf(text) {\n  return text.trim().length;\n}\n\nconst counts = new Map();\n\nexport function total(name) {\n  counts.set(name, \"wrong\");\n  return counts.get(name);\n}\n"
     }
   },
   "check": {
@@ -59,6 +59,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/effect-succeed.ts",
+        "line": 5,
+        "contains": ["Contract not proven for result of Effect.runSync"]
+      },
+      {
+        "code": "CP200",
         "file": "src/jsx-result.tsx",
         "line": 9,
         "contains": ["Contract not proven for return value of priceOf"]
@@ -71,6 +77,14 @@
       },
       {
         "code": "CP200",
+        "file": "src/package-undecided-result.ts",
+        "line": 5,
+        "contains": [
+          "[CP200] Contract not proven for result of total(name) in next.\n  at:          src/package-undecided-result.ts:5\n  function:    next\n  obligation:  result of total(name)\n  condition:   the JavaScript of the package price-tools gives what its types declare\n  hypotheses:  (none)\n  reason:      ../node_modules/price-tools/index.js:9: the proof depends on values the prover does not analyse: counts.get(name)\n  suggestion:  store the result in a const of the type unknown, as in const result: unknown = ..., and test it with typeof before it is used"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/package-result.ts",
         "line": 9,
         "contains": ["return value of sizeWrong"]
@@ -80,6 +94,12 @@
         "file": "src/react-context.tsx",
         "line": 7,
         "contains": ["Contract not proven for initial value of variable price in Price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-context.tsx",
+        "line": 7,
+        "contains": ["Contract not proven for result of useContext"]
       },
       {
         "code": "CP200",
@@ -102,7 +122,7 @@
       {
         "code": "CP100",
         "file": "src/package-argument.ts",
-        "line": 9,
+        "line": 10,
         "contains": [
           "Contract violated: argument value of Effect.succeed in priceWrong can break PositiveOrZeroNumber"
         ]

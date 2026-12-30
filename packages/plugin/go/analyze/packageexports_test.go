@@ -128,7 +128,7 @@ func TestExportsOfCommonModulesAreFollowed(test *testing.T) {
 					strings.Replace(script, "$", code, everyPlace),
 					code+exportOfName,
 				)
-				expectMessages(test, analyzePackages(test, project), want...)
+				expectMessages(test, analyzeProject(test, project), want...)
 			}
 		})
 	}
@@ -179,7 +179,7 @@ func TestDefaultExportOfACommonModule(test *testing.T) {
 			project := withFiles(packageOfPrices(one.types, one.script, one.main), map[string]string{
 				modulesOfUses: commonManifest,
 			})
-			expectMessages(test, analyzePackages(test, project), one.want...)
+			expectMessages(test, analyzeProject(test, project), one.want...)
 		})
 	}
 }
@@ -237,7 +237,7 @@ func TestExportsThatCanChangeAreNotProven(test *testing.T) {
 				"node_modules/pricing/change.js": "const prices = require(\"./index\");\nchange(prices);\n" +
 					"function change(all) { all[\"price\" + \"Of\"] = () => -1; }\n",
 			})
-			expectMessages(test, analyzePackages(test, project), notProvenResult)
+			expectMessages(test, analyzeProject(test, project), notProvenResult)
 		})
 	}
 }

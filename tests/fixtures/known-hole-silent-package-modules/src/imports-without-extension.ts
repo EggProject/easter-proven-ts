@@ -1,4 +1,4 @@
-import { Children } from "#react";
-export function stored(): number {
-  return Children.count(["tea"]);
+import { sizeOf } from "#price-tools";
+export function stored(): { size: number } {
+  return sizeOf("tea");
 }

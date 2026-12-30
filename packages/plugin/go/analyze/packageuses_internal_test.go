@@ -154,10 +154,10 @@ func TestNamesExportedAgainAreReadOnce(test *testing.T) {
 	test.Parallel()
 
 	analyzer := loadedFiles(test, map[string]string{
-		singleFile: "import { first, second } from \"./all\";\nfirst();\nsecond();\nfirst();\n",
-		"all.ts":   "export * from \"./prices\";\n",
-		"prices.ts": "export function first(): void {}\nexport function second(): void {}\n" +
-			"export default first;\n",
+		singleFile: "import { first, second } from \"./all\";\nexport const sum = first() + second() + first();\n",
+		"all.ts":   "export * from \"prices\";\n",
+		"node_modules/prices/index.d.ts": "export declare function first(): number;\n" +
+			"export declare function second(): number;\nexport default first;\n",
 	})
 
 	code := analyzer.calledPackageCode()

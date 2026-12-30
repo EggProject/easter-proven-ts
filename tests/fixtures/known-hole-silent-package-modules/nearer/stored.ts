@@ -1,4 +1,4 @@
-import { Children } from "react";
+import { lengthOf } from "price-tools";
 export function stored(): number {
-  return Children.count(["tea"]);
+  return lengthOf("tea");
 }

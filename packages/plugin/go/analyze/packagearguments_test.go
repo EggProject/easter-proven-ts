@@ -46,9 +46,9 @@ func TestValuesOfAnotherTypeProveNothing(test *testing.T) {
 			project := packageOfPrices(declaredLength, givesLength, importedLength+
 				"export function size(raw: string): PositiveOrZeroNumber { return lengthOf("+given+"); }\n")
 			if want == "" {
-				expectMessages(test, analyzePackages(test, project))
+				expectMessages(test, analyzeProject(test, project))
 			} else {
-				expectMessages(test, analyzePackages(test, project), want)
+				expectMessages(test, analyzeProject(test, project), want)
 			}
 		})
 	}
@@ -101,7 +101,7 @@ func TestConstantsOfOtherFilesAreRead(test *testing.T) {
 			test.Parallel()
 
 			project := withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp), one.files)
-			expectMessages(test, analyzePackages(test, project), one.want...)
+			expectMessages(test, analyzeProject(test, project), one.want...)
 		})
 	}
 }

@@ -39,7 +39,7 @@ const (
 func expectUndecided(test *testing.T, project temporaryProject) {
 	test.Helper()
 
-	expectMessages(test, analyzePackages(test, project), notProvenResult)
+	expectMessages(test, analyzeProject(test, project), notProvenResult)
 }
 
 // TestReplacedExportsAreNotProven holds that a file of the package can replace the export
@@ -143,7 +143,7 @@ func TestHarmlessUsesOfThisStayProven(test *testing.T) {
 				"if (require.main === module && typeof module === \"object\") { console.log(types); }\n"
 
 			project := commonPackage(clamp+exportOfName+script+"require(\"./look\");\n", clamp+exportOfName)
-			expectMessages(test, analyzePackages(test, withFiles(project, map[string]string{
+			expectMessages(test, analyzeProject(test, withFiles(project, map[string]string{
 				otherFile: givesPrice, inPackage + "look.js": look,
 			})))
 		})
@@ -272,7 +272,7 @@ func TestFilesThatOnlySomeToolsRunAreRead(test *testing.T) {
 			}
 
 			project := withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp), one.files)
-			expectMessages(test, analyzePackages(test, project), want...)
+			expectMessages(test, analyzeProject(test, project), want...)
 		})
 	}
 }
@@ -297,7 +297,7 @@ func TestFolderOfAPackageWithItsOwnManifest(test *testing.T) {
 	const types = `"types": "./index.d.ts", `
 
 	both := packageWithFolder(`{ ` + types + `"main": "./one.js", "module": "./two.js" }`)
-	expectMessages(test, analyzePackages(test, both), notProvenResult)
+	expectMessages(test, analyzeProject(test, both), notProvenResult)
 
 	_, result := runProject(test, packageWithFolder(`{ `+types+`"main": "./one.js" }`))
 
@@ -366,7 +366,7 @@ func TestFileNearerThanThePackage(test *testing.T) {
 	for _, nearer := range []string{fileOfName, "node_modules/pricing.web.js"} {
 		project := withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp),
 			map[string]string{besideSource + nearer: "exports.priceOf = () => -1;\n"})
-		expectMessages(test, analyzePackages(test, project), notProvenResult)
+		expectMessages(test, analyzeProject(test, project), notProvenResult)
 	}
 }
 
@@ -381,7 +381,7 @@ func TestOverwrittenExportIsNoViolation(test *testing.T) {
 	)
 
 	expectUndecided(test, commonPackage(last, ""))
-	expectMessages(test, analyzePackages(test, commonPackage(both, "")),
+	expectMessages(test, analyzeProject(test, commonPackage(both, "")),
 		wrongResultOf(runningModule), foundAt+runningModule+":2")
 }
 
