@@ -106,7 +106,14 @@ func (prover *prover) judgeLoop(current *loop, specification *loopSpecification)
 // start has one round. In a generator, other code runs at every yield, so whether
 // a loop there comes back or ends is decided with the readers of the generator.
 func (prover *prover) endOf(current *loop, node *shimast.Node) loopEnd {
-	if slices.ContainsFunc(current.endPath, isFalse) || prover.endsInGenerator(node) {
+	if slices.ContainsFunc(current.endPath, isFalse) {
+		// checkTraversals asks for the end of a loop over elements once more.
+		prover.analyzer.noteEnd(node, true)
+
+		return provenEnd()
+	}
+
+	if prover.endsInGenerator(node) {
 		return provenEnd()
 	}
 

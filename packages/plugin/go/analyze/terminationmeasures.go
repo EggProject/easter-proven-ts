@@ -46,10 +46,12 @@ func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 		return true
 	}
 
-	if prover.moves(&knowledge, measures) || prover.holds(&knowledge, smt.BooleanLiteral(false)) {
-		return true
-	}
+	return prover.moves(&knowledge, measures) || prover.movesByInvariants(current, knowledge, measures) ||
+		prover.hasOneRound(current, knowledge)
+}
 
+// movesByInvariants is hasMeasure with the further invariants.
+func (prover *prover) movesByInvariants(current *loop, knowledge roundKnowledge, measures []measure) bool {
 	if len(measures) == settings.EmptyLength {
 		return false
 	}
@@ -66,6 +68,21 @@ func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 	return prover.moves(&knowledge, measures)
 }
 
+// hasOneRound reports whether no round follows another one, because what is known excludes the path of
+// a round that comes back to the start of the loop with values for which the loop goes on. Only what
+// the path is about is asked for.
+func (prover *prover) hasOneRound(current *loop, knowledge roundKnowledge) bool {
+	knowledge.path = slices.Concat(knowledge.path, prover.goesOnForCertain(current))
+	stated := prover.hypothesesAt(knowledge.known, nil)
+	connected := connectedConstants(knowledge.path, stated)
+
+	known := slices.DeleteFunc(slices.Clone(knowledge.known), func(position int) bool {
+		return !isConnected(prover.hypotheses[position], connected)
+	})
+
+	return prover.follows(known, knowledge.path, smt.BooleanLiteral(false))
+}
+
 // movesByRanges is hasMeasure by the ranges of the numbers alone, with the further invariants.
 func (prover *prover) movesByRanges(current *loop, knowledge roundKnowledge, measures []measure) bool {
 	if len(measures) == settings.EmptyLength || prover.asksRanges {
@@ -75,12 +92,7 @@ func (prover *prover) movesByRanges(current *loop, knowledge roundKnowledge, mea
 	prover.asksRanges = true
 	defer func() { prover.asksRanges = false }()
 
-	if current.node != nil {
-		doubted := prover.doubtOf(current, prover.analyzer.growthIn(current.node))
-		knowledge.path = slices.Concat(
-			knowledge.path, conditionsWithout(prover.goesOnAgain(current), doubted.isAbout),
-		)
-	}
+	knowledge.path = slices.Concat(knowledge.path, prover.goesOnForCertain(current))
 
 	kept := prover.keptBy(current, &knowledge, prover.initiated(current, prover.rangeCandidates(current)))
 	knowledge.path = slices.Concat(knowledge.path, candidateTerms(kept))
@@ -492,6 +504,17 @@ func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKn
 	}
 
 	return prover.steadyKnowledge(current, found, path)
+}
+
+// goesOnForCertain is goesOnAgain without what code from outside can change.
+func (prover *prover) goesOnForCertain(current *loop) []smt.Term {
+	if current.node == nil {
+		return nil
+	}
+
+	doubted := prover.doubtOf(current, prover.analyzer.growthIn(current.node))
+
+	return conditionsWithout(prover.goesOnAgain(current), doubted.isAbout)
 }
 
 // goesOnAgain are the parts of the condition of a loop about the numbers that the next round starts

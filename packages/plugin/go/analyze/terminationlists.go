@@ -18,8 +18,47 @@ import (
 // (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.pop).
 func (prover *prover) movesList(loop *shimast.Node) bool {
 	return slices.ContainsFunc(prover.analyzer.factsOfRound(loop), func(fact shownFact) bool {
-		return prover.movesPosition(loop, fact) || prover.movesToward(loop, fact) || prover.takesFromList(loop, fact)
+		return prover.givesNothing(loop, fact) || prover.movesPosition(loop, fact) ||
+			prover.movesToward(loop, fact) || prover.takesFromList(loop, fact)
 	})
+}
+
+// givesNothing reports whether a fact of the condition of a loop asks for a value of a variable, and
+// every round takes this value away: while (next !== null) { next = null; }. Each write that can run
+// in the loop gives a value with which the fact does not hold.
+func (prover *prover) givesNothing(loop *shimast.Node, fact shownFact) bool {
+	if fact.compares() {
+		return false
+	}
+
+	analyzer := prover.analyzer
+
+	variable := analyzer.variableOf(fact.left)
+	if variable == nil {
+		return false
+	}
+
+	writes := analyzer.writesIn(loop, variable)
+
+	return all(writes, func(write *shimast.Node) bool {
+		given := givenBy(write)
+
+		return given != nil && outerFunction(write) == outerFunction(loop) &&
+			prover.isRefutedBy(fact, skipOuter(given))
+	}) && analyzer.everyRound(loop, func(node *shimast.Node) bool { return slices.Contains(writes, node) })
+}
+
+// isRefutedBy reports whether a fact about its left side does not hold when this side has a written
+// value that says that there is none.
+func (prover *prover) isRefutedBy(fact shownFact, given *shimast.Node) bool {
+	isNothing := func(value *shimast.Node) bool { return isNullKeyword(value) || prover.isUndefinedName(value) }
+
+	if fact.relation == isTruthy {
+		return isNothing(given) || given.Kind == shimast.KindFalseKeyword
+	}
+
+	return isNothing(given) && isNothing(fact.right) &&
+		(fact.relation == isLooselyDifferent || isNullKeyword(given) == isNullKeyword(fact.right))
 }
 
 // movesToward reports whether every round of a loop brings a list closer to the state

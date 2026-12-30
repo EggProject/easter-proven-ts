@@ -1682,3 +1682,71 @@ export function f(text: string): void { let at = text.indexOf("a"); while (at !=
 === search text grows
 want: [CP200]
 export function f(start: string): void { let text = start; let from = 0; while (true) { const at = text.indexOf("a", from); if (at === -1) { break; } from = at + 1; text = text + "a"; } }
+
+=== rounds condition may fail
+want: [CP200]
+export function f(values: number[], limit: PositiveOrZeroInteger): void { for (const value of values) { values.push(value); if (limit > 0) { break; } } }
+
+=== rounds continue in front
+want: [CP200]
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { values.push(value); if (value === 1) { continue; } if (limit > 0) { break; } } }
+
+=== rounds inner break
+want: [CP200]
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { values.push(value); for (const other of [1, 2]) { if (limit > 0) { break; } } } }
+
+=== rounds finally goes on
+want: [CP200]
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { try { values.push(value); if (limit > 0) { break; } } finally { continue; } } }
+
+=== rounds throw caught
+want: [CP200]
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { values.push(value); try { if (limit > 0) { throw new Error("stop"); } } catch { } } }
+
+=== rounds limit changes
+want: [CP200]
+export function f(values: number[]): void { let limit = 0; for (const value of values) { values.push(value); if (limit > 0) { break; } limit = 0; } }
+
+=== rounds in a finally
+want: [CP200]
+export function f(values: number[], isOpen: boolean): void { let limit = 1; try { if (isOpen) { limit = 0; throw new Error("x"); } } finally { for (const value of values) { values.push(value); if (limit > 0) { break; } } } }
+
+=== nothing asked for nothing
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next = first; next = null; while (next === null) { next = null; } }
+
+=== nothing filled again
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part): void { let next: Part | null = first; while (next !== null) { next = null; next = first; } }
+
+=== nothing filled by a function
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part): void { let next: Part | null = first; const fill = (): void => { next = first; }; while (next !== null) { next = null; fill(); } }
+
+=== nothing filled by a pattern
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: readonly Part[]): void { let next: Part | null | undefined = first[0]; while (next !== null) { next = null; [next] = first; } }
+
+=== nothing one branch
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next = first; while (next !== null) { if (next.size > 1) { next = null; } } }
+
+=== nothing or condition
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null, always: boolean): void { let next = first; while (next !== null || always) { next = null; } }
+
+=== nothing other nothing
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next: Part | null | undefined = first; while (next !== null) { next = undefined; } }
+
+=== nothing other variable
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null, second: Part | null): void { let next = first; let other = second; while (next !== null && other !== null) { let next = null; if (next !== null) { other = null; } } }

@@ -914,3 +914,28 @@ export function f(text: string): string[] { const parts: string[] = []; let from
 
 === search stepped
 export function f(text: string): void { let at = text.indexOf("a"); while (at !== -1) { at++; at = text.indexOf("a", at); } }
+
+=== rounds leaves by a condition
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { values.push(value); if (limit > 0) { break; } } }
+
+=== rounds leaves by both branches
+export function f(values: number[], limit: number): number { for (const value of values) { values.push(value); if (limit > 0) { break; } else { return 1; } } return 0; }
+
+=== rounds while
+export function f(limit: PositiveInteger): void { while (true) { if (limit > 0) { break; } } }
+
+=== nothing leaves inside
+interface Part { readonly size: number }
+export function f(first: Part | null): number { let next = first; let size = 0; for (;;) { if (next === null) { return size; } size = next.size; next = null; } }
+
+=== nothing loose
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next: Part | null | undefined = first; while (next != null) { next = undefined; } }
+
+=== nothing null
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next = first; while (next !== null) { next = null; } }
+
+=== nothing undefined by the value
+interface Part { readonly size: number }
+export function f(first?: Part): void { let next = first; while (next) { next = undefined; } }
