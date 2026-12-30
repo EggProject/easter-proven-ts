@@ -162,15 +162,19 @@ func TestAKeyIsNamedInEachFile(test *testing.T) {
 		wrong     = `export function wrong(order: Order): void { if (isDiscount(key)) { order[key] = -1; } }` + lineEnd
 	)
 
-	declaring := moduleFile{name: "key.ts", text: libraryImport + `
-export interface Order { discount: number; price: PositiveOrZeroNumber }
+	declaring := moduleFile{name: "key.ts", text: `
+import type { NegativeNumber, PositiveOrZeroNumber } from "@easter-proven-ts/types";
+export interface Order { discount: number; price: PositiveOrZeroNumber; debt: NegativeNumber }
 export const key: "discount" | "price" = "price";
 `}
+	ownWrite := `export function own(order: Order): void { order[key] = 1; }` + lineEnd
+	asking := moduleFile{name: declaring.name, text: declaring.text + ownWrite}
 	// Neither of the two files imports the other, so the project lists them in this order.
 	rightFile := moduleFile{name: "right.ts", text: imports + right}
 	wrongFile := moduleFile{name: mainModule, text: imports + predicate + wrong}
 
 	for name, modules := range map[string][]moduleFile{
+		"the declaring file":   {asking, wrongFile},
 		"the right file first": {declaring, rightFile, wrongFile},
 		"the wrong file first": {declaring, wrongFile, rightFile},
 		"the right name first": {declaring, {name: mainModule, text: imports + predicate + renamed + wrong}},
