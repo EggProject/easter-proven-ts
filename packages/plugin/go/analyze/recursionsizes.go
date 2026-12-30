@@ -167,7 +167,7 @@ func (prover *prover) runsLibraryMethod(node, callee *shimast.Node) bool {
 
 // textSource is partSourceOf for a method of a text.
 func (prover *prover) textSource(source *partSource) *partSource {
-	if source.size.term.Sort != smt.String || !slices.Contains(
+	if source.size.term.Sort != smt.String || prover.analyzer.searchListReplacements().texts || !slices.Contains(
 		[]string{
 			substringMethod, trimStartMethod, trimEndMethod, indexOfMethod, lastIndexOfMethod,
 			startsWithMethod, endsWithMethod, includesMethod, charAtMethod, atMethod,
