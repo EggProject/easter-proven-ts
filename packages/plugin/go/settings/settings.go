@@ -163,7 +163,7 @@ const (
 	// (fp.spacer.random_seed, default 0) next to the seeds of the SMT core and
 	// the SAT solver it uses.
 	HornOptions = "(set-option :fp.engine spacer)\n(set-option :fp.spacer.random_seed 0)\n"
-	// StringTactic decides a query that declares a string constant: the
+	// StringTactic decides a query whose formulas mention a string constant: the
 	// floating-point terms are bit-blasted first (fpa2bv), then the SMT core solves
 	// the bit-vector and string constraints. z3 5.5.0 made theory_nseq its only
 	// string solver (its RELEASE_NOTES.md, "Version 5.5.0"), and its default tactic,
