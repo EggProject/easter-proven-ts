@@ -427,3 +427,7 @@ export function again(node: Element, event: string): void { node.insertAdjacentH
 want: [CP200] End not proven for the recursion run -> run
 function run(): void { const made = document.createElement("script"); document.body.append(made); made.textContent = "window.dispatchEvent(new Event('go'))"; }
 export function f(): void { window.addEventListener("go", run); run(); }
+
+=== attribute of listener copied
+want: [CP200] End not proven for list.append(document.createElement("p")) in f
+export function f(from: { name: string }, to: Element, list: Element): void { to.setAttribute(from.name, "run()"); list.append(document.createElement("p")); }

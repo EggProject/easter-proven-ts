@@ -50,6 +50,10 @@ type endingFunction struct {
 	// apart says that it reads and gives its arguments only, and never what the object of the call
 	// holds: createElement makes the same element whatever stands in the document.
 	apart bool
+	// empty says that it gives a new object that holds nothing yet, and nothing else: what the program
+	// puts into the element later is no result of createElement
+	// (https://dom.spec.whatwg.org/#concept-create-element).
+	empty bool
 	// overrides says that it calls other methods of the object, which a class of
 	// the project can override.
 	overrides bool
@@ -147,6 +151,12 @@ func (function endingFunction) standingApart() endingFunction {
 	return function
 }
 
+func (function endingFunction) makingEmpty() endingFunction {
+	function.apart, function.empty = true, true
+
+	return function
+}
+
 func (function endingFunction) runningOwn() endingFunction {
 	function.converts, function.overrides = true, true
 
@@ -227,7 +237,7 @@ func (function endingFunction) overriding() endingFunction {
 
 func behaving(way callbackWay) endingFunction {
 	return endingFunction{
-		clause: "", callbacks: way, converts: false, texts: false, apart: false,
+		clause: "", callbacks: way, converts: false, texts: false, apart: false, empty: false,
 		overrides: false, species: false, deep: false, held: false,
 		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
 		indexed: false, copies: false, defines: false, plainFrom: settings.EmptyLength, raises: raisesNothing,

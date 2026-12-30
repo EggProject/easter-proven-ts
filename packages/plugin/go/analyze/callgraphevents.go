@@ -667,8 +667,26 @@ func (flow *programFlow) isNoneOf(text *shimast.Node, isName func(name string) b
 
 	symbol := flow.graph.analyzer.variableOf(text)
 
-	return symbol != nil && symbol.ValueDeclaration() != nil &&
+	return flow.readsPageName(text) || symbol != nil && symbol.ValueDeclaration() != nil &&
 		symbol.ValueDeclaration().Kind == shimast.KindParameter && flow.getsNoneOf(symbol, isName, seen)
+}
+
+// readsPageName reports whether an expression reads the name of an attribute or of a node. It never changes
+// (https://dom.spec.whatwg.org/#interface-attr, https://dom.spec.whatwg.org/#dom-node-nodename), so it
+// comes from outside, or from a place of the program that gave the name and is asked itself (makeForPage).
+func (flow *programFlow) readsPageName(expression *shimast.Node) bool {
+	name := accessedName(expression)
+	if name == nil {
+		return false
+	}
+
+	symbol := flow.graph.analyzer.checker.GetSymbolAtLocation(name)
+
+	return symbol != nil && symbol.Parent() != nil && isPlatformSymbol(symbol.Parent()) &&
+		slices.Contains(
+			listedNames("Attr.localName Attr.name Element.localName Element.tagName Node.nodeName"),
+			symbol.Parent().Name()+memberSeparator+symbol.Name()) &&
+		flow.isChecked(expression.Expression())
 }
 
 // getsNoneOf is isNoneOf for a parameter.

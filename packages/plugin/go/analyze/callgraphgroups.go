@@ -326,8 +326,17 @@ func (flow *programFlow) groupElements(group *entity) *valueCell {
 
 // groupView is what a read of a member finds in the entities of a group: the values, the
 // getters, and the entities for which the place decides.
-func (flow *programFlow) groupView(group *entity, name string) *hiddenMember {
-	key := hiddenName{owner: group, name: name}
+//
+// A read of a method of the library finds other values than a read of a member that only has its name: an
+// object that the library made gives its elements for the second one (readsMethod).
+func (flow *programFlow) groupView(group *entity, use *memberUse) *hiddenMember {
+	isMethod := flow.isMethodOfLibrary(use)
+
+	key := hiddenName{owner: group, name: use.name}
+	if isMethod {
+		key.name = methodPrefix + use.name
+	}
+
 	if view, found := flow.groups.views[key]; found {
 		return view
 	}
@@ -335,10 +344,11 @@ func (flow *programFlow) groupView(group *entity, name string) *hiddenMember {
 	view := &hiddenMember{values: newCell(), getters: newCell(), whole: newCell()}
 	flow.groups.views[key] = view
 
-	use := flow.newUse(nil, group.held.cell, view.values)
-	use.name, use.named, use.found = name, true, view
+	inner := flow.newUse(nil, group.held.cell, view.values)
+	inner.name, inner.named, inner.found = use.name, true, view
+	inner.platform, inner.method = isMethod, isMethod
 
-	flow.each(group.held.cell, func(held *entity) { flow.read(held, use) })
+	flow.each(group.held.cell, func(held *entity) { flow.read(held, inner) })
 
 	return view
 }
@@ -351,7 +361,7 @@ func (flow *programFlow) readGroup(group *entity, use *memberUse) {
 		return
 	}
 
-	view := flow.groupView(group, use.name)
+	view := flow.groupView(group, use)
 	flow.move(view.values, use.into)
 	flow.each(view.whole, func(held *entity) { flow.readWhole(held, use) })
 

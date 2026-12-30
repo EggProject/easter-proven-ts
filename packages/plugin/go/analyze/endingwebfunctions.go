@@ -96,7 +96,7 @@ func elementWriters() []endingGroup {
 	const document = settings.DocumentAddress + "#dom-"
 
 	keeps := behaving(keepsCallbacks).converting()
-	makes := behaving(readsCallbacks).converting().standingApart()
+	makes := behaving(readsCallbacks).converting().makingEmpty()
 	texts := behaving(readsCallbacks).convertingTexts()
 	inserts := behaving(keepsCallbacks).convertingTexts()
 	inserts.raises = insertsNodes
@@ -163,7 +163,7 @@ func pageFunctions() []endingGroup {
 		{nodeName, document + nodePart, "compareDocumentPosition contains getRootNode hasChildNodes " +
 			"isDefaultNamespace isEqualNode isSameNode lookupNamespaceURI lookupPrefix", reads},
 		{documentTypeName, document + documentPart, "createAttribute createAttributeNS createComment " +
-			"createDocumentFragment createEvent createRange createTextNode", reads.standingApart()},
+			"createDocumentFragment createEvent createRange createTextNode", reads.makingEmpty()},
 		{documentTypeName, document + documentPart, "getElementsByClassName getElementsByTagName " +
 			"getElementsByTagNameNS", finds},
 		{documentTypeName, pages + "dom.html#dom-document-", "getElementsByName", finds},

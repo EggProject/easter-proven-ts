@@ -337,3 +337,16 @@ export function f(name: string, root: Element): void { root.innerHTML = `<p data
 
 === options with a calculated name
 export function f(node: Element, key: "once" | "passive"): void { node.addEventListener("click", (): void => { console.log("a"); }, { [key]: true }); }
+
+=== attribute copied and line appended
+export function first(from: Element, to: Element): void { for (const attribute of from.attributes) { to.setAttribute(attribute.name, attribute.value); } }
+export function second(list: Element, line: Element): void { list.append(line); }
+
+=== lines made while a page node moves
+export function render(list: Element, names: readonly string[]): void { const fragment = document.createDocumentFragment(); for (const name of names) { const line = document.createElement("li"); line.append(name); fragment.append(line); } list.replaceChildren(fragment); }
+export function link(node: Node): void { if (node.nodeType === Node.TEXT_NODE) { const mark = document.createElement("mark"); mark.textContent = node.textContent; node.parentNode?.replaceChild(mark, node); return; } for (const child of [...node.childNodes]) { link(child); } }
+
+=== template filled while page nodes move
+export function render(template: HTMLTemplateElement, list: Element, names: readonly string[]): void { for (const name of names) { const made = document.importNode(template.content, true); const title = made.querySelector("h2"); if (title !== null) { title.textContent = name; } list.append(made); } }
+export function link(node: Node): void { if (node.nodeType === Node.TEXT_NODE) { const mark = document.createElement("mark"); mark.textContent = node.textContent; node.parentNode?.replaceChild(mark, node); return; } for (const child of [...node.childNodes]) { link(child); } }
+export const badge = (node: Element): void => node.childNodes.forEach((child: Node): void => { if (child instanceof Element) { child.append(document.createTextNode("!")); badge(child); } });

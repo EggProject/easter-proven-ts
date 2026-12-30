@@ -112,7 +112,7 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 
 	switch {
 	case givesPrimitive(run.target) || run.name == elementConstructor:
-	case flow.givesNewError(owner):
+	case flow.givesNewError(owner) || run.isListed && run.behaviour.empty:
 		flow.put(call.result, flow.madeBy(call.site))
 	case flow.givesNodes(run):
 		filter := keepsEverything()

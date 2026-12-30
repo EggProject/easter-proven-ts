@@ -21,6 +21,8 @@ const (
 	// getterPrefix and setterPrefix stand before the name of an accessor.
 	getterPrefix = hiddenPrefix + "get "
 	setterPrefix = hiddenPrefix + "set "
+	// methodPrefix stands before the name of a method of the library in the views of a group.
+	methodPrefix = hiddenPrefix + "method "
 )
 
 // entityKind says what a value of the program is for the call graph.

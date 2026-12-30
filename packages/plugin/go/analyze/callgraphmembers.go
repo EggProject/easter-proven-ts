@@ -93,7 +93,7 @@ func (flow *programFlow) readStanding(group *entity, use *memberUse) {
 		return
 	}
 
-	view := flow.groupView(group, use.name)
+	view := flow.groupView(group, use)
 
 	flow.each(view.whole, func(held *entity) { flow.readWhole(held, use) })
 
