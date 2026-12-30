@@ -106,6 +106,7 @@ func (taken *takenKeys) getsNoKey() bool {
 		analyzer: analyzer, whole: taken.found.loop, code: code, others: false,
 		generators: map[*shimast.Node]bool{}, present: nil, reader: nil,
 		lent: map[*shimast.Symbol]*shimast.Node{}, isShared: false,
+		longest: settings.Zero,
 	}
 
 	return search.newGrowthSearch(taken.list, root).additionIn(code) == nil

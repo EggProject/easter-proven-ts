@@ -145,7 +145,7 @@ func (analyzer *Analyzer) endOfTraversal(found *traversal) string {
 		analyzer: analyzer, whole: found.whole, code: found.code, others: found.waits || runsOthers(found.code),
 		generators: map[*shimast.Node]bool{}, present: analyzer.presentKeys(found.keys),
 		reader: nil, lent: map[*shimast.Symbol]*shimast.Node{},
-		isShared: found.isShared,
+		isShared: found.isShared, longest: settings.Zero,
 	}
 
 	for _, name := range found.values {

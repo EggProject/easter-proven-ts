@@ -31,6 +31,9 @@ type traversalSearch struct {
 	others bool
 	// isShared says that the code gets the iterable itself under a name that is not known.
 	isShared bool
+	// longest is the length up to which the code between two elements can make the list longer, or
+	// zero.
+	longest int
 }
 
 // unknownIterator is the reason for an iterable whose iterator is not known.

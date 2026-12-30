@@ -23,6 +23,8 @@ type stepGuard struct {
 	// isCopied says that nothing runs between two elements, so that the emitted code can
 	// read them all at once, which costs less than an iterator of its own.
 	isCopied bool
+	// least is the number of elements that the program itself can give a shorter list.
+	least int
 }
 
 // countsSteps notes the check that counts the elements of a value while they are read,
@@ -70,7 +72,7 @@ func (search *traversalSearch) countsView(held *shimast.Node, limit string) bool
 	collection := wholeChoice(held)
 
 	return search.countsAt(search.analyzer.viewAround(collection), stepGuard{
-		held: collection, limit: limit, lead: settings.EmptyLength, isCopied: false,
+		held: collection, limit: limit, lead: settings.EmptyLength, isCopied: false, least: search.longest,
 	})
 }
 
@@ -107,7 +109,7 @@ func (search *traversalSearch) countsReader() bool {
 
 	return search.countsAt(reader, stepGuard{
 		held: reader, limit: search.analyzer.limitOfIterator(search.reader), lead: settings.EmptyLength,
-		isCopied: false,
+		isCopied: false, least: search.longest,
 	})
 }
 
@@ -177,6 +179,13 @@ func givesChoice(whole, part *shimast.Node) bool {
 // rounds, forEach the calls of its callback, and every other place gets the elements from
 // something that counts them.
 func (search *traversalSearch) countsAt(read *shimast.Node, guard stepGuard) bool {
+	// Only the rounds of a statement are counted from a smallest number on.
+	return (guard.least == settings.Zero || guard.limit == strconv.Itoa(longestArray) ||
+		read.Parent.Kind == shimast.KindForOfStatement) && search.countsPlace(read, guard)
+}
+
+// countsPlace is countsAt for a check that fits the place.
+func (search *traversalSearch) countsPlace(read *shimast.Node, guard stepGuard) bool {
 	if isArrayPattern(read) {
 		return search.countsPattern(read, read, guard)
 	}
@@ -252,6 +261,7 @@ func noteCount(checks map[*shimast.Node]stepGuard, place *shimast.Node, guard st
 		}
 
 		guard.isCopied = guard.isCopied && known.isCopied
+		guard.least = max(guard.least, known.least)
 	}
 
 	checks[place] = guard

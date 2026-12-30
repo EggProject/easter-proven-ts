@@ -969,3 +969,29 @@ export function f(map: Map<number, number>, most: number): void { while (map.siz
 
 === keys stopped when filled by alias
 export function f(set: Set<number>, second: Set<number>): void { let next = 3; while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); second.add(next); next = (next + 1) % 9; } }
+
+=== numbered function for each
+export function f(list: number[]): void { list.forEach((value: number): void => { list[4] = value; }); }
+
+=== numbered generator
+function* each(list: number[]): Generator<number, void, unknown> { for (const value of list) { yield value; } }
+export function f(list: number[]): void { for (const value of each(list)) { list[5] = value; } }
+
+=== numbered own list
+export function f(): number { const list = [1, 2]; let last = 0; for (const value of list) { list[7] = value; last = value; } return last; }
+
+=== numbered rows
+export function f(rows: number[][]): void { for (const row of rows) { for (const value of row) { row[0] = value; } } }
+
+=== numbered taken and written
+export function f(list: number[]): void { for (const value of list) { list.pop(); list[4] = value; } }
+
+=== numbered views
+export function f(list: number[]): void { for (const [place, value] of list.entries()) { list[4] = value + place; } }
+
+=== numbered written element
+export function f(list: number[]): void { for (const value of list) { list[4] = value; } }
+
+=== numbered written in a function
+function put(list: number[], value: number): void { list[3] = value; }
+export function f(list: number[]): void { for (const value of list) { put(list, value); } }

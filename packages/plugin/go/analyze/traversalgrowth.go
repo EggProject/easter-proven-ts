@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -46,6 +47,9 @@ type growthSearch struct {
 	// context is the number of the call whose code is searched, and contexts how many were.
 	context  int
 	contexts int
+	// longest is the largest length that the writes to elements at written numbers give the
+	// list, or zero without such a write.
+	longest  int
 	isHidden bool
 	// isAlone says that a variable of the function around the traversal is the only
 	// holder of the value.
@@ -112,7 +116,10 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	case found == nil && growth.isAlone:
 		return ""
 	case found == nil:
-		return search.guardGrowth(read)
+		inner := *search
+		inner.longest = growth.longest
+
+		return inner.guardGrowth(read)
 	default:
 	}
 
@@ -126,7 +133,7 @@ func (search *traversalSearch) newGrowthSearch(held *shimast.Node, root holderRo
 		lent: maps.Clone(search.lent), context: settings.FirstElement, contexts: settings.FirstElement,
 		functions: map[*shimast.Node][][]contextArgument{}, hidden: map[*shimast.Node][][]contextArgument{},
 		running:  map[*shimast.Node]bool{},
-		isHidden: false, searchedValues: false, added: nil, repeated: nil, removes: false,
+		isHidden: false, searchedValues: false, added: nil, repeated: nil, removes: false, longest: settings.Zero,
 	}
 	growth.isAlone = root.origin == newOrigin && growth.isHeldOnce(root)
 
@@ -783,11 +790,28 @@ func (growth *growthSearch) inElement(target *shimast.Node) {
 	analyzer := growth.analyzer
 	list := target.Expression()
 
-	if growth.mayBeHeld(list) {
+	if longest, isWritten := analyzer.writtenLength(target); isWritten {
+		growth.longest = max(growth.longest, longest)
+	} else if growth.mayBeHeld(list) {
 		growth.addsKey(target, target.AsElementAccessExpression().ArgumentExpression)
 	} else if !analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(list)) {
 		growth.inWrite(target)
 	}
+}
+
+// writtenLength is the length that a list has at least behind a write to an element at a written
+// number, as in list[4] = value, and whether the node is such a write. A list that is longer keeps its
+// length (https://tc39.es/ecma262/#sec-array-exotic-objects-defineownproperty-p-desc). So these writes
+// give the list no more elements than the largest of them says, however often they run, and an
+// iterator over a list goes to the next position with each step.
+func (analyzer *Analyzer) writtenLength(target *shimast.Node) (int, bool) {
+	index, isNumber := literalNumber(target.AsElementAccessExpression().ArgumentExpression)
+	if !isNumber || index != math.Trunc(index) || index >= longestArray ||
+		!analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(target.Expression())) {
+		return settings.Zero, false
+	}
+
+	return int(index) + nextElement, true
 }
 
 // addsKey records code that adds an element with a key. The one that is read again adds

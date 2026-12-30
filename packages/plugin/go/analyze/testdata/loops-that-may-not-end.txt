@@ -1845,3 +1845,29 @@ export function f(map: Map<number, number>): void { while (map.size > 0) { const
 === keys with an await
 want: [CP200]
 export async function f(set: Set<number>, wait: () => Promise<void>): Promise<void> { while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); await wait(); } }
+
+=== numbered also pushed
+want: [CP200]
+export function f(list: number[]): void { for (const value of list) { list[0] = value; list.push(value); } }
+
+=== numbered constant place
+want: [CP200]
+export function f(list: number[]): void { for (const value of list) { const place = list.length; list[place] = value; } }
+
+=== numbered generator
+want: [CP200]
+function* each(list: number[]): Generator<number, void, unknown> { for (const value of list) { yield value; } }
+export function f(list: number[]): void { for (const value of each(list)) { list[list.length] = value; } }
+
+=== numbered written at a variable
+want: [CP200]
+export function f(list: number[]): void { let place = 2; for (const value of list) { list[place] = value; place += 1; } }
+
+=== numbered written behind the length
+want: [CP200]
+export function f(list: number[]): void { for (const value of list) { list[list.length] = value; } }
+
+=== numbered written in a function behind
+want: [CP200]
+function put(list: number[], place: number, value: number): void { list[place] = value; }
+export function f(list: number[]): void { for (const value of list) { put(list, 3, value); put(list, list.length, value); } }

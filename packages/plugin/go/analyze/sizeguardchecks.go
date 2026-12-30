@@ -280,6 +280,12 @@ func (analyzer *Analyzer) guardRounds(edits *fileEdits, loop *shimast.Node, guar
 		edits.checksSizes = true
 	}
 
+	if guard.least != settings.Zero {
+		least := strconv.Itoa(guard.least)
+		size += argumentSeparator + rounds + " < " + least + " && (" + rounds + assignment + least +
+			settings.CloseParenthesis
+	}
+
 	edits.wrap(held, settings.OpenParenthesis+value+assignment+settings.OpenParenthesis,
 		callEnd+rounds+assignment+size+argumentSeparator+value+settings.CloseParenthesis+chainText(held))
 
