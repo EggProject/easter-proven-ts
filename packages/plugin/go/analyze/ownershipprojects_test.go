@@ -149,40 +149,36 @@ function use(): Condition {
 	}
 }
 
-// TestAKeyIsNamedInEachFile verifies that a wrong type predicate in one file counts there,
-// also when another file, or another name that an import gives the key, was asked before.
+// TestAKeyIsNamedInEachFile verifies that a wrong type predicate counts for the file and
+// for the name that it stands with, and for no other, whichever of them is asked first.
 func TestAKeyIsNamedInEachFile(test *testing.T) {
 	test.Parallel()
+
+	const (
+		imports   = `import { key, key as used, type Order } from "./key";` + lineEnd
+		predicate = `function isDiscount(name: string): name is "discount" { return name !== ""; }` + lineEnd
+		right     = `export function right(order: Order): void { order[key] = 1; }` + lineEnd
+		renamed   = `export function right(order: Order): void { order[used] = 1; }` + lineEnd
+		wrong     = `export function wrong(order: Order): void { if (isDiscount(key)) { order[key] = -1; } }` + lineEnd
+	)
 
 	declaring := moduleFile{name: "key.ts", text: libraryImport + `
 export interface Order { discount: number; price: PositiveOrZeroNumber }
 export const key: "discount" | "price" = "price";
-export function right(order: Order): void { order[key] = 1; }
 `}
+	// Neither of the two files imports the other, so the project lists them in this order.
+	rightFile := moduleFile{name: "right.ts", text: imports + right}
+	wrongFile := moduleFile{name: mainModule, text: imports + predicate + wrong}
 
-	for name, source := range map[string]string{
-		"another file": `
-import { key, right, type Order } from "./key";
-function isDiscount(name: string): name is "discount" { return name !== ""; }
-export function first(order: Order): void { right(order); }
-export function wrong(order: Order): void { if (isDiscount(key)) { order[key] = -1; } }
-`,
-		"another name": `
-import { key as asked, key as used, right, type Order } from "./key";
-function isDiscount(name: string): name is "discount" { return name !== ""; }
-export function first(order: Order): void { right(order); order[used] = 1; }
-export function wrong(order: Order): void { if (isDiscount(asked)) { order[asked] = -1; } }
-`,
+	for name, modules := range map[string][]moduleFile{
+		"the right file first": {declaring, rightFile, wrongFile},
+		"the wrong file first": {declaring, wrongFile, rightFile},
+		"the right name first": {declaring, {name: mainModule, text: imports + predicate + renamed + wrong}},
+		"the wrong name first": {declaring, {name: mainModule, text: imports + predicate + wrong + renamed}},
 	} {
-		modules := []moduleFile{declaring, {name: mainModule, text: source}}
-
-		for range modules {
-			if !strings.Contains(strings.Join(projectMessages(test, modules), lineEnd), "value assigned to") {
-				test.Errorf("%s: the write under the key passes when %s is analysed first",
-					name, modules[settings.FirstElement].name)
-			}
-
-			slices.Reverse(modules)
-		}
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, projectMessages(test, modules), "value assigned to order[key] in wrong")
+		})
 	}
 }
