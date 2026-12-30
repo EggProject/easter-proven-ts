@@ -158,25 +158,36 @@ func (analyzer *Analyzer) keepsEveryElement(list *shimast.Symbol, condition *shi
 	})
 }
 
+// takesNoElement reports whether a use of a list leaves every element in it.
 func (analyzer *Analyzer) takesNoElement(use *shimast.Node) bool {
 	use = withOuter(use)
 	access := use.Parent
 
 	switch access.Kind {
+	case shimast.KindSpreadElement:
+		// In a pattern, ...list gives the variable another list.
+		return !isWriteTarget(use)
+	case shimast.KindForOfStatement:
+		return access.Expression() == use
 	case shimast.KindElementAccessExpression:
 		return access.Expression() == use && callOf(access) == nil && (!isWriteTarget(access) ||
 			analyzer.givesNumber(access.AsElementAccessExpression().ArgumentExpression))
 	case shimast.KindPropertyAccessExpression:
-		call := callOf(access)
-		if call == nil {
-			return !isWriteTarget(access)
-		}
-
-		return call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&
-			slices.Contains(methodsThatTakeNothing(), access.Name().Text())
+		return analyzer.memberTakesNothing(access)
 	default:
 		return false
 	}
+}
+
+// memberTakesNothing is takesNoElement for a member of the list that is read or called.
+func (analyzer *Analyzer) memberTakesNothing(access *shimast.Node) bool {
+	call := callOf(access)
+	if call == nil {
+		return !isWriteTarget(access)
+	}
+
+	return call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&
+		slices.Contains(methodsThatTakeNothing(), access.Name().Text())
 }
 
 // methodsThatTakeNothing are methods of a list that leave every element in it. What a

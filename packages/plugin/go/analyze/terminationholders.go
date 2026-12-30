@@ -203,21 +203,36 @@ func (analyzer *Analyzer) givesReceiver(call *shimast.Node, method string) bool 
 		sortMethod, reverseMethod, fillMethod, copyWithinMethod, addMethod, setMethod, valueOfMember,
 	}, method) && withOuter(call).Parent.Kind != shimast.KindExpressionStatement
 
-	return returnsIt || slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
-		callback := skipOuter(argument)
-		if !isFunctionExpression(callback) {
-			return analyzer.typeMayBeCallable(analyzer.checker.GetTypeAtLocation(argument))
-		}
+	if returnsIt {
+		return true
+	}
 
-		// A callback gets the list behind the element and the index, and one of
-		// reduce behind the result, the element and the index.
-		limit := elementAndIndex
-		if method == reduceMethod || method == reduceRightMethod {
-			limit++
+	for position, argument := range call.Arguments() {
+		if analyzer.takesReceiver(call, method, argument, position) {
+			return true
 		}
+	}
 
-		return len(callback.Parameters()) > limit || getsAllArguments(callback)
-	})
+	return false
+}
+
+// takesReceiver reports whether an argument of a method of a list is a function that gets the
+// list.
+func (analyzer *Analyzer) takesReceiver(call *shimast.Node, method string, argument *shimast.Node, position int) bool {
+	callback := skipOuter(argument)
+	if !isFunctionExpression(callback) {
+		return analyzer.typeMayBeCallable(analyzer.checker.GetTypeAtLocation(argument)) &&
+			analyzer.callsArgument(call, position)
+	}
+
+	// A callback gets the list behind the element and the index, and one of
+	// reduce behind the result, the element and the index.
+	limit := elementAndIndex
+	if method == reduceMethod || method == reduceRightMethod {
+		limit++
+	}
+
+	return len(callback.Parameters()) > limit || getsAllArguments(callback)
 }
 
 // elementAndIndex is the number of parameters of a callback that does not get

@@ -638,3 +638,55 @@ export function f(from: readonly number[], box: { readonly price: number }): voi
   }
   console.log(rest);
 }
+
+=== calls fill of functions
+export function run(tasks: readonly (() => void)[]): number {
+  const waiting: (() => void)[] = [];
+  const known: Map<string, () => void> = new Map();
+  for (const task of tasks) {
+    waiting.push(task);
+    known.set("a", task);
+  }
+  let count = 0;
+  while (waiting.length > 0) {
+    waiting.pop();
+    count = known.size;
+  }
+  return count;
+}
+
+=== calls is array and stringify
+export function run(list: readonly unknown[]): string {
+  let text = "";
+  for (const one of list) {
+    if (!Array.isArray(one)) { text = JSON.stringify(one) ?? ""; }
+    try { text = String(one); } catch (error: unknown) { console.error("failed", error); }
+  }
+  return text;
+}
+
+=== classes 14
+class PriceError extends Error {
+  public constructor(message: string, cause: Error) {
+    super(message, { cause });
+  }
+}
+interface Item {
+  readonly name: string;
+  readonly error: Error;
+}
+export function collect(items: readonly Item[]): Error[] {
+  const errors: Error[] = [];
+  for (const item of items) {
+    errors.push(new PriceError(item.name, item.error));
+  }
+  return errors;
+}
+
+=== classes 14 correct type
+class NameError extends ReferenceError {}
+export function collect(items: readonly string[]): Error[] {
+  const errors: Error[] = [];
+  for (const item of items) { errors.push(new NameError(item)); }
+  return errors;
+}
