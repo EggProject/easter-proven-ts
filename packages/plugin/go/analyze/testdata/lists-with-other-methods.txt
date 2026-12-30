@@ -1,0 +1,91 @@
+=== length written
+export function drain(): void { const queue: number[] = [1, 2]; queue.length = 1; while (queue.length > 0) { queue.pop(); } }
+
+=== slice
+export function drain(): void { const source: number[] = [1]; const queue: number[] = source.slice(); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== names of own
+class Basket { values: number[] = []; from: number = 0; map: Map<string, number> = new Map<string, number>(); constructor(values: number[], from: number) { this.values = values; this.from = from; this.map = new Map<string, number>(); } sum(): number { let sum = 0; for (const one of this.values.slice()) { sum += one; } for (const one of this.map.values()) { sum += one; } return sum; } }
+export function f(basket: Basket): number { const list = Array.from([1, 2]); while (list.length > 0) { list.pop(); } return basket.sum(); }
+
+=== replaced elsewhere
+export function f(): void { const other: number[] = [1]; const source: number[] = [1]; other.slice = (): number[] => [2]; const queue: number[] = source.slice(); while (queue.length > 0) { queue.pop(); } }
+
+=== element fixed
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(): void { const queue: number[] = [1]; Object.defineProperty(queue, 0, { value: 1, configurable: false }); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== frozen elsewhere
+want: [CP200] Contract not proven for end of the while loop in drain
+function make(): number[] { const made: number[] = [1]; Object.freeze(made); return made; }
+export function drain(): void { const queue: number[] = make(); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== frozen
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(): void { const queue: number[] = [1]; Object.freeze(queue); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== given frozen
+want: [CP200] Contract not proven for end of the while loop in drain
+function drain(queue: number[]): void { while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+export function run(): void { const made: number[] = [1]; Object.freeze(made); drain(made); }
+
+=== given outside
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(queue: number[]): void { while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== length elsewhere
+want: [CP200] Contract not proven for end of the while loop in drain
+function make(): number[] { const made: number[] = [1]; Object.defineProperty(made, "length", { value: 1, writable: false }); return made; }
+export function drain(): void { const queue: number[] = make(); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== length fixed
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(): void { const queue: number[] = [1]; Object.defineProperty(queue, "length", { value: 1, writable: false }); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== map replaced
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(): void { const source: number[] = [1]; const other: number[] = [1]; source.map = <Out,>(): Out[] => other as unknown as Out[]; const queue: number[] = source.map((one: number): number => one); while (queue.length > 0) { queue.pop(); other.push(1); } }
+
+=== pop replaced
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(): void { const queue: number[] = [1]; queue.pop = (): number => 1; while (queue.length > 0) { queue.pop(); } }
+
+=== sealed
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(): void { const queue: number[] = [1]; Object.seal(queue); while (queue.length > 0) { try { queue.shift(); } catch (error) { console.log(error); } } }
+
+=== set frozen
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(): void { const held = new Set<number>([1]); held.delete = (): boolean => false; while (held.size > 0) { for (const one of held) { held.delete(one); break; } } }
+
+=== slice kept
+want: [CP403] kept is returned: kept is declared outside this function
+const kept: number[] = [1];
+export function drain(): void { const source: number[] = [1]; source.slice = (): number[] => kept; const queue: number[] = source.slice(); for (const one of queue) { kept.push(one); } }
+
+=== slice replaced
+want: [CP200] Contract not proven for end of the while loop in drain
+function strange(): number[] { const made: number[] = [1]; Object.defineProperty(made, "length", { value: 1, writable: false }); return made; }
+export function drain(): void { const source: number[] = [1]; source.slice = strange; const queue: number[] = source.slice(); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== splice replaced
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(): void { const queue: number[] = [1]; queue.splice = (): number[] => []; while (queue.length > 0) { queue.splice(0, 1); } }
+
+=== to sorted replaced
+want: [CP200] Contract not proven for end of the while loop in drain
+export function drain(): void { const source: number[] = [1]; source.toSorted = (): number[] => Object.freeze([1]) as unknown as number[]; const queue: number[] = source.toSorted(); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== replaced from
+want: [CP200] Contract not proven for end of the while loop in drain
+function strange(): number[] { const made: number[] = [1]; Object.defineProperty(made, "length", { value: 1, writable: false }); return made; }
+export function drain(): void { Array.from = strange as unknown as typeof Array.from; const queue: number[] = Array.from([1]); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }
+
+=== replaced in map
+want: [CP200] End not proven for the for...of over rows.get("a") ?? [] in drain
+export function drain(): void { const rows = new Map<string, number[]>([["a", [1]]]); const kept: number[] = [1]; rows.get = (): number[] => kept; for (const one of rows.get("a") ?? []) { kept.push(one); } }
+
+=== replaced split pattern
+want: [CP200] Contract not proven for end of the while loop in drain
+function strange(): number[] { const made: number[] = [1]; Object.defineProperty(made, "length", { value: 1, writable: false }); return made; }
+export function drain(): void { const maker = { slice: strange }; const queue: number[] = maker.slice(); while (queue.length > 0) { try { queue.pop(); } catch (error) { console.log(error); } } }

@@ -289,7 +289,7 @@ func (analyzer *Analyzer) assignedLists(node *shimast.Node) []listReplacement {
 		assigned.Kind != shimast.KindVariableDeclarationList {
 		forEachTarget(assigned, func(target *shimast.Node) {
 			if operations := analyzer.replacedBy(target); operations == nil ||
-				slices.ContainsFunc(operations, isListOperation) {
+				slices.ContainsFunc(operations, func(name string) bool { return name != lengthProperty }) {
 				changed = append(changed, analyzer.changeOf(target.Expression(), operations))
 			}
 		})

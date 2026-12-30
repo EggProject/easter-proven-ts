@@ -430,6 +430,13 @@ func TestConstantsOutsideOfAFunction(test *testing.T) {
 	expectPrograms(test, "constants-outside-of-a-function.txt")
 }
 
+// TestListsWithOtherMethods verifies that a list gets shorter only when the program gave neither it nor the
+// list that it was copied from another method, a fixed length or a fixed element.
+func TestListsWithOtherMethods(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "lists-with-other-methods.txt")
+}
+
 // TestFieldsOfThis verifies that a method proves a field of its object again when it gave
 // what the field holds to a weaker type.
 func TestFieldsOfThis(test *testing.T) {

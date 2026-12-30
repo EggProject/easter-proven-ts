@@ -1417,7 +1417,7 @@ want: [CP200]
 export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(-1, 0); } }
 
 === constant loop constant
-want: [CP200]
+want: [CP100] Contract violated: end of the while loop in f
 const WIDTH = 1e300; export function f(t: string): string { let out = t; while (out.length < WIDTH) { out = "0" + out; } return out; }
 
 === order skip spaces then back
