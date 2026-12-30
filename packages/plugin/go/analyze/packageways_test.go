@@ -63,6 +63,8 @@ func TestUnknownFormsOfExportsAreNotProven(test *testing.T) {
 			"};\nmodule.exports = api;\nmodule.exports.priceOf = (amount) => 0;\napi();\n",
 		"use strict with an escape": "\"use\\x20strict\";\nfunction priceOf(amount, amount) { return 0; }\n" +
 			exportOfName,
+		"use strict in two kinds of quotation marks": "\"'use strict'\";\n" +
+			"function priceOf(amount) { var size = 0; { function size() {} } return size; }\n" + exportOfName,
 	})
 }
 

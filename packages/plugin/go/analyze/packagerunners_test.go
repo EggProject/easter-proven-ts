@@ -1,8 +1,11 @@
 package analyze_test
 
 import (
+	"fmt"
 	"maps"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // These tests hold that a file of a package proves something only when every runner and every
@@ -62,7 +65,7 @@ func projectsWithOtherFiles() map[string]temporaryProject {
 		}, nil),
 	}
 
-	for _, extension := range []string{".cjs", ".mts", ".ts", ".windows.js", ".macos.js", ".prod.js"} {
+	for _, extension := range []string{".cjs", ".mts", ".ts", ".windows.js", ".macos.js", ".ios.ts"} {
 		projects["a file with "+extension] = projectWithPackage(map[string]string{
 			runningModule: reExport, fileOfPrices: rightClamp, inPackage + "price" + extension: wrongClamp,
 		}, nil)
@@ -89,7 +92,7 @@ func TestFilesBesideTheRunningOneStayHarmless(test *testing.T) {
 	test.Parallel()
 
 	beside := map[string]string{runningModule: reExport, fileOfPrices: rightClamp}
-	for _, extension := range []string{".d.ts", ".js.map", ".md", ".min.js", ".test.js", ".json"} {
+	for _, extension := range []string{".d.ts", ".js.map", ".md", ".min.js", ".test.js", ".json", ".prod.js"} {
 		beside[inPackage+"price"+extension] = ""
 	}
 
@@ -138,6 +141,26 @@ func TestEveryTargetOfANameIsLoaded(test *testing.T) {
 			})
 		expectMessages(test, analyzePackages(test, project), notProvenResult, "[CP200]")
 	}
+}
+
+// TestFileBehindTooManyImportsIsNotRead holds that a package stays undecided when TypeScript
+// stops before its last file, which can change a function of JavaScript.
+func TestFileBehindTooManyImportsIsNotRead(test *testing.T) {
+	test.Parallel()
+
+	const last = settings.DeepestPackageImport + singleMessage
+
+	named := func(number int) string { return fmt.Sprintf("file%d.js", number) }
+
+	files := map[string]string{runningModule: "import \"./" + named(settings.FirstElement) + "\";\n" + absolute}
+	for number := range last {
+		files[inPackage+named(number)] = "import \"./" + named(number+singleMessage) + "\";\n"
+	}
+
+	files[inPackage+named(last)] = "Math.abs = () => -5;\n"
+
+	expectMessages(test, analyzePackages(test, withFiles(
+		packageOfPrices(declaredAbsolute, absolute, usedAbsolute), files)), notProvenResult, "[CP200]")
 }
 
 // TestFileOfAPackageFurtherUpIsNotWrong holds that a wrong file is not reported when require

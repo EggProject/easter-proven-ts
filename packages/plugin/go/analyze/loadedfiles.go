@@ -158,8 +158,6 @@ type packageManifests struct {
 	texts map[string]string
 	// choosing are the folders whose package.json was asked whether it replaces a package.
 	choosing map[string]bool
-	// siblings are the files of a folder by each start of their name that ends before a point.
-	siblings map[string]map[string][]string
 	// searched holds the result of searchFolders, which is one for all the imports of
 	// a file.
 	searched map[*shimast.SourceFile][]string
@@ -171,7 +169,7 @@ type packageManifests struct {
 func newPackageManifests(program *driver.Program) *packageManifests {
 	return &packageManifests{
 		program: program, known: map[string]map[string]any{}, texts: map[string]string{},
-		siblings: map[string]map[string][]string{}, choosing: map[string]bool{},
+		choosing: map[string]bool{},
 		searched: map[*shimast.SourceFile][]string{}, absent: &sync.Map{},
 	}
 }

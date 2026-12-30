@@ -40,9 +40,14 @@ type commonFiles struct {
 	origins map[*shimast.Node]*shimast.Node
 	// texts are the texts that textOf read.
 	texts *writtenTexts
+	// harmless are the names of harmlessGlobals and globalObjects.
+	harmless map[string]bool
 }
 
 func newCommonFiles(analyzer *Analyzer) *commonFiles {
+	harmless := map[string]bool{}
+	addAll(harmless, slices.Concat(harmlessGlobals(), globalObjects()))
+
 	return &commonFiles{
 		analyzer: analyzer, unread: map[*shimast.SourceFile]string{},
 		exports: map[*shimast.SourceFile]*commonExports{}, required: map[*shimast.Node]*shimast.SourceFile{},
@@ -50,7 +55,8 @@ func newCommonFiles(analyzer *Analyzer) *commonFiles {
 		changes: nil, builtIns: nil, uses: map[nameInFile]*usesOfText{}, numbers: newVariableAnswers(),
 		keeping: map[bool]*variableAnswers{true: newVariableAnswers(), false: newVariableAnswers()},
 		foreign: map[*shimast.SourceFile]bool{}, origins: map[*shimast.Node]*shimast.Node{},
-		texts: &writtenTexts{analyzer: analyzer, known: map[*shimast.Node]*string{}},
+		texts:    &writtenTexts{analyzer: analyzer, known: map[*shimast.Node]*string{}},
+		harmless: harmless,
 	}
 }
 

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -24,21 +23,18 @@ import (
 // require and of import.meta with the one that it started.
 const mainMember = "main"
 
-// extensionsOfTools are the extensions that a bundler tries for a path without one, and
-// that require does not.
+// extensionsOfTools are the extensions that a tool tries for a path without one when a project
+// sets nothing, and that require does not. React Native has files for one platform, such as
+// price.ios.ts (https://metrobundler.dev/docs/resolution/).
 func extensionsOfTools() []string {
-	return []string{
-		moduleExtension, commonExtension, ".jsx",
-		typeScriptExtension, typeScriptMarkupExtension, typeScriptModuleExtension, typeScriptCommonExtension,
-		".web.js", ".native.js", ".ios.js", ".android.js", ".windows.js", ".macos.js",
-	}
-}
-
-// harmlessExtensions are the ends of the files beside price.js that no tool takes for
-// ./price: types, documents, and data, which every tool tries after JavaScript. A project can
-// give its tool every other one, such as .prod.js.
-func harmlessExtensions() []string {
-	return strings.Fields(".d.ts .d.mts .d.cts .map .flow .md .txt .html .css .json .node .min.js .test.js .spec.js")
+	return strings.Fields(`
+		.mjs .cjs .jsx .ts .tsx .mts .cts
+		.android.js .android.jsx .android.mjs .android.ts .android.tsx
+		.ios.js .ios.jsx .ios.mjs .ios.ts .ios.tsx
+		.macos.js .macos.jsx .macos.mjs .macos.ts .macos.tsx
+		.native.js .native.jsx .native.mjs .native.ts .native.tsx
+		.web.js .web.jsx .web.mjs .web.ts .web.tsx
+		.windows.js .windows.jsx .windows.mjs .windows.ts .windows.tsx`)
 }
 
 // fieldsOfBundlers are the fields that bundlers read without a setting in the project.
@@ -99,46 +95,7 @@ func (manifests *packageManifests) filesWithExtensions(place string) []string {
 		}
 	}
 
-	return append(files, manifests.siblingsOf(place)...)
-}
-
-// siblingsOf are the files beside a path without an extension whose names are the path and an
-// extension that a tool can add, except those of extensionsOfTools and of require.
-// A bundler that keeps its results does not see such a file that comes later, because ttsc
-// takes files as inputs and no folder.
-func (manifests *packageManifests) siblingsOf(name string) []string {
-	folder := path.Dir(name)
-
-	named, isKnown := manifests.siblings[folder]
-	if !isKnown {
-		named = filesByStart(manifests.program, folder)
-		manifests.siblings[folder] = named
-	}
-
-	return slices.DeleteFunc(slices.Clone(named[path.Base(name)]), func(file string) bool {
-		extension := strings.TrimPrefix(file, name)
-
-		return extension == javaScriptExtension || slices.Contains(extensionsOfTools(), extension) ||
-			slices.ContainsFunc(harmlessExtensions(), func(end string) bool {
-				return strings.HasSuffix(extension, end)
-			})
-	})
-}
-
-// filesByStart are the files of a folder by each start of their name that ends before a point.
-func filesByStart(program *driver.Program, folder string) map[string][]string {
-	named := map[string][]string{}
-
-	entries := program.TSProgram.Host().FS().GetAccessibleEntries(shimtspath.RootedDirectoryPath(folder))
-	for _, file := range entries.Files {
-		for place, character := range file {
-			if character == '.' {
-				named[file[:place]] = append(named[file[:place]], path.Join(folder, file))
-			}
-		}
-	}
-
-	return named
+	return files
 }
 
 // filesForBundlers are the files that the fields of a package.json name. Each bundler has
@@ -267,7 +224,7 @@ func (analyzer *Analyzer) importOfUnread(program *driver.Program, file *shimast.
 
 		loaded := analyzer.projectFiles.manifests.loadedFile(path.Join(folder, specifier.Text()))
 		if namesFolder(specifier.Text()) || !isPlainPath(specifier.Text()) ||
-			!isReadAs(string(findModule(program, file, specifier).path), loaded) {
+			!isReadAs(findModule(program, file, specifier), loaded) {
 			return specifier.Text()
 		}
 	}
@@ -275,8 +232,14 @@ func (analyzer *Analyzer) importOfUnread(program *driver.Program, file *shimast.
 	return ""
 }
 
-func isReadAs(read, loaded string) bool {
-	return read == loaded || read == "" && path.Ext(loaded) == jsonExtension
+// isReadAs reports whether TypeScript has read the file that Node.js loads. Behind too many
+// imports it finds a file and does not read it.
+func isReadAs(read foundModule, loaded string) bool {
+	if path.Ext(loaded) == jsonExtension {
+		return read.path == "" || string(read.path) == loaded
+	}
+
+	return read.file != nil && string(read.path) == loaded
 }
 
 // importByOtherName is the first import of a file by the name that a package.json of its

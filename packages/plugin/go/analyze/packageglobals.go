@@ -165,7 +165,7 @@ func loadsWithMeta(meta *shimast.Node) bool {
 // loads no file. The names that another function of this package looks at count as harmless.
 func (analyzer *Analyzer) isHarmlessGlobal(use *shimast.Node, name string) bool {
 	switch {
-	case slices.Contains(slices.Concat(harmlessGlobals(), globalObjects()), name), isQuestionAboutType(use):
+	case analyzer.common.harmless[name], isQuestionAboutType(use):
 		return true
 	case slices.Contains(append(codeMakers(), moduleName, requireName), name):
 		return use.Kind == shimast.KindIdentifier

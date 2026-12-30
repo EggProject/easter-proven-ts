@@ -496,7 +496,7 @@ func startsStrict(statements []*shimast.Node) bool {
 
 		// An escape sequence in the text makes it another directive.
 		written := nodeText(sourceFileOf(statement), statement.AsExpressionStatement().Expression)
-		if strings.Trim(written, "'\"") == "use strict" {
+		if written == `"use strict"` || written == "'use strict'" {
 			return true
 		}
 	}
