@@ -38,6 +38,8 @@ const (
 	closingBrace = "}"
 )
 
+const lettersOfNames = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
 // consumption reads the source of a regular expression from the left to the right and
 // finds out whether every match has at least one letter
 // (https://tc39.es/ecma262/multipage/text-processing.html#sec-patterns).
@@ -196,7 +198,7 @@ func (search *consumption) groupHead() {
 // name takes a name and the letter behind it. Without the flags u and v, the start of
 // such an escape can also be ordinary letters, so everything else is not known.
 func (search *consumption) name(end string) {
-	search.while("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$=")
+	search.while(lettersOfNames + "0123456789_$=")
 
 	search.isUnknown = search.isUnknown || !search.next(end)
 }
@@ -266,12 +268,22 @@ func (search *consumption) escape() bool {
 	}
 }
 
-// letter judges an escape of one letter behind the backslash.
+// letter takes what belongs to every other letter behind a backslash. It stands for itself or for a
+// class of letters. The flags u and v allow only those that have a meaning, and another one is an
+// error of the syntax. \c takes the letter behind it; without one the backslash stands for itself,
+// and the c is a term of its own.
 func (search *consumption) letter(letter rune) bool {
-	isKnown := strings.ContainsRune(`dDsSwWtnvfr^$\.*+?()[]{}|/-`, letter)
-	search.isUnknown = search.isUnknown || !isKnown
+	if letter != 'c' {
+		return true
+	}
 
-	return isKnown
+	if search.atEnd() || !strings.ContainsRune(lettersOfNames, search.source[search.position]) {
+		search.position--
+	} else {
+		search.position++
+	}
+
+	return true
 }
 
 // reference takes the name of the group that \k refers to.
@@ -310,8 +322,9 @@ func (search *consumption) hexadecimal(length int) bool {
 	return true
 }
 
-// unicode takes the escape of a letter behind \u. Two of them can stand for one letter
-// together, and a quantifier then belongs to both.
+// unicode takes the escape of a letter behind \u. With the flag u or v, two of them stand for one
+// letter together when they are the halves of a pair, and a quantifier then belongs to both. The form
+// with braces is never such a half.
 func (search *consumption) unicode() bool {
 	const digitsOfUnit = 4
 
@@ -321,18 +334,39 @@ func (search *consumption) unicode() bool {
 		return true
 	}
 
+	start := search.position
 	search.hexadecimal(digitsOfUnit)
 
-	if search.isUnicode && search.next(`\u`) {
-		if search.next(openingBrace) {
-			search.name(closingBrace)
-		} else {
-			search.hexadecimal(digitsOfUnit)
-		}
-
-		// Whether the two are one letter is not looked at: without a quantifier that
-		// allows none of them, both cases have a letter.
+	if search.isUnicode && isHalf(search.source[start:search.position], "89ab") {
+		search.lowHalf(digitsOfUnit)
 	}
 
 	return true
+}
+
+// lowHalf takes the second half of a pair behind the first one, if it is there.
+func (search *consumption) lowHalf(length int) {
+	start := search.position
+	if !search.next(`\u`) {
+		return
+	}
+
+	digits := search.position
+	search.hexadecimal(length)
+
+	if !isHalf(search.source[digits:search.position], "cdef") {
+		search.position = start
+	}
+}
+
+// isHalf reports whether the digits of an escape stand for a half of a pair, which start with d and a
+// second digit that says which half it is
+// (https://tc39.es/ecma262/multipage/text-processing.html#prod-HexLeadSurrogate).
+func isHalf(digits []rune, seconds string) bool {
+	const deciding = 2
+
+	written := strings.ToLower(string(digits))
+
+	return len(written) > deciding && strings.HasPrefix(written, "d") &&
+		strings.Contains(seconds, written[singleArgument:deciding])
 }

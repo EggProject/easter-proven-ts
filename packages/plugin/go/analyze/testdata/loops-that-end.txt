@@ -871,3 +871,10 @@ export function storeAll(from: readonly number[]): void { for (const value of fr
 === bound exported class
 // run: (new m.Basket()).addFrom(new m.Basket())
 export class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } }
+
+=== patterns control or quote
+export function f(text: string): number { const pattern = /\cA|\"/g; let count = 0; while (pattern.test(text)) { count = 1; } return count; }
+
+=== patterns two unicode escapes
+// run: m.lastOne('abb a')
+export function lastOne(text: string): string { const pattern = /\u0061\u0062*/gu; let last = ""; for (let found = pattern.exec(text); found !== null; found = pattern.exec(text)) { last = found[0]; } return last; }

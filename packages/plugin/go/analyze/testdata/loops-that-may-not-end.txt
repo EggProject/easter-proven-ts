@@ -1589,3 +1589,15 @@ export function f(): void { for (const value of stored) { put(); } }
 === bound reassigned
 want: [CP200]
 export function f(): void { const from: number[] = [1]; let list: number[] = from; const put = list.push.bind(list); list = []; for (const value of from) { put(value); } }
+
+=== patterns control any number
+want: [CP200]
+export function f(text: string): number { const pattern = /\cA*|\"/g; let count = 0; while (pattern.test(text)) { count = 1; } return count; }
+
+=== patterns harmless escape any number
+want: [CP200]
+export function f(text: string): string { const pattern = /\"*/g; let last = ""; for (let found = pattern.exec(text); found !== null; found = pattern.exec(text)) { last = found[0]; } return last; }
+
+=== patterns pair any number
+want: [CP200]
+export function f(text: string): string { const pattern = /\ud83d\ude00*/gu; let last = ""; for (let found = pattern.exec(text); found !== null; found = pattern.exec(text)) { last = found[0]; } return last; }
