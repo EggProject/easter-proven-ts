@@ -223,14 +223,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/lost-sight.ts",
-        "line": 11,
-        "contains": [
-          "[CP200] Contract not proven for parameter item.price of show when it returns.\n  at:          src/lost-sight.ts:11\n  function:    show\n  obligation:  parameter item.price when it returns\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: item.price (may have been changed through a reference whose type has no contract)\n  candidate:   => leaves item.price = -4.029876833639909e-276\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/lost-sight.ts",
         "line": 17,
@@ -288,10 +280,10 @@
       },
       {
         "code": "CP200",
-        "file": "src/outer-constant.ts",
-        "line": 6,
+        "file": "src/outer-variable.ts",
+        "line": 10,
         "contains": [
-          "[CP200] Contract not proven for return value of feeOf.\n  at:          src/outer-constant.ts:6\n  function:    feeOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  amount: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: minimumFee (declared outside this function)\n  candidate:   amount = 0 => returns -2.090694862362246e+42\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] Contract not proven for return value of feeOf.\n  at:          src/outer-variable.ts:10\n  function:    feeOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  amount: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: minimumFee (declared outside this function)\n  candidate:   amount = 0 => returns -2.090694862362246e+42\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {
