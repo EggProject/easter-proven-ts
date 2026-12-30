@@ -4,8 +4,8 @@ The reviewer checks a change against the principles and returns a verdict.
 The reviewer writes no fixes: it does not change the code under review,
 commit or push. Fixing the findings is someone else's work, and the fix gets
 a fresh review. The one exception: where the review rules of the repository
-let the reviewer repair a finding, its commits are a change of their own,
-and a run that did not write them judges them. A probe the review needs, such as temporary logging or a
+let the reviewer repair a finding, those rules also say what proves its
+commits. A probe the review needs, such as temporary logging or a
 negative control, runs in a scratch copy or is removed afterwards, and is
 never committed.
 
@@ -26,9 +26,9 @@ never committed.
    defect that no principle names is reported too.
 5. **Give the verdict:** passed, or changes requested with the findings. Name
    the exact version reviewed (the commit), because the verdict holds for
-   that version only. When only the base branch is merged into it afterwards,
-   or only the wiki changes, the merge rules of the repository say whether the verdict stays valid.
+   that version only. When something changes afterwards, the merge
+   rules of the repository say what proves the new version.
 
-This review is part of the independent review of a change, where the merge
-rules of the repository ask for one. It does not replace the rest of that review, and it does not
+This review is part of the review of a change that the merge rules of the
+repository ask for, and adds no second one. It does not replace the rest of that review, and it does not
 authorize a merge by itself.

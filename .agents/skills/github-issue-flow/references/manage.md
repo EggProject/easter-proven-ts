@@ -141,7 +141,7 @@ flowchart TD
 2. **Work that builds on other work.** Check which open issue's result this issue waits for, and which open issue waits for the result of this one.
 3. **The edges.** Set both directions, also for an order that only an edge to be removed carries, and then remove every edge that is no longer true (`--remove-blocked-by`, `--remove-blocking`). When two issues write the same function or make the same decision, the one that starts later waits. Small issues that share one pull request get no edge between each other ([work.md](work.md#az-issue-előkészítése), step 2). A shared file alone gives no edge: the two run at the same time, and only their merges come one after the other. Whichever is ready first is merged first; the other one then merges the default branch into its own branch, resolves a conflict when there is one, runs the tests that "The base branch check" of the skill `pull-requests` names, and is merged only when the CI is green on the result, because a merge without a conflict does not show that the two work correctly together.
 
-   The other exception is a pull request that changes nothing but the agent rules of the repository, meaning its agent instruction files and everything under `.agents/`: it waits for nothing, and what it shares with other work gives no edge in either direction; after its merge, other work that follows one of the changed rules merges the default branch into its own branch at once, and the rest does it before its next review or its merge.
+   The other exception is a pull request that changes nothing but the agent rules of the repository, meaning its agent instruction files and everything under `.agents/`: it waits for nothing, and what it shares with other work gives no edge in either direction; after its merge, other work that follows one of the changed rules merges the default branch into its own branch at once, and the rest does it before its review or its merge.
 
    **An edge also carries orders that have no edge of their own,** because an issue waits for the blockers of its blockers too. When the edge goes, such an order goes with it, and no command reports that. So before you remove edges, find every pair that is ordered only through them, and look at all the edges that go together: for each removed edge, the first of a pair is the issue that waited or anything that waits for it, directly or through others, and the second is the issue it waited for or anything that this one waits for, also directly or through others. The field `blockedBy` in the `graph.json` of step 4 holds the edges. Where the first still builds on the second, writes the same function or makes the same decision, set an edge between the two before you remove the old ones.
 
@@ -492,7 +492,7 @@ Ha a user egy issue-ra más szabályt kér, az ágens azt követi, és a `settin
 
 | Kulcs | Értékek | Jelentése |
 |---|---|---|
-| `merge` | `agent`, `user` | ki mergel a szükséges review-k után (alapból az ágens) |
+| `merge` | `agent`, `user` | ki mergel a review után (alapból az ágens) |
 | `stuck` | `advisor`, `issue` | elakadáskor előbb az advisor dönt, vagy minden kérdés rögtön az issue-ba megy (alapból `advisor`) |
 | `dependencies` | egysoros szöveg | az issue-nak nincs függősége, és miért nincs ([Függőség](#dependencies-what-an-issue-waits-for-and-what-waits-for-it)) |
 
