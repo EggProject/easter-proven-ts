@@ -220,3 +220,21 @@ export function f(i: Failure): void { try { throw i; } catch (e) { throw e; } }
 === catch other ok
 class Failure extends Error { price: PositiveOrZeroNumber = 1; }
 export function f(i: Failure, o: Good): void { try { throw i; } catch (e) { if (e instanceof Failure) { console.log(e.price); } } o.price = 1; }
+
+=== a method that puts values into a collection, read without a call
+want: Contract not proven for collection behind all.add in taken
+want: Contract not proven for collection behind all in taken
+want: Contract not proven for collection behind all.set in called
+want: Contract not proven for collection behind all in called
+want: Contract not proven for collection behind all in given
+want: Contract not proven for collection behind add in pattern
+want: Contract not proven for collection behind all in pattern
+want: Contract not proven for collection behind all.getOrInsert in inserted
+want: Contract not proven for collection behind all in inserted
+export function taken(all: Set<PositiveOrZeroNumber>): void { const add = all.add; add.call(all, -1); }
+export function called(all: Map<string, PositiveOrZeroNumber>): void { all.set.call(all, "tea", -1); }
+export function given(all: Map<string, PositiveOrZeroNumber>): void { Map.prototype.set.call(all, "tea", -1); }
+export function pattern(all: Set<PositiveOrZeroNumber>): void { const { add } = all; add.call(all, -1); }
+export function inserted(all: Map<string, PositiveOrZeroNumber>): void { all.getOrInsert.call(all, "tea", -1); }
+export function plain(all: Map<string, number>): void { all.set.call(all, "tea", -1); }
+export function right(all: Map<string, PositiveOrZeroNumber>): void { all.set("tea", 1)["set"]("mint", 2); console.log(typeof all.set, all.size); }
