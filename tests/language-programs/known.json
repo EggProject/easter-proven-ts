@@ -131,7 +131,6 @@
       "functionSignature",
       "variableSignature",
       "expressionSignature",
-      "parameter",
       "parameterOptional",
       "variable",
       "written",

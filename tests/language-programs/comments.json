@@ -8,13 +8,13 @@
   "returns": ["/** @returns {Amount} */", "export function use() { return {it}; }"],
   "returnsArrow": ["/** @returns {Amount} */", "export const use = () => {it};"],
   "parameter": [
-    "/** @param {Amount} given */",
+    "/** @param {Amount} given @returns {Amount} */",
     "function same(given) { return given; }",
     "/** @returns {Amount} */",
     "export function use() { return same({it}); }"
   ],
   "parameterOptional": [
-    "/** @param {Amount} [given] */",
+    "/** @param {Amount} [given] @returns {Amount} */",
     "function same(given = {it}) { return given; }",
     "/** @returns {Amount} */",
     "export function use() { return same(); }"
@@ -174,13 +174,13 @@
   ],
   "nonNullable": ["/** @returns {!Amount} */", "export function use() { return {it}; }"],
   "optional": [
-    "/** @param {Amount=} given */",
+    "/** @param {Amount=} given @returns {Amount} */",
     "function given(given) { return given ?? 1; }",
     "/** @returns {Amount} */",
     "export function use() { return given({it}); }"
   ],
   "rest": [
-    "/** @param {...Amount} given */",
+    "/** @param {...Amount} given @returns {Amount} */",
     "function first(...given) { return given[0] ?? 1; }",
     "/** @returns {Amount} */",
     "export function use() { return first({it}); }"
