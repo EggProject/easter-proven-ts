@@ -609,7 +609,7 @@ Source: [the check](https://github.com/EggProject/easter-proven-ts/blob/main/pac
 
 ### The reason is `the solver failed`
 
-The z3 binary did not run. Reinstall the plugin with its optional dependencies.
+The z3 binary did not run, or it stopped without an answer. Run the check again; when the message stays, reinstall the plugin with its optional dependencies.
 
 Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/report.go).
 
