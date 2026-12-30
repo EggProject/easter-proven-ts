@@ -172,9 +172,7 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 
 	flow.readWhole(held, use)
 
-	accessors := held.getters
 	if use.named {
-		accessors = flow.member(held, getterPrefix+use.name)
 		flow.move(flow.readable(held, use.name), use.into)
 		flow.move(flow.readable(held, anyMember), use.into)
 		flow.move(flow.writtenOutside(use.name), use.into)
@@ -182,7 +180,9 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 		flow.move(flow.everyReadable(held), use.into)
 	}
 
-	flow.useAccessors(accessors, use)
+	for _, accessors := range flow.accessorsNamed(held, held.getters, getterPrefix, use) {
+		flow.useAccessors(accessors, use)
+	}
 
 	inherited := flow.inheritedBy(held, use)
 	if inherited == held.parents {
@@ -190,6 +190,18 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 	}
 
 	flow.each(inherited, func(parent *entity) { flow.read(parent, use) })
+}
+
+// accessorsNamed are the cells of the accessors that a use can run: those with its name and
+// those whose name is not known, or every one when its own name is not known.
+func (flow *programFlow) accessorsNamed(
+	held *entity, every *valueCell, prefix string, use *memberUse,
+) []*valueCell {
+	if !use.named {
+		return []*valueCell{every}
+	}
+
+	return []*valueCell{flow.member(held, prefix+use.name), flow.member(held, prefix+anyMember)}
 }
 
 // useAccessors runs the getters that a use finds, or gives them to what it looks for.
@@ -360,6 +372,9 @@ func (flow *programFlow) write(held *entity, use *memberUse) {
 	flow.each(use.written, func(value *entity) { flow.refuseWritten(held, value, use) })
 
 	if use.name == ancestorMember {
+		flow.replaceParent(use.site, held, use.written)
+	} else if !use.named && !flow.writesList(use.site) {
+		// The name can be __proto__ too.
 		flow.move(use.written, held.parents)
 	}
 
@@ -370,6 +385,12 @@ func (flow *programFlow) write(held *entity, use *memberUse) {
 
 	flow.move(use.written, flow.member(held, name))
 	flow.runSetters(held, use)
+}
+
+// writesList reports whether an assignment writes a list by its type. As a prototype it brings
+// no code of the program, only its elements under numbers.
+func (flow *programFlow) writesList(site *shimast.Node) bool {
+	return isMemberAccess(site) && flow.graph.analyzer.isArrayLikeNode(site)
 }
 
 // refuseWritten refuses a value that is written to an object of other code. What another
@@ -419,12 +440,10 @@ func (flow *programFlow) eachSetter(held *entity, use *memberUse, watch func(acc
 
 	use.inherited[held] = true
 
-	accessors := held.setters
-	if use.named {
-		accessors = flow.member(held, setterPrefix+use.name)
+	for _, accessors := range flow.accessorsNamed(held, held.setters, setterPrefix, use) {
+		flow.each(accessors, watch)
 	}
 
-	flow.each(accessors, watch)
 	flow.each(flow.inheritedBy(held, use), func(parent *entity) { flow.eachSetter(parent, use, watch) })
 }
 

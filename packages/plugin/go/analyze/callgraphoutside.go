@@ -124,6 +124,17 @@ func (flow *programFlow) isPlain(current *shimchecker.Type) bool {
 	return plain
 }
 
+// givesPrimitives reports whether a checked type says of a list that its elements are no
+// objects, and that it has the iterator of the library.
+func (flow *programFlow) givesPrimitives(list *shimast.Node) bool {
+	current := flow.graph.analyzer.checker.GetTypeAtLocation(list)
+
+	return flow.isChecked(list) && flow.isPlain(current) && !slices.ContainsFunc(
+		flow.graph.analyzer.typeArguments(current),
+		func(element *shimchecker.Type) bool { return !isPrimitiveType(element) },
+	)
+}
+
 // isPlain reports whether a type holds nothing but lists and what is no object, at any
 // depth. A list type that leads back to itself holds nothing else; one that is a longer
 // type at every step counts as not plain.

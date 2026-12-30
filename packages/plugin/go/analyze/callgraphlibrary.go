@@ -54,6 +54,8 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	switch {
 	case flow.given == nil && run.behaviour.maps:
 		flow.runMapping(run)
+	case run.behaviour.defines:
+		flow.define(run)
 	case !flow.runCollection(run):
 		flow.runListed(run, owner)
 	default:
@@ -69,10 +71,10 @@ func (flow *programFlow) runMapping(run *libraryRun) {
 	elements := flow.member(made, elementsName)
 	runs := flow.callbacksGetting(call.site, elements, newCell())
 
-	run.contents = runs.given
+	run.contents, run.read = runs.given, runs.given
 	flow.gatherValues(run)
 	flow.runCallbacks(call, elements, call.arguments)
-	flow.runOwn(call, run.behaviour, run.contents)
+	flow.runOwn(run)
 	flow.move(flow.groupElements(flow.groupOf(runs.returned)), elements)
 	flow.put(call.result, made)
 
@@ -94,7 +96,7 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 	flow.gatherValues(run)
 	flow.storeEntries(run)
 	flow.runGiven(run)
-	flow.runOwn(call, run.behaviour, run.contents)
+	flow.runOwn(run)
 	flow.runEntries(run)
 	flow.passLater(run)
 	flow.noteTrees(run)
@@ -121,7 +123,7 @@ func (flow *programFlow) runEntries(run *libraryRun) {
 		return
 	}
 
-	for adding, collections := range map[string]string{setMethod: "Map WeakMap", "add": "Set WeakSet"} {
+	for adding, collections := range map[string]string{setMethod: "Map WeakMap", addMethod: "Set WeakSet"} {
 		if slices.Contains(wordsOf(collections), collection) {
 			entry := flow.entriesGiven(run.call, adding)
 			flow.runMember(
@@ -212,8 +214,10 @@ type libraryRun struct {
 	call *callFlow
 	// target is the declaration of the function.
 	target *shimast.Node
-	// contents is what the call gathers, and what it gives back.
+	// contents is what the call gives back, and read is what it converts and reads: the same
+	// cell, unless the result holds less than the function reads.
 	contents  *valueCell
+	read      *valueCell
 	name      string
 	behaviour endingFunction
 	// isListed says that the function is in the list of those that end.
@@ -239,6 +243,8 @@ func (flow *programFlow) throwGiven(run *libraryRun) {
 // do everything, and nothing shows that it ends.
 func (flow *programFlow) libraryRun(call *callFlow, target *entity, name string) *libraryRun {
 	behaviour, isListed := flow.ending[listedName(name)]
+	isListed = isListed && (!behaviour.alone || len(call.arguments) == settings.EmptyLength)
+
 	if isListed {
 		call.known = true
 	} else {
@@ -248,7 +254,8 @@ func (flow *programFlow) libraryRun(call *callFlow, target *entity, name string)
 	}
 
 	return &libraryRun{
-		call: call, target: target.node, contents: nil, name: name, behaviour: behaviour, isListed: isListed,
+		call: call, target: target.node, contents: nil, read: nil, name: name, behaviour: behaviour,
+		isListed: isListed,
 	}
 }
 
@@ -257,6 +264,16 @@ func (flow *programFlow) makeResult(run *libraryRun) {
 	made := flow.madeBy(run.call.site)
 	made.named = made.named || run.behaviour.named
 	run.contents = flow.member(made, elementsName)
+	run.read = run.contents
+
+	// The function converts neither its result nor, when it only reads its arguments, gives them.
+	if run.isListed && (run.behaviour.named || run.behaviour.callbacks == readsCallbacks) {
+		run.read, _ = flow.result(run.call.site, run.contents, run.name)
+	}
+
+	if run.behaviour.callbacks != readsCallbacks {
+		flow.move(run.read, run.contents)
+	}
 
 	if run.behaviour.simple {
 		flow.put(run.call.result, made)
@@ -295,30 +312,26 @@ func (flow *programFlow) keepArguments(call *callFlow) {
 	}
 }
 
-// gatherValues adds the object of the call and its arguments to its contents.
+// gatherValues adds the object of the call and its arguments to what the function reads.
 func (flow *programFlow) gatherValues(run *libraryRun) {
 	call, contents := run.call, run.contents
 
 	if run.needsNoContents() {
-		flow.keepArguments(call)
+		if run.behaviour.callbacks == keepsCallbacks {
+			flow.keepArguments(call)
+		}
 
 		return
 	}
 
-	switch {
-	case run.name == promiseFunction:
-		// The constructor gives the new object to nobody.
-	case flow.given == nil:
-		flow.gather(call.receiver, contents, run.behaviour)
-		flow.moveFiltered(call.receiver, contents, groupFilter{
-			outside: false, library: false, packages: false, functions: false, methods: true,
-		})
-	default:
-		flow.each(call.receiver, func(held *entity) { flow.gatherReceiver(run, held) })
+	flow.gatherReceiver(run, contents)
+
+	if run.read != contents {
+		flow.gatherReceiver(run, run.read)
 	}
 
-	for _, argument := range call.arguments {
-		flow.gatherArgument(call, run.behaviour, argument, contents)
+	for position, argument := range call.arguments {
+		flow.gatherArgument(run, position, argument)
 	}
 
 	if run.behaviour.reveals {
@@ -331,23 +344,41 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 }
 
 // needsNoContents reports whether nothing reads what the call gathers, because its
-// function only keeps its arguments and gives a number, a text or a boolean, such as push.
+// function only keeps or compares its arguments and gives a number, a text or a boolean, such as
+// push.
 // Each of a thousand calls of push on one list got a copy of everything that the list holds.
 func (run *libraryRun) needsNoContents() bool {
 	behaviour := run.behaviour
 
-	return run.isListed && givesPrimitive(run.target) && behaviour.callbacks == keepsCallbacks &&
+	return run.isListed && givesPrimitive(run.target) &&
+		(behaviour.callbacks == keepsCallbacks || behaviour.callbacks == readsCallbacks) &&
 		behaviour.calls == "" && !behaviour.converts && !behaviour.deep && !behaviour.held &&
 		!behaviour.reveals && !behaviour.flattens
 }
 
-// gatherReceiver adds the object of the call. Object.keys and Array.from give nothing that is
-// Object or Array, nor what the program wrote to one of its members.
-func (flow *programFlow) gatherReceiver(run *libraryRun, held *entity) {
-	if !held.isMethod() {
-		flow.gather(flow.only(held), run.contents, run.behaviour)
-		flow.put(run.contents, held)
+// gatherReceiver adds the object of the call to one of its cells. Object.keys and Array.from
+// give nothing that is Object or Array, nor what the program wrote to one of its members.
+func (flow *programFlow) gatherReceiver(run *libraryRun, into *valueCell) {
+	if run.name == promiseFunction {
+		// The constructor gives the new object to nobody.
+		return
 	}
+
+	if flow.given == nil {
+		flow.gather(run.call.receiver, into, run.behaviour)
+		flow.moveFiltered(run.call.receiver, into, groupFilter{
+			outside: false, library: false, packages: false, functions: false, methods: true,
+		})
+
+		return
+	}
+
+	flow.each(run.call.receiver, func(held *entity) {
+		if !held.isMethod() {
+			flow.gather(flow.only(held), into, run.behaviour)
+			flow.put(into, held)
+		}
+	})
 }
 
 // isMethod reports whether an entity is a function that the library declares.
@@ -361,6 +392,10 @@ func (flow *programFlow) runGiven(run *libraryRun) {
 
 	if run.behaviour.callbacks == runsCallbacks {
 		flow.runCallbacks(call, contents, call.arguments)
+
+		if run.read != contents {
+			flow.move(flow.callbacksAt(call.site, contents).returned, run.read)
+		}
 	}
 
 	if run.behaviour.held {
@@ -403,7 +438,12 @@ func (flow *programFlow) mix(call *callFlow) {
 
 		flow.each(call.arguments[settings.FirstArgument], func(target *entity) {
 			flow.refuseShared(call.site, target)
-			flow.each(argument, func(held *entity) { flow.put(target.copies, held) })
+			flow.each(argument, func(held *entity) {
+				flow.put(target.copies, held)
+				// It writes a member __proto__ as an assignment does.
+				flow.move(flow.member(held, ancestorMember), target.parents)
+				flow.move(flow.member(held, anyMember), target.parents)
+			})
 			flow.each(target.setters, func(accessor *entity) {
 				flow.runHidden(
 					call.site,
@@ -492,25 +532,51 @@ func (flow *programFlow) gather(value, contents *valueCell, behaviour endingFunc
 	}
 }
 
-// gatherArgument adds an argument to what a function of the library holds. A
-// function that is called at once is no value of the result.
-func (flow *programFlow) gatherArgument(
-	call *callFlow, behaviour endingFunction, argument, contents *valueCell,
-) {
-	flow.gather(argument, contents, behaviour)
+// gatherArgument adds an argument to what a function of the library reads. A function that is
+// called at once is no value of the result, and neither is a list of which a new object holds
+// only the elements.
+func (flow *programFlow) gatherArgument(run *libraryRun, position int, argument *valueCell) {
+	call, behaviour := run.call, run.behaviour
 
-	if behaviour.callbacks == keepsCallbacks {
-		flow.move(argument, contents)
-	} else {
+	if behaviour.copies && position == settings.FirstArgument && !call.spread {
+		flow.gatherElements(run, argument)
+
+		return
+	}
+
+	flow.gather(argument, run.read, behaviour)
+
+	switch behaviour.callbacks {
+	case runsCallbacks, defersCallbacks:
 		flow.moveFiltered(
-			argument, contents,
+			argument, run.read,
 			groupFilter{outside: false, library: false, packages: false, functions: true, methods: false},
 		)
+	default:
+		flow.move(argument, run.read)
 	}
 
 	if behaviour.callbacks == keepsCallbacks {
 		flow.keepArgument(call, argument)
 	}
+}
+
+// gatherElements adds what a function reads out of a list or another iterable. A list from
+// outside with a checked type such as number[] gives no object.
+func (flow *programFlow) gatherElements(run *libraryRun, list *valueCell) {
+	elements := newCell()
+	flow.gather(list, elements, run.behaviour)
+	flow.move(flow.iterate(run.call.site, list), elements)
+
+	// A function that bind or Reflect.apply runs gets other arguments than those of its place.
+	isPlain := run.call.site.Kind == shimast.KindCallExpression && slices.ContainsFunc(
+		run.call.site.Arguments(),
+		func(written *shimast.Node) bool { return flow.of(written) == list && flow.givesPrimitives(written) },
+	)
+
+	flow.moveFiltered(elements, run.read, groupFilter{
+		outside: isPlain, library: false, packages: false, functions: false, methods: false,
+	})
 }
 
 // keepArgument lets the object of a call keep an argument and what the argument holds.
@@ -610,7 +676,9 @@ func (flow *programFlow) isDeclaredCallable(expression *shimast.Node) bool {
 // runOwn runs the methods of the project that a function of the library runs on
 // what it gets: conversions, accessors, iterators, and what a class that extends
 // a class of the library overrides.
-func (flow *programFlow) runOwn(call *callFlow, behaviour endingFunction, contents *valueCell) {
+func (flow *programFlow) runOwn(run *libraryRun) {
+	call, behaviour := run.call, run.behaviour
+
 	if callsSuper(call.site) {
 		flow.touchArguments(call, behaviour)
 		flow.runBySuper(call, behaviour)
@@ -619,16 +687,20 @@ func (flow *programFlow) runOwn(call *callFlow, behaviour endingFunction, conten
 	}
 
 	if behaviour.converts {
-		flow.touchOf(call.site, contents, behaviour)
+		flow.touchOf(call.site, run.read, behaviour)
 		flow.touchArguments(call, behaviour)
 	}
 
 	for _, name := range wordsOf(behaviour.calls) {
+		given := newCell()
 		if name == thenMethod {
-			flow.move(flow.settle(call.site, contents), contents)
+			given = flow.settle(call.site, run.read)
 		} else {
-			flow.runMember(call.site, contents, name, noArguments(), contents)
+			flow.runMember(call.site, run.read, name, noArguments(), given)
 		}
+
+		flow.move(given, run.read)
+		flow.move(given, run.contents)
 	}
 
 	flow.convertNumbers(call)

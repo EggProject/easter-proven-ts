@@ -675,9 +675,14 @@ func (walker *ownershipWalker) storedArguments(node, callee *shimast.Node, metho
 // of the standard library.
 func (analyzer *Analyzer) declaredInStandardLibrary(node *shimast.Node) bool {
 	signature := analyzer.checker.GetResolvedSignature(node)
+	if signature == nil || signature.Declaration() == nil {
+		return false
+	}
 
-	return signature != nil && signature.Declaration() != nil &&
-		isStandardLibraryFile(sourceFileOf(signature.Declaration()))
+	file, callee := sourceFileOf(signature.Declaration()), calleeOf(node)
+
+	return isStandardLibraryFile(file) || isPlatformFile(file) &&
+		callee.Kind == shimast.KindIdentifier && inStandardLibrary(analyzer.valueSymbol(callee))
 }
 
 // isArrayMethodCall reports whether a call calls a method of an array that

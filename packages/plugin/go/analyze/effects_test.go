@@ -845,7 +845,7 @@ func TestFieldsOfAClassThatIsNotNamedCount(test *testing.T) {
 			"make(Base);")},
 		{
 			name: "behind the type of a class of the library",
-			ends: []string{lowAgain, "for AbortController in module top level."},
+			ends: nil,
 			want: wrong,
 			source: madeWhileRead(
 				"class Low extends AbortController "+raising+
@@ -1028,18 +1028,18 @@ func TestClassGetsAnotherBase(test *testing.T) {
 		changes = "Object.setPrototypeOf(Low, Raising);\n"
 	)
 
-	wrong, changesBase := []string{currentCanChange}, []string{changesPrototype}
+	wrong := []string{currentCanChange}
 
 	expectCases(test, []effectCase{
-		{name: "another base", ends: changesBase, want: wrong, source: madeWhileRead(
+		{name: "another base", ends: nil, want: wrong, source: madeWhileRead(
 			plain+"class Low extends Plain {}\n"+changes, makesLow)},
-		{name: "another base for super(...)", ends: changesBase, want: wrong, source: madeWhileRead(
+		{name: "another base for super(...)", ends: nil, want: wrong, source: madeWhileRead(
 			plain+"class Low extends Plain { public constructor() { super(); } }\n"+changes, makesLow)},
 		{name: "another base through __proto__", ends: nil, want: wrong, source: madeWhileRead(plain+
 			"class Low extends Plain {}\n(Low as unknown as { __proto__: unknown }).__proto__ = Raising;\n", makesLow)},
 		{
 			name: "another base in a static method",
-			ends: []string{"for the recursion Low.change -> Low.change.", changesPrototype},
+			ends: nil,
 			want: wrong,
 			source: madeWhileRead(plain+
 				"class Low extends Plain { public static change(): void { "+
@@ -1047,7 +1047,7 @@ func TestClassGetsAnotherBase(test *testing.T) {
 		},
 		{
 			name: "another base through Reflect.set",
-			ends: []string{setsByReflect},
+			ends: nil,
 			want: wrong,
 			source: madeWhileRead(plain+
 				"class Low extends Plain {}\nReflect.set(Low, \"__proto__\", Raising);\n", makesLow),
@@ -1057,7 +1057,7 @@ func TestClassGetsAnotherBase(test *testing.T) {
 			"function put(key: string): void { (Low as any)[key] = Raising; }\n", makesLow)},
 		{
 			name: "another base through a parameter this",
-			ends: changesBase,
+			ends: []string{changesPrototype},
 			want: wrong,
 			source: madeWhileRead(plain+
 				"class Low extends Plain {}\nfunction change(this: object): void { "+
@@ -1071,18 +1071,16 @@ func TestClassGetsAnotherBase(test *testing.T) {
 func TestPrototypeOfAnObjectIsNoBase(test *testing.T) {
 	test.Parallel()
 
-	changesBase := []string{changesPrototype}
-
 	expectCases(test, []effectCase{
 		{
 			name: "another prototype of an object in a constant",
-			ends: changesBase, want: nil, source: madeWhileRead(
+			ends: nil, want: nil, source: madeWhileRead(
 				"class Plain {}\nclass Low extends Plain {}\nconst bare = { size: 1 };\n"+
 					"Object.setPrototypeOf(bare, null);\n", makesLow),
 		},
-		{name: "another prototype of an object", ends: changesBase, want: nil, source: madeWhileRead(
+		{name: "another prototype of an object", ends: nil, want: nil, source: madeWhileRead(
 			"class Plain {}\nclass Low extends Plain {}\nObject.setPrototypeOf({}, null);\n", makesLow)},
-		{name: "a class without a base", ends: changesBase, want: nil, source: madeWhileRead(
+		{name: "a class without a base", ends: nil, want: nil, source: madeWhileRead(
 			"class Plain {}\nObject.setPrototypeOf({}, null);\n", "new Plain();")},
 	})
 }

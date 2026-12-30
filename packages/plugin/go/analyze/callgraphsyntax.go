@@ -137,7 +137,7 @@ func (flow *programFlow) memberCell(held *entity, declaration *shimast.Node, pre
 		return flow.member(held, prefix+anyMember)
 	}
 
-	if name == ancestorMember {
+	if namesParent(name, declaration) {
 		return held.parents
 	}
 
@@ -146,6 +146,14 @@ func (flow *programFlow) memberCell(held *entity, declaration *shimast.Node, pre
 	}
 
 	return flow.member(held, prefix+name)
+}
+
+// namesParent reports whether a member of a literal gives the object its prototype. A name in
+// brackets, a shorthand and a method make a member with the name __proto__ (https://tc39.es/
+// ecma262/multipage/ecmascript-language-expressions.html#sec-runtime-semantics-propertydefinitionevaluation).
+func namesParent(name string, declaration *shimast.Node) bool {
+	return name == ancestorMember && declaration.Kind == shimast.KindPropertyAssignment &&
+		declaration.Name().Kind != shimast.KindComputedPropertyName
 }
 
 // isPlainMember reports whether a member of a literal or a field holds no object.

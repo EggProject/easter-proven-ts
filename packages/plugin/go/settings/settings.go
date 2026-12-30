@@ -48,6 +48,24 @@ const (
 	ConsoleAddress                = "https://console.spec.whatwg.org/"
 	// HighResolutionTimeAddress is the standard of the object performance.
 	HighResolutionTimeAddress = "https://w3c.github.io/hr-time/"
+	// UserTimingAddress and PerformanceTimelineAddress are the standards of its marks and entries.
+	UserTimingAddress          = "https://w3c.github.io/user-timing/"
+	PerformanceTimelineAddress = "https://w3c.github.io/performance-timeline/"
+	// FormDataAddress is the standard of XMLHttpRequest, with FormData.
+	FormDataAddress     = "https://xhr.spec.whatwg.org/"
+	EncodingAddress     = "https://encoding.spec.whatwg.org/"
+	FileAddress         = "https://w3c.github.io/FileAPI/"
+	ClipboardAddress    = "https://w3c.github.io/clipboard-apis/"
+	CryptographyAddress = "https://w3c.github.io/webcrypto/"
+	WebSocketAddress    = "https://websockets.spec.whatwg.org/"
+	// LayoutViewAddress is the standard of the boxes and of the scrolling of elements.
+	LayoutViewAddress = "https://drafts.csswg.org/cssom-view/"
+	StyleAddress      = "https://drafts.csswg.org/cssom/"
+	UserEventsAddress = "https://w3c.github.io/uievents/"
+	// IdleCallbackAddress is the standard of requestIdleCallback.
+	IdleCallbackAddress   = "https://w3c.github.io/requestidlecallback/"
+	IntersectionAddress   = "https://w3c.github.io/IntersectionObserver/"
+	ResizeObserverAddress = "https://drafts.csswg.org/resize-observer/"
 	// NodeDocumentationAddress is the documentation of Node.js, which has no
 	// specification.
 	NodeDocumentationAddress = "https://nodejs.org/api/"

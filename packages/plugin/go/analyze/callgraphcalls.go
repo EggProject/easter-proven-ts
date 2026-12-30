@@ -172,13 +172,15 @@ func (flow *programFlow) receive(call *callFlow, callee *shimast.Node) {
 	}
 }
 
-// superCall runs the constructor of the base class on the same instance.
+// superCall runs the constructor of the base class on the same instance. The base is what the
+// class inherits from when the call runs, not what its declaration names
+// (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-getsuperconstructor).
 func (flow *programFlow) superCall(call *callFlow, node *shimast.Node) {
 	for parent := node.Parent; parent != nil; parent = parent.Parent {
 		if isClass(parent) {
 			made := flow.class(parent)
 			call.receiver = made.self
-			flow.each(made.base, func(target *entity) { flow.enter(call, target) })
+			flow.each(made.held.parents, func(target *entity) { flow.enter(call, target) })
 
 			return
 		}

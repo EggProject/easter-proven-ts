@@ -407,13 +407,12 @@ func sharedInterfaces() []string {
 		promiseLikeName, "ReadonlySetLike", objectTypeName)
 }
 
-// inStandardLibrary reports whether a symbol is declared only in the standard
-// library.
+// inStandardLibrary reports whether a symbol is declared in the standard library, and nowhere
+// else but in the types of Node.js, which declare structuredClone and other global values again.
 func inStandardLibrary(symbol *shimast.Symbol) bool {
-	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength &&
-		all(symbol.Declarations(), func(declaration *shimast.Node) bool {
-			return isStandardLibraryFile(sourceFileOf(declaration))
-		})
+	return symbol != nil && slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return isStandardLibraryFile(sourceFileOf(declaration))
+	}) && isPlatformSymbol(symbol)
 }
 
 // holdsMembers reports whether the outermost function around a node has a

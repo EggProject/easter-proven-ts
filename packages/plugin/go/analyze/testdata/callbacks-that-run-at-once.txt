@@ -9,7 +9,6 @@ export function run(list: number[]): void { const item: Good = { price: 1 }; con
 
 === a callback under its own name in a project that sets a member under an unknown name
 end not proven: for the recursion visit -> visit.
-end not proven: for Reflect.set(target, name, value) in fill.
 interface Tree { value: number; children: Tree[] }
 export function fill(target: object, name: string, value: unknown): void { Reflect.set(target, name, value); }
 export function values(roots: Tree[]): number[] { const found: number[] = []; roots.forEach(function visit(node: Tree): void { found.push(node.value); node.children.forEach(visit); }); return found; }
@@ -89,13 +88,11 @@ export class Channel { forEach(callback: (value: number) => void): void { later.
 export function run(all: Map<string, number>, list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); all.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
 
 === a callback in a project that defines a property under an unknown name
-end not proven: for Object.defineProperty(target, name, { value }) in fill.
 const saved: Good[] = [];
 export function fill(target: object, name: string, value: () => void): void { Object.defineProperty(target, name, { value }); }
 export function run(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
 
 === a callback in a project that sets a member under an unknown name
-end not proven: for Reflect.set(target, name, value) in fill.
 const saved: Good[] = [];
 export function fill(target: object, name: string, value: unknown): void { Reflect.set(target, name, value); }
 export function run(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }

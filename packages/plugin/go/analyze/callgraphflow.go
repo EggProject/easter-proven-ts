@@ -144,7 +144,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		handled:          map[handling]*valueCell{},
 		resolvers:        map[*shimast.Node]*entity{},
 		hidden:           map[hiddenName]*hiddenMember{},
-		ending:           endingFunctions(),
+		ending:           followedFunctions(),
 		bounds:           map[*entity]*entity{},
 		callbacks:        map[*shimast.Node]*callbackRuns{},
 		given:            nil,

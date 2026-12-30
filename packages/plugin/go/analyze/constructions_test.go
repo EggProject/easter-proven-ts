@@ -17,12 +17,9 @@ const (
 	makesLowOfConstant = "new kinds.Low();"
 )
 
-// Calls whose end is not proven, because the plugin does not know that they end.
-const (
-	changesPrototype = "for Object.setPrototypeOf("
-	setsByReflect    = "for Reflect.set("
-	definesProperty  = "for Object.defineProperty("
-)
+// changesPrototype is a call whose end is not proven: it changes an object that the call graph does
+// not know.
+const changesPrototype = "for Object.setPrototypeOf("
 
 // expectedMessages are what a program has to get, as in effectCase.
 type expectedMessages struct{ want, ends []string }
@@ -30,26 +27,21 @@ type expectedMessages struct{ want, ends []string }
 // changedPrototypes are changes of a prototype, and what each leads to for the class Low.
 func changedPrototypes() map[string]expectedMessages {
 	wrong := []string{currentCanChange}
-	quiet := expectedMessages{want: nil, ends: []string{changesPrototype}}
-	counted := expectedMessages{want: wrong, ends: quiet.ends}
+	quiet := expectedMessages{want: nil, ends: nil}
+	unknown := expectedMessages{want: nil, ends: []string{changesPrototype}}
+	counted := expectedMessages{want: wrong, ends: nil}
 
 	return map[string]expectedMessages{
-		"Object.setPrototypeOf(Other.prototype, Plain.prototype);":                  quiet,
-		"Object.setPrototypeOf(Other, Raising);":                                    quiet,
-		"Object.setPrototypeOf(Plain, Raising);":                                    quiet,
-		"Object.setPrototypeOf(Low, null);":                                         quiet,
-		"Object.setPrototypeOf(Array, Raising);":                                    quiet,
-		"Object.setPrototypeOf(function (): void {}, Raising);":                     quiet,
-		"Object.setPrototypeOf(Low, Raising.prototype);":                            quiet,
-		"function clean(item: object): void { Object.setPrototypeOf(item, null); }": quiet,
-		"function put(key: string): void { (Low as any)[key] = 5; }": {
-			want: nil,
-			ends: nil,
-		},
-		"function put(key: string): void { Object.defineProperty(Low, key, {}); }": {
-			want: nil,
-			ends: []string{definesProperty},
-		},
+		"Object.setPrototypeOf(Other.prototype, Plain.prototype);":                               quiet,
+		"Object.setPrototypeOf(Other, Raising);":                                                 quiet,
+		"Object.setPrototypeOf(Plain, Raising);":                                                 quiet,
+		"Object.setPrototypeOf(Low, null);":                                                      quiet,
+		"Object.setPrototypeOf(Array, Raising);":                                                 unknown,
+		"Object.setPrototypeOf(function (): void {}, Raising);":                                  quiet,
+		"Object.setPrototypeOf(Low, Raising.prototype);":                                         quiet,
+		"function clean(item: object): void { Object.setPrototypeOf(item, null); }":              quiet,
+		"function put(key: string): void { (Low as any)[key] = 5; }":                             quiet,
+		"function put(key: string): void { Object.defineProperty(Low, key, {}); }":               quiet,
 		"const Same = Low;\nObject.setPrototypeOf(Same, Raising);":                               counted,
 		"const kinds = { Low };\nObject.setPrototypeOf(kinds.Low, Raising);":                     counted,
 		"const { Low: Same } = { Low };\nObject.setPrototypeOf(Same, Raising);":                  counted,
@@ -57,34 +49,34 @@ func changedPrototypes() map[string]expectedMessages {
 		"function put(Kind: new () => object): void { Object.setPrototypeOf(Low, new Kind()); }": counted,
 		"class Point {}\nObject.setPrototypeOf(new Point(), Raising);":                           quiet,
 		"Object.setPrototypeOf(new Map<string, number>(), Raising);":                             quiet,
-		"function put(item: object): void { Object.setPrototypeOf(item, Raising); }":             counted,
+		"function put(item: object): void { Object.setPrototypeOf(item, Raising); }":             {wrong, unknown.ends},
 		"function put(value: object): void { Object.setPrototypeOf(Low, value); }":               counted,
 		"Object.setPrototypeOf(Low, function (): void { current.price = 5; });":                  counted,
 		"Object.setPrototypeOf(new Proxy(Low, {}), Raising);": {
 			want: wrong,
-			ends: []string{changesPrototype, "for new Proxy("},
+			ends: []string{"for new Proxy("},
 		},
 		"Object.setPrototypeOf(Low, new Proxy(Raising, {}));": {
 			want: wrong,
-			ends: []string{changesPrototype, "for new Proxy("},
+			ends: []string{"for new Proxy("},
 		},
 		"Reflect.set({}, \"__proto__\", Raising, Low);": {
 			want: wrong,
-			ends: []string{setsByReflect},
+			ends: nil,
 		},
 		"class Failure extends mixed(Error) { public constructor() { super(); " +
 			"Object.setPrototypeOf(this, new.target.prototype); } }\n" +
 			"function mixed(Base: new () => Error): new () => Error { return Base; }\n": {
-			want: nil, ends: []string{"for the recursion new Failure -> new Failure.", changesPrototype},
+			want: nil, ends: nil,
 		},
 		"const both: [object, object] = [Low, Raising];\nObject.setPrototypeOf(...both);": {
-			want: wrong, ends: []string{"for the spread of both in module top level.", changesPrototype},
+			want: wrong, ends: []string{"for the spread of both in module top level.", lowAgain},
 		},
 		"class Gives { public constructor() { return Low; } }\n" +
 			"class Next extends Gives {}\nObject.setPrototypeOf(new Next(), Raising);": counted,
 		"class Gives { public constructor() { return Low; } }\nclass Next extends Gives { " +
 			"public constructor() { super(); Object.setPrototypeOf(this, Raising); } }": {
-			want: wrong, ends: []string{"for the recursion new Next -> new Next.", changesPrototype},
+			want: wrong, ends: nil,
 		},
 	}
 }
@@ -108,7 +100,7 @@ func TestPrototypeThatRunsNoOtherConstructor(test *testing.T) {
 
 	expectCases(test, append(cases, effectCase{
 		name: "a class between the two",
-		ends: []string{changesPrototype},
+		ends: nil,
 		want: []string{currentCanChange},
 		source: madeWhileRead(classes+
 			"class Last extends Low { public constructor() { super(); } }\nObject.setPrototypeOf(Low, Raising);\n",
@@ -192,11 +184,11 @@ func writesOfHolder() map[string]expectedMessages {
 		"Object.assign(KINDS, { Low: Raising });\n":    {want: wrong, ends: nil},
 		"Reflect.set(KINDS, \"Low\", Raising);\n": {
 			want: wrong,
-			ends: []string{setsByReflect},
+			ends: nil,
 		},
 		"Object.defineProperty(KINDS, \"Low\", { value: Raising });\n": {
 			want: wrong,
-			ends: []string{definesProperty},
+			ends: nil,
 		},
 		"function put(key: string): void { (KINDS as any)[key] = Raising; }\n": {want: wrong, ends: nil},
 		gives + "put(KINDS, \"Low\");\n":                                       {want: wrong, ends: nil},
@@ -297,8 +289,7 @@ func TestFactsSurviveAKnownClass(test *testing.T) {
 	cases := make([]effectCase, settings.EmptyLength, len(named))
 
 	ends := map[string][]string{
-		changedElsewhere: {changesPrototype},
-		undeclaredBase:   {"for Thing in make."},
+		undeclaredBase: {"for Thing in make."},
 	}
 
 	for classes, makes := range named {

@@ -444,6 +444,9 @@ func (flow *programFlow) class(node *shimast.Node) *classFlow {
 	flow.put(made.statics, made.held)
 	flow.put(flow.member(made.instance, constructorMember), made.held)
 	flow.put(flow.member(made.held, prototypeMember), made.instance)
+	// Each class has this member itself, and nothing can write or delete it
+	// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-makeconstructor).
+	made.held.declared[prototypeMember] = true
 
 	for _, member := range node.Members() {
 		flow.classMember(made, member)
@@ -452,6 +455,7 @@ func (flow *programFlow) class(node *shimast.Node) *classFlow {
 	if heritage := baseExpression(node); heritage != nil {
 		flow.move(flow.of(heritage), made.base)
 		flow.each(made.base, func(base *entity) { flow.extend(made, base) })
+		flow.each(made.held.parents, func(base *entity) { flow.constructBy(made, base) })
 
 		if constructorOf(node) == nil {
 			flow.implicitConstructor(made, heritage)
@@ -470,7 +474,7 @@ func (flow *programFlow) implicitConstructor(made *classFlow, heritage *shimast.
 	call.arguments, call.spread = []*valueCell{made.passed}, true
 	call.receiver, call.constructs = made.self, true
 	flow.calls = append(flow.calls, call)
-	flow.each(made.base, func(base *entity) { flow.enter(call, base) })
+	flow.each(made.held.parents, func(base *entity) { flow.enter(call, base) })
 }
 
 // extend gives a class what it inherits from a base class.
@@ -486,8 +490,16 @@ func (flow *programFlow) extend(made *classFlow, base *entity) {
 	inherited := flow.class(base.node)
 	flow.put(made.instance.parents, inherited.instance)
 	flow.put(made.held.parents, inherited.held)
-	flow.move(made.self, inherited.self)
-	flow.move(made.statics, inherited.statics)
+}
+
+// constructBy lets the code of a class that another one inherits from run for the objects of
+// the other one.
+func (flow *programFlow) constructBy(made *classFlow, base *entity) {
+	if base.kind == classEntity {
+		inherited := flow.class(base.node)
+		flow.move(made.self, inherited.self)
+		flow.move(made.statics, inherited.statics)
+	}
 }
 
 // classMember adds a member of a class to its instances, or to the class itself.

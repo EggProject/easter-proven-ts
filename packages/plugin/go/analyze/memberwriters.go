@@ -17,6 +17,7 @@ const (
 	fromEntriesMethod       = "fromEntries"
 	createMethod            = "create"
 	setPrototypeMethod      = "setPrototypeOf"
+	deletePropertyMethod    = "deleteProperty"
 	proxyClass              = "Proxy"
 	preventExtensionsMethod = "preventExtensions"
 	revocableMethod         = "revocable"

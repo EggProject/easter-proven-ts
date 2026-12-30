@@ -97,6 +97,7 @@ func (flow *programFlow) runCollection(run *libraryRun) bool {
 
 	call := run.call
 	run.contents = newCell()
+	run.read = run.contents
 
 	switch method.result {
 	case givesList:
@@ -112,7 +113,7 @@ func (flow *programFlow) runCollection(run *libraryRun) bool {
 	flow.storeArguments(run, method)
 	flow.giveCollection(run)
 	flow.runGiven(run)
-	flow.runOwn(call, run.behaviour, run.contents)
+	flow.runOwn(run)
 
 	if method.flattens {
 		flow.each(run.contents, func(held *entity) { flow.elementsOf(held, run.contents) })
