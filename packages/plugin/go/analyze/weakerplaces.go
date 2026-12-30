@@ -108,7 +108,7 @@ func (reader *groupReader) placedElements(declared *shape, literal *shimast.Node
 // weakened records that a value of one type gets a place of another one that does not keep
 // its conditions.
 func (reader *groupReader) weakened(declared, source *shape, value *shimast.Node) {
-	if declared == nil || source == nil {
+	if declared == nil || source == nil || declared.kind == shapeAnything {
 		return
 	}
 

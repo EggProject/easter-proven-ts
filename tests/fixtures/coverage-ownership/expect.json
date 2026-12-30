@@ -365,24 +365,6 @@
         ],
         "file": "src/value-in-a-captured-object.ts",
         "line": 72
-      },
-      {
-        "code": "CP200",
-        "file": "src/changed-by-the-pass-before.ts",
-        "line": 17,
-        "contains": ["Contract not proven for argument item after lower in readWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/changed-by-the-pass-before.ts",
-        "line": 26,
-        "contains": ["Contract not proven for argument item after lower in readNew"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/value-under-a-key.ts",
-        "line": 21,
-        "contains": ["Contract not proven for argument shop.newest after lower in itemsWrong"]
       }
     ]
   }

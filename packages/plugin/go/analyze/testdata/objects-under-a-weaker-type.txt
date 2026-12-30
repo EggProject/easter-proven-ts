@@ -37,9 +37,19 @@ want: Contract violated: argument items[0] of alias.push in added
 export function wrong(): number { const prices: PositiveOrZeroNumber[] = [1]; const alias: number[] = prices; alias[0] = -1; return prices[0] ?? 0; }
 export function added(): number { const prices: PositiveOrZeroNumber[] = [1]; const alias: number[] = prices; alias.push(-1); return prices[0] ?? 0; }
 === a call that writes a local object
-want: Contract not proven for argument item after lower in wrong
+want: Contract violated: return value of wrong
 function lower(item: Item): void { item.price = -1; }
-export function wrong(): number { const item: Good = { price: 1 }; lower(item); return item.price; }
+export function wrong(): PositiveOrZeroNumber { const item: Good = { price: 1 }; lower(item); return item.price; }
+=== a call that writes a right value into a local object
+function raise(item: Item): void { item.price = 2; }
+export function right(): number { const item: Good = { price: 1 }; raise(item); return item.price; }
+=== an object that a variable of the type any names
+type Counted = { price: PositiveOrZeroNumber; valueOf(): number };
+const pool: Item[] = [];
+function read(item: Counted): void { const loose: any = item; const sum: unknown = (loose * 2); }
+function spoil(): void { const one = pool[0]; if (one !== undefined) { one.price = -1; } }
+function body(item: Counted): PositiveOrZeroNumber { read(item); spoil(); return item.price; }
+export function right(): number { return body({ price: 1, valueOf(): number { return 1; } }); }
 === a call that only reads a local object
 function read(item: Item): number { return item.price; }
 export function right(): number { const item: Good = { price: 1 }; return read(item) + item.price; }

@@ -248,6 +248,7 @@ export async function changed(item: Item): Promise<void> {
 	expectMessages(
 		test,
 		messages,
+		"[CP100] Contract violated: value assigned to plain.price in changed",
 		"[CP200] Contract not proven for parameter item.price of changed when it awaits",
 		"[CP200] Contract not proven for parameter item.price of changed when it returns",
 	)

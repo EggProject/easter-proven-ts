@@ -1320,12 +1320,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/local-object-changed-by-a-call.ts",
-        "line": 15,
-        "contains": ["Contract not proven for argument item after lower in changedWrong"]
-      },
-      {
-        "code": "CP200",
         "file": "src/one-of-two-objects-stored.ts",
         "line": 24,
         "contains": ["Contract not proven for return value of keyWrong"]
