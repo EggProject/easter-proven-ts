@@ -51,7 +51,7 @@ export function f(box: Box): number {
 
 === an iterator that Object.assign gives a list
 want: [CP200] End not proven for the for...of over found in f
-want: the program replaces an operation of the built-in lists
+want: the program can replace an operation of the built-in lists
 // The key is a symbol, so the name of the member stands nowhere.
 const found: number[] = [2];
 export function setUp(): void {

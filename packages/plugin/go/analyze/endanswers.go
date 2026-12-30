@@ -49,6 +49,8 @@ type endAnswers struct {
 	assigned map[*shimast.Symbol]bool
 	// namings are the places that name something in the whole project (placesNaming).
 	namings *namings
+	// earlyRuns says for a code when it first runs the codes inside of it (readsEarly).
+	earlyRuns map[*shimast.Node]firstRuns
 	// typeTested says of a variable whether typeof stands in front of its name (standsBehindTypeOf).
 	typeTested map[*shimast.Symbol]bool
 	// excludedNames are the places of the other files with code, by their text (writtenNames).
@@ -68,6 +70,7 @@ func newEndAnswers() endAnswers {
 		accessors:        nil,
 		hiding:           map[*shimast.Node]bool{},
 		givenGlobals:     map[string]bool{},
+		earlyRuns:        map[*shimast.Node]firstRuns{},
 		listOperations:   nil,
 		guards:           newSizeGuards(),
 		endingLoops:      map[*shimast.Node]bool{},

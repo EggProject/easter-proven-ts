@@ -8,7 +8,7 @@
         "line": 25,
         "contains": [
           "Contract not proven for end of the forEach loop in keep",
-          "the program replaces an operation of the built-in lists at src/callback-of-a-hidden-object.ts:22, so list can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/callback-of-a-hidden-object.ts:22, so list can have elements without an end"
         ]
       }
     ]

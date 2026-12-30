@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"math"
+	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -94,6 +95,85 @@ func (analyzer *Analyzer) isTextMethod(callee *shimast.Node) bool {
 	sort, found := analyzer.sortOfType(callee.Expression())
 
 	return found && sort == smt.String
+}
+
+// firstRuns are, for each code, the places of the calls with which another code runs it first.
+type firstRuns map[*shimast.Node]int
+
+// readsEarly reports whether the function that reads a constant can run before the constant has its
+// value, as in const read = () => later; read(); const later = 1. Such a read throws
+// (https://tc39.es/ecma262/#sec-declarative-environment-records-getbindingvalue-n-s).
+func (analyzer *Analyzer) readsEarly(identifier, constant *shimast.Node) bool {
+	if analyzer.recursion == nil || sourceFileOf(identifier) != sourceFileOf(constant) {
+		return false
+	}
+
+	graph := analyzer.recursion.graph
+	around := graph.runner(constant)
+
+	first, found := analyzer.earlyRuns[around]
+	if !found {
+		first = graph.firstRunsIn(around)
+		analyzer.earlyRuns[around] = first
+	}
+
+	place, runs := first[graph.runner(identifier)]
+
+	return runs && place < constant.Pos()
+}
+
+// firstRunsIn finds the places in a code where it first runs each code inside of it. Calls through
+// code that stands somewhere else are not followed, so that the search stays as small as the code.
+func (graph *callGraph) firstRunsIn(around *shimast.Node) firstRuns {
+	first := firstRuns{}
+	isInside := func(code *shimast.Node) bool {
+		return sourceFileOf(code) == sourceFileOf(around) && code.Pos() >= around.Pos() && code.End() <= around.End()
+	}
+
+	type step struct {
+		code  *shimast.Node
+		place int
+	}
+
+	var steps []step
+
+	for _, run := range graph.runs[around] {
+		steps = append(steps, step{code: run.code, place: run.site.Pos()})
+	}
+
+	groups := map[*sharedRuns]int{}
+
+	for _, shared := range graph.shared[around] {
+		if place, isKnown := groups[shared.runs]; !isKnown || shared.site.Pos() < place {
+			groups[shared.runs] = shared.site.Pos()
+		}
+	}
+
+	for group, place := range groups {
+		for _, code := range group.codes {
+			steps = append(steps, step{code: code, place: place})
+		}
+	}
+
+	slices.SortStableFunc(steps, func(left, right step) int { return left.place - right.place })
+
+	seen := map[*shimast.Node]bool{}
+
+	for _, begin := range steps {
+		for waiting := []*shimast.Node{begin.code}; len(waiting) != settings.EmptyLength; {
+			code := waiting[len(waiting)-singleMember]
+			waiting = waiting[:len(waiting)-singleMember]
+
+			if _, isKnown := first[code]; isKnown || !isInside(code) {
+				continue
+			}
+
+			first[code] = begin.place
+			waiting = append(waiting, graph.newRuns(code, seen)...)
+		}
+	}
+
+	return first
 }
 
 // finiteNumber is the number that an expression of constants has, in the arithmetic of the

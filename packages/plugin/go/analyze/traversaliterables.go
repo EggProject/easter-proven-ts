@@ -552,7 +552,7 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 
 	place := search.analyzer.replacedOperationOf(iterable, search.analyzer.operationsBehind(iterable)...)
 	if place != "" && len(kinds) > settings.EmptyLength {
-		return "the program replaces an operation of the built-in lists at " + place + ", so " +
+		return "the program can replace an operation of the built-in lists at " + place + ", so " +
 			nodeText(sourceFileOf(iterable), iterable) + " can have elements without an end"
 	}
 

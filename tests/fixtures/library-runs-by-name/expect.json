@@ -59,7 +59,7 @@
         "line": 6,
         "contains": [
           "End not proven for the spread of items in run",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
         ]
       },
       {
@@ -214,7 +214,7 @@
         "line": 6,
         "contains": [
           "End not proven for the spread of values in constructor",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so values can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/for-each-replaced.ts:4, so values can have elements without an end"
         ]
       },
       {
@@ -512,7 +512,7 @@
         "line": 5,
         "contains": [
           "End not proven for new Set(...) in run",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
         ]
       },
       {
@@ -562,7 +562,7 @@
         "line": 5,
         "contains": [
           "End not proven for the for...of over items in run",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
         ]
       },
       {
@@ -651,7 +651,7 @@
         "line": 5,
         "contains": [
           "End not proven for new Map(...) in run",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so from can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/for-each-replaced.ts:4, so from can have elements without an end"
         ]
       },
       {
@@ -762,7 +762,7 @@
         "line": 4,
         "contains": [
           "End not proven for the call Promise.all(...) in inner",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
         ]
       },
       {
@@ -855,7 +855,7 @@
         "line": 5,
         "contains": [
           "End not proven for new Set(...) in run",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so from can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/for-each-replaced.ts:4, so from can have elements without an end"
         ]
       },
       {
@@ -959,7 +959,7 @@
         "line": 4,
         "contains": [
           "End not proven for the spread of (items as never[]) in inner",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
         ]
       },
       {
@@ -1009,7 +1009,7 @@
         "line": 6,
         "contains": [
           "End not proven for the for...of over items in run",
-          "the program replaces an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/for-each-replaced.ts:4, so items can have elements without an end"
         ]
       },
       {

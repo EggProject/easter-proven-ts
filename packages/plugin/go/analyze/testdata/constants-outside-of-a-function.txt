@@ -122,3 +122,30 @@ import type { PositiveNumber } from "@easter-proven-ts/types";
 let limit = 3;
 export function lower(): void { limit = 0; }
 export function f(): PositiveNumber { return limit; }
+
+=== inner constant read before it is set
+want: [CP200] Contract not proven for return value of read
+export function early(): PositiveOrZeroNumber { const read = (): PositiveOrZeroNumber => later; const result = read(); const later: PositiveOrZeroNumber = 1; return result; }
+
+=== read before the module sets it
+want: [CP200] Contract not proven for return value of read
+export const first: number = read();
+const later = 1;
+function read(): PositiveInteger { return later; }
+
+=== read before the module sets it through a callback
+want: [CP200] Contract not proven for return value of read
+export const first: number = show();
+const later = 1;
+function show(): number { return [1].map((one: number): number => one + read()).length; }
+function read(): PositiveInteger { return later; }
+
+=== read after the module set it
+function other(): number { return 1; }
+export const first: number = other();
+const later = 1;
+export const second: number = read();
+function read(): PositiveInteger { return later; }
+
+=== inner constant read after it is set
+export function f(names: readonly string[]): PositiveInteger { const read = (): PositiveInteger => later; names.forEach((name: string): void => { console.log(name); }); const later = 1; return read(); }

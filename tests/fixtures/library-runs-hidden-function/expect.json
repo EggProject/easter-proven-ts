@@ -113,7 +113,7 @@
         "line": 15,
         "contains": [
           "End not proven for the call Reflect.construct(...) in use",
-          "the program replaces an operation of the built-in lists at src/written-prototype.ts:14, so [] can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so [] can have elements without an end"
         ]
       },
       {
@@ -311,7 +311,7 @@
         "line": 11,
         "contains": [
           "Contract not proven for end of the forEach loop in use",
-          "the program replaces an operation of the built-in lists at src/written-prototype.ts:14, so [change] can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so [change] can have elements without an end"
         ]
       },
       {
@@ -380,7 +380,7 @@
         "line": 11,
         "contains": [
           "End not proven for the spread of all in use",
-          "the program replaces an operation of the built-in lists at src/written-prototype.ts:14, so all can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so all can have elements without an end"
         ]
       },
       {
@@ -413,7 +413,7 @@
         "line": 11,
         "contains": [
           "End not proven for the for...of over [change] in use",
-          "the program replaces an operation of the built-in lists at src/written-prototype.ts:14, so [change] can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so [change] can have elements without an end"
         ]
       },
       {
@@ -518,7 +518,7 @@
         "line": 11,
         "contains": [
           "End not proven for new Map(...) in use",
-          "the program replaces an operation of the built-in lists at src/written-prototype.ts:14, so [['a', change]] can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so [['a', change]] can have elements without an end"
         ]
       },
       {

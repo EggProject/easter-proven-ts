@@ -360,15 +360,14 @@ func (prover *prover) globalNumber(identifier *shimast.Node) (value, bool) {
 }
 
 // outerConstant is a constant declared outside the function: the number or the text that the
-// program writes for it, or an unanalysed value, the same one at every read. A read before the
-// declaration throws (https://tc39.es/ecma262/#sec-declarative-environment-records-getbindingvalue-n-s).
+// program writes for it, or an unanalysed value, the same one at every read.
 func (prover *prover) outerConstant(identifier *shimast.Node, symbol *shimast.Symbol) value {
 	if cached, found := prover.outerConstants[symbol]; found {
 		return cached
 	}
 
 	cached, isWritten := prover.analyzer.writtenConstant(identifier)
-	if !isWritten {
+	if !isWritten || prover.analyzer.readsEarly(identifier, symbol.ValueDeclaration()) {
 		cached = prover.trustedValue(identifier, symbol)
 	}
 

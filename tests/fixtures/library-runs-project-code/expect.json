@@ -275,7 +275,7 @@
         "line": 8,
         "contains": [
           "End not proven for the for...of over prices in count",
-          "the program replaces an operation of the built-in lists at src/getter-at-index.ts:8, so prices can have elements without an end"
+          "the program can replace an operation of the built-in lists at src/getter-at-index.ts:8, so prices can have elements without an end"
         ]
       },
       {

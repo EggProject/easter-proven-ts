@@ -349,8 +349,9 @@ func (walker *ownershipWalker) outsideCall(node *shimast.Node) {
 	// Code that is not visible can read every field of what it gets.
 	for _, argument := range argumentsOf(node) {
 		if argument != nil && !isSpread(argument) && !walker.analyzer.isCallable(argument) {
-			getters := walker.analyzer.everyAccessor(walker.analyzer.checker.GetTypeAtLocation(argument), getterMember)
-			walker.implicitly(argument, getters, nodeText(walker.file, calleeOf(node)))
+			walker.runsMembers(
+				walker.analyzer.everyAccessor(walker.analyzer.checker.GetTypeAtLocation(argument), getterMember),
+			)
 		}
 	}
 }
