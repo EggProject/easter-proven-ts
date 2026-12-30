@@ -133,6 +133,10 @@ func (analyzer *Analyzer) restsOnResolution() {
 	places := analyzer.packages.calledFolders()
 	manifests := analyzer.projectFiles.manifests
 
+	for folder := range manifests.choosing {
+		analyzer.packages.restsOnManifest(manifests, folder)
+	}
+
 	for folder := range manifests.known {
 		if len(foldersAround(folder, places)) > settings.EmptyLength {
 			analyzer.packages.restsOnManifest(manifests, folder)
@@ -141,7 +145,11 @@ func (analyzer *Analyzer) restsOnResolution() {
 
 	analyzer.restsOnNearerFolders(places)
 
-	for key := range manifests.absent.Range {
+	analyzer.restsOnAbsentFiles(places)
+}
+
+func (analyzer *Analyzer) restsOnAbsentFiles(places map[string]bool) {
+	for key := range analyzer.projectFiles.manifests.absent.Range {
 		if name, isText := key.(string); isText && isOfPlace(name, places) && !folderExists(analyzer.program, name) {
 			analyzer.packages.digests[name] = ""
 		}
@@ -472,7 +480,6 @@ func (analyzer *Analyzer) newPackageFunction(
 	call, declaration *shimast.Node,
 	returns *shape,
 ) *packageFunction {
-	manifests := analyzer.projectFiles.manifests
 	module := newImportedModule(path.Dir(string(imported.importing.FileName())), imported.specifier)
 	function := &packageFunction{
 		call: call, declaration: declaration, returns: returns,
@@ -487,20 +494,50 @@ func (analyzer *Analyzer) newPackageFunction(
 		return function
 	}
 
+	manifests := analyzer.projectFiles.manifests
 	folders := manifests.foldersOfPackage(imported.importing, imported.specifier)
-	if function.unread = whyRunnersDiffer(module, folders); function.unread != "" {
-		return function
+	function.unread = cmp.Or(
+		analyzer.whyProjectChooses(imported.importing, module), whyRunnersDiffer(module, folders),
+	)
+
+	if function.unread == "" {
+		manifests.readPackage(function, folders[settings.FirstElement], module)
 	}
 
-	folder := folders[settings.FirstElement]
+	return function
+}
+
+// readPackage reads the files of a package that run for an import of it.
+func (manifests *packageManifests) readPackage(function *packageFunction, folder string, module *importedModule) {
 	function.folder = folder
 	manifests.readFiles(function, manifests.runningFiles(folder, module))
+
+	// require goes on to the next folder further up when the nearest one lacks the file.
+	function.hasUnread = function.hasUnread ||
+		function.missing != "" && len(manifests.packageFolders(module)) > singleFolder
 
 	if manifests.fields(folder) == nil && function.unread == "" {
 		function.unread = "its package.json cannot be read"
 	}
+}
 
-	return function
+// whyProjectChooses says how a project gives the name of a package to other files, or is "". It
+// asks "paths" of tsconfig.json, which esbuild and Bun follow, and the fields of each
+// package.json around the file that imports the package, such as "browser" and the "alias" of Parcel.
+func (analyzer *Analyzer) whyProjectChooses(importing *shimast.SourceFile, module *importedModule) string {
+	if len(analyzer.placesInPaths(importing, module.name)) > settings.EmptyLength {
+		return "\"paths\" of tsconfig.json leads to a file of the package"
+	}
+
+	for _, searched := range analyzer.projectFiles.manifests.importedModules(importing, module.name) {
+		for folder := range foldersAbove(searched.folder) {
+			if analyzer.projectFiles.manifests.replacesPackage(folder, module.packageName) {
+				return "a package.json of the project puts another file in the place of the package"
+			}
+		}
+	}
+
+	return ""
 }
 
 // whyRunnersDiffer says why not every runner takes a module from the one folder of its package
@@ -591,12 +628,15 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 
 	fields := manifests.fields(folder)
 
+	// Without the field a file has to be there. A bundler that does not follow the field, as
+	// Parcel by default, takes one when there is one.
+	files = manifests.filesFor(path.Join(folder, module.inPackage))
 	if hasExports(fields) {
+		files = slices.DeleteFunc(files, func(name string) bool { return name == "" })
+
 		for _, target := range manifests.targetsOf(folder, fields["exports"], entryOf(module.inPackage)) {
 			files = append(files, path.Join(folder, target))
 		}
-	} else {
-		files = manifests.filesFor(path.Join(folder, module.inPackage))
 	}
 
 	slices.Sort(files)
@@ -674,7 +714,9 @@ func (files packageCodeFiles) DirectoryExists(name shimtspath.RootedDirectoryPat
 
 func isHiddenFromPackages(name string) bool {
 	return !strings.HasPrefix(name, bundledPrefix) &&
-		slices.Contains([]string{typeScriptExtension, ".tsx", ".mts", ".cts"}, path.Ext(name))
+		slices.Contains([]string{
+			typeScriptExtension, typeScriptMarkupExtension, typeScriptModuleExtension, typeScriptCommonExtension,
+		}, path.Ext(name))
 }
 
 // loadPackageCode loads JavaScript of installed packages as a program of its own, or

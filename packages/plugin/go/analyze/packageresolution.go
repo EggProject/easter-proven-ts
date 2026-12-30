@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -26,12 +27,23 @@ const mainMember = "main"
 // extensionsOfTools are the extensions that a bundler tries for a path without one, and
 // that require does not.
 func extensionsOfTools() []string {
-	return []string{moduleExtension, ".jsx", ".web.js", ".native.js", ".ios.js", ".android.js"}
+	return []string{
+		moduleExtension, commonExtension, ".jsx",
+		typeScriptExtension, typeScriptMarkupExtension, typeScriptModuleExtension, typeScriptCommonExtension,
+		".web.js", ".native.js", ".ios.js", ".android.js", ".windows.js", ".macos.js",
+	}
+}
+
+// harmlessExtensions are the ends of the files beside price.js that no tool takes for
+// ./price: types, documents, and data, which every tool tries after JavaScript. A project can
+// give its tool every other one, such as .prod.js.
+func harmlessExtensions() []string {
+	return strings.Fields(".d.ts .d.mts .d.cts .map .flow .md .txt .html .css .json .node .min.js .test.js .spec.js")
 }
 
 // fieldsOfBundlers are the fields that bundlers read without a setting in the project.
 func fieldsOfBundlers() []string {
-	return strings.Fields("module browser jsnext:main jsnext react-native")
+	return strings.Fields("module browser jsnext:main jsnext react-native alias")
 }
 
 // otherFields are the fields with a text that name no file that an import runs. Only a
@@ -67,17 +79,64 @@ func (manifests *packageManifests) filesOfTools(name string) []string {
 		return nil
 	}
 
+	files := manifests.filesWithExtensions(name)
+	if index := path.Join(name, indexName); folderExists(manifests.program, name) &&
+		slices.Contains(append(withExtensions(index), ""), manifests.loadedFile(name)) {
+		files = append(files, manifests.filesWithExtensions(index)...)
+	}
+
+	return files
+}
+
+// filesWithExtensions are the files whose name is a path and an extension that a tool can add.
+func (manifests *packageManifests) filesWithExtensions(place string) []string {
 	var files []string
 
+	// Those that are not there are noted, because one that comes later changes the answer.
 	for _, extension := range extensionsOfTools() {
-		for _, place := range []string{name + extension, path.Join(name, indexName+extension)} {
-			if manifests.hasFile(place) {
-				files = append(files, place)
+		if manifests.hasFile(place + extension) {
+			files = append(files, place+extension)
+		}
+	}
+
+	return append(files, manifests.siblingsOf(place)...)
+}
+
+// siblingsOf are the files beside a path without an extension whose names are the path and an
+// extension that a tool can add, except those of extensionsOfTools and of require.
+func (manifests *packageManifests) siblingsOf(name string) []string {
+	folder := path.Dir(name)
+
+	named, isKnown := manifests.siblings[folder]
+	if !isKnown {
+		named = filesByStart(manifests.program, folder)
+		manifests.siblings[folder] = named
+	}
+
+	return slices.DeleteFunc(slices.Clone(named[path.Base(name)]), func(file string) bool {
+		extension := strings.TrimPrefix(file, name)
+
+		return extension == javaScriptExtension || slices.Contains(extensionsOfTools(), extension) ||
+			slices.ContainsFunc(harmlessExtensions(), func(end string) bool {
+				return strings.HasSuffix(extension, end)
+			})
+	})
+}
+
+// filesByStart are the files of a folder by each start of their name that ends before a point.
+func filesByStart(program *driver.Program, folder string) map[string][]string {
+	named := map[string][]string{}
+
+	entries := program.TSProgram.Host().FS().GetAccessibleEntries(shimtspath.RootedDirectoryPath(folder))
+	for _, file := range entries.Files {
+		for place, character := range file {
+			if character == '.' {
+				named[file[:place]] = append(named[file[:place]], path.Join(folder, file))
 			}
 		}
 	}
 
-	return files
+	return named
 }
 
 // filesForBundlers are the files that the fields of a package.json name. Each bundler has
@@ -165,15 +224,25 @@ func (analyzer *Analyzer) whyOneFileIsNotKnown(packaged *Analyzer, file *shimast
 		return analyzer.location(file, change) + " can change a function of JavaScript itself"
 	}
 
-	if several := analyzer.importOfSeveral(file); several != "" {
-		return "tools take different files for " + several
-	}
-
 	if slices.ContainsFunc(modulesOf(file), func(specifier *shimast.Node) bool {
 		return isRelative(specifier.Text()) &&
 			!isInFolder(path.Join(path.Dir(string(file.FileName())), specifier.Text()), folder)
 	}) {
 		return name + " imports a file outside of the package"
+	}
+
+	return analyzer.whyImportIsNotKnown(packaged, file, folder)
+}
+
+func (analyzer *Analyzer) whyImportIsNotKnown(packaged *Analyzer, file *shimast.SourceFile, folder string) string {
+	name := path.Base(string(file.FileName()))
+
+	if other := analyzer.importByOtherName(file, folder); other != "" {
+		return name + " takes a file of its own package with " + other
+	}
+
+	if several := analyzer.importOfSeveral(file); several != "" {
+		return "tools take different files for " + several
 	}
 
 	if unread := analyzer.importOfUnread(packaged.program, file); unread != "" {
@@ -184,7 +253,8 @@ func (analyzer *Analyzer) whyOneFileIsNotKnown(packaged *Analyzer, file *shimast
 }
 
 // importOfUnread is the first path that a file imports and that names a folder, or a file
-// that is neither read nor data, or a name that Node.js decodes or splits, or "".
+// that is not the one which TypeScript read, or a name that Node.js decodes or splits, or "".
+// TypeScript reads no data, and for data without its extension it can find another file.
 func (analyzer *Analyzer) importOfUnread(program *driver.Program, file *shimast.SourceFile) string {
 	folder := path.Dir(string(file.FileName()))
 
@@ -194,9 +264,33 @@ func (analyzer *Analyzer) importOfUnread(program *driver.Program, file *shimast.
 		}
 
 		loaded := analyzer.projectFiles.manifests.loadedFile(path.Join(folder, specifier.Text()))
-
 		if namesFolder(specifier.Text()) || !isPlainPath(specifier.Text()) ||
-			program.SourceFile(loaded) == nil && path.Ext(loaded) != jsonExtension {
+			!isReadAs(string(findModule(program, file, specifier).path), loaded) {
+			return specifier.Text()
+		}
+	}
+
+	return ""
+}
+
+func isReadAs(read, loaded string) bool {
+	return read == loaded || read == "" && path.Ext(loaded) == jsonExtension
+}
+
+// importByOtherName is the first import of a file by the name that a package.json of its
+// package states, or "". The folder of the package has another name after
+// npm install pricing@npm:real-pricing, and Node.js follows the package.json.
+func (analyzer *Analyzer) importByOtherName(file *shimast.SourceFile, folder string) string {
+	own := map[string]bool{}
+
+	for _, place := range foldersOf([]*shimast.SourceFile{file}, folder) {
+		if name, isText := analyzer.projectFiles.manifests.fields(place)[nameMember].(string); isText {
+			own[name] = true
+		}
+	}
+
+	for _, specifier := range modulesOf(file) {
+		if own[newImportedModule("", specifier.Text()).packageName] {
 			return specifier.Text()
 		}
 	}
@@ -254,6 +348,23 @@ func (manifests *packageManifests) replacesFile(program *driver.Program, folder 
 
 	for field, content := range manifests.fields(folder) {
 		if slices.ContainsFunc(replacedNames(field, content), isLoaded) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// replacesPackage reports whether the package.json in a folder of the project puts something
+// else in the place of an installed package or of one of its files.
+func (manifests *packageManifests) replacesPackage(folder, packageName string) bool {
+	manifests.choosing[folder] = true
+
+	for field, content := range manifests.fields(folder) {
+		if slices.ContainsFunc(replacedNames(field, content), func(name string) bool {
+			return newImportedModule("", name).packageName == packageName ||
+				strings.Contains(name+separator, settings.NodeModules+separator+packageName+separator)
+		}) {
 			return true
 		}
 	}

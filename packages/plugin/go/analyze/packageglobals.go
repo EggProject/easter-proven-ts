@@ -37,9 +37,10 @@ func harmlessGlobals() []string {
 // (https://nodejs.org/api/).
 func harmlessModules() []string {
 	return strings.Fields(`
-		assert assert/strict async_hooks buffer child_process cluster constants crypto dgram diagnostics_channel dns
-		dns/promises domain events fs fs/promises http http2 https net os path path/posix path/win32 perf_hooks
-		punycode querystring readline readline/promises stream stream/consumers stream/promises stream/web
+		assert assert/strict async_hooks buffer child_process cluster console constants crypto dgram
+		diagnostics_channel dns dns/promises domain events fs fs/promises http http2 https net os path path/posix
+		path/win32 perf_hooks punycode querystring readline readline/promises stream stream/consumers
+		stream/promises stream/web
 		string_decoder timers/promises tls trace_events tty url util util/types worker_threads zlib`)
 }
 
@@ -50,15 +51,16 @@ func otherModules() []string {
 	return strings.Fields("inspector inspector/promises module process repl sys timers v8 vm wasi")
 }
 
-// modulesOfOtherRunners are the names of packages under which Bun and Electron run a module of
-// their own, also when the package is installed
+// modulesOfOtherRunners are the names of packages under which Bun, bun test and Electron run a
+// module of their own, also when the package is installed
 // (https://bun.com/docs/runtime/module-resolution#built-in-replacements-for-npm-packages,
 // https://github.com/oven-sh/bun/blob/main/src/resolve_builtins/HardcodedModule.rs,
 // https://github.com/electron/electron/blob/main/lib/common/init.ts).
 func modulesOfOtherRunners() []string {
 	return strings.Fields(`
-		@vercel/fetch abort-controller abort-controller/polyfill bun ffi isomorphic-fetch next/dist/compiled/node-fetch
-		next/dist/compiled/undici next/dist/compiled/ws node-fetch undici utf-8-validate ws ws/lib/websocket
+		@jest/globals @vercel/fetch abort-controller abort-controller/polyfill bun ffi isomorphic-fetch
+		next/dist/compiled/node-fetch next/dist/compiled/undici next/dist/compiled/ws node-fetch undici
+		utf-8-validate vitest ws ws/lib/websocket
 
 		electron electron/common electron/main electron/renderer electron/utility original-fs`)
 }

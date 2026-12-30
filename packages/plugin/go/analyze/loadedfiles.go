@@ -38,7 +38,13 @@ const (
 	indexName           = "index"
 	javaScriptExtension = ".js"
 	commonExtension     = ".cjs"
-	moduleExtension     = ".mjs"
+	// typeScriptCommonExtension is the one of a CommonJS file in TypeScript.
+	typeScriptCommonExtension = ".cts"
+	// typeScriptModuleExtension is the one of an ES module in TypeScript.
+	typeScriptModuleExtension = ".mts"
+	// typeScriptMarkupExtension is the one of a file with elements in TypeScript.
+	typeScriptMarkupExtension = ".tsx"
+	moduleExtension           = ".mjs"
 )
 
 // searchFolders returns the folders from which a file looks for what it
@@ -150,6 +156,10 @@ type packageManifests struct {
 	// known holds the fields by the folder of the file, and texts what was read there.
 	known map[string]map[string]any
 	texts map[string]string
+	// choosing are the folders whose package.json was asked whether it replaces a package.
+	choosing map[string]bool
+	// siblings are the files of a folder by each start of their name that ends before a point.
+	siblings map[string]map[string][]string
 	// searched holds the result of searchFolders, which is one for all the imports of
 	// a file.
 	searched map[*shimast.SourceFile][]string
@@ -161,6 +171,7 @@ type packageManifests struct {
 func newPackageManifests(program *driver.Program) *packageManifests {
 	return &packageManifests{
 		program: program, known: map[string]map[string]any{}, texts: map[string]string{},
+		siblings: map[string]map[string][]string{}, choosing: map[string]bool{},
 		searched: map[*shimast.SourceFile][]string{}, absent: &sync.Map{},
 	}
 }

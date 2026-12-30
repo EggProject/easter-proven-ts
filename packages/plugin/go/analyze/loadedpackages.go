@@ -212,8 +212,19 @@ func (manifests *packageManifests) packageFolders(module *importedModule) []stri
 // the nearest first.
 func foldersOfModules(module *importedModule) iter.Seq[string] {
 	return func(yield func(string) bool) {
-		for folder, below := module.folder, ""; folder != below; folder, below = path.Dir(folder), folder {
+		for folder := range foldersAbove(module.folder) {
 			if !yield(path.Join(folder, settings.NodeModules, module.packageName)) {
+				return
+			}
+		}
+	}
+}
+
+// foldersAbove are a folder and those around it, the nearest first.
+func foldersAbove(folder string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for place, below := folder, ""; place != below; place, below = path.Dir(place), place {
+			if !yield(place) {
 				return
 			}
 		}

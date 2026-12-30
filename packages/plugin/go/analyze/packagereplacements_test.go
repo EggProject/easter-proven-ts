@@ -410,7 +410,7 @@ func TestPackagesAreLoadedWithoutTheSnapshot(test *testing.T) {
 		`"realpaths": {}, "stats": {} }`
 
 	directory := writeProject(test, withFiles(
-		packageOfPrices("import \"./price\";\n"+declaredClamp, reExport, usedClamp),
+		packageOfPrices("import \"./price\";\n"+declaredClamp, "export { priceOf } from \"./price.js\";\n", usedClamp),
 		map[string]string{
 			fileOfPrices:           wrongClamp,
 			inPackage + "price.ts": "export function priceOf(amount: number): number { return 0; }\n",

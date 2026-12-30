@@ -140,7 +140,7 @@ func scriptInPlace(program *driver.Program, name string) string {
 func addedExtensions() []string {
 	return []string{
 		javaScriptExtension, ".node", ".wasm", ".jsx", moduleExtension, commonExtension,
-		typeScriptExtension, ".tsx", ".mts", ".cts",
+		typeScriptExtension, typeScriptMarkupExtension, typeScriptModuleExtension, typeScriptCommonExtension,
 	}
 }
 

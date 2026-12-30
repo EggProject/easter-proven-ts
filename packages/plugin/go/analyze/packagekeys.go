@@ -98,8 +98,10 @@ func (analyzer *Analyzer) beginsAsNumber(declaration *shimast.Node) bool {
 		return analyzer.endsWithNumber(declaration.Initializer())
 	}
 
-	return declaration.Parent.Parent.Kind != shimast.KindForInStatement &&
-		declaration.Parent.Parent.Kind != shimast.KindForOfStatement
+	// The loop over an object or a list, and catch, give the variable a value of another kind.
+	around := declaration.Parent.Parent.Kind
+
+	return around == shimast.KindVariableStatement || around == shimast.KindForStatement
 }
 
 // isOwnSymbol reports whether a key is a symbol that a file of the package makes and keeps,

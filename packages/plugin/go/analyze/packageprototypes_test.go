@@ -111,6 +111,7 @@ func TestEveryValueOfANameIsRead(test *testing.T) {
 		"a member in a pattern":        `let key = 0; ({ a: key } = { a: "trim" }); "".__proto__[key] = made;`,
 		"the rest of a list":           `let key = 0; [...key] = ["trim"]; "".__proto__[key] = made;`,
 		"an object with another value": `let one = {}; ({ one } = { one: "".__proto__ }); one.trim = made;`,
+		"a caught text":                `try { throw "trim"; } catch (key) { "".__proto__[key] = made; }`,
 		"a number that a function gets": `let key = 0; const set = () => { ({ key } = { key: "trim" }); }; set();` +
 			`"".__proto__[key] = made;`,
 	} {

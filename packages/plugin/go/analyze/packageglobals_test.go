@@ -113,7 +113,7 @@ func TestNameOfAModuleOfARunnerIsNotProven(test *testing.T) {
 		renamedPackage(packageOfPrices(declaredClamp, rightClamp, usedClamp), "prices")))
 
 	for _, name := range []string{
-		"punycode", "util", "process", "_http_agent", "ffi", "ws", "@vercel/fetch", "electron",
+		"punycode", "util", "process", "console", "_http_agent", "ffi", "ws", "@vercel/fetch", "electron",
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
