@@ -40,7 +40,7 @@ func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
 	}
 
 	for _, arc := range arcs {
-		if cycle := found.cycleIn(arc.from.Name(), names, false); cycle != nil {
+		if cycle := found.cycleInParameter(arc.from, names); cycle != nil {
 			return false, cycle
 		}
 	}
@@ -48,6 +48,23 @@ func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
 	found.proven = append(found.proven, part)
 
 	return true, nil
+}
+
+// cycleInParameter is cycleIn for a parameter of a walk. A function reaches the object that a pattern
+// takes apart only through the names of the pattern.
+func (found *structures) cycleInParameter(parameter *shimast.Node, names []string) *obstacle {
+	if parameter.Name().Kind == shimast.KindIdentifier {
+		return found.cycleIn(parameter.Name(), names, false)
+	}
+
+	isHanded := slices.ContainsFunc(namesBound(parameter.Name()), func(name *shimast.Node) bool {
+		return found.isHandedBefore(name, parameter)
+	})
+	if isHanded && found.canBeWritten(found.analyzer.checker.GetTypeAtLocation(parameter), names) {
+		return &obstacle{node: parameter, reason: changedOutside}
+	}
+
+	return found.cycleIn(parameter, names, false)
 }
 
 // leavesStack reports whether calls of a function do not stand on the stack together. Code of
@@ -163,8 +180,7 @@ func parametersOf(code *shimast.Node) []*shimast.Node {
 // arcInto is what a call gives to a parameter, when it is a part of a parameter of the
 // code that makes the call.
 func (found *structures) arcInto(run codeRun, parameter *shimast.Node) *partArc {
-	if parameter.Name().Kind != shimast.KindIdentifier ||
-		parameter.AsParameterDeclaration().DotDotDotToken != nil || parameter.Initializer() != nil {
+	if parameter.AsParameterDeclaration().DotDotDotToken != nil || parameter.Initializer() != nil {
 		return nil
 	}
 
@@ -181,6 +197,7 @@ func (found *structures) arcInto(run codeRun, parameter *shimast.Node) *partArc 
 		},
 		// A callback that the call graph does not count as a code runs inside of its function.
 		passes: found.analyzer.isInlinedForEachCallback, isFilled: false, isInBranch: false,
+		isInList: false, followed: nil,
 	}
 
 	path := search.of(argument.value)
@@ -208,6 +225,7 @@ func (found *structures) keepsList(list *shimast.Node) bool {
 				!found.analyzer.isInlinedForEachCallback(symbol.ValueDeclaration().Parent)
 		},
 		passes: found.analyzer.isInlinedForEachCallback, isFilled: false, isInBranch: false,
+		isInList: false, followed: nil,
 	}
 
 	path := search.of(list)

@@ -62,7 +62,7 @@ func TestNoTypeHasTheNameOfAnotherHelper(test *testing.T) {
 		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, sizeHelper, grewHelper, stepsHelper,
 		callbackHelper, limitHelper, typedHelper, elementsHelper, countedHelper, targetHelper, mappedHelper,
 		comparedHelper, listIterator, iteratorKey, isViewHelper, heldName, countingName, walkedHelper, passesHelper,
-		passingHelper, takenHelper, passedNote, descriptorHelper, prototypeHelper, visitedHelper,
+		passingHelper, takenHelper, passedNote, descriptorHelper, prototypeHelper, keysHelper, visitedHelper,
 		enteredHelper, leftHelper, memoryName,
 		strings.TrimPrefix(edits.stateName(), edits.prefix),
 	}

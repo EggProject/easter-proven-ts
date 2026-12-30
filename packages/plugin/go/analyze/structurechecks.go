@@ -23,6 +23,7 @@ const (
 	takenHelper      = "_taken"
 	passedNote       = "_passed"
 	descriptorHelper = "_descriptorOf"
+	keysHelper       = "_keysOf"
 	prototypeHelper  = "_prototypeOf"
 	visitedHelper    = "_visited"
 )
@@ -156,12 +157,15 @@ func (found *structures) isPlainUse(mention *shimast.Node) bool {
 // type go down along every cycle.
 func (found *structures) writeEntry(edits *fileEdits, check *structureChecks) {
 	calls := make([]string, settings.EmptyLength, len(check.obligations))
+
 	for _, obligation := range check.obligations {
-		calls = append(calls, found.walkedCall(edits, obligation.names, walkedPlace{
-			value: obligation.parameter.Name().Text(),
-			path:  functionName(check.function) + " parameter " + parameterText(obligation.parameter),
-			node:  obligation.parameter,
-		}))
+		for _, name := range namesBound(obligation.parameter.Name()) {
+			calls = append(calls, found.walkedCall(edits, obligation.names, walkedPlace{
+				value: name.Text(),
+				path:  functionName(check.function) + " parameter " + nodeText(edits.file, name),
+				node:  obligation.parameter,
+			}))
+		}
 	}
 
 	text := strings.Join(calls, argumentSeparator)
@@ -178,6 +182,24 @@ func (found *structures) writeEntry(edits *fileEdits, check *structureChecks) {
 	}
 
 	edits.insertFirst(entryPosition(check.function), " "+text+";")
+}
+
+// namesBound are the variables of a declaration. The body of a function reaches an object that a
+// pattern takes apart only through them.
+func namesBound(name *shimast.Node) []*shimast.Node {
+	if name.Kind == shimast.KindIdentifier {
+		return []*shimast.Node{name}
+	}
+
+	var names []*shimast.Node
+
+	for _, element := range name.AsBindingPattern().Elements.Nodes {
+		if element.Name() != nil {
+			names = append(names, namesBound(element.Name())...)
+		}
+	}
+
+	return names
 }
 
 // walkedPlace names a checked value and the place in a violation.
@@ -299,7 +321,7 @@ func (found *structures) writeNotes(
 			continue
 		}
 
-		if noteCall(byFile[sourceFileOf(run.site)], run) {
+		if found.noteCall(byFile[sourceFileOf(run.site)], run) {
 			check.takesNote = true
 		}
 	}
@@ -334,7 +356,7 @@ func startsWithBody(function *shimast.Node) bool {
 
 // noteCall wraps the last argument of a call, which is the last code that runs in front of
 // the function, or the callback of a method.
-func noteCall(edits *fileEdits, run codeRun) bool {
+func (found *structures) noteCall(edits *fileEdits, run codeRun) bool {
 	if run.site.Kind == shimast.KindTaggedTemplateExpression {
 		return false
 	}
@@ -345,8 +367,8 @@ func noteCall(edits *fileEdits, run codeRun) bool {
 	}
 
 	last, helper := arguments[len(arguments)-singleArgument], passesHelper
-	if !run.direct {
-		last, helper = arguments[settings.FirstArgument], passingHelper
+	if given := found.callbackCall(run.site); !run.direct && given != nil {
+		last, helper = given.callback, passingHelper
 	}
 
 	if isSpread(last) {
@@ -438,6 +460,7 @@ func (edits *fileEdits) cycleHelpersSource() string {
 func (edits *fileEdits) captureForCycles() {
 	edits.capture(descriptorHelper, edits.global(objectTypeName)+".getOwnPropertyDescriptor")
 	edits.capture(prototypeHelper, edits.global(objectTypeName)+".getPrototypeOf")
+	edits.capture(keysHelper, edits.global(objectTypeName)+".keys")
 
 	if edits.notesParts {
 		edits.insert(edits.firstStatementPosition(), "let "+edits.prefix+passedNote+" = false; ")
@@ -455,7 +478,8 @@ const largestCount = 1<<53 - 1
 // cycle: its number of ways is still 0. repeats is how often a walk takes each way. It reads
 // descriptors: an accessor is never called. A Proxy can give new objects and new elements
 // without an end, so the numbers of objects and of parts have a limit. So has the number of
-// ways that tell gets: above the largest safe integer a loop could not count it down.
+// ways that tell gets: above the largest safe integer a loop could not count it down. The name
+// "*" stands for every field that Object.keys gives, without the elements of a list.
 func (edits *fileEdits) walkedSource() string {
 	limit := strconv.Itoa(settings.StructureSizeLimit)
 
@@ -467,13 +491,13 @@ func (edits *fileEdits) walkedSource() string {
 		"if (!isObject(value)) { tell?.(1); return value; } let parts = 0; " +
 		"const seen = new " + edits.prefix + visitedHelper + "<any, number>([[value, 0]]), " +
 		"nodes: any[] = [value], next: number[] = [0], " +
-		"sizes: number[] = [], ways: number[] = [1]; " +
+		"sizes: number[] = [], ways: number[] = [1], fields: (readonly string[])[] = []; " +
 		"const stop = (reason: string): never => { let place = path; " +
 		"for (let level = 0; level < nodes.length; level++) { " +
 		"if (level === " + strconv.Itoa(settings.StructurePathLimit) + ") { place += \"...\"; break; } " +
 		"const part = next[level]! - 1; " +
 		"if (part >= 0) { place += part < sizes[level]! ? \"[\" + part + \"]\" : " +
-		"\".\" + names[part - sizes[level]!]; } } " +
+		"\".\" + fields[level]![part - sizes[level]!]; } } " +
 		"const violation = new " + edits.global(rangeErrorTypeName) + "(\"" + settings.ViolationPrefix +
 		"contract value without a cycle violated at \" + " +
 		"place + \" (\" + location + \"): got \" + reason); " +
@@ -486,19 +510,29 @@ func (edits *fileEdits) walkedSource() string {
 		"if (++steps > " + limit + ") { stop(\"more prototypes than can be checked\"); } } " +
 		"return " + edits.missing() + "; }; " +
 		"const sizeOf = (node: any): number => " + edits.prefix + isArrayHelper + "(node) ? node.length : 0; " +
-		"sizes.push(sizeOf(value)); " +
+		"const has = (name: string): boolean => { " +
+		"for (let index = 0; index < names.length; index++) { if (names[index] === name) { return true; } } " +
+		"return false; }, every = has(\"" + everyField + "\"); " +
+		"const fieldsOf = (node: any): readonly string[] => { if (!every) { return names; } " +
+		"const own: string[] = [], keys = " + edits.prefix + keysHelper + "(node), size = sizeOf(node); " +
+		"for (let index = 0; index < names.length; index++) { own[index] = names[index]!; } " +
+		"for (let index = 0; index < keys.length; index++) { const name = keys[index]!, place = +name; " +
+		"if (!has(name) && !(place >= 0 && place < size && place % 1 === 0 && \"\" + place === name)) { " +
+		"own[own.length] = name; } } return own; }; " +
+		"sizes.push(sizeOf(value)); fields.push(fieldsOf(value)); " +
 		"while (true) { const level = nodes.length - 1, node = nodes[level], part = next[level]!, " +
-		"size = sizes[level]!; " +
-		"if (part === size + names.length) { const total = ways[level]!; seen.set(node, total); " +
-		"nodes.pop(); next.pop(); sizes.pop(); ways.pop(); " +
+		"size = sizes[level]!, own = fields[level]!; " +
+		"if (part === size + own.length) { const total = ways[level]!; seen.set(node, total); " +
+		"nodes.pop(); next.pop(); sizes.pop(); ways.pop(); fields.pop(); " +
 		"if (level === 0) { if (tell && total > " + strconv.Itoa(largestCount) + ") { " +
 		"stop(\"more ways to its parts than can be counted\"); } tell?.(total); return value; } " +
 		"ways[level - 1] = ways[level - 1]! + repeats * total; continue; } " +
 		"if (++parts > " + limit + ") { stop(\"more parts than can be checked\"); } " +
-		"next[level] = part + 1; const held = read(node, part < size ? part : names[part - size]!); " +
+		"next[level] = part + 1; const held = read(node, part < size ? part : own[part - size]!); " +
 		"if (!isObject(held)) { ways[level] = ways[level]! + repeats; continue; } const known = seen.get(held); " +
 		"if (known === 0) { stop(\"an object that contains itself\"); } " +
 		"if (known !== " + edits.missing() + ") { ways[level] = ways[level]! + repeats * known; continue; } " +
 		"if (seen.size >= " + limit + ") { stop(\"more objects than can be checked\"); } " +
-		"seen.set(held, 0); nodes.push(held); next.push(0); sizes.push(sizeOf(held)); ways.push(1); } } "
+		"seen.set(held, 0); nodes.push(held); next.push(0); sizes.push(sizeOf(held)); ways.push(1); " +
+		"fields.push(fieldsOf(held)); } } "
 }

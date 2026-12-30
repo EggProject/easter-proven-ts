@@ -58,8 +58,11 @@ func eachWalk(test *testing.T, file string, judge func(test *testing.T, errors [
 		test.Fatal(readError)
 	}
 
-	_, programs, _ := strings.Cut(newline+strings.TrimSpace(string(written)), newline+walkSign)
-	for _, program := range strings.Split(programs, newline+walkSign) {
+	_, rest, found := strings.Cut(newline+strings.TrimSpace(string(written)), newline+walkSign)
+	for found {
+		var program string
+
+		program, rest, found = strings.Cut(rest, newline+walkSign)
 		name, text, _ := strings.Cut(program, newline)
 
 		test.Run(name, func(test *testing.T) {

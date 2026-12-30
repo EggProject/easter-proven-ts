@@ -96,6 +96,12 @@ func (search *valueSearch) value(expression *shimast.Node) {
 
 	search.seen[expression] = true
 
+	if isDeclaration(expression) {
+		search.declared(expression.Name(), expression)
+
+		return
+	}
+
 	if !search.found.analyzer.isPrimitive(expression) || !search.found.analyzer.trustOf(expression).checked {
 		search.held(expression)
 	}
@@ -103,79 +109,124 @@ func (search *valueSearch) value(expression *shimast.Node) {
 
 // held follows an expression that can give an object.
 func (search *valueSearch) held(expression *shimast.Node) {
+	if handed := search.found.handedIn(expression); handed != nil {
+		search.from(expression, handed)
+
+		return
+	}
+
 	switch expression.Kind {
 	case shimast.KindIdentifier:
 		search.name(expression)
 	case shimast.KindObjectLiteralExpression:
 		search.object(expression)
-	case shimast.KindArrayLiteralExpression:
-		for _, element := range expression.Elements() {
-			search.element(element)
-		}
-	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		search.member(expression)
 	case shimast.KindCallExpression:
 		search.call(expression)
 	case shimast.KindNewExpression:
 		search.construction(expression)
+	case shimast.KindAwaitExpression:
+		search.awaited(expression.Expression())
 	default:
 		search.operation(expression)
 	}
 }
 
-// operation follows the operators that give one of their operands, and knows those that
-// give no object.
+// awaited follows the value for which a Promise stands: what the return statements of an asynchronous
+// function give. An object without a method then stands for itself
+// (https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise-resolve-functions).
+func (search *valueSearch) awaited(operand *shimast.Node) {
+	operand = skipOuter(operand)
+	if !search.found.analyzer.mayBeThenable(operand) {
+		search.value(operand)
+
+		return
+	}
+
+	runs := search.found.edges.runsAt(operand)
+	if operand.Kind != shimast.KindCallExpression || !areKnown(runs) {
+		search.fail(operand, unknownValueMade)
+
+		return
+	}
+
+	for _, run := range runs {
+		search.promised(run.code)
+	}
+}
+
+// promised follows every value that a function gives back, or for which a Promise that it gives
+// back stands.
+func (search *valueSearch) promised(function *shimast.Node) {
+	if search.seen[function] {
+		return
+	}
+
+	search.seen[function] = true
+
+	if !isCode(function) || isClass(function) || makesGenerator(function) || function.Body() == nil {
+		search.fail(function, unknownValueMade)
+
+		return
+	}
+
+	for _, given := range resultsIn(function) {
+		search.awaited(given)
+	}
+}
+
+// areKnown reports whether calls run only functions that the program shows.
+func areKnown(runs []codeRun) bool {
+	return len(runs) > settings.EmptyLength && !slices.ContainsFunc(runs, func(run codeRun) bool { return !run.direct })
+}
+
+// from follows every value that a place hands on.
+func (search *valueSearch) from(place *shimast.Node, handed *handedParts) {
+	if handed == nil {
+		search.fail(place, unknownValueMade)
+
+		return
+	}
+
+	if handed.unknown != nil {
+		search.fail(handed.unknown, unknownListValues)
+
+		return
+	}
+
+	for _, part := range handed.all {
+		switch part.kind {
+		case handsValue, handsElements:
+			search.value(part.value)
+		case handsField:
+			search.field(place, part.value, part.name)
+		case handsResults:
+			search.results(part.value)
+		default:
+		}
+	}
+}
+
+// operation knows the expressions that give no object.
 func (search *valueSearch) operation(expression *shimast.Node) {
 	switch expression.Kind {
-	case shimast.KindConditionalExpression:
-		search.value(expression.AsConditionalExpression().WhenTrue)
-		search.value(expression.AsConditionalExpression().WhenFalse)
-	case shimast.KindBinaryExpression:
-		search.operator(expression)
 	case shimast.KindTemplateExpression, shimast.KindTypeOfExpression, shimast.KindVoidExpression,
-		shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindOmittedExpression,
+		shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression,
 		shimast.KindArrowFunction, shimast.KindFunctionExpression:
 		// A function has none of the fields: a write would give it one.
 	case shimast.KindThisKeyword:
 		search.fail(expression, unfinishedObject)
 	default:
-		if !isPrimitiveLiteral(expression) {
+		if !isPrimitiveLiteral(expression) && !search.calculates(expression) {
 			search.fail(expression, unknownValueMade)
 		}
 	}
 }
 
-func (search *valueSearch) operator(expression *shimast.Node) {
-	operation := expression.AsBinaryExpression()
-
-	switch operation.OperatorToken.Kind {
-	case shimast.KindBarBarToken, shimast.KindQuestionQuestionToken, shimast.KindAmpersandAmpersandToken:
-		search.value(operation.Left)
-		search.value(operation.Right)
-	case shimast.KindCommaToken, shimast.KindEqualsToken:
-		search.value(operation.Right)
-	default:
-		if isAssignmentOperator(operation.OperatorToken.Kind) && !search.found.analyzer.isPrimitive(expression) {
-			search.fail(expression, unknownValueMade)
-		}
-	}
-}
-
-// element follows an element of a list, or the elements of another list.
-func (search *valueSearch) element(element *shimast.Node) {
-	if !isSpread(element) {
-		search.value(element)
-
-		return
-	}
-
-	if !search.found.isPlainArray(element.Expression()) {
-		search.fail(element, unknownListValues)
-
-		return
-	}
-
-	search.value(element.Expression())
+// calculates reports whether an expression has an operator that makes a new value without parts.
+func (search *valueSearch) calculates(expression *shimast.Node) bool {
+	return expression.Kind == shimast.KindBinaryExpression &&
+		(!isAssignmentOperator(expression.AsBinaryExpression().OperatorToken.Kind) ||
+			search.found.analyzer.isPrimitive(expression))
 }
 
 // object follows the fields of a literal that belong to the walk.
@@ -183,7 +234,7 @@ func (search *valueSearch) object(literal *shimast.Node) {
 	for _, property := range literal.AsObjectLiteralExpression().Properties.Nodes {
 		if property.Kind == shimast.KindSpreadAssignment {
 			search.value(property.Expression())
-		} else if name, isKnown := propertyName(property); !isKnown || slices.Contains(search.names, name) {
+		} else if name, isKnown := propertyName(property); !isKnown || isWalked(search.names, name) {
 			search.property(property)
 		}
 	}
@@ -213,27 +264,6 @@ func propertyName(property *shimast.Node) (string, bool) {
 	return nameText(name), true
 }
 
-// member follows a field or an element of a value. The value itself has no cycle over the
-// fields and the one that is read.
-func (search *valueSearch) member(access *shimast.Node) {
-	analyzer := search.found.analyzer
-
-	if analyzer.readsElement(access) {
-		search.elementsOf(access.Expression())
-
-		return
-	}
-
-	name, isKnown := analyzer.accessedName(access)
-	if !isKnown || !search.found.isPart(search.found.memberSymbol(access, name), name) {
-		search.fail(access, unknownValueMade)
-
-		return
-	}
-
-	search.field(access, access.Expression(), name)
-}
-
 // field follows a field of an object. A field that does not belong to the walk leads
 // from an object that nobody has walked, so the object has to have no cycle over it too.
 func (search *valueSearch) field(place, object *shimast.Node, name string) {
@@ -241,7 +271,7 @@ func (search *valueSearch) field(place, object *shimast.Node, name string) {
 		search.start = skipOuter(object)
 	}
 
-	if slices.Contains(search.names, name) {
+	if isWalked(search.names, name) {
 		search.value(object)
 
 		return
@@ -270,8 +300,7 @@ func (search *valueSearch) call(call *shimast.Node) {
 
 	switch {
 	case search.found.readsText(call):
-	case search.fromList(call):
-	case len(runs) == settings.EmptyLength || slices.ContainsFunc(runs, func(run codeRun) bool { return !run.direct }):
+	case !areKnown(runs):
 		search.fail(call, reasonOfResult(call))
 	default:
 		for _, run := range runs {
@@ -311,57 +340,6 @@ func (found *structures) isParsing(call *shimast.Node) bool {
 		found.analyzer.isGlobalLibrary(object) && !found.analyzer.givesGlobal(jsonObject)
 }
 
-// fromList follows a method of an array that gives elements of it, or a new list. It
-// reports whether the call is one.
-func (search *valueSearch) fromList(call *shimast.Node) bool {
-	callee := skipOuter(call.Expression())
-	if callee.Kind != shimast.KindPropertyAccessExpression || !search.found.isPlainArray(callee.Expression()) {
-		return false
-	}
-
-	list, name := callee.Expression(), callee.Name().Text()
-
-	switch {
-	case slices.Contains(slices.Concat(listsOfParts(), partsOfLists()), name):
-		search.value(list)
-	case name == concatMethod:
-		search.value(list)
-
-		for _, argument := range call.Arguments() {
-			search.element(argument)
-		}
-	case name == mapMethod || name == flatMapMethod:
-		search.mapped(call)
-	default:
-		return false
-	}
-
-	return true
-}
-
-// mapped follows what the callback of a method gives back.
-func (search *valueSearch) mapped(call *shimast.Node) {
-	given := search.found.callbackCall(call)
-	if given == nil {
-		search.fail(call, unknownListValues)
-
-		return
-	}
-
-	callback := skipOuter(given.callback)
-	if callback.Kind == shimast.KindIdentifier {
-		callback = search.found.analyzer.functionOfSymbol(search.found.analyzer.valueSymbol(callback))
-	}
-
-	if callback == nil {
-		search.fail(call, unknownListValues)
-
-		return
-	}
-
-	search.results(callback)
-}
-
 // results follows every value that a function gives back.
 func (search *valueSearch) results(function *shimast.Node) {
 	if search.seen[function] {
@@ -370,19 +348,13 @@ func (search *valueSearch) results(function *shimast.Node) {
 
 	search.seen[function] = true
 
-	if !isCode(function) || isClass(function) || leavesStack(function) {
+	if !search.found.givesResultsAtOnce(function) {
 		search.fail(function, unknownValueMade)
 
 		return
 	}
 
-	if function.Body().Kind != shimast.KindBlock {
-		search.value(function.Body())
-
-		return
-	}
-
-	for _, given := range returnedBy(function) {
+	for _, given := range resultsIn(function) {
 		search.value(given)
 	}
 }
@@ -415,17 +387,29 @@ func returnedBy(function *shimast.Node) []*shimast.Node {
 // object before its construction ends: a value that has this in it is none that the search
 // knows, so a cycle over this is found where the value is made.
 func (search *valueSearch) construction(call *shimast.Node) {
-	runs := search.found.edges.runsAt(call)
-	index := slices.IndexFunc(runs, func(run codeRun) bool { return isClass(run.code) })
-
-	class := search.found.classOf(call)
-	if class == nil || index >= settings.FirstElement && runs[index].code != class || hasDecorator(class) ||
-		extendedBy(class) != nil {
+	class := search.found.classNamed(call.Expression())
+	if class == nil {
 		search.fail(call, unknownValueMade)
 
 		return
 	}
 
+	classes, isKnown := search.found.chainOf(class)
+
+	if !isKnown || slices.ContainsFunc(search.found.edges.runsAt(call), func(run codeRun) bool {
+		return isClass(run.code) && !slices.Contains(classes, run.code)
+	}) {
+		search.fail(call, unknownValueMade)
+
+		return
+	}
+
+	for _, part := range classes {
+		search.classMembers(call, part)
+	}
+}
+
+func (search *valueSearch) classMembers(call, class *shimast.Node) {
 	if search.seen[class] {
 		return
 	}
@@ -437,20 +421,68 @@ func (search *valueSearch) construction(call *shimast.Node) {
 	}
 }
 
-// classOf is the class whose objects a new expression makes, or nil.
-func (found *structures) classOf(call *shimast.Node) *shimast.Node {
-	callee := skipOuter(call.Expression())
-	if callee.Kind != shimast.KindIdentifier {
+// chainOf is a class behind the classes that it extends, all of them classes of the program. It is
+// false when a constructor can give an object that was already there: one of another library, one
+// that a decorator puts in its place, or one that returns an object
+// (https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes/constructor).
+func (found *structures) chainOf(class *shimast.Node) ([]*shimast.Node, bool) {
+	chain := []*shimast.Node{class}
+
+	for extendedBy(class) != nil {
+		class = found.classNamed(extendedBy(class))
+		if class == nil || slices.Contains(chain, class) {
+			return nil, false
+		}
+
+		chain = append(chain, class)
+	}
+
+	slices.Reverse(chain)
+
+	return chain, !slices.ContainsFunc(chain, givesOtherObject)
+}
+
+// givesOtherObject reports whether a constructor returns something, or a decorator can replace it.
+func givesOtherObject(class *shimast.Node) bool {
+	constructor := constructorOf(class)
+
+	return hasDecorator(class) || constructor != nil && len(returnedBy(constructor)) > settings.EmptyLength
+}
+
+// makesNewObjects reports whether every object that the constructor of a class gets is new.
+func (found *structures) makesNewObjects(class *shimast.Node) bool {
+	_, isKnown := found.chainOf(class)
+
+	return isKnown
+}
+
+// classNamed is the class that an expression names or is, or nil.
+func (found *structures) classNamed(name *shimast.Node) *shimast.Node {
+	name = skipOuter(name)
+	if name.Kind != shimast.KindIdentifier {
+		return classIn(name)
+	}
+
+	symbol := found.analyzer.valueSymbol(name)
+	if !isDeclaredOnce(symbol) || found.getsOtherValues(symbol) {
 		return nil
 	}
 
-	symbol := found.analyzer.valueSymbol(callee)
-	if symbol == nil || symbol.ValueDeclaration() == nil || !isClass(symbol.ValueDeclaration()) ||
-		found.getsOtherValues(symbol) {
+	declaration := symbol.ValueDeclaration()
+	if declaration.Kind == shimast.KindVariableDeclaration && declaration.Initializer() != nil {
+		return classIn(skipOuter(declaration.Initializer()))
+	}
+
+	return classIn(declaration)
+}
+
+// classIn is a node that is a class, or nil.
+func classIn(node *shimast.Node) *shimast.Node {
+	if !isClass(node) {
 		return nil
 	}
 
-	return symbol.ValueDeclaration()
+	return node
 }
 
 // classMember follows what a member of a class gives the fields of an object.
@@ -461,7 +493,7 @@ func (search *valueSearch) classMember(call, member *shimast.Node) {
 		return
 	}
 
-	if name, isKnown := propertyName(member); isKnown && !slices.Contains(search.names, name) {
+	if name, isKnown := propertyName(member); isKnown && !isWalked(search.names, name) {
 		return
 	}
 
@@ -490,12 +522,12 @@ func (search *valueSearch) constructor(constructor *shimast.Node) {
 	}
 
 	for _, parameter := range constructor.Parameters() {
-		if parameter.ModifierFlags() != noFlags && slices.Contains(search.names, parameter.Name().Text()) {
+		if parameter.ModifierFlags() != noFlags && isWalked(search.names, parameter.Name().Text()) {
 			search.name(parameter.Name())
 		}
 	}
 
-	for _, name := range search.names {
+	for _, name := range search.found.partsIndex().namesRead(search.names) {
 		search.writtenIn(constructor, name)
 	}
 }

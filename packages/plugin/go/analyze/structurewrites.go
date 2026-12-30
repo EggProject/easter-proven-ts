@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 
@@ -158,7 +159,7 @@ func (found *structures) noteProperty(property *shimast.Node) {
 // an old one.
 func (found *structures) noteDerivedField(field *shimast.Node) {
 	class := classOfField(field)
-	if class == nil || extendedBy(class) == nil || field.Kind == shimast.KindPropertyDeclaration &&
+	if class == nil || found.makesNewObjects(class) || field.Kind == shimast.KindPropertyDeclaration &&
 		(field.Initializer() == nil || found.arePlain(field.Initializer())) {
 		return
 	}
@@ -230,6 +231,7 @@ func (found *structures) noteAccess(access *shimast.Node) {
 	name, isKnown := analyzer.accessedName(access)
 
 	found.noteElement(access)
+	found.noteUnnamed(access, name)
 
 	if access.Kind == shimast.KindElementAccessExpression && !isKnown {
 		found.noteUnknownName(access)
@@ -252,6 +254,28 @@ func (found *structures) noteAccess(access *shimast.Node) {
 	}
 
 	found.index.reads[name] = append(found.index.reads[name], access)
+}
+
+func (found *structures) noteUnnamed(access *shimast.Node, name string) {
+	if call := listedCallOf(access); call != nil && readsUnnamed(access, name) {
+		found.index.lists = append(found.index.lists, call)
+	}
+}
+
+// readsUnnamed reports whether a function of the library gives fields of an object whose names do
+// not stand in the program: such a field can be a list that is a part.
+func readsUnnamed(access *shimast.Node, name string) bool {
+	object := skipOuter(access.Expression())
+
+	return accessedNameIsOf(object, objectTypeName) && (name == valuesMethod || name == entriesMethod) ||
+		accessedNameIsOf(object, reflectObject) && name == getMethod
+}
+
+// readsUnnamedIn is readsUnnamed for a call.
+func readsUnnamedIn(call *shimast.Node) bool {
+	callee := skipOuter(call.Expression())
+
+	return callee.Kind == shimast.KindPropertyAccessExpression && readsUnnamed(callee, callee.Name().Text())
 }
 
 // assignedPart is a part that a function of the library writes into an object. The value is
@@ -537,9 +561,10 @@ func (found *structures) changesObjects(access *shimast.Node, name string) bool 
 func (found *structures) changesWith(object string, call *shimast.Node, name string) bool {
 	switch object {
 	case reflectObject:
-		return !slices.Contains([]string{"ownKeys", hasMethod, prototypeMethod}, name)
+		return !slices.Contains([]string{"ownKeys", hasMethod, prototypeMethod, getMethod}, name) ||
+			name == getMethod && call == nil
 	case jsonObject:
-		return name == stringifyMethod && !readsWithoutFunction(call)
+		return name == stringifyMethod && !found.readsWithoutFunction(call)
 	case objectTypeName:
 		return found.changesWithObject(call, name)
 	default:
@@ -548,12 +573,12 @@ func (found *structures) changesWith(object string, call *shimast.Node, name str
 }
 
 // changesWithObject is changesObjects for a function of Object.
-func (found *structures) changesWithObject(call *shimast.Node, name string) bool {
+func (*structures) changesWithObject(call *shimast.Node, name string) bool {
 	switch name {
 	case assignMethod:
 		return !assignsToNewObject(call)
 	case valuesMethod, entriesMethod:
-		return call == nil || found.givesLists(call, name)
+		return call == nil
 	default:
 		return slices.Contains([]string{
 			"defineProperty", "defineProperties", setterOfPrototype, descriptorMethod, "getOwnPropertyDescriptors",
@@ -561,24 +586,21 @@ func (found *structures) changesWithObject(call *shimast.Node, name string) bool
 	}
 }
 
-// givesLists reports whether the values that Object.values or Object.entries give can be
-// lists: they are parts of an object, and nothing names their fields.
-func (found *structures) givesLists(call *shimast.Node, name string) bool {
-	analyzer := found.analyzer
-	given := analyzer.typeArguments(analyzer.checker.GetTypeAtLocation(call))
-
-	if name == entriesMethod && len(given) == singleArgument {
-		given = analyzer.typeArguments(given[settings.FirstElement])
+// readsWithoutFunction reports whether a call of JSON.stringify gives no part to a function: its
+// second argument is a list of names, or nothing
+// (https://tc39.es/ecma262/multipage/structured-data.html#sec-json.stringify).
+func (found *structures) readsWithoutFunction(call *shimast.Node) bool {
+	if call == nil || len(call.Arguments()) == settings.EmptyLength || slices.ContainsFunc(call.Arguments(), isSpread) {
+		return false
 	}
 
-	return len(given) == settings.EmptyLength || analyzer.mayHoldList(given[len(given)-singleArgument])
-}
+	if len(call.Arguments()) == singleArgument {
+		return true
+	}
 
-// readsWithoutFunction reports whether a call of JSON.stringify gives no part to a function.
-func readsWithoutFunction(call *shimast.Node) bool {
-	return call != nil && len(call.Arguments()) > settings.EmptyLength &&
-		!slices.ContainsFunc(call.Arguments(), isSpread) && (len(call.Arguments()) == singleArgument ||
-		skipOuter(call.Arguments()[settings.SecondArgument]).Kind == shimast.KindNullKeyword)
+	replacer := skipOuter(call.Arguments()[settings.SecondArgument])
+
+	return found.isPlainArray(replacer) || found.arePlain(replacer)
 }
 
 // assignsToNewObject reports whether a call of Object.assign writes into a literal.
@@ -588,14 +610,14 @@ func assignsToNewObject(call *shimast.Node) bool {
 }
 
 // buildsObject reports whether a write gives a field of this its value in a constructor.
-// The object of a class with a base can be an old one: the constructor of the base can
+// The object of a class with an unknown base can be an old one: the constructor of the base can
 // return any object.
-func (*structures) buildsObject(access *shimast.Node) bool {
+func (found *structures) buildsObject(access *shimast.Node) bool {
 	function := outerFunction(access)
 
 	return skipOuter(access.Expression()).Kind == shimast.KindThisKeyword && function != nil &&
 		function.Kind == shimast.KindConstructor && assignedValue(access) != nil &&
-		classAround(access) == function.Parent && extendedBy(function.Parent) == nil
+		classAround(access) == function.Parent && found.makesNewObjects(function.Parent)
 }
 
 // writesPrimitive reports whether a write gives a field a value that has no parts.
@@ -711,17 +733,34 @@ func (found *structures) unchangedNames(names []string) *obstacle {
 	return found.unchangedParts(names, false)
 }
 
+// namesRead are the names of a walk, and for every field all names that the program reads.
+func (index *partIndex) namesRead(names []string) []string {
+	if !slices.Contains(names, everyField) {
+		return names
+	}
+
+	return slices.Sorted(maps.Keys(index.reads))
+}
+
 // writeOf is the first place that can write a field with a name, or nil.
 func (index *partIndex) writeOf(name string) *shimast.Node {
-	if writes := index.writes[name]; len(writes) > settings.EmptyLength {
-		return writes[settings.FirstElement]
+	writes := index.writes[name]
+
+	if name == everyField {
+		for _, written := range slices.Sorted(maps.Keys(index.writes)) {
+			writes = append(writes, index.writes[written]...)
+		}
 	}
 
-	if len(index.numbered) > settings.EmptyLength && isNumberName(name) {
-		return index.numbered[settings.FirstElement]
+	if name == everyField || isNumberName(name) {
+		writes = slices.Concat(writes, index.numbered)
 	}
 
-	return nil
+	if len(writes) == settings.EmptyLength {
+		return nil
+	}
+
+	return writes[settings.FirstElement]
 }
 
 // unchangedParts is unchangedNames, for keepsSize also with the places that put a number
@@ -746,7 +785,9 @@ func (found *structures) unchangedParts(names []string, keepsSize bool) *obstacl
 		if write := index.writeOf(name); write != nil {
 			search.stop(write, writesPart)
 		}
+	}
 
+	for _, name := range index.namesRead(names) {
 		search.addName(name)
 	}
 

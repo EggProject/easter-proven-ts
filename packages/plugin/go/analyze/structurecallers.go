@@ -126,7 +126,7 @@ func reachedFrom(
 func (found *structures) canBeGivenAsPart(list *shimast.Node, names []string) bool {
 	analyzer := found.analyzer
 
-	return slices.ContainsFunc(names, func(name string) bool {
+	return slices.ContainsFunc(found.partsIndex().namesRead(names), func(name string) bool {
 		return slices.ContainsFunc(found.partsIndex().reads[name], func(read *shimast.Node) bool {
 			if read.Kind == shimast.KindBindingElement {
 				read = read.Name()

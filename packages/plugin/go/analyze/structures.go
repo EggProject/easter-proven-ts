@@ -112,6 +112,15 @@ func withNames(names []string, others ...string) []string {
 
 // keyOf is one text for a list of names. No name of a field that a proof follows has
 // this character.
+// everyField stands in a list of names for each field that an object has of its own, as Object.values
+// reads them.
+const everyField = "*"
+
+// isWalked reports whether a walk over fields with some names reads a field.
+func isWalked(names []string, name string) bool {
+	return slices.Contains(names, name) || slices.Contains(names, everyField)
+}
+
 func keyOf(names []string) string { return strings.Join(names, "\x00") }
 
 // mayHoldList reports whether a value of a type can be an array.
@@ -155,7 +164,7 @@ func listMembers() []string {
 		lengthProperty, "at", indexOfMethod, includesMethod, "lastIndexOf", joinMethod, toLocaleStringMember,
 		"toString", copyWithinMethod, reduceMethod, reduceRightMethod, findIndexMethod, findLastIndexMethod,
 		entriesMethod, keysMethod, valuesMethod, popMethod, shiftMethod, sortMethod, reverseMethod, concatMethod,
-		toSplicedMethod, withMethod,
+		toSplicedMethod, withMethod, flatMethod,
 	}, slices.Concat(growingListMethods(), listsOfParts(), partsOfLists(), callbackMethods())...)
 }
 

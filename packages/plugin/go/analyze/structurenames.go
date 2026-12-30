@@ -83,35 +83,20 @@ func (found *structures) namedBy(identifier *shimast.Node) *shimast.Symbol {
 
 // declared follows the value that a variable gets where it is declared. It reports false
 // for a name that is no variable.
-func (search *valueSearch) declared(identifier, declaration *shimast.Node) bool {
-	switch declaration.Kind {
-	case shimast.KindVariableDeclaration:
-		search.variable(identifier, declaration)
-	case shimast.KindBindingElement:
-		search.binding(identifier, declaration)
-	case shimast.KindParameter:
-		search.parameter(identifier, declaration)
-	default:
+func (search *valueSearch) declared(place, declaration *shimast.Node) bool {
+	switch {
+	case declaration.Kind == shimast.KindParameter:
+		search.parameter(place, declaration)
+	case !isDeclaration(declaration):
 		return false
+	case declaration.Kind == shimast.KindVariableDeclaration &&
+		(!search.found.analyzer.isProjectFile(sourceFileOf(declaration)) || getsHiddenValue(declaration)):
+		search.fail(place, unknownValueMade)
+	default:
+		search.from(place, search.found.handedOfDeclaration(declaration))
 	}
 
 	return true
-}
-
-// variable follows the first value of a variable.
-func (search *valueSearch) variable(place, declaration *shimast.Node) {
-	loop := declaration.Parent.Parent
-
-	switch {
-	case !search.found.analyzer.isProjectFile(sourceFileOf(declaration)) || getsHiddenValue(declaration):
-		search.fail(place, unknownValueMade)
-	case declaration.Initializer() != nil:
-		search.value(declaration.Initializer())
-	case loop.Kind == shimast.KindForOfStatement && loop.Initializer() == declaration.Parent:
-		search.elementsOf(loop.Expression())
-	default:
-		// A variable without a value has undefined, and for...in gives a text.
-	}
 }
 
 // getsHiddenValue reports whether a variable is the one of a catch clause, or has its value
@@ -130,60 +115,20 @@ func getsHiddenValue(declaration *shimast.Node) bool {
 	return false
 }
 
-func (search *valueSearch) elementsOf(list *shimast.Node) {
-	if !search.found.isPlainArray(list) {
-		search.fail(list, unknownListValues)
-
-		return
-	}
-
-	search.value(list)
-}
-
-// binding follows a variable that a pattern reads from a value.
-func (search *valueSearch) binding(place, element *shimast.Node) {
-	binding := element.AsBindingElement()
-	if binding.Initializer != nil {
-		search.value(binding.Initializer)
-	}
-
-	source := element.Parent.Parent
-
-	switch {
-	case source.Kind != shimast.KindVariableDeclaration || source.Initializer() == nil:
-		search.fail(place, unknownValueMade)
-	case element.Parent.Kind == shimast.KindArrayBindingPattern:
-		search.elementsOf(source.Initializer())
-	case binding.DotDotDotToken != nil:
-		search.value(source.Initializer())
-	default:
-		search.boundField(place, element, source.Initializer())
-	}
-}
-
-// boundField follows the field that a pattern reads from an object.
-func (search *valueSearch) boundField(place, element, object *shimast.Node) {
-	name, isKnown := search.found.bindingName(element)
-	if !isKnown || !search.found.isPart(search.found.bindingSymbol(element), name) {
-		search.fail(place, unknownValueMade)
-
-		return
-	}
-
-	search.field(place, object, name)
-}
-
-// parameter asks every caller for a value without a cycle.
+// parameter asks every caller for a value without a cycle. The first parameter of the callback of
+// reduce has the start value or an earlier result.
 func (search *valueSearch) parameter(place, declaration *shimast.Node) {
-	parameter := declaration.AsParameterDeclaration()
-	if parameter.DotDotDotToken != nil || declaration.Name().Kind != shimast.KindIdentifier ||
-		mentionsArguments(declaration.Parent) {
+	function := declaration.Parent
+
+	switch given := search.found.callbackCall(withOuter(function).Parent); {
+	case mentionsArguments(function):
 		search.fail(place, unknownValueMade)
-
-		return
+	case given != nil && given.position == settings.SecondArgument && skipOuter(given.callback) == function &&
+		declaration == function.Parameters()[settings.FirstArgument]:
+		search.value(withOuter(function).Parent)
+	default:
+		search.asked = append(search.asked, declaration)
 	}
-
-	search.asked = append(search.asked, declaration)
 }
 
 // assignments follows the values that a variable gets later.
@@ -342,7 +287,5 @@ func (search *valueSearch) givenBy(growth *shimast.Node) {
 		return
 	}
 
-	for _, argument := range valuesGiven(growth) {
-		search.element(argument)
-	}
+	search.from(growth, search.found.handedOfList(valuesGiven(growth)))
 }

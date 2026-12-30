@@ -1,3 +1,617 @@
+=== g2 andor forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of (tree.value > 0 && [tree] || [])) { sum = walk(c); } return sum; }
+
+=== g2 arrayof forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Array.of(tree)) { sum = walk(c); } return sum; }
+
+=== g2 assigned forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let last: readonly Tree[] = []; let sum = 1; for (const c of (last = [tree])) { sum = walk(c); } return sum; }
+
+=== g2 chosen forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of (tree.value < 0 ? tree.parts : [tree])) { sum = walk(c); } return sum; }
+
+=== g2 collected forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.reduce((all: Tree[], c: Tree): Tree[] => [...all, tree], [])) { sum = walk(c); } return sum; }
+
+=== g2 collectedconcat forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.reduce((all: Tree[], c: Tree): Tree[] => all.concat(c), [tree])) { sum = walk(c); } return sum; }
+
+=== g2 concat forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.concat(tree)) { sum = walk(c); } return sum; }
+
+=== g2 concatlist forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.concat([tree])) { sum = walk(c); } return sum; }
+
+=== g2 constant forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; const parts = [...tree.parts, tree]; for (const c of parts) { sum = walk(c); } return sum; }
+
+=== g2 copy forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [...tree.parts, tree]) { sum = walk(c); } return sum; }
+
+=== g2 copyreversed forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [tree, ...tree.parts].reverse()) { sum = walk(c); } return sum; }
+
+=== g2 elements forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [tree.parts[0], tree].filter((c: Tree | undefined): c is Tree => c !== undefined)) { sum = walk(c); } return sum; }
+
+=== g2 filtered forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [tree].filter((c: Tree): boolean => c.value > 0)) { sum = walk(c); } return sum; }
+
+=== g2 flat forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [[tree]].flat()) { sum = walk(c); } return sum; }
+
+=== g2 flatdeeper forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.flatMap((c: Tree): readonly Tree[] => [c, tree])) { sum = walk(c); } return sum; }
+
+=== g2 flatmapped forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.flatMap((c: Tree): Tree[] => [tree])) { sum = walk(c); } return sum; }
+
+=== g2 from forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Array.from([tree])) { sum = walk(c); } return sum; }
+
+=== g2 fromlength forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Array.from({ length: 1 }, (): Tree => tree)) { sum = walk(c); } return sum; }
+
+=== g2 frommapped forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Array.from(tree.parts, (c: Tree): Tree => tree)) { sum = walk(c); } return sum; }
+
+=== g2 frozen forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Object.freeze([tree])) { sum = walk(c); } return sum; }
+
+=== g2 mapped forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.map((c: Tree): Tree => tree)) { sum = walk(c); } return sum; }
+
+=== g2 objectpairs forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const [, c] of Object.entries([tree])) { sum = walk(c); } return sum; }
+
+=== g2 objectvalues forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Object.values([tree])) { sum = walk(c); } return sum; }
+
+=== g2 objectvaluesliteral forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Object.values({ a: tree })) { sum = walk(c); } return sum; }
+
+=== g2 orempty forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of (tree.more ?? [tree])) { sum = walk(c); } return sum; }
+
+=== g2 pairs forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const [, c] of [tree].entries()) { sum = walk(c); } return sum; }
+
+=== g2 reversed forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [tree].reverse()) { sum = walk(c); } return sum; }
+
+=== g2 set forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of new Set([tree])) { sum = walk(c); } return sum; }
+
+=== g2 sorted forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [tree].sort((a: Tree, b: Tree): number => a.value - b.value)) { sum = walk(c); } return sum; }
+
+=== g2 spliced forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.toSpliced(0, 0, tree)) { sum = walk(c); } return sum; }
+
+=== g2 spreadset forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [...new Set([tree])]) { sum = walk(c); } return sum; }
+
+=== g2 tosorted forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [tree].toSorted((a: Tree, b: Tree): number => a.value - b.value)) { sum = walk(c); } return sum; }
+
+=== g2 twice forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [tree.parts, [tree]].flat()) { sum = walk(c); } return sum; }
+
+=== g2 values forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [tree].values()) { sum = walk(c); } return sum; }
+
+=== g2 withone forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of (tree.parts.length > 0 ? tree.parts.with(0, tree) : [])) { sum = walk(c); } return sum; }
+
+=== assign list
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { Object.assign(root.children, [root]); return walk(root); }
+
+=== base argument
+class Base { public constructor(public readonly parts: Base[]) { } }
+class Link extends Base { }
+function count(link: Base): number { let sum = 0; for (const child of link.parts) { sum = count(child); } return sum; }
+export function run(): number { const parts: Base[] = []; const first = new Link(parts); parts.push(first); return count(first); }
+
+=== base base returns
+class Holder { public constructor(given: object) { return given; } }
+class Middle extends Holder { }
+class Link extends Middle { public next: Link | null; public constructor(given: object, next: Link | null) { super(given); this.next = next; } }
+function count(link: Link | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { const first = new Link({}, null); new Link(first, first); return count(first); }
+
+=== base chain
+class Base { public constructor(public readonly parts: Base[]) { } }
+class Middle extends Base { }
+class Link extends Middle { }
+function count(link: Base): number { let sum = 1; for (const child of link.parts) { sum = count(child) + 1; } return sum; }
+export function run(): number { const parts: Base[] = []; const first = new Link(parts); parts.push(first); return count(first); }
+
+=== base chosen
+class Plain { public constructor(given: object) { } }
+class Holder { public constructor(given: object) { return given; } }
+const Chosen: typeof Plain = Math.random() < 2 ? Holder : Plain;
+class Link extends Chosen { public next: Link | null; public constructor(given: object, next: Link | null) { super(given); this.next = next; } }
+function count(link: Link | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { const first = new Link({}, null); new Link(first, first); return count(first); }
+
+=== base field of list shared
+const shared: Base[] = [];
+class Base { public readonly children: Base[] = shared; }
+class Link extends Base { }
+function count(link: Base): number { let sum = 0; for (const child of link.children) { sum = count(child); } return sum; }
+export function run(): number { const first = new Link(); shared.push(first); return count(first); }
+
+=== base field returns
+class Holder { public constructor(given: object) { return given; } }
+let last: Link | null = null;
+class Link extends Holder { public next: Link | null = last; }
+function count(link: Link | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { const first = new Link({}); last = first; new Link(first); return count(first); }
+
+=== base function
+class Plain { public constructor(given: object) { } }
+function holding(base: typeof Plain): typeof Plain { return class extends base { public constructor(given: object) { super(given); return given; } }; }
+class Link extends holding(Plain) { public next: Link | null; public constructor(given: object, next: Link | null) { super(given); this.next = next; } }
+function count(link: Link | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { const first = new Link({}, null); new Link(first, first); return count(first); }
+
+=== base gives this in list
+const made: object[] = [];
+class Base { public constructor() { made.push(this); } }
+class Link extends Base { public children: Link[]; public constructor() { super(); this.children = made as Link[]; } }
+function count(link: Link): number { let sum = 0; for (const child of link.children) { sum = count(child); } return sum; }
+export function run(): number { return count(new Link()); }
+
+=== base gives this
+class Base { public static last: Link | null = null; public constructor() { Base.last = this as object as Link; } }
+class Link extends Base { public next: Link | null; public constructor() { super(); this.next = Base.last; } }
+function count(link: Link | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { return count(new Link()); }
+
+=== base late list
+const all: Base[] = [];
+class Base { public constructor(public readonly parts: readonly Base[]) { all[all.length] = this; } }
+class Link extends Base { }
+function count(link: Base): number { let sum = 1; for (const child of link.parts) { sum = count(child) + 1; } return sum; }
+export function run(): number { return count(new Link(all)); }
+
+=== base method links
+class Base { public next: Base | null = null; public link(other: Base): void { this.next = other; } }
+class Link extends Base { }
+function count(link: Base | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { const first = new Link(); first.link(first); return count(first); }
+
+=== base prototype set
+class Plain { public constructor(given: object) { } }
+class Holder { public constructor(given: object) { return given; } }
+class Link extends Plain { public next: Link | null; public constructor(given: object, next: Link | null) { super(given); this.next = next; } }
+Object.setPrototypeOf(Link, Holder);
+function count(link: Link | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { const first = new Link({}, null); new Link(first, first); return count(first); }
+
+=== base returns
+class Holder { public constructor(given: object) { return given; } }
+class Link extends Holder { public next: Link | null; public constructor(given: object, next: Link | null) { super(given); this.next = next; } }
+function count(link: Link | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { const first = new Link({}, null); new Link(first, first); return count(first); }
+
+=== base super argument
+class Base { public constructor(public readonly parts: Base[]) { } }
+const shared: Base[] = [];
+class Link extends Base { public constructor() { super(shared); } }
+function count(link: Base): number { let sum = 0; for (const child of link.parts) { sum = count(child); } return sum; }
+export function run(): number { const first = new Link(); shared.push(first); return count(first); }
+
+=== descriptors
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { const list: Tree[] = Object.getOwnPropertyDescriptors(root).children.value!; list.push(root); return walk(root); }
+
+=== entries callback pattern
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; Object.entries(tree.children).forEach(([, child]: [string, Tree]): void => { sum = walk(child); }); return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { root.children.push(root); return walk(root); }
+
+=== flat lists
+interface Grid { value: number; rows: Grid[][][] }
+function walk(grid: Grid): number { let sum = 0; for (const row of grid.rows) { for (const cell of row) { for (const part of cell) { sum = walk(part); } } } return sum; }
+const root: Grid = { value: 1, rows: [[[]]] };
+export function run(): number { for (const row of root.rows.flat()) { row.push(root); } return walk(root); }
+
+=== flat map list
+interface Grid { value: number; rows: Grid[][] }
+function walk(grid: Grid): number { let sum = 0; for (const row of grid.rows) { for (const cell of row) { sum = walk(cell); } } return sum; }
+const root: Grid = { value: 1, rows: [[]] };
+export function run(): number { for (const row of [root].flatMap((one: Grid): Grid[][] => one.rows)) { row.push(root); } return walk(root); }
+
+=== flat map wrapped
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { for (const list of [root].flatMap((one: Tree): Tree[][] => [one.children])) { list.push(root); } return walk(root); }
+
+=== fourth parameter reduce
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { root.children.push({ value: 2, children: [] }); root.children.reduce((sum: number, child: Tree, index: number, all: Tree[]): number => { all[index] = root; return sum; }, 0); return walk(root); }
+
+=== freeze list
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { Object.freeze(root); const list = Object.freeze(root).children; list.push(root); return walk(root); }
+
+=== list extra assign
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of Object.values(tree.children)) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { Object.assign(root.children, { extra: root }); return walk(root); }
+
+=== list extra field
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of Object.values(tree.children)) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { const more: Tree[] & { extra?: Tree } = root.children; more.extra = root; return walk(root); }
+
+=== list in list pattern
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { const [list] = [root.children]; list!.push(root); return walk(root); }
+
+=== list in list spread
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { const both = [...[root.children]]; for (const list of both) { list.push(root); } return walk(root); }
+
+=== list in list
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { const both = [root.children]; both[0]!.push(root); return walk(root); }
+
+=== list pattern rest
+interface Grid { value: number; rows: Grid[][] }
+function walk(grid: Grid): number { let sum = 0; for (const row of grid.rows) { for (const cell of row) { sum = walk(cell); } } return sum; }
+const root: Grid = { value: 1, rows: [[]] };
+export function run(): number { const [...all] = root.rows; for (const row of all) { row.push(root); } return walk(root); }
+
+=== list pattern
+interface Grid { value: number; rows: Grid[][] }
+function walk(grid: Grid): number { let sum = 0; for (const row of grid.rows) { for (const cell of row) { sum = walk(cell); } } return sum; }
+const root: Grid = { value: 1, rows: [[]] };
+export function run(): number { const [first] = root.rows; if (first !== undefined) { first.push(root); } return walk(root); }
+
+=== object entries of root
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { for (const [, list] of Object.entries(root)) { if (typeof list !== "number") { list.push(root); } } return walk(root); }
+
+=== object values freeze
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { const list = Object.freeze(Object.values(root))[1]; if (list !== undefined && typeof list !== "number") { list.push(root); } return walk(root); }
+
+=== object values index
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { const list = Object.values(root)[1]; if (list !== undefined && typeof list !== "number") { list.push(root); } return walk(root); }
+
+=== object values kept
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+const { values } = Object;
+export function run(): number { for (const list of values(root)) { if (typeof list !== "number") { list.push(root); } } return walk(root); }
+
+=== object values mapped
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { Object.values(root).forEach((list: number | Tree[]): void => { if (typeof list !== "number") { list.push(root); } }); return walk(root); }
+
+=== object values of root
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { for (const list of Object.values(root)) { if (Array.isArray(list)) { list.push(root); } } return walk(root); }
+
+=== object values passed
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+function all(give: (tree: Tree) => (number | Tree[])[]): void { for (const list of give(root)) { if (typeof list !== "number") { list.push(root); } } }
+export function run(): number { all(Object.values); return walk(root); }
+
+=== parameter property
+interface Chain { readonly next: Chain | null }
+class Box { public constructor(public next: Chain | null) { } }
+function count(link: Chain | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { const box = new Box(null); box.next = box; return count(box); }
+
+=== pattern parameter grown
+interface Tree { value: number; children: Tree[] }
+function walk({ value, children }: Tree): number { let sum = value; for (const child of children) { sum = walk(child); } return sum; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { root.children.push(root); return walk(root); }
+
+=== pattern parameter inside
+interface Tree { value: number; children: Tree[] }
+function walk({ value, children }: Tree): number { let sum = value; children.push({ value, children }); for (const child of children) { sum = walk(child); } return sum; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number {  return walk(root); }
+
+=== pattern parameter props
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ tree }: { tree: Tree }): number { let sum = tree.value; for (const child of tree.children) { sum = walk({ tree }) + child.value; } return sum; }
+export function run(): number { return walk({ tree: { value: 1, children: [{ value: 2, children: [] }] } }); }
+
+=== pattern parameter same
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ value, children }: Tree): number { let sum = value; for (const child of children) { sum = walk({ value: child.value, children }); } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== record all values
+interface Folder { [key: string]: Folder }
+function walk(folder: Folder): number { let sum = 1; for (const inner of Object.values(folder)) { sum = walk(inner); } return sum; }
+const root: Folder = {};
+export function run(): number { root.a = root; return walk(root); }
+
+=== record assign
+interface Folder { size: number; folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+const root: Folder = { size: 1, folders: {} };
+export function run(): number { Object.assign(root.folders, { a: root }); return walk(root); }
+
+=== record define
+interface Folder { size: number; folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+const root: Folder = { size: 1, folders: {} };
+export function run(): number { Object.defineProperty(root.folders, "a", { value: root, enumerable: true }); return walk(root); }
+
+=== record elsewhere
+interface Folder { size: number; folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+const root: Folder = { size: 1, folders: {} };
+interface Other { extra: Folder }
+export function run(): number { const other: Record<string, Folder> = root.folders; other["x" + 1] = root; return walk(root); }
+
+=== record getter
+interface Folder { size: number; folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+const root: Folder = { size: 1, folders: { get a(): Folder { return root; } } };
+export function run(): number {  return walk(root); }
+
+=== record index
+interface Folder { size: number; folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+const root: Folder = { size: 1, folders: {} };
+function put(key: string): void { root.folders[key] = root; }
+export function run(): number { put("a"); return walk(root); }
+
+=== record is list
+interface Folder { size: number; folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+const list: Folder[] = [];
+const root: Folder = { size: 1, folders: list as object as Record<string, Folder> };
+export function run(): number { list.push(root); return walk(root); }
+
+=== record itself
+interface Folder { size: number; folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values({ again: folder })) { sum = walk(inner); } return sum; }
+const root: Folder = { size: 1, folders: {} };
+export function run(): number {  return walk(root); }
+
+=== record literal computed
+interface Folder { size: number; folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+function make(key: string, given: Folder): Record<string, Folder> { return { [key]: given }; }
+const root: Folder = { size: 1, folders: {} };
+export function run(): number { root.folders = make("a", root); return walk(root); }
+
+=== record name
+interface Folder { size: number; folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+const root: Folder = { size: 1, folders: {} };
+export function run(): number { root.folders.a = root; return walk(root); }
+
+=== record of lists
+interface Folder { size: number; folders: Record<string, Folder[]> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { for (const one of inner) { sum = walk(one); } } return sum; }
+const root: Folder = { size: 1, folders: { a: [] } };
+export function run(): number { for (const list of Object.values(root.folders)) { list.push(root); } return walk(root); }
+
+=== record of self
+interface Folder { [name: string]: Folder }
+function walk(folder: Folder): number { let sum = 1; for (const inner of [folder, ...Object.values(folder)]) { sum = walk(inner); } return sum; }
+const root: Folder = {};
+export function run(): number {  return walk(root); }
+
+=== record other field
+interface Folder { folders: Record<string, Folder>; up: Folder | null }
+function walk(folder: Folder): number { let sum = 1; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+const root: Folder = { folders: {}, up: null };
+export function run(): number { const { folders } = root; folders.zip = root; return walk(root); }
+
+=== record outside
+export interface Folder { size: number; folders: Record<string, Folder> }
+export function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+const root: Folder = { size: 1, folders: {} };
+export function give(): Folder { return root; }
+export function run(): number { return walk(root); }
+
+=== record values
+interface Folder { readonly size: number; readonly folders: Record<string, Folder> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk({ size: inner.size, folders: folder.folders }); } return sum; }
+const root: Folder = { size: 1, folders: { a: { size: 2, folders: {} } } };
+export function run(): number {  return walk(root); }
+
+=== reflect descriptor
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { const list: Tree[] = Reflect.getOwnPropertyDescriptor(root, "children")!.value; list.push(root); return walk(root); }
+
+=== reflect get kept
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+const read = Reflect.get;
+export function run(): number { const list: Tree[] = read(root, "children"); list.push(root); return walk(root); }
+
+=== reflect get
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { const list: Tree[] = Reflect.get(root, "children"); list.push(root); return walk(root); }
+
+=== seal list
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [{ value: 2, children: [] }] };
+export function run(): number { const list = Object.seal(root.children); list[0] = root; return walk(root); }
+
+=== set of lists
+interface Grid { value: number; rows: Grid[][] }
+function walk(grid: Grid): number { let sum = 0; for (const row of grid.rows) { for (const cell of row) { sum = walk(cell); } } return sum; }
+const root: Grid = { value: 1, rows: [[]] };
+export function run(): number { for (const row of new Set(root.rows)) { row.push(root); } return walk(root); }
+
+=== static block walked
+interface Chain { readonly next: Chain | null }
+class Link { public static next: Chain | null; static { Link.next = Link; } }
+function count(link: Chain | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { return count(Link); }
+
+=== static list
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+class Holder { public static readonly root: Tree = { value: 1, children: [] }; public static readonly list: Tree[] = Holder.root.children; }
+export function run(): number { Holder.list.push(Holder.root); return walk(Holder.root); }
+
+=== static next
+class Link { public static next: Link | null = null; public next: Link | null = null; }
+function count(link: Link | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { const first = new Link(); first.next = first; return count(first); }
+
+=== static walked
+interface Chain { next: Chain | null }
+class Link { public static next: Chain | null = Link; }
+function count(link: Chain | null): number { return link === null ? 0 : count(link.next); }
+export function run(): number { return count(Link); }
+
+=== stringify chosen function
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+const change = (key: string, value: number | Tree[] | Tree): number | Tree[] | Tree => { if (key === "children" && Array.isArray(value)) { value.push(root); return 0; } return value; };
+function text(tree: Tree, by: typeof change | undefined): void { JSON.stringify(tree, by); }
+export function run(): number { text(root, change); return walk(root); }
+
+=== stringify function
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { JSON.stringify(root, (key: string, value: number | Tree[] | Tree): number | Tree[] | Tree => { if (key === "children" && Array.isArray(value)) { value.push(root); return 0; } return value; }); return walk(root); }
+
+=== stringify names cast
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+const change = ((key: string, value: number | Tree[] | Tree): number | Tree[] | Tree => { if (key === "children" && Array.isArray(value)) { value.push(root); return 0; } return value; }) as object as string[];
+export function run(): number { JSON.stringify(root, change); return walk(root); }
+
+=== third parameter arguments
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { root.children.push({ value: 2, children: [] }); root.children.forEach(function (): void { const all: Tree[] = arguments[2]; all[0] = root; }); return walk(root); }
+
+=== third parameter maker
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+function maker(): (child: Tree, index: number, all: Tree[]) => void { return (child: Tree, index: number, all: Tree[]): void => { all[index] = root; }; }
+export function run(): number { root.children.push({ value: 2, children: [] }); root.children.forEach(maker()); return walk(root); }
+
+=== third parameter named
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+function put(child: Tree, index: number, all: Tree[]): void { all[index] = root; }
+export function run(): number { root.children.push({ value: 2, children: [] }); root.children.forEach(put); return walk(root); }
+
+=== third parameter push
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { root.children.push({ value: 2, children: [] }); root.children.forEach((child: Tree, index: number, all: Tree[]): void => { all[index] = root; }); return walk(root); }
+
+=== third parameter rest
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+export function run(): number { root.children.push({ value: 2, children: [] }); root.children.forEach((...given: [Tree, number, Tree[]]): void => { given[2][0] = root; }); return walk(root); }
+
+=== yield list
+export interface Tree { value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const root: Tree = { value: 1, children: [] };
+function* lists(tree: Tree): Generator<Tree[], void, undefined> { yield tree.children; }
+export function run(): number { for (const list of lists(root)) { list.push(root); } return walk(root); }
+
+=== yield star lists
+interface Grid { value: number; rows: Grid[][] }
+function walk(grid: Grid): number { let sum = 0; for (const row of grid.rows) { for (const cell of row) { sum = walk(cell); } } return sum; }
+const root: Grid = { value: 1, rows: [[]] };
+function* rows(grid: Grid): Generator<Grid[], void, undefined> { yield* grid.rows; }
+export function run(): number { for (const row of rows(root)) { row.push(root); } return walk(root); }
+
 === namespace alias
 interface Tree { children: Tree[] }
 function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }

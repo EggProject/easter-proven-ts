@@ -1,3 +1,424 @@
+=== c 11 12a new set
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(tree: Fixed): number { return new Set(tree.children).size + walkFixed(tree); }
+
+=== c 11 12b stringify
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(tree: Fixed): number { return JSON.stringify(tree.children, null, 2).length + walkFixed(tree); }
+
+=== c 11 12c array from
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(tree: Fixed): number { return Array.from(tree.children, (one: Fixed): number => one.children.length).length + walkFixed(tree); }
+
+=== c 11 12d freeze
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(tree: Fixed): number { return Object.freeze(tree.children).length + walkFixed(tree); }
+
+=== c 11 12e flat
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(tree: Fixed): number { return tree.children.flat().length + walkFixed(tree); }
+
+=== c 11 13 third parameter
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(tree: Fixed): number { return tree.children.filter((_one: Fixed, index: number, all: readonly Fixed[]): boolean => index === all.length - 1).length + walkFixed(tree); }
+
+=== c 11 14 yield star
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function* parts(tree: Fixed): Generator<Fixed> { yield* tree.children; }
+export function f(tree: Fixed): number { return walkFixed(tree); }
+
+=== c 11 15b plain call
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+function List(given: { readonly nodes: readonly Fixed[] }): number { return given.nodes.length; }
+export function page(tree: Fixed): number { return List({ nodes: tree.children }); }
+export function f(tree: Fixed): number { return walkFixed(tree); }
+
+=== c 11 20 and
+interface Link { readonly value: number; readonly next: Link | null }
+export function f(first: Link): number { let n = 0; let node: Link | null = first; while (node) { node = node && node.next; n = 1; } return n; }
+
+=== c 11 21z control
+interface Fixed { readonly children: readonly Fixed[] }
+export function f(tree: Fixed): number { const stack: Fixed[] = [tree]; while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+
+=== c 11 24a includes
+interface Fixed { readonly children: readonly Fixed[] }
+export function f(tree: Fixed): number { const stack: Fixed[] = [tree]; while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } if (stack.includes(node)) { return 2; } stack.push(...node.children); } return 1; }
+
+=== c 11 24b some
+interface Fixed { readonly children: readonly Fixed[] }
+export function f(tree: Fixed): number { const stack: Fixed[] = [tree]; while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } if (stack.some((one: Fixed): boolean => one === node)) { return 2; } stack.push(...node.children); } return 1; }
+
+=== c 11 26 at
+interface Fixed { readonly children: readonly Fixed[] }
+export function f(tree: Fixed): number { const stack: Fixed[] = [tree]; while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } for (let i = 0; i < node.children.length; i++) { const child = node.children.at(i); if (child !== undefined) { stack.push(child); } } } return 1; }
+
+=== c 11 29a reverse
+interface Fixed { readonly children: readonly Fixed[] }
+export function f(tree: Fixed): number { const stack: Fixed[] = [tree]; while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children.slice().reverse()); } return 1; }
+
+=== c 11 29b sort
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(tree: Fixed): number { return walkFixed({ children: tree.children.slice().sort() }); }
+
+=== c 11 30a copy
+interface Fixed { readonly children: readonly Fixed[] }
+export function g(tree: Fixed): number { let n = 0; for (const child of [...tree.children]) { n = g(child); } return n; }
+
+=== c 11 30b concat
+interface Fixed { readonly children: readonly Fixed[] }
+export function g(tree: Fixed): number { let n = 0; for (const child of tree.children.concat(tree.children)) { n = g(child); } return n; }
+
+=== c 11 31a entries
+interface Fixed { readonly children: readonly Fixed[] }
+export function g(tree: Fixed): number { let n = 0; for (const [i, child] of tree.children.entries()) { n = i + g(child); } return n; }
+
+=== c 11 31b values
+interface Fixed { readonly children: readonly Fixed[] }
+export function g(tree: Fixed): number { let n = 0; for (const child of tree.children.values()) { n = g(child); } return n; }
+
+=== c 11 31c object values
+interface Folder { readonly folders: Readonly<Record<string, Folder>> }
+export function h(folder: Folder): number { let n = 0; for (const inner of Object.values(folder.folders)) { n = h(inner); } return n; }
+
+=== c 11 32 rest
+interface Fixed { readonly children: readonly Fixed[] }
+export function g(tree: Fixed): number { const [first, ...rest] = tree.children; let n = 0; if (first !== undefined) { n = g(first); } for (const child of rest) { n = g(child); } return n; }
+
+=== c 11 33 default
+interface Open { readonly children?: readonly Open[] }
+export function g(tree: Open): number { const { children = [] } = tree; let n = 0; for (const child of children) { n = g(child); } return n; }
+
+=== c 11 33z coalesce
+interface Open { readonly children?: readonly Open[] }
+export function g(tree: Open): number { let n = 0; for (const child of tree.children ?? []) { n = g(child); } return n; }
+
+=== c 11 34 async
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+async function load(text: string): Promise<Fixed> { const tree: Fixed = JSON.parse(text); return tree; }
+export async function f(text: string): Promise<number> { const tree = await load(text); return walkFixed(tree); }
+
+=== c 11 35a array from
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(): number { return walkFixed({ children: Array.from([1, 2], (_n: number): Fixed => ({ children: [] })) }); }
+
+=== c 11 35b reduce
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(): number { return walkFixed([1, 2, 3].reduce((inner: Fixed, one: number): Fixed => ({ children: one > 1 ? [inner] : [] }), { children: [] })); }
+
+=== c 11 36 rest parameter
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(...trees: readonly Fixed[]): number { let n = 0; for (const tree of trees) { n = walkFixed(tree); } return n; }
+
+=== c 11 37 nested pattern
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+export function f(a: { readonly inner: { readonly tree: Fixed } }): number { const { inner: { tree } } = a; return walkFixed(tree); }
+
+=== c 11 38 class expression
+interface Fixed { readonly children: readonly Fixed[] }
+function walkFixed(tree: Fixed): number { let n = 1; for (const child of tree.children) { n = walkFixed(child); } return n; }
+const Part = class { public readonly children: readonly Fixed[] = []; };
+export function f(): number { return walkFixed(new Part()); }
+
+=== c 12 14a stringify undefined
+interface Item { readonly next: Item | null }
+function count(t: Item | null): number { return t === null ? 0 : count(t.next); }
+export function run(): number { return count({ next: null }); }
+export function other(value: { a: number }): string { return JSON.stringify(value, undefined, 2); }
+
+=== c 12 14b stringify names
+interface Item { readonly next: Item | null }
+function count(t: Item | null): number { return t === null ? 0 : count(t.next); }
+export function run(): number { return count({ next: null }); }
+export function other(value: { a: number }): string { return JSON.stringify(value, ["a"]); }
+
+=== c 12 15a object values
+interface Item { readonly next: Item | null }
+function count(t: Item | null): number { return t === null ? 0 : count(t.next); }
+export function run(): number { return count({ next: null }); }
+export function other(groups: Record<string, readonly number[]>): number { return Object.values(groups).length; }
+
+=== c 12 15b reflect get
+interface Item { readonly next: Item | null }
+function count(t: Item | null): number { return t === null ? 0 : count(t.next); }
+export function run(): number { return count({ next: null }); }
+export function other(groups: { readonly a: string }): boolean { const value: unknown = Reflect.get(groups, "a"); return value === "b"; }
+
+=== c 12 16 class with a base
+class Base { public readonly label: string = "a"; }
+interface Leaf { readonly children: readonly Leaf[] }
+export class Item extends Base { public readonly children: readonly Item[] = []; }
+function count(t: Leaf): number { let n = 1; for (const c of t.children) { n = count(c); } return n; }
+export function run(): number { return count({ children: [] }); }
+
+=== c 12 17 static field
+class Base { public readonly label: string = "a"; }
+interface Leaf { readonly children: readonly Leaf[] }
+export class Own extends Base { public static readonly children: readonly string[] = ["a"]; }
+function count(t: Leaf): number { let n = 1; for (const c of t.children) { n = count(c); } return n; }
+export function run(): number { return count({ children: [] }); }
+
+=== c 12 18 parameter property
+interface Named { readonly name: Named | null }
+function count(t: Named | null): number { return t === null ? 0 : count(t.name); }
+class Base { public readonly a: number = 1; }
+export class Own extends Base { public constructor(public readonly name: string) { super(); } }
+export function run(): number { return count({ name: null }); }
+
+=== c 12 20 namespace
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+export namespace Names { export const first = "a"; }
+const root: Tree = { children: [] };
+export function run(): number { return walk(root); }
+
+=== c 12 20b script beside
+/// <reference path="./start.ts" />
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+export function run(): number { return walk(root); }
+--- start.ts
+const greeting = "a";
+
+=== c 12 20z no namespace
+interface Tree { children: Tree[] }
+function walk(t: Tree): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }
+const root: Tree = { children: [] };
+export function run(): number { return walk(root); }
+
+=== c 19 fixtures 04 new set of parts
+export interface Tree { readonly parts: readonly Tree[]; }
+export function count(tree: Tree): number { let sum = 1; for (const part of tree.parts) { sum += count(part); } return sum; }
+export function all(tree: Tree): number { return new Set(tree.parts).size; }
+
+=== c 19 fixtures 04 object values of parts
+export interface Tree { readonly parts: readonly Tree[]; }
+export function count(tree: Tree): number { let sum = 1; for (const part of tree.parts) { sum += count(part); } return sum; }
+export function all(tree: Tree): number { return Object.values(tree.parts).length; }
+
+=== c 19 fixtures 04 without new set
+export interface Tree { readonly parts: readonly Tree[]; }
+export function count(tree: Tree): number { let sum = 1; for (const part of tree.parts) { sum += count(part); } return sum; }
+
+=== c whole f22 optional children
+interface T { readonly kids?: readonly T[] } export function f(a: T): number { let n = 1; for (const k of a.kids ?? []) { n += f(k); } return n; }
+
+=== c whole f22b optional children tested
+interface T { readonly kids?: readonly T[] } export function f(a: T): number { let n = 1; if (a.kids !== undefined) { for (const k of a.kids) { n += f(k); } } return n; }
+
+=== g2 arrayof forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Array.of(...tree.parts)) { sum = walk(c); } return sum; }
+
+=== g2 assigned forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let last: readonly Tree[] = []; let sum = 1; for (const c of (last = tree.parts)) { sum = walk(c); } return sum; }
+
+=== g2 chosen forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of (tree.value > 0 ? tree.parts : [])) { sum = walk(c); } return sum; }
+
+=== g2 concat forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.concat(tree.parts)) { sum = walk(c); } return sum; }
+
+=== g2 constant forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; const parts = [...tree.parts]; for (const c of parts) { sum = walk(c); } return sum; }
+
+=== g2 copy forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [...tree.parts]) { sum = walk(c); } return sum; }
+
+=== g2 copyreversed forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [...tree.parts].reverse()) { sum = walk(c); } return sum; }
+
+=== g2 filtered forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.filter((c: Tree): boolean => c.value > 0)) { sum = walk(c); } return sum; }
+
+=== g2 flat forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.flat()) { sum = walk(c); } return sum; }
+
+=== g2 flatdeeper forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.flatMap((c: Tree): readonly Tree[] => c.parts)) { sum = walk(c); } return sum; }
+
+=== g2 flatmapped forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.flatMap((c: Tree): Tree[] => [c])) { sum = walk(c); } return sum; }
+
+=== g2 from forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Array.from(tree.parts)) { sum = walk(c); } return sum; }
+
+=== g2 frommapped forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Array.from(tree.parts, (c: Tree): Tree => c)) { sum = walk(c); } return sum; }
+
+=== g2 frozen forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Object.freeze([...tree.parts])) { sum = walk(c); } return sum; }
+
+=== g2 mapped forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.map((c: Tree): Tree => c)) { sum = walk(c); } return sum; }
+
+=== g2 objectpairs forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const [, c] of Object.entries(tree.parts)) { sum = walk(c); } return sum; }
+
+=== g2 objectvalues forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of Object.values(tree.parts)) { sum = walk(c); } return sum; }
+
+=== g2 orempty forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of (tree.more ?? [])) { sum = walk(c); } return sum; }
+
+=== g2 pairs forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const [, c] of tree.parts.entries()) { sum = walk(c); } return sum; }
+
+=== g2 reversed forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.slice().reverse()) { sum = walk(c); } return sum; }
+
+=== g2 set forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of new Set(tree.parts)) { sum = walk(c); } return sum; }
+
+=== g2 sorted forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.slice().sort((a: Tree, b: Tree): number => a.value - b.value)) { sum = walk(c); } return sum; }
+
+=== g2 spliced forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.toSpliced(0, 1)) { sum = walk(c); } return sum; }
+
+=== g2 spreadset forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [...new Set(tree.parts)]) { sum = walk(c); } return sum; }
+
+=== g2 tosorted forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.toSorted((a: Tree, b: Tree): number => a.value - b.value)) { sum = walk(c); } return sum; }
+
+=== g2 twice forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of [tree.parts, tree.more ?? []].flat()) { sum = walk(c); } return sum; }
+
+=== g2 values forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of tree.parts.values()) { sum = walk(c); } return sum; }
+
+=== g2 withone forof
+interface Tree { readonly value: number; readonly parts: readonly Tree[]; readonly more?: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = 1; for (const c of (tree.parts.length > 0 ? tree.parts.with(0, tree.parts[0]!) : [])) { sum = walk(c); } return sum; }
+
+=== base argument
+class Base { public constructor(public readonly parts: readonly Base[]) { } }
+class Link extends Base { }
+function count(link: Base): number { let sum = 1; for (const child of link.parts) { sum = count(child) + 1; } return sum; }
+export function run(): number { return count(new Link([new Link([])])); }
+
+=== base chain
+class Base { public constructor(public readonly parts: readonly Base[]) { } }
+class Middle extends Base { }
+class Link extends Middle { }
+function count(link: Base): number { let sum = 1; for (const child of link.parts) { sum = count(child) + 1; } return sum; }
+export function run(): number { return count(new Link([new Link([])])); }
+
+=== base super argument
+class Base { public constructor(public readonly parts: readonly Base[]) { } }
+class Link extends Base { public constructor(first: Base | null) { super(first === null ? [] : [first]); } }
+function count(link: Base): number { let sum = 1; for (const child of link.parts) { sum = count(child) + 1; } return sum; }
+export function run(): number { return count(new Link(new Link(null))); }
+
+=== flat one
+interface Grid { readonly value: number; readonly rows: readonly (readonly Grid[])[] }
+function walk(grid: Grid): number { let sum = 0; for (const row of grid.rows) { for (const cell of row) { sum = walk(cell); } } return sum + grid.value; }
+export function run(): number { const root: Grid = { value: 1, rows: [[{ value: 2, rows: [] }]] }; return walk(root) + root.rows.flat().length; }
+
+=== fourth parameter reduce
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+export function run(): number { const root: Tree = { value: 1, children: [{ value: 2, children: [] }] }; const last = root.children.reduce((sum: number, child: Tree, index: number, all: readonly Tree[]): number => all.length, 0); return walk(root) + last; }
+
+=== pattern parameter
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ value, children }: Tree): number { let sum = value; for (const child of children) { sum = walk(child); } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== pattern parameter outside
+export interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function walk({ value, children }: Tree): number { let sum = value; for (const child of children) { sum = walk(child); } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== record deep
+interface Folder { readonly size: number; readonly folders: Readonly<Record<string, Folder>> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+export function run(): number { return walk({ size: 0, folders: { a: { size: 2, folders: {} }, b: { size: 4, folders: {} } } }); }
+
+=== record entries
+interface Folder { readonly size: number; readonly folders: Readonly<Record<string, Folder>> }
+function walk(folder: Folder): number { let sum = folder.size; for (const [, inner] of Object.entries(folder.folders)) { sum = walk(inner); } return sum; }
+export function run(): number { return walk({ size: 1, folders: { a: { size: 2, folders: {} } } }); }
+
+=== record foreach
+interface Folder { readonly size: number; readonly folders: Readonly<Record<string, Folder>> }
+function walk(folder: Folder): number { let sum = folder.size; Object.values(folder.folders).forEach((inner: Folder): void => { sum = walk(inner); }); return sum; }
+export function run(): number { return walk({ size: 1, folders: { a: { size: 2, folders: {} } } }); }
+
+=== record stack
+interface Folder { readonly size: number; readonly folders: Readonly<Record<string, Folder>> }
+function walk(folder: Folder): number { let sum = 0; const stack: Folder[] = [folder]; while (stack.length > 0) { const top = stack.pop(); if (top !== undefined) { sum = top.size; stack.push(...Object.values(top.folders)); } } return sum; }
+export function run(): number { return walk({ size: 1, folders: { a: { size: 2, folders: { b: { size: 3, folders: {} } } } } }); }
+
+=== record values
+interface Folder { readonly size: number; readonly folders: Readonly<Record<string, Folder>> }
+function walk(folder: Folder): number { let sum = folder.size; for (const inner of Object.values(folder.folders)) { sum = walk(inner); } return sum; }
+export function run(): number { return walk({ size: 1, folders: { a: { size: 2, folders: {} } } }); }
+
+=== stringify list of names
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+export function run(): number { const root: Tree = { value: 1, children: [{ value: 2, children: [] }] }; return walk(root) + JSON.stringify(root.children, ["value"], 2).length; }
+
+=== stringify names named
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+const names: string[] = ["value"];
+export function run(): number { const root: Tree = { value: 1, children: [{ value: 2, children: [] }] }; return walk(root) + JSON.stringify(root, names).length; }
+
+=== third parameter
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+export function run(): number { const root: Tree = { value: 1, children: [{ value: 2, children: [] }] }; let last = 0; root.children.forEach((child: Tree, index: number, all: readonly Tree[]): void => { last = all.length; }); return walk(root) + last; }
+
+=== yield star
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk(tree: Tree): number { let sum = 0; for (const child of tree.children) { sum = walk(child); } return sum + tree.value; }
+function* parts(tree: Tree): Generator<Tree, void, undefined> { yield* tree.children; }
+export function run(): number { const root: Tree = { value: 1, children: [{ value: 2, children: [] }] }; let last = 0; for (const part of parts(root)) { last = part.value; } return walk(root) + last; }
+
 === namespace fixed
 interface Fixed { readonly children: readonly Fixed[] }
 function walk(t: Fixed): number { let n = 1; for (const c of t.children) { n = walk(c); } return n; }

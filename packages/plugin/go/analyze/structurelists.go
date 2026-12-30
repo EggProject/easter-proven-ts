@@ -119,8 +119,10 @@ func (search *listSearch) intoPattern(name *shimast.Node) {
 	case shimast.KindIdentifier:
 		search.variable(name)
 	case shimast.KindArrayBindingPattern:
-		if search.holdsLists(name) {
-			search.stop(name, changesPartList)
+		for _, element := range name.AsBindingPattern().Elements.Nodes {
+			if element.Name() != nil {
+				search.follow(element)
+			}
 		}
 	default:
 		// A pattern for an object reads fields of the list, which hold no list.
@@ -284,8 +286,59 @@ func (search *listSearch) other(list, parent *shimast.Node) {
 		shimast.KindPrefixUnaryExpression, shimast.KindTypeOfExpression, shimast.KindExpressionStatement,
 		shimast.KindVoidExpression, shimast.KindExportSpecifier, shimast.KindImportSpecifier:
 	default:
+		search.handedOn(list, parent)
+	}
+}
+
+// handedOn follows a list that other code gets without a call.
+func (search *listSearch) handedOn(list, parent *shimast.Node) {
+	switch parent.Kind {
+	case shimast.KindArrayLiteralExpression:
+		search.held(list, parent)
+	case shimast.KindYieldExpression:
+		search.yielded(list, parent)
+	case shimast.KindJsxExpression:
+		search.intoComponent(list, parent)
+	default:
 		search.stop(list, changesPartList)
 	}
+}
+
+// held follows a list that is an element of another one.
+func (search *listSearch) held(list, holder *shimast.Node) {
+	if search.staysInPlace || isWriteTarget(list) {
+		search.stop(list, changesPartList)
+	} else {
+		search.use(holder)
+	}
+}
+
+// yielded judges yield*, which gives the elements, and yield, which gives the list itself.
+func (search *listSearch) yielded(list, yield *shimast.Node) {
+	if yield.AsYieldExpression().AsteriskToken == nil || search.holdsLists(list) {
+		search.stop(list, changesPartList)
+	}
+}
+
+// intoComponent follows a list into an attribute of a component of the program, which reads it by
+// the name of the attribute (https://react.dev/learn/passing-props-to-a-component).
+func (search *listSearch) intoComponent(list, expression *shimast.Node) {
+	attribute := expression.Parent
+	if attribute.Kind != shimast.KindJsxAttribute || attribute.Name().Kind != shimast.KindIdentifier {
+		search.stop(list, changesPartList)
+
+		return
+	}
+
+	tag := attribute.Parent.Parent.TagName()
+	if component := search.found.functionGiven(tag); component == tag ||
+		component == nil && search.found.classNamed(tag) == nil {
+		search.stop(list, changesPartList)
+
+		return
+	}
+
+	search.intoField(list, attribute.Name())
 }
 
 // intoField follows a list into the field of a literal or of a class.
@@ -326,6 +379,10 @@ func (search *listSearch) method(list, call *shimast.Node, name string) {
 		// These give the list itself.
 		search.use(call)
 	default:
+		if search.givesListOn(call) {
+			search.intoLastParameter(call, name)
+		}
+
 		search.inner(list, func() { search.innerBy(call, name) })
 	}
 }
@@ -337,7 +394,28 @@ func (search *listSearch) changedBy(call *shimast.Node, name string) bool {
 		return search.keepsSize || !search.found.arePlain(call.Arguments()...)
 	}
 
-	return !slices.Contains(listMembers(), name) || search.givesListOn(call)
+	return !slices.Contains(listMembers(), name)
+}
+
+// intoLastParameter follows a list into the callback of its method, whose last parameter gets the
+// list itself.
+func (search *listSearch) intoLastParameter(call *shimast.Node, method string) {
+	callback := search.found.functionGiven(call.Arguments()[settings.FirstArgument])
+	if callback == nil || !shimast.IsFunctionLike(callback) ||
+		getsAllArguments(callback) || mentionsArguments(callback) {
+		search.stop(call, changesPartList)
+
+		return
+	}
+
+	position := elementAndIndex
+	if isReducing(method) {
+		position++
+	}
+
+	if parameter := parameterAt(parametersOf(callback), position); parameter != nil {
+		search.intoParameter(call, parameter)
+	}
 }
 
 // innerBy follows the elements that a method gives to a callback, or gives back alone or in a new
@@ -349,6 +427,9 @@ func (search *listSearch) innerBy(call *shimast.Node, name string) {
 	switch {
 	case given != nil:
 		search.intoCallback(call, given)
+	case name == flatMethod && len(call.Arguments()) == settings.EmptyLength:
+		// The new list has the elements of the lists in this one.
+		search.inner(call, func() { search.use(call) })
 	case !isPart || slices.Contains(callbackMethods(), name):
 		search.stop(call, changesPartList)
 
@@ -363,11 +444,7 @@ func (search *listSearch) innerBy(call *shimast.Node, name string) {
 
 // intoCallback follows an element into the parameter of a callback.
 func (search *listSearch) intoCallback(call *shimast.Node, given *callbackCall) {
-	callback := skipOuter(given.callback)
-	if callback.Kind == shimast.KindIdentifier {
-		callback = search.found.analyzer.functionOfSymbol(search.found.analyzer.valueSymbol(callback))
-	}
-
+	callback := search.found.functionGiven(given.callback)
 	if callback == nil || !isFunctionExpression(callback) && callback.Kind != shimast.KindFunctionDeclaration ||
 		getsAllArguments(callback) || mentionsArguments(callback) {
 		search.stop(call, changesPartList)
@@ -398,7 +475,7 @@ func (search *listSearch) givesListOn(call *shimast.Node) bool {
 // index, or is not known.
 func (search *listSearch) takesMore(callback *shimast.Node, method string) bool {
 	limit := elementAndIndex
-	if method == reduceMethod || method == reduceRightMethod {
+	if isReducing(method) {
 		limit++
 	}
 
@@ -454,12 +531,16 @@ func (search *listSearch) assigned(target *shimast.Node) {
 
 // argument follows a list into the functions that a call runs.
 func (search *listSearch) argument(list, call *shimast.Node) {
-	runs := search.found.edges.runsAt(call)
+	if handed := search.found.handedIn(call); handed != nil && !handed.isList && search.isHandedOn(list, handed) {
+		// Object.freeze(list) gives the list itself.
+		search.use(call)
 
-	if len(runs) == settings.EmptyLength || slices.ContainsFunc(runs, func(run codeRun) bool { return !run.direct }) {
-		if !search.found.onlyReads(call) || search.holdsLists(list) {
-			search.stop(call, changesPartList)
-		}
+		return
+	}
+
+	runs := search.found.edges.runsAt(call)
+	if !areKnown(runs) {
+		search.intoLibrary(list, call)
 
 		return
 	}
@@ -467,6 +548,21 @@ func (search *listSearch) argument(list, call *shimast.Node) {
 	for _, run := range runs {
 		search.intoParameter(call, search.found.analyzer.parameterGiven(call, run.code, list))
 	}
+}
+
+// intoLibrary judges a list that code outside of the program gets. What Object.values gives is
+// followed at every place (partIndex.lists).
+func (search *listSearch) intoLibrary(list, call *shimast.Node) {
+	if !search.found.onlyReads(list, call) || search.holdsLists(list) && !readsUnnamedIn(call) {
+		search.stop(call, changesPartList)
+	}
+}
+
+// isHandedOn reports whether a call gives back the value of an argument.
+func (*listSearch) isHandedOn(argument *shimast.Node, handed *handedParts) bool {
+	return slices.ContainsFunc(handed.all, func(part handedPart) bool {
+		return part.kind == handsValue && skipOuter(part.value) == skipOuter(argument)
+	})
 }
 
 // intoParameter follows a list into the parameter that gets it, and into the field that the
@@ -487,9 +583,13 @@ func (search *listSearch) intoParameter(call, parameter *shimast.Node) {
 
 // onlyReads reports whether a call of the library reads a list and gives nothing back
 // that holds it.
-func (found *structures) onlyReads(call *shimast.Node) bool {
-	if call.Kind == shimast.KindTaggedTemplateExpression {
+func (found *structures) onlyReads(list, call *shimast.Node) bool {
+	switch {
+	case call.Kind == shimast.KindNewExpression:
+		return found.makesSet(call)
+	case call.Kind != shimast.KindCallExpression:
 		return false
+	default:
 	}
 
 	callee := skipOuter(call.Expression())
@@ -503,20 +603,21 @@ func (found *structures) onlyReads(call *shimast.Node) bool {
 	}
 
 	return object.Kind == shimast.KindIdentifier && found.analyzer.isGlobalLibrary(object) &&
-		readsWith(object.Text(), name, len(call.Arguments()) == singleArgument)
+		found.readsWith(object.Text(), name, list, call)
 }
 
 // readsWith is onlyReads for a function of an object of the library.
-func readsWith(object, name string, isSingle bool) bool {
+func (found *structures) readsWith(object, name string, list, call *shimast.Node) bool {
 	switch object {
 	case arrayTypeName:
-		return name == isArrayMethod || name == fromMethod && isSingle
+		return name == isArrayMethod || name == fromMethod &&
+			withOuter(call.Arguments()[settings.FirstArgument]) == withOuter(list)
 	case jsonObject:
-		return name == stringifyMethod && isSingle
+		return name == stringifyMethod && found.readsWithoutFunction(call)
 	case "console":
 		return true
 	case objectTypeName:
-		return name == keysMethod || name == "isFrozen"
+		return slices.Contains([]string{keysMethod, valuesMethod, entriesMethod, "isFrozen"}, name)
 	default:
 		return false
 	}
@@ -532,11 +633,9 @@ func (search *listSearch) result(list *shimast.Node) {
 	}
 
 	for _, run := range search.found.edges.callersOf(function) {
-		switch {
-		case run.direct:
+		if run.direct {
 			search.use(run.site)
-		case search.found.callbackCall(run.site) != nil && !search.keepsResults(run.site):
-		default:
+		} else if search.found.callbackCall(run.site) == nil || search.keepsResult(run.site, list) {
 			search.stop(run.site, changesPartList)
 		}
 	}
@@ -547,9 +646,15 @@ func givesBackAtOnce(function *shimast.Node) bool {
 	return function != nil && isCode(function) && function.Kind != shimast.KindConstructor && !leavesStack(function)
 }
 
-// keepsResults reports whether a method makes a list of what its callback gives.
-func (*listSearch) keepsResults(call *shimast.Node) bool {
-	method := accessedName(skipOuter(call.Expression())).Text()
-
-	return method == mapMethod || method == flatMapMethod || method == reduceMethod || method == reduceRightMethod
+// keepsResult reports whether a method makes a value that holds the list which its callback gives.
+// flatMap puts the elements of the list into a new one.
+func (search *listSearch) keepsResult(call, list *shimast.Node) bool {
+	switch accessedName(skipOuter(call.Expression())).Text() {
+	case flatMapMethod:
+		return search.holdsLists(list)
+	case mapMethod, reduceMethod, reduceRightMethod, fromMethod:
+		return true
+	default:
+		return false
+	}
 }

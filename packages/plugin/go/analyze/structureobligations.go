@@ -166,7 +166,21 @@ func (found *structures) isCallback(given *callbackCall, code *shimast.Node) boo
 		found.analyzer.functionOfSymbol(symbol) == code
 }
 
+// settleCall proves the obligation for one call. A class without a constructor gives its arguments
+// to its base, and all arguments behind the others go into the list of a parameter with "...".
 func (found *structures) settleCall(obligation *structureObligation, run codeRun) {
+	if run.site.Kind == shimast.KindExpressionWithTypeArguments {
+		found.settleDerived(obligation, run)
+
+		return
+	}
+
+	if run.direct && obligation.parameter.AsParameterDeclaration().DotDotDotToken != nil {
+		found.settleRest(obligation, run)
+
+		return
+	}
+
 	argument := found.argumentOf(run, obligation.parameter)
 
 	switch {
@@ -174,9 +188,51 @@ func (found *structures) settleCall(obligation *structureObligation, run codeRun
 	case !argument.isKnown:
 		found.reportArgument(obligation, run.site, &obstacle{node: run.site, reason: unknownValueMade})
 	default:
-		if cycle := found.cycleIn(argument.value, obligation.names, obligation.isCounted); cycle != nil {
-			found.reportArgument(obligation, argument.value, cycle)
+		found.settleValue(obligation, argument.value)
+	}
+}
+
+// settleDerived proves the obligation for the calls that make an object of a class without a
+// constructor.
+func (found *structures) settleDerived(obligation *structureObligation, run codeRun) {
+	for _, outer := range found.edges.callersOf(run.from) {
+		outer.code = run.code
+		outer.direct = outer.direct || outer.site.Kind == shimast.KindNewExpression &&
+			found.classNamed(outer.site.Expression()) == run.from
+
+		found.settleCall(obligation, outer)
+	}
+}
+
+// settleRest proves the obligation for every argument that goes into a list.
+func (found *structures) settleRest(obligation *structureObligation, run codeRun) {
+	position := slices.Index(parametersOf(obligation.parameter.Parent), obligation.parameter)
+
+	arguments, isKnown := found.analyzer.argumentsGiven(run.site)
+	if !isKnown || spreadsBefore(arguments, position-singleArgument) {
+		found.reportArgument(obligation, run.site, &obstacle{node: run.site, reason: unknownValueMade})
+
+		return
+	}
+
+	for _, argument := range arguments[min(position, len(arguments)):] {
+		if argument != nil {
+			found.settleValue(obligation, withoutSpread(argument))
 		}
+	}
+}
+
+func withoutSpread(argument *shimast.Node) *shimast.Node {
+	if isSpread(argument) {
+		return argument.Expression()
+	}
+
+	return argument
+}
+
+func (found *structures) settleValue(obligation *structureObligation, value *shimast.Node) {
+	if cycle := found.cycleIn(value, obligation.names, obligation.isCounted); cycle != nil {
+		found.reportArgument(obligation, value, cycle)
 	}
 }
 

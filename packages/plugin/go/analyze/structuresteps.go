@@ -25,6 +25,8 @@ type structuralPath struct {
 	// isRead says that the parts on the way were read before the expression runs: then the
 	// variable was an object, and a list on the way had an element.
 	isRead bool
+	// times is how often the value can give the same part, or 0 when nothing shows it.
+	times int
 }
 
 // passing is the path of a part that a variable has another one of in every round.
@@ -34,7 +36,7 @@ func (path *structuralPath) passing(variable *shimast.Node) *structuralPath {
 	}
 
 	return &structuralPath{
-		root: path.root, names: path.names, isLower: path.isLower, isRead: path.isRead,
+		root: path.root, names: path.names, isLower: path.isLower, isRead: path.isRead, times: path.times,
 		through: append(slices.Clone(path.through), variable),
 	}
 }
@@ -48,82 +50,188 @@ type stepSearch struct {
 	home   *shimast.Node
 	isRoot func(symbol *shimast.Symbol) bool
 	passes func(callback *shimast.Node) bool
+	// followed are the declarations and the callbacks whose values the search looks for now.
+	followed []*shimast.Node
 	// isFilled says that the root is a list with an element, because a loop asks this in front of
 	// each round.
 	isFilled bool
 	// isInBranch says that the expression runs only when a condition chooses it.
 	isInBranch bool
+	// isInList says that the value stands in a new list. A list that holds only undefined is not
+	// higher than another one like it.
+	isInList bool
 }
 
 // of is the path to an expression, or nil when it is no part of a root.
 func (search *stepSearch) of(expression *shimast.Node) *structuralPath {
 	expression = skipOuter(expression)
 
-	switch expression.Kind {
-	case shimast.KindIdentifier:
+	switch {
+	case expression.Kind == shimast.KindParameter:
+		// A parameter with a pattern has no name.
+		return search.ofName(expression.Symbol())
+	case isDeclaration(expression):
+		return search.ofDeclaration(expression)
+	case expression.Kind == shimast.KindIdentifier:
 		return search.ofName(search.found.analyzer.valueSymbol(expression))
-	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return search.ofMember(expression)
-	case shimast.KindCallExpression:
-		return search.ofCall(expression)
-	case shimast.KindConditionalExpression:
-		conditional := expression.AsConditionalExpression()
-
-		return search.ofBranches(conditional)
-	case shimast.KindBinaryExpression:
-		operation := expression.AsBinaryExpression()
-		if operator := operation.OperatorToken.Kind; operator != shimast.KindQuestionQuestionToken &&
-			operator != shimast.KindBarBarToken {
-			return nil
-		}
-
-		return search.ofEither(operation.Left, operation.Right)
 	default:
+		return search.ofSources(search.found.handedIn(expression))
+	}
+}
+
+// ofSources is the path that leads to every value that an expression can have, or nil.
+func (search *stepSearch) ofSources(sources *handedParts) *structuralPath {
+	if sources == nil || sources.unknown != nil {
 		return nil
 	}
-}
 
-// ofBranches is the path to what a condition chooses. The value without parts is lower than the
-// root only when the root has parts: null in the place of null goes no step down.
-func (search *stepSearch) ofBranches(conditional *shimast.ConditionalExpression) *structuralPath {
-	outer := search.isInBranch
-	search.isInBranch = true
+	inBranch, inList := search.isInBranch, search.isInList
+	search.isInBranch, search.isInList = inBranch || sources.isChoice, inList || sources.isList
 
-	defer func() { search.isInBranch = outer }()
+	defer func() { search.isInBranch, search.isInList = inBranch, inList }()
 
-	first, second := search.of(conditional.WhenTrue), search.of(conditional.WhenFalse)
+	parts := slices.DeleteFunc(slices.Clone(sources.all), func(part handedPart) bool {
+		return part.kind == handsNothing
+	})
 
-	switch {
-	case search.found.hasNoParts(conditional.WhenFalse):
-		return search.orNothing(first, conditional, conditional.WhenTrue, conditional.WhenFalse)
-	case search.found.hasNoParts(conditional.WhenTrue):
-		return search.orNothing(second, conditional, conditional.WhenFalse, conditional.WhenTrue)
-	default:
-		return either(first, second)
+	if !sources.isChoice {
+		return joined(parts, search.ofSource, (*structuralPath).and)
 	}
-}
 
-// orNothing is the path to a part or to a value without parts that a condition can choose in its
-// place: undefined and null are lower than every object, and an empty list is lower than every
-// object that is no empty list itself.
-func (search *stepSearch) orNothing(
-	path *structuralPath, conditional *shimast.ConditionalExpression, part, nothing *shimast.Node,
-) *structuralPath {
+	path := joined(parts, search.ofSource, (*structuralPath).or)
 	if path == nil {
 		return nil
 	}
 
-	analyzer := search.found.analyzer
-	isRead := path.isRead || !analyzer.trustOf(search.namingRoot(path.root, conditional.Condition, part)).absent
+	return search.orNothing(path, sources)
+}
 
-	if skipOuter(nothing).Kind == shimast.KindArrayLiteralExpression &&
-		analyzer.mayHoldList(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, path.root)) {
-		isRead = path.isRead || search.isFilled
+// joined is the path to several values, or nil when one of them has none.
+func joined[Value any](
+	values []Value, pathOf func(Value) *structuralPath, join func(path, other *structuralPath) *structuralPath,
+) *structuralPath {
+	var path *structuralPath
+
+	for index, value := range values {
+		other := pathOf(value)
+		if index > settings.FirstElement {
+			other = join(path, other)
+		}
+
+		if other == nil {
+			return nil
+		}
+
+		path = other
+	}
+
+	return path
+}
+
+// ofSource is the path to one of the values.
+func (search *stepSearch) ofSource(source handedPart) *structuralPath {
+	if source.kind == handsResults {
+		return search.ofResults(source.value)
+	}
+
+	path := search.of(source.value)
+	if path == nil {
+		return nil
+	}
+
+	switch {
+	case source.kind == handsField:
+		return search.withField(path, source.name, source.isCertain)
+	case source.kind == handsElements && source.place != nil:
+		return path.passing(source.place)
+	default:
+		return path
+	}
+}
+
+// ofResults is the path to what a callback gives for the elements of a list. The parameter stands
+// for the element there, also in a callback that the call graph has as a code of its own: the
+// search follows the values and not the calls.
+func (search *stepSearch) ofResults(callback *shimast.Node) *structuralPath {
+	if !search.found.givesResultsAtOnce(callback) || slices.Contains(search.followed, callback) {
+		return nil
+	}
+
+	followed, inList := search.followed, search.isInList
+	search.followed, search.isInList = append(slices.Clone(followed), callback), true
+
+	defer func() { search.followed, search.isInList = followed, inList }()
+
+	results := slices.DeleteFunc(slices.Clone(resultsIn(callback)), search.found.hasNoParts)
+
+	path := joined(results, search.of, (*structuralPath).or)
+	if path == nil {
+		return nil
+	}
+
+	// The callback does not run for an empty list, which is no higher than another empty one.
+	path.isRead = false
+	path.isLower = path.isLower && (search.isFilled || !search.mayBeList(path.root))
+
+	if !slices.ContainsFunc(path.through, func(variable *shimast.Node) bool { return variable.Parent == callback }) {
+		// Every element gives the same part.
+		path.times = settings.EmptyLength
+	}
+
+	return path
+}
+
+func (search *stepSearch) mayBeList(root *shimast.Symbol) bool {
+	analyzer := search.found.analyzer
+
+	return analyzer.mayHoldList(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, root))
+}
+
+// givesResultsAtOnce reports whether the results of a function are those of its return statements.
+func (*structures) givesResultsAtOnce(function *shimast.Node) bool {
+	return isCode(function) && !isClass(function) && !leavesStack(function) && function.Body() != nil
+}
+
+// resultsIn are the expressions whose values a function gives back.
+func resultsIn(function *shimast.Node) []*shimast.Node {
+	if function.Body().Kind != shimast.KindBlock {
+		return []*shimast.Node{function.Body()}
+	}
+
+	return returnedBy(function)
+}
+
+// orNothing is the path to a part or to a value without parts that a condition can choose in its
+// place: undefined and null are lower than every object, and an empty list is lower than every
+// object that is no empty list itself. Null in the place of null goes no step down.
+func (search *stepSearch) orNothing(path *structuralPath, sources *handedParts) *structuralPath {
+	index := slices.IndexFunc(sources.all, func(source handedPart) bool { return source.kind == handsNothing })
+	if index < settings.FirstElement {
+		return path
+	}
+
+	nothing := sources.all[index].value
+	part := sources.all[len(sources.all)-singleMember-index].value
+	isEmpty := skipOuter(nothing).Kind == shimast.KindArrayLiteralExpression
+
+	var isHigher bool
+	if (isEmpty || search.isInList) && search.mayBeList(path.root) {
+		isHigher = isEmpty && !search.isInList && search.isFilled
+	} else {
+		isHigher = search.found.isObjectAt(search.namingRoot(path.root, sources.condition, part))
 	}
 
 	return &structuralPath{
-		root: path.root, names: path.names, isLower: path.isLower && isRead, isRead: path.isRead, through: path.through,
+		root: path.root, names: path.names, isLower: path.isLower && (path.isRead || isHigher), isRead: path.isRead,
+		through: path.through, times: path.times,
 	}
+}
+
+// isObjectAt reports whether a variable holds an object at a place: neither undefined nor null, nor
+// a value such as false, which && gives again.
+func (found *structures) isObjectAt(place *shimast.Node) bool {
+	return !found.analyzer.trustOf(place).absent && !slices.ContainsFunc(
+		found.analyzer.unionParts(found.analyzer.checker.GetTypeAtLocation(place)), isPrimitiveType)
 }
 
 // namingRoot is a place that names a root and runs whatever a condition says: the first one in the
@@ -172,19 +280,6 @@ func firstPart(expression *shimast.Node, asked func(node *shimast.Node) bool) *s
 	return found
 }
 
-// ofEither is the path to one of two expressions, where the second one stands in for a first one
-// that is missing or empty: the first one was read then, and only an object has a part.
-func (search *stepSearch) ofEither(first, second *shimast.Node) *structuralPath {
-	switch {
-	case search.found.hasNoParts(second):
-		return search.of(first)
-	case search.found.hasNoParts(first):
-		return search.of(second)
-	default:
-		return either(search.of(first), search.of(second))
-	}
-}
-
 // hasNoParts reports whether an expression gives undefined, null or an empty list: a walk
 // ends there, whatever it was a part of.
 func (found *structures) hasNoParts(expression *shimast.Node) bool {
@@ -200,19 +295,40 @@ func (found *structures) hasNoParts(expression *shimast.Node) bool {
 	}
 }
 
-// either is the path to a value that is one of two.
-func either(first, second *structuralPath) *structuralPath {
-	if first == nil || second == nil || first.root != second.root {
+// and is the path to two values that are given together.
+func (path *structuralPath) and(other *structuralPath) *structuralPath {
+	both := path.or(other)
+	if both == nil {
 		return nil
 	}
 
-	return &structuralPath{
-		root: first.root, names: withNames(first.names, second.names...),
-		isLower: first.isLower && second.isLower, isRead: first.isRead && second.isRead,
-		through: slices.DeleteFunc(slices.Clone(first.through), func(variable *shimast.Node) bool {
-			return !slices.Contains(second.through, variable)
+	both.isRead = path.isRead || other.isRead
+	if both.times != settings.EmptyLength {
+		both.times = path.times + other.times
+	}
+
+	return both
+}
+
+// or is the path to two values of which one is given.
+func (path *structuralPath) or(other *structuralPath) *structuralPath {
+	if other == nil || path.root != other.root {
+		return nil
+	}
+
+	either := &structuralPath{
+		root: path.root, names: withNames(path.names, other.names...), times: max(path.times, other.times),
+		isLower: path.isLower && other.isLower, isRead: path.isRead && other.isRead,
+		through: slices.DeleteFunc(slices.Clone(path.through), func(variable *shimast.Node) bool {
+			return !slices.Contains(other.through, variable)
 		}),
 	}
+
+	if min(path.times, other.times) == settings.EmptyLength {
+		either.times = settings.EmptyLength
+	}
+
+	return either
 }
 
 // ofName is the path to the value of a variable that never changes.
@@ -222,7 +338,9 @@ func (search *stepSearch) ofName(symbol *shimast.Symbol) *structuralPath {
 	}
 
 	if search.isRoot(symbol) {
-		return &structuralPath{root: symbol, names: nil, isLower: false, isRead: false, through: nil}
+		return &structuralPath{
+			root: symbol, names: nil, isLower: false, isRead: false, through: nil, times: singleArgument,
+		}
 	}
 
 	declaration := symbol.ValueDeclaration()
@@ -239,18 +357,25 @@ func (search *stepSearch) ofName(symbol *shimast.Symbol) *structuralPath {
 	return search.ofDeclaration(declaration)
 }
 
-// ofDeclaration is the path to the value that a variable gets where it is declared.
+// ofDeclaration is the path to the value that a variable gets where it is declared, or that its
+// pattern takes apart. A variable of var is there before its declaration, with the value of an
+// earlier round of a loop.
 func (search *stepSearch) ofDeclaration(declaration *shimast.Node) *structuralPath {
-	switch declaration.Kind {
-	case shimast.KindVariableDeclaration:
-		return search.ofVariable(declaration)
-	case shimast.KindBindingElement:
-		return search.ofBinding(declaration)
-	case shimast.KindParameter:
+	switch {
+	case declaration.Kind == shimast.KindParameter:
 		return search.ofCallbackParameter(declaration)
-	default:
+	case declaration.Kind == shimast.KindVariableDeclaration && !isBlockScoped(declaration),
+		slices.Contains(search.followed, declaration):
 		return nil
+	default:
 	}
+
+	outer := search.followed
+	search.followed = append(slices.Clone(outer), declaration)
+
+	defer func() { search.followed = outer }()
+
+	return search.ofSources(search.found.handedOfDeclaration(declaration))
 }
 
 // isBlockScoped reports whether a variable is declared with let, const or using.
@@ -264,61 +389,12 @@ func (found *structures) getsOtherValues(symbol *shimast.Symbol) bool {
 	return len(symbol.Declarations()) != singleDeclaration || found.analyzer.isAssignedAnywhere(symbol)
 }
 
-// ofVariable is the path to the value that a declaration gives. A variable of var is there
-// before its declaration, with the value of an earlier round of a loop.
-func (search *stepSearch) ofVariable(declaration *shimast.Node) *structuralPath {
-	if !isBlockScoped(declaration) {
-		return nil
-	}
-
-	if declaration.Initializer() != nil {
-		return search.of(declaration.Initializer())
-	}
-
-	loop := declaration.Parent.Parent
-	if loop == nil || loop.Kind != shimast.KindForOfStatement || loop.Initializer() != declaration.Parent {
-		return nil
-	}
-
-	return search.ofElement(loop.Expression()).passing(declaration)
-}
-
-// ofElement is the path to an element of an array.
-func (search *stepSearch) ofElement(list *shimast.Node) *structuralPath {
-	if !search.found.isPlainArray(list) {
-		return nil
-	}
-
-	return search.of(list)
-}
-
 // isPlainArray reports whether an expression has the type of an array, and the program
 // gives no array another way to read its elements.
 func (found *structures) isPlainArray(list *shimast.Node) bool {
 	current := found.analyzer.presentType(skipOuter(list))
 
 	return found.analyzer.isAlwaysList(current) && found.analyzer.replacedOperationOf(list) == ""
-}
-
-// ofBinding is the path to a variable that a pattern reads from a variable: a field by
-// its name, or an element.
-func (search *stepSearch) ofBinding(element *shimast.Node) *structuralPath {
-	binding := element.AsBindingElement()
-	if binding.DotDotDotToken != nil || binding.Initializer != nil {
-		return nil
-	}
-
-	outer := search.ofPattern(element.Parent)
-	if outer == nil || element.Parent.Kind == shimast.KindArrayBindingPattern {
-		return outer
-	}
-
-	name, isKnown := search.found.bindingName(element)
-	if !isKnown || !search.found.isPart(search.found.bindingSymbol(element), name) {
-		return nil
-	}
-
-	return search.withField(outer, name, true)
 }
 
 // bindingName is the name of the field that an element of an object pattern reads.
@@ -347,32 +423,13 @@ func (found *structures) bindingSymbol(element *shimast.Node) *shimast.Symbol {
 	return found.analyzer.checker.GetPropertyOfType(current, name)
 }
 
-// ofPattern is the path to the value that a pattern takes apart.
-func (search *stepSearch) ofPattern(pattern *shimast.Node) *structuralPath {
-	declaration := pattern.Parent
-	if pattern.Kind == shimast.KindArrayBindingPattern {
-		current := search.found.analyzer.checker.GetTypeAtLocation(pattern)
-		if !search.found.analyzer.isAlwaysList(current) ||
-			search.found.analyzer.searchListReplacements().changed != "" {
-			return nil
-		}
-	}
-
-	switch declaration.Kind {
-	case shimast.KindBindingElement:
-		return search.ofBinding(declaration)
-	case shimast.KindVariableDeclaration:
-		return search.ofVariable(declaration)
-	default:
-		return nil
-	}
-}
-
 // ofCallbackParameter is the path to the parameter of a callback that stands for an
 // element.
 func (search *stepSearch) ofCallbackParameter(parameter *shimast.Node) *structuralPath {
 	callback := parameter.Parent
-	if !isFunctionExpression(callback) || !search.passes(callback) || parameter.Initializer() != nil ||
+	isPassed := search.passes(callback) || slices.Contains(search.followed, callback)
+
+	if !isFunctionExpression(callback) || !isPassed || parameter.Initializer() != nil ||
 		parameter.AsParameterDeclaration().DotDotDotToken != nil {
 		return nil
 	}
@@ -404,6 +461,13 @@ func (found *structures) callbackCall(call *shimast.Node) *callbackCall {
 		return nil
 	}
 
+	if found.makesListWith(call, callee) {
+		return &callbackCall{
+			list: call.Arguments()[settings.FirstArgument], callback: call.Arguments()[settings.SecondArgument],
+			position: settings.FirstArgument,
+		}
+	}
+
 	position := elementPosition(callee.Name().Text(), call.Arguments())
 	if position < settings.FirstArgument || !found.isPlainArray(callee.Expression()) {
 		return nil
@@ -412,6 +476,13 @@ func (found *structures) callbackCall(call *shimast.Node) *callbackCall {
 	return &callbackCall{
 		list: callee.Expression(), callback: call.Arguments()[settings.FirstArgument], position: position,
 	}
+}
+
+// makesListWith reports whether a call is Array.from(list, function).
+func (found *structures) makesListWith(call, callee *shimast.Node) bool {
+	return callee.Name().Text() == fromMethod && len(call.Arguments()) == elementAndIndex &&
+		!slices.ContainsFunc(call.Arguments(), isSpread) && found.isLibraryObject(callee.Expression(), arrayTypeName) &&
+		found.isPlainArray(call.Arguments()[settings.FirstArgument])
 }
 
 // elementPosition is the parameter of a callback that gets the element of an array, or -1
@@ -435,44 +506,10 @@ func elementPosition(method string, arguments []*shimast.Node) int {
 	}
 }
 
-// ofMember is the path to a field or to an element.
-func (search *stepSearch) ofMember(access *shimast.Node) *structuralPath {
-	analyzer := search.found.analyzer
-
-	if analyzer.readsElement(access) {
-		return search.atIndex(access)
-	}
-
-	name, isKnown := analyzer.accessedName(access)
-	if !isKnown || !search.found.isPart(search.found.memberSymbol(access, name), name) {
-		return nil
-	}
-
-	base := search.of(access.Expression())
-	if base == nil {
-		return nil
-	}
-
-	// undefined?.next is undefined again, which is not lower.
-	return search.withField(base, name, access.Flags&shimast.NodeFlagsOptionalChain == noFlags)
-}
-
 // readsElement reports whether an access has a number for its key.
 func (analyzer *Analyzer) readsElement(access *shimast.Node) bool {
 	return access.Kind == shimast.KindElementAccessExpression &&
 		analyzer.isNumberType(access.AsElementAccessExpression().ArgumentExpression)
-}
-
-// atIndex is the path to the element at an index.
-func (search *stepSearch) atIndex(access *shimast.Node) *structuralPath {
-	path := search.ofElement(access.Expression())
-
-	index := search.found.analyzer.variableOf(skipOuter(access.AsElementAccessExpression().ArgumentExpression))
-	if index == nil || index.ValueDeclaration() == nil {
-		return path
-	}
-
-	return path.passing(index.ValueDeclaration())
 }
 
 func (analyzer *Analyzer) isNumberType(key *shimast.Node) bool {
@@ -515,18 +552,7 @@ func (found *structures) isPart(field *shimast.Symbol, name string) bool {
 func (search *stepSearch) withField(path *structuralPath, name string, isLower bool) *structuralPath {
 	return &structuralPath{
 		root: path.root, names: withNames(path.names, name), isLower: path.isLower || isLower, through: path.through,
+		times:  path.times,
 		isRead: path.isRead || isLower && !search.isInBranch,
 	}
-}
-
-// ofCall is the path to what a method of an array gives: an element, or a list of
-// elements.
-func (search *stepSearch) ofCall(call *shimast.Node) *structuralPath {
-	callee := skipOuter(call.Expression())
-	if callee.Kind != shimast.KindPropertyAccessExpression ||
-		!slices.Contains(slices.Concat(listsOfParts(), partsOfLists()), callee.Name().Text()) {
-		return nil
-	}
-
-	return search.ofElement(callee.Expression())
 }

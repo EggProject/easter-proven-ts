@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -234,11 +235,45 @@ func (search *outsideSearch) followFields(owner *entity, current *shimchecker.Ty
 	checker := search.found.analyzer.checker
 
 	for _, name := range search.names {
-		if field := checker.GetPropertyOfType(current, name); field != nil {
+		if name == everyField {
+			search.followEveryField(owner, current, isHeld)
+		} else if field := checker.GetPropertyOfType(current, name); field != nil {
 			search.follow(shimchecker.Checker_getTypeOfSymbol(checker, field), isHeld,
 				owner.members[name], owner.members[anyMember])
 		}
 	}
+}
+
+func (search *outsideSearch) followEveryField(owner *entity, current *shimchecker.Type, isHeld bool) {
+	cells := make([]*valueCell, settings.EmptyLength, len(owner.members)+singleMember)
+	cells = append(cells, owner.every)
+
+	for _, name := range slices.Sorted(maps.Keys(owner.members)) {
+		cells = append(cells, owner.members[name])
+	}
+
+	for _, field := range search.found.analyzer.typesOfFields(current, everyField) {
+		search.follow(field, isHeld, cells...)
+	}
+}
+
+// typesOfFields are the types of the fields of a type that a name stands for.
+func (analyzer *Analyzer) typesOfFields(current *shimchecker.Type, name string) []*shimchecker.Type {
+	if name != everyField {
+		field := analyzer.checker.GetPropertyOfType(current, name)
+		if field == nil {
+			return nil
+		}
+
+		return []*shimchecker.Type{shimchecker.Checker_getTypeOfSymbol(analyzer.checker, field)}
+	}
+
+	types := analyzer.indexedTypes(current)
+	for _, field := range analyzer.checker.GetPropertiesOfType(current) {
+		types = append(types, shimchecker.Checker_getTypeOfSymbol(analyzer.checker, field))
+	}
+
+	return types
 }
 
 // isParameterPart reports whether a variable is a parameter or a part of one.
@@ -358,9 +393,7 @@ func (search *writableSearch) isWritablePart(current *shimchecker.Type) bool {
 	return analyzer.canWriteInto(current, search.names) ||
 		analyzer.isArrayLike(current) && slices.ContainsFunc(analyzer.typeArguments(current), search.isWritable) ||
 		slices.ContainsFunc(search.names, func(name string) bool {
-			field := analyzer.checker.GetPropertyOfType(current, name)
-
-			return field != nil && search.isWritable(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, field))
+			return slices.ContainsFunc(analyzer.typesOfFields(current, name), search.isWritable)
 		})
 }
 
@@ -368,9 +401,27 @@ func (search *writableSearch) isWritablePart(current *shimchecker.Type) bool {
 // one of some fields.
 func (analyzer *Analyzer) canWriteInto(current *shimchecker.Type, names []string) bool {
 	return analyzer.isWritableList(current) || slices.ContainsFunc(names, func(name string) bool {
+		if name == everyField {
+			return analyzer.hasWritableField(current)
+		}
+
 		field := analyzer.checker.GetPropertyOfType(current, name)
 
 		return field != nil && !analyzer.checker.IsReadonlySymbol(field)
+	})
+}
+
+// hasWritableField reports whether a type lets a program write any field that can hold an object.
+func (analyzer *Analyzer) hasWritableField(current *shimchecker.Type) bool {
+	for _, indexed := range shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current) {
+		if !indexed.IsReadonly() && !isPrimitiveType(indexed.ValueType()) {
+			return true
+		}
+	}
+
+	return slices.ContainsFunc(analyzer.checker.GetPropertiesOfType(current), func(field *shimast.Symbol) bool {
+		return !analyzer.checker.IsReadonlySymbol(field) &&
+			!isPrimitiveType(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, field))
 	})
 }
 

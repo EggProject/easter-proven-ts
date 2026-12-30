@@ -174,6 +174,7 @@ func (found *structures) stepsDown(loop *shimast.Node, assignments []*shimast.No
 	search := &stepSearch{
 		found: found, home: loop.Statement(), isRoot: func(other *shimast.Symbol) bool { return other == symbol },
 		passes: func(*shimast.Node) bool { return false }, isInBranch: false,
+		isInList: false, followed: nil,
 		isFilled: len(assignments) == singleArgument && found.asksForElement(loop, symbol),
 	}
 
@@ -490,6 +491,7 @@ func (found *structures) walkFrom(loop, list *shimast.Node, symbol, taken *shima
 	search := &stepSearch{
 		found: found, home: loop.Statement(), isRoot: func(other *shimast.Symbol) bool { return other == taken },
 		passes: func(*shimast.Node) bool { return true }, isFilled: false, isInBranch: false,
+		isInList: false, followed: nil,
 	}
 	walked := &loopWalk{variable: list, taken: taken.ValueDeclaration(), names: nil, repeats: singleArgument}
 
@@ -540,25 +542,17 @@ func (search *stepSearch) addParts(growth, loop *shimast.Node, walked *loopWalk)
 	}
 
 	for _, argument := range valuesGiven(growth) {
-		path := search.ofArgument(argument)
-		if path == nil || !path.isLower || !search.found.isGivenOnce(growth, loop, path) {
+		path := search.ofSources(search.found.handedOfList([]*shimast.Node{argument}))
+		if path == nil || !path.isLower || path.times == settings.EmptyLength ||
+			!search.found.isGivenOnce(growth, loop, path) {
 			return false
 		}
 
 		walked.names = withNames(walked.names, path.names...)
-		walked.repeats++
+		walked.repeats += path.times
 	}
 
 	return true
-}
-
-// ofArgument is the path to an argument, or to the elements of a list that is spread.
-func (search *stepSearch) ofArgument(argument *shimast.Node) *structuralPath {
-	if isSpread(argument) {
-		return search.ofElement(argument.Expression())
-	}
-
-	return search.of(argument)
 }
 
 // isGivenOnce reports whether every run of a place in one round of a loop gives another
