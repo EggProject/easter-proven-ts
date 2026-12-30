@@ -12,13 +12,13 @@ import { programsOf } from "./language-programs.mjs";
  */
 
 /**
- * What a matrix gives: the programs that do not do what they should, the wrong ones that pass without a message, the correct twins that get one, and those on which the plugin crashes.
+ * What a matrix gives: the programs that do not do what they should, the wrong ones that pass without a message, the correct twins that get one, and those, wrong or correct, on which the plugin crashes.
  * @typedef {{ readonly unexpected: Names, readonly silent: Names, readonly refused: Names, readonly crashed: Names }} Result
  */
 
 /**
- * What is known of a matrix, with the issues that repair it.
- * @typedef {{ readonly issues: readonly number[], readonly silent: Names, readonly refused: Names, readonly crashed: Names }} Known
+ * What is known of a matrix, with the issues that repair the wrong programs that pass and the crashes. Without `refused`, nobody has checked its correct twins.
+ * @typedef {{ readonly issues: readonly number[], readonly silent: Names, readonly refused?: Names, readonly crashed: Names }} Known
  */
 
 /**
@@ -34,6 +34,7 @@ const TESTED = {
   storedInPairs: false,
   tested: true,
 };
+const TWINS_CHECKED = new Set(Object.keys(TESTED).filter((matrix) => TESTED[matrix]));
 const KNOWN = new URL("language-programs/known.json", import.meta.url);
 const CRASHED = "the plugin crashed: ";
 
@@ -80,10 +81,15 @@ const isCrash = (messages) => messages.some((text) => text.startsWith(CRASHED));
  * @returns {Result} The names of the programs that matter.
  */
 const resultOf = (entries) => {
-  const wrong = entries.filter(({ isTwin }) => !isTwin);
-  const twins = entries.filter(({ isTwin }) => isTwin);
+  // The plugin has not seen the others.
+  const working = entries.filter(({ value }) => typeof value === "number");
+  const wrong = working.filter(({ isTwin }) => !isTwin);
+  const twins = working.filter(({ isTwin }) => isTwin);
+  const crashes = working.filter(({ messages }) => isCrash(messages));
+  // A wrong program and its twin have one name.
+  const crashed = new Map(crashes.map((entry) => [entry.program.name, entry]));
   return {
-    crashed: gathered(wrong.filter(({ messages }) => isCrash(messages))),
+    crashed: gathered(crashed.values().toArray()),
     refused: gathered(
       twins.filter(({ messages }) => messages.length > EMPTY_LENGTH && !isCrash(messages)),
     ),
@@ -110,7 +116,11 @@ const resultsOf = async (matrices) => {
     );
   });
   const programs = all.map(({ program }) => program);
-  const [values, messages] = await Promise.all([run(programs), check(programs)]);
+  const values = await run(programs);
+  // Two forms can fit together badly, such as an `await` inside a function that is not asynchronous. One program that does not compile ends the check of all others, so the plugin gets only those that work.
+  const messages = await check(
+    programs.filter((program) => typeof values.get(program) === "number"),
+  );
   const entries = all.map(({ isTwin, matrix, program }) => {
     const found = messages.get(program) ?? [];
     return { isTwin, matrix, messages: found, program, value: values.get(program) };
@@ -132,11 +142,12 @@ if (import.meta.main) {
     const results = await resultsOf(TESTED);
     const written = Object.entries(results).map(([matrix, { crashed, refused, silent }]) => {
       const { issues = [] } = known[matrix] ?? {};
-      return [matrix, { crashed, issues, refused, silent }];
+      const twins = TWINS_CHECKED.has(matrix) ? { refused } : {};
+      return [matrix, { crashed, issues, ...twins, silent }];
     });
     const text = JSON.stringify(Object.fromEntries(written));
     await writeFile(KNOWN, `${text}\n`);
   }
 }
 
-export { TESTED, readKnown, resultsOf };
+export { TESTED, TWINS_CHECKED, readKnown, resultOf, resultsOf };

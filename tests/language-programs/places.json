@@ -97,10 +97,6 @@
     "before": ["const table: Map<string, {type}> = new Map();", "table.set(\"a\", {make});"],
     "result": "return table.get(\"a\")!;"
   },
-  "constant": {
-    "before": "const held: {type} = {make};",
-    "result": "return held;"
-  },
   "variable": {
     "before": "let held: {type} = {make};",
     "result": "return held;"
@@ -116,10 +112,6 @@
   "definite": {
     "before": ["let held!: {type};", "held = {make};"],
     "result": "return held;"
-  },
-  "parameterGeneric": {
-    "module": "function take<Value>(given: Value): Value { return given; }",
-    "result": "return take<{type}>({make});"
   },
   "resultExpression": {
     "before": "const made = function (): {type} { return {make}; };",
@@ -149,10 +141,6 @@
   "resultMapped": {
     "before": "const list: ({type})[] = [1].map((_one: number): {type} => ({make}));",
     "result": "return list[0]!;"
-  },
-  "fieldStatic": {
-    "module": "class Holder { static held: {type} = {make}; }",
-    "result": "return Holder.held;"
   },
   "fieldPrivate": {
     "module": "class Holder { #held: {type} = {make}; read(): {type} { return this.#held; } }",

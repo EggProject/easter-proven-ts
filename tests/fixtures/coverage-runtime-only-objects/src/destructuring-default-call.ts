@@ -15,3 +15,19 @@ export function derived(): object {
 export function offeredToCallback(prices: readonly (number | undefined)[]): void {
   prices.forEach((_price: number | undefined = need(-1)): void => {});
 }
+
+export function inACallee(): number {
+  const readerOf =
+    (price: number): (() => number) =>
+    (): number =>
+      price;
+  return readerOf(need(-1))();
+}
+export function namesAMethod(): object {
+  class Local {
+    [`${need(-1)}`](): number {
+      return 1;
+    }
+  }
+  return new Local();
+}

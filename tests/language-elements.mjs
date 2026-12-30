@@ -1,4 +1,4 @@
-// The whole of TypeScript, as the installed compiler describes it: every kind of node and token, and every property of a node that holds other nodes. Both come from what the package `typescript` publishes, so a new version with a new element is noticed.
+// The whole of TypeScript, as the installed compiler describes it: every kind of node and token, and every property of a node that can hold an expression, a type or a statement. Both come from what the package `typescript` publishes, so a new version with a new element is noticed.
 import { EMPTY_LENGTH, REPOSITORY_ROOT } from "#scripts/settings.mjs";
 import {
   SyntaxKind,
