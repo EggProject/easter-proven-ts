@@ -1,8 +1,11 @@
 package analyze_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 const (
@@ -11,7 +14,7 @@ const (
 	magnitudeCode     = "export function magnitude(amount) { return amount === undefined ? -1 : 1; }\n"
 	usedMagnitude     = "import { magnitude } from \"pricing\";\n"
 	// notProvenReturn is the message of a function that hands on the result without its condition.
-	notProvenReturn = "[CP200] Contract not proven for return value of total."
+	notProvenReturn = "[CP200] Contract not proven for return value of "
 )
 
 // TestArgumentWithoutItsTypeGivesNoCondition holds that the caller gets a condition that only the
@@ -51,26 +54,51 @@ func TestArgumentWithoutItsTypeGivesNoCondition(test *testing.T) {
 		"a type predicate": `function isNumber(value: unknown): value is number { return true; }
 			export function total(price: number | undefined): PositiveNumber {
 			return isNumber(price) ? magnitude(price) : 1; }`,
-		"a calculation with any": `export function total(price: any): PositiveNumber { return magnitude(-price); }`,
-		"a calculation with two values of any": `export function total(price: any, rate: any): PositiveNumber {
-			return magnitude(price * rate); }`,
-		"a calculation with a counted value of any": `export function total(price: any): PositiveNumber {
-			return magnitude(price++); }`,
+		"a variable that has no value yet": `export function total(): PositiveNumber {
+			const early = read(); var price = 1; function read(): PositiveNumber { return magnitude(price); }
+			return early; }`,
+		"the length of a list": `export function total(prices: number[]): PositiveNumber {
+			return magnitude(prices.length); }`,
 		"a result of a method": `export function total(prices: number[]): PositiveNumber {
 			return magnitude(prices.pop()!); }`,
 	} {
-		test.Run(name, func(test *testing.T) {
-			test.Parallel()
-
-			project := packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function)
-			messages := analyzePackages(test, project)
-
-			// Some of these arguments are reported themselves, in front of this message.
-			if !strings.Contains(strings.Join(messages, "\n"), notProvenReturn) {
-				test.Errorf("want %q, got %q", notProvenReturn, messages)
-			}
-		})
+		expectNoCondition(test, name, function)
 	}
+}
+
+// TestCalculationWithAnyGivesNoCondition has calculations that give a bigint for bigints.
+func TestCalculationWithAnyGivesNoCondition(test *testing.T) {
+	test.Parallel()
+
+	for name, function := range map[string]string{
+		"a calculation with any": `export function total(price: any): PositiveNumber { return magnitude(-price); }`,
+		"a calculation with two values of any": `export function total(price: any, rate: any): PositiveNumber {
+			return magnitude(price * rate); }`,
+		"a calculation with one value of any twice": `export function total(price: any): PositiveNumber {
+			const first = price; return magnitude(first * first); }`,
+		"two variables that get each other and any": `export function total(price: any): PositiveNumber {
+			let first = 1; let second = 1; second = first; first = second; first = price; second = first;
+			return magnitude(first * second); }`,
+		"a calculation with a counted value of any": `export function total(price: any): PositiveNumber {
+			return magnitude(price++); }`,
+	} {
+		expectNoCondition(test, name, function)
+	}
+}
+
+// expectNoCondition fails the test unless the result of magnitude in a function is not proven.
+func expectNoCondition(test *testing.T, name, function string) {
+	test.Helper()
+	test.Run(name, func(test *testing.T) {
+		test.Parallel()
+
+		messages := analyzePackages(test, packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function))
+
+		// Some of these arguments are reported themselves, in front of this message.
+		if !strings.Contains(strings.Join(messages, "\n"), notProvenReturn) {
+			test.Errorf("want %q, got %q", notProvenReturn, messages)
+		}
+	})
 }
 
 // TestArgumentWithItsTypeGivesTheCondition has the forms beside them that always have the type.
@@ -95,6 +123,8 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 			let sum = 0; sum += price; sum = price; sum++; return magnitude(sum); }`,
 		"a result of the library": `export function total(price: number): PositiveNumber {
 			return magnitude(Math.round(price)); }`,
+		"a result of a result": `export function total(price: number): PositiveNumber {
+			return magnitude(parseFloat(String(price).trim().toUpperCase())); }`,
 		"a result of an own function": `function doubled(price: number): number { return price * 2; }
 			export function total(price: number): PositiveNumber { return magnitude(doubled(price)); }`,
 		"a counter of a loop": `export function total(count: number): PositiveNumber {
@@ -106,6 +136,41 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 			project := packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function)
 			expectMessages(test, analyzePackages(test, project))
 		})
+	}
+}
+
+// TestVariablesAreFollowedOnce holds that a constant with two uses of the one before it does not
+// double the search.
+func TestVariablesAreFollowedOnce(test *testing.T) {
+	test.Parallel()
+
+	var chain strings.Builder
+
+	last := "factor"
+	for range settings.LengthOfAChain {
+		next := last + "s"
+		fmt.Fprintf(&chain, "const %s = %s * %s;\n", next, last, last)
+		last = next
+	}
+
+	project := packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+
+		"export function total(factor: any): PositiveNumber {\n"+chain.String()+"return magnitude("+last+");\n}\n")
+	expectMessages(test, analyzePackages(test, project), notProvenReturn)
+}
+
+// TestTextThatIsNoneGivesNoCondition has the functions of the library that are declared to give a
+// text and can give another value.
+func TestTextThatIsNoneGivesNoCondition(test *testing.T) {
+	test.Parallel()
+
+	for _, text := range []string{"JSON.stringify(value)", "new Date(String(value)).toJSON()"} {
+		project := packageOfPrices(
+			"export declare function size(text: string): number;\n",
+			"export function size(text) { return typeof text === \"string\" ? 1 : -1; }\n",
+			"import { size } from \"pricing\";\n"+
+				"export function total(value: unknown): PositiveNumber { return size("+text+"); }",
+		)
+		expectMessages(test, analyzePackages(test, project), notProvenReturn)
 	}
 }
 
