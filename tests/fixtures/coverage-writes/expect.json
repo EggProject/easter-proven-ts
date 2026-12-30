@@ -737,6 +737,18 @@
         "line": 14
       },
       {
+        "code": "CP100",
+        "file": "src/list-or-object-with-an-index.ts",
+        "line": 20,
+        "contains": ["Contract violated: value assigned to prices[0] in storedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/list-or-object-with-an-index.ts",
+        "line": 24,
+        "contains": ["Contract violated: argument items[0] of holder.prices.push in pushedWrong"]
+      },
+      {
         "code": "CP200",
         "contains": ["Contract not proven for return value of changed"],
         "file": "src/logical-and-assignment.ts",
@@ -1026,6 +1038,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/set-of-a-union-member.ts",
+        "line": 13,
+        "contains": ["Contract violated: value assigned to item.price in storedWrong"]
+      },
+      {
+        "code": "CP100",
         "contains": ["Contract violated: return value of changedWrong"],
         "file": "src/shift-assignment.ts",
         "line": 14
@@ -1097,6 +1115,18 @@
         "contains": ["Contract not proven for field name \\ud83d\\ude00 in lowered"],
         "file": "src/split-name-in-type-argument.ts",
         "line": 9
+      },
+      {
+        "code": "CP100",
+        "file": "src/static-index-signature.ts",
+        "line": 12,
+        "contains": ["Contract violated: value assigned to Prices[\"first\"] in storedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static-index-signature.ts",
+        "line": 16,
+        "contains": ["Contract violated: value assigned to Prices.second in namedWrong"]
       },
       {
         "code": "CP100",

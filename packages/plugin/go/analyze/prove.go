@@ -33,6 +33,8 @@ type prover struct {
 	file    *shimast.SourceFile
 	// scope is the function being proven, or the top level of the file.
 	scope *shimast.Node
+	// inferredField is the field without an annotation whose initial value is proven, or nil.
+	inferredField *shimast.Node
 	// groups are the values of the scope that can share an object; nil until a
 	// call asks for them.
 	groups *groupReader
@@ -209,7 +211,7 @@ func (analyzer *Analyzer) newProver(
 
 		passingToLibrary: false, exposedAround: nil, exposedSources: nil, exposing: nil, exposedObjects: nil,
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
-		readByIndex: false, groups: nil, awaited: nil, carryingLoops: settings.EmptyLength,
+		readByIndex: false, inferredField: nil, groups: nil, awaited: nil, carryingLoops: settings.EmptyLength,
 
 		objectTypes: map[*shimast.Node]*shape{}, resolving: nil, readConstants: map[*shimast.Symbol]bool{},
 		variables: newAssignedVariables(),
@@ -352,6 +354,10 @@ func (analyzer *Analyzer) proveStatements(
 func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *shimast.Node) {
 	prover := analyzer.newProver(
 		file, "field "+nodeText(file, property.Name()), property.Initializer(), property.Initializer())
+
+	if property.Type() == nil && !isStatic(property) {
+		prover.inferredField = property
+	}
 
 	initial := prover.value(property.Initializer())
 	if property.Type() != nil {

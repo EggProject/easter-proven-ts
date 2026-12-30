@@ -99,8 +99,8 @@ func (analyzer *Analyzer) unseenField(member *shimast.Symbol) *field {
 
 	result := &field{
 		name: member.Name(), shape: nil, optional: member.Flags()&shimast.SymbolFlagsOptional != noFlags,
-		readonly: declaration.Kind == shimast.KindGetAccessor || isReadonlyMember(declaration), method: false,
-		private: false, numeric: false,
+		readonly: declaration.Kind == shimast.KindGetAccessor || isReadonlyMember(declaration),
+		method:   false, computed: false, inferred: false, private: false, numeric: false,
 	}
 
 	if annotation := annotationOf(declaration); annotation != nil && !analyzer.namesTypeParameter(annotation) {

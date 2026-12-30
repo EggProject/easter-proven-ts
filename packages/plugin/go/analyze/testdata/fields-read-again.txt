@@ -140,7 +140,7 @@ export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p
 export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p.length; p.copyWithin(0, 1); return p.length === b ? 1 : -1; }
 
 === iterator class behind guard
-want: Contract not proven for return value of last
+want: Contract violated: return value of last
 class Emptying { public readonly shelf: Item = { price: 5 }; public *[Symbol.iterator](): Generator<Item> { this.shelf.price = -1; yield this.shelf; } }
 function isList(value: unknown): value is readonly Item[] { return true; }
 const made: unknown = new Emptying();
@@ -160,7 +160,7 @@ class Emptying { public readonly shelf: Thing = { price: 5 }; public *[Symbol.it
 export function last(shelves: readonly Thing[]): PositiveOrZeroNumber { if (!shelves.every((s: Thing): boolean => s.price >= 0 && s.price < 9)) { return 0; } let found = 0; for (const s of shelves) { found = s.price; } return found; }
 
 === iter wrong
-want: Contract not proven for return value of last
+want: Contract violated: return value of last
 type Thing = { price: number };
 class Emptying { public readonly shelf: Thing = { price: 5 }; public *[Symbol.iterator](): Generator<number> { this.shelf.price = -1; yield 1; } }
 export function last(shelves: readonly Thing[]): PositiveOrZeroNumber { let found = 0; for (const s of shelves) { found = s.price; } return found; }

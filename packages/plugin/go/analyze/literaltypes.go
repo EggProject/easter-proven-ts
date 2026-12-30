@@ -249,7 +249,7 @@ func (prover *prover) fieldsOfProperty(property *shimast.Node) []*field {
 	return []*field{{
 		shape: value, name: name, optional: false, readonly: false, private: false,
 		numeric: property.Name().Kind == shimast.KindNumericLiteral,
-		method:  property.Kind == shimast.KindMethodDeclaration,
+		method:  property.Kind == shimast.KindMethodDeclaration, computed: false, inferred: false,
 	}}
 }
 

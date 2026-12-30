@@ -1,0 +1,294 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// What a get of a class returns is proven in the class, and no write to an instance changes it. So
+// a value that has the type of such a class where it comes from has it still at the next place,
+// also in a list, a Map or a tuple that the prover does not analyse. For this, an object that is
+// no instance of the class has to be stopped where it becomes one of that type, also where it is
+// put into a Map or a Set.
+
+// keepsItsType reports whether the only conditions of a declared type are those of what the get
+// of a class returns, and a value that the prover does not analyse has this type already where it
+// comes from. It was proven where it became one of that type, and no write can change what a get
+// returns.
+func (prover *prover) keepsItsType(declared *shape, stored value, where place) bool {
+	source := stored.source
+	if source == nil && where.path == "" {
+		source = where.node
+	}
+
+	if stored.isKnown() && (declared.kind != shapeTuple || source == nil ||
+		skipOuter(source).Kind != shimast.KindArrayLiteralExpression) {
+		return false
+	}
+
+	return source != nil && prover.analyzer.asksOnlyGets(declared) &&
+		prover.hasType(declared, source, where.optional)
+}
+
+// hasType reports whether every value that an expression can have is of a type with its
+// conditions, or, where the place takes it, undefined.
+func (prover *prover) hasType(declared *shape, expression *shimast.Node, optional bool) bool {
+	whole := valueSource{expression: expression, isPresent: false}
+
+	return all(prover.sourcesIn(whole, map[*shimast.Node]bool{}), func(source valueSource) bool {
+		return prover.sourceHasType(declared, source, optional || acceptsUndefined(declared))
+	})
+}
+
+func (prover *prover) sourceHasType(declared *shape, source valueSource, optional bool) bool {
+	takesNull := slices.ContainsFunc(flattened(declared), isNullShape)
+
+	switch {
+	case prover.isUndefinedName(source.expression):
+		return optional
+	case source.expression.Kind == shimast.KindNullKeyword:
+		return takesNull
+	case source.expression.Kind == shimast.KindArrayLiteralExpression:
+		return prover.literalHasType(declared, source.expression)
+	default:
+		return prover.keepsConditions(declared, source, optional || takesNull)
+	}
+}
+
+// keepsConditions is sourceHasType for an expression that names or makes an object. value! says
+// that the value is there, and proves nothing.
+func (prover *prover) keepsConditions(declared *shape, source valueSource, takesNothing bool) bool {
+	if !prover.makesInstance(source.expression) && prover.sourceExposed(declared, source.expression) {
+		return false
+	}
+
+	given := prover.objectType(source.expression)
+	leavesOut := source.isPresent || takesNothing
+
+	if given == nil || prover.canBeUnset(source.expression) ||
+		!leavesOut && prover.analyzer.canBeNothing(source.expression) {
+		return false
+	}
+
+	if leavesOut {
+		given = prover.analyzer.withoutMembers(given, isNullish)
+	}
+
+	return prover.analyzer.hasSameParts(given, declared, map[shapePair]bool{})
+}
+
+// canBeUnset reports whether an expression names a variable that can be read before it has a
+// value, although its type has no undefined.
+func (prover *prover) canBeUnset(expression *shimast.Node) bool {
+	if expression.Kind != shimast.KindIdentifier {
+		return false
+	}
+
+	symbol := prover.symbolOf(expression)
+	if symbol == nil || !isPlainVariable(symbol.ValueDeclaration()) {
+		return false
+	}
+
+	return symbol.ValueDeclaration().Initializer() == nil && !isAssignedBeforeUse(symbol.ValueDeclaration(), expression)
+}
+
+// makesInstance reports whether an expression makes a new instance of a class of the project. What
+// a get of it returns stays proven, whatever is written to the instance.
+func (prover *prover) makesInstance(expression *shimast.Node) bool {
+	if expression.Kind != shimast.KindNewExpression {
+		return false
+	}
+
+	class := prover.analyzer.classNamed(skipOuter(expression.Expression()))
+
+	return class != nil && prover.analyzer.projectFiles.has(sourceFileOf(class))
+}
+
+// literalHasType is hasType for the literal of a tuple or a list.
+func (prover *prover) literalHasType(declared *shape, literal *shimast.Node) bool {
+	elements := literal.Elements()
+
+	var asked []*shape
+
+	switch {
+	case slices.ContainsFunc(elements, isSpread):
+		return false
+	case declared.kind == shapeArray:
+		asked = slices.Repeat([]*shape{declared.element()}, len(elements))
+	case declared.kind == shapeTuple && len(declared.members) == len(elements):
+		asked = declared.members
+	default:
+		return false
+	}
+
+	return prover.haveTypes(asked, elements)
+}
+
+// haveTypes is hasType for each of several expressions and the type of its place.
+func (prover *prover) haveTypes(asked []*shape, given []*shimast.Node) bool {
+	for position, declared := range asked {
+		if prover.analyzer.hasConditions(declared) && !prover.hasType(declared, given[position], false) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// obligateCollected records the conditions of what a call puts into a Map or a Set, when they are
+// those of what the get of a class returns, and reports whether they are. For every other
+// condition obligateCollection does it.
+func (prover *prover) obligateCollected(node, callee *shimast.Node, arguments []value) bool {
+	collection := prover.collectionChanged(node, callee)
+	if collection == nil || !prover.analyzer.hasConditions(collection) || !prover.analyzer.asksOnlyGets(collection) {
+		return false
+	}
+
+	if node.Kind == shimast.KindNewExpression {
+		prover.obligateEntries(collection, node)
+
+		return true
+	}
+
+	if method, known := prover.analyzer.accessedName(callee); known && method != addMethod && method != setMethod {
+		return false
+	}
+
+	for position := range min(len(collection.members), len(arguments)) {
+		prover.obligateCollectedPart(collection.members[position], node.Arguments()[position], arguments[position])
+	}
+
+	return true
+}
+
+// collectionChanged is the type of the Map or Set that new makes, or that a method is called on,
+// or nil.
+func (prover *prover) collectionChanged(node, callee *shimast.Node) *shape {
+	var changed *shape
+
+	switch {
+	case node.Kind == shimast.KindNewExpression:
+		changed = prover.objectType(node)
+	case isMemberAccess(callee):
+		changed = prover.objectType(callee.Expression())
+	default:
+	}
+
+	if changed == nil || changed.kind != shapeMap && changed.kind != shapeSet {
+		return nil
+	}
+
+	return changed
+}
+
+// obligateEntries is obligateCollected for what a new collection starts with.
+func (prover *prover) obligateEntries(collection *shape, made *shimast.Node) {
+	if len(made.Arguments()) == settings.EmptyLength ||
+		prover.hasType(collection, made.Arguments()[settings.FirstArgument], true) {
+		return
+	}
+
+	entry := collection.members[elementMember]
+	if collection.kind == shapeMap {
+		entry = newShape(shapeTuple, collection.name, collection.members...)
+	}
+
+	prover.obligateCollectedPart(arrayShape(entry), made.Arguments()[settings.FirstArgument], unknownValue())
+}
+
+func (prover *prover) obligateCollectedPart(declared *shape, given *shimast.Node, stored value) {
+	if !prover.analyzer.hasConditions(declared) || prover.hasType(declared, given, false) {
+		return
+	}
+
+	text := nodeText(prover.file, given)
+	where := place{
+		node:      given,
+		target:    target("value "+text+" of a collection", "", "puts "+text+" into a collection", equalsText),
+		path:      "",
+		condition: nil,
+		optional:  false,
+		written:   false,
+	}
+
+	if skipOuter(given).Kind == shimast.KindObjectLiteralExpression {
+		// Nothing else holds a new object, so it stays as it is.
+		prover.obligateShape(declared, stored, where)
+
+		return
+	}
+
+	prover.obligateUnknown(declared, where, text+" (its type does not have the conditions of "+declared.name+")")
+}
+
+// asksOnlyGets reports whether every condition of a type is one of what a get of a class returns.
+func (analyzer *Analyzer) asksOnlyGets(declared *shape) bool {
+	if known, found := analyzer.onlyGets[declared]; found {
+		return known
+	}
+
+	seen := map[*shape]bool{}
+
+	var asksMore func(part *shape) bool
+
+	asksMore = func(part *shape) bool {
+		if seen[part] || !analyzer.hasConditions(part) {
+			return false
+		}
+
+		seen[part] = true
+
+		return hasCondition(part) || slices.ContainsFunc(part.members, asksMore) ||
+			slices.ContainsFunc(part.fields, func(one *field) bool { return !one.computed && asksMore(one.shape) })
+	}
+
+	analyzer.onlyGets[declared] = !asksMore(declared)
+
+	return analyzer.onlyGets[declared]
+}
+
+// hasSameParts reports whether a type has each part of another one that has a condition, in the
+// same place.
+func (analyzer *Analyzer) hasSameParts(given, declared *shape, seen map[shapePair]bool) bool {
+	pair := shapePair{target: given, source: declared}
+	if given == declared || !analyzer.hasConditions(declared) || seen[pair] {
+		return true
+	}
+
+	seen[pair] = true
+
+	switch {
+	case given.kind == shapeUnion:
+		return all(given.members, func(member *shape) bool { return analyzer.hasSameParts(member, declared, seen) })
+	case declared.kind == shapeUnion:
+		return holdsNoObject(given) || slices.ContainsFunc(declared.members, func(member *shape) bool {
+			return analyzer.hasConditions(member) && analyzer.hasSameParts(given, member, seen)
+		})
+	default:
+		return given.kind == declared.kind && analyzer.hasSameStructure(given, declared, seen)
+	}
+}
+
+// hasSameStructure is hasSameParts for two types of one kind.
+func (analyzer *Analyzer) hasSameStructure(given, declared *shape, seen map[shapePair]bool) bool {
+	switch declared.kind {
+	case shapeScalar:
+		return sameContract(given, declared)
+	case shapeObject:
+		return all(declared.fields, func(asked *field) bool {
+			found, isField := given.field(asked.name)
+
+			return !analyzer.hasConditions(asked.shape) ||
+				isField && analyzer.hasSameParts(found.shape, asked.shape, seen)
+		})
+	case shapeArray, shapeTuple, shapeMap, shapeSet:
+		return slices.EqualFunc(given.members, declared.members, func(one, other *shape) bool {
+			return analyzer.hasSameParts(one, other, seen)
+		})
+	default:
+		return false
+	}
+}

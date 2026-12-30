@@ -139,6 +139,12 @@ type field struct {
 	numeric bool
 	// method marks a method: no declaration can make it readonly.
 	method bool
+	// computed marks the get of a class. It checks what it returns itself, so the check of an
+	// object reads it only when the object holds a value of its own under the name.
+	computed bool
+	// inferred marks a field of a class that has no annotation: its type is that of what is
+	// stored in it first.
+	inferred bool
 }
 
 // The positions of the members of a Map shape and of the element of an array
@@ -646,7 +652,7 @@ func (analyzer *Analyzer) typeLiteralShape(typeNode *shimast.Node) *shape {
 	}
 
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
-	resolved.fields = withOverloads(analyzer.memberFields(typeNode.Members()))
+	resolved.fields = analyzer.withOverloads(analyzer.memberFields(typeNode.Members()))
 	resolved.open = analyzer.hasHiddenMember(typeNode.Members())
 	resolved.setters = analyzer.askingSetters(resolved, typeNode.Members())
 	analyzer.addIndexes(resolved, typeNode.Members())
@@ -660,7 +666,7 @@ func (analyzer *Analyzer) typeLiteralShape(typeNode *shimast.Node) *shape {
 func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
 	name := referencedName(typeNode)
 	if name == nil {
-		return analyzer.notStructural(typeNode)
+		return analyzer.inferredTypeShape(typeNode)
 	}
 
 	if isImportedValue(typeNode) {
@@ -736,7 +742,7 @@ func (analyzer *Analyzer) writtenShape(
 	case !analyzer.projectFiles.has(sourceFileOf(declaration)):
 		return analyzer.outsideShape(typeNode)
 	case !isNamedType(declaration):
-		return analyzer.notStructural(typeNode)
+		return analyzer.inferredTypeShape(typeNode)
 	case len(declaration.TypeParameters()) > settings.EmptyLength:
 		return analyzer.usedShape(typeNode, symbol, declaration)
 	default:
@@ -1005,7 +1011,7 @@ func (analyzer *Analyzer) addMembers(resolved *shape, declarations []*shimast.No
 		analyzer.addIndexes(resolved, declaration.Members())
 	}
 
-	resolved.fields = replaceFields(resolved.fields, withOverloads(own))
+	resolved.fields = replaceFields(resolved.fields, analyzer.withOverloads(own))
 
 	for _, declaration := range withMembers {
 		resolved.setters = replaceFields(resolved.setters, analyzer.askingSetters(resolved, declaration.Members()))
@@ -1015,13 +1021,13 @@ func (analyzer *Analyzer) addMembers(resolved *shape, declarations []*shimast.No
 // withOverloads makes one field of the overloads of a method. Which of them a
 // type such as ReturnType uses depends on their order, so the shape names no
 // signature, and has the function of each of them as a member.
-func withOverloads(fields []*field) []*field {
+func (analyzer *Analyzer) withOverloads(fields []*field) []*field {
 	var merged []*field
 
 	for _, next := range fields {
 		earlier := fieldNamed(merged, next.name)
 		if earlier == nil || earlier.shape.kind != shapeFunction || next.shape.kind != shapeFunction {
-			merged = append(merged, next)
+			merged = analyzer.joinFields(merged, []*field{next})
 
 			continue
 		}
@@ -1051,7 +1057,7 @@ func (analyzer *Analyzer) extend(resolved, base *shape) {
 		fields, known = base.fields, !base.open
 	}
 
-	resolved.fields = replaceFields(resolved.fields, fields)
+	resolved.fields = analyzer.joinFields(resolved.fields, fields)
 	resolved.open = resolved.open || !known
 	resolved.setters = replaceFields(resolved.setters, base.setters)
 
@@ -1060,11 +1066,43 @@ func (analyzer *Analyzer) extend(resolved, base *shape) {
 	}
 }
 
+// joinFields adds fields of a type that has the earlier ones too, as two extended interfaces and
+// two declarations of one interface give them: a value has to satisfy both types of a field. For
+// TypeScript they are one type, so it does not report that their conditions differ.
+func (analyzer *Analyzer) joinFields(fields, added []*field) []*field {
+	for _, next := range added {
+		earlier := fieldNamed(fields, next.name)
+		if earlier == nil || earlier.shape.kind == shapeFunction {
+			fields = replaceFields(fields, []*field{next})
+
+			continue
+		}
+
+		fields = replaceFields(fields, []*field{analyzer.joinedField(earlier, next)})
+	}
+
+	return fields
+}
+
+// joinedField is a field that satisfies the types of two others of its name.
+func (analyzer *Analyzer) joinedField(earlier, next *field) *field {
+	joined := *next
+	joined.computed = analyzer.areChecked(earlier, next)
+
+	if analyzer.identityOf(earlier.shape) != analyzer.identityOf(next.shape) {
+		joined.shape = analyzer.listOfBoth(earlier.shape, next.shape)
+		joined.optional = earlier.optional && next.optional
+		joined.readonly = earlier.readonly && next.readonly
+	}
+
+	return &joined
+}
+
 // unsupportedField stands for a part of an object type the plugin cannot check.
 func unsupportedField(name string) *field {
 	return &field{
 		name: name, shape: newShape(shapeUnsupported, name), optional: false, readonly: true, private: true,
-		numeric: false, method: false,
+		numeric: false, method: false, computed: false, inferred: false,
 	}
 }
 
@@ -1180,10 +1218,9 @@ func extendedTypes(clauses []*shimast.Node) []*shimast.Node {
 
 // memberFields returns the fields of the members of an object type,
 // interface or class: properties with their declared types, methods as
-// functions, the get accessors of a type that is no class, and the parameter
-// properties of a constructor. Static members, private names, names that are
-// computed from something else than a literal, and index signatures are not
-// fields.
+// functions, the get accessors, and the parameter properties of a constructor.
+// Static members, private names, names that are computed from something else
+// than a literal, and index signatures are not fields.
 func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 	var fields []*field
 
@@ -1258,8 +1295,8 @@ func (analyzer *Analyzer) isUnnamed(member *shimast.Node) bool {
 }
 
 // hasHiddenMember reports whether an object type has a member that is none of
-// its fields: one without a name, one whose name begins with #, or an accessor
-// that is checked where it is declared.
+// its fields: one without a name, one whose name begins with #, or a set, which
+// is checked where it is declared.
 func (analyzer *Analyzer) hasHiddenMember(members []*shimast.Node) bool {
 	return slices.ContainsFunc(members, func(member *shimast.Node) bool {
 		if member.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags {
@@ -1267,7 +1304,6 @@ func (analyzer *Analyzer) hasHiddenMember(members []*shimast.Node) bool {
 		}
 
 		return analyzer.isUnnamed(member) || member.Kind == shimast.KindSetAccessor ||
-			member.Kind == shimast.KindGetAccessor && isClassLike(member.Parent) ||
 			member.Name() != nil && member.Name().Kind == shimast.KindPrivateIdentifier
 	})
 }
@@ -1293,6 +1329,8 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 		private:  isPrivate(member),
 		numeric:  isNumericName(member.Name()),
 		method:   member.Kind == shimast.KindMethodSignature || member.Kind == shimast.KindMethodDeclaration,
+		computed: member.Kind == shimast.KindGetAccessor && isClassLike(member.Parent),
+		inferred: isFieldWithoutType(member),
 	}, true
 }
 
@@ -1312,11 +1350,6 @@ func (analyzer *Analyzer) memberShape(member *shimast.Node, name string) (*shape
 	case shimast.KindPropertySignature, shimast.KindPropertyDeclaration:
 		return analyzer.propertyShape(member, name), true
 	case shimast.KindGetAccessor:
-		if isClassLike(member.Parent) {
-			// A getter of a class has its own check where it returns.
-			return nil, false
-		}
-
 		return analyzer.accessorShape(member, name), true
 	case shimast.KindMethodSignature, shimast.KindMethodDeclaration:
 		return analyzer.methodShape(member, name), true
@@ -1334,10 +1367,7 @@ func (analyzer *Analyzer) propertyShape(member *shimast.Node, name string) *shap
 	case member.Initializer() != nil && isFunctionExpression(member.Initializer()):
 		return analyzer.methodShape(member.Initializer(), name)
 	default:
-		resolved := unresolvedShape()
-		resolved.contractFree = !mayBeObject(analyzer.checker.GetTypeAtLocation(member))
-
-		return resolved
+		return analyzer.storedShape(analyzer.checker.GetTypeAtLocation(member), member.Initializer(), name)
 	}
 }
 
@@ -1372,9 +1402,18 @@ func (analyzer *Analyzer) accessorShape(getter *shimast.Node, name string) *shap
 	}
 }
 
+// membersOf are the members of a class, an interface or an object literal.
+func membersOf(declaration *shimast.Node) []*shimast.Node {
+	if declaration.Kind == shimast.KindObjectLiteralExpression {
+		return declaration.Properties()
+	}
+
+	return declaration.Members()
+}
+
 // setterAnnotation is the type that the set beside a get takes, or nil.
 func (analyzer *Analyzer) setterAnnotation(getter *shimast.Node, name string) *shimast.Node {
-	for _, member := range getter.Parent.Members() {
+	for _, member := range membersOf(getter.Parent) {
 		if setterName, _ := analyzer.fieldName(member); member.Kind == shimast.KindSetAccessor && setterName == name {
 			return writtenAnnotation(member)
 		}
@@ -1440,6 +1479,7 @@ func (analyzer *Analyzer) parameterPropertyFields(constructor *shimast.Node) []*
 			private:  isPrivate(parameter),
 			numeric:  false,
 			method:   false,
+			computed: false, inferred: false,
 		})
 	}
 

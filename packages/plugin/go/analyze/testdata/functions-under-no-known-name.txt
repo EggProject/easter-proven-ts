@@ -32,7 +32,7 @@ function rest(product: Priced, other: Changing): PositiveOrZeroNumber { if (prod
 export function use(): number { shared.price = 5; return rest(shared, new Changing()); }
 
 === a getter of the global object
-want: Contract violated: return value of rest
+want: Contract not proven for return value of rest
 declare const oddName: number;
 function put(name: string): void { Object.defineProperty(globalThis, name, { configurable: true, get: (): number => { shared.price = 0; return 1; } }); }
 put("odd" + "Name");

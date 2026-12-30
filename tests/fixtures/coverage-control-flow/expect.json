@@ -70,6 +70,18 @@
       },
       {
         "code": "CP100",
+        "file": "src/chosen-object.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value.price of chosenWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/chosen-object.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value.price of presentWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/comma-operator.ts",
         "line": 10,
         "contains": ["Contract violated: return value of countedWrong"]

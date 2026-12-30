@@ -79,8 +79,11 @@ func (prover *prover) contentsOfExtended(collection *shimast.Node) [][]*shape {
 
 // obligateCollection records that what a method of a Map, a Set, a WeakMap or a WeakSet
 // stores has the types of the collection. The declaration of the method names only its type
-// parameters, and the type of the object says what they stand for.
+// parameters, and the type of the object says what they stand for. The same holds for what a new
+// collection starts with.
 func (prover *prover) obligateCollection(node, callee, declaration *shimast.Node, arguments []value) {
+	prover.obligateFirstContents(node, declaration, arguments)
+
 	function := standardFunctionOf(declaration)
 	if !isMemberAccess(callee) || !isStandardLibraryFile(sourceFileOf(declaration)) ||
 		!slices.Contains(collections(), function.owner) ||

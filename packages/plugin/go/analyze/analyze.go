@@ -150,10 +150,20 @@ type occurrenceAnswers struct {
 
 // resolvedTypes is what is known about the types that are resolved from annotations.
 type resolvedTypes struct {
+	// shownTypes says of an expression whether its inferred type keeps every condition.
+	shownTypes map[*shimast.Node]bool
+	// inferredUses holds the answers of inferredTypeShape.
+	inferredUses map[inferredUse]*shape
+	// givenInstances holds the answers of givesInstanceAway.
+	givenInstances map[*shimast.Node]bool
+	// fulfilledClasses holds the answers of fulfilsItself.
+	fulfilledClasses map[*shimast.Node]bool
 	// conditions remembers hasConditions.
 	conditions map[*shape]bool
 	// analysed holds the answers of isAnalysed.
 	analysed map[*shape]bool
+	// onlyGets remembers the answers of asksOnlyGets.
+	onlyGets map[*shape]bool
 	// searched are the types that mayHaveConditions has looked at, or nil outside of it.
 	searched map[*shape]bool
 	// nestedUses counts how often each generic type stands inside of its outermost use.
@@ -364,8 +374,10 @@ func New(
 
 func newResolvedTypes() resolvedTypes {
 	return resolvedTypes{
-		conditions: map[*shape]bool{}, analysed: map[*shape]bool{}, contractDeclarations: map[*shimast.Node]bool{},
-		scope: nil, waiting: nil, unmerged: nil, searched: nil,
+		shownTypes: map[*shimast.Node]bool{}, givenInstances: map[*shimast.Node]bool{},
+		fulfilledClasses: map[*shimast.Node]bool{}, inferredUses: map[inferredUse]*shape{},
+		conditions: map[*shape]bool{}, analysed: map[*shape]bool{}, onlyGets: map[*shape]bool{},
+		contractDeclarations: map[*shimast.Node]bool{}, scope: nil, waiting: nil, unmerged: nil, searched: nil,
 		agreements: map[comparedType]agreement{}, comparing: map[shapePair]bool{},
 		incomplete: map[*shape]bool{}, confirming: map[*shape]int{},
 		identities: map[*shape]int{}, typeNumbers: map[*shimchecker.Type]int{}, identifying: map[*shape]bool{},

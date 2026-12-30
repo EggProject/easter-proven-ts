@@ -40,12 +40,12 @@ func (names nameSet) hasOne(fits func(name string) bool) bool {
 // or one shape without checks when no field is known.
 func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*shape {
 	analyzer := prover.analyzer
-	container := prover.changedType(access.Expression)
+	container := prover.indexedContainer(access.Expression)
 	names, known := analyzer.namesOfKey(access.ArgumentExpression)
 
 	elements := analyzer.elementsUnder(container, names)
 	if elements != nil && analyzer.isListPosition(access.ArgumentExpression, names) {
-		return elements
+		return slices.Concat(elements, prover.fieldsBesideList(access, names), valuesUnder(container, names))
 	}
 
 	// number[] & { label: string } also has a field that is no position of the list.
@@ -63,6 +63,79 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 	}
 
 	return askedOrAnything(found)
+}
+
+// indexedContainer is the type of an object whose values under keys are written. A class is an
+// object too, with the static index signatures of its declaration. A value written into one of
+// several classes has to satisfy the signatures of each.
+func (prover *prover) indexedContainer(object *shimast.Node) *shape {
+	parts := prover.analyzer.combinedParts(prover.analyzer.checker.GetTypeAtLocation(object))
+	name := nodeText(sourceFileOf(object), object)
+
+	var containers []*shape
+
+	for _, part := range parts {
+		if static := prover.analyzer.staticIndexes(part, name); static != nil {
+			containers = append(containers, static)
+		}
+	}
+
+	switch {
+	case len(containers) == settings.EmptyLength:
+		return prover.changedType(object)
+	case len(containers) < len(parts):
+		if other := prover.changedType(object); other != nil {
+			containers = append(containers, other)
+		}
+	default:
+	}
+
+	return newShape(shapeIntersection, name, containers...)
+}
+
+// combinedParts are the members of a union or an intersection, also those inside of one another,
+// or the type itself.
+func (analyzer *Analyzer) combinedParts(current *shimchecker.Type) []*shimchecker.Type {
+	var parts []*shimchecker.Type
+
+	for _, part := range analyzer.unionParts(current) {
+		if part.Flags()&shimchecker.TypeFlagsIntersection != noFlags {
+			parts = append(parts, part.Types()...)
+		} else {
+			parts = append(parts, part)
+		}
+	}
+
+	return parts
+}
+
+// staticIndexes is an object type with the static index signatures of the class that a type is
+// the constructor of: that of its name, of this in a static method, or typeof Prices. It is nil
+// when there are none.
+func (analyzer *Analyzer) staticIndexes(given *shimchecker.Type, name string) *shape {
+	if given.Symbol() == nil || given.ObjectFlags()&shimchecker.ObjectFlagsAnonymous == noFlags {
+		return nil
+	}
+
+	class := slices.IndexFunc(given.Symbol().Declarations(), isClassLike)
+	if class == notFound {
+		return nil
+	}
+
+	signatures := slices.DeleteFunc(
+		slices.Clone(given.Symbol().Declarations()[class].Members()), func(member *shimast.Node) bool {
+			return member.Kind != shimast.KindIndexSignature || !isStatic(member)
+		})
+	if len(signatures) == settings.EmptyLength {
+		return nil
+	}
+
+	static := newShape(shapeObject, name)
+	for _, signature := range signatures {
+		analyzer.addIndex(static, signature)
+	}
+
+	return static
 }
 
 // askedOrAnything are the types that ask something of a value, or one shape without checks.
@@ -221,9 +294,36 @@ func areSymbolNames(names nameSet) bool {
 
 // fieldsNamed are the types of the fields of an object whose names fit.
 func (prover *prover) fieldsNamed(access *shimast.ElementAccessExpression, fits func(name string) bool) []*shape {
+	return prover.fieldsOfParts(access, prover.containerParts(access), fits)
+}
+
+// fieldsBesideList are the types of the fields that a position of a list names when the object
+// is, or can be, something else than a list: number[] | { 0: Price } has a field under 0. The
+// positions of a tuple are its elements already. Where the position is not known, only a field
+// with a condition asks something of the value.
+func (prover *prover) fieldsBesideList(access *shimast.ElementAccessExpression, names nameSet) []*shape {
+	parts := slices.DeleteFunc(slices.Clone(prover.containerParts(access)), shimchecker.IsTupleType)
+	fields := prover.fieldsOfParts(access, parts, func(name string) bool {
+		return isNumberName(name) && (names == nil || names[name])
+	})
+
+	return slices.DeleteFunc(fields, func(declared *shape) bool {
+		return names == nil && !prover.analyzer.hasConditions(declared)
+	})
+}
+
+// containerParts are the types that an object can have whose value under a key is written.
+func (prover *prover) containerParts(access *shimast.ElementAccessExpression) []*shimchecker.Type {
+	return prover.analyzer.unionParts(prover.analyzer.checker.GetTypeAtLocation(access.Expression))
+}
+
+// fieldsOfParts is fieldsNamed for some of the types that the object can have.
+func (prover *prover) fieldsOfParts(
+	access *shimast.ElementAccessExpression, parts []*shimchecker.Type, fits func(name string) bool,
+) []*shape {
 	var found []*shape
 
-	for _, part := range prover.analyzer.unionParts(prover.analyzer.checker.GetTypeAtLocation(access.Expression)) {
+	for _, part := range parts {
 		for _, property := range shimchecker.Checker_getPropertiesOfType(prover.analyzer.checker, part) {
 			if fits(property.Name()) {
 				found = append(found, prover.askedOfField(access.ArgumentExpression, property, property.Name())...)
@@ -249,13 +349,9 @@ func (analyzer *Analyzer) elementsWritten(list *shape, names nameSet) []*shape {
 		return []*shape{inner.element()}
 	case shapeTuple:
 		return positionsNamed(inner, names)
-	case shapeUnion:
-		return analyzer.elementsOfAll(inner.members, names)
-	case shapeIntersection:
+	case shapeUnion, shapeIntersection:
 		// number[] & { label: string } is a list with one more field.
-		return analyzer.elementsOfAll(slices.DeleteFunc(slices.Clone(inner.members), func(member *shape) bool {
-			return analyzer.elementsWritten(member, names) == nil
-		}), names)
+		return analyzer.elementsOfAll(inner.members, names)
 	case shapeUnsupported:
 		if inner.indexed != nil {
 			// The values of a Record are those of its index (valuesUnder).
@@ -273,16 +369,8 @@ func (analyzer *Analyzer) elementsOfAll(lists []*shape, names nameSet) []*shape 
 	var elements []*shape
 
 	for _, list := range lists {
-		if isNullish(list) {
-			continue
-		}
-
-		written := analyzer.elementsWritten(list, names)
-		if written == nil {
-			return nil
-		}
-
-		for _, element := range written {
+		// A member that is no list asks for what its own fields and signatures say.
+		for _, element := range analyzer.elementsWritten(list, names) {
 			elements = analyzer.appendAlike(elements, element)
 		}
 	}

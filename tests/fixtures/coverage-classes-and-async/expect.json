@@ -199,16 +199,16 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/classes-of-one-structure.ts",
-        "line": 13,
-        "contains": ["Contract not proven for return value of made"]
+        "line": 22,
+        "contains": ["Contract violated: return value.price of madeWrong"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/classes-of-one-structure.ts",
-        "line": 16,
-        "contains": ["Contract not proven for argument tea of priceOf in passed"]
+        "line": 25,
+        "contains": ["Contract violated: argument tea.price of priceOf in passedWrong"]
       },
       {
         "code": "CP100",
@@ -461,10 +461,10 @@
         "contains": ["Contract not proven for return value of read"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/overriding-field-type.ts",
-        "line": 10,
-        "contains": ["Contract not proven for return value of read"]
+        "line": 16,
+        "contains": ["Contract violated: return value.price of readWrong"]
       },
       {
         "code": "CP200",
@@ -733,12 +733,6 @@
         "file": "src/virtual-call-in-constructor.ts",
         "line": 15,
         "contains": ["Contract not proven for return value of Tea.price"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/virtual-call-in-constructor.ts",
-        "line": 19,
-        "contains": ["Contract not proven for return value of made"]
       }
     ]
   }
