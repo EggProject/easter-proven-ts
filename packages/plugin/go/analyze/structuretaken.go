@@ -17,6 +17,32 @@ type takenElement struct {
 	variable *shimast.Symbol
 	// place is the statement of the body that takes the element, or nil when the head does.
 	place *shimast.Node
+	// paths lead to the parts of the element that a round puts into the list.
+	paths []*structuralPath
+}
+
+// repeats is how often the parts behind one field of the element can go into the list in one round.
+// Two parts behind different fields stand on different ways, which the emitted code counts apart. The
+// element that is a list, or whose fields all are read, has no field that tells the ways apart.
+func (search *stepSearch) repeats(paths []*structuralPath) int {
+	all, most, byName := settings.EmptyLength, singleArgument, map[string]int{}
+
+	for _, path := range paths {
+		all += path.times
+
+		for _, name := range path.names {
+			byName[name] += path.times
+			most = max(most, byName[name])
+		}
+	}
+
+	if byName[everyField] > settings.EmptyLength || slices.ContainsFunc(paths, func(path *structuralPath) bool {
+		return search.mayBeList(path.root)
+	}) {
+		return max(all, singleArgument)
+	}
+
+	return most
 }
 
 // walkedList finds a list that loses an element in every round and gets only lower parts
@@ -66,7 +92,7 @@ func (found *structures) takenByStep(loop *shimast.Node) *takenElement {
 		return nil
 	}
 
-	return &takenElement{list: poppedList(next), variable: symbol, place: nil}
+	return &takenElement{list: poppedList(next), variable: symbol, place: nil, paths: nil}
 }
 
 // assignmentWith is the plain assignment to a variable that is asked for among the parts of an
@@ -139,7 +165,8 @@ func (found *structures) takenByStatement(loop, statement *shimast.Node) []*take
 	for _, declaration := range declaredBy(statement) {
 		if found.keepsTaken(declaration) {
 			all = append(all, &takenElement{
-				list: poppedList(declaration.Initializer()), variable: declaration.Symbol(), place: statement,
+				list: poppedList(declaration.Initializer()), variable: declaration.Symbol(),
+				place: statement, paths: nil,
 			})
 		}
 	}
@@ -162,7 +189,9 @@ func (found *structures) takenBy(loop, assignment, place *shimast.Node) *takenEl
 		return nil
 	}
 
-	return &takenElement{list: poppedList(assignment.AsBinaryExpression().Right), variable: symbol, place: place}
+	return &takenElement{
+		list: poppedList(assignment.AsBinaryExpression().Right), variable: symbol, place: place, paths: nil,
+	}
 }
 
 // isUsedBehind reports whether every other use of a variable in a loop stands behind an assignment.
@@ -318,6 +347,8 @@ func (found *structures) walkFrom(loop *shimast.Node, taken *takenElement, list 
 		return nil
 	}
 
+	walked.repeats = search.repeats(taken.paths)
+
 	return walked
 }
 
@@ -408,7 +439,7 @@ func (search *stepSearch) addParts(growth, loop *shimast.Node, walked *loopWalk)
 		}
 
 		walked.names = withNames(walked.names, path.names...)
-		walked.repeats += path.times
+		walked.taken.paths = append(walked.taken.paths, path)
 	}
 
 	return true

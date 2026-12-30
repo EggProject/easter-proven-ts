@@ -64,8 +64,9 @@ func (found *structures) walkIn(loop *shimast.Node) *loopWalk {
 type loopWalk struct {
 	variable *shimast.Node
 	// taken is the element that a round takes from a list, or nil.
-	taken   *takenElement
-	names   []string
+	taken *takenElement
+	names []string
+	// repeats is as in loopStructure.
 	repeats int
 }
 

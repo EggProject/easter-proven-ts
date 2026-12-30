@@ -231,6 +231,21 @@
       "module": "yield-star.js",
       "expression": "module.run()",
       "returns": 5
+    },
+    {
+      "module": "deep-stacks.js",
+      "expression": "module.size(Array.from({ length: 500 }).reduce((tree) => ({ value: 1, children: [tree] }), { value: 1, children: [] }))",
+      "returns": 501
+    },
+    {
+      "module": "deep-stacks.js",
+      "expression": "module.pairs(Array.from({ length: 500 }).reduce((pair, _, place) => (place % 2 ? { first: pair, second: null } : { first: null, second: pair }), { first: null, second: null }))",
+      "returns": 501
+    },
+    {
+      "module": "deep-stacks.js",
+      "expression": "module.twice(Array.from({ length: 10 }).reduce((tree) => ({ value: 1, children: [tree] }), { value: 1, children: [] }))",
+      "returns": 2047
     }
   ]
 }
