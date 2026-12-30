@@ -202,7 +202,7 @@
         "code": "CP200",
         "file": "src/rounds.ts",
         "line": 1,
-        "contains": ["Contract not proven for end of the do...while loop in innerExecWrong."]
+        "contains": ["Contract not proven for end of the while loop in innerExecWrong."]
       },
       {
         "code": "CP200",
@@ -323,6 +323,2187 @@
         "file": "src/writes.ts",
         "line": 5,
         "contains": ["Contract not proven for end of the for loop in bytesAssertedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over all in fAddOtherKeyWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 1,
+        "contains": [
+          "all is used after it was moved into parameter argument 1 of all.add.bind at src/bound.ts:1, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over list in fPushInCallbackWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 3,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of list.push.bind at src/bound.ts:3, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 6,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of list.push.bind at src/bound.ts:6, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over firstPushOfEarlierCallWrong in fPushOfEarlierCallWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over storedPushOfOtherObjectWrong in fPushOfOtherObjectWrong."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 9,
+        "contains": [
+          "storedPushOfOtherObjectWrong is used after it was moved into parameter argument 1 of otherPushOfOtherObjectWrong.push.bind at src/bound.ts:8, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over fromPushReplacedWrong in fPushReplacedWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 14,
+        "contains": ["Contract not proven for end of the for loop in fPushToItselfIndexWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 14,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of list.push.bind at src/bound.ts:14, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 16,
+        "contains": ["End not proven for the for...of over list in fPushToItselfWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 16,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of list.push.bind at src/bound.ts:16, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the for...of over storedPushToSecondNameWrong in fPushToSecondNameWrong."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 19,
+        "contains": [
+          "storedPushToSecondNameWrong is used after it was moved into parameter argument 1 of samePushToSecondNameWrong.push.bind at src/bound.ts:18, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 22,
+        "contains": [
+          "End not proven for the for...of over storedPushWithGivenArgumentWrong in fPushWithGivenArgumentWrong."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 22,
+        "contains": [
+          "storedPushWithGivenArgumentWrong is used after it was moved into parameter argument 1 of storedPushWithGivenArgumentWrong.push.bind at src/bound.ts:21, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 24,
+        "contains": ["End not proven for the for...of over from in fReassignedWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 24,
+        "contains": [
+          "from is used after it was moved into parameter argument 1 of listReassignedWrong.push.bind at src/bound.ts:24, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over list in runListGivenToItselfWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over list in runMapCallbackOfUnknownWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 11,
+        "contains": [
+          "list is used after it was captured by the function at src/calls.ts:9, which can run after runMapCallbackOfUnknownWrong returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over list in runOwnSetMethodWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 18,
+        "contains": [
+          "list is used after it was captured by the function at src/calls.ts:17, which can run after runOwnSetMethodWrong returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 18,
+        "contains": [
+          "one is used after it was captured by the function at src/calls.ts:17, which can run after runOwnSetMethodWrong returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 19,
+        "contains": [
+          "list is used after it was captured by the function at src/calls.ts:17, which can run after runOwnSetMethodWrong returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 24,
+        "contains": ["Contract not proven for end of the while loop in runReduceGivesListWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 39,
+        "contains": [
+          "list is used after it was captured by the function at src/calls.ts:37, which can run after runStringOfUnknownWrong returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 40,
+        "contains": ["End not proven for the for...of over list in runStringOfUnknownWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 40,
+        "contains": [
+          "list is used after it was captured by the function at src/calls.ts:37, which can run after runStringOfUnknownWrong returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 50,
+        "contains": [
+          "list is used after it was captured by the function at src/calls.ts:48, which can run after runStringifyToJsonWrong returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 51,
+        "contains": [
+          "list is used after it was captured by the function at src/calls.ts:48, which can run after runStringifyToJsonWrong returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 52,
+        "contains": ["End not proven for the for...of over list in runStringifyToJsonWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 52,
+        "contains": [
+          "list is used after it was captured by the function at src/calls.ts:48, which can run after runStringifyToJsonWrong returns."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/calls.ts",
+        "line": 52,
+        "contains": [
+          "growing is used after it was moved into parameter this of JSON.stringify at src/calls.ts:52 in an earlier iteration of the loop, which stores it at src/objects.ts:53."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/calls.ts",
+        "line": 52,
+        "contains": [
+          "one is used after it was moved into parameter this of JSON.stringify at src/calls.ts:52 in an earlier iteration of the loop, which stores it at src/objects.ts:53."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 59,
+        "contains": [
+          "tasks is used after it was captured by the function at src/calls.ts:58, which can run after runTaskThatComesBackWrong returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 60,
+        "contains": ["Contract not proven for end of the while loop in runTaskThatComesBackWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 60,
+        "contains": [
+          "tasks is used after it was captured by the function at src/calls.ts:58, which can run after runTaskThatComesBackWrong returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 61,
+        "contains": [
+          "tasks is used after it was captured by the function at src/calls.ts:58, which can run after runTaskThatComesBackWrong returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/chosen.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the for...of loop in totalOwnFunctionWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/chosen.ts",
+        "line": 3,
+        "contains": [
+          "values is used after it was captured by the function at src/chosen.ts:2, which can run after totalOwnFunctionWrong returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/classes.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over listErrorMessageConvertedWrong in runErrorMessageConvertedWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over list in sumApplyAddsToArgumentWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of addApplyAddsToArgumentWrong.apply at src/handed.ts:2, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over list in sumApplyWithTheListWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 5,
+        "contains": [
+          "x is used after it was moved into parameter argument 2 of addApplyWithTheListWrong.apply at src/handed.ts:5 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 5,
+        "contains": [
+          "given is used after it was moved into parameter argument 2 of addApplyWithTheListWrong.apply at src/handed.ts:5 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over list in sumBoundAddsToArgumentWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 8,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of addBoundAddsToArgumentWrong.bind at src/handed.ts:8 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over list in sumBoundInAConstantWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 11,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of addBoundInAConstantWrong.bind at src/handed.ts:11, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 14,
+        "contains": ["End not proven for the for...of over list in sumCallAddsToArgumentWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 14,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of addCallAddsToArgumentWrong.call at src/handed.ts:14 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 17,
+        "contains": ["End not proven for the for...of over list in sumCallAddsToThisByArrowWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 17,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of addCallAddsToThisByArrowWrong.call at src/handed.ts:17 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 20,
+        "contains": ["End not proven for the for...of over list in sumCallAddsToThisWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 20,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of addCallAddsToThisWrong.call at src/handed.ts:20 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 23,
+        "contains": ["End not proven for the for...of over list in sumReflectAddsToArgumentWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 23,
+        "contains": [
+          "list is used after it was moved into parameter argument 3 of Reflect.apply at src/handed.ts:23, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 26,
+        "contains": ["End not proven for the for...of over list in sumReflectAddsToThisWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 26,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of Reflect.apply at src/handed.ts:26 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 29,
+        "contains": ["Contract not proven for end of the while loop in sumWhileBoundThisWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 29,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of addWhileBoundThisWrong.bind at src/handed.ts:29 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 29,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of addWhileBoundThisWrong.bind at src/handed.ts:29 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 32,
+        "contains": ["Contract not proven for end of the while loop in sumWhileBoundWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 32,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of addWhileBoundWrong.bind at src/handed.ts:32 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 32,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of addWhileBoundWrong.bind at src/handed.ts:32 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 35,
+        "contains": ["Contract not proven for end of the while loop in sumWhileCallWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 35,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of addWhileCallWrong.call at src/handed.ts:35 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 35,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of addWhileCallWrong.call at src/handed.ts:35 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 38,
+        "contains": ["Contract not proven for end of the while loop in sumWhileReflectThisWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 38,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of Reflect.apply at src/handed.ts:38 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 38,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of Reflect.apply at src/handed.ts:38 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/handed.ts",
+        "line": 41,
+        "contains": ["Contract not proven for end of the while loop in sumWhileThisWrong."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 41,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of addWhileThisWrong.call at src/handed.ts:41 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/handed.ts",
+        "line": 41,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of addWhileThisWrong.call at src/handed.ts:41 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in fAddedAgainWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in fBeforeTheLoopWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the while loop in fCaughtWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in fClearedMayBeEmptyWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 9,
+        "contains": ["Contract not proven for end of the while loop in fContinueOuterWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over set in fContinueOuterWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 11,
+        "contains": ["Contract not proven for end of the while loop in fEmptyingBreaksFirstWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over set in fEmptyingBreaksFirstWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 13,
+        "contains": ["Contract not proven for end of the while loop in fEmptyingMayBeEmptyWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 15,
+        "contains": ["Contract not proven for end of the while loop in fFilledByACallbackWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 17,
+        "contains": [
+          "Contract not proven for end of the while loop in QueueFilledByAMethodWrong.run."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 19,
+        "contains": ["Contract not proven for end of the while loop in fFilledByTheSameListWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/keys.ts",
+        "line": 20,
+        "contains": [
+          "both and both are passed to fFilledByTheSameListWrong together, and parameter set of fFilledByTheSameListWrong can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 22,
+        "contains": ["Contract not proven for end of the while loop in fFilledByTheSameSetWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/keys.ts",
+        "line": 23,
+        "contains": [
+          "both and both are passed to fFilledByTheSameSetWrong together, and parameter set of fFilledByTheSameSetWrong can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 25,
+        "contains": ["Contract not proven for end of the while loop in fNestedQueueWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 27,
+        "contains": ["Contract not proven for end of the while loop in fNotAskedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 29,
+        "contains": ["Contract not proven for end of the while loop in fOneBranchWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 31,
+        "contains": ["Contract not proven for end of the while loop in fOtherKeyWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 33,
+        "contains": ["Contract not proven for end of the while loop in fOtherMapWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 35,
+        "contains": ["Contract not proven for end of the while loop in fReplacedVariableWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 37,
+        "contains": ["Contract not proven for end of the while loop in fSecondOfPatternWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 39,
+        "contains": ["Contract not proven for end of the while loop in fThrownInForWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 39,
+        "contains": ["End not proven for the for...of over set in fThrownInForWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 42,
+        "contains": ["Contract not proven for end of the while loop in fTryInFrontWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 44,
+        "contains": ["Contract not proven for end of the while loop in fUnionOfSetAndMapWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 46,
+        "contains": ["Contract not proven for end of the while loop in fValueForKeyWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/keys.ts",
+        "line": 48,
+        "contains": ["Contract not proven for end of the while loop in fWithAnAwaitWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the for loop in runMapGrowsWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in fAskedForNothingWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the while loop in fFilledAgainWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing.ts",
+        "line": 8,
+        "contains": ["Contract not proven for end of the while loop in fFilledByAFunctionWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing.ts",
+        "line": 11,
+        "contains": ["Contract not proven for end of the while loop in fFilledByAPatternWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing.ts",
+        "line": 14,
+        "contains": ["Contract not proven for end of the while loop in fOneBranchWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing.ts",
+        "line": 17,
+        "contains": ["Contract not proven for end of the while loop in fOrConditionWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing.ts",
+        "line": 20,
+        "contains": ["Contract not proven for end of the while loop in fOtherNothingWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing.ts",
+        "line": 23,
+        "contains": ["Contract not proven for end of the while loop in fOtherVariableWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbered.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over list in fAlsoPushedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbered.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over list in fConstantPlaceWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbered.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over eachGeneratorWrong(list) in fGeneratorWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbered.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over list in fWrittenAtAVariableWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbered.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over list in fWrittenBehindTheLengthWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbered.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over list in fWrittenInAFunctionBehindWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 1,
+        "contains": [
+          "Contract not proven for end of the for loop in BasketApplyIndexWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketApplyOfWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketAssignedFieldWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketAssignedParameterWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 9,
+        "contains": [
+          "Contract not proven for end of the for loop in BasketBoundIndexWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 9,
+        "contains": [
+          "a is used after it was moved into parameter argument 1 of a.addFrom.bind at src/objects.ts:9, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketBoundOfWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 11,
+        "contains": [
+          "a is used after it was moved into parameter argument 1 of a.addFrom.bind at src/objects.ts:11, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 13,
+        "contains": [
+          "Contract not proven for end of the for loop in BasketByKeyIndexWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 13,
+        "contains": [
+          "a and a are passed to a['addFrom'] together, and parameter this of a['addFrom'] can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketByKeyOfWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 15,
+        "contains": [
+          "a and a are passed to a['addFrom'] together, and parameter this of a['addFrom'] can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 17,
+        "contains": [
+          "Contract not proven for end of the for loop in BasketCallbackIndexWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/objects.ts",
+        "line": 17,
+        "contains": ["(anonymous function) needs an explicit return type annotation."]
+      },
+      {
+        "code": "CP001",
+        "file": "src/objects.ts",
+        "line": 17,
+        "contains": ["Parameter one of (anonymous function) needs an explicit type annotation."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/objects.ts",
+        "line": 17,
+        "contains": [
+          "a cannot be moved into parameter this of a.addFrom, which stores it at src/objects.ts:53: a is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketCallbackOfWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/objects.ts",
+        "line": 19,
+        "contains": ["(anonymous function) needs an explicit return type annotation."]
+      },
+      {
+        "code": "CP001",
+        "file": "src/objects.ts",
+        "line": 19,
+        "contains": ["Parameter one of (anonymous function) needs an explicit type annotation."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/objects.ts",
+        "line": 19,
+        "contains": [
+          "a cannot be moved into parameter this of a.addFrom, which stores it at src/objects.ts:53: a is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 21,
+        "contains": ["End not proven for the for...of over other.#items in run."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 21,
+        "contains": [
+          "other is used after it was captured by the function at src/objects.ts:21, which can run after BasketFunctionWithThisWrong.addFrom returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 23,
+        "contains": [
+          "onlyGivenBackWrong is returned: onlyGivenBackWrong is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 23,
+        "contains": [
+          "this is stored in onlyGivenBackWrong, a variable declared outside this function: this is the object the constructor makes, and the caller of the constructor gets it."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 23,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketGivenBackWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 25,
+        "contains": [
+          "Contract not proven for end of the for loop in BasketInterfaceIndexWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 25,
+        "contains": [
+          "adderInterfaceIndexWrong and a are passed to adderInterfaceIndexWrong.addFrom together, and parameter this of adderInterfaceIndexWrong.addFrom can change them: readonly does not bind the function that is called."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 27,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketInterfaceOfWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 27,
+        "contains": [
+          "adderInterfaceOfWrong and a are passed to adderInterfaceOfWrong.addFrom together, and parameter this of adderInterfaceOfWrong.addFrom can change them: readonly does not bind the function that is called."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 29,
+        "contains": [
+          "End not proven for the for...of over from.items in BasketPrivateFieldFunctionWrong.move."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 29,
+        "contains": [
+          "one and one are passed to BasketPrivateFieldFunctionWrong.move together, and parameter to of BasketPrivateFieldFunctionWrong.move can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 31,
+        "contains": ["Contract not proven for end of the for loop in BasketSameIndexWrong.addFrom."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 31,
+        "contains": [
+          "a and a are passed to a.addFrom together, and parameter this of a.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 33,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketSameOfWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 33,
+        "contains": [
+          "a and a are passed to a.addFrom together, and parameter this of a.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 35,
+        "contains": [
+          "Contract not proven for end of the for loop in BasketSecondNameIndexWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 35,
+        "contains": [
+          "a and bSecondNameIndexWrong are passed to a.addFrom together, and parameter this of a.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 37,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketSecondNameOfWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 37,
+        "contains": [
+          "a and bSecondNameOfWrong are passed to a.addFrom together, and parameter this of a.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 39,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketSharedListWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 41,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketStaticListWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 43,
+        "contains": [
+          "Contract not proven for end of the for loop in BasketSwappedAwaitIndexWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 43,
+        "contains": [
+          "secondSwappedAwaitIndexWrong is used after it was moved into parameter other of first.addFrom at src/objects.ts:43, which stores it at src/objects.ts:5."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 43,
+        "contains": [
+          "first is used after it was moved into parameter this of first.addFrom at src/objects.ts:43, which stores it at src/objects.ts:53."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 45,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketSwappedAwaitWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 45,
+        "contains": [
+          "secondSwappedAwaitWrong is used after it was moved into parameter other of first.addFrom at src/objects.ts:45, which stores it at src/objects.ts:5."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 45,
+        "contains": [
+          "first is used after it was moved into parameter this of first.addFrom at src/objects.ts:45, which stores it at src/objects.ts:53."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketSwappedCallbackWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": [
+          "End not proven for the recursion BasketSwappedCallbackWrong.addFrom -> (anonymous function) -> BasketSwappedCallbackWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": [
+          "first is used after it was captured by the function at src/objects.ts:47, which can run after fSwappedCallbackWrong returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": [
+          "secondSwappedCallbackWrong is used after it was captured by the function at src/objects.ts:47, which can run after fSwappedCallbackWrong returns."
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": ["(anonymous function) needs an explicit return type annotation."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": [
+          "first and () => { secondSwappedCallbackWrong.addFrom(first, () => {}); } are passed to first.addFrom together, and parameter this of first.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": [
+          "secondSwappedCallbackWrong and () => { secondSwappedCallbackWrong.addFrom(first, () => {}); } are passed to first.addFrom together, and parameter other of first.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": [
+          "secondSwappedCallbackWrong cannot be moved into parameter this of secondSwappedCallbackWrong.addFrom, which stores it at src/objects.ts:53: secondSwappedCallbackWrong is captured from the function this function is written in, and this function can run more than once."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": [
+          "first cannot be moved into parameter other of secondSwappedCallbackWrong.addFrom, which stores it at src/objects.ts:5: first is captured from the function this function is written in, and this function can run more than once."
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/objects.ts",
+        "line": 47,
+        "contains": ["(anonymous function) needs an explicit return type annotation."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 49,
+        "contains": [
+          "secondSwappedGeneratorWrong is used after it was moved into parameter other of first.addFrom at src/objects.ts:49, which stores it at src/objects.ts:5."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 49,
+        "contains": [
+          "first is used after it was moved into parameter this of first.addFrom at src/objects.ts:49, which stores it at src/objects.ts:53."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 49,
+        "contains": ["Contract not proven for end of the while loop in fSwappedGeneratorWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/objects.ts",
+        "line": 51,
+        "contains": [
+          "firstSwappedInAFunctionWrong is returned: firstSwappedInAFunctionWrong is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 51,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketSwappedInAFunctionWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 51,
+        "contains": [
+          "End not proven for the recursion BasketSwappedInAFunctionWrong.addFrom -> (anonymous function) -> BasketSwappedInAFunctionWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/objects.ts",
+        "line": 51,
+        "contains": [
+          "secondSwappedInAFunctionWrong cannot be moved into parameter other of aSwappedInAFunctionWrong().addFrom, which stores it at src/objects.ts:5: secondSwappedInAFunctionWrong is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/objects.ts",
+        "line": 51,
+        "contains": ["(anonymous function) needs an explicit return type annotation."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/objects.ts",
+        "line": 51,
+        "contains": [
+          "secondSwappedInAFunctionWrong cannot be moved into parameter this of secondSwappedInAFunctionWrong.addFrom, which stores it at src/objects.ts:53: secondSwappedInAFunctionWrong is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/objects.ts",
+        "line": 51,
+        "contains": [
+          "firstSwappedInAFunctionWrong cannot be moved into parameter other of secondSwappedInAFunctionWrong.addFrom, which stores it at src/objects.ts:5: firstSwappedInAFunctionWrong is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/objects.ts",
+        "line": 51,
+        "contains": ["(anonymous function) needs an explicit return type annotation."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 53,
+        "contains": [
+          "End not proven for the for...of over other.#items in BasketSwappedRecursionWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 53,
+        "contains": [
+          "this is used after it was moved into parameter other of other.addFrom at src/objects.ts:53 in an earlier iteration of the loop, which stores it at src/objects.ts:53."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 53,
+        "contains": [
+          "other is used after it was moved into parameter this of other.addFrom at src/objects.ts:53 in an earlier iteration of the loop, which stores it at src/objects.ts:53."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 53,
+        "contains": [
+          "End not proven for the recursion BasketSwappedRecursionWrong.addFrom -> BasketSwappedRecursionWrong.addFrom."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/objects.ts",
+        "line": 53,
+        "contains": [
+          "this is used after it was moved into parameter other of other.addFrom at src/objects.ts:53 in an earlier iteration of the loop, which stores it at src/objects.ts:53."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/order.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in fSkipSpacesThenBackWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/order.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in fSkipSpacesThenNoneWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/order.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for end of the while loop in fSkipSpacesThenOneTooSmallWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/order.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for end of the while loop in fSkipSpacesThenOneTooSmallWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/patterns.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in fControlAnyNumberWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/patterns.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for end of the for loop in fHarmlessEscapeAnyNumberWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/patterns.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the for loop in fPairAnyNumberWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-limits.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in tableLengthReadLaterWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-limits.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the for loop in tableLengthRisesWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion fAtBehindWrong -> fAtBehindWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion fAtNotShorterWrong -> fAtNotShorterWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the recursion fBinaryLimitRisesWrong -> fBinaryLimitRisesWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 9,
+        "contains": ["End not proven for the recursion fBinaryWrong -> fBinaryWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the recursion fCharAtInvertedWrong -> fCharAtInvertedWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 13,
+        "contains": ["End not proven for the recursion fCharAtWrong -> fCharAtWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the recursion gcdDivisorNotANumberWrong -> gcdDivisorNotANumberWrong."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/recursion.ts",
+        "line": 17,
+        "contains": [
+          "Endless recursion: gcdDivisorOtherWayWrong -> gcdDivisorOtherWayWrong calls itself again with the same arguments."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the recursion gcdDivisorSwappedWrong -> gcdDivisorSwappedWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 21,
+        "contains": [
+          "End not proven for the recursion fFillKeptListGrowsWrong -> fFillKeptListGrowsWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 23,
+        "contains": [
+          "End not proven for the recursion fFillLimitGrowsWrong -> fFillLimitGrowsWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 25,
+        "contains": ["End not proven for the recursion fFillSameWrong -> fFillSameWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 27,
+        "contains": ["End not proven for the recursion fFillWrong -> fFillWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 29,
+        "contains": ["End not proven for the recursion fLengthLongerWrong -> fLengthLongerWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 31,
+        "contains": ["End not proven for the recursion fLengthSameWrong -> fLengthSameWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 33,
+        "contains": [
+          "End not proven for the recursion fLengthThenPushWrong -> fLengthThenPushWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 35,
+        "contains": [
+          "End not proven for the recursion fLetterInvertedWrong -> fLetterInvertedWrong."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/recursion.ts",
+        "line": 37,
+        "contains": [
+          "Contract violated: return value of fLetterOutsideWrong can break PositiveNumber (Number.isFinite(value) && value > 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 39,
+        "contains": ["Contract not proven for end of the while loop in fLoopConstantWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 41,
+        "contains": ["End not proven for the recursion fNegativeFallsWrong -> fNegativeFallsWrong."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/recursion.ts",
+        "line": 41,
+        "contains": [
+          "Contract violated: argument n of fNegativeFallsWrong in fNegativeFallsWrong can break NegativeOrZeroInteger (Number.isInteger(value) && value <= 0 && value >= -9007199254740991)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/recursion.ts",
+        "line": 43,
+        "contains": [
+          "Endless recursion: fNegativeStaysWrong -> fNegativeStaysWrong calls itself again with the same arguments."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 45,
+        "contains": [
+          "End not proven for the recursion fOptionalBecomesAbsentWrong -> fOptionalBecomesAbsentWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 47,
+        "contains": ["End not proven for the recursion fOptionalWrong -> fOptionalWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 49,
+        "contains": ["End not proven for the recursion fPadConstantWrong -> fPadConstantWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 51,
+        "contains": ["End not proven for the recursion fPadEmptyWrong -> fPadEmptyWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 53,
+        "contains": [
+          "End not proven for the recursion fPadLimitIsLongerWrong -> fPadLimitIsLongerWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 55,
+        "contains": ["End not proven for the recursion fPadLimitMovesWrong -> fPadLimitMovesWrong."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/recursion.ts",
+        "line": 55,
+        "contains": [
+          "Contract violated: argument width of fPadLimitMovesWrong in fPadLimitMovesWrong can break PositiveOrZeroInteger (Number.isInteger(value) && value >= 0 && value <= 9007199254740991)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 57,
+        "contains": ["End not proven for the recursion fPadNoNumberWrong -> fPadNoNumberWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 59,
+        "contains": ["End not proven for the recursion fPadVariableWrong -> fPadVariableWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 61,
+        "contains": [
+          "End not proven for the recursion fSliceEndMinusZeroWrong -> fSliceEndMinusZeroWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 63,
+        "contains": [
+          "End not proven for the recursion fSliceEndOtherListWrong -> fSliceEndOtherListWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 65,
+        "contains": ["End not proven for the recursion fSliceEndPlusWrong -> fSliceEndPlusWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 67,
+        "contains": ["End not proven for the recursion fSliceEndWholeWrong -> fSliceEndWholeWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 69,
+        "contains": ["End not proven for the recursion fSpliceBehindWrong -> fSpliceBehindWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 71,
+        "contains": ["End not proven for the recursion fSpliceInsertsWrong -> fSpliceInsertsWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 73,
+        "contains": ["End not proven for the recursion fSpliceNoneWrong -> fSpliceNoneWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 75,
+        "contains": ["End not proven for the recursion fSubstringBothWrong -> fSubstringBothWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 77,
+        "contains": ["End not proven for the recursion fSubstringEndWrong -> fSubstringEndWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 79,
+        "contains": [
+          "End not proven for the recursion fSubstringSwappedWrong -> fSubstringSwappedWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion.ts",
+        "line": 81,
+        "contains": ["End not proven for the recursion fTrimWrong -> fTrimWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-of-numbers.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over values in fConditionMayFailWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-of-numbers.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over values in fContinueInFrontWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-of-numbers.ts",
+        "line": 7,
+        "contains": ["End not proven for the for...of over values in fFinallyGoesOnWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-of-numbers.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over values in fInAFinallyWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-of-numbers.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over values in fInnerBreakWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-of-numbers.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over values in fLimitChangesWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rounds-of-numbers.ts",
+        "line": 15,
+        "contains": ["End not proven for the for...of over values in fThrowCaughtWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in fAliasGrowsWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/search.ts",
+        "line": 2,
+        "contains": [
+          "list and list are passed to fAliasGrowsWrong together, and parameter other of fAliasGrowsWrong can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in fConstantStartWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 6,
+        "contains": ["Contract not proven for end of the while loop in fEmptyNeedleLengthWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 8,
+        "contains": ["Contract not proven for end of the while loop in fEmptyNeedleWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 10,
+        "contains": ["Contract not proven for end of the while loop in fFieldGrowsWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 12,
+        "contains": ["Contract not proven for end of the while loop in fFromSamePlaceWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 14,
+        "contains": ["Contract not proven for end of the while loop in fHalfStepWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 16,
+        "contains": ["Contract not proven for end of the while loop in fLastIndexBelowZeroWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 18,
+        "contains": ["Contract not proven for end of the while loop in fLastIndexWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 20,
+        "contains": ["Contract not proven for end of the while loop in fListGrowsWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 22,
+        "contains": ["Contract not proven for end of the while loop in fListStartBelowZeroWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 24,
+        "contains": ["Contract not proven for end of the while loop in fListTextUnionWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 26,
+        "contains": ["Contract not proven for end of the while loop in fNeedleChangesWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 28,
+        "contains": ["Contract not proven for end of the while loop in fNeedleLongerStepWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 30,
+        "contains": ["Contract not proven for end of the while loop in fNotAskedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 32,
+        "contains": ["Contract not proven for end of the while loop in fOtherTextWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 34,
+        "contains": ["Contract not proven for end of the while loop in fPositionBelowZeroWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 36,
+        "contains": ["Contract not proven for end of the while loop in fStartsAgainWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 38,
+        "contains": ["Contract not proven for end of the while loop in fSteppedBackWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/search.ts",
+        "line": 40,
+        "contains": ["Contract not proven for end of the while loop in fTextGrowsWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in runEmptiedInBranchWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in runEmptiedThenFilledWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the while loop in runFieldAliasWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 10,
+        "contains": ["Contract not proven for end of the while loop in RunnerFieldCalledWrong.run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 13,
+        "contains": ["Contract not proven for end of the while loop in runFieldOtherObjectWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 15,
+        "contains": ["Contract not proven for end of the while loop in runFieldRestPushedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 17,
+        "contains": ["Contract not proven for end of the while loop in runLengthAboveLimitWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 19,
+        "contains": ["Contract not proven for end of the while loop in runLengthToLimitWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 21,
+        "contains": ["Contract not proven for end of the while loop in runLimitMovesTwinWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 23,
+        "contains": ["Contract not proven for end of the while loop in runLimitMovesWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 27,
+        "contains": ["Contract not proven for end of the while loop in runRestAliasGrowsWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 33,
+        "contains": ["Contract not proven for end of the while loop in runRestGivenAwayWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 38,
+        "contains": ["Contract not proven for end of the while loop in runRestOfAnotherWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 43,
+        "contains": ["Contract not proven for end of the while loop in runSliceFromEndStartWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 48,
+        "contains": ["Contract not proven for end of the while loop in runSliceZeroEndWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 51,
+        "contains": ["Contract not proven for end of the while loop in runSpliceBehindWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 53,
+        "contains": ["Contract not proven for end of the while loop in runSpliceOtherLengthWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 55,
+        "contains": ["Contract not proven for end of the while loop in runSplicePlusWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 57,
+        "contains": ["Contract not proven for end of the while loop in runSplicePutsInWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorter.ts",
+        "line": 59,
+        "contains": ["Contract not proven for end of the while loop in runSpliceZeroCountWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in runCapturedCounterWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values.ts",
+        "line": 12,
+        "contains": ["Contract not proven for end of the for loop in runCapturedListWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values.ts",
+        "line": 19,
+        "contains": ["Contract not proven for end of the for loop in runChoiceMovesWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values.ts",
+        "line": 23,
+        "contains": ["Contract not proven for end of the for loop in runFallbackGrowsWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values.ts",
+        "line": 31,
+        "contains": ["Contract not proven for end of the for loop in runRowIndexMovesWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 6,
+        "contains": ["Contract not proven for end of the for loop in fFieldAsLimitWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 15,
+        "contains": ["Contract not proven for end of the for loop in fIndexStandsWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 25,
+        "contains": ["Contract not proven for end of the for loop in fLimitRisesWhileWaitingWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 34,
+        "contains": ["Contract not proven for end of the for loop in fLimitRisesWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/waiting.ts",
+        "line": 42,
+        "contains": ["Contract not proven for end of the for loop in fWrappedCallbackWrong."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/keys.ts",
+        "line": 48,
+        "contains": ["Not proven that fWithAnAwaitWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/objects.ts",
+        "line": 43,
+        "contains": [
+          "Not proven that BasketSwappedAwaitIndexWrong.addFrom goes on after this await"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/objects.ts",
+        "line": 43,
+        "contains": ["Not proven that fSwappedAwaitIndexWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/objects.ts",
+        "line": 43,
+        "contains": ["Not proven that fSwappedAwaitIndexWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/objects.ts",
+        "line": 45,
+        "contains": ["Not proven that BasketSwappedAwaitWrong.addFrom goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/objects.ts",
+        "line": 45,
+        "contains": ["Not proven that fSwappedAwaitWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/objects.ts",
+        "line": 45,
+        "contains": ["Not proven that fSwappedAwaitWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/waiting.ts",
+        "line": 2,
+        "contains": ["Not proven that waitFieldAsLimitWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/waiting.ts",
+        "line": 6,
+        "contains": ["Not proven that fFieldAsLimitWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/waiting.ts",
+        "line": 9,
+        "contains": ["Not proven that gFieldAsLimitWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/waiting.ts",
+        "line": 15,
+        "contains": ["Not proven that fIndexStandsWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/waiting.ts",
+        "line": 25,
+        "contains": ["Not proven that fLimitRisesWhileWaitingWrong goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/waiting.ts",
+        "line": 34,
+        "contains": ["Not proven that fLimitRisesWrong goes on after this await"]
       }
     ]
   }

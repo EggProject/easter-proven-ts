@@ -199,16 +199,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/another-object-of-the-class.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for the for...of over other.#items in Basket.addFrom",
-          "this.#items.push(value) at src/another-object-of-the-class.ts:6 can add an element to other.#items during the traversal",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/another-program-can-read-a-private-set.ts",
         "line": 5,
         "contains": [
