@@ -207,7 +207,7 @@ func (search *valueSearch) usesOf(symbol *shimast.Symbol, declaration *shimast.N
 		symbol: symbol, declaration: declaration, growth: nil, places: nil, others: nil,
 		// A variable of var is the same one in every round of a loop.
 		isFixed: !analyzer.isAssignedAnywhere(symbol) &&
-			(declaration.Kind == shimast.KindVariableDeclaration && isBlockScoped(declaration) ||
+			(declaration.Kind == shimast.KindVariableDeclaration && isBlockVariable(declaration) ||
 				search.found.isGivenAlone(declaration)),
 	}
 

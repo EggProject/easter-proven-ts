@@ -387,7 +387,7 @@ func returnedBy(function *shimast.Node) []*shimast.Node {
 // object before its construction ends: a value that has this in it is none that the search
 // knows, so a cycle over this is found where the value is made.
 func (search *valueSearch) construction(call *shimast.Node) {
-	class := search.found.classNamed(call.Expression())
+	class := search.found.endingClassNamed(call.Expression())
 	if class == nil {
 		search.fail(call, unknownValueMade)
 
@@ -429,7 +429,7 @@ func (found *structures) chainOf(class *shimast.Node) ([]*shimast.Node, bool) {
 	chain := []*shimast.Node{class}
 
 	for extendedBy(class) != nil {
-		class = found.classNamed(extendedBy(class))
+		class = found.endingClassNamed(extendedBy(class))
 		if class == nil || slices.Contains(chain, class) {
 			return nil, false
 		}
@@ -456,8 +456,8 @@ func (found *structures) makesNewObjects(class *shimast.Node) bool {
 	return isKnown
 }
 
-// classNamed is the class that an expression names or is, or nil.
-func (found *structures) classNamed(name *shimast.Node) *shimast.Node {
+// endingClassNamed is the class that an expression names or is, or nil.
+func (found *structures) endingClassNamed(name *shimast.Node) *shimast.Node {
 	name = skipOuter(name)
 	if name.Kind != shimast.KindIdentifier {
 		return classIn(name)

@@ -43,21 +43,30 @@ type edit struct {
 
 // fileEdits collects the runtime checks for one source file.
 type fileEdits struct {
-	file    *shimast.SourceFile
-	helpers map[string]*shape
+	analyzer *Analyzer
+	file     *shimast.SourceFile
+	helpers  map[string]*shape
+	names    map[*shape]string
 	// lastNumbers are the numbers of the last names with each base (uniqueName).
 	lastNumbers map[string]int
-	names       map[*shape]string
-	// remembered are the shapes that contain themselves.
-	remembered rememberedChecks
-	prefix     string
-	edits      []edit
+	// recursions tell which shapes are recursive.
+	recursions map[*shape]recursion
+	// classes are the classes of the standard library the helpers check.
+	classes map[string]bool
+	prefix  string
+	edits   []edit
 	// checksArrays is set when a helper checks an array or a tuple, which
 	// needs the captured Array.isArray.
 	checksArrays bool
 	// checksResolved is set when a function returns a Promise whose resolved
 	// value is checked, which needs the checkResolved helper.
 	checksResolved bool
+	// checksPatterns is set when a helper checks a template literal type.
+	checksPatterns bool
+	// checksCase is set when one of them has a place such as Uppercase<string>.
+	checksCase bool
+	// visits is set when a helper checks a recursive type.
+	visits bool
 	// checksSizes, checksSteps, checksCallbacks, checksLimits, checksTypes and
 	// checksFound are set for the checks that keep a loop from being endless, each of which needs helpers of
 	// its own.
@@ -81,23 +90,27 @@ type fileEdits struct {
 	notesParts   bool
 	// countsWalks is set when a loop counts the objects that it walks.
 	countsWalks bool
-	// remembersParts is set when a check remembers the values that it has met.
-	remembersParts bool
 	// states is the number of variables that these checks declare.
 	states int
 }
 
-func newFileEdits(file *shimast.SourceFile) *fileEdits {
+func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 	return &fileEdits{
-		file:    file,
-		prefix:  generatedPrefix(string(file.FileName())),
-		helpers: map[string]*shape{}, lastNumbers: map[string]int{},
-		names:      map[*shape]string{},
-		remembered: rememberedChecks{judged: map[*shape]bool{}, remembers: map[*shape]bool{}},
-		edits:      nil,
+		analyzer:    analyzer,
+		file:        file,
+		prefix:      generatedPrefix(string(file.FileName())),
+		helpers:     map[string]*shape{},
+		names:       map[*shape]string{},
+		lastNumbers: map[string]int{},
+		recursions:  map[*shape]recursion{},
+		classes:     map[string]bool{},
+		edits:       nil,
 
 		checksArrays:      false,
 		checksResolved:    false,
+		checksPatterns:    false,
+		checksCase:        false,
+		visits:            false,
 		checksSizes:       false,
 		checksSteps:       false,
 		checksCallbacks:   false,
@@ -112,7 +125,6 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		checksCycles:      false,
 		notesParts:        false,
 		countsWalks:       false,
-		remembersParts:    false,
 		states:            settings.EmptyLength,
 	}
 }
@@ -257,6 +269,12 @@ func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.No
 	var entry []string
 
 	for _, parameter := range functionNode.Parameters() {
+		if isPattern(parameter.Name()) && parameter.Type() != nil {
+			entry = append(entry, analyzer.patternChecks(edits, parameter, name)...)
+
+			continue
+		}
+
 		if call, checked := analyzer.entryCheck(edits, parameter, name); checked {
 			entry = append(entry, call)
 		}
@@ -270,8 +288,7 @@ func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.No
 func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, name string) (string, bool) {
 	parameterDeclaration := parameter.AsParameterDeclaration()
 	if parameterDeclaration.Type == nil || parameter.Name() == nil ||
-		parameter.Name().Kind != shimast.KindIdentifier ||
-		isThisParameter(parameter) {
+		parameter.Name().Kind != shimast.KindIdentifier || analyzer.isUnusedReceiver(parameter) {
 		return "", false
 	}
 
@@ -300,8 +317,14 @@ func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, 
 	return call, true
 }
 
-// instrumentBlock inserts the entry checks after the opening brace (after a
-// leading super(...) call in a constructor) and wraps every return.
+// isUnusedReceiver reports whether a parameter is this: void, also through an alias. It says that the
+// function does not use this, and any object can be there.
+func (analyzer *Analyzer) isUnusedReceiver(parameter *shimast.Node) bool {
+	return isThisParameter(parameter) && analyzer.shapeOf(parameter.Type()).void
+}
+
+// instrumentBlock inserts the entry checks at the start of a function and wraps
+// every return.
 func (analyzer *Analyzer) instrumentBlock(
 	edits *fileEdits,
 	functionNode *shimast.Node,
@@ -312,14 +335,14 @@ func (analyzer *Analyzer) instrumentBlock(
 	body := functionNode.Body()
 
 	if len(entry) > settings.EmptyLength {
-		edits.insert(entryPosition(functionNode), " "+strings.Join(entry, "; ")+";")
+		edits.insert(entryPosition(functionNode), entryStatements(functionNode, strings.Join(entry, endStatement)))
 	}
 
 	analyzer.wrapReturns(edits, body, returns, name)
 }
 
 // entryPosition is the place in the body of a function where the checks of its parameters
-// run: behind a leading super(...) call, which stays first.
+// run: behind the statement that stays in front of them.
 func entryPosition(function *shimast.Node) int {
 	body := function.Body()
 	start := skipTrivia(sourceFileOf(function).Text(), body.Pos())
@@ -328,13 +351,21 @@ func entryPosition(function *shimast.Node) int {
 		return start
 	}
 
-	statements := body.AsBlock().Statements.Nodes
-	if function.Kind == shimast.KindConstructor && len(statements) > settings.EmptyLength &&
-		isSuperCall(statements[settings.FirstElement]) {
-		return statements[settings.FirstElement].End()
+	if first := statementBeforeChecks(function); first != nil {
+		return first.End()
 	}
 
 	return start + len("{")
+}
+
+// entryStatements is the text of statements at entryPosition. The semicolon in front ends a
+// statement that is written without one.
+func entryStatements(function *shimast.Node, statements string) string {
+	if statementBeforeChecks(function) == nil {
+		return settings.Space + statements + ";"
+	}
+
+	return endStatement + statements + ";"
 }
 
 // instrumentExpressionBody wraps the body of an expression-bodied arrow
@@ -356,7 +387,7 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 		prefix.WriteString(check + ", ")
 	}
 
-	if checker := edits.checkerName(returns.shape); checker != "" {
+	if checker := analyzer.exitChecker(edits, body, returns); checker != "" {
 		edits.insert(start, prefix.String()+edits.exitHelper(returns)+"((")
 		location := analyzer.location(edits.file, body)
 		edits.insertClosing(start, body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
@@ -368,6 +399,26 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 		edits.insert(start, prefix.String()+settings.OpenParenthesis)
 		edits.insertClosing(start, body.End(), "))")
 	}
+}
+
+// statementBeforeChecks is the last statement of a function that has to stay
+// before the checks, or nil: a directive such as "use server", which counts only
+// before every other statement, or a leading super(...) call.
+func statementBeforeChecks(functionNode *shimast.Node) *shimast.Node {
+	var last *shimast.Node
+
+	for _, statement := range functionNode.Body().AsBlock().Statements.Nodes {
+		switch {
+		case isDirective(statement):
+			last = statement
+		case functionNode.Kind == shimast.KindConstructor && isSuperCall(statement):
+			return statement
+		default:
+			return last
+		}
+	}
+
+	return last
 }
 
 func isSuperCall(node *shimast.Node) bool {
@@ -387,7 +438,7 @@ func (analyzer *Analyzer) wrapReturns(
 	returns returnTypeContracts,
 	name string,
 ) {
-	if edits.checkerName(returns.shape) == "" {
+	if returns.shape.kind == shapeAnything {
 		return
 	}
 
@@ -419,8 +470,12 @@ func (analyzer *Analyzer) wrapReturn(
 		return
 	}
 
+	checker := analyzer.exitChecker(edits, expression, returns)
+	if checker == "" {
+		return
+	}
+
 	start := skipTrivia(edits.file.Text(), expression.Pos())
-	checker := edits.checkerName(returns.shape)
 	edits.insert(start, edits.exitHelper(returns)+"((")
 	edits.insertClosing(
 		start,
@@ -431,6 +486,18 @@ func (analyzer *Analyzer) wrapReturn(
 			analyzer.location(edits.file, expression),
 		)+settings.CloseParenthesis,
 	)
+}
+
+// exitChecker is the check of what a function returns, or "" for one that needs none. The Promise
+// of runForever gives no value, so nothing is left to check.
+func (analyzer *Analyzer) exitChecker(
+	edits *fileEdits, expression *shimast.Node, returns returnTypeContracts,
+) string {
+	if returns.resolves && analyzer.callsRunForever(expression) {
+		return ""
+	}
+
+	return edits.checkerName(returns.shape)
 }
 
 // returnCheckArguments renders the arguments after the value of the exit check.
@@ -449,16 +516,16 @@ func (edits *fileEdits) render() string {
 	var helpers strings.Builder
 
 	if len(names) > settings.EmptyLength {
-		edits.rememberChecks()
-
+		var checks strings.Builder
 		for _, helperName := range names {
-			helpers.WriteString(edits.shapeHelperSource(helperName, edits.helpers[helperName]))
+			checks.WriteString(edits.shapeHelperSource(helperName, edits.helpers[helperName]))
 		}
 
+		// The checks tell which shared helpers they need.
 		helpers.WriteString(edits.sharedHelpersSource())
+		helpers.WriteString(checks.String())
 	}
 
-	helpers.WriteString(edits.memorySource())
 	helpers.WriteString(edits.guardHelpersSource())
 	helpers.WriteString(edits.cycleHelpersSource())
 
@@ -475,41 +542,36 @@ func (edits *fileEdits) render() string {
 }
 
 // captureLibrary keeps the functions of the library that the helpers call, in front of the
-// first statement: a global that is replaced later cannot weaken a check.
+// first statement.
 func (edits *fileEdits) captureLibrary() {
-	edits.captureTypeTests()
+	captures := edits.typeTestCaptures() + edits.classCaptures() + edits.caseCaptures() + edits.visitCaptures()
 
 	if edits.checksCycles {
-		edits.captureForCycles()
+		captures += edits.cycleCaptures()
 	}
-
-	if edits.checksCycles || edits.remembersParts {
-		edits.capture(visitedHelper, edits.global(mapTypeName))
-	}
-
-	edits.captureForMemory()
 
 	if edits.copiesSteps {
-		edits.capture(iteratorKey, edits.global(symbolTypeName)+".iterator")
-		edits.capture(listIterator, edits.global(arrayTypeName)+".prototype["+edits.prefix+iteratorKey+"]")
+		captures += edits.capture(iteratorKey, anyType, globalObject+"Symbol.iterator") +
+			edits.capture(listIterator, anyType, globalObject+"Array.prototype["+globalObject+"Symbol.iterator]")
+	}
+
+	if captures != "" {
+		edits.insert(edits.firstStatementPosition(), captures)
 	}
 }
 
-// captureTypeTests keeps the functions that tell a list and a typed array apart from an object.
-func (edits *fileEdits) captureTypeTests() {
-	asksLists := edits.checksTypes || edits.asksSizes()
-	if edits.checksArrays || asksLists {
-		edits.capture(isArrayHelper, edits.global(arrayTypeName)+".isArray")
+// typeTestCaptures keep the functions that tell a list and a typed array apart from an object.
+func (edits *fileEdits) typeTestCaptures() string {
+	captures, asksLists := "", edits.checksTypes || edits.asksSizes()
+	if edits.checksArrays || edits.checksCycles || asksLists {
+		captures = edits.capture(isArrayHelper, "((value: unknown) => value is any[])", globalObject+"Array.isArray")
 	}
 
 	if asksLists {
-		edits.capture(isViewHelper, edits.global(bufferTypeName)+".isView")
+		captures += edits.capture(isViewHelper, anyType, globalObject+"ArrayBuffer.isView")
 	}
-}
 
-// capture keeps a value under a generated name in front of the first statement.
-func (edits *fileEdits) capture(name, value string) {
-	edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+name+assignment+value+statementEnd)
+	return captures
 }
 
 // renderNode renders a node with the edits in it, and nothing without a node.
@@ -582,13 +644,31 @@ func (edits *fileEdits) placedBetween(start, end int) []edit {
 	return inside[:behind]
 }
 
+// capture generates what keeps a function of the platform as it was when the module loaded, so
+// that one replaced later cannot weaken the checks. In a cycle of modules another one can call
+// a function of this module before its first statement runs: a constant could not be read yet,
+// while the variable is undefined and the function reads the platform itself.
+func (edits *fileEdits) capture(helper, typeText, source string) string {
+	kept := edits.prefix + helper + keptSuffix
+
+	return "var " + kept + ": " + typeText + " | undefined = " + source + endStatement +
+		functionKeyword + edits.prefix + helper + "(): " + typeText + " { return " + kept + " ?? " + source + endBlock
+}
+
+// boundMethod is a method of the platform as a function that takes its object first.
+func boundMethod(method string) string {
+	return globalObject + "Function.prototype.call.bind(" + globalObject + method + settings.CloseParenthesis
+}
+
 // firstStatementPosition is where the first statement after the directive
 // prologue ("use strict", "use client") starts: code inserted there runs
-// before every other statement of the module and keeps the directives first.
+// before every other statement of the module and keeps the directives first. The
+// compiler puts a statement of its own before the one behind a comment with
+// @typedef or @import, and the place of that one is in the comment.
 func (edits *fileEdits) firstStatementPosition() int {
 	statements := edits.file.Statements.Nodes
 	for _, statement := range statements {
-		if !isDirective(statement) {
+		if !isDirective(statement) && statement.Flags&shimast.NodeFlagsReparsed == noFlags {
 			return skipTrivia(edits.file.Text(), statement.Pos())
 		}
 	}

@@ -133,13 +133,19 @@
       "module": "lengths-behind-a-type-argument.js",
       "expression": "module.ofList({ length: Infinity })",
       "throws": "ContractViolation",
-      "message": "the loop that reads list"
+      "message": "contract readonly unknown[] violated at ofList parameter list"
     },
     {
       "module": "lengths-behind-a-type-argument.js",
       "expression": "module.mapped({ items: { length: Infinity } })",
       "throws": "ContractViolation",
-      "message": "the loop that reads from.items"
+      "message": "contract readonly number[] violated at mapped parameter from.items"
+    },
+    {
+      "module": "object-with-the-type-of-a-list.js",
+      "expression": "module.probe()",
+      "throws": "ContractViolation",
+      "message": "contract readonly number[] violated at walk parameter from.items"
     }
   ]
 }

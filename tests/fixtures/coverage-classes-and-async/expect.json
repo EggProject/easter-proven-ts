@@ -34,6 +34,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/accessor-decorator-of-any-class.ts",
+        "line": 7,
+        "contains": ["End not proven for @lowered in module top level."]
+      },
+      {
+        "code": "CP200",
         "file": "src/accessor-decorator.ts",
         "line": 7,
         "contains": ["End not proven for @lowered in module top level."]
@@ -436,39 +442,9 @@
       },
       {
         "code": "CP200",
-        "file": "src/generic-class-field.ts",
-        "line": 6,
-        "contains": ["Contract not proven for parameter box in changed"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generic-class-field.ts",
-        "line": 7,
-        "contains": ["Contract not proven for value assigned to box.value in changed."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generic-class-field.ts",
-        "line": 7,
-        "contains": ["Contract not proven for parameter box of changed when it returns."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generic-class.ts",
-        "line": 6,
-        "contains": ["Contract not proven for return value of boxed"]
-      },
-      {
-        "code": "CP200",
         "file": "src/generic-class.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of boxed"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generic-class.ts",
-        "line": 9,
-        "contains": ["Contract not proven for return value of boxedWrong"]
       },
       {
         "code": "CP200",
@@ -873,6 +849,80 @@
         "file": "src/virtual-call-in-constructor.ts",
         "line": 19,
         "contains": ["Contract not proven for return value of made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-decorator.ts",
+        "line": 3,
+        "contains": ["Contract not proven for parameter _target in lowered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-decorator.ts",
+        "line": 3,
+        "contains": ["Contract not proven for return value of lowered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-decorator.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of lowered"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generic-class-field.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: value assigned to box.value in changedWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-field.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of ordered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-field.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of ordered"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generic-class.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: argument value of Box in boxedWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/class-setter.ts",
+        "line": 13,
+        "contains": [
+          "Contract violated: value assigned to new Item().price in changed can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/accessors-with-two-types.ts",
+        "line": 15,
+        "contains": [
+          "Contract violated: value assigned to item.price in loweredWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generic-accessors-with-two-types.ts",
+        "line": 8,
+        "contains": ["Contract not proven for parameter setting in loweredWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generic-accessors-with-two-types.ts",
+        "line": 9,
+        "contains": ["Contract not proven for value assigned to setting.value in loweredWrong"]
       }
     ]
   }

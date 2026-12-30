@@ -74,14 +74,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/destructured-parameter.ts",
-        "line": 6,
-        "contains": [
-          "[CP200] Contract not proven for return value of priceOf.\n  at:          src/destructured-parameter.ts:6\n  function:    priceOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: price (declared outside this function)\n  candidate:   => returns -4.029876833639909e-276\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/endless-recursion.ts",
         "line": 2,
@@ -257,17 +249,9 @@
       {
         "code": "CP200",
         "file": "src/null-union.ts",
-        "line": 5,
+        "line": 4,
         "contains": [
-          "[CP200] Contract not proven for return value of knownPrice.\n  at:          src/null-union.ts:5\n  function:    knownPrice\n  obligation:  return value\n  condition:   PositiveOrZeroNumber | null\n  hypotheses:  price: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: return value (a PositiveOrZeroNumber | null value the prover does not analyse)\n  candidate:   price = 6.381701068138004e-309, isKnown = true\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/null-union.ts",
-        "line": 7,
-        "contains": [
-          "[CP200] Contract not proven for return value of knownPrice.\n  at:          src/null-union.ts:7\n  function:    knownPrice\n  obligation:  return value\n  condition:   PositiveOrZeroNumber | null\n  hypotheses:  price: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: return value (a PositiveOrZeroNumber | null value the prover does not analyse)\n  candidate:   price = 6.381701068138004e-309, isKnown = false\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] Contract not proven for return value of knownPrice.\n  at:          src/null-union.ts:4\n  function:    knownPrice\n  obligation:  return value\n  condition:   PositiveOrZeroNumber | null\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: return value (a PositiveOrZeroNumber | null value the prover does not analyse)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {
@@ -472,6 +456,14 @@
         "line": 14,
         "contains": [
           "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:13, which stores it at src/used-after-move.ts:7.\n  at:          src/used-after-move.ts:14\n  function:    priceAfterAdding\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/unknown-object.ts",
+        "line": 16,
+        "contains": [
+          "[CP200] Contract not proven for value assigned to shelf.box.value in lower.\n  at:          src/unknown-object.ts:16\n  function:    lower\n  obligation:  value assigned to shelf.box.value\n  condition:   the type of shelf.box.value\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: value assigned to shelf.box.value (the prover does not know the type of shelf.box.value; write the type of the variable that holds the object)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       }
     ]

@@ -90,7 +90,7 @@ func (edits *fileEdits) roundsLimit() string {
 func (edits *fileEdits) grewSource() string {
 	return functionKeyword + edits.prefix + grewHelper + "(" + violationPlace +
 		", reason = \"other code changes its size while the loop runs\"): never { " +
-		"const violation = new " + edits.global(rangeErrorTypeName) + "(\"" + settings.ViolationPrefix +
+		"const violation = new " + globalObject + rangeErrorTypeName + "(\"" + settings.ViolationPrefix +
 		"the loop that reads \" + name + \" (\" + location + " +
 		"\") was stopped: \" + reason + \", so the loop may never end\"); " +
 		"violation.name = \"ContractViolation\"; throw violation; } "
@@ -103,8 +103,8 @@ func (edits *fileEdits) typedSource() string {
 	return functionKeyword + edits.prefix + typedHelper +
 		"(held: any, kind: number, " + violationPlace + resultStart +
 		"return typeof held === \"string\" || kind === " + strconv.Itoa(int(isList)) + " && " +
-		edits.prefix + isArrayHelper + "(held) || kind !== " + strconv.Itoa(int(isText)) + " && " +
-		edits.prefix + isViewHelper + "(held) || " +
+		edits.prefix + isArrayHelper + "()(held) || kind !== " + strconv.Itoa(int(isText)) + " && " +
+		edits.prefix + isViewHelper + "()(held) || " +
 		edits.isMissing() + " ? held : " +
 		edits.prefix + grewHelper + "(name, location, \"the value is not what its type says\"); } "
 }
@@ -121,9 +121,9 @@ func (edits *fileEdits) placedSource() string {
 
 func (edits *fileEdits) sizeSource() string {
 	return functionKeyword + edits.prefix + sizeHelper + heldParameter + violationPlace + "): number { " +
-		"const isView = " + edits.prefix + isViewHelper + "(held); const size: unknown = " +
+		"const isView = " + edits.prefix + isViewHelper + "()(held); const size: unknown = " +
 		"isView ? held.buffer.maxByteLength ?? held.byteLength : " + edits.prefix + isArrayHelper +
-		"(held) || held.size === " + edits.missing() + " ? held.length : held.size; " +
+		"()(held) || held.size === " + edits.missing() + " ? held.length : held.size; " +
 		"return typeof size === \"number\" && size <= (isView ? " + strconv.Itoa(longestBuffer) + " : " +
 		strconv.Itoa(longestArray) + ") ? size : " + edits.stops() + "} "
 }
@@ -153,7 +153,7 @@ func (edits *fileEdits) stepsSource() string {
 		"return " + edits.prefix + countedHelper + "(held, read, name, location, limit, lead); } " +
 		functionKeyword + "* " + edits.prefix + countedHelper + readingParameters + violationPlace +
 		", limit: any, lead: number" + resultStart +
-		"let rounds = lead > 0 ? 0 : " + edits.roundsLimit() + statementEnd +
+		"let rounds = lead > 0 ? 0 : " + edits.roundsLimit() + endStatement +
 		"for (const element of read(held)) { if (lead > 0) { lead--; if (lead === 0) { yield element; rounds = " +
 		edits.roundsLimit() + "; continue; } } else if (--rounds < 0) { " + edits.stops() + "} yield element; } } "
 }
@@ -166,8 +166,8 @@ func (edits *fileEdits) elementsSource() string {
 		resultStart + edits.givesMissing() +
 		"let rounds = " + edits.roundsLimit() + "; const source = read(held); " +
 		"const elements: any[] = []; " +
-		"if (source === held && " + edits.prefix + isArrayHelper + "(held) && held[" + edits.prefix + iteratorKey +
-		"] === " + edits.prefix + listIterator + ") { " +
+		"if (source === held && " + edits.prefix + isArrayHelper + "()(held) && held[" + edits.prefix + iteratorKey +
+		"()] === " + edits.prefix + listIterator + "()) { " +
 		"for (let index = 0; index < held.length; index++) { if (index >= rounds) { " + edits.stops() +
 		"} elements[index] = held[index]; } return elements; } " +
 		"for (const element of source) { if (--rounds < 0) { " + edits.stops() +

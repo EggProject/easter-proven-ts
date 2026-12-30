@@ -193,7 +193,7 @@ func (found *structures) takenBy(loop, assignment, place *shimast.Node) *takenEl
 
 // isUsedBehind reports whether every other use of a variable in a loop stands behind an assignment.
 func (found *structures) isUsedBehind(symbol *shimast.Symbol, assignment, loop *shimast.Node) bool {
-	return found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+	return found.analyzer.everyMention(symbol, func(mention *shimast.Node) bool {
 		return isInside(mention, assignment) || !isInside(mention, loop) || mention.Pos() > assignment.End()
 	})
 }
@@ -282,7 +282,7 @@ func (found *structures) stepVariable(loop *shimast.Node) *shimast.Symbol {
 // startsIn reports whether a list of declarations with let declares a variable with a value.
 func startsIn(declaration, list *shimast.Node) bool {
 	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
-		declaration.Parent == list && isBlockScoped(declaration) && declaration.Initializer() != nil
+		declaration.Parent == list && isBlockVariable(declaration) && declaration.Initializer() != nil
 }
 
 // poppedList is the variable of the list that a call such as stack.pop() is made on, or nil.
@@ -313,7 +313,7 @@ func declaredBy(statement *shimast.Node) []*shimast.Node {
 // a list.
 func (found *structures) keepsTaken(declaration *shimast.Node) bool {
 	return declaration.Name().Kind == shimast.KindIdentifier && declaration.Initializer() != nil &&
-		isBlockScoped(declaration) && !found.getsOtherValues(declaration.Symbol()) &&
+		isBlockVariable(declaration) && !found.getsOtherValues(declaration.Symbol()) &&
 		found.takes(declaration.Initializer())
 }
 
@@ -338,7 +338,7 @@ func (found *structures) walkFrom(loop *shimast.Node, taken *takenElement, list 
 	}
 	walked := &loopWalk{variable: taken.list, taken: taken, names: nil, repeats: singleArgument}
 
-	if !found.analyzer.everyUse(list, func(mention *shimast.Node) bool {
+	if !found.analyzer.everyMention(list, func(mention *shimast.Node) bool {
 		return mention.Parent == list.ValueDeclaration() || search.keepsWalk(mention, loop, walked)
 	}) {
 		return nil
@@ -507,7 +507,7 @@ func (found *structures) countedVariable(loop *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	if !found.analyzer.everyUse(counter, func(mention *shimast.Node) bool {
+	if !found.analyzer.everyMention(counter, func(mention *shimast.Node) bool {
 		return mention.Parent.Name() == mention || !isWriteTarget(mention) || mention == counted
 	}) {
 		return nil

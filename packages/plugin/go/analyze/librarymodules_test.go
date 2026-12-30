@@ -24,18 +24,18 @@ func TestLibraryInEveryKindOfModule(test *testing.T) {
 		taken = required + "export const start = library.runForever;\n"
 	)
 
-	projects := map[string]*replacement{}
+	projects := map[string]*replacedModule{}
 
 	for _, module := range []string{
-		"commonjs", "node16", "node18", "node20", moduleOfNode, moduleOfECMAScript, "preserve",
+		"commonjs", "node16", "node18", "node20", moduleOfNode, moduleOfECMAScript, keptAsWritten,
 	} {
-		inModule := func(main string) *replacement {
+		inModule := func(main string) *replacedModule {
 			return replacementIn("", main).withOption(moduleOption, module)
 		}
 
 		projects[module+", only types"] = inModule(importOfTypes)
-		projects[module+", runForever"] = inModule(importOfLibrary)
-		projects[module+", an ES module"] = inModule(importOfTypes+importOfLibrary).
+		projects[module+", runForever"] = inModule(importOfTheLibrary)
+		projects[module+", an ES module"] = inModule(importOfTypes+importOfTheLibrary).
 			withFile(projectManifest, "{ \"type\": \"module\" }")
 
 		// TS1202 refuses "import x = require()" in the output of ES modules.
@@ -81,7 +81,7 @@ func TestLibraryThatIsLinkedIntoAWorkspace(test *testing.T) {
 
 			files := copyOfLibrary(test, store)
 			maps.Copy(files, one.changed)
-			files[application+mainFile] = importOfLibrary
+			files[application+mainFile] = importOfTheLibrary
 			files[application+projectManifest] = "{ \"name\": \"app\" }"
 
 			expectMessages(test, analyzeProject(test, temporaryProject{

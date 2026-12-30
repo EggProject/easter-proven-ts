@@ -1,0 +1,78 @@
+=== a correct value, and every field of a value that is given
+type Plain = { price: PositiveOrZeroNumber } & { name: number };
+export function made(): Plain { return { price: 1, name: -1 }; }
+export function given(item: Plain): Plain { return item; }
+export function changed(item: Plain): void { item.price = 2; item.name = -2; }
+export function price(item: Plain): PositiveOrZeroNumber { return item.price; }
+
+=== a wrong value
+want: Contract violated: return value.price of made
+type Plain = { price: PositiveOrZeroNumber } & { name: number };
+export function made(): Plain { return { price: -1, name: 1 }; }
+
+=== a field without the condition
+want: Contract violated: return value of name
+type Plain = { price: PositiveOrZeroNumber } & { name: number };
+export function name(item: Plain): PositiveOrZeroNumber { return item.name; }
+
+=== a value under fixed names of a Record
+type Named = { price: PositiveOrZeroNumber } & Record<"name", number>;
+export function made(): Named { return { price: 1, name: -1 }; }
+export function changed(item: Named): void { item.name = -2; }
+
+=== a wrong value beside fixed names of a Record
+want: Contract violated: return value.price of made
+type Named = { price: PositiveOrZeroNumber } & Record<"name", number>;
+export function made(): Named { return { price: -1, name: 1 }; }
+
+=== two types that refer to themselves
+interface Priced { price: PositiveOrZeroNumber; next?: Priced }
+interface Named { name: number; next?: Named }
+export function made(): Priced & Named { return { price: 1, name: 1, next: { price: 1, name: 1 } }; }
+export function given(item: Priced & Named): Priced & Named { return item; }
+
+=== a wrong value in two types that refer to themselves
+want: Contract violated: return value.next.next.price of made
+interface Priced { price: PositiveOrZeroNumber; next?: Priced }
+interface Named { name: number; next?: Named }
+export function made(): Priced & Named { return { price: 1, name: 1, next: { price: 1, name: 1, next: { price: -1, name: 1 } } }; }
+
+=== a type that stands in a member of itself
+interface Item { copy?: Loose; price: PositiveOrZeroNumber }
+type Loose = Item & Record<string, unknown>;
+export function made(): Loose { return { price: 1, copy: { price: 1 } }; }
+
+=== a wrong value of a type that stands in a member of itself
+want: Contract violated: value assigned to item.copy.price
+interface Item { copy?: Loose; price: PositiveOrZeroNumber }
+type Loose = Item & Record<string, unknown>;
+export function change(item: Item): void { item.copy = { price: -1 }; }
+
+=== a field of a class that gets the value
+type Plain = { price: PositiveOrZeroNumber } & { name: number };
+export class Holder { public held: Plain; public constructor(held: Plain) { this.held = held; } }
+
+=== a later use after a store under a weaker type
+want: item is used after it was moved into parameter item of store
+type Plain = { price: PositiveOrZeroNumber } & { name: number };
+const kept: { price: number; name: number }[] = [];
+function store(item: Plain): void { kept.push(item); }
+export function use(item: Plain): PositiveOrZeroNumber { store(item); return item.price; }
+
+=== a call that changes the value under a weaker type
+want: Contract violated: parameter item.price of use when it returns
+want: Contract violated: return value of use
+type Plain = { price: PositiveOrZeroNumber } & { name: number };
+function lower(item: { price: number; name: number }): void { item.price = -1; }
+export function use(item: Plain): PositiveOrZeroNumber { lower(item); return item.price; }
+
+=== the parameter of a callback
+interface Named { name: string } interface Priced { price: PositiveOrZeroNumber } type Product = Named & Priced;
+export function use(look: (item: Product) => void, item: Product): PositiveOrZeroNumber { look(item); return item.price; }
+
+=== the parameter of a callback, where another function changes it under a weaker type
+want: item is used after it was moved into parameter item of look
+interface Named { name: string } interface Priced { price: PositiveOrZeroNumber } type Product = Named & Priced;
+type Weak = Named & { price: number };
+export function lower(item: Weak): void { item.price = -1; }
+export function use(look: (item: Product) => void, item: Product): PositiveOrZeroNumber { look(item); return item.price; }

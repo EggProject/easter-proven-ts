@@ -1139,6 +1139,18 @@
         "file": "src/unknown-argument.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/filter-guard.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/filter-guard.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of"]
       }
     ]
   }

@@ -1,0 +1,70 @@
+{
+  "packages": {
+    "price-tools": {
+      "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\nexport declare function parsePrice(text: string): PositiveOrZeroNumber;\nexport declare function negativeOf(amount: number): PositiveOrZeroNumber;\nexport declare function nameOf(code: string): string;\nexport declare function countOf(text: string): number;\n",
+      "index.js": "export function parsePrice(text) {\n  return Number(text);\n}\n\nexport function negativeOf(amount) {\n  return -Math.abs(amount) - 1;\n}\n\nexport function nameOf(code) {\n  if (code === \"tea\") {\n    return \"Tea\";\n  }\n}\n\nexport function countOf(/** @type {number} */ text) {\n  return text;\n}\n"
+    }
+  },
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "../node_modules/price-tools/index.js",
+        "line": 2,
+        "contains": [
+          "return value of parsePrice of the package price-tools can break PositiveOrZeroNumber",
+          "returns NaN"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "../node_modules/price-tools/index.js",
+        "line": 6,
+        "contains": [
+          "return value of negativeOf of the package price-tools can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "../node_modules/price-tools/index.js",
+        "line": 9,
+        "contains": [
+          "return value of nameOf of the package price-tools can break string.",
+          "returns undefined"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "../node_modules/price-tools/index.js",
+        "line": 16,
+        "contains": ["return value of countOf of the package price-tools can break number."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 6,
+        "contains": ["End not proven for parsePrice(text) in price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 10,
+        "contains": ["End not proven for negativeOf(amount) in negative."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 14,
+        "contains": ["End not proven for nameOf(code) in name."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 18,
+        "contains": ["End not proven for countOf(text) in count."]
+      }
+    ]
+  }
+}

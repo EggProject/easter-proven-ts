@@ -23,7 +23,8 @@ import (
 
 // The lengths, positions and signs the analysis compares with and indexes by.
 const (
-	singleArgument = 1
+	singleArgument  = 1
+	singleStatement = 1
 	// A for...of declares one variable, and values.map is tracked for a
 	// callback of at most one parameter.
 	singleDeclaration = 1
@@ -72,6 +73,12 @@ const moduleTopLevel = "module top level"
 // Result is the outcome of analysing a Program.
 type Result struct {
 	Rewritten map[string]string
+	// PackageFiles are the SHA-256 digests of the files of installed packages that the
+	// proofs rest on, by their paths. A file that must stay absent has an empty digest.
+	PackageFiles map[string]string
+	// PackagesError is why the program of the packages could not be closed, or nil. No proof
+	// rests on it, because the program only reads files.
+	PackagesError error
 	// Files are the analysed files.
 	Files       []*shimast.SourceFile
 	Diagnostics []driver.Diagnostic
@@ -136,6 +143,52 @@ type occurrenceAnswers struct {
 	occurring, fitting map[typePair]bool
 }
 
+// resolvedTypes is what is known about the types that are resolved from annotations.
+type resolvedTypes struct {
+	// conditions remembers hasConditions.
+	conditions map[*shape]bool
+	// analysed holds the answers of isAnalysed.
+	analysed map[*shape]bool
+	// searched are the types that mayHaveConditions has looked at, or nil outside of it.
+	searched map[*shape]bool
+	// nestedUses counts how often each generic type stands inside of its outermost use.
+	nestedUses map[*shimast.Node]int
+	// endless are the generic types that were met at that limit inside of their outermost use.
+	endless map[*shimast.Node]bool
+	// scope is what the type parameters stand for in the generic declaration
+	// that is being resolved, or nil outside of one.
+	scope *typeScope
+	// usedShapes are the generic types by their type arguments, and identities
+	// numbers the shapes in those.
+	usedShapes map[typeUse]*shape
+	identities map[*shape]int
+	// typeNumbers identify the types of the checker that the plugin does not read.
+	typeNumbers map[*shimchecker.Type]int
+	// intersections are the intersections by the identities of their members, so
+	// that the field next of two recursive types has the same shape every time.
+	intersections map[string]*shape
+	// incomplete are the shapes that are being resolved, and waiting those that
+	// are filled after them.
+	incomplete map[*shape]bool
+	waiting    []waitingShape
+	// agreements remember which shapes the types of the checker confirm, and
+	// confirming are the positions of the shapes that are being compared.
+	agreements map[comparedType]agreement
+	confirming map[*shape]int
+	// assumed are the comparisons whose agreement holds only when a shape that is
+	// still being compared agrees too.
+	assumed []comparedType
+	// comparing are the types that are being compared with each other, and
+	// identifying those whose identity is being built.
+	comparing   map[shapePair]bool
+	identifying map[*shape]bool
+	// contractDeclarations remembers for each declaration whether a library
+	// contract is in it (declaresContract).
+	contractDeclarations map[*shimast.Node]bool
+	// unmerged are the intersections that mergeObjects has not looked at yet.
+	unmerged []*shape
+}
+
 // Analyzer holds per-run state.
 type Analyzer struct {
 	// endAnswers is what the proof that everything ends remembers.
@@ -144,6 +197,7 @@ type Analyzer struct {
 	objectAnswers
 	concealedAnswers
 	occurrenceAnswers
+	resolvedTypes
 
 	program *driver.Program
 	checker *shimchecker.Checker
@@ -159,8 +213,8 @@ type Analyzer struct {
 	contracts      map[*shimast.Node]*Contract
 	shapes         map[*shimast.Node]*shape
 	declaredShapes map[*shimast.Node]*shape
-	openShapes     *openShapes
 	scalarShapes   map[string]*shape
+	reported       map[string]bool
 	// classShapes are the types of this in the classes of the project, and
 	// writtenTypes those through which variables, parameters and fields are
 	// written.
@@ -184,19 +238,17 @@ type Analyzer struct {
 	// readonlyTypes remembers readonlyThroughout.
 	readonlyTypes map[*shimchecker.Type]bool
 	// implicit are the forms that run code without a call (implicitForms).
-	implicit   map[shimast.Kind]func(node *shimast.Node) []implicitRun
-	conditions map[*shape]bool
-	// analysed holds the answers of isAnalysed.
-	analysed map[*shape]bool
+	implicit map[shimast.Kind]func(node *shimast.Node) []implicitRun
 	// underKeys is asksUnderKeys for the shapes asked about so far.
 	underKeys map[*shape]bool
-	reported  map[string]bool
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
 	forms   map[shimast.Kind]bool
 	// nameUses remembers for each file what its names are used for (usesIn), and
 	// objectNames the answers of givesObject.
 	nameUses map[*shimast.SourceFile]*nameUses
+	// believedEnds has for each file what ends the code before it only by a type (endsByType).
+	believedEnds map[*shimast.SourceFile][]*shimast.Node
 	// symbols are the answers of valueSymbol.
 	symbols map[*shimast.Node]*shimast.Symbol
 	// noVariables is the empty set that the sets of written variables come from
@@ -215,19 +267,28 @@ type Analyzer struct {
 	constants *constantUses
 	// reportedPlaces remembers for a function what placesReported found.
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
+	// common is what was read of the CommonJS files of installed packages.
+	common *commonFiles
 	// mentions are the places of a file that write a name, by the variable it names.
 	mentions map[writtenName]map[*shimast.Symbol][]*shimast.Node
 	// namedVariables is what is known about the variables that keys come from.
 	namedVariables map[askedVariable]namedVariable
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
-	unchanged        map[*shimast.Symbol]bool
+	unchanged map[*shimast.Symbol]bool
+	// packages are the functions of installed packages that the project calls.
+	packages         *packageCode
 	workingDirectory string
 	options          configuration.Options
 	// library is every contract of the library, ordered by name, once read.
 	library     []*Contract
 	diagnostics []driver.Diagnostic
 	proved      int
+	// depth is how many annotations are being resolved inside of one another.
+	depth int
+	// assumedFrom is the position of the outermost shape whose agreement the
+	// comparison that runs assumes.
+	assumedFrom int
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
 	// runtimeChecks makes the run return the files with the runtime checks inserted.
@@ -241,11 +302,12 @@ func New(
 	options configuration.Options,
 	solver *smt.Solver,
 ) *Analyzer {
-	return &Analyzer{
+	analyzer := &Analyzer{
 		strangerAnswers:   newStrangerAnswers(),
 		objectAnswers:     newObjectAnswers(),
 		concealedAnswers:  newConcealedAnswers(),
 		occurrenceAnswers: newOccurrenceAnswers(),
+		resolvedTypes:     newResolvedTypes(),
 		program:           program,
 		checker:           program.Checker,
 		workingDirectory:  workingDirectory,
@@ -257,7 +319,6 @@ func New(
 		contracts:         map[*shimast.Node]*Contract{},
 		shapes:            map[*shimast.Node]*shape{},
 		declaredShapes:    map[*shimast.Node]*shape{},
-		openShapes:        &openShapes{waiting: map[*shape][]*filledShape{}, filled: nil},
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
 		writtenTypes:      newTypeAnswers(),
@@ -265,35 +326,49 @@ func New(
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
-		conditions:        map[*shape]bool{},
-		analysed:          map[*shape]bool{},
 		underKeys:         map[*shape]bool{},
 		reported:          map[string]bool{},
-		forms:             nil,
-		implicit:          nil,
-		effects:           newEffectsInference(),
-		mentions:          map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
-		namedVariables:    map[askedVariable]namedVariable{},
-		nameUses:          map[*shimast.SourceFile]*nameUses{},
-		symbols:           map[*shimast.Node]*shimast.Symbol{},
-		noVariables:       newSharedMap[*shimast.Symbol, bool](),
-		changeOwners:      newChangeOwners(),
-		objectNames:       map[objectName]bool{},
-		leavingBlocks:     map[*shimast.Node]bool{},
-		trusted:           map[*shimast.Symbol]bool{},
-		constants:         nil,
-		unchanged:         map[*shimast.Symbol]bool{},
-		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
-		endAnswers:        newEndAnswers(),
-		ownership:         true,
-		runtimeChecks:     true,
-		library:           nil,
-		diagnostics:       nil,
-		proved:            noneProved,
-		detachedReceivers: nil,
-		everyValue:        anythingShape(),
-		plainValue:        anythingShape(),
-		assignedIn:        map[*shimast.Node]map[string]bool{},
+		forms:             nil, implicit: nil,
+		effects:        newEffectsInference(),
+		mentions:       map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
+		namedVariables: map[askedVariable]namedVariable{},
+		nameUses:       map[*shimast.SourceFile]*nameUses{},
+		believedEnds:   map[*shimast.SourceFile][]*shimast.Node{},
+		symbols:        map[*shimast.Node]*shimast.Symbol{},
+		noVariables:    newSharedMap[*shimast.Symbol, bool](),
+		changeOwners:   newChangeOwners(),
+		objectNames:    map[objectName]bool{},
+		leavingBlocks:  map[*shimast.Node]bool{},
+		trusted:        map[*shimast.Symbol]bool{},
+		constants:      nil, common: nil,
+		unchanged:      map[*shimast.Symbol]bool{},
+		reportedPlaces: map[*shimast.Node]map[*shimast.Node]bool{},
+		endAnswers:     newEndAnswers(),
+		ownership:      true, runtimeChecks: true,
+		library:     nil,
+		packages:    newPackageCode(),
+		diagnostics: nil,
+		proved:      noneProved,
+		depth:       settings.EmptyLength,
+		assumedFrom: nothingAssumed, detachedReceivers: nil,
+		everyValue: anythingShape(), plainValue: anythingShape(),
+		assignedIn: map[*shimast.Node]map[string]bool{},
+	}
+	analyzer.common = newCommonFiles(analyzer)
+
+	return analyzer
+}
+
+func newResolvedTypes() resolvedTypes {
+	return resolvedTypes{
+		conditions: map[*shape]bool{}, analysed: map[*shape]bool{}, contractDeclarations: map[*shimast.Node]bool{},
+		scope: nil, waiting: nil, unmerged: nil, searched: nil,
+		agreements: map[comparedType]agreement{}, comparing: map[shapePair]bool{},
+		incomplete: map[*shape]bool{}, confirming: map[*shape]int{},
+		identities: map[*shape]int{}, typeNumbers: map[*shimchecker.Type]int{}, identifying: map[*shape]bool{},
+		usedShapes: map[typeUse]*shape{}, intersections: map[string]*shape{},
+		nestedUses: map[*shimast.Node]int{}, endless: map[*shimast.Node]bool{},
+		assumed: nil,
 	}
 }
 
@@ -358,7 +433,10 @@ func (analyzer *Analyzer) WithoutRuntimeChecks() *Analyzer {
 
 // Run analyses every project file.
 func (analyzer *Analyzer) Run() *Result {
-	result := &Result{Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved}
+	result := &Result{
+		Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved, PackageFiles: nil,
+		PackagesError: nil,
+	}
 
 	analyzer.checkSources()
 	analyzer.checkCompilerOptions()
@@ -368,6 +446,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 	analyzer.checkEncodings()
 	analyzer.checkFieldNames()
+	result.PackagesError = analyzer.provePackageCode()
 
 	analyzer.recursion = newRecursionProof(analyzer)
 	analyzer.structures = newStructures(analyzer)
@@ -387,6 +466,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 		analyzer.checkJavaScript(file)
 		analyzer.checkImports(file)
+		analyzer.checkGlobalObject(file)
 
 		edits := analyzer.editsOf(file, written)
 		analyzer.checkForeignContracts(file)
@@ -413,6 +493,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 	result.Diagnostics = analyzer.diagnostics
 	result.Proved = analyzer.proved
+	result.PackageFiles = analyzer.packages.digests
 
 	return result
 }
@@ -627,7 +708,8 @@ type returnTypeContracts struct {
 
 // unsupportedReason explains a CP200 for a type the plugin cannot check.
 const unsupportedReason = " cannot be checked: contracts inside Promise (other than the declared return " +
-	"type of a function), generic types, index signatures and call signatures are not modelled"
+	"type of a function), other generic types of the standard library, " +
+	"index signatures, call signatures and types the plugin cannot resolve are not modelled"
 
 // checkParameterContract reports a parameter whose contract is invalid, or
 // whose type has a contract where the plugin cannot check it.
@@ -642,7 +724,7 @@ func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name 
 		analyzer.reportInvalidDefinition(file, parameterDeclaration.Type, contract)
 	}
 
-	if part := unsupportedPart(analyzer.shapeOf(parameterDeclaration.Type)); part != nil {
+	if part := analyzer.unsupportedParameterPart(file, parameter); part != nil {
 		analyzer.reportUnproven(file, parameterDeclaration.Type, &diagnostic.UnprovenReport{
 			Location:   analyzer.location(file, parameter),
 			Function:   name,
@@ -654,6 +736,21 @@ func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name 
 			Hypotheses: nil,
 		})
 	}
+}
+
+// unsupportedParameterPart is the part of the type of a parameter that has a
+// contract the plugin cannot check, or nil.
+func (analyzer *Analyzer) unsupportedParameterPart(file *shimast.SourceFile, parameter *shimast.Node) *shape {
+	part := unsupportedPart(analyzer.shapeOf(parameter.Type()))
+	if part != nil || !isPattern(parameter.Name()) {
+		return part
+	}
+
+	if _, known := analyzer.patternNames(parameter.Name(), analyzer.destructuredShape(parameter)); known {
+		return nil
+	}
+
+	return newShape(shapeUnsupported, nodeText(file, parameter.Name()))
 }
 
 // returnContracts returns what the declared return type of a function asks

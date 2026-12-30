@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -35,13 +36,13 @@ type writtenNames struct {
 	text  string
 }
 
-// storedValue is a value that the call writes, with its type, or nil when that is not known.
-type storedValue struct {
+// describedValue is a value that the call writes, with its type, or nil when that is not known.
+type describedValue struct {
 	current *shimchecker.Type
 	value   value
 }
 
-func notKnown() *storedValue { return &storedValue{current: nil, value: unknownValue()} }
+func notKnown() *describedValue { return &describedValue{current: nil, value: unknownValue()} }
 
 // definesValues records the obligations of what a function of the library writes into objects.
 // Object.assign is no part of it (https://github.com/EggProject/easter-proven-ts/issues/42).
@@ -73,12 +74,12 @@ func (prover *prover) definesValues(node *shimast.Node, function standardFunctio
 }
 
 // argument is an argument of the call.
-func (current *definition) argument(arguments []value, position int) *storedValue {
+func (current *definition) argument(arguments []value, position int) *describedValue {
 	if position >= len(arguments) {
 		return notKnown()
 	}
 
-	return &storedValue{
+	return &describedValue{
 		current: current.prover.analyzer.checker.GetTypeAtLocation(current.node.Arguments()[position]),
 		value:   arguments[position],
 	}
@@ -100,7 +101,7 @@ func (current *definition) memberText(name string) string {
 }
 
 // writesNamed is a call that gets the name of the member as its second argument.
-func (current *definition) writesNamed(function standardFunction, given *storedValue) {
+func (current *definition) writesNamed(function standardFunction, given *describedValue) {
 	prover, key := current.prover, current.node.Arguments()[settings.SecondArgument]
 	names, _ := prover.analyzer.namesOfKey(key)
 	written := writtenNames{
@@ -120,14 +121,14 @@ func (current *definition) writesNamed(function standardFunction, given *storedV
 // describes writes what a description holds
 // (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html, clause
 // sec-validateandapplypropertydescriptor).
-func (current *definition) describes(written writtenNames, description *storedValue) {
+func (current *definition) describes(written writtenNames, description *describedValue) {
 	object := description.value.object
 
 	switch {
 	case !description.value.showsMembers():
 		current.obligateNames(written, current.described(description))
 	case object.writes(getMethod):
-		current.obligateNames(written, &storedValue{
+		current.obligateNames(written, &describedValue{
 			current: current.prover.analyzer.resultOfMember(description.current, getMethod), value: unknownValue(),
 		})
 	case object.writes(doneValueMember):
@@ -170,14 +171,14 @@ func (current *definition) holdsData(name string) bool {
 }
 
 // absentStored is undefined as a value that a call writes.
-func (prover *prover) absentStored() *storedValue {
-	return &storedValue{current: prover.analyzer.checker.GetUndefinedType(), value: absentValue()}
+func (prover *prover) absentStored() *describedValue {
+	return &describedValue{current: prover.analyzer.checker.GetUndefinedType(), value: absentValue()}
 }
 
 // described is the value of a description that only its type shows. A description with a value and
 // a getter throws, so a type that asks for one of them shows that the other one is not there
 // (https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-topropertydescriptor).
-func (current *definition) described(description *storedValue) *storedValue {
+func (current *definition) described(description *describedValue) *describedValue {
 	analyzer := current.prover.analyzer
 	asksFor := func(name string) bool {
 		member := analyzer.checker.GetPropertyOfType(description.current, name)
@@ -191,16 +192,16 @@ func (current *definition) described(description *storedValue) *storedValue {
 	case asksFor(doneValueMember):
 		return current.memberOf(description, doneValueMember)
 	case asksFor(getMethod):
-		return &storedValue{current: analyzer.resultOfMember(description.current, getMethod), value: unknownValue()}
+		return &describedValue{current: analyzer.resultOfMember(description.current, getMethod), value: unknownValue()}
 	default:
 		return notKnown()
 	}
 }
 
 // definesAll writes each member that an object of descriptions names.
-func (current *definition) definesAll(descriptions *storedValue) {
+func (current *definition) definesAll(descriptions *describedValue) {
 	if !descriptions.value.showsMembers() {
-		current.obligateNames(current.anyName(), current.described(&storedValue{
+		current.obligateNames(current.anyName(), current.described(&describedValue{
 			current: current.prover.analyzer.onlyIndexed(descriptions.current), value: unknownValue(),
 		}))
 
@@ -243,7 +244,7 @@ func (object *objectValue) writes(name string) bool {
 }
 
 // memberOf is a member of a value that the prover knows as an object.
-func (current *definition) memberOf(held *storedValue, name string) *storedValue {
+func (current *definition) memberOf(held *describedValue, name string) *describedValue {
 	found := notKnown()
 
 	if held.current != nil {
@@ -277,7 +278,7 @@ func (analyzer *Analyzer) resultOfMember(owner *shimchecker.Type, name string) *
 // inherits gives the object the members of another prototype where it has none itself. What an
 // object inherits stands in no type for certain, so only an object that the project shows is known
 // to lose nothing by it.
-func (current *definition) inherits(parent *storedValue) {
+func (current *definition) inherits(parent *describedValue) {
 	second := current.node.Arguments()[settings.SecondArgument]
 	owner, analyzer := prototypeOwner(second), current.prover.analyzer
 
@@ -295,8 +296,8 @@ func (current *definition) inherits(parent *storedValue) {
 }
 
 // inheritedFrom are the values that an object finds in a prototype.
-func (current *definition) inheritedFrom(parent *storedValue, prototype *shimast.Node) map[string]*storedValue {
-	inherited := map[string]*storedValue{}
+func (current *definition) inheritedFrom(parent *describedValue, prototype *shimast.Node) map[string]*describedValue {
+	inherited := map[string]*describedValue{}
 	isOfClass, analyzer := prototypeOwner(prototype) != skipOuter(prototype), current.prover.analyzer
 
 	shown := parent.current
@@ -359,9 +360,9 @@ func (current *definition) isExact(expression *shimast.Node, held *value) bool {
 
 	return literal.Kind == shimast.KindObjectLiteralExpression &&
 		all(literal.Properties(), func(property *shimast.Node) bool {
-			_, isNamed := fieldName(property)
+			_, isNameOrText := analyzer.fieldName(property)
 
-			return isNamed
+			return isNameOrText
 		})
 }
 
@@ -371,15 +372,15 @@ func (current *definition) shows(name string) bool {
 
 	return current.object.object.writes(name) || literal.Kind == shimast.KindObjectLiteralExpression &&
 		slices.ContainsFunc(literal.Properties(), func(property *shimast.Node) bool {
-			written, isNamed := fieldName(property)
+			written, isNameOrText := current.prover.analyzer.fieldName(property)
 
-			return isNamed && written == name
+			return isNameOrText && written == name
 		})
 }
 
 // losesMembers stores what the object finds in its new prototype for each field that it does not
 // have itself. A key that it does not have can be undefined before, too.
-func (current *definition) losesMembers(inherited map[string]*storedValue) {
+func (current *definition) losesMembers(inherited map[string]*describedValue) {
 	analyzer, fields := current.prover.analyzer, current.everyField(nil)
 	if class := analyzer.projectClass(current.target); class != nil {
 		// A name of a weaker type, as const shop: object = Low, shows less than the class has.
@@ -399,7 +400,7 @@ func (current *definition) losesMembers(inherited map[string]*storedValue) {
 }
 
 // getsMembers writes the members of the new prototype that the object does not have itself.
-func (current *definition) getsMembers(inherited map[string]*storedValue) {
+func (current *definition) getsMembers(inherited map[string]*describedValue) {
 	isOwn := func(asked *definedField) bool { return asked.name != "" && current.owns(asked) }
 
 	for _, name := range slices.Sorted(maps.Keys(inherited)) {
@@ -459,7 +460,7 @@ func (current *definition) removes(written writtenNames) {
 }
 
 // obligateNames records the obligations of a value that is written under one of some names.
-func (current *definition) obligateNames(written writtenNames, stored *storedValue) {
+func (current *definition) obligateNames(written writtenNames, stored *describedValue) {
 	where := current.where(written.text)
 	current.obligateHidden(written, where)
 
@@ -585,7 +586,7 @@ func (analyzer *Analyzer) typesStated(node *shimast.Node) []*shimchecker.Type {
 
 // stores records the obligations of a value for one field. A function writes a value of any
 // type, so its type is compared, too, and a function in it is not proven to give a condition.
-func (current *definition) stores(asked *definedField, stored *storedValue, where place) {
+func (current *definition) stores(asked *definedField, stored *describedValue, where place) {
 	prover := current.prover
 
 	switch {
@@ -696,7 +697,9 @@ func (analyzer *Analyzer) fieldsOfChoices(object *objectValue, names nameSet) []
 func unnamedFields(shapes []*shape) []*field {
 	found := make([]*field, settings.EmptyLength, len(shapes))
 	for _, under := range shapes {
-		found = append(found, &field{shape: under, name: "", optional: false, readonly: false, method: false})
+		found = append(found, &field{
+			shape: under, name: "", optional: false, readonly: false, private: false, numeric: false, method: false,
+		})
 	}
 
 	return found
@@ -753,7 +756,10 @@ func (analyzer *Analyzer) fieldsIndexed(current *shimchecker.Type) []*definedFie
 	found := make([]*definedField, settings.EmptyLength, len(indexed))
 	for _, under := range indexed {
 		found = append(found, &definedField{
-			field:          &field{shape: anythingShape(), name: "", optional: true, readonly: false, method: false},
+			field: &field{
+				shape: anythingShape(), name: "", optional: true, readonly: false, private: false, numeric: false,
+				method: false,
+			},
 			current:        under,
 			class:          nil,
 			givesCondition: analyzer.givesCondition(under),
@@ -767,6 +773,11 @@ func (analyzer *Analyzer) fieldsIndexed(current *shimchecker.Type) []*definedFie
 	return found
 }
 
+// annotatedShape is the declared type of a member, or a shape without checks.
+func (analyzer *Analyzer) annotatedShape(property *shimast.Symbol) *shape {
+	return cmp.Or(analyzer.annotatedType(property), anythingShape())
+}
+
 func (analyzer *Analyzer) fieldTyped(property *shimast.Symbol) *definedField {
 	current := analyzer.checker.GetTypeOfSymbol(property)
 	isOptional := property.Flags()&shimast.SymbolFlagsOptional != noFlags
@@ -774,8 +785,8 @@ func (analyzer *Analyzer) fieldTyped(property *shimast.Symbol) *definedField {
 
 	found := &definedField{
 		field: &field{
-			shape: analyzer.fieldShape(property), name: property.Name(), optional: isOptional, readonly: false,
-			method: isMethod,
+			shape: analyzer.annotatedShape(property), name: property.Name(), optional: isOptional, readonly: false,
+			private: false, numeric: false, method: isMethod,
 		},
 		current:        current,
 		givesCondition: analyzer.givesCondition(current),

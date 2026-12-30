@@ -21,11 +21,22 @@ const (
 // edgesOfMiddles are numbers at which a middle is rounded, and small ones.
 func edgesOfMiddles() []float64 {
 	edges := []float64{
-		exactIntegerBound, exactIntegerBound - singleTerm, exactIntegerBound - halves, exactIntegerBound + halves,
-		exactIntegerBound / halves, exactIntegerBound/halves - singleTerm, exactIntegerBound/halves + singleTerm,
-		math.MaxFloat64, math.MaxFloat64 / halves, math.SmallestNonzeroFloat64,
-		thirds * math.SmallestNonzeroFloat64, math.Inf(settings.PositiveSign), math.NaN(),
-		halfOfOne, oneAndAHalf, math.Nextafter(singleTerm, halves),
+		exactIntegerBound,
+		exactIntegerBound - singleTerm,
+		exactIntegerBound - settings.Halves,
+		exactIntegerBound + settings.Halves,
+		exactIntegerBound / settings.Halves,
+		exactIntegerBound/settings.Halves - singleTerm,
+		exactIntegerBound/settings.Halves + singleTerm,
+		math.MaxFloat64,
+		math.MaxFloat64 / settings.Halves,
+		math.SmallestNonzeroFloat64,
+		thirds * math.SmallestNonzeroFloat64,
+		math.Inf(settings.PositiveSign),
+		math.NaN(),
+		halfOfOne,
+		oneAndAHalf,
+		math.Nextafter(singleTerm, settings.Halves),
 	}
 
 	small := make([]float64, smallNumbers)
@@ -65,7 +76,9 @@ func sum(first, second number) number {
 
 // partOf is a number divided by one that is mostly 2, and mostly rounded.
 func (current *questions) partOf(operand number) number {
-	divisor := literal(one(current, []float64{halves, halves, halves, thirds, oneAndAHalf, singleTerm}))
+	divisor := literal(
+		one(current, []float64{settings.Halves, settings.Halves, settings.Halves, thirds, oneAndAHalf, singleTerm}),
+	)
 	divided := calculated("/", operand, divisor, func(left, right float64) float64 { return left / right })
 
 	if one(current, []bool{true, false, false, false}) {
@@ -89,7 +102,7 @@ func (current *questions) middle() number {
 		return result
 	}
 
-	return sum(result, literal(one(current, []float64{singleTerm, -singleTerm, halfOfOne, halves})))
+	return sum(result, literal(one(current, []float64{singleTerm, -singleTerm, halfOfOne, settings.Halves})))
 }
 
 // orderedEnds are hypotheses about the first two variables.
@@ -97,7 +110,7 @@ func (current *questions) orderedEnds() []Term {
 	low, high := oneOf(settings.FirstElement).term, oneOf(singleTerm).term
 	order := one(current, []string{settings.LessThan, settings.LessOrEqual})
 	bound := one(current, []float64{
-		exactIntegerBound, exactIntegerBound / halves, math.MaxFloat64 / halves, smallBound,
+		exactIntegerBound, exactIntegerBound / settings.Halves, math.MaxFloat64 / settings.Halves, smallBound,
 	})
 
 	hypotheses := []Term{

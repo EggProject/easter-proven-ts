@@ -77,7 +77,7 @@ func (analyzer *Analyzer) isPureMethod(access *shimast.Node) bool {
 	name := access.AsPropertyAccessExpression().Name()
 
 	switch name.Text() {
-	case "exec", "test", formatMethod:
+	case execMethod, "test", formatMethod:
 		return analyzer.isGlobalLibrary(name)
 	default:
 		return false
@@ -125,46 +125,14 @@ func (analyzer *Analyzer) readsEarly(identifier, constant *shimast.Node) bool {
 // firstRunsIn finds the places in a code where it first runs each code inside of it. Calls through
 // code that stands somewhere else are not followed, so that the search stays as small as the code.
 func (graph *callGraph) firstRunsIn(around *shimast.Node) firstRuns {
-	first := firstRuns{}
-	isInside := func(code *shimast.Node) bool {
-		return sourceFileOf(code) == sourceFileOf(around) && code.Pos() >= around.Pos() && code.End() <= around.End()
-	}
+	first, seen := firstRuns{}, map[*shimast.Node]bool{}
 
-	type step struct {
-		code  *shimast.Node
-		place int
-	}
-
-	var steps []step
-
-	for _, run := range graph.runs[around] {
-		steps = append(steps, step{code: run.code, place: run.site.Pos()})
-	}
-
-	groups := map[*sharedRuns]int{}
-
-	for _, shared := range graph.shared[around] {
-		if place, isKnown := groups[shared.runs]; !isKnown || shared.site.Pos() < place {
-			groups[shared.runs] = shared.site.Pos()
-		}
-	}
-
-	for group, place := range groups {
-		for _, code := range group.codes {
-			steps = append(steps, step{code: code, place: place})
-		}
-	}
-
-	slices.SortStableFunc(steps, func(left, right step) int { return left.place - right.place })
-
-	seen := map[*shimast.Node]bool{}
-
-	for _, begin := range steps {
+	for _, begin := range graph.stepsOf(around) {
 		for waiting := []*shimast.Node{begin.code}; len(waiting) != settings.EmptyLength; {
 			code := waiting[len(waiting)-singleMember]
 			waiting = waiting[:len(waiting)-singleMember]
 
-			if _, isKnown := first[code]; isKnown || !isInside(code) {
+			if _, isKnown := first[code]; isKnown || !isInside(code, around) {
 				continue
 			}
 
@@ -174,6 +142,46 @@ func (graph *callGraph) firstRunsIn(around *shimast.Node) firstRuns {
 	}
 
 	return first
+}
+
+// runStep is a place where a code runs another one.
+type runStep struct {
+	code  *shimast.Node
+	place int
+}
+
+// stepsOf are the runs that a code starts itself, in the order of their places.
+func (graph *callGraph) stepsOf(around *shimast.Node) []runStep {
+	steps := make([]runStep, settings.EmptyLength, len(graph.runs[around]))
+
+	for _, run := range graph.runs[around] {
+		site := run.site
+		steps = append(steps, runStep{code: run.code, place: site.Pos()})
+	}
+
+	for group, place := range graph.firstPlaces(around) {
+		for _, code := range group.codes {
+			steps = append(steps, runStep{code: code, place: place})
+		}
+	}
+
+	slices.SortStableFunc(steps, func(left, right runStep) int { return left.place - right.place })
+
+	return steps
+}
+
+// firstPlaces are the first places at which a code runs each group of codes that share their callers.
+func (graph *callGraph) firstPlaces(around *shimast.Node) map[*sharedRuns]int {
+	groups := map[*sharedRuns]int{}
+
+	for _, shared := range graph.shared[around] {
+		site := shared.site
+		if place, isKnown := groups[shared.runs]; !isKnown || site.Pos() < place {
+			groups[shared.runs] = site.Pos()
+		}
+	}
+
+	return groups
 }
 
 // finiteNumber is the number that an expression of constants has, in the arithmetic of the

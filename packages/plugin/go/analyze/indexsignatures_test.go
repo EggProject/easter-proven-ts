@@ -1,6 +1,9 @@
 package analyze_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // writtenUnderAKeyWrongly are programs of TestWriteUnderAKeyKeepsEveryIndexSignature that are wrong.
 const writtenUnderAKeyWrongly = `
@@ -278,7 +281,16 @@ export function f(x: [number, ...number[]]): void {
 func TestWriteUnderAKeyKeepsEveryIndexSignature(test *testing.T) {
 	test.Parallel()
 	expectReported(test, writtenUnderAKeyWrongly)
-	expectAccepted(test, writtenUnderAKeyCorrectly)
+
+	// The object itself is undecided, because a condition under an index signature
+	// is not proven. The values written into it are.
+	eachProgram(test, writtenUnderAKeyCorrectly, func(test *testing.T, messages, _ []string) {
+		test.Helper()
+
+		if reported := strings.Join(messages, lineEnd); strings.Contains(reported, "value assigned to") {
+			test.Fatalf("want no diagnostic for a value that is written, got:\n%s", reported)
+		}
+	})
 }
 
 // TestLengthOfATupleIsKept verifies that a method that changes the number

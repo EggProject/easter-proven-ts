@@ -263,7 +263,7 @@ func (found *structures) assignmentsIn(loop *shimast.Node, symbol *shimast.Symbo
 
 	var assignments []*shimast.Node
 
-	isPlain := found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+	isPlain := found.analyzer.everyMention(symbol, func(mention *shimast.Node) bool {
 		if !isWriteTarget(mention) || mention.Parent.Name() == mention {
 			return true
 		}

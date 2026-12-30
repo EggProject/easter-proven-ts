@@ -1,4 +1,4 @@
-import { String as Text } from "effect";
-export function stored(): number {
-  return Text.empty.length;
+import { sizeOfTea } from "text-tools";
+export function stored(): { size: number } {
+  return sizeOfTea;
 }

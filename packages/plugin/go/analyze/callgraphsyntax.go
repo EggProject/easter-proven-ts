@@ -106,7 +106,7 @@ func (flow *programFlow) superValue(node *shimast.Node, into *valueCell) {
 
 // objectLiteral is a new object with the members that the literal names.
 func (flow *programFlow) objectLiteral(node *shimast.Node, into *valueCell) {
-	if isPattern(node) {
+	if isTargetPattern(node) {
 		return
 	}
 
@@ -128,8 +128,8 @@ func (flow *programFlow) objectLiteral(node *shimast.Node, into *valueCell) {
 	}
 }
 
-// isPattern reports whether a literal is the target of an assignment.
-func isPattern(node *shimast.Node) bool { return isWriteTarget(node) }
+// isTargetPattern reports whether a literal is the target of an assignment.
+func isTargetPattern(node *shimast.Node) bool { return isWriteTarget(node) }
 
 // memberCell is the cell of the member that a declaration names, or the cell of
 // every member when the name is not known.
@@ -204,7 +204,7 @@ func (flow *programFlow) method(held *entity, declaration *shimast.Node, this *v
 
 // arrayLiteral is a new list with the values of the elements.
 func (flow *programFlow) arrayLiteral(node *shimast.Node, into *valueCell) {
-	if isPattern(node) {
+	if isTargetPattern(node) {
 		return
 	}
 

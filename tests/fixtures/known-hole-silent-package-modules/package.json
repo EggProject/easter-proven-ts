@@ -3,12 +3,12 @@
   "private": true,
   "type": "module",
   "browser": {
-    "effect": "./own/effect.mjs"
+    "text-tools": "./own/text-tools.mjs"
   },
   "imports": {
-    "#react": {
-      "browser": "./own/react",
-      "default": "react"
+    "#price-tools": {
+      "browser": "./own/price-tools",
+      "default": "price-tools"
     }
   },
   "scripts": {

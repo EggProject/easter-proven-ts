@@ -41,7 +41,7 @@ func (analyzer *Analyzer) hidesObjects(class *shimast.Node) bool {
 
 	hides := class.Kind == shimast.KindClassDeclaration && class.Symbol() != nil && !analyzer.isVisibleOutside(class) &&
 		extendedClass(class) == nil && len(class.Symbol().Declarations()) == singleDeclaration &&
-		analyzer.everyUse(class.Symbol(), func(use *shimast.Node) bool {
+		analyzer.everyMention(class.Symbol(), func(use *shimast.Node) bool {
 			return use == class.Name() || use.Parent.Kind == shimast.KindTypeReference ||
 				analyzer.makesHidden(use, class)
 		}) && !analyzer.givesItself(class)
@@ -74,7 +74,7 @@ func (analyzer *Analyzer) makesHidden(name, class *shimast.Node) bool {
 
 	return isConstantDeclaration(declaration) && declaration.Name().Kind == shimast.KindIdentifier &&
 		!analyzer.isVisibleOutside(declaration) &&
-		analyzer.everyUse(declaration.Symbol(), func(use *shimast.Node) bool {
+		analyzer.everyMention(declaration.Symbol(), func(use *shimast.Node) bool {
 			return use == declaration.Name() || analyzer.namesMember(use, class)
 		})
 }

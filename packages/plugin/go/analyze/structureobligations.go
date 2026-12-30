@@ -198,7 +198,7 @@ func (found *structures) settleDerived(obligation *structureObligation, run code
 	for _, outer := range found.edges.callersOf(run.from) {
 		outer.code = run.code
 		outer.direct = outer.direct || outer.site.Kind == shimast.KindNewExpression &&
-			found.classNamed(outer.site.Expression()) == run.from
+			found.endingClassNamed(outer.site.Expression()) == run.from
 
 		found.settleCall(obligation, outer)
 	}

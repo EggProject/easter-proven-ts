@@ -425,7 +425,7 @@
         "file": "src/sorted-by-text.ts",
         "line": 25,
         "contains": [
-          "Contract violated: return value of changedWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+          "Contract violated: return value of changedWrong can break PositiveOrZeroNumber"
         ]
       },
       {
@@ -493,6 +493,132 @@
         "file": "src/void-callback.ts",
         "line": 10,
         "contains": ["Contract violated: argument items[0] of copies.push in copiedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-from-type-argument.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument iterable of Array.from in arrayFrom"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-of-result-by-signature.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of returnedByASignature"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-of-result-by-signature.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of returnedByASignature"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/destructured-parameter.ts",
+        "line": 11,
+        "contains": [
+          "Contract violated: default value of parameter { price }.price in priceOrDefaultWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/destructured-parameter.ts",
+        "line": 19,
+        "contains": [
+          "Contract violated: default value of parameter price in priceWithDefaultWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/standard-library-type-argument.ts",
+        "line": 8,
+        "contains": [
+          "Contract violated: argument value of structuredClone in priceWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/standard-library-type-argument.ts",
+        "line": 16,
+        "contains": [
+          "Contract violated: argument items[0] of Array.of in arrayOfWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inferred-type-argument.ts",
+        "line": 12,
+        "contains": ["Contract not proven for argument action of send in sent"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inferred-type-argument.ts",
+        "line": 16,
+        "contains": ["Contract not proven for argument action of send in sentWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/written-type-argument.ts",
+        "line": 16,
+        "contains": [
+          "Contract violated: argument action of send in sentWrong can break PositiveInteger"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/destructured-parameter.ts",
+        "line": 28,
+        "contains": [
+          "Contract violated: value assigned to item.price in loweredWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inferred-type-argument.ts",
+        "line": 11,
+        "contains": ["End not proven for useReducer(add, 0) in sent."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inferred-type-argument.ts",
+        "line": 12,
+        "contains": ["End not proven for send(1) in sent."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inferred-type-argument.ts",
+        "line": 15,
+        "contains": ["End not proven for useReducer(add, 0) in sentWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inferred-type-argument.ts",
+        "line": 16,
+        "contains": ["End not proven for send(-1) in sentWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-type-argument.ts",
+        "line": 11,
+        "contains": ["End not proven for useReducer<number, PositiveInteger>(add, 0) in sent."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-type-argument.ts",
+        "line": 12,
+        "contains": ["End not proven for send(1) in sent."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-type-argument.ts",
+        "line": 15,
+        "contains": ["End not proven for useReducer<number, PositiveInteger>(add, 0) in sentWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-type-argument.ts",
+        "line": 16,
+        "contains": ["End not proven for send(-1) in sentWrong."]
       }
     ]
   }

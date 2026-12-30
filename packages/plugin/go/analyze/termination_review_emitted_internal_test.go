@@ -17,7 +17,7 @@ func TestGeneratedNamesMeetNoNameOfTheProgram(test *testing.T) {
 
 	analyzer := loaded(test, "export {};\n")
 	file := onlyFile(analyzer)
-	first := newFileEdits(file).prefix
+	first := newFileEdits(analyzer, file).prefix
 	second := analyzer.editsOf(file, []string{first + checkHelper}).prefix
 	third := analyzer.editsOf(file, []string{first + checkHelper, second + grewHelper}).prefix
 
@@ -56,14 +56,17 @@ export function outer(): void {
 func TestNoTypeHasTheNameOfAnotherHelper(test *testing.T) {
 	test.Parallel()
 
-	edits := newFileEdits(onlyFile(loaded(test, "export {};\n")))
+	analyzer := loaded(test, "export {};\n")
+	edits := newFileEdits(analyzer, onlyFile(analyzer))
 
 	others := []string{
 		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, sizeHelper, grewHelper, stepsHelper,
 		callbackHelper, limitHelper, typedHelper, elementsHelper, countedHelper, targetHelper, mappedHelper,
 		comparedHelper, listIterator, iteratorKey, isViewHelper, heldName, countingName, walkedHelper, passesHelper,
-		passingHelper, takenHelper, passedNote, descriptorHelper, prototypeHelper, keysHelper, visitedHelper,
-		enteredHelper, leftHelper, memoryName,
+		passingHelper, takenHelper, passedNote, descriptorHelper, prototypeHelper, keysHelper, placedHelper,
+		patternHelper, bigIntegerHelper, changeHelper, upperHelper, lowerHelper, readableHelper, applyHelper,
+		standsAtHelper, sharedHelper, startHelper, laterHelper, findHelper, markHelper, solveHelper, fitsHelper,
+		newMapHelper, mapGetHelper, mapSetHelper, partsPrefix,
 		strings.TrimPrefix(edits.stateName(), edits.prefix),
 	}
 	for _, other := range others {
@@ -76,24 +79,18 @@ func TestNoTypeHasTheNameOfAnotherHelper(test *testing.T) {
 	}
 }
 
-// TestHelpersReadAGlobalThatTheModuleHides verifies the text of a global in a helper.
-func TestHelpersReadAGlobalThatTheModuleHides(test *testing.T) {
+// TestHelpersReadUndefinedThatTheModuleHides verifies the text of undefined in a helper, where only
+// a name of the module itself hides it.
+func TestHelpersReadUndefinedThatTheModuleHides(test *testing.T) {
 	test.Parallel()
 
-	edits := newFileEdits(onlyFile(loaded(test, `
-class Map {}
-const undefined = 1;
-export const all = [Map, undefined];
-export function inner(): void { const Symbol = 1; void Symbol; }
-`)))
-
-	for _, asked := range []struct{ got, want string }{
-		{got: edits.global(mapTypeName), want: "globalThis.Map"},
-		{got: edits.global(symbolTypeName), want: "Symbol"},
-		{got: edits.missing(), want: missingValue},
+	for source, want := range map[string]string{
+		"const undefined = 1;\nexport const all = [undefined];\n":                              missingValue,
+		"export function inner(): void {\n  const undefined = 1;\n  void [undefined, 1];\n}\n": undefinedText,
 	} {
-		if asked.got != asked.want {
-			test.Errorf("got %s, want %s", asked.got, asked.want)
+		analyzer := loaded(test, source)
+		if got := newFileEdits(analyzer, onlyFile(analyzer)).missing(); got != want {
+			test.Errorf("%s: got %s, want %s", source, got, want)
 		}
 	}
 }
@@ -104,7 +101,8 @@ func TestATextStaysApartFromTheWordInFrontOfIt(test *testing.T) {
 
 	const source = "export function one(): number { return(1); }\n"
 
-	edits := newFileEdits(onlyFile(loaded(test, source)))
+	analyzer := loaded(test, source)
+	edits := newFileEdits(analyzer, onlyFile(analyzer))
 	behind := func(word string) int { return strings.Index(source, word) + len(word) }
 
 	for _, asked := range []struct {

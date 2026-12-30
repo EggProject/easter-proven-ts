@@ -489,7 +489,7 @@ func runByMethods() map[string][]string {
 	for _, row := range []string{
 		"toString join name message source flags", "toJSON toISOString", "catch then", "finally then", "test exec",
 	} {
-		words := wordsOf(row)
+		words := strings.Fields(row)
 		running[words[settings.FirstElement]] = words[singleMember:]
 	}
 

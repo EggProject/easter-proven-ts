@@ -37,7 +37,8 @@ class H { public byKey = new Map<string, Good[]>();
   public add(key: string, more: Good): void { let list = this.byKey.get(key);
   if (list === undefined) { list = []; this.byKey.set(key, list); } list.push(more); } }
 
-=== a value of a Record fits
+=== a value of a Record is not analysed
+want: a Record<string, Good[]> value the prover does not analyse
 class H { public byKey: Record<string, Good[]> = {};
   public add(key: string, more: Good): void { const list = this.byKey[key] ?? []; list.push(more);
   this.byKey[key] = list; } }

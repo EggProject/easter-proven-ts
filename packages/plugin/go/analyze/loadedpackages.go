@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"cmp"
+	"iter"
 	"path"
 	"slices"
 	"strings"
@@ -165,7 +166,9 @@ func (manifests *packageManifests) holds(folder, inPackage string) bool {
 		return manifests.loadedFile(path.Join(folder, inPackage)) != ""
 	}
 
-	return slices.ContainsFunc(targetsOf(fields["exports"], entryOf(inPackage)), func(target string) bool {
+	targets := manifests.targetsOf(folder, fields["exports"], entryOf(inPackage))
+
+	return slices.ContainsFunc(targets, func(target string) bool {
 		return isPlainPath(target) && fileExists(manifests.program, path.Join(folder, target))
 	})
 }
@@ -196,13 +199,38 @@ func (manifests *packageManifests) packageFolders(module *importedModule) []stri
 
 	var found []string
 
-	for _, folder := range foldersAbove(module.folder) {
-		if one := path.Join(folder, settings.NodeModules, module.packageName); folderExists(program, one) {
-			found = append(found, one)
+	for folder := range foldersOfModules(module) {
+		if folderExists(program, folder) {
+			found = append(found, folder)
 		}
 	}
 
 	return found
+}
+
+// foldersOfModules are the places in the folders above a module where its package can be,
+// the nearest first.
+func foldersOfModules(module *importedModule) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for folder := range foldersAbove(module.folder) {
+			if !yield(path.Join(folder, settings.NodeModules, module.packageName)) {
+				return
+			}
+		}
+	}
+}
+
+// foldersAbove are a folder and those around it, the nearest first, up to the root, which is
+// C:/ on Windows. There path.Dir goes on to a dot, and the file system refuses a path that
+// begins nowhere.
+func foldersAbove(folder string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for place, below := folder, ""; place != below; place, below = shimtspath.GetDirectoryPath(place), place {
+			if !yield(place) {
+				return
+			}
+		}
+	}
 }
 
 // pathsOutOfPackages returns the paths of a module that are in no package: that of

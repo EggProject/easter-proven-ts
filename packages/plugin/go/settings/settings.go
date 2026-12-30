@@ -101,6 +101,25 @@ const (
 	// a division as a circuit of single bits, and turns the integer of such a length into a double
 	// with one, too; a question it does not decide soon stays open with ResourceLimit too.
 	DividedResourceLimit = 5_000_000
+	// UnstatedConditionLimit is the same limit for a query about a condition that the types
+	// of a package do not state. Without an answer the caller knows only the type, so it is
+	// smaller. Of 50 made-up functions, 18 gave conditions with it and 13 with 3,000,000
+	// (docs/performance.md).
+	UnstatedConditionLimit = 10_000_000
+	// TypeRecursionLimit is how often a generic type can stand inside of itself
+	// with other type arguments each time, before the plugin gives up. A type
+	// with two such parts doubles the work with each step: 8 steps take
+	// less than 0.1 s of processor time and 12 take 2 s (docs/performance.md).
+	TypeRecursionLimit = 8
+	// TypeUseLimit is how often a generic type can stand inside of one use of it with other
+	// type arguments, before the plugin gives up. TypeRecursionLimit alone lets a type with
+	// two such parts stand there 510 times, and one with four of them 87,380 times, which
+	// takes 57 s (docs/performance.md).
+	TypeUseLimit = 1_000
+	// TypeMemberLimit is how many texts a template literal type, or how many
+	// members the unions inside of an intersection together, can stand for. More of
+	// them are not listed. A check with 1000 members of a union takes 4.2 s (docs/performance.md).
+	TypeMemberLimit = 1000
 	// MemoryLimit is the most memory of z3 per query, in megabytes. z3 counts
 	// the resources of ResourceLimit only in some places, so a query can take
 	// gigabytes long before it reaches that limit. z3 counts the memory it
@@ -156,6 +175,9 @@ const (
 	// CharactersOfAPart is how many characters of a text count as one part: they
 	// take about as much memory as one entry in a list of types.
 	CharactersOfAPart = 10
+	// LongestPackageText is how many characters a text can have that a file of a package
+	// puts together from others, before it counts as unknown. No name is as long.
+	LongestPackageText = 100_000
 	// SharedMapBits is how many bits of the number of a key choose the branch at one
 	// level of a map whose copies share their parts, and SharedMapBranches the
 	// number of branches. A change copies one part of this size at every level.
@@ -191,7 +213,19 @@ const (
 	// LongestSplit is the number of parts of a split text whose content is known:
 	// each one adds a text to the query.
 	LongestSplit = 4
+	// DeepestPackageImport is how many files of an installed package can follow one
+	// another through imports: TypeScript reads no JavaScript of a package behind it. A
+	// function behind it counts as one that nobody read.
+	DeepestPackageImport = 100
 )
+
+// PackageCodeConfiguration is the name of the configuration of the program with the
+// JavaScript of installed packages. The file is only in memory.
+const PackageCodeConfiguration = ProjectName + "-packages.tsconfig.json"
+
+// CompilationSnapshot is the environment variable with the document in which ttsc keeps
+// what one build read of the files, for its later steps.
+const CompilationSnapshot = "TTSC_COMPILATION_SNAPSHOT"
 
 // The options of z3.
 const (
@@ -391,6 +425,14 @@ const (
 	// LengthOfAChain how many constants a chain of hypotheses connects.
 	ReadsOfOneObject = 50
 	LengthOfAChain   = 40
+	// GraphsOfVariables are the random graphs in which variables have each other as values,
+	// VariablesOfGraph the most variables of one, and ValuesOfVariable a number above the
+	// most values of one variable.
+	GraphsOfVariables = 20000
+	VariablesOfGraph  = 9
+	ValuesOfVariable  = 4
+	// SeedOfGraphs makes every run of the test ask the same graphs.
+	SeedOfGraphs = 47
 	// KeysOfASharedMap are more than 256: from there on three levels of a map with
 	// sixteen branches are used. ChangesOfASharedMap is how often a test changes it.
 	KeysOfASharedMap    = 600
@@ -428,12 +470,16 @@ const (
 	PositiveSign = 1
 	NegativeSign = -1
 	EitherSign   = 0
+	// NumberOfTrue is the number that JavaScript makes of true.
+	NumberOfTrue = 1
 	// Zero is the number 0.
 	Zero = 0
 	// NoNumber stands where a number is asked for and there is none.
 	NoNumber = 0
 	// DoubleBits is the size of a JavaScript number in bits.
 	DoubleBits = 64
+	// Halves is the number of parts of something that is cut in the middle.
+	Halves = 2
 	// BinaryBase, DecimalBase and HexadecimalBase are the bases numbers are
 	// read and printed in.
 	BinaryBase      = 2
@@ -474,16 +520,12 @@ const (
 	// StructurePathLimit is the number of steps that the message of this check shows of the
 	// way to the cycle.
 	StructurePathLimit = 16
-	// CheckDepthWithoutMemory and CheckStepsWithoutMemory are how deep the emitted check of a
-	// type that contains itself goes, and how many objects it visits, before it remembers them.
-	// The depth is far below the 6,000 objects in each other that fill the stack, and a check
-	// of so many objects takes a few milliseconds.
-	CheckDepthWithoutMemory = 500
-	CheckStepsWithoutMemory = 100000
 	// NodeModules is the directory npm installs packages in, and PackageFile the
 	// file that describes a package.
 	NodeModules = "node_modules"
 	PackageFile = "package.json"
+	// ConfigurationFile is the configuration of a TypeScript project.
+	ConfigurationFile = "tsconfig.json"
 )
 
 // LongestRepeatedText is the length in bytes up to which a part of a formula

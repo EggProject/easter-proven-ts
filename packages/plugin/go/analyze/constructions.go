@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"iter"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -235,19 +236,35 @@ func (analyzer *Analyzer) aliasOf(name *shimast.Node) *shimast.Symbol {
 // importedMember is the member of a namespace that a symbol stands for through
 // import Low = Shop.Low, also behind other imports and exports, or nil.
 func (analyzer *Analyzer) importedMember(symbol *shimast.Symbol) *shimast.Node {
-	for symbol != nil && symbol.Flags()&shimast.SymbolFlagsAlias != noFlags {
-		index := slices.IndexFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+	for alias := range analyzer.aliasesFrom(symbol) {
+		index := slices.IndexFunc(alias.Declarations(), func(declaration *shimast.Node) bool {
 			return declaration.Kind == shimast.KindImportEqualsDeclaration &&
 				declaration.AsImportEqualsDeclaration().ModuleReference.Kind == shimast.KindQualifiedName
 		})
 		if index >= settings.FirstElement {
-			return symbol.Declarations()[index].AsImportEqualsDeclaration().ModuleReference
+			return alias.Declarations()[index].AsImportEqualsDeclaration().ModuleReference
 		}
-
-		symbol = analyzer.checker.GetImmediateAliasedSymbol(symbol)
 	}
 
 	return nil
+}
+
+// aliasesFrom are the imports and exports through which a symbol leads to its declaration, the
+// symbol itself first. Two files that export the same name from each other lead nowhere, and
+// each comes once.
+func (analyzer *Analyzer) aliasesFrom(symbol *shimast.Symbol) iter.Seq[*shimast.Symbol] {
+	return func(yield func(*shimast.Symbol) bool) {
+		followed := map[*shimast.Symbol]bool{}
+
+		for symbol := symbol; symbol != nil && symbol.Flags()&shimast.SymbolFlagsAlias != noFlags &&
+			!followed[symbol]; symbol = analyzer.checker.GetImmediateAliasedSymbol(symbol) {
+			followed[symbol] = true
+
+			if !yield(symbol) {
+				return
+			}
+		}
+	}
 }
 
 // namespaceRead is the namespace whose member a name reads when it runs, or

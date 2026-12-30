@@ -1,4 +1,16 @@
 {
+  "packages": {
+    "price-tools": {
+      "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "export declare const lengthOfTea: number;\nexport declare const sizeOfTea: { size: number };\n",
+      "index.js": "export const lengthOfTea = 3;\nexport const sizeOfTea = { size: 3 };\n"
+    },
+    "text-tools": {
+      "package.json": "{\n  \"name\": \"text-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "export declare const sizeOfTea: { size: number };\n",
+      "index.js": "export const sizeOfTea = { size: 3 };\n"
+    }
+  },
   "check": {
     "exit": 0,
     "diagnostics": []

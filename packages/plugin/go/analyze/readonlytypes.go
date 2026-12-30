@@ -11,7 +11,7 @@ import (
 
 // Whether two references may reach a value is a question of who can write it,
 // and TypeScript answers it for every type, also for one whose structure the
-// plugin does not read (Readonly<Point>, Page<string>). Whether the prover may
+// plugin does not read (a tuple with a rest element). Whether the prover may
 // keep a fact about the value is another question: a method can change the
 // object behind a type without a writable field.
 

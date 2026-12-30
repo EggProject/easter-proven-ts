@@ -184,7 +184,7 @@ func (analyzer *Analyzer) declaresPlainData(declaration *shimast.Node, seen map[
 	case shimast.KindInterfaceDeclaration:
 		return analyzer.hasPlainMembers(declaration.Members(), seen) &&
 			everyNode(extendedByInterface(declaration), func(base *shimast.Node) bool {
-				return analyzer.namesPlainData(heritageName(base), base.TypeArguments(), seen)
+				return analyzer.namesPlainData(referencedName(base), base.TypeArguments(), seen)
 			})
 	default:
 		return false

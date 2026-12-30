@@ -443,10 +443,15 @@ func (found *growth) inMember(access *shimast.Node) {
 	case isWriteTarget(access) && writesMarkup(access):
 		found.inPlace(access)
 	default:
-		found.unknown = found.unknown || isWriteTarget(access) && !analyzer.writesPage(access) ||
-			!analyzer.isGlobalLibrary(name) ||
-			len(analyzer.accessorsNamed(name.Text(), accessOf(access), object)) > settings.EmptyLength
+		found.unknown = found.unknown || analyzer.runsUnknown(access)
 	}
+}
+
+// runsUnknown reports whether reading or writing a member that the project does not declare can
+// run code that nobody knows, or an accessor of the project with this name.
+func (analyzer *Analyzer) runsUnknown(access *shimast.Node) bool {
+	return isWriteTarget(access) && !analyzer.writesPage(access) || !analyzer.isGlobalLibrary(access.Name()) ||
+		len(analyzer.accessorsNamed(access.Name().Text(), accessOf(access), access.Expression())) > settings.EmptyLength
 }
 
 // namesMemberOfList reports whether an access reads a member of a list, the size of a Set or a Map,
@@ -875,7 +880,7 @@ func (found *growth) inNew(node *shimast.Node) {
 
 	switch {
 	case analyzer.choosesLibraryClass(node):
-	case analyzer.classNamed(constructor) != nil:
+	case analyzer.endingClassNamed(constructor) != nil:
 		found.inConstruction(node)
 	case !analyzer.callsPlatform(node):
 		found.inOtherCall(node, constructor)
@@ -1082,7 +1087,7 @@ func (found *growth) inListMethod(call, list *shimast.Node, method string) {
 		includesMethod,
 		indexOfMethod,
 		keysMethod,
-		"lastIndexOf",
+		lastIndexOfMethod,
 		mapMethod,
 		reduceMethod,
 		reduceRightMethod,
@@ -1406,7 +1411,7 @@ func accessOf(member *shimast.Node) memberAccess {
 // for a member of the platform. A Proxy, a decorator and a function that defines
 // members can do so for every name.
 func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess) {
-	const everyUse = readAccess | writeAccess
+	const everyAccess = readAccess | writeAccess
 
 	switch node.Kind {
 	case shimast.KindGetAccessor:
@@ -1414,18 +1419,18 @@ func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess)
 	case shimast.KindSetAccessor:
 		return nameOfAccessor(node), writeAccess
 	case shimast.KindDecorator:
-		return calculatedName, everyUse
+		return calculatedName, everyAccess
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
 		if name := definedName(node); name != nil {
-			return name.Text(), everyUse
+			return name.Text(), everyAccess
 		}
 
 		if definesEveryMember(node) {
-			return calculatedName, everyUse
+			return calculatedName, everyAccess
 		}
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		if name := analyzer.replacedMember(node); name != nil {
-			return name.Text(), everyUse
+			return name.Text(), everyAccess
 		}
 	default:
 	}
@@ -1511,7 +1516,7 @@ func definedObject(name *shimast.Node) *shimast.Node {
 // gives members code whose names stand nowhere.
 func definesEveryMember(name *shimast.Node) bool {
 	return slices.Contains([]string{
-		proxyClass, definePropertyMethod, definePropertiesMethod, "__defineGetter__", "__defineSetter__",
+		proxyClass, definePropertyMethod, definePropertiesMethod, getterOfLegacy, setterOfLegacy,
 	}, name.Text()) || name.Text() == "create" && definesMembers(name)
 }
 

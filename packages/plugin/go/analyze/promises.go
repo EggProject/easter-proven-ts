@@ -14,6 +14,7 @@ import (
 // The standard library names the prover models for promises.
 const (
 	promiseTypeName  = "Promise"
+	awaitedTypeName  = "Awaited"
 	resolveMethod    = "resolve"
 	resolversMethod  = "withResolvers"
 	allMethod        = "all"

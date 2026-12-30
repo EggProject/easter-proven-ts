@@ -15,7 +15,7 @@ export function f({ item }: { item: Good }): void { const w: Item = item; w.pric
 export function g(item: Good): PositiveOrZeroNumber { f({ item }); return item.price; }
 
 === destructured call
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns
 function lower(i: Item): void { i.price = -1; }
 export function f({ item }: { item: Good }): void { lower(item); }
 export function g(item: Good): PositiveOrZeroNumber { f({ item }); return item.price; }
@@ -180,7 +180,6 @@ export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price
 want: Contract not proven for parameter items of f when it returns
 want: Contract not proven for argument items of f in g
 want: Contract not proven for return value of g
-want: Contract not proven for parameter items of g when it returns
 export function f(items: Map<string, Good>): void { const g = items.get("a")!; const w: Item = g; w.price = -1; }
 export function g(items: Map<string, Good>): Map<string, Good> { f(items); return items; }
 

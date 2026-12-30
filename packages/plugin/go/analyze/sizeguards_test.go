@@ -106,7 +106,7 @@ export function last(from: ReadonlySet<number>): number {
 		"yield*": {`
 function* all(from: readonly number[]): Generator<number, void> { yield* from; }
 export function size(from: readonly number[]): number { return [...all(from)].length; }`, countsSteps},
-		"a spread": {`
+		"a spread in a list": {`
 export function size(from: readonly number[]): number { return [...from].length; }`, copiesElements},
 		"the arguments of a call": {`
 export function largest(from: readonly number[]): number { return Math.max(...from); }`, copiesElements},

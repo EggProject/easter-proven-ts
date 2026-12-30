@@ -63,7 +63,7 @@ func conversionNames() []string {
 
 func conversionGetters() []string {
 	return append(flagGetters(),
-		symbolNameSign+"toStringTag", "name", "message", lengthName, constructorMember, "source", flagsName)
+		symbolNameSign+"toStringTag", nameMember, "message", lengthName, constructorMember, "source", flagsName)
 }
 
 // flagsName is the getter of a regular expression that reads flagGetters.
@@ -79,7 +79,7 @@ func iteratorNames() []string { return []string{iteratorSymbol, asyncIteratorSym
 
 func nextNames() []string { return []string{"next", "return", "throw"} }
 
-func stepGetters() []string { return []string{"done", "value", lengthName} }
+func stepGetters() []string { return []string{"done", valueName, lengthName} }
 
 func setNames() []string { return []string{hasMethod, keysMethod, sizeName} }
 
@@ -88,7 +88,7 @@ func promiseNames() []string { return []string{thenName, "catch", "finally"} }
 func matchNames() []string {
 	return []string{
 		symbolNameSign + matchMethod, symbolNameSign + matchAllMethod, symbolNameSign + replaceMethod,
-		symbolNameSign + searchMethod, symbolNameSign + "split", "exec",
+		symbolNameSign + searchMethod, symbolNameSign + "split", execMethod,
 	}
 }
 
@@ -165,7 +165,7 @@ func (index *memberIndex) namedRuns(name string) map[memberKind]func() []memberF
 		listMember:     index.ofList,
 		globalMember:   either(nil, []string{name}),
 		flagsMember:    either(nil, flagGetters()),
-		stackMember:    either([]string{"prepareStackTrace"}, []string{"name", "message"}),
+		stackMember:    either([]string{"prepareStackTrace"}, []string{nameMember, "message"}),
 		streamMember:   either([]string{"write"}, nil),
 		setMember:      either(setNames(), nil),
 		matchMember:    either(matchNames(), matchGetters()),
@@ -403,7 +403,7 @@ func (analyzer *Analyzer) isLibraryObject(current *shimchecker.Type) bool {
 // the project are meant to have.
 func sharedInterfaces() []string {
 	return append(runningOwners(),
-		"Iterable", "IterableIterator", "AsyncIterable", "AsyncIterableIterator", "AsyncIteratorObject", "ArrayLike",
+		iterableName, "IterableIterator", "AsyncIterable", "AsyncIterableIterator", "AsyncIteratorObject", "ArrayLike",
 		promiseLikeName, "ReadonlySetLike", objectTypeName)
 }
 

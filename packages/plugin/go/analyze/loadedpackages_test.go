@@ -386,7 +386,7 @@ func TestEntryThatRunsTheOutputOfASource(test *testing.T) {
 			source: sourceOfJSX, loaded: writtenJSX, options: map[string]any{jsxOption: automaticJSX}, isRead: false,
 		},
 		"that keeps JSX": {
-			source: sourceOfJSX, loaded: writtenJSX, options: map[string]any{jsxOption: "preserve"}, isRead: true,
+			source: sourceOfJSX, loaded: writtenJSX, options: map[string]any{jsxOption: keptAsWritten}, isRead: true,
 		},
 		"of an ES module":         {source: sourceOfNode, loaded: "dist/src/right.mjs", options: nil, isRead: true},
 		"of a module of CommonJS": {source: "src/right.cts", loaded: "dist/src/right.cjs", options: nil, isRead: true},
@@ -481,7 +481,9 @@ func TestEntryThatNamesAStylesheet(test *testing.T) {
 		"with a function": {
 			types: "export declare function count(): number;\n",
 			main:  importTheme + "export const total: number = count();\n",
-			want:  []string{canRunInstead(theme, typesOfTheme), notProvenEnd("count()")},
+			want: []string{
+				notProvenResult + shopPackage, canRunInstead(theme, typesOfTheme), notProvenEnd("count()"),
+			},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -852,12 +854,17 @@ func TestSecondCopyBehindALink(test *testing.T) {
 		want    []string
 	}{
 		"merged": {
-			options: nil, exclude: nil,
-			want: []string{missing, notProvenEnd("first()"), notProvenEnd(callOfLowest)},
+			options: nil, exclude: nil, want: []string{
+				missing, wrongResultOf(installedShop + indexScript), notProvenResult + shopPackage,
+				notProvenEnd("first()"), notProvenEnd(callOfLowest),
+			},
 		},
 		"without merging": {
 			options: map[string]any{"deduplicatePackages": false}, exclude: nil,
-			want: []string{notProvenImport(shopPackage), notProvenEnd("first()"), notProvenEnd(callOfLowest)},
+			want: []string{
+				notProvenResult + shopPackage, notProvenImport(shopPackage), notProvenEnd("first()"),
+				notProvenEnd(callOfLowest),
+			},
 		},
 		"excluded": {options: nil, exclude: []string{shopPackage}, want: []string{unprovenPrice}},
 	} {

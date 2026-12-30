@@ -25,7 +25,6 @@ const (
 	descriptorHelper = "_descriptorOf"
 	keysHelper       = "_keysOf"
 	prototypeHelper  = "_prototypeOf"
-	visitedHelper    = "_visited"
 )
 
 // structureChecks are the obligations that a function checks when it starts.
@@ -117,7 +116,7 @@ func (found *structures) leaksInnerName(function *shimast.Node) bool {
 // isOnlyCalled reports whether every mention of a function calls it, or gives it to a method
 // of an array.
 func (found *structures) isOnlyCalled(symbol *shimast.Symbol) bool {
-	return found.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+	return found.analyzer.everyMention(symbol, func(mention *shimast.Node) bool {
 		return declaresOrImports(mention) || found.isPlainUse(mention)
 	})
 }
@@ -181,7 +180,7 @@ func (found *structures) writeEntry(edits *fileEdits, check *structureChecks) {
 		return
 	}
 
-	edits.insertFirst(entryPosition(check.function), " "+text+";")
+	edits.insertFirst(entryPosition(check.function), entryStatements(check.function, text))
 }
 
 // namesBound are the variables of a declaration. The body of a function reaches an object that a
@@ -294,7 +293,7 @@ func (found *structures) countWays(edits *fileEdits, loop *shimast.Node, walked 
 	start := declaration.Initializer()
 
 	if start == nil || !isInside(declaration, loop) {
-		edits.wrapLoop(loop, rounds+assignment+strconv.Itoa(settings.Zero)+statementEnd+call)
+		edits.wrapLoop(loop, rounds+assignment+strconv.Itoa(settings.Zero)+endStatement+call)
 
 		return
 	}
@@ -456,15 +455,21 @@ func (edits *fileEdits) cycleHelpersSource() string {
 		"...given: any[]): any { " + note + " = true; return callback.apply(this, given); }; } "
 }
 
-// captureForCycles declares what the helpers need when the module loads.
-func (edits *fileEdits) captureForCycles() {
-	edits.capture(descriptorHelper, edits.global(objectTypeName)+".getOwnPropertyDescriptor")
-	edits.capture(prototypeHelper, edits.global(objectTypeName)+".getPrototypeOf")
-	edits.capture(keysHelper, edits.global(objectTypeName)+".keys")
+// cycleCaptures declare what the helpers need when the module loads.
+func (edits *fileEdits) cycleCaptures() string {
+	captures := edits.capture(descriptorHelper, anyType, globalObject+"Object.getOwnPropertyDescriptor") +
+		edits.capture(prototypeHelper, anyType, globalObject+"Object.getPrototypeOf") +
+		edits.capture(keysHelper, anyType, globalObject+"Object.keys")
+
+	if !edits.visits {
+		captures += edits.capture(newMapHelper, anyType, globalObject+"Map")
+	}
 
 	if edits.notesParts {
-		edits.insert(edits.firstStatementPosition(), "let "+edits.prefix+passedNote+" = false; ")
+		captures += "var " + edits.prefix + passedNote + " = false; "
 	}
+
+	return captures
 }
 
 // largestCount is the largest number that a loop can count down one by one: 2 ** 53 - 1 is the
@@ -489,7 +494,7 @@ func (edits *fileEdits) walkedSource() string {
 		"const isObject = (held: any): boolean => " +
 		"(typeof held === \"object\" && held !== null) || typeof held === \"function\"; " +
 		"if (!isObject(value)) { tell?.(1); return value; } let parts = 0; " +
-		"const seen = new " + edits.prefix + visitedHelper + "<any, number>([[value, 0]]), " +
+		"const seen: any = new (" + edits.prefix + newMapHelper + "())([[value, 0]]), " +
 		"nodes: any[] = [value], next: number[] = [0], " +
 		"sizes: number[] = [], ways: number[] = [1], fields: (readonly string[])[] = []; " +
 		"const stop = (reason: string): never => { let place = path; " +
@@ -498,23 +503,23 @@ func (edits *fileEdits) walkedSource() string {
 		"const part = next[level]! - 1; " +
 		"if (part >= 0) { place += part < sizes[level]! ? \"[\" + part + \"]\" : " +
 		"\".\" + fields[level]![part - sizes[level]!]; } } " +
-		"const violation = new " + edits.global(rangeErrorTypeName) + "(\"" + settings.ViolationPrefix +
+		"const violation = new " + globalObject + rangeErrorTypeName + "(\"" + settings.ViolationPrefix +
 		"contract value without a cycle violated at \" + " +
 		"place + \" (\" + location + \"): got \" + reason); " +
 		"violation.name = \"ContractViolation\"; throw violation; }; " +
 		"const read = (node: any, name: string | number): any => { let steps = 0; " +
-		"for (let holder = node; holder !== null; holder = " + edits.prefix + prototypeHelper + "(holder)) { " +
-		"const found = " + edits.prefix + descriptorHelper + "(holder, name); " +
+		"for (let holder = node; holder !== null; holder = " + edits.prefix + prototypeHelper + "()(holder)) { " +
+		"const found = " + edits.prefix + descriptorHelper + "()(holder, name); " +
 		"if (found !== " + edits.missing() + ") { if (!(\"value\" in found)) { " +
 		"stop(\"an accessor, which can give a new value at every read\"); } return found.value; } " +
 		"if (++steps > " + limit + ") { stop(\"more prototypes than can be checked\"); } } " +
 		"return " + edits.missing() + "; }; " +
-		"const sizeOf = (node: any): number => " + edits.prefix + isArrayHelper + "(node) ? node.length : 0; " +
+		"const sizeOf = (node: any): number => " + edits.prefix + isArrayHelper + "()(node) ? node.length : 0; " +
 		"const has = (name: string): boolean => { " +
 		"for (let index = 0; index < names.length; index++) { if (names[index] === name) { return true; } } " +
 		"return false; }, every = has(\"" + everyField + "\"); " +
 		"const fieldsOf = (node: any): readonly string[] => { if (!every) { return names; } " +
-		"const own: string[] = [], keys = " + edits.prefix + keysHelper + "(node), size = sizeOf(node); " +
+		"const own: string[] = [], keys = " + edits.prefix + keysHelper + "()(node), size = sizeOf(node); " +
 		"for (let index = 0; index < names.length; index++) { own[index] = names[index]!; } " +
 		"for (let index = 0; index < keys.length; index++) { const name = keys[index]!, place = +name; " +
 		"if (!has(name) && !(place >= 0 && place < size && place % 1 === 0 && \"\" + place === name)) { " +

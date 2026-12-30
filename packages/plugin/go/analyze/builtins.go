@@ -8,13 +8,18 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
+const (
+	isFiniteName = "isFinite"
+	isNaNName    = "isNaN"
+)
+
 // numberMethods encodes the Number functions with one argument.
 func numberMethods() map[string]func(operand smt.Term) smt.Term {
 	return map[string]func(operand smt.Term) smt.Term{
-		isFiniteFunction: smt.IsFinite,
-		"isInteger":      smt.IsInteger,
-		isNaNFunction:    smt.IsNaN,
-		"isSafeInteger":  smt.IsSafeInteger,
+		isFiniteName:    smt.IsFinite,
+		"isInteger":     smt.IsInteger,
+		isNaNName:       smt.IsNaN,
+		"isSafeInteger": smt.IsSafeInteger,
 	}
 }
 

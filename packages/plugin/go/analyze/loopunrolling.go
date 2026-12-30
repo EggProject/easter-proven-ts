@@ -152,8 +152,8 @@ func (prover *prover) counterexampleOf(asked *question, obligation *obligation) 
 		return ""
 	}
 
-	confirmed, model := prover.confirmed(asked, prover.unknownValues(asked), result.Model)
-	if !confirmed {
+	confirmed, model, confirmError := prover.confirmed(asked, prover.unknownValues(asked), result.Model)
+	if confirmError != nil || !confirmed {
 		return ""
 	}
 

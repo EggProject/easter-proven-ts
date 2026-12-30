@@ -288,13 +288,6 @@ func (prover *prover) movableConstants(current *loop, found *growth) map[string]
 	return open
 }
 
-// addAll adds names to a set.
-func addAll(set map[string]bool, names []string) {
-	for _, name := range names {
-		set[name] = true
-	}
-}
-
 // doubt is what the proof of the end of a loop may not use in a condition.
 type doubt struct {
 	// constants are the values that a round reads at more than one place.

@@ -7,7 +7,7 @@ interface Tree {
 }
 
 // The object holds itself through its child, and the analysis has to end. The
-// proof that the push leaves the prices as they are is missing.
+// push adds an object of the element type, so the prices stay as they are.
 export function rootOfTwo(): Tree {
   const root: Tree = { price: 5, children: [] };
   const child: Tree = { price: 5, children: [], parent: root };

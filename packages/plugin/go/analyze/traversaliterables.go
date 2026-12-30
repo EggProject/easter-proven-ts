@@ -451,7 +451,7 @@ func (analyzer *Analyzer) makesPairs(made *shimast.Node) bool {
 	callee := skipOuter(made.Expression())
 
 	return callee.Kind == shimast.KindIdentifier &&
-		slices.Contains([]string{"Headers", searchParametersName, "FormData"}, callee.Text()) &&
+		slices.Contains([]string{headersName, searchParametersName, formDataName}, callee.Text()) &&
 		analyzer.isPlatformName(callee)
 }
 
@@ -462,7 +462,7 @@ func (analyzer *Analyzer) namesPairs(name *shimast.Node) bool {
 	return symbol != nil && isNamedConstant(symbol.ValueDeclaration()) &&
 		!analyzer.isVisibleOutside(symbol.ValueDeclaration()) &&
 		analyzer.makesPairs(skipOuter(symbol.ValueDeclaration().Initializer())) &&
-		analyzer.everyUse(symbol, func(use *shimast.Node) bool {
+		analyzer.everyMention(symbol, func(use *shimast.Node) bool {
 			access := withOuter(use).Parent
 
 			return use == symbol.ValueDeclaration().Name() || analyzer.onlyReadsElements(withOuter(use)) ||

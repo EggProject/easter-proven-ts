@@ -8,11 +8,6 @@
   },
   "runtime": [
     {
-      "module": "symbol-key.js",
-      "expression": "module.priceOf()",
-      "returns": -1
-    },
-    {
       "module": "input-getter.js",
       "expression": "(() => { let reads = 0; return module.label({ get price() { reads += 1; return reads === 1 ? 1 : -1; } }); })()",
       "returns": "impossible"
@@ -63,11 +58,6 @@
       "returns": -1
     },
     {
-      "module": "weak-reference-target.js",
-      "expression": "module.referenced().deref().price",
-      "returns": -1
-    },
-    {
       "module": "array-change-in-another-form.js",
       "expression": "((prices) => { module.byCall(prices); return prices.join(\" \"); })([1])",
       "returns": "1 -1"
@@ -80,31 +70,6 @@
     {
       "module": "array-change-in-another-form.js",
       "expression": "((prices) => { module.byThePrototype(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofANullableArray(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofANullableField({ prices }); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofAnArrayOrAString(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofAnArrayOrANumber(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofAGenericArray(prices); return prices.join(\" \"); })([1])",
       "returns": "1 -1"
     },
     {
@@ -193,25 +158,8 @@
       "returns": -1
     },
     {
-      "module": "computed-field-name.js",
-      "expression": "module.item()",
-      "returns": {
-        "price": -1
-      }
-    },
-    {
-      "module": "computed-field-name.js",
-      "expression": "module.priceOf({ price: -1 })",
-      "returns": -1
-    },
-    {
-      "module": "computed-field-name.js",
-      "expression": "module.passed()",
-      "returns": -1
-    },
-    {
-      "module": "computed-field-name.js",
-      "expression": "module.stored()",
+      "module": "weak-reference-kept-inside.js",
+      "expression": "module.lowest()",
       "returns": -1
     }
   ]

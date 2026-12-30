@@ -56,7 +56,7 @@ func (place *movedPlace) textBehind(value string) string {
 		return assignment + value
 	}
 
-	return anyType + assignment + value
+	return anyAnnotation + assignment + value
 }
 
 // placeBehind is where patterns stand behind their declaration: as further variables, or
@@ -84,7 +84,7 @@ func (edits *fileEdits) placeInLoop(loop *shimast.Node) movedPlace {
 
 	return movedPlace{
 		position: edits.startOf(body), start: "{ " + keywordOf(loop.AsForInOrOfStatement().Initializer),
-		end: statementEnd, isParameter: false, isInner: false,
+		end: endStatement, isParameter: false, isInner: false,
 	}
 }
 
@@ -121,7 +121,7 @@ func placeInParameters(function *shimast.Node) movedPlace {
 	parameters := function.ParameterList()
 	place := movedPlace{
 		position: parameters.Nodes[len(parameters.Nodes)-singleArgument].End(), start: ", ...{ ",
-		end: blockEnd + anyType, isParameter: true, isInner: false,
+		end: blockEnd + anyAnnotation, isParameter: true, isInner: false,
 	}
 
 	if parameters.HasTrailingComma() {

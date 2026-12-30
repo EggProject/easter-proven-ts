@@ -44,7 +44,7 @@ func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) 
 	readonlyMember := func(member *shape) bool { return analyzer.deeplyReadonly(member, seen) }
 
 	switch declared.kind {
-	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction:
+	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction, shapePattern, shapeNever:
 		return true
 	case shapeObject:
 		return analyzer.hasReadonlyParts(declared, readonlyMember)
@@ -265,9 +265,6 @@ func isGlobalVariable(variable *shimast.Node) bool {
 		around.Parent.AsModuleDeclaration().Keyword == shimast.KindGlobalKeyword
 }
 
-// globalObjectName names the object that holds every global value.
-const globalObjectName = "globalThis"
-
 // namesLibraryClass reports whether an expression always stands for a class of the
 // library: a global name, or a member of a global object, also one that a constant takes
 // out of it with a pattern.
@@ -346,7 +343,12 @@ func (walker *ownershipWalker) outsideCall(node *shimast.Node) {
 		walker.applyEffect(node, &lent[index])
 	}
 
-	// Code that is not visible can read every field of what it gets.
+	walker.readsGivenValues(node)
+}
+
+// readsGivenValues runs the getters of what a call gives to code that is not visible, which can
+// read every field of it.
+func (walker *ownershipWalker) readsGivenValues(node *shimast.Node) {
 	for _, argument := range argumentsOf(node) {
 		if argument != nil && !isSpread(argument) && !walker.analyzer.isCallable(argument) {
 			walker.runsMembers(
@@ -961,21 +963,8 @@ func sameArrayMethods() []string {
 // elements.
 func elementMethods() []string {
 	return []string{
-		filterMethod,
-		sliceMethod,
-		concatMethod,
-		toSortedMethod,
-		toReversedMethod,
-		toSplicedMethod,
-		withMethod,
-		findMethod,
-		findLastMethod,
-		"at",
-		flatMethod,
-		popMethod,
-		shiftMethod,
-		spliceMethod,
-		valuesMethod,
+		filterMethod, sliceMethod, concatMethod, toSortedMethod, toReversedMethod, toSplicedMethod, withMethod,
+		findMethod, findLastMethod, "at", flatMethod, popMethod, shiftMethod, spliceMethod, valuesMethod,
 	}
 }
 
@@ -1133,7 +1122,7 @@ func (walker *ownershipWalker) arrayResultHolders(node, callee *shimast.Node) []
 
 // callbackResultMethods return what their callback returns, or hold it.
 func callbackResultMethods() []string {
-	return []string{mapMethod, "flatMap", reduceMethod, reduceRightMethod}
+	return []string{mapMethod, flatMapMethod, reduceMethod, reduceRightMethod}
 }
 
 // callbackResultHolders are the holders of what a callback returns: the

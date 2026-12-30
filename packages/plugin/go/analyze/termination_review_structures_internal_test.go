@@ -51,8 +51,8 @@ func TestTheFieldsOfAWalkAreNotAskedInEverySet(test *testing.T) {
 	}
 }
 
-// plainValues are the last expressions of functions, each with the answer whether it has no parts.
-const plainValues = `
+// listOfPlainValues are the last expressions of functions, each with the answer whether it has no parts.
+const listOfPlainValues = `
 const value = 1; >> value >> true
 const value = null; >> value >> true
 const value = undefined; >> value >> true
@@ -78,7 +78,7 @@ const value = owner; >> value >> false
 func TestAFalseTypeDoesNotHideAnObject(test *testing.T) {
 	test.Parallel()
 
-	for line := range strings.Lines(strings.TrimSpace(plainValues)) {
+	for line := range strings.Lines(strings.TrimSpace(listOfPlainValues)) {
 		statements, rest, _ := strings.Cut(strings.TrimSpace(line), strings.TrimSpace(answerSign))
 		written, answer, _ := strings.Cut(rest, answerSign)
 

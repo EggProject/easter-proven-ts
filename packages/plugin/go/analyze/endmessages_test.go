@@ -61,3 +61,18 @@ func expectValuesAndEnds(test *testing.T, messages, wantValues, wantEnds []strin
 	expectMessages(test, split.values, wantValues...)
 	expectMessages(test, split.ends, wantEnds...)
 }
+
+// packageEnd is the reason that nothing shows that a call of a package, or of a function
+// without a body, ends (https://github.com/EggProject/easter-proven-ts/issues/47).
+const packageEnd = "reason:      no analysis of the package shows that "
+
+// analyzePackages gives the messages of a project apart from those that say that nothing shows
+// that a call of a package ends. Every such call has one. The tests of what a package gives ask
+// for the others, and the fixture termination-calls-package asks for this one.
+func analyzePackages(test *testing.T, project temporaryProject) []string {
+	test.Helper()
+
+	return slices.DeleteFunc(analyzeProject(test, project), func(message string) bool {
+		return isAboutTheEnd(message) && strings.Contains(message, packageEnd)
+	})
+}

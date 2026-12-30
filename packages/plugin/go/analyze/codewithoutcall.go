@@ -127,7 +127,7 @@ func (analyzer *Analyzer) takenTypes(pattern *shimast.Node) []*shimchecker.Type 
 	case shimast.KindForOfStatement:
 		read := analyzer.checker.GetTypeAtLocation(skipOuter(parent.Expression()))
 
-		return []*shimchecker.Type{analyzer.elementOf(read)}
+		return []*shimchecker.Type{analyzer.listElementType(read)}
 	case shimast.KindForInStatement:
 		return []*shimchecker.Type{analyzer.checker.GetStringType()}
 	case shimast.KindPropertyAssignment:
@@ -164,7 +164,7 @@ func (analyzer *Analyzer) elementTypes(whole, pattern *shimast.Node) []*shimchec
 			return own
 		}
 
-		return analyzer.elementOf(outer)
+		return analyzer.listElementType(outer)
 	})
 }
 
@@ -194,8 +194,8 @@ func (analyzer *Analyzer) withoutAbsence(current *shimchecker.Type) *shimchecker
 	return analyzer.checker.GetNonNullableType(current)
 }
 
-// elementOf is the type of the elements of a list, or nil for every other value.
-func (analyzer *Analyzer) elementOf(list *shimchecker.Type) *shimchecker.Type {
+// listElementType is the type of the elements of a list, or nil for every other value.
+func (analyzer *Analyzer) listElementType(list *shimchecker.Type) *shimchecker.Type {
 	if !analyzer.isAlwaysList(list) {
 		return nil
 	}

@@ -1,0 +1,618 @@
+=== tuple with empty
+want: Contract violated: value assigned to first.value in f
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { const [, first] = [[], strict(), plain()]; first.value = -1; }
+
+=== correct
+end not proven: strict() in f.
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { const [, , last] = [[], strict(), plain()]; last.value = -1; }
+
+=== constant index
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function right(held: [Strict, Loose]): void { const at = 1; held[at].price = -1; }
+
+=== constant key
+end not proven: strict() in f.
+end not proven: strict() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { const held = { a: strict(), b: strict() }; const key = "a"; held[key].value = 1; }
+
+=== tuple position
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function right(): void { const pair = [1, 2] as [PositiveOrZeroNumber, number]; pair[1] = -1; }
+
+=== new Map typed
+end not proven: new Map<string, Box<number>>() in f.
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { const all = new Map<string, Box<number>>(); all.set("a", plain()); all.get("a")!.value = -1; }
+
+=== new Array typed
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { const all = new Array<Box<number>>(); all.push(plain()); all[0]!.value = -1; }
+
+=== evolving array
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { const all = []; all.push(plain()); all[0]!.value = -1; }
+
+=== initializer field
+end not proven: plain() in new Shop.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export class Shop { private readonly one = plain(); change(): void { this.one.value = -1; } }
+
+=== narrowed element
+end not proven: kinds() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+interface Kind1 { kind: "a"; price: PositiveOrZeroNumber }
+interface Kind2 { kind: "b"; price: number }
+declare function kinds(): (Kind1 | Kind2)[];
+export function f(): void { const rows = kinds(); if (rows[0]!.kind === "b") { rows[0]!.price = -1; } }
+
+=== branches
+end not proven: wide() in f.
+end not proven: tight() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(flag: boolean): void { let one; if (flag) { one = wide(); one.price = -1; } else { one = tight(); one.price = 1; } }
+
+=== and
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(flag: boolean): void { const one = flag && plain(); if (one) { one.value = -1; } }
+
+=== nullish assign
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(one: Box<number> | undefined): void { (one ??= plain()).value = -1; }
+
+=== comma
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { let n = 0; (n++, plain()).value = -1; }
+
+=== Set keys
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(all: Set<Box<number>>): void { for (const one of all.keys()) { one.value = 1; } }
+
+=== entries
+end not proven: [at, one] in f.
+end not proven: plains() in f.
+end not proven: one.value in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { for (const [at, one] of plains().entries()) { one.value = at; } }
+
+=== reduce
+end not proven: plains() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { plains().reduce((one: Box<number>, two: Box<number>): Box<number> => two).value = -1; }
+
+=== WeakMap
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(all: WeakMap<object, Box<number>>, key: object): void { all.get(key)!.value = -1; }
+
+=== pattern assign
+end not proven: plain() in f.
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { let one = plain(); let two = plain(); [one, two] = [two, one]; one.value = -1; }
+
+=== for of assign
+end not proven: plains() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { let two; for (two of plains()) { two.value = 1; } }
+
+=== tagged template
+end not proven: make`x` in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+declare function make(texts: TemplateStringsArray): Box<number>;
+export function f(): void { make`x`.value = -1; }
+
+=== Record computed key
+end not proven: rates() in right.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+declare function rates(): Record<string, PositiveOrZeroNumber>;
+export function right(name: string): void { const held = rates(); held[name] = 1; }
+
+=== Record number key
+want: Contract violated: value assigned to held[5] in wrong
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+declare function rates(): Record<number, PositiveOrZeroNumber>;
+export function wrong(): void { const held = rates(); held[5] = -1; }
+
+=== spread push
+end not proven: lists() in right.
+end not proven: lists() in right.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function right(): void { const all = lists(); const more = lists(); all.push(...more); }
+
+=== null first
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { let two = null; two = plain(); two.value = -1; }
+
+=== this in object literal
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+export function f(): void { const held = { box: plain(), change(): void { this.box.value = -1; } }; held.change(); }
+
+=== inherited constructor
+end not proven: plain() in f.
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+class Base<Type> { constructor(public one: Type) {} }
+class Sub<Type> extends Base<Type> {}
+export function f(): void { const sub = new Sub(plain()); sub.one.value = -1; }
+
+=== class in field
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+class Cell<Type> { constructor(public one: Type) {} }
+export function f(): void { const kinds = { Cell }; const cell = new kinds.Cell<number>(1); cell.one = -1; }
+
+=== Record of tagged
+want: Contract violated: value assigned to make`x`["price"] in wrong
+interface Box<Type> { value: Type }
+declare function plain(): Box<number>;
+declare function strict(): Box<PositiveOrZeroNumber>;
+declare function plains(): Box<number>[];
+interface Strict { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+declare function tight(): Strict;
+declare function wide(): Loose;
+declare function lists(): PositiveOrZeroNumber[];
+declare function make(texts: TemplateStringsArray): Record<string, PositiveOrZeroNumber>;
+export function wrong(): void { make`x`["price"] = -1; }
+
+=== literal then item
+want: Contract violated: value assigned to x.price in f
+interface Goods { price: PositiveOrZeroNumber }
+interface Box<T> { value: T }
+declare function strong(): Box<PositiveOrZeroNumber>;
+declare function item(): Goods;
+export function f(m: Goods): PositiveOrZeroNumber { let x = { price: 1 }; x = m; x.price = -1; return m.price; }
+
+=== a generic literal and then an object
+want: Contract violated: value assigned to red({ price: 1 }).price in f
+interface Goods { price: PositiveOrZeroNumber }
+interface Box<T> { value: T }
+declare function strong(): Box<PositiveOrZeroNumber>;
+declare function item(): Goods;
+function red<T extends Goods>(v: T): T { return v; }
+export function f(): void { red({ price: 1 }).price = -1; }
+
+=== empty in literal
+want: Contract violated: value assigned to a.value in f
+interface Goods { price: PositiveOrZeroNumber }
+interface Box<T> { value: T }
+declare function strong(): Box<PositiveOrZeroNumber>;
+declare function item(): Goods;
+export function f(n: Box<number>): void { const [e, a, b] = [[], strong(), n]; console.log(e, b); a.value = -1; }
+
+=== q && box
+want: Contract not proven for argument items[0] of c.list.push in f
+interface List<Type> { readonly list: Type[] }
+export function f(b: List<PositiveOrZeroNumber>, q: boolean): PositiveOrZeroNumber[] { const c = q && b; if (c) { c.list.push(-1); } return b.list; }
+
+=== a spread of one that can be false
+want: Contract violated: argument items[0] of c.list.push in f
+interface List<Type> { readonly list: Type[] }
+export function f(a: List<PositiveOrZeroNumber>, b: List<PositiveOrZeroNumber>, q: boolean): PositiveOrZeroNumber[] { const c = { ...a, ...(q && b) }; c.list.push(-1); return b.list; }
+
+=== typeof of called function type
+want: Contract violated: return value.value of f
+interface Goods { price: PositiveOrZeroNumber }
+interface Box<T> { value: T }
+declare function strong(): Box<PositiveOrZeroNumber>;
+declare function item(): Goods;
+declare const make: () => Box<PositiveOrZeroNumber>;
+const sample = make();
+export function f(): typeof sample { return { value: -1 }; }
+
+=== the type of a called function where it stands
+want: Contract violated: return value.price of f
+interface Goods { price: PositiveOrZeroNumber }
+interface Box<T> { value: T }
+declare function strong(): Box<PositiveOrZeroNumber>;
+declare function item(): Goods;
+const sample = (function (): Goods { return { price: 1 }; })();
+export function f(): typeof sample { return { price: -1 }; }
+
+=== one with one without
+end not proven: item() in f.
+interface Goods { price: PositiveOrZeroNumber }
+interface Box<T> { value: T }
+declare function strong(): Box<PositiveOrZeroNumber>;
+declare function item(): Goods;
+export function f(): void { const l = [{ price: 1 }, item()]; for (const y of l) { y.price = 1; } }
+
+=== fill with start
+export function f(pair: [PositiveOrZeroNumber, number]): void { pair.fill(-1, 1); }
+
+=== enum key write
+enum Key { Price = "price", Note = "note" }
+export function f(item: { price: PositiveOrZeroNumber; note: number }): void { item[Key.Note] = -1; }
+
+=== pattern assign (i2)
+want: Contract violated: value assigned to one.price in low
+interface Goods { price: PositiveOrZeroNumber }
+interface Weak { price: number }
+export function low(first: Weak, second: Goods): PositiveOrZeroNumber { let one = first; ({ one } = { one: second }); one.price = -1; return second.price; }
+
+=== the target of a loop
+want: Contract violated: value assigned to one.price in low
+interface Goods { price: PositiveOrZeroNumber }
+interface Weak { price: number }
+export function low(first: Weak, list: Goods[]): Goods[] { let one = first; for (one of list) { one.price = -1; } return list; }
+
+=== inferred twice
+interface Goods { price: PositiveOrZeroNumber }
+export function f(more: Goods, other: Goods): number { const list = [more]; list.push(other); list.push(other); return list.length; }
+
+=== list with a field read
+type Prices = PositiveOrZeroNumber[] & { label: string };
+export function right(list: Prices): number { const x = list[0]; return x === undefined ? 0 : x; }
+
+=== narrowed to a subtype
+want: item is used after it was moved into parameter item of isOne at src/main.ts:9, which can store it, because its body is not visible
+want: Contract not proven for argument item of isOne in wrong
+want: Contract not proven for parameter item of wrong
+class Box<Type> { constructor(public value: Type) {} }
+class Special<Type> extends Box<Type> { tag: string = ""; }
+interface Loose { value: number; loose: true }
+declare function isOne(item: Box<PositiveOrZeroNumber> | Loose): item is Special<PositiveOrZeroNumber> | Loose;
+export function wrong(item: Box<PositiveOrZeroNumber> | Loose): void { if (isOne(item)) { item.value = -1; } }
+
+=== undefined assigned
+interface Box<Type> { value: Type }
+export function right(boxes: Map<string, Box<PositiveOrZeroNumber>>, reset: boolean): void { let box = boxes.get("first"); if (reset) { box = undefined; } if (box !== undefined) { box.value = 1; } }
+
+=== new Set of numbers
+function listOf<Type>(values: Set<Type>): Type[] { return [...values]; }
+export function right(prices: PositiveOrZeroNumber[]): void { listOf(new Set(prices)).push(-1); }
+
+=== one object pushed twice into a list with a type
+interface Goods { price: PositiveOrZeroNumber }
+export function f(more: Goods, other: Goods): number { const list: Goods[] = [more]; list.push(other); list.push(other); return list.length; }
+
+=== one object pushed twice into a parameter
+interface Goods { price: PositiveOrZeroNumber }
+export function f(list: Goods[], other: Goods): number { list.push(other); list.push(other); return list.length; }
+
+=== one object pushed twice into an empty list
+interface Goods { price: PositiveOrZeroNumber }
+export function f(other: Goods): number { const list = []; list.push(other); list.push(other); return list.length; }
+
+=== the objects of a loop pushed into a list
+interface Goods { price: PositiveOrZeroNumber }
+export function f(more: Goods, others: readonly Goods[]): number { const list = [more]; for (const other of others) { list.push(other); } return list.length; }
+
+=== an object that is read after it was pushed
+interface Goods { price: PositiveOrZeroNumber }
+export function f(more: Goods, other: Goods): PositiveOrZeroNumber { const list = [more]; list.push(other); return other.price; }
+
+=== an asserted object that is changed after it was pushed
+want: list[0]! goes into the result of f, and list at src/main.ts:6 holds it, too: the type of one of them allows a write that breaks a condition of the other
+want: Contract violated: argument items[0].price of list.push in f
+want: Contract not proven for return value of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(more: Goods, other: { price: number }): Goods { const list = [more]; list.push(other as Goods); other.price = -1; return list[0]!; }
+
+=== an object that is changed in a list of a weaker type
+want: Contract not proven for return value of f
+want: Contract not proven for parameter more.price of f
+want: Contract not proven for parameter other.price of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(more: Goods, other: Goods): PositiveOrZeroNumber { const list: { price: number }[] = [more]; list.push(other); list[1]!.price = -1; return other.price; }
+
+=== an object that is changed in a list that a weaker one began
+want: Contract not proven for return value of f
+want: Contract not proven for parameter other.price of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(more: { price: number }, other: Goods): PositiveOrZeroNumber { const list = [more]; list.push(other); list[1]!.price = -1; return other.price; }
+
+=== a wrong value for the next object or the same one
+want: Contract violated: argument value of box.set in f
+interface Box<Type> { value: Type; next?: Box<Type>; set(value: Type): void }
+export function f(first: Box<number>, second: Box<PositiveOrZeroNumber>): void { let box = first.next ?? second; box = box.next ?? box; box.set(-1); }
+
+=== a correct value for the next object or the same one
+interface Box<Type> { value: Type; next?: Box<Type>; set(value: Type): void }
+export function f(first: Box<number>, second: Box<PositiveOrZeroNumber>): void { let box = first.next ?? second; box = box.next ?? box; box.set(1); }
+
+=== a wrong value for the next object or another one
+want: Contract violated: argument value of box.set in f
+interface Box<Type> { value: Type; next?: Box<Type>; set(value: Type): void }
+export function f(first: Box<number>, second: Box<PositiveOrZeroNumber>): void { const box = first.next ?? second; box.set(-1); }
+
+=== a correct value for the next object or another one
+interface Box<Type> { value: Type; next?: Box<Type>; set(value: Type): void }
+export function f(first: Box<number>, second: Box<PositiveOrZeroNumber>): void { const box = first.next ?? second; box.set(1); }
+
+=== a constant with the next object
+interface Box<Type> { value: Type; next?: Box<Type>; set(value: Type): void }
+export function f(first: Box<number>, second: Box<PositiveOrZeroNumber>): void { const box = first.next ?? second; const two = box.next ?? box; two.set(1); }
+
+=== a variable that gets its next object
+interface Box<Type> { value: Type; next?: Box<Type>; set(value: Type): void }
+export function f(first: Box<number>, second: Box<PositiveOrZeroNumber>): void { let box = second; box = box.next ?? box; box.set(1); }
+
+=== a variable that gets its next object or another one
+interface Box<Type> { value: Type; next?: Box<Type>; set(value: Type): void }
+export function f(first: Box<number>, second: Box<PositiveOrZeroNumber>): void { let box = second; box = box.next ?? second; box.set(1); }
+
+=== a changed element of a list with a spread tuple
+want: Contract not proven for initial value of variable changes in spliced
+want: Contract not proven for parameter one.value of spliced
+want: Contract not proven for return value.value of spliced
+class Bin<T> { constructor(public value: T) {} }
+export function spliced(loose: Bin<number>[], one: Bin<PositiveOrZeroNumber>): Bin<PositiveOrZeroNumber> { const changes: [number, number, Bin<PositiveOrZeroNumber>] = [0, 0, one]; const copy = loose.toSpliced(...changes); copy[0]!.value = -1; return one; }
+
+=== a changed element that toSpliced added
+want: Contract violated: value assigned to copy[0]!.value in spliced
+want: Contract not proven for return value.value of spliced
+class Bin<T> { constructor(public value: T) {} }
+export function spliced(loose: Bin<number>[], one: Bin<PositiveOrZeroNumber>): Bin<PositiveOrZeroNumber> { const copy = loose.toSpliced(0, 0, one); copy[0]!.value = -1; return one; }
+
+=== a changed element of a list with a spread field
+want: Contract not proven for initial value of field ones in field ones
+want: Contract not proven for parameter shelf.ones of spliced
+class Bin<T> { constructor(public value: T) {} }
+class Shelf { ones: [number, number, Bin<PositiveOrZeroNumber>] = [0, 0, new Bin(1)]; }
+export function spliced(loose: Bin<number>[], shelf: Shelf): void { const copy = loose.toSpliced(...shelf.ones); copy[0]!.value = -1; }
+
+=== a part of a variable with a later value
+want: Contract violated: value assigned to one[0]!.price in write
+export function write(item: Good[], weak: Item[], raw: number): void { let one = weak; one = item; one[0]!.price = raw; }
+
+=== a field of a variable with a later value
+want: Contract violated: value assigned to one.good.price in write
+export function write(item: { good: Good }, weak: { good: Item }, raw: number): void { let one = weak; one = item; one.good.price = raw; }
+
+=== a constant out of a variable with a later value
+want: Contract violated: value assigned to first.price in write
+export function write(item: Good[], weak: Item[], raw: number): void { let one = weak; one = item; const first = one[0]; if (first !== undefined) { first.price = raw; } }
+
+=== a loop over a variable with a later value
+want: Contract violated: value assigned to each.price in write
+export function write(item: Good[], weak: Item[], raw: number): void { let one = weak; one = item; for (const each of one) { each.price = raw; } }
+
+=== a part of a variable with a later value that is right
+export function write(item: Good[], weak: Item[], raw: PositiveOrZeroNumber): void { let one = weak; one = item; one[0]!.price = raw; for (const each of one) { each.price = raw; } }
+
+=== object beside a bigint
+want: value assigned to part.value in f
+interface Box { value: PositiveOrZeroNumber }
+export function f(isOther: boolean, box: Box, other: bigint): void { const part = isOther ? other : box; if (typeof part === "object") { part.value = -5; } }
+
+=== object beside a bigint, correct
+interface Box { value: PositiveOrZeroNumber }
+export function f(isOther: boolean, box: Box, other: bigint): void { const part = isOther ? other : box; if (typeof part === "object") { part.value = 5; } }
+
+=== object beside a symbol, correct
+interface Box { value: PositiveOrZeroNumber }
+export function f(isOther: boolean, box: Box, other: symbol): void { const part = isOther ? other : box; if (typeof part === "object") { part.value = 5; } }

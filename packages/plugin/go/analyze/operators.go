@@ -330,10 +330,105 @@ func (prover *prover) operation(node *shimast.Node) value {
 	}
 
 	if equality, found := equalityOperators()[operator]; found {
-		return scalarValue(equality(left, right))
+		return scalarValue(equality(
+			prover.comparedWith(expression.Left, left, right), prover.comparedWith(expression.Right, right, left),
+		))
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// comparedWith is a value as === has to see it beside another one. An element of a list and a
+// value under a key can be undefined where their type does not say so. Equal to a value that can
+// be undefined, such a value does not show that either of them is there. A field that a type
+// declares is there: every object is checked for it where it gets the type.
+func (prover *prover) comparedWith(node *shimast.Node, compared, other value) value {
+	if compared.mayBeAbsent() || !other.mayBeAbsent() || prover.analyzer.isDeclaredField(node) ||
+		prover.analyzer.isPresentAt(node) {
+		return compared
+	}
+
+	return compared.withAbsent(prover.opaqueValue(smt.Boolean, nodeText(prover.file, node)+" is undefined").term)
+}
+
+// isDeclaredField reports whether an expression is a field that a type declares without undefined,
+// or a constant that is made of one, in an object that was checked for that type.
+func (analyzer *Analyzer) isDeclaredField(node *shimast.Node) bool {
+	node = skipOuter(node)
+
+	symbol := analyzer.variableOf(node)
+	if symbol == nil {
+		return node.Kind == shimast.KindPropertyAccessExpression && analyzer.isInCheckedObject(node)
+	}
+
+	declaration := symbol.ValueDeclaration()
+
+	switch {
+	case declaration == nil:
+		return false
+	case declaration.Kind == shimast.KindBindingElement:
+		return analyzer.isDeclaredPart(declaration)
+	case !isConstant(symbol) || declaration.Initializer() == nil:
+		return false
+	default:
+		field := skipOuter(declaration.Initializer())
+
+		return field.Kind == shimast.KindPropertyAccessExpression && analyzer.isInCheckedObject(field)
+	}
+}
+
+// isDeclaredPart is isDeclaredField for a name of a pattern, as in const { price } = item.
+func (analyzer *Analyzer) isDeclaredPart(element *shimast.Node) bool {
+	pattern := element.Parent
+	if pattern.Kind != shimast.KindObjectBindingPattern || element.AsBindingElement().DotDotDotToken != nil ||
+		pattern.Parent.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(pattern.Parent) ||
+		pattern.Parent.Initializer() == nil {
+		return false
+	}
+
+	object := pattern.Parent.Initializer()
+	name, isKnown := analyzer.propertyName(keyOfPart(element))
+
+	return isKnown && analyzer.isInCheckedObject(object) && analyzer.isAlwaysThere(
+		analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(object), name))
+}
+
+// isInCheckedObject reports whether a name is a variable with a written type, which its value is
+// checked for, or a field that is always there in such an object. An assertion is not checked.
+func (analyzer *Analyzer) isInCheckedObject(node *shimast.Node) bool {
+	for node.Kind == shimast.KindPropertyAccessExpression {
+		if !analyzer.isAlwaysThere(analyzer.valueSymbol(node.Name())) {
+			return false
+		}
+
+		node = node.Expression()
+	}
+
+	return node.Kind == shimast.KindThisKeyword ||
+		node.Kind == shimast.KindIdentifier && hasWrittenType(analyzer.variableOf(node))
+}
+
+// isAlwaysThere reports whether the declaration of a field says that it always has a value. A
+// class can declare one with an exclamation mark that never gets a value.
+func (analyzer *Analyzer) isAlwaysThere(field *shimast.Symbol) bool {
+	return field != nil && len(field.Declarations()) != settings.EmptyLength &&
+		analyzer.kindsOfType(analyzer.checker.GetTypeOfSymbol(field))&undefinedValues == noValues &&
+		all(field.Declarations(), func(declaration *shimast.Node) bool {
+			mark := declaration.PostfixToken()
+
+			return mark == nil || mark.Kind != shimast.KindExclamationToken
+		})
+}
+
+func hasWrittenType(symbol *shimast.Symbol) bool {
+	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
+		return false
+	}
+
+	declaration := symbol.Declarations()[settings.FirstElement]
+
+	return declaration.Type() != nil &&
+		(declaration.Kind == shimast.KindParameter || declaration.Kind == shimast.KindVariableDeclaration)
 }
 
 // undefinedComparison evaluates value === undefined and value !== undefined

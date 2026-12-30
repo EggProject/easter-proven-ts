@@ -7,10 +7,18 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// elementTypeName and itemFunction stand in several groups.
+// The names that stand in several groups, and the parts of their addresses.
 const (
 	elementTypeName = "Element"
 	itemFunction    = "item"
+	abortMethod     = "abort"
+	addressName     = "URL"
+	formDataName    = "FormData"
+	headersName     = "Headers"
+	nodeName        = "Node"
+	documentPart    = "document-"
+	elementPart     = "element-"
+	nodePart        = "node-"
 )
 
 // An operation of the platform converts each argument to the type that its interface declares:
@@ -48,8 +56,8 @@ func pageWriters() []endingGroup {
 	reads, texts := behaving(readsCallbacks).converting(), behaving(readsCallbacks).convertingTexts()
 
 	return slices.Concat(elementWriters(), eventRaisers(), []endingGroup{
-		{"Headers", settings.FetchAddress + "#dom-headers-", "append delete set", texts},
-		{"FormData", settings.FormDataAddress + "#dom-formdata-", "append delete set", texts},
+		{headersName, settings.FetchAddress + "#dom-headers-", "append delete set", texts},
+		{formDataName, settings.FormDataAddress + "#dom-formdata-", "append delete set", texts},
 		{"Storage", pages + "webstorage.html#dom-storage-", "clear removeItem setItem", texts},
 		{
 			elementTypeName,
@@ -81,22 +89,22 @@ func elementWriters() []endingGroup {
 	inserts.raises = insertsNodes
 
 	return []endingGroup{
-		{documentTypeName, document + "document-", "createElement createElementNS", makes},
-		{documentTypeName, document + "document-", "adoptNode importNode", keeps.standingApart()},
-		{"Node", document + "node-", "appendChild insertBefore replaceChild", inserts},
-		{"Node", document + "node-", "cloneNode", keeps},
-		{"Node", document + "node-", "normalize removeChild", texts},
+		{documentTypeName, document + documentPart, "createElement createElementNS", makes},
+		{documentTypeName, document + documentPart, "adoptNode importNode", keeps.standingApart()},
+		{nodeName, document + nodePart, "appendChild insertBefore replaceChild", inserts},
+		{nodeName, document + nodePart, "cloneNode", keeps},
+		{nodeName, document + nodePart, "normalize removeChild", texts},
 		{"ParentNode", document + "parentnode-", "append prepend replaceChildren", inserts},
 		{"ChildNode", document + "childnode-", "after before replaceWith", inserts},
 		{"ChildNode", document + "childnode-", "remove", texts},
-		{elementTypeName, document + "element-", "insertAdjacentElement", inserts},
+		{elementTypeName, document + elementPart, "insertAdjacentElement", inserts},
 		{
 			elementTypeName,
 			settings.WebPagesAddress + "dynamic-markup-insertion.html#dom-element-",
 			"insertAdjacentHTML",
 			inserts,
 		},
-		{elementTypeName, document + "element-", "insertAdjacentText removeAttribute removeAttributeNS " +
+		{elementTypeName, document + elementPart, "insertAdjacentText removeAttribute removeAttributeNS " +
 			"setAttribute setAttributeNS toggleAttribute", texts},
 		{"DOMTokenList", document + "domtokenlist-", "add remove replace toggle", texts},
 	}
@@ -115,7 +123,7 @@ func eventRaisers() []endingGroup {
 
 	return []endingGroup{
 		{"EventTarget", settings.DocumentAddress + "#dom-eventtarget-", "dispatchEvent", raising(raisesGiven)},
-		{"AbortController", settings.DocumentAddress + "#dom-abortcontroller-", "abort", raising(raisesAbort)},
+		{"AbortController", settings.DocumentAddress + "#dom-abortcontroller-", abortMethod, raising(raisesAbort)},
 		{"HTMLElement", pages, "click", raising(raisesAll)},
 		{"HTMLOrSVGOrMathMLElement", pages, "blur focus", raising(raisesFocus)},
 	}
@@ -143,16 +151,16 @@ func pageFunctions() []endingGroup {
 	finds := behaving(readsCallbacks).finding()
 
 	return []endingGroup{
-		{elementTypeName, document + "element-", "closest getAttribute getAttributeNS getAttributeNames " +
+		{elementTypeName, document + elementPart, "closest getAttribute getAttributeNS getAttributeNames " +
 			"getAttributeNode getAttributeNodeNS getElementsByClassName getElementsByTagName " +
 			"getElementsByTagNameNS hasAttribute hasAttributeNS hasAttributes matches webkitMatchesSelector", finds},
 		{elementTypeName, settings.LayoutViewAddress + "#dom-element-", "checkVisibility getBoundingClientRect " +
 			"getClientRects", reads},
-		{"Node", document + "node-", "compareDocumentPosition contains getRootNode hasChildNodes " +
+		{nodeName, document + nodePart, "compareDocumentPosition contains getRootNode hasChildNodes " +
 			"isDefaultNamespace isEqualNode isSameNode lookupNamespaceURI lookupPrefix", reads},
-		{documentTypeName, document + "document-", "createAttribute createAttributeNS createComment " +
+		{documentTypeName, document + documentPart, "createAttribute createAttributeNS createComment " +
 			"createDocumentFragment createEvent createRange createTextNode", reads.standingApart()},
-		{documentTypeName, document + "document-", "getElementsByClassName getElementsByTagName " +
+		{documentTypeName, document + documentPart, "getElementsByClassName getElementsByTagName " +
 			"getElementsByTagNameNS", finds},
 		{documentTypeName, pages + "dom.html#dom-document-", "getElementsByName", finds},
 		{documentTypeName, pages + "interaction.html#dom-document-", "hasFocus", reads},
@@ -167,7 +175,7 @@ func pageFunctions() []endingGroup {
 		},
 		{"KeyboardEvent", settings.UserEventsAddress + "#dom-keyboardevent-", "getModifierState", reads},
 		{"AbortSignal", document + "abortsignal-", "any timeout", reads},
-		{"AbortSignal", document + "abortsignal-", "abort", keeps},
+		{"AbortSignal", document + "abortsignal-", abortMethod, keeps},
 	}
 }
 
@@ -181,13 +189,13 @@ func exchangeFunctions() []endingGroup {
 	reads := behaving(readsCallbacks).converting()
 
 	return []endingGroup{
-		{"URL", settings.UniformResourceLocatorAddress + "#dom-url-", "canParse parse toJSON", reads},
-		{"Headers", settings.FetchAddress + "#dom-headers-", "get getSetCookie has", reads},
+		{addressName, settings.UniformResourceLocatorAddress + "#dom-url-", "canParse parse toJSON", reads},
+		{headersName, settings.FetchAddress + "#dom-headers-", "get getSetCookie has", reads},
 		{"Request", settings.FetchAddress + "#dom-request-", "clone", reads},
 		{"Response", settings.FetchAddress + "#dom-response-", "clone error redirect", reads},
-		{"FormData", settings.FormDataAddress + "#dom-formdata-", "get getAll has", reads},
-		{"Blob", files, "slice", reads},
-		{"URL", files, "createObjectURL revokeObjectURL", reads},
+		{formDataName, settings.FormDataAddress + "#dom-formdata-", "get getAll has", reads},
+		{"Blob", files, sliceMethod, reads},
+		{addressName, files, "createObjectURL revokeObjectURL", reads},
 		{"FileReader", files, "readAsArrayBuffer readAsDataURL readAsText", reads},
 		{"FileList", files, itemFunction, reads},
 		{"Clipboard", settings.ClipboardAddress + "#dom-clipboard-", "readText writeText", reads},

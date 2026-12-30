@@ -161,8 +161,8 @@ func (analyzer *Analyzer) looksLikeList(current *shimchecker.Type) bool {
 // an array; a type with another name of its own cannot.
 func listMembers() []string {
 	return append([]string{
-		lengthProperty, "at", indexOfMethod, includesMethod, "lastIndexOf", joinMethod, toLocaleStringMember,
-		"toString", copyWithinMethod, reduceMethod, reduceRightMethod, findIndexMethod, findLastIndexMethod,
+		lengthProperty, "at", indexOfMethod, includesMethod, lastIndexOfMethod, joinMethod, toLocaleStringMember,
+		toStringMember, copyWithinMethod, reduceMethod, reduceRightMethod, findIndexMethod, findLastIndexMethod,
 		entriesMethod, keysMethod, valuesMethod, popMethod, shiftMethod, sortMethod, reverseMethod, concatMethod,
 		toSplicedMethod, withMethod, flatMethod,
 	}, slices.Concat(growingListMethods(), listsOfParts(), partsOfLists(), callbackMethods())...)

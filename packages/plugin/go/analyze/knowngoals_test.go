@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // scriptStart starts every script the solver gets, so it counts the queries.
@@ -28,6 +29,13 @@ func recordedAnalysis(test *testing.T, source string) recording {
 		messages[index] = reported.Message
 	}
 
+	return recording{messages: messages, queries: recordedQueries(test, solver)}
+}
+
+// recordedQueries are the queries that a solver of recordingSolver got.
+func recordedQueries(test *testing.T, solver *smt.Solver) []string {
+	test.Helper()
+
 	recorded, readError := os.ReadFile(solver.Path + queryLogSuffix)
 	if readError != nil && !os.IsNotExist(readError) {
 		test.Fatal(readError)
@@ -36,10 +44,10 @@ func recordedAnalysis(test *testing.T, source string) recording {
 	// The text before the first script is no query.
 	_, scripts, isAsked := strings.Cut(string(recorded), scriptStart)
 	if !isAsked {
-		return recording{messages: messages, queries: nil}
+		return nil
 	}
 
-	return recording{messages: messages, queries: strings.Split(scripts, scriptStart)}
+	return strings.Split(scripts, scriptStart)
 }
 
 // The numbers of rows, functions or calls the tests of this file repeat.

@@ -8,8 +8,8 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// elementOf is an element that a list has to have.
-type elementOf struct {
+// listElementType is an element that a list has to have.
+type listElementType struct {
 	list  *shimast.Symbol
 	index float64
 }
@@ -24,7 +24,7 @@ func (analyzer *Analyzer) replacesElement(target *shimast.Node, list *shimast.Sy
 		return false
 	}
 
-	element, end := elementOf{list: list, index: index}, endOfStatement(target)
+	element, end := listElementType{list: list, index: index}, endOfStatement(target)
 
 	// The right side of the write runs before it, so the whole statement stands between.
 	for node := target; node.Parent != nil && !shimast.IsFunctionLike(node.Parent); node = node.Parent {
@@ -40,7 +40,7 @@ func (analyzer *Analyzer) replacesElement(target *shimast.Node, list *shimast.Sy
 
 // isShownBefore reports whether a condition directly in front of a node shows an element
 // that nothing takes away up to an end.
-func (analyzer *Analyzer) isShownBefore(node *shimast.Node, element elementOf, end int) bool {
+func (analyzer *Analyzer) isShownBefore(node *shimast.Node, element listElementType, end int) bool {
 	return slices.ContainsFunc(analyzer.conditionsBefore(node), func(shown shownCondition) bool {
 		return analyzer.showsElement(shown, element) && analyzer.keepsEveryElement(element.list, shown.expression, end)
 	})
@@ -142,7 +142,7 @@ func (analyzer *Analyzer) shownByLeaving(statements []*shimast.Node, node *shima
 
 // showsElement reports whether a condition that was true, or false, shows that a list has an
 // element.
-func (analyzer *Analyzer) showsElement(shown shownCondition, element elementOf) bool {
+func (analyzer *Analyzer) showsElement(shown shownCondition, element listElementType) bool {
 	return slices.ContainsFunc(factsOf(shown), func(fact shownFact) bool {
 		read := fact.lengthAbove(element.index, isLiteralAtLeast)
 

@@ -176,7 +176,7 @@ func (analyzer *Analyzer) givesNoObject(typeNode *shimast.Node) bool {
 // steppedTypes are the types of the standard library that a loop steps through.
 func steppedTypes() []string {
 	return []string{
-		asyncGeneratorTypeName, "AsyncIterable", "AsyncIterableIterator", generatorTypeName, "Iterable",
+		asyncGeneratorTypeName, "AsyncIterable", "AsyncIterableIterator", generatorTypeName, iterableName,
 		"IterableIterator", iteratorTypeName,
 	}
 }

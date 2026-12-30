@@ -83,7 +83,7 @@ func (analyzer *Analyzer) replacedOperationOf(list *shimast.Node, operations ...
 }
 
 // replaces reports whether the list of an expression can be one with the operations of a
-// replacement.
+// replacedModule.
 func (analyzer *Analyzer) replaces(replaced listReplacement, list *shimast.Node) bool {
 	if !replaced.makes {
 		return replaced.changed == nil || analyzer.changesObject(replaced, list)
@@ -298,7 +298,7 @@ func (analyzer *Analyzer) assignedLists(node *shimast.Node) []listReplacement {
 	return changed
 }
 
-// changeOf is the replacement of operations of an object that exists, or of every one when the
+// changeOf is the replacedModule of operations of an object that exists, or of every one when the
 // object is nil.
 func (analyzer *Analyzer) changeOf(object *shimast.Node, operations []string) listReplacement {
 	kinds := everyList
@@ -371,6 +371,9 @@ func (analyzer *Analyzer) namesSymbol(key *shimast.Node) bool {
 
 // getterOfLegacy defines a getter of the object that it is called on.
 const getterOfLegacy = "__defineGetter__"
+
+// setterOfLegacy defines a setter of the object that it is called on.
+const setterOfLegacy = "__defineSetter__"
 
 // writerNamed is the name of the function of the library that writes members into an object,
 // or changes its prototype, and that a node names, or "". __proto__ is one too.
@@ -450,7 +453,7 @@ func (analyzer *Analyzer) isOfLibrary(node *shimast.Node, name string) bool {
 	}
 }
 
-// changeBy is the replacement by a use of the writer with a name. The object is nil when it can
+// changeBy is the replacedModule by a use of the writer with a name. The object is nil when it can
 // be every one, and the operations are nil when they can be every one.
 func (analyzer *Analyzer) changeBy(node *shimast.Node, name string) listReplacement {
 	if name == calculatedWriter {
@@ -494,9 +497,9 @@ func (analyzer *Analyzer) namesWrittenBy(call *shimast.Node, name string) []stri
 
 		return namesInherited(others[settings.FirstElement])
 	case name == assignMethod:
-		return withoutLength(withoutEndedStep(analyzer.namesGivenBy(analyzer.typesOf(others)), others))
+		return withoutLength(withoutEndedStep(analyzer.namesGivenBy(analyzer.typesOfAll(others)), others))
 	case name == definePropertiesMethod:
-		return withElements(analyzer.namesGivenBy(analyzer.typesOf(others)))
+		return withElements(analyzer.namesGivenBy(analyzer.typesOfAll(others)))
 	case name == definePropertyMethod &&
 		(len(others) == singleArgument || !givesOnlyData(others[settings.SecondArgument])):
 		return withElements(analyzer.namesOf(others[settings.FirstElement]))
@@ -506,7 +509,7 @@ func (analyzer *Analyzer) namesWrittenBy(call *shimast.Node, name string) []stri
 }
 
 // withoutLength leaves out length: Object.assign writes a value, and the length of a list is a field of
-// its own that stays a length (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraysetlength).
+// its own that stays a length (https://tc39.es/ecma262/#sec-arraysetlength).
 // Whether the list gets longer is asked where the call stands.
 func withoutLength(names []string) []string {
 	return slices.DeleteFunc(names, func(name string) bool { return name == lengthProperty })
@@ -584,7 +587,7 @@ func namesInherited(prototype *shimast.Node) []string {
 	return names
 }
 
-func (analyzer *Analyzer) typesOf(expressions []*shimast.Node) []*shimchecker.Type {
+func (analyzer *Analyzer) typesOfAll(expressions []*shimast.Node) []*shimchecker.Type {
 	types := make([]*shimchecker.Type, settings.EmptyLength, len(expressions))
 	for _, expression := range expressions {
 		types = append(types, analyzer.checker.GetTypeAtLocation(expression))

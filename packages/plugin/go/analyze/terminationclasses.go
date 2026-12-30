@@ -134,7 +134,7 @@ func (analyzer *Analyzer) givesPlainCause(argument *shimast.Node) bool {
 
 // inConstruction searches the code that new runs for a class of the project.
 func (found *growth) inConstruction(call *shimast.Node) {
-	class := found.analyzer.classNamed(skipOuter(call.Expression()))
+	class := found.analyzer.endingClassNamed(skipOuter(call.Expression()))
 	if class == nil {
 		found.unknown = true
 	} else {
@@ -178,7 +178,7 @@ func (found *growth) inBaseClass(class, call *shimast.Node) {
 		return
 	}
 
-	if known := found.analyzer.classNamed(base); found.analyzer.searchListReplacements().prototypes {
+	if known := found.analyzer.endingClassNamed(base); found.analyzer.searchListReplacements().prototypes {
 		found.unknown = true
 	} else if known != nil {
 		found.inClass(known, call)
@@ -189,7 +189,7 @@ func (found *growth) inBaseClass(class, call *shimast.Node) {
 
 // inConstruction searches the code that new runs for a class of the project.
 func (growth *growthSearch) inConstruction(call *shimast.Node) {
-	class := growth.analyzer.classNamed(skipOuter(call.Expression()))
+	class := growth.analyzer.endingClassNamed(skipOuter(call.Expression()))
 	if class == nil {
 		growth.inUnknown(call)
 	} else {
@@ -230,7 +230,7 @@ func (growth *growthSearch) inHiddenClass(class, site *shimast.Node) {
 			growth.inCode(code.constructor.Body())
 		})
 	} else if base := extendedClass(class); isKnown && base != nil {
-		growth.inHiddenClass(growth.analyzer.classNamed(base), site)
+		growth.inHiddenClass(growth.analyzer.endingClassNamed(base), site)
 	}
 
 	growth.isHidden = wasHidden
@@ -249,7 +249,7 @@ func (analyzer *Analyzer) takesOwnArguments(class *shimast.Node) bool {
 			return false
 		}
 
-		class = analyzer.classNamed(base)
+		class = analyzer.endingClassNamed(base)
 	}
 
 	return class != nil
@@ -285,7 +285,7 @@ func (growth *growthSearch) inBaseClass(class, call *shimast.Node) {
 		return
 	}
 
-	if known := growth.analyzer.classNamed(base); growth.analyzer.searchListReplacements().prototypes {
+	if known := growth.analyzer.endingClassNamed(base); growth.analyzer.searchListReplacements().prototypes {
 		growth.inUnknown(call)
 	} else if known != nil {
 		growth.inClass(known, call)
@@ -310,9 +310,9 @@ func extendedClass(class *shimast.Node) *shimast.Node {
 	return nil
 }
 
-// classNamed is the class of the project that a name stands for, or nil, also for one
+// endingClassNamed is the class of the project that a name stands for, or nil, also for one
 // that extends itself through others.
-func (analyzer *Analyzer) classNamed(name *shimast.Node) *shimast.Node {
+func (analyzer *Analyzer) endingClassNamed(name *shimast.Node) *shimast.Node {
 	class := analyzer.declaredClass(name)
 
 	seen := []*shimast.Node{}

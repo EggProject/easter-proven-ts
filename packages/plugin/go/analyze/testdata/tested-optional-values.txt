@@ -1,0 +1,63 @@
+=== a parameter that a switch finds to be there
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { switch (price) { case undefined: return 1; default: return price; } }
+
+=== a parameter that typeof finds to be there
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { if (typeof price === "number") { return price; } return 1; }
+
+=== a parameter that a switch over typeof finds to be there
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { switch (typeof price) { case "number": return price; default: return 1; } }
+
+=== a parameter that is loosely not null
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { if (price == null) { return 1; } return price; }
+
+=== the parameter where it is undefined
+want: Contract violated: return value of f
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === undefined ? price! : 1; }
+
+=== a type predicate that lies
+want: Contract not proven for return value of f
+function isThere(value: unknown): value is PositiveOrZeroNumber { return true; }
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return isThere(price) ? price : 1; }
+
+=== a variable that a function takes back after the test
+want: Contract not proven for return value of f
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  let held = price;
+  const drop = (): void => { held = undefined; };
+  if (held === undefined) { return 1; }
+  drop();
+  return held;
+}
+
+=== a comparison with an element that the list does not have
+want: Contract violated: return value of f
+export function f(prices: number[], price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === prices[0] ? price! : 1; }
+
+=== a comparison with a key that the object does not have
+want: Contract not proven for return value of f
+export function f(prices: Record<string, number>, price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === prices["a"] ? price! : 1; }
+
+=== a comparison with a value that is there
+export function f(second: PositiveOrZeroNumber, price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === second ? price : 1; }
+
+=== a call of an element of a list of functions
+export function f(steps: readonly ((value: PositiveOrZeroNumber) => void)[], index: number): void { steps[index]!(1); }
+
+=== a call of an element with a wrong argument
+want: Contract violated: argument
+export function f(steps: readonly ((value: PositiveOrZeroNumber) => void)[], index: number): void { steps[index]!(-1); }
+
+=== a comparison with a field that the type declares
+export function f(item: Good, price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === item.price ? price : 1; }
+
+=== a comparison with a field that an assertion declares
+want: Contract not proven for return value of f
+export function f(raw: string, price?: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  const item = JSON.parse(raw) as Good;
+  return price === item.price ? price! : 1;
+}
+
+=== a comparison with a field of a class that never gets a value
+want: Contract not proven for return value of Shop.test
+class Shop { own!: PositiveOrZeroNumber; test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === this.own ? price! : 1; } }
+export function f(): number { return new Shop().test(); }

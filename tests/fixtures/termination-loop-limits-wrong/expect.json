@@ -175,15 +175,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/generic-inside-pushed.ts",
-        "line": 9,
-        "contains": [
-          "Contract not proven for return value of genericInsidePushed.",
-          "no loop invariant proves it: the for...of loop at src/generic-inside-pushed.ts:3 changes count; Houdini kept [] and dropped [count is defined, count is NegativeInteger (Number.isInteger(count) && count < 0 && count >= -9007199254740991), Number.isInteger(count) (part of NegativeInteger), count < 0 (part of NegativeInteger), count >= -9007199254740991 (part of NegativeInteger), count is NegativeNumber (Number.isFinite(count) && count < 0), Number.isFinite(count) (part of NegativeNumber), count is NegativeOrZeroInteger (Number.isInteger(count) && count <= 0 && count >= -9007199254740991), count <= 0 (part of NegativeOrZeroInteger), count is NegativeOrZeroNumber (Number.isFinite(count) && count <= 0), count is Percent (count >= 0 && count <= 100), count >= 0 (part of Percent), count <= 100 (part of Percent), count is PositiveInteger (Number.isInteger(count) && count > 0 && count <= 9007199254740991), count > 0 (part of PositiveInteger), count <= 9007199254740991 (part of PositiveInteger), count is PositiveNumber (Number.isFinite(count) && count > 0), count is PositiveOrZeroInteger (Number.isInteger(count) && count >= 0 && count <= 9007199254740991), count is PositiveOrZeroNumber (Number.isFinite(count) && count >= 0)]; Spacer over the boolean abstraction of these candidates (rlimit 70000000) derived false: no invariant over these candidates and the boolean state proves it; bounded unrolling is not used: the loop contains another loop"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/generic-pushed.ts",
         "line": 3,
         "contains": [
@@ -348,15 +339,6 @@
         "contains": [
           "End not proven for the for...of over rows in outerGrows.",
           "rows.push([value]) at src/outer-grows.ts:5 can add an element to rows during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/outer-grows.ts",
-        "line": 9,
-        "contains": [
-          "Contract not proven for return value of outerGrows.",
-          "no loop invariant proves it: the for...of loop at src/outer-grows.ts:3 changes count; Houdini kept [] and dropped [count is defined, count is NegativeInteger (Number.isInteger(count) && count < 0 && count >= -9007199254740991), Number.isInteger(count) (part of NegativeInteger), count < 0 (part of NegativeInteger), count >= -9007199254740991 (part of NegativeInteger), count is NegativeNumber (Number.isFinite(count) && count < 0), Number.isFinite(count) (part of NegativeNumber), count is NegativeOrZeroInteger (Number.isInteger(count) && count <= 0 && count >= -9007199254740991), count <= 0 (part of NegativeOrZeroInteger), count is NegativeOrZeroNumber (Number.isFinite(count) && count <= 0), count is Percent (count >= 0 && count <= 100), count >= 0 (part of Percent), count <= 100 (part of Percent), count is PositiveInteger (Number.isInteger(count) && count > 0 && count <= 9007199254740991), count > 0 (part of PositiveInteger), count <= 9007199254740991 (part of PositiveInteger), count is PositiveNumber (Number.isFinite(count) && count > 0), count is PositiveOrZeroInteger (Number.isInteger(count) && count >= 0 && count <= 9007199254740991), count is PositiveOrZeroNumber (Number.isFinite(count) && count >= 0)]; Spacer over the boolean abstraction of these candidates (rlimit 70000000) derived false: no invariant over these candidates and the boolean state proves it; bounded unrolling is not used: the loop contains another loop"
         ]
       },
       {
@@ -640,15 +622,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/union-alias-list.ts",
-        "line": 12,
-        "contains": [
-          "Contract not proven for return value of unionAliasList.",
-          "no loop invariant proves it: the for...of loop at src/union-alias-list.ts:6 changes count; Houdini kept [] and dropped [count is defined, count is NegativeInteger (Number.isInteger(count) && count < 0 && count >= -9007199254740991), Number.isInteger(count) (part of NegativeInteger), count < 0 (part of NegativeInteger), count >= -9007199254740991 (part of NegativeInteger), count is NegativeNumber (Number.isFinite(count) && count < 0), Number.isFinite(count) (part of NegativeNumber), count is NegativeOrZeroInteger (Number.isInteger(count) && count <= 0 && count >= -9007199254740991), count <= 0 (part of NegativeOrZeroInteger), count is NegativeOrZeroNumber (Number.isFinite(count) && count <= 0), count is Percent (count >= 0 && count <= 100), count >= 0 (part of Percent), count <= 100 (part of Percent), count is PositiveInteger (Number.isInteger(count) && count > 0 && count <= 9007199254740991), count > 0 (part of PositiveInteger), count <= 9007199254740991 (part of PositiveInteger), count is PositiveNumber (Number.isFinite(count) && count > 0), count is PositiveOrZeroInteger (Number.isInteger(count) && count >= 0 && count <= 9007199254740991), count is PositiveOrZeroNumber (Number.isFinite(count) && count >= 0)]; Spacer over the boolean abstraction of these candidates (rlimit 70000000) derived false: no invariant over these candidates and the boolean state proves it; bounded unrolling is not used: the loop contains another loop"
-        ]
-      },
-      {
         "code": "CP002",
         "file": "src/union-alias-list.ts",
         "line": 15,
@@ -669,15 +642,6 @@
         "contains": [
           "End not proven for the for...of over row in unionAlias.",
           "same.add(value + 1) at src/union-alias.ts:8 can add an element to row during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/union-alias.ts",
-        "line": 12,
-        "contains": [
-          "Contract not proven for return value of unionAlias.",
-          "no loop invariant proves it: the for...of loop at src/union-alias.ts:6 changes count; Houdini kept [] and dropped [count is defined, count is NegativeInteger (Number.isInteger(count) && count < 0 && count >= -9007199254740991), Number.isInteger(count) (part of NegativeInteger), count < 0 (part of NegativeInteger), count >= -9007199254740991 (part of NegativeInteger), count is NegativeNumber (Number.isFinite(count) && count < 0), Number.isFinite(count) (part of NegativeNumber), count is NegativeOrZeroInteger (Number.isInteger(count) && count <= 0 && count >= -9007199254740991), count <= 0 (part of NegativeOrZeroInteger), count is NegativeOrZeroNumber (Number.isFinite(count) && count <= 0), count is Percent (count >= 0 && count <= 100), count >= 0 (part of Percent), count <= 100 (part of Percent), count is PositiveInteger (Number.isInteger(count) && count > 0 && count <= 9007199254740991), count > 0 (part of PositiveInteger), count <= 9007199254740991 (part of PositiveInteger), count is PositiveNumber (Number.isFinite(count) && count > 0), count is PositiveOrZeroInteger (Number.isInteger(count) && count >= 0 && count <= 9007199254740991), count is PositiveOrZeroNumber (Number.isFinite(count) && count >= 0)]; Spacer over the boolean abstraction of these candidates (rlimit 70000000) derived false: no invariant over these candidates and the boolean state proves it; bounded unrolling is not used: the loop contains another loop"
         ]
       },
       {

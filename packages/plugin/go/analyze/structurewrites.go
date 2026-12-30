@@ -400,7 +400,7 @@ func (analyzer *Analyzer) argumentsBehindSpread(call *shimast.Node) ([]*shimast.
 func (analyzer *Analyzer) listSpreadHere(list *shimast.Node) *shimast.Node {
 	symbol := analyzer.namedVariable(list)
 	if symbol == nil || !isConstant(symbol) || symbol.ValueDeclaration().Initializer() == nil ||
-		!analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+		!analyzer.everyMention(symbol, func(mention *shimast.Node) bool {
 			return mention == list || mention.Parent == symbol.ValueDeclaration()
 		}) {
 		return list
@@ -538,7 +538,7 @@ func accessedNameIs(node *shimast.Node, name string) bool {
 // fields, or something that changes what every object has.
 func (found *structures) changesObjects(access *shimast.Node, name string) bool {
 	switch name {
-	case ancestorMember, getterDefiner, "__defineSetter__":
+	case ancestorMember, getterDefiner, setterOfLegacy:
 		return true
 	case constructorMember:
 		return !accessedNameIs(withOuter(access).Parent, "name") && !found.isOwnMember(found.memberSymbol(access, name))

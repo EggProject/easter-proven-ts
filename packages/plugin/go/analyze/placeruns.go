@@ -167,7 +167,7 @@ func (analyzer *Analyzer) callsKnownParameter(call *shimast.Node) bool {
 
 	return parameter != nil && functionOfParameter(parameter) != nil &&
 		analyzer.everyCall(parameter, func(caller *shimast.Node) bool {
-			argument := argumentFor(caller, parameter)
+			argument := argumentGiven(caller, parameter)
 
 			return argument != nil && analyzer.isFunctionOfProject(argument)
 		})
@@ -195,7 +195,7 @@ func (analyzer *Analyzer) callsMethodOfNew(call *shimast.Node) bool {
 		return false
 	}
 
-	object := analyzer.ownObject(skipOuter(skipOuter(call.Expression()).Expression()))
+	object := analyzer.constantObject(skipOuter(skipOuter(call.Expression()).Expression()))
 	if object.Kind != shimast.KindNewExpression || !analyzer.takesKnownArguments(call) {
 		return false
 	}
@@ -206,15 +206,15 @@ func (analyzer *Analyzer) callsMethodOfNew(call *shimast.Node) bool {
 	return isMade && maker != "Object" && strings.HasPrefix(analyzer.libraryCall(call), maker+".")
 }
 
-// ownObject is the value of a constant that stands only in front of a member, or the
+// constantObject is the value of a constant that stands only in front of a member, or the
 // expression itself.
-func (analyzer *Analyzer) ownObject(expression *shimast.Node) *shimast.Node {
+func (analyzer *Analyzer) constantObject(expression *shimast.Node) *shimast.Node {
 	symbol := analyzer.variableOf(expression)
 	if symbol == nil || !isNamedConstant(symbol.ValueDeclaration()) {
 		return expression
 	}
 
-	if !analyzer.everyUse(symbol, func(use *shimast.Node) bool {
+	if !analyzer.everyMention(symbol, func(use *shimast.Node) bool {
 		parent := withOuter(use).Parent
 
 		return use == symbol.ValueDeclaration().Name() ||

@@ -294,7 +294,7 @@ func (flow *programFlow) identifier(node *shimast.Node, into *valueCell) {
 		return
 	}
 
-	if node.Text() == globalObject && len(symbol.Declarations()) == settings.EmptyLength {
+	if node.Text() == globalObjectName && len(symbol.Declarations()) == settings.EmptyLength {
 		flow.put(into, flow.globalValue(node))
 
 		return
@@ -328,11 +328,10 @@ func (flow *programFlow) addsGlobal(held *entity, use *memberUse) bool {
 	})
 }
 
-// undefinedName, argumentsName and globalObject are identifiers that no declaration of the
+// undefinedName, argumentsName and globalObjectName are identifiers that no declaration of the
 // project makes.
 const (
 	undefinedName = "undefined"
-	globalObject  = "globalThis"
 )
 
 // listOf is an object whose elements are what a cell holds, one for each node.
@@ -677,9 +676,6 @@ func nameOfKey(text string) string {
 
 func isDigit(character byte) bool { return character >= '0' && character <= '9' }
 
-// symbolTypeName is the global object with the well-known symbols.
-const symbolTypeName = "Symbol"
-
 // symbolPrefix begins the name of every member with a well-known symbol, and symbolSuffix
 // ends it.
 const (
@@ -697,7 +693,7 @@ func isGlobalType(current *shimchecker.Type) bool {
 		return slices.ContainsFunc(current.Types(), isGlobalType)
 	}
 
-	return current.Symbol() != nil && current.Symbol().Name() == globalObject
+	return current.Symbol() != nil && current.Symbol().Name() == globalObjectName
 }
 
 // nearestFunction is the function whose return and yield a node uses, or nil at the top

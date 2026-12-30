@@ -1,4 +1,4 @@
-import { version } from "#react";
-export function stored(): number {
-  return version.length;
+import { sizeOfTea } from "#price-tools";
+export function stored(): { size: number } {
+  return sizeOfTea;
 }

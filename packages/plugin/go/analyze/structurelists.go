@@ -348,7 +348,7 @@ func (search *listSearch) intoComponent(list, expression *shimast.Node) {
 
 	tag := attribute.Parent.Parent.TagName()
 	if component := search.found.functionGiven(tag); component == tag ||
-		component == nil && search.found.classNamed(tag) == nil {
+		component == nil && search.found.endingClassNamed(tag) == nil {
 		search.stop(list, changesPartList)
 
 		return

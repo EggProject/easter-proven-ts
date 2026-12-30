@@ -66,7 +66,7 @@ func collectionMethods() map[string]collectionMethod {
 		{"flat flatMap", collectionMethod{result: givesList, stores: false, adds: false, flattens: true}},
 		{"concat", collectionMethod{result: givesList, stores: false, adds: true, flattens: true}},
 	} {
-		for _, name := range wordsOf(group.names) {
+		for _, name := range listedNames(group.names) {
 			methods[name] = group.method
 		}
 	}

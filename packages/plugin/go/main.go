@@ -14,7 +14,8 @@ import (
 	"strings"
 
 	shimcompiler "github.com/microsoft/typescript-go/shim/compiler"
-	"github.com/microsoft/typescript-go/shim/tspath"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
+	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
 
@@ -120,7 +121,7 @@ func flagSetters() map[string]func(commandFlags *flags, text string) {
 func parseFlags(arguments []string) (flags, error) {
 	commandFlags := flags{
 		workingDirectory:  "",
-		configurationPath: "tsconfig.json",
+		configurationPath: settings.ConfigurationFile,
 		pluginsJSON:       "",
 		outputDirectory:   "",
 		emit:              false,
@@ -182,8 +183,13 @@ func loadProgram(commandFlags flags, options *driver.LoadProgramOptions) (*loade
 	return &loadedProgram{program: program, parseDiagnostics: parseDiagnostics}, true
 }
 
-// close releases the program; a failure to release it is reported on stderr.
+// close releases the program; a failure to release it is reported on stderr. An
+// error in the configuration leaves no program.
 func (loaded *loadedProgram) close() {
+	if loaded.program == nil {
+		return
+	}
+
 	closeError := loaded.program.Close()
 	if closeError != nil {
 		failureLog().Print(closeError)
@@ -225,6 +231,12 @@ func execute(command string, arguments []string) int {
 	typeScriptDiagnostics := analyzer.TypeScriptDiagnostics()
 	result, binary, analysisDiagnostics := analyzeProgram(analyzer, solver, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
+	stopping := driver.CountErrors(
+		stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics),
+	)
+
+	typeScriptDiagnostics = append(typeScriptDiagnostics,
+		unwrittenDeclarationErrors(command, loaded.program, analyzer, typeScriptDiagnostics, stopping)...)
 	all := slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
 
 	report.Report(
@@ -232,23 +244,46 @@ func execute(command string, arguments []string) int {
 		func(writer io.Writer) { driver.WritePrettyDiagnostics(writer, all, commandFlags.workingDirectory) },
 	)
 
-	stopping := stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics)
-	if driver.CountErrors(stopping) > noErrors {
+	if stopping > noErrors {
 		return exitErrors
 	}
 
 	warnings := warningsOf(typeScriptDiagnostics, pluginDiagnostics)
 
 	code := write(command, commandFlags, loaded.program, result, binary, warnings)
-	if code != exitSuccess {
-		return code
-	}
-
-	if driver.CountErrors(typeScriptDiagnostics) > noErrors {
+	if code == exitSuccess && driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
 
-	return exitSuccess
+	return code
+}
+
+// unwrittenDeclarationErrors returns the errors of the declaration files that are
+// not among the known ones, when the command has to look for them.
+func unwrittenDeclarationErrors(
+	command string,
+	program *driver.Program,
+	analyzer *analyze.Analyzer,
+	known []driver.Diagnostic,
+	stopping int,
+) []driver.Diagnostic {
+	if !asksForDeclarationErrors(command, program, stopping) {
+		return nil
+	}
+
+	return asEmitted(program, analyzer.DeclarationErrors(known))
+}
+
+// asksForDeclarationErrors reports whether the command has to look for the errors
+// of the declaration files itself. The emit of build reports them, when it is
+// reached. A bundler writes no declaration file, so transform does not look for
+// them; only with "noEmit" TypeScript itself reports them in every command.
+func asksForDeclarationErrors(command string, program *driver.Program, stopping int) bool {
+	if program.TSProgram.Options().NoEmit.IsTrue() {
+		return true
+	}
+
+	return command == checkCommand || (command == buildCommand && stopping > noErrors)
 }
 
 // warningsOf returns the diagnostics that a successful transform hands to a
@@ -325,6 +360,9 @@ func analyzeProgram(
 	}
 
 	result := analyzer.Run()
+	if result.PackagesError != nil {
+		failureLog().Print(result.PackagesError)
+	}
 
 	solverError = copied.verified()
 	if solverError == nil {
@@ -445,7 +483,9 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 	}
 	defer loaded.close()
 
-	status := writeOutput(commandFlags, loaded.program, func(name string) bool { return !isDeclarationOutput(name) })
+	status := writeOutput(commandFlags, analysed, loaded.program, func(name string) bool {
+		return !isDeclarationOutput(name)
+	})
 	options := analysed.TSProgram.Options()
 
 	if status != exitSuccess || !options.GetEmitDeclarations() {
@@ -454,12 +494,13 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 
 	// The checks have types of their own, and a declaration of an exported value would show
 	// them, so the declarations come from the source as it is written.
-	return writeOutput(commandFlags, analysed, isDeclarationOutput)
+	return writeOutput(commandFlags, analysed, analysed, isDeclarationOutput)
 }
 
-// writeOutput writes the files of a program that belong to an output.
-func writeOutput(commandFlags flags, program *driver.Program, belongs func(name string) bool) int {
-	writeFile := func(name tspath.RootedFilePath, text string, _ *shimcompiler.WriteFileData) error {
+// writeOutput writes the files of a program that belong to an output. Its errors are reported
+// at their places in the analysed program.
+func writeOutput(commandFlags flags, analysed, program *driver.Program, belongs func(name string) bool) int {
+	writeFile := func(name shimtspath.RootedFilePath, text string, _ *shimcompiler.WriteFileData) error {
 		if !belongs(string(name)) {
 			return nil
 		}
@@ -480,7 +521,9 @@ func writeOutput(commandFlags flags, program *driver.Program, belongs func(name 
 	}
 
 	if len(emitDiagnostics) > settings.EmptyLength {
-		driver.WritePrettyDiagnostics(os.Stderr, emitDiagnostics, commandFlags.workingDirectory)
+		driver.WritePrettyDiagnostics(
+			os.Stderr, asEmitted(analysed, emitDiagnostics), commandFlags.workingDirectory,
+		)
 
 		return exitErrors
 	}
@@ -534,25 +577,143 @@ func envelopeDiagnostics(reported []driver.Diagnostic) []envelopeDiagnostic {
 	return written
 }
 
+// hostInput is what ttsc asks of a file outside of the project that a result rests on.
+type hostInput struct{ digest, realPath string }
+
+// hostInputs returns the files that a result rests on: those of the solver binary and
+// those of the installed packages whose code was read. An empty digest or real path is
+// that of a file that is not there.
+func hostInputs(result *analyze.Result, binary *solvers.Binary) map[string]hostInput {
+	inputs := map[string]hostInput{}
+	for name, digest := range binary.Digests {
+		inputs[name] = hostInput{digest: digest, realPath: binary.RealPaths[name]}
+	}
+
+	for name, digest := range result.PackageFiles {
+		name = filepath.FromSlash(name)
+
+		resolved, resolveError := filepath.EvalSymlinks(name)
+		if resolveError != nil {
+			resolved = ""
+		}
+
+		inputs[name] = hostInput{digest: digest, realPath: resolved}
+	}
+
+	return inputs
+}
+
+// textOrNull is the witness of ttsc for a host input, which is null for a file that is
+// not there.
+func textOrNull(text string) *string {
+	if text == "" {
+		return nil
+	}
+
+	return &text
+}
+
+// asEmitted returns the errors as an emit of the analysed program reports them: at
+// their places in the source of the user, because the text with the runtime checks
+// moves what follows a check, and with the repair that TypeScript suggests. The emit
+// writes nothing and covers only the files that have an error. An error that it does
+// not have, such as a file that cannot be written, stays as it is.
+func asEmitted(analysed *driver.Program, reported []driver.Diagnostic) []driver.Diagnostic {
+	wanted := errorsWithoutPlaces(reported)
+	emitted := slices.DeleteFunc(emitAgain(analysed, reported), func(one driver.Diagnostic) bool {
+		return !wanted[withoutPlace(&one)]
+	})
+	replaced := errorsWithoutPlaces(emitted)
+
+	return append(emitted, slices.DeleteFunc(reported, func(one driver.Diagnostic) bool {
+		return replaced[withoutPlace(&one)]
+	})...)
+}
+
+// emitAgain returns the errors of an emit of the files that have an error. It writes
+// nothing.
+func emitAgain(analysed *driver.Program, reported []driver.Diagnostic) []driver.Diagnostic {
+	files := map[string]bool{}
+	for _, one := range reported {
+		files[one.File] = true
+	}
+
+	// With these options TypeScript stops before it makes a declaration file.
+	compilerOptions := analysed.TSProgram.Options()
+	noEmit, noEmitOnError := compilerOptions.NoEmit, compilerOptions.NoEmitOnError
+	compilerOptions.NoEmit, compilerOptions.NoEmitOnError = shimcore.TSFalse, shimcore.TSFalse
+
+	defer func() { compilerOptions.NoEmit, compilerOptions.NoEmitOnError = noEmit, noEmitOnError }()
+
+	var emitted []driver.Diagnostic
+
+	for _, file := range analysed.TSProgram.SourceFiles() {
+		if !files[string(file.FileName())] {
+			continue
+		}
+
+		_, found, emitError := analysed.EmitFile(nil, file, discard)
+		if emitError != nil {
+			failureLog().Printf("emit failed: %v", emitError)
+		}
+
+		emitted = append(emitted, found...)
+	}
+
+	return emitted
+}
+
+// errorWithoutPlace is what an error keeps when the text around it changes.
+type errorWithoutPlace struct {
+	file, message string
+	code          int32
+}
+
+func withoutPlace(one *driver.Diagnostic) errorWithoutPlace {
+	return errorWithoutPlace{file: one.File, message: one.Message, code: one.Code}
+}
+
+// errorsWithoutPlaces returns the set of the errors.
+func errorsWithoutPlaces(reported []driver.Diagnostic) map[errorWithoutPlace]bool {
+	set := make(map[errorWithoutPlace]bool, len(reported))
+	for _, one := range reported {
+		set[withoutPlace(&one)] = true
+	}
+
+	return set
+}
+
+// discard writes no file.
+func discard(shimtspath.RootedFilePath, string, *shimcompiler.WriteFileData) error {
+	return nil
+}
+
 // transform prints the source-to-source envelope used by bundler adapters. It
-// declares the files of the solver binary as host inputs with their digests
-// and real paths, the proof ttsc asks of a host input, so a bundler that keeps
-// transform results runs the plugin again, and checks the binary again, when
-// one of them changes.
+// declares the files of the solver binary and those of the installed packages whose
+// code was read as host inputs with their digests and real paths, the proof ttsc
+// asks of a host input, so a bundler that keeps transform results runs the plugin
+// again, and checks the binary again, when one of them changes.
 func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary, warnings []driver.Diagnostic) int {
+	inputs := hostInputs(result, binary)
 	envelope := struct {
 		TypeScript         map[string]string    `json:"typescript"`
-		HostInputHashes    map[string]string    `json:"hostInputHashes"`
-		HostInputRealpaths map[string]string    `json:"hostInputRealpaths"`
+		HostInputHashes    map[string]*string   `json:"hostInputHashes"`
+		HostInputRealpaths map[string]*string   `json:"hostInputRealpaths"`
 		HostInputs         []string             `json:"hostInputs"`
 		Diagnostics        []envelopeDiagnostic `json:"diagnostics"`
 	}{
 		TypeScript:         map[string]string{},
-		HostInputHashes:    binary.Digests,
-		HostInputRealpaths: binary.RealPaths,
-		HostInputs:         slices.Sorted(maps.Keys(binary.Digests)),
+		HostInputHashes:    map[string]*string{},
+		HostInputRealpaths: map[string]*string{},
+		HostInputs:         slices.Sorted(maps.Keys(inputs)),
 		Diagnostics:        envelopeDiagnostics(warnings),
 	}
+
+	for name, input := range inputs {
+		envelope.HostInputHashes[name] = textOrNull(input.digest)
+		envelope.HostInputRealpaths[name] = textOrNull(input.realPath)
+	}
+
 	// Every analysed file is listed, unchanged ones with their own text:
 	// bundler adapters treat a missing entry as a file outside the program
 	// and leave it untransformed with a warning.

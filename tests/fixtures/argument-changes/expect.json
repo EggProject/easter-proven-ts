@@ -318,6 +318,12 @@
         "contains": ["Contract not proven for return value of (anonymous function)"]
       },
       {
+        "code": "CP200",
+        "file": "src/array-from-callback.ts",
+        "line": 9,
+        "contains": ["End not proven for the call Array.from(...) in f."]
+      },
+      {
         "code": "CP403",
         "file": "src/array-from-callback.ts",
         "line": 9,
@@ -336,12 +342,6 @@
         "file": "src/array-from-callback.ts",
         "line": 15,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/array-from-callback.ts",
-        "line": 9,
-        "contains": ["End not proven for the call Array.from(...) in f."]
       },
       {
         "code": "CP100",
@@ -1745,6 +1745,12 @@
         "contains": ["Contract not proven for value assigned to list[0] in f"]
       },
       {
+        "code": "CP200",
+        "file": "src/for-of-target.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over [item] in f."]
+      },
+      {
         "code": "CP401",
         "file": "src/for-of-target.ts",
         "line": 10,
@@ -1773,12 +1779,6 @@
         "file": "src/for-of-target.ts",
         "line": 17,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/for-of-target.ts",
-        "line": 10,
-        "contains": ["End not proven for the for...of over [item] in f."]
       },
       {
         "code": "CP100",
@@ -3214,12 +3214,6 @@
         "code": "CP200",
         "file": "src/parameter-property-of-generic-class.ts",
         "line": 13,
-        "contains": ["Contract not proven for parameter item.price of f when it calls box.item"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/parameter-property-of-generic-class.ts",
-        "line": 13,
         "contains": ["Contract not proven for parameter item.price of f when it returns"]
       },
       {
@@ -3666,12 +3660,6 @@
         "contains": ["item is returned: item is declared outside this function"]
       },
       {
-        "code": "CP200",
-        "file": "src/reduce-captured.ts",
-        "line": 10,
-        "contains": ["Contract not proven for parameter item.price of f when it returns."]
-      },
-      {
         "code": "CP401",
         "file": "src/reduce-captured.ts",
         "line": 15,
@@ -3980,6 +3968,18 @@
         "contains": ["Contract not proven for argument value of the forEach callback in f"]
       },
       {
+        "code": "CP200",
+        "file": "src/set-foreach.ts",
+        "line": 9,
+        "contains": ["End not proven for the call new Set<Item>([item]).forEach(...) in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-foreach.ts",
+        "line": 9,
+        "contains": ["End not proven for new Set(...) in f."]
+      },
+      {
         "code": "CP401",
         "file": "src/set-foreach.ts",
         "line": 16,
@@ -3992,18 +3992,6 @@
         "file": "src/set-foreach.ts",
         "line": 16,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/set-foreach.ts",
-        "line": 9,
-        "contains": ["End not proven for the call new Set<Item>([item]).forEach(...) in f."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/set-foreach.ts",
-        "line": 9,
-        "contains": ["End not proven for new Set(...) in f."]
       },
       {
         "code": "CP100",
@@ -4808,12 +4796,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/weaker-override-setter.ts",
-        "line": 25,
-        "contains": ["Contract not proven for return value of use"]
-      },
-      {
         "code": "CP100",
         "file": "src/weaker-override-through-this.ts",
         "line": 9,
@@ -5178,6 +5160,32 @@
         "file": "src/writer-pattern.ts",
         "line": 16,
         "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-next-direct.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of g"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-next.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of g"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-value.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of g"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-pattern-default.ts",
+        "line": 14,
+        "contains": [
+          "Contract violated: value assigned to second.price in change can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

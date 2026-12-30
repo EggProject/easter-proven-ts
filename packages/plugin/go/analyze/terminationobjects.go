@@ -60,7 +60,7 @@ func (analyzer *Analyzer) givenBy(function, value *shimast.Node) func(call *shim
 		return nil
 	}
 
-	return func(call *shimast.Node) *shimast.Node { return argumentFor(call, parameter) }
+	return func(call *shimast.Node) *shimast.Node { return argumentGiven(call, parameter) }
 }
 
 // receiverOf is the object in front of the method that a call names, or nil.

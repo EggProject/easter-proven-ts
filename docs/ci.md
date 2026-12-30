@@ -90,7 +90,7 @@ npm test -- format       # these run only by their name: format, lint-go, lint-t
 ```
 
 - **Compared with another commit:** set `TURBO_SCM_BASE` to it.
-- **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test` once before it, because it writes `turbo-cache-key.json`.
+- **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test -- format` once before it, because every run of `npm test`, also with a name, writes `turbo-cache-key.json`.
 - **One run at a time in a checkout.** Two would build the plugin into the same folder.
 - **Without a network** a z3 package that is not in place cannot be downloaded, and the tasks that need it fail with its build, on every computer, after `DOWNLOAD_RETRIES` more tries. The others still run. z3 is no tool that somebody installs, and whose test may skip itself on a computer without it: the repository makes this package itself, so without it a task of the repository has failed.
 - **After a change of `package-lock.json`** run `npm ci`. With other installed packages `npm test` and every task stop, because a run would store what the old packages gave as the result of the new ones.
@@ -101,7 +101,7 @@ A change of `examples/react-vite/src/cart.ts` runs `check:examples:react-vite`, 
 
 ## In the CI
 
-- **A pull request** runs the affected tasks whose results are not stored. A draft runs nothing, and the full selection starts when it is marked ready for review.
+- **A pull request** runs the affected tasks whose results are not stored. A draft runs nothing, and the run starts when it is marked ready for review.
 - **A pull request into another branch than `main`** starts neither the CI nor CodeQL. They run on the merge of the pull request with its base branch, and a later change of the base branch [starts no run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request), so green results against another branch would otherwise count for `main`. After its base branch was changed to `main`, `gh pr ready --undo` and then `gh pr ready` start them.
 - **A run that somebody starts by hand** (`workflow_dispatch`) does not look at a change (`--all`). A stored result still counts, except with the input `fresh`: then every check runs again, for example when a stored result is in doubt.
 - **A merge** tests nothing again. The ruleset of `main` lets only a pull request in that contains the newest commit of `main`, so its checks ran on exactly the files that the merge puts there. [main.yml](../.github/workflows/main.yml) only checks the message of the merge and saves the compiled Go packages for CodeQL (see below).
@@ -158,6 +158,7 @@ A fixture is a package, so that a change of its files runs only its own test:
 
 1. Give its folder a `package.json` like the ones beside it, with the name `@easter-proven-ts/fixture-<folder>`. npm leaves a name that equals the folder out of the lock file, and then [scripts/audit.mjs](../scripts/audit.mjs) refuses the lock file.
 2. Add the folder to `workspaces` in the `package.json` of the root, in the order of the alphabet, and run `npm install`, which writes it into the lock file. The same program refuses a pattern there, so every folder stands in the list.
-3. Run `npm test -- fixtures`.
+3. Run `npm test -- format`, which also writes `turbo-cache-key.json`, and then the new fixture alone: `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-<folder>`. `npm test -- fixtures` would run every fixture when the plugin changed too.
+4. Run `node --test tests/tasks.test.mjs`.
 
-[tests/tasks.test.mjs](../tests/tasks.test.mjs) fails when one of them was forgotten.
+[tests/tasks.test.mjs](../tests/tasks.test.mjs) fails when the first or the second step was forgotten.

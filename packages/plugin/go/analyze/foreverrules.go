@@ -23,14 +23,14 @@ func (analyzer *Analyzer) isRunForever(expression *shimast.Node) bool {
 
 	switch expression.Kind {
 	case shimast.KindIdentifier:
-		specifier := analyzer.importOf(expression, shimast.KindImportSpecifier)
+		specifier := analyzer.importedPart(expression, shimast.KindImportSpecifier)
 
 		return specifier != nil && analyzer.isDeclaredByLibrary(analyzer.checker.GetSymbolAtLocation(expression)) &&
-			analyzer.givesRunForever(analyzer.importedFile(specifier), importedName(specifier), nil)
+			analyzer.givesRunForever(analyzer.importedFile(specifier), nameInModule(specifier), nil)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		module := skipOuter(expression.Expression())
-		namespace := cmp.Or(analyzer.importOf(module, shimast.KindNamespaceImport),
-			analyzer.importOf(module, shimast.KindImportEqualsDeclaration))
+		namespace := cmp.Or(analyzer.importedPart(module, shimast.KindNamespaceImport),
+			analyzer.importedPart(module, shimast.KindImportEqualsDeclaration))
 		name, isKnown := analyzer.accessedName(expression)
 
 		return namespace != nil && isKnown && analyzer.isDeclaredByLibrary(analyzer.memberNamed(expression, name)) &&
@@ -64,9 +64,9 @@ func (analyzer *Analyzer) callsRunForever(expression *shimast.Node) bool {
 	return expression.Kind == shimast.KindCallExpression && analyzer.isRunForever(expression.Expression())
 }
 
-// importOf is the part of an import declaration that declares a name, or nil
+// importedPart is the part of an import declaration that declares a name, or nil
 // when something else declares it.
-func (analyzer *Analyzer) importOf(name *shimast.Node, kind shimast.Kind) *shimast.Node {
+func (analyzer *Analyzer) importedPart(name *shimast.Node, kind shimast.Kind) *shimast.Node {
 	if name.Kind != shimast.KindIdentifier {
 		return nil
 	}
@@ -80,9 +80,9 @@ func (analyzer *Analyzer) importOf(name *shimast.Node, kind shimast.Kind) *shima
 	return symbol.Declarations()[settings.FirstElement]
 }
 
-// importedName is the name that an import or an export specifier has in the
+// nameInModule is the name that an import or an export specifier has in the
 // module that it names.
-func importedName(specifier *shimast.Node) string {
+func nameInModule(specifier *shimast.Node) string {
 	if specifier.PropertyName() != nil {
 		return specifier.PropertyName().Text()
 	}
@@ -176,13 +176,13 @@ func (analyzer *Analyzer) passesRunForever(
 	}
 
 	if source := analyzer.importedFile(specifier); source != nil {
-		return analyzer.givesRunForever(source, importedName(specifier), visited)
+		return analyzer.givesRunForever(source, nameInModule(specifier), visited)
 	}
 
-	imported := importNamed(file, importedName(specifier))
+	imported := importNamed(file, nameInModule(specifier))
 
 	return imported != nil &&
-		analyzer.givesRunForever(analyzer.importedFile(imported), importedName(imported), visited)
+		analyzer.givesRunForever(analyzer.importedFile(imported), nameInModule(imported), visited)
 }
 
 func declaresFunction(file *shimast.SourceFile, name string) bool {

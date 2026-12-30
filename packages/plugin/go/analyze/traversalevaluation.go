@@ -43,7 +43,7 @@ func (search *pathSearch) evaluate(node *shimast.Node) evaluation {
 	search.reached(node)
 
 	switch {
-	case !mayBeLeftOut(node) && search.passes(node):
+	case !mayNotRun(node) && search.passes(node):
 		return evaluation{falls: false, throws: found.throws}
 	case search.leavesCaller(node):
 		return evaluation{falls: false, throws: true}
@@ -69,7 +69,7 @@ func (search *pathSearch) evaluateParts(node *shimast.Node) evaluation {
 		search.evaluateChildren(node)
 
 		return evaluation{falls: true, throws: true}
-	case mayBeLeftOut(node):
+	case mayNotRun(node):
 		return search.evaluateChain(node)
 	default:
 	}
@@ -161,9 +161,9 @@ func isPatternLiteral(target *shimast.Node) bool {
 	return kind == shimast.KindArrayLiteralExpression || kind == shimast.KindObjectLiteralExpression
 }
 
-// mayBeLeftOut reports whether a node is a part of an optional chain behind its first
+// mayNotRun reports whether a node is a part of an optional chain behind its first
 // expression, so that it does not run for undefined or null.
-func mayBeLeftOut(node *shimast.Node) bool {
+func mayNotRun(node *shimast.Node) bool {
 	return node.Flags&shimast.NodeFlagsOptionalChain != noFlags
 }
 
@@ -252,8 +252,8 @@ func isCalmOperator(operator shimast.Kind) bool {
 type leavingState int
 
 const (
-	// isAsked is a function whose code is being followed.
-	isAsked leavingState = iota
+	// isBeingFollowed is a function whose code is being followed.
+	isBeingFollowed leavingState = iota
 	alwaysThrows
 	canEnd
 )
@@ -262,7 +262,7 @@ const (
 // that has the type never, and every path through its code ends in an error. The type alone
 // proves nothing, because an assertion can give it to every value.
 func (search *pathSearch) leavesCaller(call *shimast.Node) bool {
-	if call.Kind != shimast.KindCallExpression || mayBeLeftOut(call) {
+	if call.Kind != shimast.KindCallExpression || mayNotRun(call) {
 		return false
 	}
 
@@ -285,7 +285,7 @@ func (search *pathSearch) leavesCaller(call *shimast.Node) bool {
 
 // followFunction finds out whether every path through the code of a function ends in an error.
 func (search *pathSearch) followFunction(function *shimast.Node) {
-	search.leaves[function] = isAsked
+	search.leaves[function] = isBeingFollowed
 
 	inner := search.analyzer.everyWay()
 	inner.leaves = search.leaves

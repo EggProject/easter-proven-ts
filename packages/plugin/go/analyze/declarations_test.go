@@ -76,12 +76,13 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 		"a real folder by its path": {
 			folder: realFolder, links: nil, options: nil,
 			specifier: pathOfShop, exclude: nil,
-			want: []string{notProvenImport(pathOfShop), notProvenEnd(callOfLowest)},
+			want: []string{notProvenResult + shopPackage, notProvenImport(pathOfShop), notProvenEnd(callOfLowest)},
 		},
-		// Nothing tells such a folder from an installed package.
+		// Nothing tells such a folder from an installed package, whose JavaScript is read.
 		"a real folder by its name": {
 			folder: realFolder, links: nil, options: nil,
-			specifier: shopPackage, exclude: nil, want: []string{notProvenEnd(callOfLowest)},
+			specifier: shopPackage, exclude: nil,
+			want: []string{wrongResultOf(realFolder + indexScript), notProvenEnd(callOfLowest)},
 		},
 		"a linked folder": {
 			folder: shopPackage, links: linked, options: nil,
@@ -105,7 +106,7 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
 					one.folder + "/index.d.ts":   declaredLowest,
-					one.folder + "/index.js":     "exports.lowest = () => -1;\n",
+					one.folder + indexScript:     "exports.lowest = () => -1;\n",
 					one.folder + "/package.json": "{ \"name\": \"@market/shop\", \"main\": \"index.js\" }\n",
 					mainFile:                     callLowest(one.specifier),
 				},
@@ -137,7 +138,7 @@ func TestLinkedFileInAnInstalledPackage(test *testing.T) {
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
 					installedCell + cellFile:    emptyModule,
-					installedCell + "/index.js": patch,
+					installedCell + indexScript: patch,
 					"own/linked.d.ts":           emptyModule,
 					"own/linked.js":             patch,
 					mainFile:                    main,
@@ -245,10 +246,11 @@ func TestErrorsOfADeclarationFileInTheConfiguration(test *testing.T) {
 		want    []string
 	}{
 		"by a path in types": {
-			options: map[string]any{"types": []string{relativeCell}}, use: anyModule, want: []string{brokenCellReport},
+			options: map[string]any{typesOption: []string{relativeCell}},
+			use:     anyModule, want: []string{brokenCellReport},
 		},
 		"by a name in types": {
-			options: map[string]any{"types": []string{cellPackage}, "typeRoots": []string{"./node_modules"}},
+			options: map[string]any{typesOption: []string{cellPackage}, "typeRoots": []string{"./node_modules"}},
 			use:     anyModule, want: nil,
 		},
 		"by an entry of paths": {
@@ -309,7 +311,7 @@ func TestCodeOfAnotherKindOfFileIsNotProven(test *testing.T) {
 		"a method":                      "export const shop: { lowest(): number };\n",
 		"a function in an extended type": "interface Base { readonly lowest: () => number }\n" +
 			"interface Shop extends Base {}\nexport const shop: readonly Shop[];\n",
-		"a class":                   "export class shop { readonly name: string; }\n",
+		aClass:                      "export class shop { readonly name: string; }\n",
 		"any":                       "export const shop: any;\n",
 		"a type with methods":       "export const shop: Date;\n",
 		"a value beside plain data": "export const shop: string;\nexport function lowest(): number;\n",
@@ -594,6 +596,11 @@ func TestConditionsInDeclaredTypes(test *testing.T) {
 				"export function wrong(): Own { " + returnPrice,
 			want: returned,
 		},
+		"a generic type": {
+			main: importOfDeclared +
+				"export function wrong(): Box<number> { return { value: 1, price: -1 }; }\n",
+			want: returned,
+		},
 		"a constant": {
 			main: importOfDeclared + "export const wrong: Item = { price: -1 };\n",
 			want: violated + "initial value of variable wrong.price",
@@ -618,23 +625,13 @@ func TestConditionsInDeclaredTypes(test *testing.T) {
 	}
 }
 
-// These types are not looked into, so the wrong value passes: a generic type,
-// as in a source (https://github.com/EggProject/easter-proven-ts/issues/33),
-// and a type of an installed package
-// (https://github.com/EggProject/easter-proven-ts/issues/36).
-func TestDeclaredTypesThatAreNotLookedInto(test *testing.T) {
+// An object type of an installed package is not looked into: with a condition in
+// it, it is CP200 (https://github.com/EggProject/easter-proven-ts/issues/36).
+func TestTypeOfAnInstalledPackageIsUndecided(test *testing.T) {
 	test.Parallel()
 
-	for name, main := range map[string]string{
-		"a generic type": importOfDeclared +
-			"export function wrong(): Box<number> { return { value: 1, price: -1 }; }\n",
-		"an installed package": "import type { Item } from \"shop\";\n" + wrongItem,
-	} {
-		test.Run(name, func(test *testing.T) {
-			test.Parallel()
-			expectMessages(test, analyzeDeclaredTypes(test, main))
-		})
-	}
+	expectMessages(test, analyzeDeclaredTypes(test, "import type { Item } from \"shop\";\n"+wrongItem),
+		"Item cannot be checked", "values the prover does not analyse: return value")
 }
 
 // TypeScript writes the number of a const enum in place of its name and drops
@@ -893,7 +890,8 @@ func TestInstalledPackageWithItsOwnLibrary(test *testing.T) {
 	}
 
 	expectMessages(test, analyzeProject(test, project),
-		"or name the installed package that brings its own copy in \"exclude\"", notProvenEnd(callOfLowest))
+		"or name the installed package that brings its own copy in \"exclude\"", notProvenResult+shopPackage,
+		notProvenEnd(callOfLowest))
 
 	project.exclude = []string{shopPackage}
 	expectMessages(test, analyzeProject(test, project))

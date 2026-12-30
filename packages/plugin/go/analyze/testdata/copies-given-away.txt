@@ -286,7 +286,7 @@ function keep(g: { price: number }): void { g.price = -1; }
 export function f(all: unknown): void { keep(all as Good); }
 
 === nullish
-want: Contract not proven for parameter all of f when it returns
+want: Contract not proven for parameter all.price of f when it returns
 want: Contract not proven for parameter b.price of f when it returns
 function keep(g: { price: number }): void { g.price = -1; }
 export function f(all: Good | null, b: Good): void { keep(all ?? b); }
@@ -327,10 +327,15 @@ function give(all: Record<string, Good>): Record<string, { price: number }> { re
 export function f(all: Record<string, Good>): void { const w = give(all); w["a"]!.price = -1; }
 
 === control of b43
+want: Contract not proven for parameter all in give
+want: Contract not proven for return value of give
+want: Contract not proven for parameter all in f
+want: Contract not proven for argument all of give in f
 function give(all: Record<string, Good>): Record<string, Good> { return { ...all }; }
 export function f(all: Record<string, Good>): number { const w = give(all); return Object.keys(w).length; }
 
 === control 2
+want: Contract not proven for parameter all in f
 function count(all: Record<string, { price: number }>): number { return Object.keys(all).length; }
 export function f(all: Record<string, Good>): number { return count(all) + count({ ...all }); }
 

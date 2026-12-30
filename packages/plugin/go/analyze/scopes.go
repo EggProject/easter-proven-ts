@@ -11,8 +11,11 @@ func isStatement(node *shimast.Node) bool {
 		node.Kind == shimast.KindBlock
 }
 
+// isTypeNode reports whether a node is a type. TypeScript also puts the types that a
+// comment of a JavaScript file states into its tree, as in @param {?string} name.
 func isTypeNode(node *shimast.Node) bool {
-	return node.Kind >= shimast.KindFirstTypeNode && node.Kind <= shimast.KindLastTypeNode
+	return node.Kind >= shimast.KindFirstTypeNode && node.Kind <= shimast.KindLastTypeNode ||
+		node.Kind >= shimast.KindFirstJSDocNode && node.Kind <= shimast.KindLastJSDocNode
 }
 
 func isAssignmentOperator(kind shimast.Kind) bool {

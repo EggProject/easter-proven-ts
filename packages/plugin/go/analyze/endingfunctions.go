@@ -92,8 +92,8 @@ type endingGroup struct {
 func (group *endingGroup) members() map[string]endingFunction {
 	functions := map[string]endingFunction{}
 
-	for _, owner := range wordsOf(group.owners) {
-		for _, name := range wordsOf(group.names) {
+	for _, owner := range listedNames(group.owners) {
+		for _, name := range listedNames(group.names) {
 			function := group.behaviour
 			function.clause = group.prefix + strings.ToLower(name)
 			functions[owner+memberSeparator+name] = function
@@ -103,8 +103,8 @@ func (group *endingGroup) members() map[string]endingFunction {
 	return functions
 }
 
-// wordsOf are the names in a list that spaces separate.
-func wordsOf(list string) []string {
+// listedNames are the names in a list that spaces separate.
+func listedNames(list string) []string {
 	return strings.Fields(list)
 }
 
@@ -214,7 +214,8 @@ func (function endingFunction) overriding() endingFunction {
 
 func behaving(way callbackWay) endingFunction {
 	return endingFunction{
-		clause: "", callbacks: way, converts: false, overrides: false, species: false, deep: false, held: false,
+		clause: "", callbacks: way, converts: false, texts: false, apart: false,
+		overrides: false, species: false, deep: false, held: false,
 		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
 		indexed: false, copies: false, defines: false, alone: false, raises: raisesNothing,
 	}
@@ -241,7 +242,7 @@ func endingFunctions() map[string]endingFunction {
 		function := group.behaviour
 		function.clause = group.prefix
 
-		for _, name := range wordsOf(group.names) {
+		for _, name := range listedNames(group.names) {
 			functions[name] = function
 		}
 	}
@@ -257,7 +258,7 @@ func followedFunctions() map[string]endingFunction {
 	}
 
 	functions["FormData.new"] = emptyFormData()
-	for _, name := range wordsOf("scroll scrollBy scrollTo") {
+	for _, name := range listedNames("scroll scrollBy scrollTo") {
 		functions[name] = functions["Window"+memberSeparator+name]
 	}
 
@@ -290,7 +291,7 @@ func listFunctions() []endingGroup {
 		{arrayTypeName, array, spliceMethod, keeps.makingSame()},
 		{lists, array, "concat toSpliced with", gives.makingSame()},
 		{lists, array, "filter", runs.makingSame()},
-		{lists, array, "slice", reads.makingSame()},
+		{lists, array, sliceMethod, reads.makingSame()},
 		{lists, array, "flatMap map", runs.makingSame().mapping()},
 		{lists, array, flatMethod, reads.makingSame().flattening()},
 		{lists, array, "join toString", reads.runningOwn()},
@@ -466,7 +467,7 @@ func numberFunctions() []endingGroup {
 		{"NumberConstructor", "sec-number.", "isFinite isInteger isNaN isSafeInteger parseFloat " +
 			"parseInt", converting},
 		{
-			"Number",
+			numberObject,
 			"sec-number.prototype.",
 			"toExponential toFixed toLocaleString toPrecision toString valueOf",
 			converting,
@@ -479,7 +480,7 @@ func numberFunctions() []endingGroup {
 				"trunc",
 			converting,
 		},
-		{bigIntObject, "sec-bigint.prototype.", "toLocaleString toString valueOf", converting},
+		{bigIntegerTypeName, "sec-bigint.prototype.", "toLocaleString toString valueOf", converting},
 		{"BigIntConstructor", "sec-bigint.", "asIntN asUintN", converting},
 	}
 }
@@ -759,8 +760,8 @@ func plainFunctions() []endingGroup {
 		{"", "sec-unescape-string", "unescape", converting},
 		{"", "sec-parsefloat-string", "parseFloat", converting},
 		{"", "sec-parseint-string-radix", "parseInt", converting},
-		{"", "sec-isnan-number", isNaNFunction, converting},
-		{"", "sec-isfinite-number", isFiniteFunction, converting},
+		{"", "sec-isnan-number", isNaNName, converting},
+		{"", "sec-isfinite-number", isFiniteName, converting},
 		{"", "sec-encodeuri-uri", "encodeURI", converting},
 		{"", "sec-encodeuricomponent-uricomponent", "encodeURIComponent", converting},
 		{"", "sec-decodeuri-encodeduri", "decodeURI", converting},
@@ -775,7 +776,7 @@ func protocols() map[string]bool {
 	return map[string]bool{
 		iteratorClass:           true,
 		asyncIteratorTypeName:   true,
-		"Iterable":              true,
+		iterableName:            true,
 		"AsyncIterable":         true,
 		"IterableIterator":      true,
 		"AsyncIterableIterator": true,

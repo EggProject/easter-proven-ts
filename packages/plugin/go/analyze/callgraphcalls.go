@@ -334,7 +334,6 @@ func (flow *programFlow) callsIndirectly(call *callFlow, callee *shimast.Node) b
 // function, and for apply the value of this.
 const (
 	reflectObject     = "Reflect"
-	applyMethod       = "apply"
 	constructFunction = "construct"
 	listOfConstruct   = 1
 	listOfApply       = 2

@@ -473,9 +473,9 @@ func (analyzer *Analyzer) holdsNull(list *shimchecker.Type) bool {
 		})
 }
 
-// isMadeHere reports whether a list is one that the language or the library has made in the
+// isListMadeHere reports whether a list is one that the language or the library has made in the
 // program: its methods are those of the library.
-func (analyzer *Analyzer) isMadeHere(list *shimast.Node) bool {
+func (analyzer *Analyzer) isListMadeHere(list *shimast.Node) bool {
 	list = skipOuter(list)
 	if analyzer.isPlainList(list) {
 		return true
@@ -492,10 +492,10 @@ func (analyzer *Analyzer) isMadeHere(list *shimast.Node) bool {
 	method := accessedName(skipOuter(list.Expression()))
 
 	return method != nil && slices.Contains(listsOfParts(), method.Text()) &&
-		analyzer.isMadeHere(skipOuter(list.Expression()).Expression())
+		analyzer.isListMadeHere(skipOuter(list.Expression()).Expression())
 }
 
-// getsListMadeHere is isMadeHere for the list that a variable has for ever.
+// getsListMadeHere is isListMadeHere for the list that a variable has for ever.
 func (analyzer *Analyzer) getsListMadeHere(symbol *shimast.Symbol) bool {
 	declaration := symbol.ValueDeclaration()
 	if declaration == nil || analyzer.structures.getsOtherValues(symbol) {
@@ -507,7 +507,7 @@ func (analyzer *Analyzer) getsListMadeHere(symbol *shimast.Symbol) bool {
 			declaration.Parent.Kind == shimast.KindArrayBindingPattern
 	}
 
-	return analyzer.holdsNewValue(symbol) && analyzer.isMadeHere(declaration.Initializer())
+	return analyzer.holdsNewValue(symbol) && analyzer.isListMadeHere(declaration.Initializer())
 }
 
 // comparePart is the result of a method that gives a part, when it is known how long the part

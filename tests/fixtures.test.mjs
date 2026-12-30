@@ -1,6 +1,6 @@
 // Fixture-based integration test, started in the folder of a fixture by the task check:fixtures of its package.json: the fixture is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
-// The expect.json of a fixture has check (exit, diagnostics: code, severity, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (severity, code, file, line), where severity is "warning" for a warning, which leaves the exit code at 0, and is left out for an error; build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
+// The expect.json of a fixture has check (exit, diagnostics: code, severity, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (severity, code, file, line), where severity is "warning" for a warning, which leaves the exit code at 0, and is left out for an error; build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture; packages, optional, the files of installed packages by the name of the package, which the test writes beside a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
 import { FIXTURES_PATH, NODE_MODULES_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
@@ -122,7 +122,9 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
  * @param {string} directory - Its directory.
  */
 const checkBuild = async (expectation, name, directory) => {
-  const outputDirectory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-`));
+  // The packages of expect.json stand beside the copy of the fixture, where the JavaScript finds them too.
+  const place = "packages" in expectation ? path.dirname(directory) : os.tmpdir();
+  const outputDirectory = await mkdtemp(path.join(place, `${PROJECT_NAME}-${name}-`));
   try {
     await buildAndRun(expectation, directory, outputDirectory);
   } finally {
@@ -179,19 +181,23 @@ const checkDirectory = async (expectation, name, directory) => {
 };
 
 /**
- * Writes the packages that expect.json holds into the folder above the copy of a fixture. TypeScript and Node.js look there after the node_modules of the copy, which are those of the repository.
+ * Writes the packages that expect.json holds into the folder above the copy of a fixture. TypeScript and Node.js look there after the node_modules of the copy, which are those of the repository. Their types name the conditions of the library, so it stands beside them.
  * @param {Readonly<Record<string, Readonly<Record<string, string>>>>} packages - The files of each package and their texts.
  * @param {string} parent - The folder above the copy.
  */
 const writePackages = async (packages, parent) => {
+  const installed = path.join(parent, "node_modules");
+  await mkdir(installed, { recursive: true });
+  const scope = `@${PROJECT_NAME}`;
+  await symlink(path.join(NODE_MODULES_PATH, scope), path.join(installed, scope), "dir");
   await Promise.all(
     Object.entries(packages).map(async ([packageName, files]) => {
-      const directory = path.join(parent, "node_modules", packageName);
-      await mkdir(directory, { recursive: true });
+      const directory = path.join(installed, packageName);
       await Promise.all(
-        Object.entries(files).map(async ([file, text]) =>
-          writeFile(path.join(directory, file), text),
-        ),
+        Object.entries(files).map(async ([file, text]) => {
+          await mkdir(path.dirname(path.join(directory, file)), { recursive: true });
+          await writeFile(path.join(directory, file), text);
+        }),
       );
     }),
   );
@@ -227,8 +233,8 @@ const checkFixture = async (name) => {
   const expectation = /** @type {Expectation} */ (
     JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
   );
-  const check =
-    (expectation.hasByteMarkers ?? "packages" in expectation) ? checkCopy : checkDirectory;
+  const isCopied = (expectation.hasByteMarkers ?? false) || "packages" in expectation;
+  const check = isCopied ? checkCopy : checkDirectory;
   await check(expectation, name, directory);
 };
 

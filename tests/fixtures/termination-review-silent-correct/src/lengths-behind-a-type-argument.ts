@@ -1,4 +1,4 @@
-// The check at the entry does not see the parts of a type that an argument or a mapping makes, so the length is checked where it is read.
+// An argument or a mapping makes the type of a part: the check at the entry covers it, and the length is checked where it is read too.
 interface Node<Value> {
   readonly value?: Value;
   readonly children: readonly Node<Value>[];

@@ -10,12 +10,8 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimscanner "github.com/microsoft/typescript-go/shim/scanner"
 
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
-
-// bufferTypeName is the global with which the checks know a typed array.
-const bufferTypeName = "ArrayBuffer"
 
 // missingValue is undefined in a place where a variable can have that name.
 const missingValue = "(void 0)"
@@ -35,15 +31,13 @@ func generatedPrefix(fileName string) string {
 // writes anywhere: a function that stands in the checked code would hide the one that the
 // check calls, and whoever writes that code can calculate the hash.
 func (analyzer *Analyzer) editsOf(file *shimast.SourceFile, written []string) *fileEdits {
-	edits := newFileEdits(file)
+	edits := newFileEdits(analyzer, file)
 
 	for number := singleMember; slices.ContainsFunc(written, func(name string) bool {
 		return strings.HasPrefix(name, edits.prefix)
 	}); number++ {
 		edits.prefix = generatedPrefix(string(file.FileName()) + settings.Space + strconv.Itoa(number))
 	}
-
-	analyzer.checkReachesGlobals(edits)
 
 	return edits
 }
@@ -83,49 +77,11 @@ func generatedNamesIn(node *shimast.Node) []string {
 	return names
 }
 
-// checkReachesGlobals reports a module whose own declarations hide a global that the checks
-// read and the object of all globals too: no name is left for it.
-func (analyzer *Analyzer) checkReachesGlobals(edits *fileEdits) {
-	if !edits.hides(globalObjectName) {
-		return
-	}
-
-	for _, name := range []string{
-		arrayTypeName, bufferTypeName, jsonObject, mapTypeName, objectTypeName, rangeErrorTypeName, symbolTypeName,
-	} {
-		if !edits.hides(name) {
-			continue
-		}
-
-		declared := edits.file.AsNode().Locals().Get(name).Declarations()[settings.FirstElement]
-		analyzer.reportUnproven(edits.file, declared, &diagnostic.UnprovenReport{
-			Location:   analyzer.location(edits.file, declared),
-			Function:   moduleTopLevel,
-			Obligation: "global " + name,
-			Condition:  "the checks of the emitted code can read it",
-			Hypotheses: nil,
-			Reason: "the module declares both " + name + " and " + globalObjectName +
-				", so no name of the global is left",
-			Candidate:  "",
-			Suggestion: "give one of the two another name",
-		})
-	}
-}
-
 // hides reports whether a declaration of the module itself has a name.
 func (edits *fileEdits) hides(name string) bool {
 	locals := edits.file.AsNode().Locals()
 
 	return locals != nil && locals.Get(name) != nil
-}
-
-// global is the text that reads a global in a helper, which stands in the module.
-func (edits *fileEdits) global(name string) string {
-	if edits.hides(name) {
-		return globalObjectName + memberSeparator + name
-	}
-
-	return name
 }
 
 // missing is the text of undefined in a helper.

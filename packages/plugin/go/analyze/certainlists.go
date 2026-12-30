@@ -32,8 +32,8 @@ func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
 // guardsList makes the emitted code check that the value whose length is read is a list or a text,
 // and reports whether it can: the program itself puts nothing else there, so only an object of
 // another program can be something else. The check at the entry of a function sees a place once, and
-// does not see the parts of a type that an argument or a mapping makes: Node<number>, Readonly<Tree>.
-// Without a value, reading the length throws, and nothing behind it runs, except in an optional chain.
+// another value can stand there when its length is read. Without a value, reading the
+// length throws, and nothing behind it runs, except in an optional chain.
 func (analyzer *Analyzer) guardsList(expression *shimast.Node) bool {
 	if expression.Parent.Flags&shimast.NodeFlagsOptionalChain != noFlags || outerAssertion(expression) != nil {
 		return false
@@ -293,7 +293,7 @@ func (search *originSearch) isAlwaysCertain(variable *shimast.Symbol) bool {
 	search.parameters[variable] = true
 
 	return search.isCertain(declaration.Initializer()) &&
-		search.analyzer.everyUse(variable, func(mention *shimast.Node) bool {
+		search.analyzer.everyMention(variable, func(mention *shimast.Node) bool {
 			if !isWriteTarget(mention) || mention.Parent == declaration {
 				return true
 			}
@@ -318,7 +318,7 @@ func (search *originSearch) isCertainParameter(parameter *shimast.Symbol) bool {
 	search.parameters[parameter] = true
 
 	return search.analyzer.everyCall(parameter, func(call *shimast.Node) bool {
-		argument := argumentFor(call, parameter)
+		argument := argumentGiven(call, parameter)
 
 		return argument != nil && !hidesArguments(call) && search.isCertain(argument)
 	})
@@ -339,7 +339,7 @@ func (analyzer *Analyzer) readsGroup(call *shimast.Node) bool {
 	}
 
 	return analyzer.makesGroups(groups.ValueDeclaration().Initializer()) &&
-		analyzer.everyUse(groups, func(mention *shimast.Node) bool {
+		analyzer.everyMention(groups, func(mention *shimast.Node) bool {
 			return mention.Parent == groups.ValueDeclaration() || analyzer.onlyReadsMap(mention)
 		})
 }
@@ -434,7 +434,7 @@ func (search *originSearch) isCertainField(access *shimast.Node) bool {
 
 	search.fields[symbol] = true
 
-	return search.analyzer.everyUse(symbol, search.givesCertain) &&
+	return search.analyzer.everyMention(symbol, search.givesCertain) &&
 		!slices.ContainsFunc(search.analyzer.objectsOf(access), search.isOtherObject)
 }
 

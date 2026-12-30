@@ -60,6 +60,7 @@ const (
 	filterMethod   = "filter"
 	mapMethod      = "map"
 	findMethod     = "find"
+	findLastMethod = "findLast"
 )
 
 // notInlined describes the result of an array method whose callback the
@@ -279,7 +280,7 @@ func (prover *prover) obligateCallbackParameter(operation *arrayOperation) {
 	)
 	prover.obligateShape(declared, element, place{
 		node:      operation.argument,
-		target:    target("argument "+name, " of the "+operation.method+" callback", "passes "+name, equalsText),
+		target:    target(argumentPrefix+name, " of the "+operation.method+" callback", passesPrefix+name, equalsText),
 		path:      "",
 		condition: facts,
 		optional:  false,
@@ -402,7 +403,7 @@ func (prover *prover) linkElements(operation *arrayOperation, declared *shape, r
 	for _, source := range elementsHeld(operation.source, operation.copied) {
 		prover.aliasResult(&resultAlias{
 			result: result, declared: declared, argument: source.held, own: source.shape, node: nil,
-			asserted: disturbed.asserted, sameType: sameType, elements: true,
+			asserted: disturbed.asserted, sameType: sameType, elements: true, keepsThis: false,
 		})
 	}
 }

@@ -184,7 +184,7 @@ func runsInPattern(element *shimast.Node) bool {
 // movingDeclaration is what a pattern can stand behind: the declaration of a variable,
 // the for...of statement that declares it, or the function of a parameter, or nil.
 func movingDeclaration(pattern *shimast.Node) *shimast.Node {
-	declaration := declarationAround(pattern)
+	declaration := declarationOfPattern(pattern)
 
 	switch declaration.Kind {
 	case shimast.KindParameter:
@@ -222,8 +222,8 @@ func movesIntoBody(function *shimast.Node) bool {
 	return function.Kind == shimast.KindSetAccessor || slices.ContainsFunc(function.Parameters(), isRestParameter)
 }
 
-// declarationAround is the parameter or the variable whose pattern holds another one.
-func declarationAround(pattern *shimast.Node) *shimast.Node {
+// declarationOfPattern is the parameter or the variable whose pattern holds another one.
+func declarationOfPattern(pattern *shimast.Node) *shimast.Node {
 	declaration := pattern.Parent
 	for declaration.Kind == shimast.KindBindingElement {
 		declaration = declaration.Parent.Parent
@@ -238,7 +238,7 @@ func (analyzer *Analyzer) canRunBehind(pattern, declaration *shimast.Node) bool 
 	names := map[string]bool{}
 	addDeclaredNames(names, pattern)
 
-	around := declarationAround(pattern)
+	around := declarationOfPattern(pattern)
 	for node := pattern; node != around && node.Parent != around; node = node.Parent {
 		if !analyzer.staysQuietBehind(node, names) {
 			return false

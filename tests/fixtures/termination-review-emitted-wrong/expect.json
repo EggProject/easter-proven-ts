@@ -5,8 +5,8 @@
       {
         "code": "CP200",
         "file": "src/both-names-hidden.ts",
-        "line": 1,
-        "contains": ["Contract not proven for global ArrayBuffer in module top level."]
+        "line": 2,
+        "contains": ["Contract not proven for name globalThis in module top level."]
       },
       {
         "code": "CP100",

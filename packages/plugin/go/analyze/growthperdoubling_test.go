@@ -76,7 +76,8 @@ func pagePrograms() []growingProgram {
 			name: "listeners that raise the next event", steps: settings.GrowthStepsOfUsualPrograms,
 			start: "const target = new EventTarget();\nexport function call0(): void { console.log(0); }\n",
 			step: "target.addEventListener(\"event#\", (): void => { call#-(); });\nexport function call#(): void {\n" +
-				"  const item = document.createElement(\"li\");\n  item.textContent = \"text\";\n  document.body.append(item);\n" +
+				"  const item = document.createElement(\"li\");\n  item.textContent = \"text\";\n" +
+				"  document.body.append(item);\n" +
 				"  target.dispatchEvent(new Event(\"event#\"));\n}\n",
 			end: "",
 		},
@@ -291,7 +292,8 @@ func loopPrograms() []growingProgram {
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 	programs := slices.Concat(
-		repeatingPrograms(), chainedPrograms(), pagePrograms(), namesakePrograms(), lendingPrograms(), endingPrograms(), loopPrograms(),
+		repeatingPrograms(), chainedPrograms(), pagePrograms(), namesakePrograms(), lendingPrograms(),
+		endingPrograms(), loopPrograms(),
 	)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 

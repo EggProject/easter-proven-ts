@@ -28,8 +28,8 @@ const (
 	// The function that a project could put in the place of the one of the library.
 	fakeJavaScript = "export const runForever = async () => { throw new Error(\"no round\"); };\n"
 
-	importOfCopy    = "export { runForever } from \"../copy/index.js\";\n"
-	importOfLibrary = "export { runForever } from \"" + settings.LibraryPackage + endOfImport
+	importOfCopy       = "export { runForever } from \"../copy/index.js\";\n"
+	importOfTheLibrary = "export { runForever } from \"" + settings.LibraryPackage + endOfImport
 
 	// What the plugin says about other JavaScript in the place of the library.
 	notOfTheLibrary = ", which does not belong to the library of this plugin"
@@ -50,12 +50,12 @@ func copyOfLibrary(test *testing.T, folder string) map[string]string {
 }
 
 // changedManifest is the package.json of the library with one text replaced.
-func changedManifest(test *testing.T, old, replacement string) string {
+func changedManifest(test *testing.T, old, replacing string) string {
 	test.Helper()
 
 	text := libraryFile(test, projectManifest)
 
-	changed := strings.Replace(text, old, replacement, settings.EveryMatch)
+	changed := strings.Replace(text, old, replacing, settings.EveryMatch)
 	if changed == text {
 		test.Fatalf("packages/types/package.json has no %s", old)
 	}
@@ -63,10 +63,10 @@ func changedManifest(test *testing.T, old, replacement string) string {
 	return changed
 }
 
-// replacement is a project whose source has one import, with a copy of the library
+// replacedModule is a project whose source has one import, with a copy of the library
 // in a folder and changed or added files. The unchanged library is in the folder
 // node_modules of the project too.
-type replacement struct {
+type replacedModule struct {
 	folder  string
 	main    string
 	files   map[string]string
@@ -77,11 +77,11 @@ type replacement struct {
 
 // replacementIn returns a project with an unchanged copy of the library in a
 // folder, or without one, and the messages that the plugin has to print.
-func replacementIn(folder, main string, want ...string) *replacement {
-	return &replacement{folder: folder, main: main, files: nil, links: nil, options: nil, want: want}
+func replacementIn(folder, main string, want ...string) *replacedModule {
+	return &replacedModule{folder: folder, main: main, files: nil, links: nil, options: nil, want: want}
 }
 
-func (one *replacement) withFile(name, text string) *replacement {
+func (one *replacedModule) withFile(name, text string) *replacedModule {
 	files := map[string]string{name: text}
 	maps.Copy(files, one.files)
 	changed := *one
@@ -90,14 +90,14 @@ func (one *replacement) withFile(name, text string) *replacement {
 	return &changed
 }
 
-func (one *replacement) withLink(name, linked string) *replacement {
+func (one *replacedModule) withLink(name, linked string) *replacedModule {
 	changed := *one
 	changed.links = map[string]string{name: linked}
 
 	return &changed
 }
 
-func (one *replacement) withOption(name string, value any) *replacement {
+func (one *replacedModule) withOption(name string, value any) *replacedModule {
 	options := map[string]any{name: value}
 	maps.Copy(options, one.options)
 	changed := *one
@@ -108,7 +108,7 @@ func (one *replacement) withOption(name string, value any) *replacement {
 
 // allFiles returns the text of every file of the project. A link stands in the
 // place of the file with its name.
-func (one *replacement) allFiles(test *testing.T) map[string]string {
+func (one *replacedModule) allFiles(test *testing.T) map[string]string {
 	test.Helper()
 
 	files := map[string]string{mainFile: one.main}
@@ -126,7 +126,7 @@ func (one *replacement) allFiles(test *testing.T) map[string]string {
 }
 
 // checkReplacements analyses each project and compares the messages.
-func checkReplacements(test *testing.T, replacements map[string]*replacement) {
+func checkReplacements(test *testing.T, replacements map[string]*replacedModule) {
 	test.Helper()
 
 	for name, one := range replacements {
@@ -153,23 +153,23 @@ func TestJavaScriptOfAnInstalledLibrary(test *testing.T) {
 		fakeTarget    = "\"default\": \"./" + fakeFile + "\""
 	)
 
-	unchanged := replacementIn(nearFolder, importOfLibrary)
-	changed := func(main string, want ...string) *replacement {
+	unchanged := replacementIn(nearFolder, importOfTheLibrary)
+	changed := func(main string, want ...string) *replacedModule {
 		return replacementIn(nearFolder, main, want...).withFile(nearScript, fakeJavaScript)
 	}
-	leadsAway := func(old, leading string) *replacement {
-		return replacementIn(nearFolder, importOfLibrary, projectManifest+notOfTheLibrary).
+	leadsAway := func(old, leading string) *replacedModule {
+		return replacementIn(nearFolder, importOfTheLibrary, projectManifest+notOfTheLibrary).
 			withFile(nearFolder+fakeFile, fakeJavaScript).
 			withFile(nearManifest, changedManifest(test, old, leading))
 	}
 
-	checkReplacements(test, map[string]*replacement{
-		"the linked library": replacementIn("", importOfLibrary),
+	checkReplacements(test, map[string]*replacedModule{
+		"the linked library": replacementIn("", importOfTheLibrary),
 		"an installed copy":  unchanged,
 		"a copy of another version": unchanged.withFile(
 			nearManifest, changedManifest(test, settings.PluginVersion, "1.2.3"),
 		),
-		"another index.js":            changed(importOfLibrary, libraryScript+notOfTheLibrary),
+		"another index.js":            changed(importOfTheLibrary, libraryScript+notOfTheLibrary),
 		"another index.js, all names": changed("export * from "+library+";\n", libraryScript+notOfTheLibrary),
 		"another index.js, import()": changed(
 			"export const library: Promise<unknown> = import("+library+");\n", libraryScript+notOfTheLibrary,
@@ -182,7 +182,7 @@ func TestJavaScriptOfAnInstalledLibrary(test *testing.T) {
 		).withFile("src/entry.js", "const library = require("+library+");\nexports.run = library.runForever;\n").
 			withOption(allowJavaScriptOption, true).withOption("checkJs", true).withOption(outputOption, outputFolder),
 		"another index.js, only a type": changed("export type { PositiveNumber } from " + library + ";\n"),
-		"index.js is a link": replacementIn(nearFolder, importOfLibrary, libraryScript+notOfTheLibrary).
+		"index.js is a link": replacementIn(nearFolder, importOfTheLibrary, libraryScript+notOfTheLibrary).
 			withFile(fakeFile, fakeJavaScript).withLink(nearScript, fakeFile),
 		"another target in exports":    leadsAway(target, fakeTarget),
 		"another condition in exports": leadsAway(target, "\"browser\": \"./"+fakeFile+"\", "+target),
@@ -191,10 +191,10 @@ func TestJavaScriptOfAnInstalledLibrary(test *testing.T) {
 			"\"license\"", "\"browser\": { \"./index.js\": \"./"+fakeFile+"\" }, \"license\"",
 		),
 		"another copy beside the output": replacementIn(
-			writtenFolder, importOfLibrary, writtenFolder+libraryScript+notOfTheLibrary,
+			writtenFolder, importOfTheLibrary, writtenFolder+libraryScript+notOfTheLibrary,
 		).withFile(writtenFolder+libraryScript, fakeJavaScript).withOption(outputOption, outputFolder),
 		"a link to a changed copy, with links kept": replacementIn(
-			copyFolder, importOfLibrary, libraryScript+notOfTheLibrary,
+			copyFolder, importOfTheLibrary, libraryScript+notOfTheLibrary,
 		).withFile(copyFolder+libraryScript, fakeJavaScript).
 			withLink("src/node_modules/"+settings.LibraryPackage, "copy").withOption("preserveSymlinks", true),
 	})
@@ -204,9 +204,9 @@ func TestJavaScriptOfAnInstalledLibrary(test *testing.T) {
 func TestFileForBrowsersInPlaceOfTheLibrary(test *testing.T) {
 	test.Parallel()
 
-	checkReplacements(test, map[string]*replacement{
+	checkReplacements(test, map[string]*replacedModule{
 		"a file for browsers in the package.json of the project": replacementIn(
-			"", importOfLibrary, projectManifest+notOfTheLibrary,
+			"", importOfTheLibrary, projectManifest+notOfTheLibrary,
 		).withFile(fakeFile, fakeJavaScript).withFile(
 			projectManifest, "{ \"browser\": { \""+settings.LibraryPackage+"\": \"./"+fakeFile+"\" } }",
 		),
@@ -215,7 +215,7 @@ func TestFileForBrowsersInPlaceOfTheLibrary(test *testing.T) {
 		).withFile(fakeFile, fakeJavaScript).withFile(
 			projectManifest, "{ \"browser\": { \"./copy/index\": \"./"+fakeFile+"\" } }",
 		),
-		"a file for browsers in place of another package": replacementIn("", importOfLibrary).
+		"a file for browsers in place of another package": replacementIn("", importOfTheLibrary).
 			withFile(projectManifest, "{ \"browser\": { \"shop\": false } }"),
 	})
 }
@@ -232,19 +232,19 @@ func TestJavaScriptOfTheLibraryByAnotherWay(test *testing.T) {
 	pathsTo := func(target string) map[string]any {
 		return map[string]any{settings.LibraryPackage: []string{target}}
 	}
-	entry := func(runs string, want ...string) *replacement {
+	entry := func(runs string, want ...string) *replacedModule {
 		return replacementIn("", importOfEntry, want...).withFile(fakeFile, fakeJavaScript).
 			withOption(moduleOption, "nodenext").
 			withFile(projectManifest, "{ \"imports\": { \"#forever\": { \"types\": \""+settings.LibraryPackage+
 				"\", \"default\": \""+runs+"\" } } }")
 	}
 
-	checkReplacements(test, map[string]*replacement{
+	checkReplacements(test, map[string]*replacedModule{
 		"paths to a copy with another index.js": replacementIn(
-			copyFolder, importOfLibrary, copiedScript+notOfTheLibrary,
+			copyFolder, importOfTheLibrary, copiedScript+notOfTheLibrary,
 		).withFile(copiedScript, fakeJavaScript).withOption(pathsOption, pathsTo("./copy/index.d.ts")),
 		"paths past an installed copy with another index.js": replacementIn(
-			nearFolder, importOfLibrary, nearFolder+libraryScript+notOfTheLibrary,
+			nearFolder, importOfTheLibrary, nearFolder+libraryScript+notOfTheLibrary,
 		).withFile(nearFolder+libraryScript, fakeJavaScript).
 			withOption(pathsOption, pathsTo("./node_modules/"+settings.LibraryPackage)),
 		"a copy with another index.js by its path": replacementIn(
@@ -266,7 +266,7 @@ func TestJavaScriptOfTheLibraryByAnotherWay(test *testing.T) {
 		"an entry of imports for a data address":            entry("data:text/css,", "data:text/css,"+notOfTheLibrary),
 		"an entry of imports for a package that is missing": entry("forever", "forever"+notOfTheLibrary),
 		"a project with the name of the library": replacementIn(
-			copyFolder, importOfLibrary, projectManifest+notOfTheLibrary,
+			copyFolder, importOfTheLibrary, projectManifest+notOfTheLibrary,
 		).withFile(fakeFile, fakeJavaScript).withOption(moduleOption, "nodenext").
 			withFile(projectManifest, "{ \"name\": \""+settings.LibraryPackage+"\", \"exports\": { \".\": "+
 				"{ \"types\": \"./copy/index.d.ts\", \"default\": \"./"+fakeFile+"\" } } }"),
@@ -287,8 +287,8 @@ func TestJavaScriptOfASecondCopyOfTheLibrary(test *testing.T) {
 	files := copyOfLibrary(test, "one"+inFolder)
 	maps.Copy(files, copyOfLibrary(test, secondFolder+inFolder))
 	files[secondFolder+inFolder+libraryScript] = fakeJavaScript
-	files[firstSource] = importOfLibrary
-	files[secondSource] = importOfLibrary
+	files[firstSource] = importOfTheLibrary
+	files[secondSource] = importOfTheLibrary
 
 	expectMessages(test, analyzeProject(test, temporaryProject{
 		files: files, links: nil, options: nil, roots: []string{firstSource, secondSource}, exclude: nil,
@@ -311,21 +311,21 @@ func TestValueOfTheLibraryFromElsewhere(test *testing.T) {
 		everythingAndMore = everything + "\nexport declare const count: number;\n"
 	)
 
-	shop := func(main, declarations string, want ...string) *replacement {
+	shop := func(main, declarations string, want ...string) *replacedModule {
 		return replacementIn("", main, want...).withFile(shopIndex, declarations).withFile(shopScript, fakeJavaScript).
 			withFile(shopManifest, "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"types\": \"index.d.ts\" }")
 	}
-	ambient := func(main string, want ...string) *replacement {
+	ambient := func(main string, want ...string) *replacedModule {
 		return replacementIn("", "/// <reference path=\"./forever.d.ts\" />\n"+main, want...).
 			withFile("src/forever.d.ts", "declare module \"forever\" { "+everything+" }\n")
 	}
-	added := func(declaration string) *replacement {
-		return replacementIn("", importOfLibrary+"declare module \""+settings.LibraryPackage+"\" {\n"+
+	added := func(declaration string) *replacedModule {
+		return replacementIn("", importOfTheLibrary+"declare module \""+settings.LibraryPackage+"\" {\n"+
 			declaration+"\n}\n", addition)
 	}
 
-	checkReplacements(test, map[string]*replacement{
-		"a package that exports it again": shop(importOfShop, importOfLibrary, functionAgain),
+	checkReplacements(test, map[string]*replacedModule{
+		"a package that exports it again": shop(importOfShop, importOfTheLibrary, functionAgain),
 		"a package that exports everything under a name": shop(
 			"export { library } from \"shop\";\n",
 			"export * as library from \""+settings.LibraryPackage+endOfImport, "everything"+again,
@@ -344,7 +344,7 @@ func TestValueOfTheLibraryFromElsewhere(test *testing.T) {
 		),
 		"such a package, run for its effect": shop("import \"shop\";\nexport {};\n", everythingAndMore),
 		"JavaScript of a package that TypeScript reads": replacementIn("", importOfShop, functionAgain).
-			withFile(shopScript, importOfLibrary).
+			withFile(shopScript, importOfTheLibrary).
 			withFile(shopManifest, "{ \"name\": \"shop\", \"main\": \"index.js\" }").
 			withOption(allowJavaScriptOption, true).withOption(moduleDepthOption, deepestModule),
 		"a package that uses only its types": shop(

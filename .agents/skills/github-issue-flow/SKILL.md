@@ -2,7 +2,7 @@
 name: github-issue-flow
 description: >-
   GitHub issue-k útja egy repóban, ahol ágensek dolgoznak, a Draft státusszal mint kapuval: issue és milestone
-  írása, felvétele, függőségek, indítás, elakadás (needs-human), PR, független review, merge és lezárás
+  írása, felvétele, függőségek, indítás, elakadás (needs-human), PR, review, merge és lezárás
   bizonyítékkal, a labelek, a Project, a nézetek és a draft PR-t kihagyó CI ellenőrzése.
   Paraméterrel is indul: /github-issue-flow <parancs> [kapcsolók]. Akkor töltődik be, ha issue-t vagy
   milestone-t kell létrehozni, olvasni, írni, listázni, felvenni, indítani vagy lezárni, vagy a repó issue-beállítását
@@ -25,7 +25,7 @@ description: >-
 - El kell dönteni, mi indítható most, és mi futhat párhuzamosan (blokkolók, sub-issue-k), vagy egy függőségi hibát kell rendbe tenni.
 - Egy ágens elakadt, emberi döntés kell, vagy az ember válaszolt.
 - A user egy issue-ra más szabályt kér (például ő mergel), és ezt meg kell jegyezni.
-- Egy issue PR-rel, független reviewval és merge-dzsel lezárul, a kritériumai bizonyítékkal, Not planned vagy Duplicate okkal zárul, vagy egy milestone véget ér.
+- Egy issue PR-rel, reviewval és merge-dzsel lezárul, a kritériumai bizonyítékkal, Not planned vagy Duplicate okkal zárul, vagy egy milestone véget ér.
 - Új milestone kell, bármilyen névvel (verzió vagy cél): [references/manage.md](references/manage.md#új-milestone).
 - Egy repóban most kell felállítani vagy ellenőrizni a labeleket, az első milestone-t, a Projectet és a nézeteit, a CI draft PR-re vonatkozó beállítását, vagy a meglévő nyitott issue-kat a Projectbe kell tenni.
 
@@ -105,13 +105,12 @@ flowchart TD
     R -->|nem, vagy nincs advisor| J["Számozott kérdések a PR-ben, PR nélkül az issue-ban, utána needs-human"]
     J --> K["list vagy waiting: ember ugyanott válaszol, answered"]
     K --> H
-    I -->|nem| M{"The reviews that the skill pull-requests asks for, on the draft PR: accepted, or none needed?"}
-    M -->|nem, változás kell| Y["It is repaired in the same pull request, by the rules of the skill pull-requests"]
-    Y --> I
-    M -->|igen| L["gh pr ready: In review, the CI starts"]
+    I -->|nem| M["One code-review with --fix on the draft PR, by the skill pull-requests: every finding is closed, and the tests are green"]
+    M --> L["gh pr ready: In review, the CI starts"]
     L --> Z{"What does the CI say?"}
     Z -->|"red, and a file has to change"| AA["gh pr ready --undo: In progress"]
-    AA --> Y
+    AA --> Y["It is repaired in the same pull request, and its tests are green"]
+    Y --> L
     Z -->|"red for another reason"| AB["Remove the cause and start the run again"]
     AB --> Z
     Z -->|green| N["Az ágens mergel (vagy a user, ha kéri): Done, kritériumok bizonyítékkal"]
@@ -201,14 +200,9 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
    node scripts/github-issue-flow.mjs answered --repo OWNER/REPO N --apply
    ```
 
-7. **Review, on the draft.** "Review rounds" of the skill `pull-requests` says when a pull request is reviewed by the skill `code-review` and when by an independent review. An independent review is a fresh run, not the one that wrote the code. The pull request stays a draft for the whole review, so that no repair starts the whole CI, and the issue stays In progress. Who repairs a finding, what rejects a change, who looks at the repair and when the repairs stop stands there too.
+7. **Review, on the draft.** One run of the skill `code-review` with `--fix` reads the whole change and repairs what it finds; no second review follows. "The review" of the skill `pull-requests` has the command and says how the findings are closed. The pull request stays a draft for the whole review, so that no repair starts the CI, and the issue stays In progress.
 
-   ```bash
-   gh pr review PR --repo OWNER/REPO --request-changes --body-file review.md
-   gh pr review PR --repo OWNER/REPO --approve
-   ```
-
-8. **Ready, CI and merge.** When no review is missing any more, the agent marks the pull request ready; GitHub moves the issue to In review, and the CI starts. When the CI is red and a file has to change, the pull request goes back to a draft (`gh pr ready PR --undo`), is repaired and goes through step 7 again; when no file has to change, only the run is started again. When it is green, the agent merges by the merge rules of the repository and does not wait for the user; when the user asked for it (`merge=user` in `settings`), the user merges. The merge closes the issue, and its status is Done. Before that, check each acceptance criterion only with its evidence, and write the result into a comment; to postpone a part is not to close it ([references/work.md](references/work.md#lezárás)).
+8. **Ready, CI and merge.** When every finding of the review is closed, the agent marks the pull request ready; GitHub moves the issue to In review, and the CI starts. When the CI is red and a file has to change, the pull request goes back to a draft (`gh pr ready PR --undo`), is repaired and tested, and is marked ready again without a new review; when no file has to change, only the run is started again. When it is green, the agent merges by the merge rules of the repository and does not wait for the user; when the user asked for it (`merge=user` in `settings`), the user merges. The merge closes the issue, and its status is Done. Before that, check each acceptance criterion only with its evidence, and write the result into a comment; to postpone a part is not to close it ([references/work.md](references/work.md#lezárás)).
 
    ```bash
    gh pr ready PR --repo OWNER/REPO

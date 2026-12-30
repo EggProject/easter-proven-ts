@@ -118,11 +118,14 @@ func TestPassedNamesAreReported(test *testing.T) {
 	}
 }
 
+// singleFile is the file of a program that has one.
+const singleFile = "main.ts"
+
 // loaded is an analyzer for a program of one file.
 func loaded(test *testing.T, text string) *Analyzer {
 	test.Helper()
 
-	return loadedFiles(test, map[string]string{"main.ts": text})
+	return loadedFiles(test, map[string]string{singleFile: text})
 }
 
 // loadedFiles is an analyzer for a program of some files; main.ts names the others.
@@ -131,15 +134,22 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 
 	directory := test.TempDir()
 	for name, text := range texts {
-		writeSource(test, filepath.Join(directory, name), text)
+		place := filepath.Join(directory, name)
+
+		folderError := os.MkdirAll(filepath.Dir(place), settings.TestDirectoryMode)
+		if folderError != nil {
+			test.Fatal(folderError)
+		}
+
+		writeSource(test, place, text)
 	}
 
-	writeSource(test, filepath.Join(directory, "tsconfig.json"),
+	writeSource(test, filepath.Join(directory, settings.ConfigurationFile),
 		`{"compilerOptions":{"strict":true},"files":["main.ts"]}`)
 
 	var options driver.LoadProgramOptions
 
-	program, _, loadError := driver.LoadProgram(directory, "tsconfig.json", options)
+	program, _, loadError := driver.LoadProgram(directory, settings.ConfigurationFile, options)
 	if loadError != nil {
 		test.Fatal(loadError)
 	}
@@ -156,7 +166,7 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 
 // onlyFile is the one file of an analyzer that loaded made.
 func onlyFile(analyzer *Analyzer) *shimast.SourceFile {
-	return analyzer.program.SourceFile(filepath.Join(analyzer.workingDirectory, "main.ts"))
+	return analyzer.program.SourceFile(filepath.Join(analyzer.workingDirectory, singleFile))
 }
 
 // quietForms run no code but that of their parts, of a function they name, or of

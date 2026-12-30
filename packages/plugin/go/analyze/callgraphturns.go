@@ -85,7 +85,7 @@ func (flow *programFlow) isMadeForTimer(made *shimast.Node, answers map[*shimast
 			return false
 		}
 
-		if _, isAsked := answers[function]; !isAsked {
+		if _, isBeingFollowed := answers[function]; !isBeingFollowed {
 			answers[function] = false
 			answers[function] = flow.returnsTimer(function, answers)
 		}
@@ -140,7 +140,7 @@ func (flow *programFlow) constantFunction(name *shimast.Node) *shimast.Node {
 // declaredFunction is the function that a declaration always stands for, or nil.
 func declaredFunction(declaration *shimast.Node) *shimast.Node {
 	if declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration) {
-		return functionIn(declaration.Initializer())
+		return initializedFunction(declaration.Initializer())
 	}
 
 	if declaration.Kind == shimast.KindFunctionDeclaration && isCode(declaration) {
@@ -150,8 +150,8 @@ func declaredFunction(declaration *shimast.Node) *shimast.Node {
 	return nil
 }
 
-// functionIn is the function that an initializer writes, or nil.
-func functionIn(initializer *shimast.Node) *shimast.Node {
+// initializedFunction is the function that an initializer writes, or nil.
+func initializedFunction(initializer *shimast.Node) *shimast.Node {
 	if initializer == nil || !isCode(skipOuter(initializer)) {
 		return nil
 	}

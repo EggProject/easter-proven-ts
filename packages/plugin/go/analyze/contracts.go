@@ -118,7 +118,7 @@ func typeAliasDeclaration(symbol *shimast.Symbol) *shimast.Node {
 	}
 
 	for _, declaration := range symbol.Declarations() {
-		if declaration.Kind == shimast.KindTypeAliasDeclaration {
+		if isTypeAlias(declaration) {
 			return declaration
 		}
 	}
@@ -133,25 +133,36 @@ const (
 	contractHelperParameters = 2
 )
 
-// isContractHelper reports whether a type reference names the library's
-// internal Contract helper.
-func (analyzer *Analyzer) isContractHelper(reference *shimast.Node) bool {
-	if reference == nil || reference.Kind != shimast.KindTypeReference {
-		return false
+// helperAlias is the type alias that a type names by a reference or by
+// import("..."), the two ways to give a type alias its arguments, or nil.
+func (analyzer *Analyzer) helperAlias(reference *shimast.Node) *shimast.Node {
+	if reference == nil || reference.Kind != shimast.KindTypeReference && reference.Kind != shimast.KindImportType {
+		return nil
 	}
 
-	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
+	name := referencedName(reference)
+	if name == nil {
+		return nil
+	}
+
+	return typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, name))
+}
+
+// isContractHelper reports whether a written type names the library's
+// internal Contract helper.
+func (analyzer *Analyzer) isContractHelper(reference *shimast.Node) bool {
+	declaration := analyzer.helperAlias(reference)
 
 	return declaration != nil && declaration.Name() != nil && declaration.Name().Text() == contractHelperName &&
 		analyzer.isLibraryFile(sourceFileOf(declaration))
 }
 
-// isCopiedHelper reports whether a type reference names a copy of the Contract
+// isCopiedHelper reports whether a written type names a copy of the Contract
 // helper: a type alias with its name that stands for its first type parameter
 // and does nothing with the text in the second. A changed copy of the library
 // can bring one, and the plugin knows no condition written with it.
 func (analyzer *Analyzer) isCopiedHelper(reference *shimast.Node) bool {
-	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
+	declaration := analyzer.helperAlias(reference)
 	if declaration == nil || declaration.Name().Text() != contractHelperName ||
 		len(declaration.TypeParameters()) != contractHelperParameters ||
 		declaration.Type().Kind != shimast.KindTypeReference {
@@ -181,7 +192,7 @@ func (analyzer *Analyzer) contractThrough(typeNode *shimast.Node, seen map[*shim
 	switch typeNode.Kind {
 	case shimast.KindParenthesizedType:
 		return analyzer.contractThrough(typeNode.AsParenthesizedTypeNode().Type, seen)
-	case shimast.KindTypeReference:
+	case shimast.KindTypeReference, shimast.KindImportType:
 		return analyzer.referencedContract(typeNode, seen)
 	default:
 		return nil
@@ -191,7 +202,12 @@ func (analyzer *Analyzer) contractThrough(typeNode *shimast.Node, seen map[*shim
 // referencedContract is the library contract a type reference names,
 // directly or through user type aliases, or nil.
 func (analyzer *Analyzer) referencedContract(reference *shimast.Node, seen map[*shimast.Node]bool) *Contract {
-	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
+	name := referencedName(reference)
+	if name == nil || isImportedValue(reference) {
+		return nil
+	}
+
+	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, name))
 	if declaration == nil || seen[declaration] {
 		return nil
 	}
@@ -224,7 +240,7 @@ func (analyzer *Analyzer) libraryContract(declaration, helperReference *shimast.
 		DefinitionError: nil,
 	}
 	contract.Primitive, contract.Predicate, contract.DefinitionError = parseDefinition(
-		helperReference.AsTypeReferenceNode().TypeArguments,
+		helperReference.TypeArgumentList(),
 	)
 	analyzer.contracts[declaration] = contract
 

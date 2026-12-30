@@ -33,14 +33,14 @@ The rules for every task in this repository. How the code works stands in the wi
 
 3. **An issue is accepted only with a proof, derived step by step,** whoever reports it. What the proof of a bug and of a proposal has to show stands in the forms of `.github/ISSUE_TEMPLATE/`.
 
-4. **Every use of a Gemini model goes through the skill `agy-delegate`, and `agy-headless-permissions` is always loaded with it.** `agy-delegate` is installed on the owner's computer, not in this repository, and is not changed. **Gemini is used widely, for every kind of work:** `gemini-4-neon-high` for coding, debugging and review, `gemini-4-carbon-high` for a long run and for what Neon could not solve, and `gemini-helium-high` for a small, clearly described task and for searching the code. **The final decision is always made by a Claude model,** which reviews all work of Gemini. In the core of the prover and in security Gemini looks for defects, reviews and proposes, and Claude decides what goes in. A review by Gemini helps to find defects; the required reviews are accepted by Claude. When the quota of Gemini is used up (`RESOURCE_EXHAUSTED` in `agy.log`), stop that run, check its unfinished edits, and go on at once with a Claude model, without a question.
+4. **Every use of a Gemini model goes through the skill `agy-delegate`, and `agy-headless-permissions` is always loaded with it.** `agy-delegate` is installed on the owner's computer, not in this repository, and is not changed. **Gemini is used widely, for every kind of work:** `gemini-4-neon-high` for coding, debugging and review, `gemini-4-carbon-high` for a long run and for what Neon could not solve, and `gemini-helium-high` for a small, clearly described task and for searching the code. **The final decision is always made by a Claude model,** which reviews all work of Gemini. In the core of the prover and in security Gemini looks for defects, reviews and proposes, and Claude decides what goes in. A review by Gemini helps to find defects; the one review of a pull request is run by Claude. When the quota of Gemini is used up (`RESOURCE_EXHAUSTED` in `agy.log`), stop that run, check its unfinished edits, and go on at once with a Claude model, without a question.
 
 ```mermaid
 flowchart LR
   A["Issue from its template, with its proof: Draft"] --> B["github-issue-flow: Backlog, then taken"]
   B --> C["engineering-principles: the change"]
   C --> D["pull-requests: commit and pull request from their templates"]
-  D --> E["The reviews that are required, and merge"]
+  D --> E["One code-review with --fix, and merge"]
   E --> F["clean: nothing is left behind"]
 ```
 
@@ -64,7 +64,7 @@ This file is no history: no old versions, no past problems, no rejected ideas, n
 4. **What the search did not confirm is called unverified,** in exactly that word. It is never presented as a fact and never decides anything.
 5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
 6. **Research does not replace a run, and only a finished solution is put before the owner:** with its proof, its sources and the output of a trial that was run. The statement that something is not possible or cannot be proven needs the same. A claim about this code base is proven by the output of a command or by a file that was read, never by a link; the search shows what is known about the problem and its solution.
-7. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it. When no independent review is needed, the agent that merges does this before the merge.
+7. **A pull request without its sources is not finished.** The agent that merges opens the links before the merge and checks that they say what is claimed. When they are missing or do not support it, the pull request is not merged.
 
 ```mermaid
 flowchart TD
@@ -78,7 +78,7 @@ flowchart TD
   F -- "no, nobody has a method" --> J["Design our own method, try it, prove it"]
   J --> D
   D --> H["Write the links down where the work is, only then propose the solution"]
-  H --> I["The review, or without one the agent that merges, opens every link"]
+  H --> I["The agent that merges opens every link"]
 ```
 
 ## MANDATORY: performance is monitored and improved all the time
@@ -144,7 +144,7 @@ flowchart TD
 - Every change that alters what the plugin proves (a construct newly proven, a new CP200 or CP100, a hole fixed or found) updates `docs/coverage.md` in the same commit: the status of the row, its probe and its planned approach or evidence. `tests/coverage.test.mjs` fails when the document and the probes disagree, so the document never goes stale.
 - Never quote the project owner. The owner's exact words appear in no GitHub issue, and in no pull request, comment, commit message, code comment or document either. Write down the decision in your own words, also where `engineering-principles` asks for the quotation.
 - Finished work is pushed at once, to its branch; everything reaches `main` only through a pull request.
-- Nobody asks before a merge. When every check is green on the final head and the required reviews have accepted it, the agent merges. The pull request of a person outside the organization is merged as `CONTRIBUTING.md` says. **The file decides who repairs a finding of a review:** in the plugin and in what proves it, a new run repairs it and a fresh review follows; everywhere else outside the wiki the reviewer repairs it at its cause, and another run reads that repair. The skill `pull-requests` names the folders, the grounds for a rejection and the limit of runs.
+- Nobody asks before a merge. **Every pull request gets one review: one run of `code-review` with `--fix`, at the level `medium` or `high`. It repairs what it finds, and when every check is green on the final head, the agent merges.** There is no second run, no review in parts, no review of its own for the wiki and no question to the owner about the findings. The pull request of a person outside the organization is merged as `CONTRIBUTING.md` says. The skill `pull-requests` has the command.
 - Flowcharts are mandatory. Every GitHub issue contains at least one Mermaid flowchart (the flow the issue changes, or the order of its work), also where the template names none. Documentation (`README.md`, `docs/`, the documents of the examples) contains a Mermaid flowchart wherever a flow, a decision or an order of steps is described; a change of such a flow updates its flowchart in the same commit.
 - Every issue asks where performance can be won, and its milestone fits what it is about. Nobody touches the issues #1 and #2: they are the owner's.
 - The examples are developed further with the plugin, because it is tested on them. A large code base is measured at the very end: a demo project, never a production one, and only its source.
@@ -182,7 +182,7 @@ npm run lint:ts
 npm run format         # npm run format:check only checks
 ```
 
-- **Before a push, everything that the change affects is green on the computer:** `npm test` and `npm test -- format lint-go lint-typescript`. Before the merge, the CI on GitHub is green ("Continuous integration").
+- **Before a push, the tests of what changed are green on the computer:** `npm test` once in a piece of work, before its review, and after that only the tests of what changed since, by name; `npm test -- format lint-go lint-typescript` before every push. The whole selection is not repeated on the computer. Before the merge, the CI on GitHub is green ("Continuous integration").
 - In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice. z3 is no such tool, because `npm test` builds it itself: when that fails, the tests that need it fail everywhere.
 - Every bug fix gets a regression test that fails without the fix.
 - Every linter runs at its strictest setting, and both linters and the format check report nothing. A number in the code is a constant whose full-word name says what it is, never a placeholder.

@@ -66,6 +66,24 @@
       "expression": "(() => { const list = [1]; module.intoField(list, { prices: list }); })()",
       "throws": "ContractViolation",
       "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "generic-result-under-assertion.js",
+      "expression": "module.rest()",
+      "throws": "ContractViolation",
+      "message": "violated at rest return value"
+    },
+    {
+      "module": "destructured-rest-parameter.js",
+      "expression": "module.first(-1)",
+      "throws": "ContractViolation",
+      "message": "violated at first parameter price (src/destructured-rest-parameter.ts:3): got -1"
+    },
+    {
+      "module": "this-argument.js",
+      "expression": "module.price()",
+      "throws": "ContractViolation",
+      "message": "violated at priceOf parameter this.price (src/this-argument.ts:6): got -1"
     }
   ]
 }

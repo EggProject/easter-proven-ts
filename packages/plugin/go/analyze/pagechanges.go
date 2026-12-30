@@ -35,7 +35,7 @@ func (analyzer *Analyzer) writesPage(target *shimast.Node) bool {
 	symbol := analyzer.checker.GetTypeAtLocation(object).Symbol()
 
 	return written.Kind == shimast.KindBinaryExpression && analyzer.isPrimitive(written.AsBinaryExpression().Right) &&
-		analyzer.belongsToPage(object) && (symbol == nil || symbol.Name() != "URL") &&
+		analyzer.belongsToPage(object) && (symbol == nil || symbol.Name() != addressName) &&
 		analyzer.givenFlow().isChecked(object)
 }
 
@@ -58,7 +58,8 @@ func (analyzer *Analyzer) belongsToPage(object *shimast.Node) bool {
 	return len(members) > settings.EmptyLength && !slices.ContainsFunc(members, func(member *shimchecker.Type) bool {
 		symbol := member.Symbol()
 
-		return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength || !all(symbol.Declarations(), isOfPage)
+		return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
+			!all(symbol.Declarations(), isOfPage)
 	})
 }
 

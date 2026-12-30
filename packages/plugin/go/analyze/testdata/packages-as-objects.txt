@@ -3,7 +3,7 @@ end not proven: for react.isValidElement(1) in g
 import * as react from "react";
 const limits: { max: PositiveOrZeroNumber } = { max: 5 };
 export const f = (): PositiveOrZeroNumber => limits.max;
-export const g = (): boolean => react.isValidElement(1);
+export const g = (): void => { react.isValidElement(1); };
 
 === a package loaded later leaves the constants alone
 const limits: { max: PositiveOrZeroNumber } = { max: 5 };

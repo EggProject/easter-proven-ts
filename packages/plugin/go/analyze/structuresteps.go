@@ -412,7 +412,7 @@ func (search *stepSearch) ofDeclaration(declaration *shimast.Node) *structuralPa
 	switch {
 	case declaration.Kind == shimast.KindParameter:
 		return search.ofCallbackParameter(declaration)
-	case declaration.Kind == shimast.KindVariableDeclaration && !isBlockScoped(declaration),
+	case declaration.Kind == shimast.KindVariableDeclaration && !isBlockVariable(declaration),
 		slices.Contains(search.followed, declaration):
 		return nil
 	default:
@@ -426,8 +426,8 @@ func (search *stepSearch) ofDeclaration(declaration *shimast.Node) *structuralPa
 	return search.ofSources(search.found.handedOfDeclaration(declaration))
 }
 
-// isBlockScoped reports whether a variable is declared with let, const or using.
-func isBlockScoped(declaration *shimast.Node) bool {
+// isBlockVariable reports whether a variable is declared with let, const or using.
+func isBlockVariable(declaration *shimast.Node) bool {
 	return declaration.Parent.Flags&shimast.NodeFlagsBlockScoped != noFlags
 }
 

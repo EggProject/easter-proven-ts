@@ -59,27 +59,24 @@ const (
 type pageEvents struct {
 	// heard are the listeners of each event, under anyEvent those whose event is not known.
 	heard map[string]*valueCell
+	// objects says for each entity whether it is an object of a page.
+	objects map[*entity]bool
 	// every holds all listeners, and inserted those that an insertion can run.
 	every, inserted *valueCell
 	// passed holds what other code got from the program: it can listen to every event.
 	passed *valueCell
-	// waiting are the values for passed as long as nothing raises an event.
-	waiting []*valueCell
-	// isRaised says that a call raises an event.
-	isRaised bool
-	// texts are the calls that raise an event for which an attribute can hold a listener, and
-	// hasTexts says that a text of the program can be such an attribute.
-	texts    []*shimast.Node
-	hasTexts bool
 	// inserts are the calls that put nodes into a page, nodes is all that they put there, and
 	// holders are the entities to which nodes was given.
 	inserts map[*shimast.Node]bool
 	nodes   *valueCell
 	holders map[*entity]bool
-	// objects says for each entity whether it is an object of a page.
-	objects map[*entity]bool
-	// isRead says that the texts of the program were searched for listeners.
-	isRead bool
+	// waiting are the values for passed as long as nothing raises an event.
+	waiting []*valueCell
+	// texts are the calls that raise an event for which an attribute can hold a listener.
+	texts []*shimast.Node
+	// isRaised says that a call raises an event, isRead that the texts of the program were searched
+	// for listeners, and hasTexts that one of them can be an attribute with one.
+	isRaised, isRead, hasTexts bool
 }
 
 func newPageEvents() *pageEvents {
@@ -99,12 +96,16 @@ func (events *pageEvents) listenersOf(name string) *valueCell {
 	return events.heard[name]
 }
 
-// hear notes a listener. receiver is the expression of the object that it listens to, or nil.
-func (flow *programFlow) hear(name string, listener *valueCell, canBeFrame bool) {
+// hear notes a listener.
+func (flow *programFlow) hear(name string, listener *valueCell) {
 	flow.move(listener, flow.events.listenersOf(name))
 	flow.move(listener, flow.events.every)
+}
 
-	if canBeFrame && (name == loadEvent || name == anyEvent) {
+// hearInserted notes a listener that an object which can be a frame has: to insert the frame
+// loads it.
+func (flow *programFlow) hearInserted(name string, listener *valueCell) {
+	if name == loadEvent || name == anyEvent {
 		flow.move(listener, flow.events.inserted)
 	}
 }
@@ -120,12 +121,18 @@ func (flow *programFlow) passOn(value *valueCell) {
 
 // listen notes the listener that a call of addEventListener registers.
 func (flow *programFlow) listen(call *callFlow) {
-	name, listener := flow.nameGiven(call, call.argument(settings.FirstArgument)), call.argument(settings.SecondArgument)
+	listener := call.argument(settings.SecondArgument)
+
+	name := flow.nameGiven(call, call.argument(settings.FirstArgument))
 	if name == anyMember {
 		name = anyEvent
 	}
 
-	flow.hear(name, listener, flow.canHearFrame(call.site))
+	flow.hear(name, listener)
+
+	if flow.canHearFrame(call.site) {
+		flow.hearInserted(name, listener)
+	}
 }
 
 // canHearFrame reports whether a call of addEventListener can listen to an iframe: load does not
@@ -159,8 +166,8 @@ func leavesCapture(options *shimast.Node) bool {
 func (flow *programFlow) canBeFrame(object *shimast.Node) bool {
 	const elementSuffix = "Element"
 
-	others := wordsOf("Document FileReader Window XMLHttpRequest XMLHttpRequestUpload")
-	frames := wordsOf("HTMLElement HTMLFrameElement HTMLIFrameElement")
+	others := strings.Fields("Document FileReader Window XMLHttpRequest XMLHttpRequestUpload")
+	frames := strings.Fields("HTMLElement HTMLFrameElement HTMLIFrameElement")
 
 	return !flow.isChecked(object) || slices.ContainsFunc(
 		presentMembers(flow.graph.analyzer.checker.GetTypeAtLocation(object)), func(member *shimchecker.Type) bool {
@@ -232,27 +239,34 @@ func (flow *programFlow) raise(run *libraryRun) {
 		flow.runListeners(call.site, events.every)
 		flow.askTexts(call.site)
 	case raisesFocus:
-		for _, name := range wordsOf("blur change focus focusin focusout") {
+		for _, name := range listedNames("blur change focus focusin focusout") {
 			flow.runListeners(call.site, events.listenersOf(name))
 		}
 
 		flow.askTexts(call.site)
 	case raisesAbort:
-		flow.runListeners(call.site, events.listenersOf("abort"))
+		flow.runListeners(call.site, events.listenersOf(abortMethod))
 	case raisesGiven:
 		flow.giveAway(call)
 		flow.raiseGiven(call)
+	default:
 	}
 
 	flow.onceFor(run)
 	flow.runListeners(call.site, events.listenersOf(anyEvent))
 	flow.runListeners(call.site, events.passed)
+	flow.passWaiting()
+}
 
-	if !events.isRaised {
-		events.isRaised = true
-		for _, value := range events.waiting {
-			flow.move(value, events.passed)
-		}
+// passWaiting gives other code the values that waited for the first event.
+func (flow *programFlow) passWaiting() {
+	if flow.events.isRaised {
+		return
+	}
+
+	flow.events.isRaised = true
+	for _, value := range flow.events.waiting {
+		flow.move(value, flow.events.passed)
 	}
 }
 
@@ -287,21 +301,22 @@ func (flow *programFlow) raisedName(call *shimast.Node) string {
 		return anyEvent
 	}
 
-	analyzer := flow.graph.analyzer
-
 	made := skipOuter(call.Arguments()[settings.FirstArgument])
-	if symbol := analyzer.variableOf(made); symbol != nil {
-		if !isNamedConstant(symbol.ValueDeclaration()) || !analyzer.everyUse(symbol, func(use *shimast.Node) bool {
-			return use == symbol.ValueDeclaration().Name() || flow.isDispatched(use)
-		}) {
+	if symbol := flow.graph.analyzer.variableOf(made); symbol != nil {
+		if !flow.isOnlyDispatched(symbol) {
 			return anyEvent
 		}
 
 		made = skipOuter(symbol.ValueDeclaration().Initializer())
 	}
 
+	return flow.nameOfEvent(made)
+}
+
+// nameOfEvent is the name of a new object of the platform, or anyEvent.
+func (flow *programFlow) nameOfEvent(made *shimast.Node) string {
 	if made.Kind != shimast.KindNewExpression || len(made.Arguments()) == settings.EmptyLength ||
-		!analyzer.isPlatformName(skipOuter(made.Expression())) {
+		!flow.graph.analyzer.isPlatformName(skipOuter(made.Expression())) {
 		return anyEvent
 	}
 
@@ -311,6 +326,15 @@ func (flow *programFlow) raisedName(call *shimast.Node) string {
 	}
 
 	return name
+}
+
+// isOnlyDispatched reports whether a variable is a constant that only dispatchEvent gets.
+func (flow *programFlow) isOnlyDispatched(symbol *shimast.Symbol) bool {
+	declaration := symbol.ValueDeclaration()
+
+	return isNamedConstant(declaration) && flow.graph.analyzer.everyMention(symbol, func(use *shimast.Node) bool {
+		return use == declaration.Name() || flow.isDispatched(use)
+	})
 }
 
 // isDispatched reports whether a use of an event is the argument of dispatchEvent.
@@ -395,7 +419,9 @@ func (flow *programFlow) makeForPage(run *libraryRun) {
 	switch {
 	case isElement && !flow.namesNo(run.call, position, isScript):
 		flow.move(flow.events.every, flow.events.inserted)
-	case slices.Contains(wordsOf("createAttribute createAttributeNS setAttribute setAttributeNS toggleAttribute"), method) &&
+	case slices.Contains([]string{
+		"createAttribute", "createAttributeNS", "setAttribute", "setAttributeNS", "toggleAttribute",
+	}, method) &&
 		!flow.events.hasTexts && !flow.namesNo(run.call, position, isListener):
 		flow.findText()
 	default:
@@ -428,10 +454,15 @@ func (flow *programFlow) isNoneOf(text *shimast.Node, isName func(name string) b
 	}
 
 	symbol := flow.graph.analyzer.variableOf(text)
-	if symbol == nil || symbol.ValueDeclaration() == nil || symbol.ValueDeclaration().Kind != shimast.KindParameter {
-		return false
-	}
 
+	return symbol != nil && symbol.ValueDeclaration() != nil &&
+		symbol.ValueDeclaration().Kind == shimast.KindParameter && flow.getsNoneOf(symbol, isName, seen)
+}
+
+// getsNoneOf is isNoneOf for a parameter.
+func (flow *programFlow) getsNoneOf(
+	symbol *shimast.Symbol, isName func(name string) bool, seen map[*shimast.Node]bool,
+) bool {
 	parameter := symbol.ValueDeclaration()
 	if seen[parameter] {
 		return true
@@ -443,9 +474,10 @@ func (flow *programFlow) isNoneOf(text *shimast.Node, isName func(name string) b
 	return !isPatternOrRest(parameter) && parameter.Initializer() == nil && isCode(function) &&
 		!mentionsArguments(function) && !flow.graph.analyzer.assignsParameter(parameter) &&
 		flow.graph.analyzer.isOnlyCalled(function, func(call *shimast.Node) bool {
-			given := argumentFor(call, symbol)
+			given := argumentGiven(call, symbol)
 
-			return given != nil && !slices.ContainsFunc(call.Arguments(), isSpread) && flow.isNoneOf(given, isName, seen)
+			return given != nil && !slices.ContainsFunc(call.Arguments(), isSpread) &&
+				flow.isNoneOf(given, isName, seen)
 		})
 }
 
@@ -453,30 +485,40 @@ func (flow *programFlow) isNoneOf(text *shimast.Node, isName func(name string) b
 // have: element.onclick = run registers a listener.
 func (flow *programFlow) writeListener(held *entity, use *memberUse) {
 	isPart := held.kind == objectEntity && held.mixed
-	if !isPart && held.kind != outsideEntity && held.kind != libraryEntity && held.kind != unknownEntity {
+	if !isPart && !slices.Contains([]entityKind{outsideEntity, libraryEntity, unknownEntity}, held.kind) {
 		return
 	}
 
-	canBeFrame := !isMemberAccess(use.site) || flow.canBeFrame(use.site.Expression())
-
 	switch name, isHandler := strings.CutPrefix(use.name, handlerPrefix); {
 	case use.named && isHandler:
-		flow.hear(name, use.written, canBeFrame)
+		flow.hearWritten(name, use)
 	case !use.named && !flow.writesList(use.site):
-		flow.hear(anyEvent, use.written, canBeFrame)
+		flow.hearWritten(anyEvent, use)
 	case !isPart:
 		flow.passOn(use.written)
 	default:
 	}
 }
 
+// hearWritten notes the listener that is written to a member of an object.
+func (flow *programFlow) hearWritten(name string, use *memberUse) {
+	flow.hear(name, use.written)
+
+	if !isMemberAccess(use.site) || flow.canBeFrame(use.site.Expression()) {
+		flow.hearInserted(name, use.written)
+	}
+}
+
 // writeListeners is writeListener for Object.assign, which can write each member of what it gets.
 func (flow *programFlow) writeListeners(call *callFlow, target *entity, given *valueCell) {
 	if target.kind == outsideEntity || target.kind == libraryEntity || target.kind == objectEntity && target.mixed {
-		canBeFrame := call.site.Kind != shimast.KindCallExpression || call.spread ||
+		flow.hear(anyEvent, given)
+
+		if call.site.Kind != shimast.KindCallExpression || call.spread ||
 			len(call.site.Arguments()) == settings.EmptyLength ||
-			flow.canBeFrame(call.site.Arguments()[settings.FirstArgument])
-		flow.hear(anyEvent, given, canBeFrame)
+			flow.canBeFrame(call.site.Arguments()[settings.FirstArgument]) {
+			flow.hearInserted(anyEvent, given)
+		}
 	}
 }
 
@@ -484,8 +526,8 @@ func (flow *programFlow) writeListeners(call *callFlow, target *entity, given *v
 // nothing while the click of the element runs
 // (https://html.spec.whatwg.org/multipage/interaction.html#dom-click), and abort does nothing for a
 // signal that is aborted (https://dom.spec.whatwg.org/#abortsignal-signal-abort).
-func (behaviour endingFunction) raisesOnce() bool {
-	return behaviour.raises == raisesAll || behaviour.raises == raisesAbort
+func (function endingFunction) raisesOnce() bool {
+	return function.raises == raisesAll || function.raises == raisesAbort
 }
 
 // onceFor notes the code that makes the only object of such a call: a constant has one object

@@ -15,13 +15,6 @@
   },
   "runtime": [
     {
-      "module": "promise-field.js",
-      "expression": "module.ordered().item",
-      "resolves": {
-        "price": -1
-      }
-    },
-    {
       "module": "promise-with-resolvers-value.js",
       "expression": "module.read()",
       "resolves": -1

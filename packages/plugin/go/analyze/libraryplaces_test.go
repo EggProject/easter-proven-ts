@@ -37,12 +37,12 @@ func TestPathsThatLeadToOtherJavaScriptThanTheLibrary(test *testing.T) {
 		shopFolder  = "./shop"
 	)
 
-	led := func(targets []string, want ...string) *replacement {
-		return replacementIn(copyFolder, importOfLibrary, want...).
+	led := func(targets []string, want ...string) *replacedModule {
+		return replacementIn(copyFolder, importOfTheLibrary, want...).
 			withOption(pathsOption, pathsToLibrary(targets...)).withFile(fakeFile, fakeJavaScript)
 	}
 
-	checkReplacements(test, map[string]*replacement{
+	checkReplacements(test, map[string]*replacedModule{
 		"a script after the declarations": led([]string{copied, "./" + fakeFile}, fakeFile+notOfTheLibrary),
 		"a missing target after them":     led([]string{copied, "./missing.js"}),
 		"a script beside a name without its extension": led([]string{withoutKind}, scriptWithJSX+notOfTheLibrary).
@@ -68,14 +68,14 @@ func TestPathsThatLeadToOtherJavaScriptThanTheLibrary(test *testing.T) {
 func TestSourceThatIsWrittenOverTheLibrary(test *testing.T) {
 	test.Parallel()
 
-	withSource := func(name string, want ...string) *replacement {
+	withSource := func(name string, want ...string) *replacedModule {
 		return replacementIn(copyFolder, importOfCopy, want...).
 			withFile(name, "/** @returns {Promise<void>} */\nexport const runForever = async () => {};\n").
 			withOption(allowJavaScriptOption, true).withOption("checkJs", true).withOption("jsx", "react-jsx").
 			withOption(outputOption, outputFolder)
 	}
 
-	checkReplacements(test, map[string]*replacement{
+	checkReplacements(test, map[string]*replacedModule{
 		"with the name of the script": withSource(scriptWithJSX, scriptWithJSX+notOfTheLibrary),
 		"with another name":           withSource(copyFolder + "round.jsx"),
 	})
@@ -88,14 +88,14 @@ func TestFileForBrowsersInThePackageOfACopy(test *testing.T) {
 
 	const contracts = "contracts/"
 
-	besideCopy := func(replaced string, want ...string) *replacement {
+	besideCopy := func(replaced string, want ...string) *replacedModule {
 		return replacementIn(
 			contracts+copyFolder, "export { runForever } from \"../contracts/copy/index.js\";\n", want...,
 		).withFile(contracts+fakeFile, fakeJavaScript).
 			withFile(contracts+projectManifest, manifestForBrowsers(replaced))
 	}
 
-	checkReplacements(test, map[string]*replacement{
+	checkReplacements(test, map[string]*replacedModule{
 		"for the copy":     besideCopy(scriptOfCopy, contracts+projectManifest+notOfTheLibrary),
 		"for another file": besideCopy(roundOfCopy),
 	})
@@ -111,18 +111,18 @@ func TestOtherFieldsThatReplaceTheLibrary(test *testing.T) {
 		reported = projectManifest + notOfTheLibrary
 	)
 
-	inField := func(field, name string, want ...string) *replacement {
-		return replacementIn("", importOfLibrary, want...).withFile(fakeFile, fakeJavaScript).
+	inField := func(field, name string, want ...string) *replacedModule {
+		return replacementIn("", importOfTheLibrary, want...).withFile(fakeFile, fakeJavaScript).
 			withFile(projectManifest, "{ \""+field+"\": { \""+name+"\": \"./"+fakeFile+"\" } }")
 	}
 
-	replaced := map[string]*replacement{
+	replaced := map[string]*replacedModule{
 		"a pattern for the package":                  inField(alias, "@easter-proven-ts/*", reported),
 		"a pattern for every script":                 inField(alias, "./**/*.{js,mjs}", reported),
 		"a pattern for other files":                  inField(alias, "./**/*.svg"),
 		"a pattern for a folder":                     inField(alias, "./dist/*"),
 		"a pattern for a package with a longer name": inField(alias, settings.LibraryPackage+"-*"),
-		"the start of a package": replacementIn("", importOfLibrary).
+		"the start of a package": replacementIn("", importOfTheLibrary).
 			withFile(projectManifest, "{ \"main\": \"src/main.js\", \"react-native\": \"src/main.ts\" }"),
 	}
 
@@ -145,11 +145,11 @@ func TestJavaScriptOfTheLibraryForEachKindOfModule(test *testing.T) {
 		moduleType   = "{ \"type\": \"module\" }"
 	)
 
-	near := func(want ...string) *replacement {
-		return replacementIn(nearFolder, importOfLibrary, want...).withOption(moduleOption, moduleOfNode)
+	near := func(want ...string) *replacedModule {
+		return replacementIn(nearFolder, importOfTheLibrary, want...).withOption(moduleOption, moduleOfNode)
 	}
 
-	checkReplacements(test, map[string]*replacement{
+	checkReplacements(test, map[string]*replacedModule{
 		"another index.mjs": near(nearModule+notOfTheLibrary).withFile(nearModule, fakeJavaScript),
 		"another index.mjs, in an ES module": near(nearModule+notOfTheLibrary).
 			withFile(nearModule, fakeJavaScript).withFile(projectManifest, moduleType),

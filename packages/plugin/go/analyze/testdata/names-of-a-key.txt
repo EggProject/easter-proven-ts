@@ -94,8 +94,7 @@ function same<K>(name: K): K { return name; }
 function write(order: Order, name: string): void { const key = same<"discount">(name as "discount"); order[key] = -1; }
 export function use(): number { const order: Order = { discount: 1, price: 1 }; write(order, "price"); return order.price; }
 
-=== a parameter of any type
-want: Contract violated: value assigned to
+=== a parameter of any type, whose names the check at run time compares
 interface Order { discount: number; price: PositiveOrZeroNumber }
 function write<K extends "discount">(order: Order, key: K): void { order[key] = -1; }
 export function use(): number { const order: Order = { discount: 1, price: 1 }; const name: string = "price"; write(order, name as "discount"); return order.price; }
@@ -141,14 +140,12 @@ interface Order { discount: number; other: number; price: PositiveOrZeroNumber }
 function write(order: Order, name: string): void { if (name === "discount") { order[name] = -1; } }
 export function use(): number { const order: Order = { discount: 1, other: 1, price: 1 }; write(order, "discount"); return order.price; }
 
-=== a parameter of a type that is computed
-want: Contract violated: value assigned to
+=== a parameter of a type that is computed, with the same check
 interface Order { discount: number; price: PositiveOrZeroNumber }
 function write(order: Order, key: Exclude<keyof Order, "price">): void { order[key] = -1; }
 export function use(): number { const order: Order = { discount: 1, price: 1 }; const name: string = "price"; write(order, name as Exclude<keyof Order, "price">); return order.price; }
 
-=== a parameter of an enum
-want: Contract violated: value assigned to
+=== a parameter of an enum, with the same check
 interface Order { discount: number; price: PositiveOrZeroNumber }
 enum Name { First = "discount" }
 function write(order: Order, key: Name): void { order[key] = -1; }
@@ -161,8 +158,7 @@ const names = ["discount"] as const;
 function write(order: Order, key: (typeof names)[number]): void { order[key] = -1; }
 export function use(): number { const order: Order = { discount: 1, price: 1 }; const name: string = "price"; write(order, name as (typeof names)[number]); return order.price; }
 
-=== a result of a type that is computed
-want: Contract violated: value assigned to
+=== a result of a type that is computed, with the same check
 interface Order { discount: number; price: PositiveOrZeroNumber }
 function pick(name: string): Exclude<keyof Order, "price"> { return name as "discount"; }
 export function use(): number { const order: Order = { discount: 1, price: 1 }; order[pick("price")] = -1; return order.price; }
@@ -221,3 +217,25 @@ export function use(prices: PositiveOrZeroNumber[]): void { prices[0] = 5; }
 
 === index var ok
 export function use(prices: PositiveOrZeroNumber[], i: number): void { prices[i] = 5; }
+
+=== the names of an enum with numbers
+want: Contract violated: value assigned to all[key] in wrong
+enum Slot { First = 1, Second = 2 }
+interface All { 1: number; 2: number; 3: PositiveOrZeroNumber }
+export function wrong(all: All, key: Slot): void { all[key] = -1; }
+export function use(all: All): void { wrong(all, Slot.First | Slot.Second); }
+
+=== the result of a function that gives an enum with numbers
+want: Contract violated: value assigned to all[result()] in wrong
+enum Slot { First = 1, Second = 2 }
+interface All { 1: number; 2: number; 3: PositiveOrZeroNumber }
+function result(): Slot { return Slot.First | Slot.Second; }
+export function wrong(all: All): void { all[result()] = -1; }
+
+=== one member of an enum with numbers, and an enum with texts
+enum Slot { First = 1, Second = 2 }
+enum Name { First = "first", Second = "second" }
+interface All { 1: number; 2: number; 3: PositiveOrZeroNumber }
+interface Texts { first: number; second: number; third: PositiveOrZeroNumber }
+export function one(all: All, key: Slot.First): void { all[key] = -1; }
+export function text(all: Texts, key: Name): void { all[key] = -1; }

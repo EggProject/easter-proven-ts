@@ -210,7 +210,7 @@ func (analyzer *Analyzer) outermostLoop(loop, function *shimast.Node) *shimast.N
 // values. The uses in other functions count wherever they stand.
 func (search *madeSearch) keepsAllUntil(end int) bool {
 	for symbol := range search.variables {
-		if !search.analyzer.everyUse(symbol, func(use *shimast.Node) bool {
+		if !search.analyzer.everyMention(symbol, func(use *shimast.Node) bool {
 			return outerFunction(use) == search.function && use.Pos() >= end || search.keeps(use)
 		}) {
 			return false

@@ -21,8 +21,10 @@ import (
 //   - it is the this of a function.
 
 const (
-	parseMethod = "parse"
-	bindMethod  = "bind"
+	getPrototypeMethod = "getPrototypeOf"
+	parseMethod        = "parse"
+	bindMethod         = "bind"
+	applyMethod        = "apply"
 )
 
 // wholeContext asks for the type a place expects as the compiler sees it.
@@ -275,7 +277,7 @@ func (search *hiddenFunctionSearch) writesFunction(call *shimast.Node) bool {
 	}
 
 	return slices.Contains(
-		[]string{assignMethod, setPrototypeMethod, bindMethod, callMethod, "apply"}, writerName(callee)) &&
+		[]string{assignMethod, setPrototypeMethod, bindMethod, callMethod, applyMethod}, writerName(callee)) &&
 		search.formsOf(arguments[settings.FirstElement]).own&functionForm != noForm
 }
 

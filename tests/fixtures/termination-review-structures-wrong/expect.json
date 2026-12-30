@@ -161,6 +161,14 @@
       {
         "code": "CP200",
         "file": "src/sizes.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for argument left of assignedByADefault in assignedByADefault."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sizes.ts",
         "line": 13,
         "contains": ["End not proven for the recursion filledByADefault -> filledByADefault."]
       },

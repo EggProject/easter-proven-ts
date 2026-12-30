@@ -6,6 +6,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -76,23 +77,33 @@ func (analyzer *Analyzer) hasConditions(declared *shape) bool {
 		return known
 	}
 
-	// Of types that name each other the search has an answer only at its end: until
-	// then a type that was met before says nothing about the others.
 	seen := map[*shape]bool{}
 	found := findPart(declared, func(part *shape) bool {
-		return analyzer.conditions[part] || part.kind == shapeUnsupported ||
-			part.kind == shapeScalar && part.contract.Predicate != nil
+		return analyzer.conditions[part] || hasCondition(part)
 	}, seen) != nil
+
+	if !found && len(analyzer.incomplete) > settings.EmptyLength {
+		// A part that is not filled yet can still get a condition.
+		return false
+	}
+
 	analyzer.conditions[declared] = found
 
 	if !found {
-		// It went through every part, and none of them has a condition.
+		// Nothing in the shape has a condition, so none of its parts has one.
 		for part := range seen {
 			analyzer.conditions[part] = false
 		}
 	}
 
 	return found
+}
+
+// hasCondition reports whether a shape itself, without its parts, can be
+// broken by a value TypeScript allows.
+func hasCondition(declared *shape) bool {
+	return declared.kind == shapeUnsupported ||
+		declared.kind == shapeScalar && declared.contract.Predicate != nil
 }
 
 // isAnalysed reports whether the prover can prove every condition inside a
@@ -126,6 +137,11 @@ func (prover *prover) obligateShape(declared *shape, stored value, where place) 
 }
 
 func (prover *prover) obligateParts(declared *shape, stored value, where place) {
+	if isWrittenNull(stored) && slices.ContainsFunc(flattened(declared), isNullShape) {
+		return
+	}
+
+	where = prover.afterTest(stored, where)
 	inner, union := optionalInner(declared)
 	stored, where = prover.defined(declared, inner, stored,
 		where.at("", nil, union || where.optional || acceptsUndefined(inner)))
@@ -136,6 +152,24 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		return
 	}
 
+	prover.obligateKnown(prover.analyzer.provenMember(inner, stored), stored, where)
+}
+
+// afterTest is the place of a value with the fact that a test in front of it has ruled out
+// undefined, as in typeof price === "number" ? sell(price) : 0. TypeScript follows every form of
+// such a test, and what it says counts only where typedValues finds no place that can deceive it.
+func (prover *prover) afterTest(stored value, where place) place {
+	if !stored.mayBeAbsent() || where.path != "" || where.node.Kind != shimast.KindIdentifier ||
+		!prover.analyzer.isPresentAt(where.node) {
+		return where
+	}
+
+	return where.at("", []smt.Term{smt.Not(absentTerm(stored))}, where.optional)
+}
+
+// obligateKnown is obligateParts for a type that has a condition, and a value that is there. A
+// value of an intersection is one of every member.
+func (prover *prover) obligateKnown(inner *shape, stored value, where place) {
 	switch inner.kind {
 	case shapeScalar:
 		prover.obligateScalar(inner, stored, where)
@@ -143,11 +177,49 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		prover.obligateObject(inner, stored, where)
 	case shapeArray:
 		prover.obligateArray(inner, stored, where)
+	case shapeIntersection:
+		for _, member := range inner.members {
+			prover.obligateParts(member, stored, where)
+		}
 	default:
-		prover.obligateUnknown(inner, where, where.target.what(where.path)+" (a "+inner.name+
-			" value the prover does not analyse)")
+		prover.obligateUnknown(inner, where, where.target.what(where.path)+" ("+whyUnknown(inner)+")")
 	}
 }
+
+func whyUnknown(declared *shape) string {
+	if declared.unfollowed {
+		return "the prover does not know " + declared.name + "; write the type of the variable that holds the object"
+	}
+
+	return "a " + declared.name + " value the prover does not analyse"
+}
+
+// isWrittenNull reports whether a value is the literal null.
+func isWrittenNull(stored value) bool {
+	return !stored.isKnown() && stored.source != nil && skipOuter(stored.source).Kind == shimast.KindNullKeyword
+}
+
+func isNullShape(current *shape) bool { return isNullish(current) && current.literal != undefinedText }
+
+// provenMember leaves the members out of a union that a known value is none of, so another
+// one has to hold for it: no number, string, boolean, object or array is a function (the
+// initial state S | (() => S) of a React hook) or null, and no object is a number.
+func (analyzer *Analyzer) provenMember(declared *shape, stored value) *shape {
+	if !stored.isKnown() || declared.kind != shapeUnion {
+		return declared
+	}
+
+	possible := slices.DeleteFunc(flattened(declared), func(member *shape) bool {
+		return isFunctionShape(member) || isNullish(member) || !stored.isScalar() && member.kind == shapeScalar
+	})
+	if len(possible) == settings.EmptyLength {
+		return declared
+	}
+
+	return analyzer.unionOf(possible)
+}
+
+func isFunctionShape(current *shape) bool { return current.kind == shapeFunction }
 
 // obligateUnderKeys records that a value is not known to keep the conditions
 // under the keys of its type. The values under a key are not proven, but a value
@@ -252,7 +324,7 @@ func (analyzer *Analyzer) findUnderKeys(declared *shape, seen map[*shape]bool) b
 // member.
 func acceptsUndefined(declared *shape) bool {
 	switch declared.kind {
-	case shapeAnything:
+	case shapeAnything, shapeNever:
 		return true
 	case shapeLiteral:
 		return declared.literal == undefinedText

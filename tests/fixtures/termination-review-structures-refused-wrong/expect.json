@@ -575,12 +575,6 @@
       {
         "code": "CP200",
         "file": "src/yield-star-lists.ts",
-        "line": 2,
-        "contains": ["Contract not proven for return value of walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/yield-star-lists.ts",
         "line": 5,
         "contains": ["End not proven for the for...of over rows(root) in run."]
       },

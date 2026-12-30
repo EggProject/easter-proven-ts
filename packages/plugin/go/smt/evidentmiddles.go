@@ -24,7 +24,7 @@ func (search *evidence) middleOf(known *facts, text string) *middle {
 
 	switch {
 	case head == floatDivide && arguments[settings.FirstArgument] == roundToNearest &&
-		search.rangeOf(known, arguments[rightOperand]) == onlyNumber(halves):
+		search.rangeOf(known, arguments[rightOperand]) == onlyNumber(settings.Halves):
 		return search.halfOfSum(known, arguments[leftOperand])
 	case head == floatAdd && arguments[settings.FirstArgument] == roundToNearest:
 		if found := search.partOfDifference(known, arguments[leftOperand], arguments[rightOperand]); found != nil {
@@ -36,9 +36,6 @@ func (search *evidence) middleOf(known *facts, text string) *middle {
 		return nil
 	}
 }
-
-// halves is the number of parts into which a middle divides a distance.
-const halves = 2
 
 // halfOfSum is middleOf for the half of a sum, whose two sides can stand in any order.
 func (search *evidence) halfOfSum(known *facts, sum string) *middle {
@@ -58,7 +55,7 @@ func (search *evidence) halfOfSum(known *facts, sum string) *middle {
 		return nil
 	}
 
-	isStrict := order == less && search.areExact(known, exactIntegerBound/halves, sum, low, high)
+	isStrict := order == less && search.areExact(known, exactIntegerBound/settings.Halves, sum, low, high)
 
 	return &middle{low: low, high: high, isBelowHigh: isStrict, isAboveLow: isStrict}
 }
@@ -93,7 +90,7 @@ func (search *evidence) partOfDifference(known *facts, start, part string) *midd
 	}
 
 	// An integer part gives an integer sum between both, which no safe integer rounds.
-	bound := float64(exactIntegerBound / halves)
+	bound := float64(exactIntegerBound / settings.Halves)
 	if head, _ := search.partsOf(part); head == roundToIntegral {
 		bound = exactIntegerBound
 	}
@@ -114,7 +111,7 @@ func (search *evidence) dividedByTwo(known *facts, part string) string {
 	}
 
 	if head != floatDivide || arguments[settings.FirstArgument] != roundToNearest ||
-		search.rangeOf(known, arguments[rightOperand]).low < halves {
+		search.rangeOf(known, arguments[rightOperand]).low < settings.Halves {
 		return ""
 	}
 

@@ -9,17 +9,6 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// isInside reports whether a node stands in another one, or is it.
-func isInside(node, outer *shimast.Node) bool {
-	for ; node != nil; node = node.Parent {
-		if node == outer {
-			return true
-		}
-	}
-
-	return false
-}
-
 // typeMayBeCallable reports whether a value of a type can be a function.
 func (analyzer *Analyzer) typeMayBeCallable(current *shimchecker.Type) bool {
 	switch {

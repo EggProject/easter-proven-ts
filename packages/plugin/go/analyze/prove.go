@@ -59,6 +59,14 @@ type prover struct {
 	declared       map[*shimast.Symbol]*shape
 	state          *sharedMap[*shimast.Symbol, value]
 	statements     map[shimast.Kind]func(statement *shimast.Node) bool
+	// objectTypes are the declared types of the objects whose fields are accessed.
+	objectTypes map[*shimast.Node]*shape
+	// resolving are the expressions whose type objectType is working out.
+	resolving []*shimast.Node
+	// readConstants are the constants whose values mayHoldConditions is reading.
+	readConstants map[*shimast.Symbol]bool
+	// variables are the types of the variables that get more than one value.
+	variables *assignedVariables
 	// obligating holds the objects whose obligations are being recorded, so that
 	// a recursive type and an object that holds itself end (addsNoObligation).
 	obligating map[obligatedObject]bool
@@ -72,6 +80,8 @@ type prover struct {
 	// exposures are the objects in the order they were exposed in, with what
 	// was so before.
 	exposures []exposure
+	// awaited are the results of calls whose conditions nobody has asked for yet.
+	awaited []awaitedConditions
 	// definitions are the positions of the hypotheses that cost z3 many steps
 	// (textLength).
 	definitions map[int]bool
@@ -121,6 +131,8 @@ type prover struct {
 	// reads are the values of the fields, elements and calls read so far.
 	reads []readValue
 	fresh int
+	// carryingLoops is the number of loops around the current place that need an invariant.
+	carryingLoops int
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
@@ -202,16 +214,18 @@ func (analyzer *Analyzer) newProver(
 		obligating:     map[obligatedObject]bool{},
 		expressions:    nil,
 		statements:     nil,
-		loops:          nil,
-		borrowed:       nil,
+		loops:          nil, borrowed: nil,
 		lendingSources: nil,
 		exposures:      nil,
 		chainStops:     nil,
 
-		passingToLibrary: false, exposedAround: nil,
+		passingToLibrary: false, exposedAround: nil, exposedSources: nil, exposing: nil, exposedObjects: nil,
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
-		readByIndex: false, groups: nil, asksRanges: false, asksMeasures: false,
-		exposedSources: nil, exposing: nil, exposedObjects: nil,
+		readByIndex: false, groups: nil, asksRanges: false, asksMeasures: false, awaited: nil,
+		carryingLoops: settings.EmptyLength,
+
+		objectTypes: map[*shimast.Node]*shape{}, resolving: nil, readConstants: map[*shimast.Symbol]bool{},
+		variables: newAssignedVariables(),
 
 		unrolledPosition: notUnrolling,
 
@@ -387,16 +401,22 @@ func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *s
 }
 
 func (prover *prover) bindParameter(parameter *shimast.Node) {
-	declaration := parameter.AsParameterDeclaration()
-
 	name := parameter.Name()
-	if name == nil || name.Kind != shimast.KindIdentifier || declaration.Type == nil {
-		prover.standsIn(declaration.Initializer)
-		prover.runPattern(name)
 
-		return
+	switch {
+	case name == nil || parameter.Type() == nil:
+		prover.standsIn(parameter.Initializer())
+		prover.runPattern(name, prover.standsIn)
+	case isPattern(name):
+		prover.bindParameterPattern(parameter)
+	case name.Kind == shimast.KindIdentifier:
+		prover.bindNamedParameter(parameter, name)
+	default:
 	}
+}
 
+func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
+	declaration := parameter.AsParameterDeclaration()
 	symbol := prover.symbolOf(name)
 	prover.bindBigInteger(declaration, symbol, name.Text())
 
@@ -408,7 +428,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 		return
 	}
 
-	prover.obligateDefault(declaration, declared, name.Text())
+	prover.obligateDefault(declaration.Initializer, declared, name.Text())
 
 	if declaration.QuestionToken != nil {
 		declared = optionalShape(declared)
@@ -422,8 +442,9 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 }
 
 // runPattern evaluates the computed keys and the default values in the pattern of a
-// parameter, which run at every call. The names keep the values nobody knows.
-func (prover *prover) runPattern(pattern *shimast.Node) {
+// parameter, which run at every call: standsIn is what happens to a default value. The
+// names keep the values nobody knows.
+func (prover *prover) runPattern(pattern *shimast.Node, standsIn func(standard *shimast.Node)) {
 	if pattern == nil {
 		return
 	}
@@ -432,8 +453,8 @@ func (prover *prover) runPattern(pattern *shimast.Node) {
 		if element.Kind == shimast.KindBindingElement {
 			binding := element.AsBindingElement()
 			prover.implicitName(binding.PropertyName)
-			prover.standsIn(binding.Initializer)
-			prover.runPattern(element.Name())
+			standsIn(binding.Initializer)
+			prover.runPattern(element.Name(), standsIn)
 		}
 
 		return false
@@ -448,20 +469,22 @@ func (prover *prover) recordBorrowed(name string, declared *shape, bound value) 
 	}
 }
 
-// obligateDefault records the obligations of the default value of a parameter.
-func (prover *prover) obligateDefault(declaration *shimast.ParameterDeclaration, declared *shape, name string) {
-	if declaration.Initializer == nil {
+// obligateDefault records the obligations of the default value of a parameter,
+// or of a name in the pattern of one.
+func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, name string) {
+	if fallback == nil {
 		return
 	}
 
-	prover.obligateShape(declared, prover.value(declaration.Initializer), place{
-		node:      declaration.Initializer,
+	prover.obligateShape(declared, prover.value(fallback), place{
+		node:      fallback,
 		target:    target("default value of parameter "+name, "", "defaults to", ""),
 		path:      "",
 		condition: nil,
 		optional:  false,
 		written:   false,
 	})
+	prover.havoc(fallback, defaultLeftOut)
 }
 
 func (prover *prover) symbolOf(identifier *shimast.Node) *shimast.Symbol {

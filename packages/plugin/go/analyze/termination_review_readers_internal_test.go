@@ -126,7 +126,7 @@ func TestTheEndDependsOnTheReader(test *testing.T) {
 			}
 
 			expectNoMessage(test, current.program)
-			expectUndecided(test, current.changed())
+			expectOpenProof(test, current.changed())
 		})
 	}
 }

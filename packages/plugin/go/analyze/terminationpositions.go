@@ -262,7 +262,7 @@ func (analyzer *Analyzer) isOwnPattern(loop, receiver *shimast.Node) bool {
 		return false
 	}
 
-	return alwaysMoves(expression.Text()) && analyzer.everyUse(pattern, func(use *shimast.Node) bool {
+	return alwaysMoves(expression.Text()) && analyzer.everyMention(pattern, func(use *shimast.Node) bool {
 		return use == declaration.Name() || use == skipOuter(receiver) ||
 			standsBeside(loop, use) && keepsPattern(use)
 	})

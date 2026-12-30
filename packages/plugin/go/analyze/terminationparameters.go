@@ -18,7 +18,7 @@ func (analyzer *Analyzer) areTwoLists(first, second *shimast.Symbol) bool {
 	return function != nil && first != second && function == functionOfParameter(second) &&
 		!analyzer.isAssignedIn(first, function) && !analyzer.isAssignedIn(second, function) &&
 		!mentionsArguments(function) && analyzer.isOnlyCalled(function, func(call *shimast.Node) bool {
-		return analyzer.showsTwoLists(argumentFor(call, first), argumentFor(call, second))
+		return analyzer.showsTwoLists(argumentGiven(call, first), argumentGiven(call, second))
 	})
 }
 
@@ -39,7 +39,7 @@ func (analyzer *Analyzer) isNeverGiven(constant, parameter *shimast.Symbol) bool
 	return function != nil && isConstant(constant) && analyzer.holdsNewValue(constant) &&
 		analyzer.isKeptByModule(constant.ValueDeclaration()) && !analyzer.isAssignedIn(parameter, function) &&
 		!mentionsArguments(function) && analyzer.isOnlyCalled(function, func(call *shimast.Node) bool {
-		argument := argumentFor(call, parameter)
+		argument := argumentGiven(call, parameter)
 
 		return argument != nil && (analyzer.makesValue(argument) || analyzer.namesAnotherList(argument, constant))
 	})
@@ -74,7 +74,7 @@ func (analyzer *Analyzer) areNeverGiven(one, other holderRoot) bool {
 // makes, or that only one variable of the caller holds.
 func (analyzer *Analyzer) getsOwnLists(parameter *shimast.Symbol) bool {
 	return functionOfParameter(parameter) != nil && analyzer.everyCall(parameter, func(call *shimast.Node) bool {
-		argument := argumentFor(call, parameter)
+		argument := argumentGiven(call, parameter)
 
 		return argument != nil && (analyzer.makesValue(argument) || analyzer.namesOnlyHolder(argument))
 	})
@@ -89,8 +89,8 @@ func (analyzer *Analyzer) everyCall(parameter *shimast.Symbol, shows func(call *
 		analyzer.runsOnlyByName(function, shows)
 }
 
-// argumentFor is what a call gives a parameter, or nil when it gives nothing.
-func argumentFor(call *shimast.Node, parameter *shimast.Symbol) *shimast.Node {
+// argumentGiven is what a call gives a parameter, or nil when it gives nothing.
+func argumentGiven(call *shimast.Node, parameter *shimast.Symbol) *shimast.Node {
 	declaration := parameter.ValueDeclaration()
 
 	position := slices.Index(argumentParameters(declaration.Parent), declaration)
@@ -408,8 +408,8 @@ func constantOfFunction(function *shimast.Node) *shimast.Node {
 	return nil
 }
 
-// isNamed reports whether a node is a name, or a text that can be one.
-func isNamed(node *shimast.Node, name string) bool {
+// isNameOrText reports whether a node is a name, or a text that can be one.
+func isNameOrText(node *shimast.Node, name string) bool {
 	switch node.Kind {
 	case shimast.KindIdentifier, shimast.KindPrivateIdentifier, shimast.KindStringLiteral,
 		shimast.KindNoSubstitutionTemplateLiteral:

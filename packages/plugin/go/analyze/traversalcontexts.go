@@ -124,7 +124,7 @@ func (growth *growthSearch) lentTo(
 	arguments := make([]contextArgument, settings.EmptyLength, len(function.Parameters()))
 
 	for _, parameter := range function.Parameters() {
-		symbol, argument := parameter.Symbol(), growth.argumentFor(call, parameter)
+		symbol, argument := parameter.Symbol(), growth.argumentGiven(call, parameter)
 		if growth.running[function] && argument != nil && argument != growth.lent[symbol] || isFull {
 			argument = nil
 		}
@@ -141,8 +141,8 @@ func (growth *growthSearch) lentTo(
 	return lent, arguments
 }
 
-// argumentFor is the expression that a parameter with a name stands for in a call, or nil.
-func (growth *growthSearch) argumentFor(call, parameter *shimast.Node) *shimast.Node {
+// argumentGiven is the expression that a parameter with a name stands for in a call, or nil.
+func (growth *growthSearch) argumentGiven(call, parameter *shimast.Node) *shimast.Node {
 	if parameter.Symbol() == nil || parameter.Name().Kind != shimast.KindIdentifier {
 		return nil
 	}

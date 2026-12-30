@@ -136,43 +136,51 @@
       },
       {
         "code": "CP100",
-        "file": "src/computed-field-assignment.ts",
-        "line": 7,
-        "contains": ["Contract violated: value assigned to item[name] in changed"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/computed-field-assignment.ts",
-        "line": 12,
-        "contains": ["Contract violated: value assigned to item[name] in changedByAConstant"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/computed-field-assignment.ts",
-        "line": 16,
-        "contains": ["Contract violated: value assigned to item[name] in changedByAKey"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/computed-field-assignment.ts",
-        "line": 20,
         "contains": [
-          "Contract violated: value assigned to item[(\"price\")] in changedInParentheses"
-        ]
+          "Contract violated: value assigned to item[name] in changed can break PositiveOrZeroNumber"
+        ],
+        "file": "src/computed-field-assignment.ts",
+        "line": 7
       },
       {
         "code": "CP100",
-        "file": "src/computed-field-assignment.ts",
-        "line": 24,
         "contains": [
-          "Contract violated: value assigned to open[\"pri\" + \"ce\"] in changedByAJoinedKey"
-        ]
+          "Contract violated: value assigned to item[name] in changedByAConstant can break PositiveOrZeroNumber"
+        ],
+        "file": "src/computed-field-assignment.ts",
+        "line": 12
       },
       {
         "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to item[name] in changedByAKey can break PositiveOrZeroNumber"
+        ],
         "file": "src/computed-field-assignment.ts",
-        "line": 29,
-        "contains": ["Contract violated: value assigned to item[name] in returnedWithItsCondition"]
+        "line": 16
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to item[(\"price\")] in changedInParentheses can break PositiveOrZeroNumber"
+        ],
+        "file": "src/computed-field-assignment.ts",
+        "line": 20
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to open[\"pri\" + \"ce\"] in changedByAJoinedKey can break PositiveOrZeroNumber"
+        ],
+        "file": "src/computed-field-assignment.ts",
+        "line": 24
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to item[name] in returnedWithItsCondition can break PositiveOrZeroNumber"
+        ],
+        "file": "src/computed-field-assignment.ts",
+        "line": 29
       },
       {
         "code": "CP100",
@@ -381,12 +389,6 @@
         "file": "src/increment-operators.ts",
         "line": 13,
         "contains": ["Contract violated: return value of changedWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/intersection-field-write.ts",
-        "line": 7,
-        "contains": ["Contract not proven for parameter item of lowered when it returns."]
       },
       {
         "code": "CP100",
@@ -780,9 +782,11 @@
       },
       {
         "code": "CP200",
+        "contains": [
+          "Contract not proven for value assigned to box.item.price in withoutATypeWrong."
+        ],
         "file": "src/unproven-value-stored.ts",
-        "line": 21,
-        "contains": ["Contract not proven for value assigned to box.item in withoutATypeWrong."]
+        "line": 21
       },
       {
         "code": "CP200",
@@ -1057,6 +1061,164 @@
         "contains": [
           "Contract violated: value assigned to item.price in wrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
         ]
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to item.price in loweredWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/intersection-field-write.ts",
+        "line": 11
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for positions of the elements of pair after pair.reverse in reversed"
+        ],
+        "file": "src/tuple-elements-moved.ts",
+        "line": 8
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of pair.fill in loweredWrong"],
+        "file": "src/tuple-fill.ts",
+        "line": 8
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to item.price in loweredWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/union-field-write.ts",
+        "line": 20
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to both[key] in returnedWithItsCondition can break PositiveOrZeroNumber"
+        ],
+        "file": "src/split-name-constant-key-returned.ts",
+        "line": 11
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to both[key] in lowered can break PositiveOrZeroNumber"
+        ],
+        "file": "src/split-name-constant-key.ts",
+        "line": 11
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to held.item.price in withoutATypeWrong"],
+        "file": "src/unproven-value-stored.ts",
+        "line": 19
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for parameter items in underAKey"],
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 37
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to copy.price in raiseWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/write-into-a-spread-copy.ts",
+        "line": 14
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to one.value in inAnArrayWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/write-into-a-generic-object.ts",
+        "line": 17
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to made.box.value in inAnObjectWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/write-into-a-generic-object.ts",
+        "line": 28
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to copy.value in fromTheLibraryWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/write-into-a-generic-object.ts",
+        "line": 38
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to one.value in replacedWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/write-into-a-generic-object.ts",
+        "line": 51
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to product.offer.price in changedWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/field-of-one-of-several-objects.ts",
+        "line": 16
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to offer.price in throughAConstantWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/field-of-one-of-several-objects.ts",
+        "line": 21
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to same(prices)[0] in elementWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/inferred-list-change.ts",
+        "line": 21
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of hold(prices).inner.push in pushWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/inferred-list-change.ts",
+        "line": 25
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of prices.push in eitherWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/inferred-list-change.ts",
+        "line": 29
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to plain.price in inTheDefaultOfAParameter can break PositiveOrZeroNumber"
+        ],
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 72
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of (prices ?? []).push in addedWrong"],
+        "file": "src/list-or-empty.ts",
+        "line": 14
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-name-by-a-default.ts",
+        "line": 9,
+        "contains": ["value assigned to plain.price in namedByADefaultWrong can break"]
       }
     ]
   }

@@ -147,7 +147,7 @@ func (analyzer *Analyzer) isSamePath(one, other *shimast.Node) bool {
 
 	switch {
 	case one.Kind == shimast.KindThisKeyword && other.Kind == shimast.KindThisKeyword:
-		return ownerOfThis(one) == ownerOfThis(other)
+		return functionOfThis(one) == functionOfThis(other)
 	case one.Kind == shimast.KindIdentifier:
 		variable := analyzer.variableOf(one)
 
@@ -178,8 +178,8 @@ func (analyzer *Analyzer) isSameKey(one, other *shimast.Node) bool {
 	return analyzer.isSamePath(index, otherIndex)
 }
 
-// ownerOfThis is the innermost function or class around a node that has a this of its own.
-func ownerOfThis(node *shimast.Node) *shimast.Node {
+// functionOfThis is the innermost function or class around a node that has a this of its own.
+func functionOfThis(node *shimast.Node) *shimast.Node {
 	for node = node.Parent; node != nil; node = node.Parent {
 		if shimast.IsFunctionLike(node) && node.Kind != shimast.KindArrowFunction || isClass(node) {
 			break

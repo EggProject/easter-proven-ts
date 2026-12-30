@@ -48,18 +48,17 @@ const (
 	countingName = "_counting"
 )
 
-// anyType is the type of the names in the checks: they hold values whose type may not be
+// anyAnnotation is the type of the names in the checks: they hold values whose type may not be
 // true.
-const anyType = ": any"
+const anyAnnotation = ": any"
 
 // The parts of the emitted code that several checks share.
 const (
-	assignment   = " = "
-	blockEnd     = " }"
-	statementEnd = "; "
-	valueStart   = "(("
-	resultStart  = "): any { "
-	callEnd      = "), "
+	assignment  = " = "
+	blockEnd    = " }"
+	valueStart  = "(("
+	resultStart = "): any { "
+	callEnd     = "), "
 	// givesHeld is a function that gives the value back that it gets.
 	givesHeld = "(held: any): any => held"
 )
@@ -177,7 +176,7 @@ func (edits *fileEdits) wrapLoop(loop *shimast.Node, declaration string) {
 		statement = statement.Parent
 	}
 
-	edits.wrap(statement, "{ let "+declaration+statementEnd, blockEnd)
+	edits.wrap(statement, "{ let "+declaration+endStatement, blockEnd)
 }
 
 // guardSteps gives a reader the elements of a value from something that counts them. A
@@ -189,13 +188,13 @@ func (analyzer *Analyzer) guardSteps(edits *fileEdits, node *shimast.Node, guard
 	case isArrayPattern(node):
 		edits.checksTargets = true
 		held := edits.prefix + heldName
-		edits.wrap(node, edits.prefix+targetHelper+valueStart+held+anyType+"): void => { (",
+		edits.wrap(node, edits.prefix+targetHelper+valueStart+held+anyAnnotation+"): void => { (",
 			assignment+analyzer.countedName(edits, held, guard)+"); }).value")
 	default:
 		// The name of the method that gives the iterator stands behind the value.
 		held := edits.prefix + heldName
 
-		view := callEnd + settings.OpenParenthesis + held + anyType + settings.CloseParenthesis + anyType +
+		view := callEnd + settings.OpenParenthesis + held + anyAnnotation + settings.CloseParenthesis + anyAnnotation +
 			" => (" + held
 		if guard.held != node {
 			view += chainText(guard.held)
@@ -263,7 +262,7 @@ func (analyzer *Analyzer) guardRounds(edits *fileEdits, loop *shimast.Node, guar
 	name := edits.stateName()
 	value, rounds := name+"_value", name+"_rounds"
 
-	edits.wrapLoop(loop, value+anyType+argumentSeparator+rounds+assignment+strconv.Itoa(settings.Zero))
+	edits.wrapLoop(loop, value+anyAnnotation+argumentSeparator+rounds+assignment+strconv.Itoa(settings.Zero))
 
 	place := analyzer.guardedName(edits, held)
 	size := edits.prefix + sizeHelper + settings.OpenParenthesis + cmp.Or(guard.limit, value) + argumentSeparator +
@@ -320,7 +319,7 @@ func (analyzer *Analyzer) guardLimits(edits *fileEdits, loop *shimast.Node, limi
 		}
 
 		names[text] = edits.stateName()
-		declaration += names[text] + anyType + assignment + firstLimit(read, limits[read])
+		declaration += names[text] + anyAnnotation + assignment + firstLimit(read, limits[read])
 	}
 
 	edits.wrapLoop(loop, declaration)
@@ -337,7 +336,7 @@ func (analyzer *Analyzer) guardPlaces(edits *fileEdits, loop *shimast.Node, call
 	edits.checksFound = true
 
 	start := edits.stateName()
-	edits.wrapLoop(loop, start+anyType)
+	edits.wrapLoop(loop, start+anyAnnotation)
 
 	for _, call := range slices.SortedFunc(maps.Keys(calls), func(first, second *shimast.Node) int {
 		return cmp.Compare(first.Pos(), second.Pos())
@@ -451,7 +450,7 @@ func (analyzer *Analyzer) guardCallback(edits *fileEdits, call *shimast.Node) {
 	edits.wrap(call, edits.prefix+callbackHelper+valueStart, callEnd+analyzer.guardedName(edits, held))
 
 	value, counting := edits.prefix+heldName, edits.prefix+countingName
-	edits.closeAt(held, "), ("+value+anyType+argumentSeparator+counting+anyType+"): any => ("+value)
+	edits.closeAt(held, "), ("+value+anyAnnotation+argumentSeparator+counting+anyAnnotation+"): any => ("+value)
 	edits.wrap(callback, counting+settings.OpenParenthesis, settings.CloseParenthesis)
 }
 

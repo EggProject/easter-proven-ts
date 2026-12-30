@@ -23,8 +23,6 @@ import (
 // bundler can load for the import.
 
 const (
-	// moduleExtension ends the name of an ES module, whatever a package.json says.
-	moduleExtension = ".mjs"
 	// patternCharacters make a name in a package.json a pattern for Parcel.
 	patternCharacters = "*?[]{}!"
 )
@@ -56,21 +54,15 @@ func LibraryManifestDigest(text string) string {
 		return ""
 	}
 
-	return manifestDigest(fields)
-}
-
-// manifestDigest is LibraryManifestDigest for the fields of a package.json.
-func manifestDigest(fields map[string]any) string {
-	known := maps.Clone(fields)
-	delete(known, "version")
+	delete(fields, "version")
 
 	// The keys of a map are written in their order, so the order in the file does not count.
-	text, encodeError := json.Marshal(known)
+	known, encodeError := json.Marshal(fields)
 	if encodeError != nil {
 		return ""
 	}
 
-	return LibraryDigest(string(text))
+	return LibraryDigest(string(known))
 }
 
 // checkLibraryScripts reports each import of a source that can run other
@@ -190,7 +182,7 @@ func (analyzer *Analyzer) otherManifest(folder string) string {
 // above the file that it imports, that gives another module for this one, or "". Some
 // bundlers look further than the nearest package.json.
 func (analyzer *Analyzer) replacedByManifest(module *importedModule) string {
-	for _, folder := range foldersAbove(module.folder) {
+	for folder := range foldersAbove(module.folder) {
 		fields := analyzer.projectFiles.manifests.fields(folder)
 
 		if slices.ContainsFunc(replacingFields(), func(field string) bool {
@@ -205,19 +197,6 @@ func (analyzer *Analyzer) replacedByManifest(module *importedModule) string {
 	}
 
 	return ""
-}
-
-// foldersAbove returns a folder and each one above it up to the root, which is C:/ on
-// Windows. There path.Dir goes on to a dot, and the file system refuses a path that
-// begins nowhere.
-func foldersAbove(folder string) []string {
-	var folders []string
-
-	for below := ""; folder != below; folder, below = shimtspath.GetDirectoryPath(folder), folder {
-		folders = append(folders, folder)
-	}
-
-	return folders
 }
 
 // isNamedBy reports whether a name in the package.json of a folder means this package or
@@ -295,7 +274,7 @@ func (analyzer *Analyzer) otherPackage(module *importedModule) string {
 // changedManifest reports whether the package.json in a folder is missing or says
 // something else than the one of the library.
 func (analyzer *Analyzer) changedManifest(folder string) bool {
-	return manifestDigest(analyzer.projectFiles.manifests.fields(folder)) != settings.LibraryManifestDigest
+	return LibraryManifestDigest(analyzer.projectFiles.manifests.text(folder)) != settings.LibraryManifestDigest
 }
 
 // replacedScript is changedScript for a path that can be empty: then "" too, unless
@@ -338,7 +317,7 @@ func (analyzer *Analyzer) changedScript(name string) string {
 // "declare module". Nobody reads the JavaScript that decides what the name is. An
 // import of a whole module names no value, and neither does one of another name.
 func (analyzer *Analyzer) checkExportedAgain(file *shimast.SourceFile, specifier *shimast.Node) {
-	for _, name := range importedNames(specifier.Parent) {
+	for _, name := range namesOfImport(specifier.Parent) {
 		value := analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(name))
 		if value == nil || !analyzer.isValue(value) ||
 			!slices.ContainsFunc(value.Declarations(), func(declaration *shimast.Node) bool {
@@ -355,15 +334,15 @@ func (analyzer *Analyzer) checkExportedAgain(file *shimast.SourceFile, specifier
 	}
 }
 
-// importedNames returns the names that an import or export takes out of a module:
+// namesOfImport returns the names that an import or export takes out of a module:
 // those in braces and that of its default export.
-func importedNames(statement *shimast.Node) []*shimast.Node {
+func namesOfImport(statement *shimast.Node) []*shimast.Node {
 	var names []*shimast.Node
 
 	statement.ForEachChild(func(child *shimast.Node) bool {
 		switch child.Kind {
 		case shimast.KindImportClause, shimast.KindNamedImports, shimast.KindNamedExports:
-			names = append(names, importedNames(child)...)
+			names = append(names, namesOfImport(child)...)
 		case shimast.KindImportSpecifier, shimast.KindExportSpecifier:
 			names = append(names, child.Name())
 		case shimast.KindIdentifier:

@@ -130,7 +130,7 @@ func (flow *programFlow) runEntries(run *libraryRun) {
 	}
 
 	for adding, collections := range map[string]string{setMethod: "Map WeakMap", addMethod: "Set WeakSet"} {
-		if slices.Contains(wordsOf(collections), collection) {
+		if slices.Contains(strings.Fields(collections), collection) {
 			entry := flow.entriesGiven(run.call, adding)
 			flow.runMember(
 				run.call.site, run.call.receiver, adding, []*valueCell{entry, entry}, flow.ignored,
@@ -342,13 +342,7 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 		return
 	}
 
-	if !run.behaviour.apart {
-		flow.gatherReceiver(run, contents)
-
-		if run.read != contents {
-			flow.gatherReceiver(run, run.read)
-		}
-	}
+	flow.gatherReceivers(run)
 
 	for position, argument := range call.arguments {
 		flow.gatherArgument(run, position, argument)
@@ -360,6 +354,19 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 
 	if run.name == resolversFunction {
 		flow.put(contents, flow.resolver(call.site, contents))
+	}
+}
+
+// gatherReceivers adds what the object of the call holds to the cells of a function that reads it.
+func (flow *programFlow) gatherReceivers(run *libraryRun) {
+	if run.behaviour.apart {
+		return
+	}
+
+	flow.gatherReceiver(run, run.contents)
+
+	if run.read != run.contents {
+		flow.gatherReceiver(run, run.read)
 	}
 }
 
@@ -380,12 +387,15 @@ func (flow *programFlow) gatherPassed(run *libraryRun) {
 		return
 	}
 
-	if !run.behaviour.apart {
+	if run.behaviour.apart {
+		flow.gatherGiven(run)
+	} else {
 		flow.gatherReceiver(run, run.contents)
-
-		return
 	}
+}
 
+// gatherGiven adds the arguments of the call themselves, and those that a spread gives.
+func (flow *programFlow) gatherGiven(run *libraryRun) {
 	for _, argument := range run.call.arguments {
 		flow.move(argument, run.contents)
 
@@ -404,8 +414,12 @@ func (run *libraryRun) needsNoContents() bool {
 
 	return run.isListed && givesPrimitive(run.target) &&
 		(behaviour.callbacks == keepsCallbacks || behaviour.callbacks == readsCallbacks) &&
-		behaviour.calls == "" && !behaviour.converts && !behaviour.texts && !behaviour.deep && !behaviour.held &&
-		!behaviour.reveals && !behaviour.flattens
+		behaviour.calls == "" && !behaviour.converts && !behaviour.texts && !behaviour.readsParts()
+}
+
+// readsParts reports whether a function reads or calls what its arguments hold.
+func (function endingFunction) readsParts() bool {
+	return function.deep || function.held || function.reveals || function.flattens
 }
 
 // gatherReceiver adds the object of the call to one of its cells. Object.keys and Array.from
@@ -682,7 +696,7 @@ func (flow *programFlow) runCallbacks(call *callFlow, contents *valueCell, callb
 
 // runCallback runs one of the callbacks of a place once.
 func (flow *programFlow) runCallback(site *shimast.Node, runs *callbackRuns, held *entity) {
-	if !isFunctionValue(held) || runs.entered[held] {
+	if !isFunctionFromElsewhere(held) || runs.entered[held] {
 		return
 	}
 
@@ -696,9 +710,9 @@ func (flow *programFlow) runCallback(site *shimast.Node, runs *callbackRuns, hel
 	}
 }
 
-// isFunctionValue reports whether an entity can be called. An object of the
+// isFunctionFromElsewhere reports whether an entity can be called. An object of the
 // library, such as Math, cannot.
-func isFunctionValue(held *entity) bool {
+func isFunctionFromElsewhere(held *entity) bool {
 	switch held.kind {
 	case libraryEntity:
 		return shimast.IsFunctionLike(held.node)
@@ -745,18 +759,9 @@ func (flow *programFlow) runOwn(run *libraryRun) {
 		return
 	}
 
-	if behaviour.texts {
-		for _, argument := range call.arguments {
-			flow.convertValue(call.site, argument)
-		}
-	}
+	flow.convertPassed(run)
 
-	if behaviour.converts {
-		flow.touchOf(call.site, run.read, behaviour)
-		flow.touchArguments(call, behaviour)
-	}
-
-	for _, name := range wordsOf(behaviour.calls) {
+	for _, name := range listedNames(behaviour.calls) {
 		given := newCell()
 		if name == thenMethod {
 			given = flow.settle(call.site, run.read)
@@ -774,6 +779,22 @@ func (flow *programFlow) runOwn(run *libraryRun) {
 
 	for _, argument := range call.arguments {
 		flow.each(argument, func(held *entity) { flow.runGivenOwn(call.site, behaviour, held) })
+	}
+}
+
+// convertPassed runs the conversions of what a function gets.
+func (flow *programFlow) convertPassed(run *libraryRun) {
+	call, behaviour := run.call, run.behaviour
+
+	if behaviour.texts {
+		for _, argument := range call.arguments {
+			flow.convertValue(call.site, argument)
+		}
+	}
+
+	if behaviour.converts {
+		flow.touchOf(call.site, run.read, behaviour)
+		flow.touchArguments(call, behaviour)
 	}
 }
 

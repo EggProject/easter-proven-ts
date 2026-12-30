@@ -284,7 +284,7 @@ func (analyzer *Analyzer) declaredParameter(signature *shimchecker.Signature, po
 	}
 
 	parameters := slices.DeleteFunc(slices.Clone(signature.Declaration().Parameters()),
-		func(parameter *shimast.Node) bool { return isNamed(parameter.Name(), thisKeyword) })
+		func(parameter *shimast.Node) bool { return isNameOrText(parameter.Name(), thisKeyword) })
 	if len(parameters) == settings.EmptyLength {
 		return nil
 	}
@@ -402,11 +402,11 @@ func (analyzer *Analyzer) derivedTraversal(file *shimast.SourceFile, call, calle
 // methods of an array read its length once and end.
 func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, callee *shimast.Node) []*traversal {
 	receiver := callee.Expression()
-	name, isNamed := analyzer.accessedName(callee)
+	name, isNameOrText := analyzer.accessedName(callee)
 	current := analyzer.checker.GetTypeAtLocation(receiver)
 	kind := analyzer.collectionOf(current)
 	isIterator := kind == noCollection && analyzer.isIterable(receiver) &&
-		(!isNamed || slices.Contains([]string{
+		(!isNameOrText || slices.Contains([]string{
 			forEachMethod, "toArray", reduceMethod, someMethod, everyMethod, findMethod,
 		}, name))
 

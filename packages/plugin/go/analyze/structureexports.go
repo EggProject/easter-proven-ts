@@ -41,10 +41,10 @@ func (search *valueSearch) changesOutside(place *shimast.Node, symbol *shimast.S
 
 // changesModule is changesOutside for a variable of a module.
 func (found *structures) changesModule(place *shimast.Node, symbol *shimast.Symbol, names []string) bool {
-	isNamed := found.analyzer.isVisibleOutside(symbol.ValueDeclaration())
+	isNameOrText := found.analyzer.isVisibleOutside(symbol.ValueDeclaration())
 
-	return isNamed && isAssignableOutside(symbol.ValueDeclaration()) ||
-		found.isWrittenOutside(place, symbol, found.outsideSearch(names, true, isNamed))
+	return isNameOrText && isAssignableOutside(symbol.ValueDeclaration()) ||
+		found.isWrittenOutside(place, symbol, found.outsideSearch(names, true, isNameOrText))
 }
 
 // isAssignableOutside reports whether another program that can name a variable can give it another
@@ -81,13 +81,14 @@ type outsideSearch struct {
 	// isLater says that the call which made the objects can have ended: the program can have given
 	// them back then, and what a caller gave can have changed since.
 	isLater bool
-	// isNamed says that another program can name the variable.
-	isNamed bool
+	// isNameOrText says that another program can name the variable.
+	isNameOrText bool
 }
 
-func (found *structures) outsideSearch(names []string, isLater, isNamed bool) *outsideSearch {
+func (found *structures) outsideSearch(names []string, isLater, isNameOrText bool) *outsideSearch {
 	return &outsideSearch{
-		found: found, seen: map[outsidePart]bool{}, names: names, waiting: nil, isLater: isLater, isNamed: isNamed,
+		found: found, seen: map[outsidePart]bool{}, names: names, waiting: nil, isLater: isLater,
+		isNameOrText: isNameOrText,
 	}
 }
 
@@ -110,7 +111,7 @@ func (found *structures) isWrittenOutside(place *shimast.Node, symbol *shimast.S
 	}
 
 	for _, object := range objects {
-		search.follow(current, search.isNamed, found.analyzer.givenFlow().only(object))
+		search.follow(current, search.isNameOrText, found.analyzer.givenFlow().only(object))
 	}
 
 	for index := settings.FirstElement; index < len(search.waiting); index++ {
@@ -337,7 +338,7 @@ func standsStill(node *shimast.Node) bool {
 // place reads it.
 func (found *structures) leavesLater(place, declaration *shimast.Node) bool {
 	value := declaration.Initializer()
-	if declaration.Kind != shimast.KindVariableDeclaration || value == nil || !isBlockScoped(declaration) ||
+	if declaration.Kind != shimast.KindVariableDeclaration || value == nil || !isBlockVariable(declaration) ||
 		found.getsOtherValues(declaration.Symbol()) || !found.analyzer.makesValue(value) {
 		return false
 	}

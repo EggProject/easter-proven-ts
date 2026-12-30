@@ -29,6 +29,7 @@ func firstArgumentWriters() map[string][]string {
 // The types of the standard library that give their values one after the other.
 const (
 	asyncGeneratorTypeName = "AsyncGenerator"
+	iterableName           = "Iterable"
 	generatorTypeName      = "Generator"
 	iteratorTypeName       = "IteratorObject"
 	iteratorConstructor    = "IteratorConstructor"
@@ -48,11 +49,8 @@ const (
 	groupByMethod        = "groupBy"
 )
 
-// The methods of a text that take a regular expression.
-const (
-	matchMethod  = "match"
-	searchMethod = "search"
-)
+// matchMethod is a method of a text that takes a regular expression.
+const matchMethod = "match"
 
 // collectionStores are the methods of a collection of the standard library
 // that store their arguments in it.
@@ -79,6 +77,10 @@ const (
 	infinityName          = "Infinity"
 	objectTypeName        = "Object"
 	stringTypeName        = "String"
+	booleanTypeName       = "Boolean"
+	bigIntegerTypeName    = "BigInt"
+	symbolTypeName        = "Symbol"
+	functionTypeName      = "Function"
 	weakMapTypeName       = "WeakMap"
 	// finalizationRegistry holds its targets only weakly.
 	finalizationRegistry = "FinalizationRegistry"
@@ -99,7 +101,7 @@ func readingOwners() []string {
 		arrayConstructor,
 		asyncGeneratorTypeName,
 		asyncIteratorTypeName,
-		"BigInt",
+		bigIntegerTypeName,
 		"BigIntConstructor",
 		booleanTypeName,
 		consoleTypeName,
@@ -141,12 +143,12 @@ func readingOwners() []string {
 func readingFunctions() []string {
 	return []string{
 		cloneFunction,
-		isNaNFunction,
-		isFiniteFunction,
+		isNaNName,
+		isFiniteName,
 		"parseInt",
 		"parseFloat",
 		stringTypeName,
-		"Number",
+		numberObject,
 		booleanTypeName,
 	}
 }
@@ -275,11 +277,38 @@ func (analyzer *Analyzer) holdsInItself(node *shimast.Node, function standardFun
 // ECMA-402 (Intl), and the standards of URL, Fetch, File API, DOM and Encoding.
 func readingClasses() []string {
 	return append(
-		typedArrays(), "ArrayBuffer", "SharedArrayBuffer", "DataView", "AggregateError", "EvalError", "URIError",
-		"ReferenceError", "NumberFormat", "DateTimeFormat", "Collator", "PluralRules", "RelativeTimeFormat",
-		"ListFormat", "DisplayNames", "Segmenter", "Locale", "DurationFormat", "URL", "URLSearchParams", "Headers",
-		"Request", "Response", "Blob", "File", "FormData", "TextEncoder", "TextDecoder", "Event", "CustomEvent",
-		"DOMException", "AbortController",
+		typedArrays(),
+		"ArrayBuffer",
+		"SharedArrayBuffer",
+		"DataView",
+		"AggregateError",
+		"EvalError",
+		"URIError",
+		"ReferenceError",
+		"NumberFormat",
+		"DateTimeFormat",
+		"Collator",
+		"PluralRules",
+		"RelativeTimeFormat",
+		"ListFormat",
+		"DisplayNames",
+		"Segmenter",
+		"Locale",
+		"DurationFormat",
+		addressName,
+		"URLSearchParams",
+		headersName,
+		"Request",
+		"Response",
+		"Blob",
+		"File",
+		formDataName,
+		"TextEncoder",
+		"TextDecoder",
+		"Event",
+		"CustomEvent",
+		"DOMException",
+		"AbortController",
 	)
 }
 
@@ -365,7 +394,8 @@ func (analyzer *Analyzer) optionAccessors(argument *shimast.Node) []memberFuncti
 	var functions []memberFunction
 
 	for _, option := range options {
-		functions = append(functions, analyzer.memberIndex().under(memberKey{name: option.Name(), kind: getterMember})...)
+		getter := memberKey{name: option.Name(), kind: getterMember}
+		functions = append(functions, analyzer.memberIndex().under(getter)...)
 	}
 
 	return functions

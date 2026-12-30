@@ -174,7 +174,7 @@ func unlistedNames(test *testing.T) map[string]bool {
 		}
 
 		owner, members, _ := strings.Cut(line, ": ")
-		for _, member := range wordsOf(members) {
+		for _, member := range listedNames(members) {
 			names[strings.TrimPrefix(owner+memberSeparator+member, noOwner+memberSeparator)] = true
 		}
 	}

@@ -45,7 +45,9 @@ func (analyzer *Analyzer) newMentionSearch() *mentionSearch {
 func (analyzer *Analyzer) neverGrows(symbol *shimast.Symbol) bool {
 	search := analyzer.newMentionSearch()
 
-	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool { return search.useOf(mention) == readsValue })
+	return analyzer.everyMention(symbol, func(mention *shimast.Node) bool {
+		return search.useOf(mention) == readsValue
+	})
 }
 
 // holdsAlone reports whether nothing but a constant of a function holds its
@@ -55,15 +57,15 @@ func (analyzer *Analyzer) holdsAlone(symbol *shimast.Symbol) bool {
 	home := outerFunction(symbol.ValueDeclaration())
 	search := analyzer.newMentionSearch()
 
-	return home != nil && analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+	return home != nil && analyzer.everyMention(symbol, func(mention *shimast.Node) bool {
 		return search.useOf(mention) != sharesValue && outerFunction(mention) == home
 	})
 }
 
-// everyUse reports whether a condition holds for every mention of a variable in
+// everyMention reports whether a condition holds for every mention of a variable in
 // the project, under each of its names. It holds for no variable that code can reach
 // through the object of its module or namespace: such code names nothing.
-func (analyzer *Analyzer) everyUse(symbol *shimast.Symbol, accepts func(mention *shimast.Node) bool) bool {
+func (analyzer *Analyzer) everyMention(symbol *shimast.Symbol, accepts func(mention *shimast.Node) bool) bool {
 	places, isKnown := analyzer.placesNaming(symbol)
 
 	return isKnown && all(places, accepts)
@@ -212,7 +214,7 @@ func (search *mentionSearch) useOfParameter(parameter *shimast.Node) mentionUse 
 func (search *mentionSearch) useOfNamed(symbol *shimast.Symbol, parameter *shimast.Node) mentionUse {
 	found := readsValue
 
-	isLent := search.analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+	isLent := search.analyzer.everyMention(symbol, func(mention *shimast.Node) bool {
 		if mention.Parent == parameter {
 			return true
 		}
@@ -298,7 +300,7 @@ func (analyzer *Analyzer) hasReplacer(call *shimast.Node) bool {
 func (analyzer *Analyzer) isAssignedAnywhere(symbol *shimast.Symbol) bool {
 	assigned, isKnown := analyzer.assigned[symbol]
 	if !isKnown {
-		assigned = !analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+		assigned = !analyzer.everyMention(symbol, func(mention *shimast.Node) bool {
 			return !isWriteTarget(mention) && !assignsAgain(mention, symbol)
 		})
 		analyzer.assigned[symbol] = assigned

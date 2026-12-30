@@ -167,7 +167,7 @@ func (growth *growthSearch) inPassed(code *shimast.Node) {
 		forEachTarget(code, growth.inTarget)
 	}
 
-	if !growth.analyzer.isFunctionValue(code) {
+	if !growth.analyzer.isFunctionFromElsewhere(code) {
 		growth.inCode(code)
 
 		return
@@ -339,7 +339,7 @@ func (analyzer *Analyzer) makesCollection(expression *shimast.Node) bool {
 func (analyzer *Analyzer) makesOwnObject(made *shimast.Node) bool {
 	callee := skipOuter(made.Expression())
 
-	for class := analyzer.classNamed(callee); class != nil; class = analyzer.classNamed(callee) {
+	for class := analyzer.endingClassNamed(callee); class != nil; class = analyzer.endingClassNamed(callee) {
 		if givesOther(constructorOf(class)) {
 			return false
 		}
@@ -550,7 +550,7 @@ func (growth *growthSearch) inNew(node *shimast.Node) {
 
 	switch {
 	case analyzer.choosesLibraryClass(node):
-	case analyzer.classNamed(skipOuter(node.Expression())) != nil:
+	case analyzer.endingClassNamed(skipOuter(node.Expression())) != nil:
 		growth.inConstruction(node)
 	case !analyzer.callsPlatform(node):
 		growth.inOtherCall(node)
@@ -1290,9 +1290,9 @@ func (analyzer *Analyzer) areOneKind(first, second *shimchecker.Type) bool {
 	return slices.ContainsFunc(one, func(name string) bool { return slices.Contains(other, name) })
 }
 
-// isFunctionValue reports whether code is an argument of a call that can be a
+// isFunctionFromElsewhere reports whether code is an argument of a call that can be a
 // function written somewhere else.
-func (analyzer *Analyzer) isFunctionValue(code *shimast.Node) bool {
+func (analyzer *Analyzer) isFunctionFromElsewhere(code *shimast.Node) bool {
 	return code != nil && code.Parent != nil &&
 		(code.Parent.Kind == shimast.KindCallExpression || code.Parent.Kind == shimast.KindNewExpression) &&
 		!isFunctionExpression(skipOuter(code)) && analyzer.mayBeFunction(code)

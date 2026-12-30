@@ -144,8 +144,44 @@ func (analyzer *Analyzer) objectPart(declared *shape) *shape {
 func (analyzer *Analyzer) holdsNothing(expression *shimast.Node) bool {
 	expression = skipOuter(expression)
 
-	return !analyzer.isReference(expression) || expression.Kind == shimast.KindArrayLiteralExpression &&
-		len(expression.Elements()) == settings.EmptyLength
+	return !analyzer.isReference(expression) || analyzer.isNewEmpty(expression)
+}
+
+// isNewEmpty reports whether an expression makes a list or a collection that is empty and
+// names no type. It has no value that a condition speaks of: in items ?? [] only the
+// other operand says what the elements are.
+func (analyzer *Analyzer) isNewEmpty(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	switch expression.Kind {
+	case shimast.KindArrayLiteralExpression:
+		return len(expression.Elements()) == settings.EmptyLength
+	case shimast.KindNewExpression:
+		class := skipOuter(expression.Expression())
+
+		return len(expression.Arguments()) == settings.EmptyLength &&
+			len(expression.TypeArguments()) == settings.EmptyLength && class.Kind == shimast.KindIdentifier &&
+			slices.Contains([]string{arrayTypeName, setTypeName, mapTypeName}, class.Text()) &&
+			analyzer.callsStandardLibrary(expression)
+	default:
+		return false
+	}
+}
+
+func isEmptyLiteral(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	return expression.Kind == shimast.KindArrayLiteralExpression && len(expression.Elements()) == settings.EmptyLength
+}
+
+// withoutNewEmpty leaves out what is new and empty, unless nothing else is there.
+func (analyzer *Analyzer) withoutNewEmpty(expressions []*shimast.Node) []*shimast.Node {
+	others := slices.DeleteFunc(slices.Clone(expressions), analyzer.isNewEmpty)
+	if len(others) == settings.EmptyLength {
+		return expressions
+	}
+
+	return others
 }
 
 // indexedType is the type of the values under the keys of a Record or an index
@@ -173,7 +209,7 @@ func (analyzer *Analyzer) madeType(expression *shimast.Node) *shape {
 		return nil
 	}
 
-	return analyzer.standardLibraryShape(expression, class.Text())
+	return analyzer.collectionShape(expression, class.Text())
 }
 
 // resultType is the declared type of the result of a call of a function of
@@ -213,7 +249,7 @@ func (analyzer *Analyzer) readType(call *shimast.Node) *shape {
 	switch method {
 	case getMethod:
 		return mapValueType(container)
-	case "at", findMethod, "findLast", popMethod, shiftMethod:
+	case "at", findMethod, findLastMethod, popMethod, shiftMethod:
 		return analyzer.elementType(container)
 	default:
 		return analyzer.copiedType(container, method)
@@ -361,7 +397,7 @@ func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
 		return analyzer.partAt(inner, slices.Index(element.Parent.Elements(), element))
 	}
 
-	name, named := literalPropertyName(keyOfPart(element))
+	name, named := analyzer.propertyName(keyOfPart(element))
 	if part, found := inner.field(name); named && found {
 		return part.shape
 	}
@@ -399,7 +435,7 @@ func (analyzer *Analyzer) givenPartType(element *shimast.Node) *shape {
 		return analyzer.givenElementType(source)
 	}
 
-	name, named := literalPropertyName(keyOfPart(element))
+	name, named := analyzer.propertyName(keyOfPart(element))
 	if !named {
 		return nil
 	}
@@ -502,12 +538,12 @@ func (analyzer *Analyzer) eitherShape(members []*shape, partOf func(declared *sh
 		return parts[elementMember]
 	}
 
-	return analyzer.unionOf(parts)
+	return analyzer.eitherOf(parts)
 }
 
-// unionOf is the union of some types. The walk of a loop ends when nothing is
+// eitherOf is the union of some types. The walk of a loop ends when nothing is
 // new, so the same types give the same shape.
-func (analyzer *Analyzer) unionOf(parts []*shape) *shape {
+func (analyzer *Analyzer) eitherOf(parts []*shape) *shape {
 	first := parts[elementMember]
 	for _, known := range analyzer.eitherShapes[first] {
 		if slices.Equal(known.members, parts) {
@@ -533,10 +569,8 @@ func (analyzer *Analyzer) receiverType(this *shimast.Node) *shape {
 		return nil
 	}
 
-	if shimast.IsFunctionLike(owner) {
-		if stated := thisParameterOf(owner); stated != nil {
-			return analyzer.shapeOf(stated.Type())
-		}
+	if stated := statedThis(owner); stated != nil {
+		return analyzer.shapeOf(stated.Type())
 	}
 
 	return analyzer.memberOwnerType(owner.Parent)
@@ -566,7 +600,7 @@ func (analyzer *Analyzer) extendedType(super *shimast.Node) *shape {
 
 	base := bases[index]
 	if _, found := analyzer.classShapes[base]; !found {
-		analyzer.classShapes[base] = analyzer.standardLibraryShape(base, base.Expression().Text())
+		analyzer.classShapes[base] = analyzer.collectionShape(base, base.Expression().Text())
 	}
 
 	return analyzer.classShapes[base]
@@ -578,26 +612,37 @@ func (analyzer *Analyzer) classType(symbol *shimast.Symbol) *shape {
 		return nil
 	}
 
-	return analyzer.classShape(symbol.ValueDeclaration())
+	return analyzer.privateClassShape(symbol.ValueDeclaration())
 }
 
-// classShape is the type of the objects of a class with the fields that only
+// fillOwner fills the type of the objects of a class or an interface, as its members see
+// them, from its declarations.
+func (analyzer *Analyzer) fillOwner(owner *shimast.Node, declarations []*shimast.Node) *shape {
+	resolved := newShape(shapeObject, thisKeyword)
+	resolved.declaration = owner
+	analyzer.classShapes[owner] = resolved
+
+	return analyzer.whole(func() *shape {
+		analyzer.within(nil, func() { analyzer.fillFields(resolved, declarations) })
+
+		return resolved
+	})
+}
+
+// privateClassShape is the type of the objects of a class with the fields that only
 // the class sees: its methods write them, too.
-func (analyzer *Analyzer) classShape(class *shimast.Node) *shape {
+func (analyzer *Analyzer) privateClassShape(class *shimast.Node) *shape {
 	if known, found := analyzer.classShapes[class]; found {
 		return known
 	}
 
-	resolved := newShape(shapeObject, thisKeyword)
-	resolved.declaration = class
-	analyzer.classShapes[class] = resolved
-	resolved.fields = analyzer.declarationFields([]*shimast.Node{class})
+	resolved := analyzer.fillOwner(class, []*shimast.Node{class})
 
 	for _, member := range class.Members() {
 		if isInstanceField(member) && member.Name().Kind == shimast.KindPrivateIdentifier {
 			resolved.fields = append(resolved.fields, &field{
 				name: member.Name().Text(), shape: analyzer.shapeOf(member.Type()), optional: false, readonly: false,
-				method: false,
+				method: false, private: true, numeric: false,
 			})
 		}
 	}

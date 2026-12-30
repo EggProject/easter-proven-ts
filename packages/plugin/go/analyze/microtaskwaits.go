@@ -93,8 +93,8 @@ func together(answers ...silence) silence {
 	return joined
 }
 
-// oneOf is the answer for waits of which one path takes one.
-func oneOf(answers ...silence) silence {
+// eitherOf is the answer for waits of which one path takes one.
+func eitherOf(answers ...silence) silence {
 	switch {
 	case slices.Min(answers) == alwaysSilent:
 		return alwaysSilent
@@ -117,7 +117,7 @@ func (search *silenceSearch) ofAwaited(expression *shimast.Node) silence {
 	case shimast.KindConditionalExpression:
 		choice := expression.AsConditionalExpression()
 
-		return oneOf(search.ofAwaited(choice.WhenTrue), search.ofAwaited(choice.WhenFalse))
+		return eitherOf(search.ofAwaited(choice.WhenTrue), search.ofAwaited(choice.WhenFalse))
 	case shimast.KindBinaryExpression:
 		return search.ofOperation(expression)
 	case shimast.KindAwaitExpression:
@@ -223,9 +223,9 @@ func (search *silenceSearch) ofOperation(expression *shimast.Node) silence {
 			return search.ofAwaited(operation.Right)
 		}
 
-		return oneOf(alwaysSilent, search.ofAwaited(operation.Right))
+		return eitherOf(alwaysSilent, search.ofAwaited(operation.Right))
 	case shimast.KindBarBarToken, shimast.KindQuestionQuestionToken:
-		return oneOf(search.ofAwaited(operation.Left), search.ofAwaited(operation.Right))
+		return eitherOf(search.ofAwaited(operation.Left), search.ofAwaited(operation.Right))
 	default:
 		return search.ofValue(expression)
 	}
@@ -308,7 +308,7 @@ func (search *silenceSearch) ofCall(call *shimast.Node) silence {
 			answers = append(answers, search.ofFunction(function))
 		}
 
-		return oneOf(answers...)
+		return eitherOf(answers...)
 	}
 
 	callee := skipOuter(call.Expression())

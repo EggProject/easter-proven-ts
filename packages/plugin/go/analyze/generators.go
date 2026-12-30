@@ -62,7 +62,7 @@ func (analyzer *Analyzer) methodOfOwnObject(callee *shimast.Node) *shimast.Node 
 // makesEvery reports whether the program itself makes every object that an expression can stand
 // for, and keeps it from all other code, which could give it another method.
 func (analyzer *Analyzer) makesEvery(expression *shimast.Node) bool {
-	object := analyzer.ownObject(skipOuter(expression))
+	object := analyzer.constantObject(skipOuter(expression))
 	if object.Kind == shimast.KindNewExpression {
 		return analyzer.makesOwnObject(object)
 	}
@@ -207,7 +207,7 @@ func (analyzer *Analyzer) keepsLoops(run codeRun, parameter *shimast.Node, argum
 	}
 
 	argument := arguments[position]
-	if analyzer.arePrimitive([]*shimast.Node{argument}) || analyzer.isMadeHere(argument) {
+	if analyzer.arePrimitive([]*shimast.Node{argument}) || analyzer.isListMadeHere(argument) {
 		return true
 	}
 
@@ -507,7 +507,7 @@ func (analyzer *Analyzer) everyCallOfNamed(function *shimast.Node, accepts func(
 		return false
 	}
 
-	return analyzer.everyUse(declaration.Symbol(), func(mention *shimast.Node) bool {
+	return analyzer.everyMention(declaration.Symbol(), func(mention *shimast.Node) bool {
 		call := callOfWhole(mention)
 
 		return mention.Parent == declaration || isModuleName(mention) || call != nil && accepts(call)
@@ -614,7 +614,7 @@ func (found *growth) inReader(code *shimast.Node) {
 	function := skipOuter(code)
 
 	switch {
-	case found.analyzer.isFunctionValue(code):
+	case found.analyzer.isFunctionFromElsewhere(code):
 		found.unknown = true
 	case isFunctionExpression(function):
 		found.inFunction(function)

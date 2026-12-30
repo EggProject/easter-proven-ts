@@ -93,7 +93,7 @@ func (analyzer *Analyzer) literalOfConstant(identifier *shimast.Node) *shimast.N
 
 	literal := skipOuter(symbol.ValueDeclaration().Initializer())
 	if literal.Kind != shimast.KindObjectLiteralExpression ||
-		!analyzer.everyUse(symbol, func(use *shimast.Node) bool {
+		!analyzer.everyMention(symbol, func(use *shimast.Node) bool {
 			return use == symbol.ValueDeclaration().Name() || analyzer.onlyReadsElements(withOuter(use))
 		}) {
 		return nil

@@ -440,6 +440,12 @@
         "contains": [
           "item is used after it was moved into parameter item of keepFixed at src/readonly-stored-twice.ts:13, which stores it at src/readonly-stored-twice.ts:12"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-of-parameter.ts",
+        "line": 8,
+        "contains": ["Contract not proven for parameter mine.price of keep when it returns"]
       }
     ]
   }

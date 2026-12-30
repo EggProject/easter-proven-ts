@@ -70,6 +70,9 @@ func withoutOwnership(analyzer *analyze.Analyzer) *analyze.Analyzer {
 // mainModule is the file of the only module of a test.
 const mainModule = "main.ts"
 
+// itemName is the name of the object type in most programs.
+const itemName = "Item"
+
 // analyzeModule analyses a module whose whole text is given, after the
 // adjustments.
 func analyzeModule(test *testing.T, module string, solver *smt.Solver, adjustments ...adjustment) *analyze.Result {
@@ -124,7 +127,7 @@ func analyzeModules(
 	}
 
 	overlay.Set(
-		filepath.Join(directory, "tsconfig.json"),
+		filepath.Join(directory, settings.ConfigurationFile),
 		`{"compilerOptions":{"strict":true,"skipDefaultLibCheck":true,"target":"ES2022","lib":["ESNext","DOM"],`+
 			`"module":"commonjs","jsx":"preserve","rootDir":"src"},`+
 			`"files":[`+strings.Join(names, ",")+`]}`,
@@ -137,7 +140,7 @@ func analyzeModules(
 
 	program, parseDiagnostics, loadError := driver.LoadProgram(
 		directory,
-		filepath.Join(directory, "tsconfig.json"),
+		filepath.Join(directory, settings.ConfigurationFile),
 		options,
 	)
 	if loadError != nil {

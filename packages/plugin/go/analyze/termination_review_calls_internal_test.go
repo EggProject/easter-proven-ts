@@ -162,7 +162,7 @@ func TestEveryOperationRunsItsMember(test *testing.T) {
 		for _, place := range holders() {
 			test.Run(current.name+" of "+place.name, func(test *testing.T) {
 				test.Parallel()
-				expectUndecided(test, current.fill(&place))
+				expectOpenProof(test, current.fill(&place))
 			})
 		}
 
@@ -174,7 +174,7 @@ func TestEveryOperationRunsItsMember(test *testing.T) {
 	}
 }
 
-func expectUndecided(test *testing.T, program string) {
+func expectOpenProof(test *testing.T, program string) {
 	test.Helper()
 
 	messages := joinLines(analyzeSource(test, program))
@@ -240,7 +240,7 @@ func TestCallsOfOneFile(test *testing.T) {
 	for name, program := range endlessPrograms() {
 		test.Run("wrong "+name, func(test *testing.T) {
 			test.Parallel()
-			expectUndecided(test, program)
+			expectOpenProof(test, program)
 		})
 	}
 

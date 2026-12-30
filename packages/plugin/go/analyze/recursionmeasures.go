@@ -78,7 +78,7 @@ func (prover *prover) sized(current value) sizedValue {
 func (prover *prover) sizedArgument(argument *shimast.Node, current value) sizedValue {
 	result := prover.sized(current)
 	if length, isKnown := prover.lengthOfList(argument, current); isKnown {
-		result.length, result.isMade = length, prover.analyzer.isMadeHere(argument)
+		result.length, result.isMade = length, prover.analyzer.isListMadeHere(argument)
 	}
 
 	return result
@@ -302,7 +302,7 @@ func (proof *recursionProof) changesBeforeStart(run codeRun, position int) bool 
 
 	list := proof.analyzer.structures.argumentOf(run, parameters[position]).value
 
-	return list == nil || !proof.analyzer.isMadeHere(list) || proof.analyzer.canGetLonger(list)
+	return list == nil || !proof.analyzer.isListMadeHere(list) || proof.analyzer.canGetLonger(list)
 }
 
 // changesInWaiting reports whether the length of a list can move against a size between a call that

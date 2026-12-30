@@ -161,14 +161,19 @@ func (analyzer *Analyzer) callsTextMethod(node, callee *shimast.Node) bool {
 		return false
 	}
 
-	disturbed := analyzer.disturbedByMethod(callee, name)
-
-	return disturbed.changesNothing() && !analyzer.conversionRuns(callee.Expression()) &&
-		!slices.ContainsFunc(node.Arguments(), analyzer.canHideObject) &&
+	return analyzer.isUndisturbed(callee, name, node.Arguments()) && !analyzer.conversionRuns(callee.Expression()) &&
 		!analyzer.expressionRuns(callee, name, node.Arguments()) &&
 		all(node.Arguments(), func(argument *shimast.Node) bool {
 			return analyzer.regularExpression(argument) != nil || !analyzer.conversionRuns(argument)
 		})
+}
+
+// isUndisturbed reports whether no function that the program put in the place of a function of the
+// library can change an object there, and no argument hides one.
+func (analyzer *Analyzer) isUndisturbed(callee *shimast.Node, name string, arguments []*shimast.Node) bool {
+	disturbed := analyzer.disturbedByMethod(callee, name)
+
+	return disturbed.changesNothing() && !slices.ContainsFunc(arguments, analyzer.canHideObject)
 }
 
 // isOfText reports whether a member is one of a text or a number.
@@ -200,8 +205,8 @@ func (analyzer *Analyzer) callsPlainReader(node, callee *shimast.Node) bool {
 	callee = skipOuter(callee)
 
 	if node.Kind != shimast.KindCallExpression || !analyzer.callsStandardLibrary(node) ||
-		callee.Kind != shimast.KindIdentifier && !analyzer.isNamespace(callee) || !analyzer.namesLibrary(callee) ||
-		slices.ContainsFunc(node.Arguments(), isSpread) || !analyzer.arePrimitive(node.Arguments()) {
+		!analyzer.namesGlobalFunction(callee) || slices.ContainsFunc(node.Arguments(), isSpread) ||
+		!analyzer.arePrimitive(node.Arguments()) {
 		return false
 	}
 
@@ -215,9 +220,13 @@ func (analyzer *Analyzer) callsPlainReader(node, callee *shimast.Node) bool {
 		name = memberNameOf(callee)
 	}
 
-	disturbed := analyzer.disturbedByMethod(callee, name.Text())
+	return analyzer.isUndisturbed(callee, name.Text(), node.Arguments())
+}
 
-	return disturbed.changesNothing() && !slices.ContainsFunc(node.Arguments(), analyzer.canHideObject)
+// namesGlobalFunction reports whether a callee is a global function of the library, or a function of
+// one of its global objects.
+func (analyzer *Analyzer) namesGlobalFunction(callee *shimast.Node) bool {
+	return (callee.Kind == shimast.KindIdentifier || analyzer.isNamespace(callee)) && analyzer.namesLibrary(callee)
 }
 
 // canHideObject reports whether an object of the program can stand behind the type of a number or a

@@ -104,6 +104,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/effect-succeed.ts",
+        "line": 5,
+        "contains": ["Contract not proven for result of Effect.runSync"]
+      },
+      {
+        "code": "CP200",
         "file": "src/jsx-callback-attribute.tsx",
         "line": 5,
         "contains": ["End not proven for <span>{properties.read()}</span> in Price."]
@@ -190,20 +196,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/package-argument.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for Effect.runSync(Effect.succeed<PositiveOrZeroNumber>(-1)) in price."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/package-argument.ts",
-        "line": 5,
-        "contains": ["End not proven for Effect.succeed<PositiveOrZeroNumber>(-1) in price."]
-      },
-      {
-        "code": "CP200",
         "file": "src/package-function.ts",
         "line": 5,
         "contains": ["End not proven for createElement(\"span\", null, \"text\") in element."]
@@ -271,6 +263,12 @@
         "file": "src/react-context.tsx",
         "line": 7,
         "contains": ["End not proven for useContext(PriceContext) in Price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-context.tsx",
+        "line": 7,
+        "contains": ["Contract not proven for result of useContext"]
       },
       {
         "code": "CP200",
@@ -369,7 +367,112 @@
           "Contract not proven for parameter properties.price of PriceWrong when it calls last.current",
           "the proof depends on values the prover does not analyse: properties.price (may have been changed through a reference whose type has no contract)"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-undecided-result.ts",
+        "line": 5,
+        "contains": [
+          "[CP200] Contract not proven for result of total(name) in next.\n  at:          src/package-undecided-result.ts:5\n  function:    next\n  obligation:  result of total(name)\n  condition:   the JavaScript of the package price-tools gives what its types declare\n  hypotheses:  (none)\n  reason:      ../node_modules/price-tools/index.js:9: the proof depends on values the prover does not analyse: counts.get(name)\n  suggestion:  store the result in a const of the type unknown, as in const result: unknown = ..., and test it with typeof before it is used"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-result.ts",
+        "line": 9,
+        "contains": ["return value of sizeWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-as-value.tsx",
+        "line": 7,
+        "contains": ["Contract not proven for parameter Price in page"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-of-function-type.tsx",
+        "line": 8,
+        "contains": ["End not proven for <Price price={-1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-argument.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for Effect.runSync(Effect.succeed<PositiveOrZeroNumber>(1)) in price."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-argument.ts",
+        "line": 5,
+        "contains": ["End not proven for Effect.succeed<PositiveOrZeroNumber>(1) in price."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/package-argument.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: argument value of Effect.succeed in priceWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-argument.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for Effect.runSync(Effect.succeed<PositiveOrZeroNumber>(-1)) in priceWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-argument.ts",
+        "line": 10,
+        "contains": ["End not proven for Effect.succeed<PositiveOrZeroNumber>(-1) in priceWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-never.ts",
+        "line": 6,
+        "contains": ["End not proven for stop() in next."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-object.ts",
+        "line": 5,
+        "contains": ["End not proven for priced(name) in next."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-result.ts",
+        "line": 5,
+        "contains": ["End not proven for lengthOf(text) in size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-result.ts",
+        "line": 9,
+        "contains": ["End not proven for lengthOf(text) in sizeWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-undecided-result.ts",
+        "line": 5,
+        "contains": ["End not proven for total(name) in next."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-under-own-type.ts",
+        "line": 7,
+        "contains": ["End not proven for all.countOf(name) in next."]
       }
     ]
+  },
+  "packages": {
+    "price-tools": {
+      "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\nexport declare function lengthOf(text: string): number;\nexport declare function total(name: string): PositiveOrZeroNumber;\nexport declare function priced(name: string): { count: number };\nexport declare function countOf(name: string): number;\nexport declare function stop(): never;\n",
+      "index.js": "export function lengthOf(text) {\n  return text.trim().length;\n}\n\nconst counts = new Map();\n\nexport function total(name) {\n  counts.set(name, \"wrong\");\n  return counts.get(name);\n}\n\nexport function priced(name) {\n  counts.set(name, \"wrong\");\n  return { count: counts.get(name) };\n}\n\nexport function countOf(name) {\n  return counts.get(name);\n}\n\nexport function stop() {}\n"
+    }
   }
 }

@@ -20,6 +20,11 @@ func (proof *recursionProof) prove() {
 		}
 	}
 
+	proof.proveCalls()
+}
+
+// proveCalls reports each place with calls that are not decided once.
+func (proof *recursionProof) proveCalls() {
 	for index, call := range proof.graph.undecided {
 		if (index == settings.EmptyLength || proof.graph.undecided[index-singleMember].site != call.site) &&
 			!proof.isPartOfReport(call) {

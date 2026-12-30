@@ -180,36 +180,57 @@ func (solver *Solver) Check(query *Query) (Result, error) {
 	return parseOutput(output, query)
 }
 
+// WithLimit is the same z3 with another limit of its steps. Both know the answers of each other,
+// because a script names its limit.
+func (solver *Solver) WithLimit(limit uint64) *Solver {
+	return &Solver{open: solver.opened, answers: solver.known(), Path: "", Rlimit: limit}
+}
+
+// known are the answers that z3 has given so far.
+func (solver *Solver) known() map[scriptDigest]string {
+	if solver.answers == nil {
+		solver.answers = map[scriptDigest]string{}
+	}
+
+	return solver.answers
+}
+
 // run gives the output of z3 for a script. It asks z3 about each script once.
 func (solver *Solver) run(script string) (string, error) {
+	path, openError := solver.opened()
+	if openError != nil {
+		return "", &UnavailableError{Cause: openError}
+	}
+
+	digest, answers := sha256.Sum256([]byte(script)), solver.known()
+	if known, found := answers[digest]; found {
+		return known, nil
+	}
+
+	output, runError := runScript(path, script)
+	if runError != nil {
+		return "", runError
+	}
+
+	answers[digest] = output
+
+	return output, nil
+}
+
+// opened is the path of z3, which the first query asks for.
+func (solver *Solver) opened() (string, error) {
 	if open := solver.open; open != nil {
 		solver.open = nil
 
 		path, openError := open()
 		if openError != nil {
-			return "", &UnavailableError{Cause: openError}
+			return "", openError
 		}
 
 		solver.Path = path
 	}
 
-	digest := sha256.Sum256([]byte(script))
-	if known, found := solver.answers[digest]; found {
-		return known, nil
-	}
-
-	output, runError := runScript(solver.Path, script)
-	if runError != nil {
-		return "", runError
-	}
-
-	if solver.answers == nil {
-		solver.answers = map[scriptDigest]string{}
-	}
-
-	solver.answers[digest] = output
-
-	return output, nil
+	return solver.Path, nil
 }
 
 // limits are the options that bound the work and the memory of z3, with the limit of the solver

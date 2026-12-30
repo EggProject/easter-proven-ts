@@ -320,7 +320,8 @@ export function run(): number {
   return item[mark];
 }
 
-=== symbol correct
+=== symbol correct, which nobody proves yet
+want: Contract not proven for initial value of variable item in run
 const mark = Symbol("mark");
 export function run(): number {
   const item: { [mark]: PositiveOrZeroNumber } = { [mark]: 1 };
