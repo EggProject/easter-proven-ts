@@ -222,6 +222,30 @@
       },
       {
         "code": "CP200",
+        "file": "src/file-that-waits.ts",
+        "line": 2,
+        "contains": ["End not proven for readFileSync(name, \"utf8\") in read."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/file-that-waits.ts",
+        "line": 3,
+        "contains": ["End not proven for writeFileSync(name, \"text\") in write."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/file-that-waits.ts",
+        "line": 4,
+        "contains": ["End not proven for appendFileSync(name, \"text\") in append."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/file-that-waits.ts",
+        "line": 5,
+        "contains": ["End not proven for copyFileSync(name, \"copy\") in copy."]
+      },
+      {
+        "code": "CP200",
         "file": "src/getter-define-key.ts",
         "line": 4,
         "contains": ["Contract not proven for value assigned to held[key] in module top level."]

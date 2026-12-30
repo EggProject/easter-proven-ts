@@ -269,6 +269,8 @@ func pageConstructors() []endingGroup {
 
 // nodeFunctions are functions of Node.js. The prefix is the page of its documentation, which
 // names the arguments, texts and objects with options, and no code of the program that runs.
+// The functions that open a file are left out: to open a named pipe waits until another program
+// opens it too, which may never happen (https://pubs.opengroup.org/onlinepubs/9799919799/functions/open.html).
 func nodeFunctions() []endingGroup {
 	const documentation = settings.NodeDocumentationAddress
 
@@ -277,8 +279,8 @@ func nodeFunctions() []endingGroup {
 	return []endingGroup{
 		{"", documentation + "path.html", ownedBy("path", "basename dirname extname format isAbsolute join "+
 			"normalize parse relative resolve toNamespacedPath"), reads},
-		{"", documentation + "fs.html", ownedBy("node:fs", "appendFileSync copyFileSync existsSync mkdirSync "+
-			"readFileSync readdirSync renameSync rmSync unlinkSync writeFileSync"), reads},
+		{"", documentation + "fs.html", ownedBy("node:fs", "existsSync mkdirSync readdirSync renameSync "+
+			"rmSync unlinkSync"), reads},
 		{
 			"", documentation + "os.html", ownedBy("node:os", "arch availableParallelism cpus endianness freemem "+
 				"homedir hostname loadavg machine networkInterfaces platform release tmpdir totalmem type uptime "+
