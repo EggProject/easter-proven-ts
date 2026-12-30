@@ -1419,3 +1419,15 @@ export function run(queue: number[]): void { while (queue.length > 0) { queue.sp
 === constant loop constant
 want: [CP200]
 const WIDTH = 1e300; export function f(t: string): string { let out = t; while (out.length < WIDTH) { out = "0" + out; } return out; }
+
+=== order skip spaces then back
+want: [CP200]
+export function f(text: string): number { let at = 0; while (at < text.length) { while (at < text.length && text[at] === " ") { at++; } if (at > 0) { at--; } else { at++; } } return at; }
+
+=== order skip spaces then none
+want: [CP200]
+export function f(text: string): number { let at = 0; while (at < text.length) { while (at < text.length && text[at] === " ") { at++; } if (at < text.length) { at += 0; } } return at; }
+
+=== order skip spaces then one too small
+want: [CP200]
+export function f(most: number): number { let at = 9007199254740990; while (at < most) { while (at < most && at % 2 === 1) { at++; } at++; } return at; }

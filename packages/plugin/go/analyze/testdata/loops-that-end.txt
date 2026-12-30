@@ -809,3 +809,9 @@ export function fromTheEnd(from: readonly string[]): number {
 
 === constant loop constant
 const WIDTH = 8; export function f(t: string): string { let out = t; while (out.length < WIDTH) { out = "0" + out; } return out; }
+
+=== order skip spaces then always one
+export function f(text: string): number { let at = 0; while (at < text.length) { while (at < text.length && text[at] === " ") { at++; } at++; } return at; }
+
+=== order skip spaces then one
+export function f(text: string): number { let at = 0; while (at < text.length) { while (at < text.length && text[at] === " ") { at++; } if (at < text.length) { at++; } } return at; }

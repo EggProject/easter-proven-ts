@@ -12,7 +12,8 @@ type facts struct {
 	around *facts
 	truths map[string]truth
 	ranges map[string]numberRange
-	orders map[string]outcomes
+	// orders are the possible outcomes of a comparison, by its left and its right side.
+	orders map[string]map[string]outcomes
 	// answers are the results that were found out since the last change. A part of a term stands in
 	// many places, and each place asks for it again.
 	answers answers
@@ -61,7 +62,8 @@ func (known *facts) found() *answers {
 
 func newFacts(around *facts) *facts {
 	return &facts{
-		around: around, truths: map[string]truth{}, ranges: map[string]numberRange{}, orders: map[string]outcomes{},
+		around: around, truths: map[string]truth{}, ranges: map[string]numberRange{},
+		orders:     map[string]map[string]outcomes{},
 		impossible: around != nil && around.impossible, changed: false, version: settings.EmptyLength,
 		answers: answers{truths: nil, ranges: nil, outcomes: nil, version: settings.EmptyLength},
 	}
@@ -89,7 +91,7 @@ func (known *facts) rangeOf(text string) numberRange {
 
 func (known *facts) orderOf(left, right string) outcomes {
 	for current := known; current != nil; current = current.around {
-		if found, isKnown := current.orders[left+settings.Space+right]; isKnown {
+		if found, isKnown := current.orders[left][right]; isKnown {
 			return found
 		}
 	}
@@ -312,8 +314,8 @@ func (search *evidence) order(known *facts, left, right string, possible outcome
 	}
 
 	if possible != before {
-		known.orders[left+settings.Space+right] = possible
-		known.orders[right+settings.Space+left] = possible.flipped()
+		known.keepOrder(left, right, possible)
+		known.keepOrder(right, left, possible.flipped())
 		known.change()
 	}
 

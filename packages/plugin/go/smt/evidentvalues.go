@@ -375,7 +375,7 @@ func (search *evidence) compareTerms(known *facts, left, right string) outcomes 
 		return everyOutcome
 	}
 
-	stored := known.orderOf(left, right)
+	stored := known.orderOf(left, right) & known.orderThrough(left, right)
 
 	if head, arguments := search.partsOf(left); head == listChoice {
 		return stored & search.compareBranches(known, arguments, right)
@@ -446,19 +446,19 @@ func (search *evidence) shiftedFrom(known *facts, start string, distance numberR
 		return distance.shiftedOutcomes(search.rangeOf(known, start).spacing())
 	}
 
-	order := known.orderOf(start, other)
+	order := known.orderOf(start, other) & known.orderThrough(start, other)
 	if head, _ := search.partsOf(start); head != "" {
 		order = search.compare(known, start, other)
 	}
 
-	base := search.rangeOf(known, start)
+	base, compared := search.rangeOf(known, start), search.rangeOf(known, other)
 
 	possible := distance.passedOutcomes(order)
-	if base.isFinite() && distance.leaves(base.spacing(), order) {
+	if distance.leaves(base, order) || distance.leaves(compared, order) {
 		possible &^= equal
 	}
 
-	if base.isIntegral && base.isFinite() && search.rangeOf(known, other).isIntegral {
+	if base.isIntegral && base.isFinite() && compared.isIntegral {
 		possible &= distance.integerOutcomes(order)
 	}
 
@@ -466,9 +466,16 @@ func (search *evidence) shiftedFrom(known *facts, start string, distance numberR
 }
 
 // leaves reports whether a distance is so large that a start, which stands on one side of another
-// number or on it, is on this side after it.
-func (known numberRange) leaves(spacing float64, order outcomes) bool {
-	return order&less == noOutcome && known.low >= spacing || order&greater == noOutcome && known.high <= -spacing
+// number or on it, is on this side after it. The range is the one of the start or the one of the
+// other number: a sum with a start beyond the other number is not smaller than the same sum with the
+// other number, because rounding to the nearest keeps the order, and that sum has left the number.
+func (known numberRange) leaves(from numberRange, order outcomes) bool {
+	if !from.isFinite() {
+		return false
+	}
+
+	return order&less == noOutcome && known.low >= from.spacing() ||
+		order&greater == noOutcome && known.high <= -from.spacing()
 }
 
 // shiftedOutcomes are the possible outcomes of the comparison of start + distance with the
