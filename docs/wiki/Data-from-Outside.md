@@ -41,15 +41,17 @@ If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, the plugi
 
 ## A package
 
-Of an installed package the plugin reads the types, and the JavaScript of [some functions](#the-javascript-of-a-package) that the project calls. In the files that TypeScript reads there it reports [a byte that is not valid UTF-8](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-byte--is-not-valid-utf-8) and [a field name in two spellings](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-program-also-writes-this-name-as-). A TypeScript source in `node_modules` that the project imports is analysed like the code of the project, unless `exclude` names its package. Of the result the plugin knows the declared return type, and what the JavaScript proves beyond it: a bare `number` for which it proves nothing needs a guard like the ones above. If the package declares the type as `PositiveOrZeroNumber` and the JavaScript neither proves nor refutes it, the plugin believes it, also when the package is wrong. A function of yours that takes or returns an object type with a condition from the declaration file of an installed package is `CP200`, and so is one with an array, a `Map` or a union that the declaration file gives a name, such as `type Prices = PositiveOrZeroNumber[]`. Write such a type out in your own code. The name `Price` of a declaration `type Price = PositiveOrZeroNumber` counts as the condition type itself, also in `Price[]`. For a package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) the plugin believes no condition, also when its types come from `@types`: every result is an unknown value of its declared type and needs a guard.
+Of an installed package the plugin reads the types, and the JavaScript of [the functions](#the-javascript-of-a-package) that give the project a number, a text or a boolean. In the files that TypeScript reads there it reports [a byte that is not valid UTF-8](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-byte--is-not-valid-utf-8) and [a field name in two spellings](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-program-also-writes-this-name-as-). A TypeScript source in `node_modules` that the project imports is analysed like the code of the project, unless `exclude` names its package. Of the result the plugin knows the declared return type, and what the JavaScript proves beyond it: a bare `number` for which it proves nothing needs a guard like the ones above. If the JavaScript neither proves nor refutes such a result, the call is `CP200`. A function of yours that takes or returns an object type with a condition from the declaration file of an installed package is `CP200`, and so is one with an array, a `Map` or a union that the declaration file gives a name, such as `type Prices = PositiveOrZeroNumber[]`. Write such a type out in your own code. The name `Price` of a declaration `type Price = PositiveOrZeroNumber` counts as the condition type itself, also in `Price[]`. For a package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) the plugin believes no condition, also when its types come from `@types`: every result is an unknown value of its declared type and needs a guard.
 
 ### The JavaScript of a package
 
-For some calls of a function of a package the plugin reads the JavaScript that runs for the import: for forms such as `export function priceOf`, `export const priceOf = () => {}`, a default export, `exports.priceOf = function () {}` and `module.exports = { priceOf }`, when the types of the package give the function one signature with a result such as `number`, `string`, `boolean`, `PositiveOrZeroNumber` or `number | undefined`. It runs nothing of it, and it does not believe a type that a comment there states.
+For some calls of a function of a package the plugin reads the JavaScript that runs for the import: for forms such as `export function priceOf`, `export const priceOf = () => {}`, a default export, `exports.priceOf = function () {}` and `module.exports = { priceOf }`, when its result is declared as `number`, `string`, `boolean`, `PositiveOrZeroNumber`, a literal type such as `"open"`, `null`, `undefined`, or a union of these, also under a type alias of the package. Of a function with several signatures it proves the one that TypeScript takes for the call. It runs nothing of it, and it does not believe a type that a comment there states.
 
-For these calls it does not read the JavaScript, and no message says so ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)): a method of a class or of an object that an ES module exports, a function imported by a name such as `#shop` from the field `imports`, a function with two signatures, and a result such as `"a" | "b"`, `number | null` or `{ size: number }`. It also does not read a package whose name a runner uses for a module of its own, because there the installed file does not run: `punycode`, `util` and `process` in Node.js, `ws` in Bun, `electron` in Electron ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageglobals_test.go)). [An undecided result](#an-undecided-result) says how to guard the result.
+When the JavaScript neither proves nor refutes a result that is a number, a text, a boolean, a `bigint`, a symbol, `null`, `undefined` or a union of these, the build fails with `CP200`, see [An undecided result](#an-undecided-result). The plugin finds these calls by the declaration that TypeScript resolves, not by the form of the code, so a form that it does not follow is `CP200` too.
 
-The plugin follows the called name back to the package: through `priceOf!`, `prices["priceOf"]`, a `const` that holds the function, `await import("pricing")`, `import prices = require("pricing")`, and files of the project that export it again with `export { priceOf } from` or `export * from`. It does not follow a `let`, or an object that the project makes, such as `{ ...prices }`, and it does not read a function that is handed on or called through another one, as in `amounts.map(priceOf)` and `priceOf.call(undefined, amount)` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageimports_test.go)).
+An object, an array, a function, a `Promise`, or a union with one of them, such as `number | Date`, that a function of a package gives is believed as its types declare it, without a message, and so are its fields ([#47](https://github.com/EggProject/easter-proven-ts/issues/47)). Read the field into a `const` and test it. A method of such an object that gives a number, a text or a boolean is `CP200`. The types of the runners Node.js (`@types/node` with `undici-types`) and Bun describe the runner, as the standard library of TypeScript does, and are believed ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageresults_test.go)).
+
+The plugin follows the called name back to the package: through `priceOf!`, `prices["priceOf"]`, a `const` that holds the function, `await import("pricing")`, `import prices = require("pricing")`, and files of the project that export it again with `export { priceOf } from` or `export * from` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageimports_test.go)). A function that is handed on or called through another one, as in `amounts.map(priceOf)`, `priceOf.call(undefined, amount)`, `const own: (amount: number) => number = priceOf` and `{ run: priceOf }` for a field of a function type, is proven or `CP200` at the place where it is handed on ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageresults_test.go)). These forms are `CP200` also when the JavaScript is right: a call through a `let`, or through an object such as `{ ...prices }`; a tagged template; a type predicate such as `value is number`, and `asserts value is number`; and a result whose type is a type parameter.
 
 ```ts
 import { lengthOf, named, priceOf } from "price-tools";
@@ -71,7 +73,7 @@ export function size(text: string): PositiveOrZeroNumber {
 
 Another argument can lack the condition too, also one that always has its type. When the result is `CP200`, store it in a `const`, test it and `throw`.
 
-Of a CommonJS file the plugin checks the result against the declared type, but the caller learns no condition beyond that type, because other code can replace a function in `module.exports` while the program runs. There the result of a function that is declared as `number` always needs a guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagechanges_test.go)).
+Other code can replace a function in `module.exports` of a CommonJS file while the program runs, because [every `require` of a file gives the same object](https://nodejs.org/api/modules.html#caching). So a proven result of such a file counts only when the plugin finds no other code that can do it: these are `CP200`, a package that the project loads and that loads this one, a loaded file that computes the name of a module, such as `require(name)`, and a project that hands the object of the package on or writes into it, such as `Object.assign(prices, { priceOf })` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagepatches_test.go)). The caller learns no condition beyond the declared type: the result of a function that is declared as `number` always needs a guard ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagechanges_test.go)).
 
 The same holds for every function of a package in which one file imports another package, except a module of Node.js that runs no text and loads no file and is imported with `node:`, such as `node:path` (for `path` a bundler for browsers can take the npm package of that name), and for every function of a package in which one file returns, stores or gives away a member whose name is only known at run time, such as `return dates[index]` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagemembers_test.go)).
 
@@ -85,22 +87,64 @@ Do not edit the file in `node_modules`, because the next installation overwrites
 
 ```mermaid
 flowchart TD
-  A["The project calls a function of an installed package"] --> B{"Does the plugin read the JavaScript of this call, and is the package not in exclude?"}
-  B -->|no| T["The declared type is believed, without a message. For a package in exclude the result is an unknown value of that type"]
-  B -->|yes| C["Find every file that the import can run, one for each condition in exports that a runner can take"]
+  A["The project calls a function of an installed package, or hands it on"] --> X{"Is the package in exclude?"}
+  X -->|yes| U["The result is an unknown value of its declared type"]
+  X -->|no| B{"Is the result a number, a text, a boolean, a bigint, a symbol or a union of these, null and undefined?"}
+  B -->|no| T["The declared type is believed, without a message"]
+  B -->|yes| V{"Is the result dropped, or stored in a const of the type unknown?"}
+  V -->|yes| W["Passes. The value is unknown"]
+  V -->|no| Y{"Does the plugin know which function runs, and can it compare its declared result?"}
+  Y -->|no| G["CP200 at the place in the project"]
+  Y -->|yes| C["Find every file that the import can run, one for each condition in exports that a runner can take"]
   C --> D{"What does the JavaScript of these files show?"}
   D -->|"every result has the declared type"| E["Passes. The call has the proven conditions too when the plugin can prove the type of each argument for a number, a text or a boolean, and the package is none of those that the text above excludes"]
   D -->|"a result breaks the type in every one of them"| F["CP100 in each file that can run"]
-  D -->|"neither"| G["The declared type is believed, without a message"]
+  D -->|"neither"| G
 ```
 
 #### An undecided result
 
-It gives no message, and the declared type is believed ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). Store the result of a function of a package in a `const`, test it and `throw` before you use it, also when it is declared with a condition. Test the whole declared type: `!Number.isFinite(price) || price < 0` for a `PositiveOrZeroNumber`, `typeof name !== "string"` for a text. Some results need another step when the value is used with a condition. These were run:
+It is `CP200` at the place in the project, and `reason` names the place in the JavaScript that the proof does not follow. Here `total` gives a value out of a `Map` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-jsx-and-packages/src/package-undecided-result.ts)):
 
-- `number | null`, `number | undefined`, `number | string`, `any` and `unknown`: `throw` when `typeof found !== "number"`, then store `const price = Number(found);` and test `price`. Without the first test a wrong `null` or `""` becomes the price 0. A test of `found` alone is `CP200`.
-- `string | null` and `string | undefined`: `throw` when `typeof found !== "string"`, then store `const name = String(found);` and test `name`. A test of `found` alone is `CP200`.
-- `{ size: number }`: store the field, `const size = box.size;`, and test `size`. A test of `box.size` itself is `CP100`, because the next read of the field can give another value.
+```ts
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+import { total } from "price-tools";
+
+export function next(name: string): PositiveOrZeroNumber {
+  const count = total(name);
+  return count > 5 ? 0 : 1;
+}
+```
+
+```text
+[CP200] Contract not proven for result of total(name) in next.
+  at:          src/package-undecided-result.ts:5
+  function:    next
+  obligation:  result of total(name)
+  condition:   the JavaScript of the package price-tools gives what its types declare
+  hypotheses:  (none)
+  reason:      ../node_modules/price-tools/index.js:9: the proof depends on values the prover does not analyse: counts.get(name)
+  suggestion:  store the result in a const of the type unknown, as in const result: unknown = ..., and test it with typeof before it is used
+```
+
+Store the result in a `const` of the type `unknown`, test it with `typeof`, convert it, and test the condition ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/package-code-correct/src/undecided.ts)):
+
+```ts
+export function countOf(name: string): PositiveOrZeroNumber {
+  const read: unknown = total(name);
+  if (typeof read !== "number") throw new Error("no count");
+  const count = Number(read);
+  if (!Number.isFinite(count) || count < 0) throw new Error("wrong count");
+  return count;
+}
+```
+
+- A text is tested and converted in the same way, with `typeof read !== "string"` and `String(read)`.
+- A result that the project does not use needs nothing: `priceOf(amount);` and `amounts.forEach(priceOf)` pass.
+- In place of `amounts.map(priceOf)` and `priceOf.call(undefined, amount)`, call the function in a callback or a function of your own with the steps above.
+- In place of a type predicate of a package, write the comparison itself, such as `typeof value === "number"`.
+
+Never write `as` to make the message go away, and do not put the package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) for it: the steps above keep the check for each call.
 
 A wrong result is `CP100` only when every file that can run gives one. When the package has `"browser": "./browser.js"` beside `"default": "./index.js"` and only `browser.js` is wrong, the result is undecided, because a project that runs on Node.js never takes that file ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)).
 
@@ -156,7 +200,7 @@ A declaration such as `declare module "shop"`, `declare function` or `declare gl
 
 **A type in a declaration file of the project** has its conditions proven and checked at run time as if it stood in a source.
 
-**Which declaration files belong to the project.** Those whose real path is under no folder named `node_modules`, and those that a file of the project names by their path, such as `./node_modules/shop/index`. In `tsconfig.json`, `files`, `include` and [a path in `types`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go) name a file; an entry of `paths` and a folder in `typeRoots` do not. A real folder `node_modules/shop` that is imported as `shop`, or by a name that `paths` gives it, looks like an installed package, so its declarations are believed where its JavaScript does not decide the result, also when somebody wrote it into the project ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). The declaration files and the JavaScript of a package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) never belong to the project.
+**Which declaration files belong to the project.** Those whose real path is under no folder named `node_modules`, and those that a file of the project names by their path, such as `./node_modules/shop/index`. In `tsconfig.json`, `files`, `include` and [a path in `types`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go) name a file; an entry of `paths` and a folder in `typeRoots` do not. A real folder `node_modules/shop` that is imported as `shop`, or by a name that `paths` gives it, looks like an installed package, so its declarations are [treated as those of a package](#the-javascript-of-a-package), also when somebody wrote it into the project. The declaration files and the JavaScript of a package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) never belong to the project.
 
 **A package of the same workspace** belongs to the project, because npm [links its folder](https://docs.npmjs.com/cli/v11/using-npm/workspaces) into `node_modules`. The import of a value from its declarations is `CP200`, also when TypeScript generated them ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)). Two ways lead out:
 

@@ -97,7 +97,7 @@ func TestWritesOfOwnObjectsStayProven(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
+			expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp,
 				script+"\n"+rightClamp, usedClamp)))
 		})
 	}

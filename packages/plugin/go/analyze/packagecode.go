@@ -16,7 +16,6 @@ import (
 	"unicode/utf8"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	shimvfs "github.com/microsoft/typescript-go/shim/vfs"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
@@ -51,6 +50,8 @@ type packageFunction struct {
 	unread string
 	// missing says why a file that can run beside the readable ones is not read, or is "".
 	missing string
+	// undecided says why the JavaScript neither proves nor refutes the result, or has no reason.
+	undecided packageDoubt
 	// running are the paths of the files that can run, one for each condition of
 	// "exports" and each field that a bundler reads.
 	running []string
@@ -92,8 +93,16 @@ type packageCode struct {
 	again map[*shimast.Symbol]exportsAgain
 	// misread are the files with another text than the one that TypeScript read.
 	misread map[string]bool
-	// unproven are the notes of noteUnproven.
-	unproven []string
+	// byCall are the functions by the name and the signature of a call.
+	byCall map[calledName]*packageFunction
+	// uses are the places where the project believes a result, in the order of the code.
+	uses []*packageUse
+	// disbelieved are the calls whose result nobody believes (isDisbelieved).
+	disbelieved map[*shimast.Node]bool
+	// loads is what whyExportsChange has read, or nil.
+	loads *packageLoads
+	// excluded are the calls through an import of an excluded package, with its name.
+	excluded map[*shimast.Node]string
 	// functions are the functions in the order of their first call.
 	functions []*packageFunction
 }
@@ -123,6 +132,7 @@ func (analyzer *Analyzer) provePackageCode() error {
 		packaged.solver = analyzer.solver.WithLimit(settings.UnstatedConditionLimit)
 	}
 
+	analyzer.reportUses()
 	analyzer.restsOnResolution()
 
 	return closePackageCode(program)
@@ -308,24 +318,29 @@ func (analyzer *Analyzer) filesOfImport(module *importedModule) []string {
 
 func newPackageCode() *packageCode {
 	return &packageCode{
-		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, unproven: nil,
+		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, uses: nil,
+		byCall: map[calledName]*packageFunction{}, disbelieved: map[*shimast.Node]bool{},
+		excluded: map[*shimast.Node]string{}, loads: nil,
 		otherFiles: map[string]otherFiles{}, changeable: map[string]bool{}, misread: map[string]bool{},
 		named: map[packageFunctionName][]*packageFunction{}, files: map[string][]*shimast.SourceFile{},
 		again: map[*shimast.Symbol]exportsAgain{},
 	}
 }
 
-// calledPackageCode finds the functions of installed packages that the project calls, also
-// under another name (importOf).
+// calledPackageCode finds the functions of installed packages that the project calls or hands
+// on, also under another name (importOf).
 func (analyzer *Analyzer) calledPackageCode() *packageCode {
 	code := newPackageCode()
-	known := map[calledName]*packageFunction{}
 
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindCallExpression {
-			analyzer.addCall(code, known, node)
+		switch node.Kind {
+		case shimast.KindCallExpression, shimast.KindTaggedTemplateExpression:
+			analyzer.addResult(code, node)
+		case shimast.KindIdentifier, shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+			analyzer.addHandedOn(code, node)
+		default:
 		}
 
 		node.ForEachChild(visit)
@@ -416,56 +431,6 @@ type calledName struct {
 	imported    packageImport
 }
 
-// addCall adds a call of a name of a package that is not excluded, when the types of the
-// package say that it gives a number, text or boolean.
-func (analyzer *Analyzer) addCall(
-	code *packageCode, known map[calledName]*packageFunction, call *shimast.Node,
-) {
-	imported, isImported := analyzer.importOf(code, call.Expression())
-	if !isImported || analyzer.options.Excluded(newImportedModule("", imported.specifier).packageName) {
-		return
-	}
-
-	declaration, returns := analyzer.packageSignature(call)
-	if declaration == nil {
-		return
-	}
-
-	name := calledName{imported: imported, declaration: declaration}
-	if known[name] == nil {
-		known[name] = code.add(analyzer.newPackageFunction(imported, declaration, returns))
-	}
-
-	code.called[call] = known[name]
-}
-
-// packageSignature returns the declaration of the function of an installed package
-// that a call calls, and its result, or nil when the function has several
-// signatures, belongs to an excluded package, or gives no number, text or boolean.
-func (analyzer *Analyzer) packageSignature(call *shimast.Node) (*shimast.Node, *shape) {
-	signature := analyzer.checker.GetResolvedSignature(call)
-	if signature == nil || signature.Declaration() == nil || signature.Declaration().Type() == nil {
-		return nil, nil
-	}
-
-	declaration := signature.Declaration()
-	if !analyzer.isOfForeignPackage(declaration) {
-		return nil, nil
-	}
-
-	callee := analyzer.checker.GetTypeAtLocation(skipOuter(call.Expression()))
-	if len(analyzer.checker.GetSignaturesOfType(callee, shimchecker.SignatureKindCall)) != singleDeclaration {
-		return nil, nil
-	}
-
-	returns := analyzer.shapeOf(declaration.Type())
-	if inner, _ := optionalInner(returns); inner.kind != shapeScalar {
-		return nil, nil
-	}
-
-	return declaration, returns
-}
-
 // isOfForeignPackage reports whether a declaration stands in the types of an installed
 // package that is neither excluded nor a part of the project.
 func (analyzer *Analyzer) isOfForeignPackage(declaration *shimast.Node) bool {
@@ -488,6 +453,7 @@ func (analyzer *Analyzer) newPackageFunction(
 		declaration: declaration, returns: returns,
 		name: imported.exported, member: imported.member, packageName: module.packageName, folder: "",
 		unread: "", missing: "", hasUnread: false, running: nil, unstated: nil,
+		undecided: packageDoubt{location: "", reason: ""},
 	}
 
 	types, _ := installedPackage(string(sourceFileOf(declaration).FileName()))
@@ -549,6 +515,8 @@ func whyRunnersDiffer(module *importedModule, folders []string) string {
 	switch {
 	case isModuleOfRunner(module.name):
 		return "a runner has a module of its own with this name"
+	case len(folders) == settings.EmptyLength:
+		return "no JavaScript of the package is installed"
 	case len(folders) != singleFolder || !module.isPlain() || namesFolder(module.name):
 		return "not every runner finds the package in the same place"
 	default:
@@ -825,13 +793,4 @@ func closePackageCode(program *driver.Program) error {
 	}
 
 	return nil
-}
-
-// noteUnproven notes that the declared result of a function of a package stays
-// believed, because its code does not prove it.
-func (analyzer *Analyzer) noteUnproven(function *packageFunction, location, reason string) {
-	analyzer.packages.unproven = append(analyzer.packages.unproven, fmt.Sprintf(
-		"%s of the package %s at %s: %s",
-		cmp.Or(function.member, function.name), function.packageName, location, reason,
-	))
 }

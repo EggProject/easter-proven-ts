@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -102,7 +103,7 @@ func (prover *prover) plainCall(
 	prover.exposeAddedArguments(node, callee, receiver, arguments)
 	prover.obligateSettled(then)
 
-	result, found := resultOf(declaration, arguments)
+	result, found := prover.believedResult(node, func() (value, bool) { return resultOf(declaration, arguments) })
 	if found {
 		result = prover.withSplit(result, prover.resultSplit(node, callee, receiver))
 	} else {
@@ -487,6 +488,16 @@ func (prover *prover) callbackRan(node *shimast.Node, receiver value) {
 
 // resolvedCallee is the declaration a call resolves to, or nil and why the
 // call is not analysed.
+// believedResult is the result that the declared type of a call gives, or an unknown value where
+// the project believes nothing of the type of a package.
+func (prover *prover) believedResult(node *shimast.Node, declared func() (value, bool)) (value, bool) {
+	if prover.analyzer.packages.disbelieved[node] {
+		return unknownValue(), true
+	}
+
+	return declared()
+}
+
 type resolvedCallee struct {
 	declaration *shimast.Node
 	reason      string
@@ -501,7 +512,9 @@ func (prover *prover) analysedCallee(node *shimast.Node, calleeName string) reso
 	}
 
 	declaration := signature.Declaration()
-	if packageName := prover.excludedPackage(declaration); packageName != "" {
+
+	packageName := cmp.Or(prover.excludedPackage(declaration), prover.analyzer.packages.excluded[node])
+	if packageName != "" {
 		return resolvedCallee{declaration: nil, reason: calleeName + "(...) from excluded package " + packageName}
 	}
 

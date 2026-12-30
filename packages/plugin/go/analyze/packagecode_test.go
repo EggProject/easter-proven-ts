@@ -26,8 +26,8 @@ const (
 	modulesOfUses   = "node_modules/pricing/package.json"
 	importOfLibrary = "import type { PositiveOrZeroNumber, PositiveNumber } from \"@easter-proven-ts/types\";\n"
 	esModule        = `{ "name": "pricing", "type": "module", "main": "./index.js", "types": "./index.d.ts" }`
-	// notProvenResult starts the note about a result that stays trusted.
-	notProvenResult = "not proven: "
+	// notProvenResult is a part of the CP200 for a result that the JavaScript does not decide.
+	notProvenResult = "condition:   the JavaScript of the package "
 )
 
 // usedLength states the condition of a length that the types of lengthOf do not state.
@@ -44,21 +44,6 @@ func packageOfPrices(types, script, main string) temporaryProject {
 		},
 		links: nil, options: nil, roots: nil, exclude: nil,
 	}
-}
-
-// analyzePackages is analyzeProject with a note for each function of a package whose
-// code does not prove its result, in front of the messages.
-func analyzePackages(test *testing.T, project temporaryProject) []string {
-	test.Helper()
-
-	messages, result := runProject(test, project)
-
-	notes := make([]string, settings.EmptyLength, len(result.UnprovenPackages)+len(messages))
-	for _, reason := range result.UnprovenPackages {
-		notes = append(notes, notProvenResult+reason)
-	}
-
-	return append(notes, messages...)
 }
 
 // withFiles is the project with more files, or others in the place of its own.
@@ -160,7 +145,7 @@ func TestResultsOfPackagesAreProvenFromTheirCode(test *testing.T) {
 				"node_modules/pricing/price.js": "export function priceOf(amount) {\n" +
 					"  return Number.isFinite(amount) && amount > 0 ? amount : 0;\n}\n",
 			})
-			expectMessages(test, analyzePackages(test, project), one.want...)
+			expectMessages(test, analyzeProject(test, project), one.want...)
 		})
 	}
 }
@@ -226,11 +211,11 @@ func TestLyingTypesOfPackagesAreNotProven(test *testing.T) {
 func expectLieNotProven(test *testing.T, script string) {
 	test.Helper()
 
-	messages := analyzePackages(test, packageOfPrices(
+	messages := analyzeProject(test, packageOfPrices(
 		"export declare function lie(text: string): number;\n", script+"\n",
 		"import { lie } from \"pricing\";\nexport function size(text: string): number { return lie(text); }\n"))
 	if len(messages) != singleMessage ||
-		!strings.HasPrefix(messages[settings.FirstElement], notProvenResult) &&
+		!strings.Contains(messages[settings.FirstElement], notProvenResult) &&
 			!strings.HasPrefix(messages[settings.FirstElement], "[CP100]") {
 		test.Errorf("the function counts as proven:\n%s", strings.Join(messages, "\n"))
 	}
@@ -392,7 +377,7 @@ func TestEveryBranchOfAPackageIsProven(test *testing.T) {
 			test.Parallel()
 
 			project := withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp), one.files)
-			expectMessages(test, analyzePackages(test, project), one.want...)
+			expectMessages(test, analyzeProject(test, project), one.want...)
 		})
 	}
 }
@@ -405,7 +390,7 @@ func TestWrongFileBesideAnUndecidedOneIsNoViolation(test *testing.T) {
 	one := packagesWithWrongBranches()["one wrong"]
 	one.files[runningModule] = "export function priceOf(amount) { return JSON.parse(String(amount)); }\n"
 
-	expectMessages(test, analyzePackages(test, withFiles(packageOfPrices(declaredClamp, "", usedClamp), one.files)),
+	expectMessages(test, analyzeProject(test, withFiles(packageOfPrices(declaredClamp, "", usedClamp), one.files)),
 		notProvenResult)
 }
 
@@ -420,7 +405,7 @@ func TestCodeOfAnExcludedPackageIsNotRead(test *testing.T) {
 			"export function price(amount: number): number { return priceOf(amount); }\n")
 	project.exclude = []string{"pricing"}
 
-	expectMessages(test, analyzePackages(test, project))
+	expectMessages(test, analyzeProject(test, project))
 }
 
 // TestCodeOfAPackageBehindALinkIsRead holds that the JavaScript of a package in the
@@ -450,7 +435,7 @@ func TestCodeOfAPackageNeverRuns(test *testing.T) {
 		"import { writeFileSync } from \"node:fs\";\nwriteFileSync("+strconv.Quote(written)+", \"\");\n"+
 			"export function priceOf(amount) { return 0; }\n", usedClamp)
 
-	expectMessages(test, analyzePackages(test, project))
+	expectMessages(test, analyzeProject(test, project))
 
 	_, missingError := os.Stat(written)
 	if !errors.Is(missingError, os.ErrNotExist) {
@@ -513,7 +498,7 @@ func TestLengthsOfTextsThatCanBeMissing(test *testing.T) {
 			test.Parallel()
 
 			project := packageOfPrices(one.types, "export function lengthOf(text) { "+one.body+" }\n", usedLength)
-			expectMessages(test, analyzePackages(test, project), one.want...)
+			expectMessages(test, analyzeProject(test, project), one.want...)
 		})
 	}
 }

@@ -49,8 +49,8 @@ type exportedName struct {
 	name   string
 }
 
-// importOf is the name of a package that an expression stands for.
-func (analyzer *Analyzer) importOf(code *packageCode, node *shimast.Node) (packageImport, bool) {
+// importOf is the name of a package that an expression stands for, or an empty one.
+func (analyzer *Analyzer) importOf(code *packageCode, node *shimast.Node) packageImport {
 	follower := &importFollower{analyzer: analyzer, followed: map[exportedName]bool{}, again: code.again}
 	found := follower.expression(node)
 
@@ -61,10 +61,10 @@ func (analyzer *Analyzer) importOf(code *packageCode, node *shimast.Node) (packa
 	}
 
 	if found == nil || found.module != nil {
-		return packageImport{importing: nil, specifier: "", exported: "", member: ""}, false
+		return packageImport{importing: nil, specifier: "", exported: "", member: ""}
 	}
 
-	return found.ofPackage, true
+	return found.ofPackage
 }
 
 // expression follows an expression, and gives nil for one that is not followed.
@@ -72,7 +72,7 @@ func (follower *importFollower) expression(node *shimast.Node) *importedValue {
 	node = skipOuter(node)
 
 	if node.Kind == shimast.KindIdentifier {
-		return follower.symbol(follower.analyzer.checker.GetSymbolAtLocation(node))
+		return follower.symbol(follower.analyzer.aliasOf(node))
 	}
 
 	if name := accessedName(node); name != nil {
