@@ -91,9 +91,10 @@ flowchart TD
 
 #### An undecided result
 
-It gives no message, and the declared type is believed ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). Store the result of a function of a package in a `const`, test it and `throw` before you use it, also when it is declared with a condition. Test the whole declared type: `!Number.isFinite(price) || price < 0` for a `PositiveOrZeroNumber`, `typeof name !== "string"` for a text. Two results need another step before the test, when the value is used with a condition:
+It gives no message, and the declared type is believed ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). Store the result of a function of a package in a `const`, test it and `throw` before you use it, also when it is declared with a condition. Test the whole declared type: `!Number.isFinite(price) || price < 0` for a `PositiveOrZeroNumber`, `typeof name !== "string"` for a text. Some results need another step when the value is used with a condition. These were run:
 
-- `number | null` and `number | undefined`: `throw` for `null` or `undefined` first, then store `const price = Number(found);` and test `price`. A test of `found` itself is `CP200`.
+- `number | null`, `number | undefined`, `number | string`, `any` and `unknown`: `throw` when `typeof found !== "number"`, then store `const price = Number(found);` and test `price`. Without the first test a wrong `null` or `""` becomes the price 0. A test of `found` alone is `CP200`.
+- `string | null` and `string | undefined`: `throw` when `typeof found !== "string"`, then store `const name = String(found);` and test `name`. A test of `found` alone is `CP200`.
 - `{ size: number }`: store the field, `const size = box.size;`, and test `size`. A test of `box.size` itself is `CP100`, because the next read of the field can give another value.
 
 A wrong result is `CP100` only when every file that can run gives one. When the package has `"browser": "./browser.js"` beside `"default": "./index.js"` and only `browser.js` is wrong, the result is undecided, because a project that runs on Node.js never takes that file ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)).
