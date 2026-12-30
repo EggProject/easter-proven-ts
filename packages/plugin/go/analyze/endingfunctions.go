@@ -98,12 +98,22 @@ func (group *endingGroup) members() map[string]endingFunction {
 	for _, owner := range listedNames(group.owners) {
 		for _, name := range listedNames(group.names) {
 			function := group.behaviour
-			function.clause = group.prefix + strings.ToLower(name)
+			function.clause = group.prefix + anchorOf(group.prefix, name)
 			functions[owner+memberSeparator+name] = function
 		}
 	}
 
 	return functions
+}
+
+// anchorOf is the end of the address of a function. The standards write it in small letters, and only the
+// one of the files keeps the letters of the name (https://w3c.github.io/FileAPI/#dfn-readAsText).
+func anchorOf(prefix, name string) string {
+	if strings.HasPrefix(prefix, settings.FileAddress) {
+		return name
+	}
+
+	return strings.ToLower(name)
 }
 
 // listedNames are the names in a list that spaces separate.
