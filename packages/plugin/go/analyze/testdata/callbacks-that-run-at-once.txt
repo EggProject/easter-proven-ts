@@ -8,6 +8,7 @@ const saved: Good[] = [];
 export function run(list: number[]): void { const item: Good = { price: 1 }; const own = (_one: number): void => { item.price = 2; }; list.forEach(own); saved.push(item); }
 
 === a callback under its own name in a project that sets a member under an unknown name
+want: Contract not proven for value assigned to target[name] in fill
 end not proven: for the recursion visit -> visit.
 interface Tree { value: number; children: Tree[] }
 export function fill(target: object, name: string, value: unknown): void { Reflect.set(target, name, value); }
@@ -88,11 +89,13 @@ export class Channel { forEach(callback: (value: number) => void): void { later.
 export function run(all: Map<string, number>, list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); all.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
 
 === a callback in a project that defines a property under an unknown name
+want: Contract not proven for value assigned to target[name] in fill
 const saved: Good[] = [];
 export function fill(target: object, name: string, value: () => void): void { Object.defineProperty(target, name, { value }); }
 export function run(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
 
 === a callback in a project that sets a member under an unknown name
+want: Contract not proven for value assigned to target[name] in fill
 const saved: Good[] = [];
 export function fill(target: object, name: string, value: unknown): void { Reflect.set(target, name, value); }
 export function run(list: number[]): void { const item: Good = { price: 1 }; list.forEach((_one: number): void => { item.price = 2; }); saved.push(item); }
