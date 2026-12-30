@@ -51,6 +51,8 @@ func (analyzer *Analyzer) keyOf(access *shimast.Node) writtenKey {
 
 // writtenPlace is a field or an element that the loop gives another value.
 type writtenPlace struct {
+	// access is the expression that is written.
+	access *shimast.Node
 	// object is the expression of the object, or nil when the code does not show it.
 	object *shimast.Node
 	key    writtenKey
@@ -68,7 +70,7 @@ func (found *growth) writes(access *shimast.Node) {
 	}
 
 	found.written = append(found.written, writtenPlace{
-		object: access.Expression(), key: found.analyzer.keyOf(access), isNumber: isNumber,
+		access: access, object: access.Expression(), key: found.analyzer.keyOf(access), isNumber: isNumber,
 	})
 }
 

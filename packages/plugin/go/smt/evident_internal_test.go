@@ -280,9 +280,9 @@ func sameNumbers(left, right number) condition {
 
 // randomQuestion are some hypotheses, a goal, and their query.
 type randomQuestion struct {
+	goal       condition
 	hypotheses []condition
 	query      Query
-	goal       condition
 }
 
 func (current *questions) next() *randomQuestion {
@@ -291,7 +291,7 @@ func (current *questions) next() *randomQuestion {
 	goal := current.condition(current.depth())
 	question := &randomQuestion{
 		goal: goal, hypotheses: nil,
-		query: Query{Declarations: nil, Hypotheses: nil, Observe: nil, Goal: goal.term},
+		query: Query{Declarations: nil, Hypotheses: nil, Observe: nil, Limit: settings.EmptyLength, Goal: goal.term},
 	}
 
 	for index := range constantsOfQuestion {
@@ -334,7 +334,8 @@ func TestNothingFalseIsEvident(test *testing.T) {
 
 	for range settings.RoundsOfQuestions {
 		asked := current.next()
-		if !Evident(&asked.query, []Term{asked.query.Goal})[settings.FirstElement] {
+		if !Evident(&asked.query, []Term{asked.query.Goal})[settings.FirstElement] &&
+			!EvidentInCases(&asked.query, asked.query.Goal) {
 			continue
 		}
 
@@ -361,7 +362,8 @@ func TestTrialsComputeTheTerms(test *testing.T) {
 		asked, chosen := current.next(), current.values()
 		attempt := trial{
 			search:       newEvidence(&asked.query, []Term{asked.goal.term}),
-			computations: trialOperations(), constants: map[string]any{}, values: map[string]any{},
+			computations: trialOperations(), constants: map[string]any{}, calculated: nil,
+			values: map[string]any{},
 		}
 
 		for index := range constantsOfQuestion {

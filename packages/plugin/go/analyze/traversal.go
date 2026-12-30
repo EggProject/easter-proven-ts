@@ -146,7 +146,7 @@ func (analyzer *Analyzer) endOfTraversal(found *traversal) string {
 		others:     found.waits || analyzer.runsOthers(found.code, found.whole),
 		generators: map[*shimast.Node]bool{}, present: analyzer.presentKeys(found.keys),
 		reader: nil, lent: map[*shimast.Symbol]*shimast.Node{},
-		isShared: found.isShared, started: nil,
+		isShared: found.isShared, started: nil, longest: settings.Zero,
 	}
 
 	for _, name := range found.values {
@@ -396,7 +396,7 @@ func leavesFunction(statement *shimast.Node) bool {
 // exitsBehind are the ways out of the statements of a block that stand behind one of them.
 func (analyzer *Analyzer) exitsBehind(block, statement *shimast.Node) exits {
 	statements := block.Statements()
-	search := analyzer.newPathSearch(func(*shimast.Node) bool { return false })
+	search := analyzer.everyWay()
 
 	return search.inAll(statements[slices.Index(statements, statement)+singleArgument:])
 }

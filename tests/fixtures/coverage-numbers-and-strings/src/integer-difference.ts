@@ -11,3 +11,7 @@ export function distanceTested(left: PositiveOrZeroInteger, right: PositiveOrZer
   }
   return result;
 }
+
+export function distanceWrong(left: PositiveOrZeroInteger, right: PositiveOrZeroInteger): PositiveOrZeroInteger {
+  return left > right ? right - left : left - right;
+}

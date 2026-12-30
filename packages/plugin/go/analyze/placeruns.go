@@ -349,18 +349,67 @@ func (graph *callGraph) ending() map[string]endingFunction {
 	return graph.listed
 }
 
+// heldMethod is what a constant holds as a method of the library, which its call runs: the
+// Math.min of const low = Math.min, and the list.push of const put = list.push.bind(list), where the
+// variable list stands for the same object as long as put exists. Every other callee is given back
+// as it is.
+func (analyzer *Analyzer) heldMethod(callee *shimast.Node) *shimast.Node {
+	symbol := analyzer.variableOf(callee)
+	if symbol == nil || !isConstant(symbol) || symbol.ValueDeclaration().Initializer() == nil {
+		return callee
+	}
+
+	held := skipOuter(symbol.ValueDeclaration().Initializer())
+	if held.Kind == shimast.KindPropertyAccessExpression && analyzer.isPlatformName(skipOuter(held.Expression())) {
+		return held
+	}
+
+	if method := analyzer.boundMethod(held); method != nil && (outerFunction(symbol.ValueDeclaration()) == nil ||
+		analyzer.runsWith(callee, symbol.ValueDeclaration())) {
+		return method
+	}
+
+	return callee
+}
+
+// boundMethod is the list.push of list.push.bind(list), or nil: the object of the method is the one that
+// it is bound to, and a variable holds it that never gets another value.
+func (analyzer *Analyzer) boundMethod(bind *shimast.Node) *shimast.Node {
+	if bind.Kind != shimast.KindCallExpression || !analyzer.runsPlainly(bind, bindMethod) ||
+		len(bind.Arguments()) != singleArgument {
+		return nil
+	}
+
+	method := skipOuter(skipOuter(bind.Expression()).Expression())
+	if method.Kind != shimast.KindPropertyAccessExpression {
+		return nil
+	}
+
+	object := analyzer.variableOf(method.Expression())
+	if object == nil || object != analyzer.variableOf(bind.Arguments()[settings.FirstArgument]) ||
+		analyzer.isAssignedAnywhere(object) {
+		return nil
+	}
+
+	return method
+}
+
 // libraryCall is the name of the function of the library that a call or a new names, when
 // this is a function that ends and that the program gives no other value, or "".
 func (analyzer *Analyzer) libraryCall(call *shimast.Node) string {
 	declaration := analyzer.declarationOfCall(call)
-	if analyzer.recursion == nil || declaration == nil || !isPlatformFile(sourceFileOf(declaration)) ||
-		analyzer.isReplacedCallee(calleeOf(call)) {
+	if analyzer.recursion == nil || declaration == nil || !isPlatformFile(sourceFileOf(declaration)) {
+		return ""
+	}
+
+	callee := analyzer.heldMethod(calleeOf(call))
+	if analyzer.isReplacedCallee(callee) {
 		return ""
 	}
 
 	name := listedName(libraryName(declaration))
 	if _, isListed := analyzer.recursion.graph.ending()[name]; !isListed ||
-		!analyzer.recursion.graph.onlyReads(name) && !analyzer.belongsToOwner(calleeOf(call), name) {
+		!analyzer.recursion.graph.onlyReads(name) && !analyzer.belongsToOwner(callee, name) {
 		return ""
 	}
 
@@ -509,15 +558,119 @@ func movesLastIndex(name string) bool {
 	return owner == regularExpressionName || owner == stringObject && slices.Contains(ofText, method)
 }
 
+// namesPlatformMember reports whether an expression reads a member that the platform declares, such as
+// Math.floor or list.push.
+func (analyzer *Analyzer) namesPlatformMember(expression *shimast.Node) bool {
+	name := accessedName(expression)
+	if name == nil {
+		return false
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+
+	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength && isPlatformSymbol(symbol)
+}
+
+// isListedFunction reports whether an expression names a function of the platform that is in the list
+// of the functions that end, such as Math.ceil, or chooses between such functions.
+func (analyzer *Analyzer) isListedFunction(function *shimast.Node) bool {
+	function = skipOuter(function)
+	if functions := choicesOf(function); functions != nil {
+		return all(functions, analyzer.isListedFunction)
+	}
+
+	object, name := function, function
+
+	if isMemberAccess(function) {
+		object, name = skipOuter(function.Expression()), accessedName(function)
+	}
+
+	if name == nil || object.Kind != shimast.KindIdentifier || analyzer.isReplaced(name.Text()) ||
+		!analyzer.isGlobalLibrary(object) {
+		return false
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength || !isPlatformSymbol(symbol) {
+		return false
+	}
+
+	return analyzer.isListedDeclaration(symbol.Declarations()[settings.FirstElement])
+}
+
+// isListedDeclaration reports whether a declaration of the platform is in the list of the functions
+// that end.
+func (analyzer *Analyzer) isListedDeclaration(declaration *shimast.Node) bool {
+	_, isListed := analyzer.recursion.graph.ending()[listedName(libraryName(declaration))]
+
+	return isListed
+}
+
+// choosesLibraryClass reports whether new makes an object of one of several classes of the library,
+// without arguments, as in new (isWeak ? WeakSet : Set)(): no code of the program runs then.
+func (analyzer *Analyzer) choosesLibraryClass(made *shimast.Node) bool {
+	classes := choicesOf(skipOuter(made.Expression()))
+
+	return classes != nil && len(made.Arguments()) == settings.EmptyLength &&
+		all(classes, func(class *shimast.Node) bool { return analyzer.isGlobalLibrary(skipOuter(class)) })
+}
+
+// codeCalled is the function of the project that a call always runs, itself or through a method
+// that hands its arguments on, or nil.
+func (analyzer *Analyzer) codeCalled(call, callee *shimast.Node) *shimast.Node {
+	if function := analyzer.calledCode(call, callee); function != nil {
+		return function
+	}
+
+	return analyzer.functionHandedOn(call)
+}
+
+// functionHandedOn is the function of the project that a call runs through a method that hands its
+// arguments on, as in add.call(undefined, 1), add.apply(undefined, [1]), add.bind(undefined, 1)() and
+// Reflect.apply(add, undefined, [1]), or nil. argumentsGiven says which values it gets.
+func (analyzer *Analyzer) functionHandedOn(call *shimast.Node) *shimast.Node {
+	callee := skipOuter(call.Expression())
+
+	var function *shimast.Node
+
+	switch {
+	case callee.Kind == shimast.KindCallExpression:
+		return analyzer.functionBound(call)
+	case callee.Kind != shimast.KindPropertyAccessExpression:
+		return nil
+	case analyzer.reflects(callee) && !analyzer.isReplaced(applyMethod) &&
+		len(call.Arguments()) > settings.EmptyLength:
+		function = call.Arguments()[settings.FirstArgument]
+	case analyzer.runsPlainly(call, callMethod) || analyzer.runsPlainly(call, applyMethod):
+		function = callee.Expression()
+	default:
+		return nil
+	}
+
+	return analyzer.functionValue(function)
+}
+
+// bindsForCall reports whether a call is add.bind(undefined, 1) in add.bind(undefined, 1)(): it only
+// makes a function, and functionHandedOn knows which one runs then.
+func (analyzer *Analyzer) bindsForCall(bind *shimast.Node) bool {
+	call := withOuter(bind).Parent
+
+	return call.Kind == shimast.KindCallExpression && skipOuter(call.Expression()) == bind &&
+		analyzer.functionBound(call) != nil
+}
+
 // takesKnownArguments reports whether no argument of a call of the library runs code that
-// the call graph does not show at the call: a function has to be written there or be one
-// that a name always stands for, and what is read element by element has to be a list, a
+// the call graph does not show at the call: a function that the library calls has to be written
+// there or be one that a name always stands for, and what is read element by element has to be a list, a
 // Set or a Map, because the code of a generator belongs to the place that made it.
 func (analyzer *Analyzer) takesKnownArguments(call *shimast.Node) bool {
 	signature := analyzer.checker.GetResolvedSignature(call)
 
 	for position, argument := range call.Arguments() {
-		if !analyzer.isKnownArgument(argument, analyzer.walksParameter(signature, position)) {
+		if !analyzer.isKnownArgument(argument, analyzer.walksParameter(signature, position)) ||
+			argument.Kind != shimast.KindSpreadElement && analyzer.typeMayBeCallable(
+				analyzer.checker.GetTypeAtLocation(argument),
+			) && !analyzer.isKnownFunction(argument) && analyzer.callsArgument(call, position) {
 			return false
 		}
 	}
@@ -525,16 +678,48 @@ func (analyzer *Analyzer) takesKnownArguments(call *shimast.Node) bool {
 	return true
 }
 
+// callsArgument reports whether a function of the library can call an argument itself. One
+// that keeps functions like every other value calls none, such as push, and the others call
+// only what they declare as a function: String, JSON.stringify and console.error read what
+// they get, and the call graph shows the members that run then.
+func (analyzer *Analyzer) callsArgument(call *shimast.Node, position int) bool {
+	name := analyzer.libraryCall(call)
+	if name == "" {
+		return true
+	}
+
+	if analyzer.recursion.graph.ending()[name].callbacks == keepsCallbacks {
+		return false
+	}
+
+	declared := analyzer.declaredParameter(analyzer.checker.GetResolvedSignature(call), position)
+
+	return declared == nil || analyzer.declaresFunction(declared)
+}
+
+// declaresFunction reports whether a type names a function. The types any and unknown, and a
+// type variable without a limit, take every value and name none.
+func (analyzer *Analyzer) declaresFunction(declared *shimchecker.Type) bool {
+	switch {
+	case declared.Flags()&shimchecker.TypeFlagsTypeParameter != noFlags:
+		limit := analyzer.checker.GetBaseConstraintOfType(declared)
+
+		return limit != nil && limit != declared && analyzer.declaresFunction(limit)
+	case declared.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
+		return slices.ContainsFunc(declared.Types(), analyzer.declaresFunction)
+	case saysNothing(declared):
+		return false
+	default:
+		return analyzer.typeMayBeCallable(declared) ||
+			declared.Symbol() != nil && declared.Symbol().Name() == functionTypeName
+	}
+}
+
 // isKnownArgument is takesKnownArguments for one argument, whose elements the library reads
 // when it isWalked.
 func (analyzer *Analyzer) isKnownArgument(argument *shimast.Node, isWalked bool) bool {
 	if argument.Kind == shimast.KindSpreadElement {
 		return analyzer.iteratesKnown(argument.Expression())
-	}
-
-	if analyzer.typeMayBeCallable(analyzer.checker.GetTypeAtLocation(argument)) &&
-		!analyzer.isKnownFunction(argument) {
-		return false
 	}
 
 	return !isWalked || !analyzer.isReadArgument(argument, "") || analyzer.iteratesKnown(argument)

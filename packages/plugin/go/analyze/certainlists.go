@@ -26,31 +26,81 @@ func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
 		analyzer: analyzer, fields: map[*shimast.Symbol]bool{}, parameters: map[*shimast.Symbol]bool{},
 	}
 
-	return analyzer.readsAsList(expression) && search.isCertain(expression)
+	return analyzer.readsAsList(expression) && (search.isCertain(expression) || analyzer.guardsList(expression))
 }
 
 // guardsList makes the emitted code check that the value whose length is read is a list or a text,
-// and reports whether it can. The proof knows every object of the program that can stand there,
-// and none of them is something else; only one of another program can be, and the check at the
-// entry does not see the parts of a type that an argument or a mapping makes: Node<number>,
-// Readonly<Tree>.
-func (analyzer *Analyzer) guardsList(length *shimast.Node) bool {
-	list := length.Expression()
-	if length.Flags&shimast.NodeFlagsOptionalChain != noFlags || outerAssertion(list) != nil ||
-		!analyzer.isStatedOutside(list) || !analyzer.readsAsList(list) {
+// and reports whether it can: the program itself puts nothing else there, so only an object of
+// another program can be something else. The check at the entry of a function sees a place once, and
+// does not see the parts of a type that an argument or a mapping makes: Node<number>, Readonly<Tree>.
+// Without a value, reading the length throws, and nothing behind it runs, except in an optional chain.
+func (analyzer *Analyzer) guardsList(expression *shimast.Node) bool {
+	if expression.Parent.Flags&shimast.NodeFlagsOptionalChain != noFlags || outerAssertion(expression) != nil {
+		return false
+	}
+
+	if analyzer.isCheckedView(expression) {
+		analyzer.guardType(expression, isView)
+
+		return true
+	}
+
+	if !analyzer.holdsOnlyLists(expression) && !analyzer.isHeldList(expression) {
+		return false
+	}
+
+	analyzer.guardType(expression, isList)
+
+	return true
+}
+
+// holdsOnlyLists reports whether every object of the program that can stand in a parameter or in a
+// member is known, and each of them is a list.
+func (analyzer *Analyzer) holdsOnlyLists(list *shimast.Node) bool {
+	if !analyzer.isStatedOutside(list) {
 		return false
 	}
 
 	search := &originSearch{analyzer: analyzer, fields: nil, parameters: nil}
-
 	objects := analyzer.objectsOf(list)
-	if len(objects) == settings.EmptyLength || slices.ContainsFunc(objects, search.isOtherObject) {
+
+	return len(objects) > settings.EmptyLength && !slices.ContainsFunc(objects, search.isOtherObject)
+}
+
+// isHeldList reports whether an expression comes from a place whose type is checked: a field, an
+// element or a result. A program that makes a list with a length of its own, by a class, a Proxy or
+// an assertion, is told so when it is built.
+func (analyzer *Analyzer) isHeldList(expression *shimast.Node) bool {
+	return analyzer.trustOf(expression).checked && analyzer.fixedKind(expression) == noGuard &&
+		!analyzer.declaresMember(lengthProperty) && analyzer.replacedOperationOf(expression, lengthProperty) == "" &&
+		analyzer.isReadFromPlace(expression)
+}
+
+// isReadFromPlace reports whether an expression, or the one that gives a constant its value, reads a
+// field, an element or a value of a Map, or is a list written in the code. A call can give a list
+// that the program shows to be none, and so can an assertion.
+func (analyzer *Analyzer) isReadFromPlace(expression *shimast.Node) bool {
+	if outerAssertion(expression) != nil {
 		return false
 	}
 
-	analyzer.guardType(list, isList)
+	expression = skipOuter(expression)
 
-	return true
+	if sides := choicesOf(expression); sides != nil {
+		return all(sides, analyzer.isReadFromPlace)
+	}
+
+	switch expression.Kind {
+	case shimast.KindIdentifier:
+		symbol := analyzer.variableOf(expression)
+
+		return symbol != nil && isNamedConstant(symbol.ValueDeclaration()) &&
+			analyzer.isReadFromPlace(symbol.ValueDeclaration().Initializer())
+	case shimast.KindCallExpression:
+		return analyzer.receiverOf(expression, getMethod) != nil
+	default:
+		return isMemberRead(expression) || isWrittenList(expression.Kind)
+	}
 }
 
 func (search *originSearch) isCertain(expression *shimast.Node) bool {
@@ -149,10 +199,10 @@ func (search *originSearch) isCertainRead(expression *shimast.Node) bool {
 		return search.analyzer.makesCertainList(expression)
 	case shimast.KindCallExpression:
 		return search.isCertainCall(expression) || search.analyzer.readsGroup(expression)
-	case shimast.KindConditionalExpression:
-		branches := expression.AsConditionalExpression()
+	case shimast.KindConditionalExpression, shimast.KindBinaryExpression:
+		choices := choicesOf(expression)
 
-		return search.isCertain(branches.WhenTrue) && search.isCertain(branches.WhenFalse)
+		return len(choices) > settings.EmptyLength && all(choices, search.isCertain)
 	case shimast.KindPropertyAccessExpression:
 		return search.isCertainField(expression) || search.analyzer.readsNewValue(expression)
 	case shimast.KindIdentifier:

@@ -82,7 +82,7 @@ func (found *structures) takenByStep(loop *shimast.Node) *takenElement {
 		return nil
 	}
 
-	next := assignmentWith(loop.AsForStatement().Incrementor, func(target *shimast.Node) bool {
+	next := found.assignmentWith(loop.AsForStatement().Incrementor, func(target *shimast.Node) bool {
 		return found.analyzer.valueSymbol(target) == symbol
 	}).AsBinaryExpression().Right
 
@@ -97,18 +97,15 @@ func (found *structures) takenByStep(loop *shimast.Node) *takenElement {
 
 // assignmentWith is the plain assignment to a variable that is asked for among the parts of an
 // expression which always run, or nil.
-func assignmentWith(expression *shimast.Node, asked func(target *shimast.Node) bool) *shimast.Node {
-	var assignment *shimast.Node
+func (found *structures) assignmentWith(
+	expression *shimast.Node, asked func(target *shimast.Node) bool,
+) *shimast.Node {
+	return firstPart(expression, func(node *shimast.Node) bool {
+		target := writtenVariable(node)
 
-	evaluates(expression, func(node *shimast.Node) bool {
-		if target := writtenVariable(node); target != nil && asked(target) {
-			assignment = node
-		}
-
-		return assignment != nil
+		return target != nil && asked(target) &&
+			found.analyzer.newPathSearch(func(part *shimast.Node) bool { return part == node }).always(expression)
 	})
-
-	return assignment
 }
 
 // takenByCondition are the elements that the condition of a loop takes in front of every round, as in
@@ -122,7 +119,7 @@ func (found *structures) takenByCondition(loop *shimast.Node) []*takenElement {
 	var all []*takenElement
 
 	for _, part := range conjunctsOf(condition) {
-		if taken := found.takenBy(loop, assignmentWith(part, isAnyVariable), nil); taken != nil {
+		if taken := found.takenBy(loop, found.assignmentWith(part, isAnyVariable), nil); taken != nil {
 			all = append(all, taken)
 		}
 	}
@@ -144,7 +141,7 @@ func (found *structures) takenInBody(loop *shimast.Node) []*takenElement {
 	for _, statement := range loop.Statement().AsBlock().Statements.Nodes {
 		all = append(all, found.takenByStatement(loop, statement)...)
 
-		if continues(statement, loop) {
+		if found.continues(statement, loop) {
 			break
 		}
 	}
@@ -240,7 +237,7 @@ func (found *structures) leavesWithout(loop, place *shimast.Node, isTaken func(n
 			return true
 		}
 
-		if continues(statement, loop) {
+		if found.continues(statement, loop) {
 			return false
 		}
 	}
@@ -252,8 +249,8 @@ func (found *structures) leavesWithout(loop, place *shimast.Node, isTaken func(n
 func (found *structures) leavesBy(
 	choice *shimast.IfStatement, loop *shimast.Node, isTaken func(node *shimast.Node) bool,
 ) bool {
-	return found.isMissingIn(choice.Expression, isTaken) && leavesLoop(choice.ThenStatement, loop) ||
-		found.isDefinedIn(choice.Expression, isTaken) && leavesLoop(choice.ElseStatement, loop)
+	return found.isMissingIn(choice.Expression, isTaken) && found.leavesLoop(choice.ThenStatement, loop) ||
+		found.isDefinedIn(choice.Expression, isTaken) && found.leavesLoop(choice.ElseStatement, loop)
 }
 
 // stepVariable is the variable that a for loop declares with a value and that only its last
@@ -268,7 +265,7 @@ func (found *structures) stepVariable(loop *shimast.Node) *shimast.Symbol {
 		return nil
 	}
 
-	step := assignmentWith(head.Incrementor, isAnyVariable)
+	step := found.assignmentWith(head.Incrementor, isAnyVariable)
 	if step == nil {
 		return nil
 	}

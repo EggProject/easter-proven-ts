@@ -201,8 +201,8 @@ func TestExhaustedResourceLimitIsUnproven(test *testing.T) {
 
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ExhaustedResourceLimit}
 	result := analyzeWithSolver(test, `
-export function applyDiscount(total: PositiveOrZeroNumber, discount: PositiveOrZeroNumber): PositiveOrZeroNumber {
-  return discount >= total ? 0 : total - discount;
+export function twiceTheRest(total: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return (total % 3) * 2;
 }
 `, solver)
 

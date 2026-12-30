@@ -24,7 +24,7 @@ func conditionsInARow(conditions int) string {
 		name: "", steps: conditions,
 		start: "export function count(first: number): PositiveOrZeroNumber {\n  let total: number = 0;\n",
 		step:  "  if (first > #) { total = total + 1; }\n",
-		end:   "  return total >= 0 ? total : 0;\n}\n",
+		end:   "  return first > total ? first - total : 0;\n}\n",
 	}
 
 	return program.text(conditions)

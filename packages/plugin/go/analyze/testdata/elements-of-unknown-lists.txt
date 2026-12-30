@@ -24,7 +24,6 @@ class H { public all: Good[] = []; public add(p: PositiveOrZeroNumber): void { t
   const g = make(p); this.all.push(g); } }
 
 === super fits
-end not proven: for the spread of more in L.push
 class L extends Array<Good> { public override push(...more: Good[]): number { return super.push(...more);
   } }
 

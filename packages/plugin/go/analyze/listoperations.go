@@ -494,7 +494,7 @@ func (analyzer *Analyzer) namesWrittenBy(call *shimast.Node, name string) []stri
 
 		return namesInherited(others[settings.FirstElement])
 	case name == assignMethod:
-		return withoutEndedStep(analyzer.namesGivenBy(analyzer.typesOf(others)), others)
+		return withoutLength(withoutEndedStep(analyzer.namesGivenBy(analyzer.typesOf(others)), others))
 	case name == definePropertiesMethod:
 		return withElements(analyzer.namesGivenBy(analyzer.typesOf(others)))
 	case name == definePropertyMethod &&
@@ -503,6 +503,13 @@ func (analyzer *Analyzer) namesWrittenBy(call *shimast.Node, name string) []stri
 	default:
 		return analyzer.namesOf(others[settings.FirstElement])
 	}
+}
+
+// withoutLength leaves out length: Object.assign writes a value, and the length of a list is a field of
+// its own that stays a length (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraysetlength).
+// Whether the list gets longer is asked where the call stands.
+func withoutLength(names []string) []string {
+	return slices.DeleteFunc(names, func(name string) bool { return name == lengthProperty })
 }
 
 // withElements gives nil when one of the names of getters can be the place of an element: code of

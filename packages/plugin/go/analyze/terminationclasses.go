@@ -88,23 +88,48 @@ func callsBaseClass(call *shimast.Node) bool {
 // constructsPlainly reports whether the constructor of a class of the library that a
 // class of the project extends runs no code of the project. The one of a Set calls add
 // for each element, which the class can replace, and the one of a Promise calls what it
-// gets, so only an error with a text and a list, a Set or a Map without elements are
-// known.
+// gets, so only an error with a text and its cause, and a list, a Set or a Map without
+// elements are known. An error reads the member cause of its second argument and converts
+// nothing else of it (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-installerrorcause).
 func (analyzer *Analyzer) constructsPlainly(base *shimast.Node, arguments []*shimast.Node) bool {
 	if base.Kind != shimast.KindIdentifier || !analyzer.isGlobalLibrary(base) {
 		return false
 	}
 
-	switch base.Text() {
-	case errorTypeName, rangeErrorTypeName, "SyntaxError", typeErrorTypeName:
+	switch name := base.Text(); {
+	case slices.Contains(errorsWithCause(), name):
+		if len(arguments) > singleArgument && analyzer.givesPlainCause(arguments[settings.SecondArgument]) {
+			arguments = arguments[:settings.SecondArgument]
+		}
+
 		return analyzer.arePrimitive(arguments) && !slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
 			return outerAssertion(argument) != nil
 		})
-	case arrayTypeName, mapTypeName, setTypeName:
+	case slices.Contains([]string{arrayTypeName, mapTypeName, setTypeName}, name):
 		return len(arguments) == settings.EmptyLength
 	default:
 		return false
 	}
+}
+
+// errorsWithCause are the classes of the errors whose constructor gets a message and its options
+// (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-nativeerror).
+func errorsWithCause() []string {
+	return []string{
+		errorTypeName, "EvalError", rangeErrorTypeName, "ReferenceError", "SyntaxError", typeErrorTypeName, "URIError",
+	}
+}
+
+// givesPlainCause reports whether an argument is an object with written names and values, of which
+// the constructor of an error reads the member cause without running code.
+func (analyzer *Analyzer) givesPlainCause(argument *shimast.Node) bool {
+	return argument.Kind == shimast.KindObjectLiteralExpression &&
+		len(analyzer.accessorsNamed("cause", readAccess, nil)) == settings.EmptyLength &&
+		!slices.ContainsFunc(argument.AsObjectLiteralExpression().Properties.Nodes, func(member *shimast.Node) bool {
+			return member.Kind != shimast.KindShorthandPropertyAssignment &&
+				(member.Kind != shimast.KindPropertyAssignment || member.Name().Kind != shimast.KindIdentifier ||
+					member.Name().Text() == ancestorMember)
+		})
 }
 
 // inConstruction searches the code that new runs for a class of the project.
@@ -313,7 +338,7 @@ func (analyzer *Analyzer) classNamed(name *shimast.Node) *shimast.Node {
 // declaredClass is the declaration of the class that a name stands for, or nil, also
 // when code assigns another value to this name.
 func (analyzer *Analyzer) declaredClass(name *shimast.Node) *shimast.Node {
-	symbol := analyzer.namedVariable(name)
+	symbol := analyzer.namedVariable(memberOfModule(analyzer, name))
 	if symbol == nil || symbol.ValueDeclaration() == nil ||
 		symbol.ValueDeclaration().Kind != shimast.KindClassDeclaration ||
 		!analyzer.isProjectFile(sourceFileOf(symbol.ValueDeclaration())) || analyzer.isAssignedAnywhere(symbol) {
@@ -321,4 +346,56 @@ func (analyzer *Analyzer) declaredClass(name *shimast.Node) *shimast.Node {
 	}
 
 	return symbol.ValueDeclaration()
+}
+
+// memberOfModule is the name behind the namespace of a module, such as Shape in shapes.Shape with
+// import * as shapes, or the expression itself. Only its module gives such a name a value
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-module-namespace-exotic-objects).
+func memberOfModule(analyzer *Analyzer, expression *shimast.Node) *shimast.Node {
+	expression = skipOuter(expression)
+	if expression.Kind != shimast.KindPropertyAccessExpression {
+		return expression
+	}
+
+	object := skipOuter(expression.Expression())
+	if object.Kind != shimast.KindIdentifier {
+		return expression
+	}
+
+	module := analyzer.checker.GetSymbolAtLocation(object)
+	if module == nil || !slices.ContainsFunc(module.Declarations(), func(declaration *shimast.Node) bool {
+		return declaration.Kind == shimast.KindNamespaceImport
+	}) || slices.ContainsFunc(analyzer.usesOfImport(module), givesModuleAway) {
+		return expression
+	}
+
+	return expression.Name()
+}
+
+// usesOfImport are the places of the file that name an import, without its declaration.
+func (analyzer *Analyzer) usesOfImport(imported *shimast.Symbol) []*shimast.Node {
+	var uses []*shimast.Node
+
+	for _, declaration := range imported.Declarations() {
+		for _, place := range analyzer.writtenNames(imported.Name()) {
+			if sourceFileOf(place) == sourceFileOf(declaration) && place.Parent != declaration &&
+				analyzer.checker.GetSymbolAtLocation(place) == imported {
+				uses = append(uses, place)
+			}
+		}
+	}
+
+	return uses
+}
+
+// givesModuleAway reports whether a use of the namespace of a module does more than to read one
+// of its members. As CommonJS, the namespace is an object that other code can change.
+func givesModuleAway(use *shimast.Node) bool {
+	if use.Parent.Kind == shimast.KindQualifiedName {
+		return false
+	}
+
+	access := withOuter(use).Parent
+
+	return !isMemberAccess(access) || access.Expression() != withOuter(use) || isWriteTarget(access)
 }

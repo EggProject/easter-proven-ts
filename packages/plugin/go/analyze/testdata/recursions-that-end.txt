@@ -767,3 +767,85 @@ export function f(values: readonly number[]): number {
     ? 0
     : 1 + f(values.slice(1).filter((value: number): boolean => value > 1));
 }
+
+=== size binary
+export function f(v: readonly number[], low: PositiveOrZeroInteger, high: PositiveOrZeroInteger): number { if (low >= high || high > v.length) { return low; } const mid: number = Math.floor((low + high) / 2); return (v[mid] ?? 0) < 1 ? f(v, mid + 1, high) : f(v, low, mid); }
+
+=== size fill kept list
+export function f(v: readonly number[], w: readonly number[]): readonly number[] { return v.length >= w.length ? v : f([...v, 0], w); }
+
+=== size length less
+export function f(v: number[]): number { if (v.length === 0) { return 0; } v.length--; return 1 + f(v); }
+
+=== size optional
+export function f(n?: number): number { return n === undefined || !(n > 0) || n > 100 ? 0 : f(n - 1); }
+
+=== size splice end
+export function f(v: number[]): number { if (v.length === 0) { return 0; } v.splice(-1); return 1 + f(v); }
+
+=== size steady constant
+const MOST = 2 * 50; export function f(n: PositiveOrZeroInteger): number { if (n >= MOST) { return n; } const next = n + 1; return next > 1000 ? 0 : f(next); }
+
+=== size substring swapped
+export function f(t: string): number { return t === "" ? 0 : f(t.substring(t.length - 1, 0)); }
+
+=== size fill forms
+export function fill(list: readonly number[]): readonly number[] {
+  return list.length >= 10 ? list : fill([...list, 0]);
+}
+
+=== size forms forms
+export function at(v: readonly number[]): number { const a = v.at(0); return a === undefined ? 0 : 1 + at(v.slice(1)); }
+export function splice(v: number[]): number { if (v.length === 0) { return 0; } v.splice(0, 1); return 1 + splice(v); }
+export function shorter(v: number[]): number { if (v.length === 0) { return 0; } v.length = v.length - 1; return 1 + shorter(v); }
+export function charAt(text: string): number { return text.charAt(0) === "" ? 0 : 1 + charAt(text.slice(1)); }
+export function index(text: string): number { return text[0] === undefined ? 0 : 1 + index(text.slice(1)); }
+
+=== size pad forms
+export function pad(text: string, width: PositiveOrZeroInteger): string {
+  return text.length >= width ? text : pad("0" + text, width);
+}
+export function fixed(text: string): string { return text.length >= 10 ? text : fixed("0" + text); }
+const WIDTH = 8;
+export function named(text: string): string { return text.length >= WIDTH ? text : named("0" + text); }
+
+=== size slice end forms
+export function f(v: readonly number[]): number {
+  return v.length === 0 ? 0 : 1 + f(v.slice(0, v.length - 1));
+}
+export function sum(values: readonly number[]): number {
+  return values.length === 0 ? 0 : 1 + sum(values.slice(0, -1));
+}
+
+=== size substring forms
+export function f(text: string): number {
+  return text.length === 0 ? 0 : 1 + f(text.substring(0, text.length - 1));
+}
+export function g(text: string): number {
+  return text.length === 0 ? 0 : 1 + g(text.substring(1, undefined));
+}
+export function h(text: string): number {
+  return text.length === 0 ? 0 : 1 + h(text.slice(0, text.length - 1));
+}
+
+=== size trim forms
+export function f(text: string): number {
+  const t = text.trimStart();
+  if (t === "") { return 0; }
+  return 1 + f(t.slice(1));
+}
+
+=== size undefined forms
+export function f(n: PositiveOrZeroInteger | undefined): number {
+  if (n === undefined || n === 0) { return 0; }
+  return f(n - 1);
+}
+export function g(v?: string): number { if (v === undefined || v === "") { return 0; } return g(v.slice(1)); }
+export function h(v: readonly number[] | undefined): number { if (v === undefined || v.length === 0) { return 0; } return h(v.slice(1)); }
+export function k(i: PositiveOrZeroInteger, limit: PositiveOrZeroInteger | undefined): number { if (limit === undefined || i >= limit) { return 0; } return k(i + 1, limit); }
+
+=== size divisor
+export function gcd(a: number, b: number): number { return b > 0 && Number.isInteger(a) && Number.isInteger(b) ? gcd(b, a % b) : a; }
+
+=== lengths group or empty
+export function f(groups: Readonly<Record<string, readonly number[]>>, key: string): PositiveOrZeroNumber { const items = groups[key] ?? []; return items.length; }

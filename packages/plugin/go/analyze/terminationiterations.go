@@ -90,11 +90,13 @@ func (prover *prover) endOfTraversal(loop *shimast.Node) loopEnd {
 }
 
 // endOfKeys decides whether a for...in statement ends: it takes the names of the
-// fields that an object has at its start, and a further one only when the body adds
-// a field.
+// fields that an object has at its start, and a further one only when the body adds a field to
+// this object.
 func (prover *prover) endOfKeys(loop, iterated *shimast.Node) loopEnd {
 	found := prover.analyzer.growthIn(loop)
-	if found.keepsList(iterated) && len(found.written) == settings.EmptyLength {
+	if found.keepsList(iterated) && !slices.ContainsFunc(found.written, func(place writtenPlace) bool {
+		return place.object == nil || prover.analyzer.canMeet(place.object, iterated)
+	}) {
 		return provenEnd()
 	}
 
@@ -242,6 +244,7 @@ func (prover *prover) indexConstants(node *shimast.Node) map[string]bool {
 
 	constants := map[string]bool{}
 	addConstants(constants, current.term)
+	addConstants(constants, absentTerm(current))
 
 	return constants
 }

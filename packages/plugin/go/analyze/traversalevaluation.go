@@ -287,7 +287,7 @@ func (search *pathSearch) leavesCaller(call *shimast.Node) bool {
 func (search *pathSearch) followFunction(function *shimast.Node) {
 	search.leaves[function] = isAsked
 
-	inner := search.analyzer.newPathSearch(func(*shimast.Node) bool { return false })
+	inner := search.analyzer.everyWay()
 	inner.leaves = search.leaves
 
 	left := newExits()

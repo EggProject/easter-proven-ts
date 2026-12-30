@@ -19,7 +19,12 @@ func TestAlwaysMoves(t *testing.T) {
 		`/\u{61}/gu`: true, `/\u{61}*/gu`: false, `/\uD83D\uDE00*/gu`: false, `/\p{L}/gu`: true, `/\p{L}*/gu`: false,
 		`/\p{L}*/g`: false, `/[\q{ab|}]/gv`: false, `/[[a-z]--[aeiou]]/gv`: true, `/[[a-z]--[aeiou]]*/gv`: false,
 		`/[[]*/g`: false, `/[/]/g`: true, `/[\]]*/g`: false, `/(?i:a)/g`: true, `/(?i-s:a?)/g`: false,
-		`/\cA/g`: false, `//g`: false, `/(?:)/g`: false, `/./g`: true, `/😀*/g`: false, `/😀/gu`: true,
+		`/\cA/g`: true, `/\cA*/g`: false, `/\c/g`: true, `/\c1*/g`: true,
+		`//g`: false, `/(?:)/g`: false, `/./g`: true, `/😀*/g`: false, `/😀/gu`: true,
+		`/\"[a-z]+\"/g`: true, `/\"*/g`: false, `/\'?/g`: false, `/\q/g`: true, `/\q{0}/g`: false,
+		`/\u0061\u0062*/gu`: true, `/\ud83d\u0061*/gu`: true, `/\ude00\ud83d*/gu`: true, `/\ud83d\ude00*/gu`: false,
+		`/\ud83d\u{de00}*/gu`: true, `/\uD83D\uDE00\u0061*/gu`: true, `/\u0061*\u0062*/gu`: false,
+		`/\ud83d\ude00/gu`: true, `/\ud83d*/gu`: false, `/\ud83d/gu`: true, `/\ud83d\/gu`: false,
 	} {
 		if got := alwaysMoves(literal); got != expected {
 			t.Errorf("alwaysMoves(%s) = %t, want %t", literal, got, expected)

@@ -191,7 +191,7 @@ func writtenVariable(node *shimast.Node) *shimast.Node {
 // constant can hold a part of an earlier value, so only parts of the variable itself count.
 func (found *structures) walkOf(loop, target *shimast.Node, symbol *shimast.Symbol) *loopWalk {
 	assignments := found.assignmentsIn(loop, symbol)
-	if len(assignments) == settings.EmptyLength || !everyWayRuns(loop, func(node *shimast.Node) bool {
+	if len(assignments) == settings.EmptyLength || !found.analyzer.everyRound(loop, func(node *shimast.Node) bool {
 		written := writtenVariable(node)
 
 		return written != nil && found.analyzer.valueSymbol(written) == symbol

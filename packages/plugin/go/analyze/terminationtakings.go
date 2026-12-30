@@ -41,13 +41,24 @@ func (prover *prover) takesFromList(loop *shimast.Node, fact shownFact) bool {
 
 	return prover.analyzer.isArrayLike(prover.analyzer.checker.GetTypeAtLocation(taken.list)) &&
 		prover.analyzer.replacedOperationOf(taken.list) == "" && taken.staysOne() && taken.getsNothing() &&
-		everyRound(loop, taken.isTakenBy) && taken.checksFall(read)
+		taken.everyRound() && taken.checksFall(read)
+}
+
+// everyRound reports whether every round takes an element from the list.
+func (taken *takenList) everyRound() bool {
+	return taken.prover.analyzer.everyRound(taken.found.loop, func(node *shimast.Node) bool {
+		return taken.isTakenBy(node) && !isCaught(node, taken.found.loop)
+	})
 }
 
 // checksFall notes the check of the length, and reports whether it has a place. It is the
 // only one that the end of the loop needs.
 func (taken *takenList) checksFall(read *shimast.Node) bool {
 	clear(taken.found.limits)
+
+	if read.Kind == shimast.KindElementAccessExpression && isLengthRead(read) {
+		read = skipOuter(read.Expression())
+	}
 
 	return taken.found.checks(read, fallsAlways)
 }
@@ -66,32 +77,33 @@ func (prover *prover) takesFromPath(loop *shimast.Node, variable *shimast.Symbol
 	}
 
 	receiver := skipOuter(call.Expression()).Expression()
-	if outerAssertion(receiver) != nil {
-		return false
-	}
-
 	taken := &takenList{prover: prover, found: found, list: skipOuter(receiver)}
+	isTaking := func(node *shimast.Node) bool { return node == call && !isCaught(node, loop) }
+
+	return outerAssertion(receiver) == nil && taken.isPlainList() && taken.staysOne() && taken.getsNothing() &&
+		taken.isTakenByCall(call) && analyzer.everyRound(loop, isTaking) && taken.checksFall(taken.list)
+}
+
+// isPlainList reports whether the list has the operations of the library.
+func (taken *takenList) isPlainList() bool {
+	analyzer := taken.prover.analyzer
 
 	return analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(taken.list)) &&
-		analyzer.replacedOperationOf(taken.list) == "" && taken.staysOne() && taken.getsNothing() &&
-		taken.isTakenByCall(call) && everyRound(loop, func(node *shimast.Node) bool { return node == call }) &&
-		taken.checksFall(taken.list)
+		analyzer.replacedOperationOf(taken.list) == ""
 }
 
 // onlyTaking is the call of pop or shift that gives a variable its value, when nothing else
 // writes it in a loop and the call runs at most once in a round, or nil.
 func (analyzer *Analyzer) onlyTaking(loop *shimast.Node, variable *shimast.Symbol) *shimast.Node {
-	writes := slices.DeleteFunc(slices.Clone(analyzer.usesOf(variable)), func(use *shimast.Node) bool {
-		return !canWriteIn(use, loop)
-	})
+	writes := analyzer.writesIn(loop, variable)
 	if len(writes) != singleMember {
 		return nil
 	}
 
-	use := writes[settings.FirstElement]
+	write := writes[settings.FirstElement]
 
-	given := assignedValue(use)
-	if given == nil || outerFunction(use) != outerFunction(loop) || analyzer.loopAround(use) != loop {
+	given := givenBy(write)
+	if given == nil || outerFunction(write) != outerFunction(loop) || analyzer.loopAround(write) != loop {
 		return nil
 	}
 
@@ -122,7 +134,9 @@ func (analyzer *Analyzer) loopAround(node *shimast.Node) *shimast.Node {
 
 // isLengthRead reports whether an expression reads a member with the name length.
 func isLengthRead(expression *shimast.Node) bool {
-	return expression.Kind == shimast.KindPropertyAccessExpression && expression.Name().Text() == lengthProperty
+	name := accessedName(expression)
+
+	return name != nil && name.Text() == lengthProperty
 }
 
 // isAtLeast reports whether an expression is a number that does not change in a loop and
@@ -153,7 +167,7 @@ func (taken *takenList) staysOne() bool {
 
 	variable := taken.prover.analyzer.variableOf(taken.list)
 	if variable == nil {
-		return false
+		return isMemberRead(taken.list) && taken.shortensPath()
 	}
 
 	loop := taken.found.loop
@@ -187,8 +201,16 @@ func (taken *takenList) getsNothing() bool {
 
 	return (found.keepsUnnamed() || found.enlargesOtherLists(taken.list)) &&
 		!slices.ContainsFunc(found.numbered, func(target *shimast.Node) bool {
-			return found.analyzer.canMeet(target.Expression(), taken.list)
+			return found.analyzer.canMeet(target.Expression(), taken.list) && !taken.isReplacedAt(target)
 		})
+}
+
+// isReplacedAt reports whether a write at a number only replaces an element of the list.
+func (taken *takenList) isReplacedAt(target *shimast.Node) bool {
+	variable := taken.prover.analyzer.variableOf(taken.list)
+
+	return variable != nil && taken.prover.analyzer.variableOf(target.Expression()) == variable &&
+		taken.prover.analyzer.replacesElement(target, variable)
 }
 
 // isTakenBy reports whether a node takes an element from the list whenever it has one.
@@ -230,7 +252,7 @@ func (taken *takenList) isMethodOfList(node *shimast.Node, method string) bool {
 		taken.isList(skipOuter(node.Expression()).Expression())
 }
 
-// isTakenByCall is isTakenBy for a call: pop, shift, and splice from the start of the list
+// isTakenByCall is isTakenBy for a call: pop, shift, and splice from a position of the list
 // that takes at least one element and puts none in
 // (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.splice).
 func (taken *takenList) isTakenByCall(call *shimast.Node) bool {
@@ -241,8 +263,9 @@ func (taken *takenList) isTakenByCall(call *shimast.Node) bool {
 	arguments := call.Arguments()
 
 	return taken.isMethodOfList(call, spliceMethod) && takesOnly(call) &&
-		isWrittenZero(arguments[settings.FirstArgument]) &&
+		taken.isPosition(arguments[settings.FirstArgument]) &&
 		(len(arguments) == singleArgument ||
+			taken.isLength(arguments[settings.SecondArgument]) ||
 			taken.prover.isAtLeast(taken.found, arguments[settings.SecondArgument], singleMember))
 }
 
@@ -270,7 +293,8 @@ func isWrittenZero(expression *shimast.Node) bool {
 func (taken *takenList) shortensLength(node *shimast.Node) bool {
 	assignment := node.AsBinaryExpression()
 
-	return taken.isLength(assignment.Left) && lessensLength(node, taken.isLength)
+	return taken.isLength(assignment.Left) &&
+		(lessensLength(node, taken.isLength) || taken.found.cutsToLimit(node))
 }
 
 // lessensLength reports whether an assignment to a length writes zero or takes a positive
@@ -301,11 +325,11 @@ func lessensLength(node *shimast.Node, isSame func(expression *shimast.Node) boo
 	}
 }
 
-// isReplacedBy reports whether an assignment gives the variable of the list a part of it
-// without its first elements: list = list.slice(1), [first, ...list] = list, or list = rest
-// behind const [first, ...rest] = list.
+// isReplacedBy reports whether an assignment puts a shorter part of the list in its place:
+// list = list.slice(1), list = [], [first, ...list] = list, or list = rest behind
+// const [first, ...rest] = list.
 func (taken *takenList) isReplacedBy(node *shimast.Node) bool {
-	if !isPlainAssignment(node) || isDefaultInPattern(node) || taken.prover.analyzer.variableOf(taken.list) == nil {
+	if !isPlainAssignment(node) || isDefaultInPattern(node) {
 		return false
 	}
 
@@ -315,17 +339,7 @@ func (taken *takenList) isReplacedBy(node *shimast.Node) bool {
 		return taken.isList(source) && taken.endsWithList(target.AsArrayLiteralExpression().Elements.Nodes)
 	}
 
-	return taken.isList(target) && outerAssertion(node.AsBinaryExpression().Right) == nil && taken.isLaterPart(source)
-}
-
-// isLaterPart reports whether an expression is the list without its first elements.
-func (taken *takenList) isLaterPart(source *shimast.Node) bool {
-	if source.Kind == shimast.KindIdentifier {
-		return taken.isRest(taken.prover.analyzer.variableOf(source))
-	}
-
-	return taken.isMethodOfList(source, sliceMethod) && len(source.Arguments()) > settings.EmptyLength &&
-		isPositiveInteger(source.Arguments()[settings.FirstArgument])
+	return taken.isList(target) && outerAssertion(node.AsBinaryExpression().Right) == nil && taken.isPart(source)
 }
 
 // endsWithList reports whether the targets of a pattern are at least one element and then
@@ -355,24 +369,24 @@ func isRestBehindElement(node *shimast.Node) bool {
 		len(node.Parent.AsBindingPattern().Elements.Nodes) > singleMember
 }
 
-// isRest reports whether a variable is a constant that every round makes from the list with
-// a pattern, without the first element, and that gets no element.
+// isRest reports whether a variable is a constant that every round makes from the list
+// without one of its elements, by a pattern or a call of slice, and that gets no element.
 func (taken *takenList) isRest(variable *shimast.Symbol) bool {
 	if variable == nil || variable.ValueDeclaration() == nil || taken.found.enlarged[variable] {
 		return false
 	}
 
-	element := variable.ValueDeclaration()
-	if !isRestBehindElement(element) {
-		return false
-	}
+	declaration := variable.ValueDeclaration()
+	isPart := taken.isPartInDeclaration
 
-	declaration := element.Parent.Parent
+	if isRestBehindElement(declaration) {
+		declaration, isPart = declaration.Parent.Parent, taken.isList
+	}
 
 	return declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration) &&
 		isInside(declaration, taken.found.loop) &&
 		// In for (const [first, ...rest] of lists) no value stands at the declaration.
-		declaration.Initializer() != nil && taken.isList(declaration.Initializer()) &&
+		declaration.Initializer() != nil && isPart(declaration.Initializer()) &&
 		!slices.ContainsFunc(taken.found.numbered, func(target *shimast.Node) bool {
 			return taken.prover.analyzer.variableOf(target.Expression()) == variable
 		})

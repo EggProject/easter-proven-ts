@@ -40,6 +40,9 @@ type sizeGuards struct {
 	// types are the values that count as a text, a view of bytes or a list because their
 	// type says so.
 	types map[*shimast.Node]typeGuard
+	// places are the calls of indexOf of a list in a loop whose results are compared with their
+	// starts.
+	places map[*shimast.Node]map[*shimast.Node]bool
 	// readers says for each generator whether every reader of it in the program is
 	// proven to end. It is true while the answer is searched.
 	readers map[*shimast.Node]bool
@@ -51,7 +54,8 @@ func newSizeGuards() *sizeGuards {
 		moved: map[*shimast.Node][]*shimast.Node{}, mapped: map[*shimast.Node]*shimast.Node{},
 		comparisons: map[*shimast.Node]bool{},
 		callbacks:   map[*shimast.Node]bool{}, reads: map[*shimast.Node]map[*shimast.Node]limitGuard{},
-		types: map[*shimast.Node]typeGuard{}, readers: map[*shimast.Node]bool{},
+		types: map[*shimast.Node]typeGuard{}, places: map[*shimast.Node]map[*shimast.Node]bool{},
+		readers: map[*shimast.Node]bool{},
 	}
 }
 

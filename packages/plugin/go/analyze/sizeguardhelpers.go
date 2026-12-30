@@ -10,6 +10,9 @@ import (
 // violationPlace are the parameters of a helper that name a value and its place.
 const violationPlace = "name: string, location: string"
 
+// heldParameter is the value that a helper checks.
+const heldParameter = "(held: any, "
+
 // readingParameters are the first parameters of the helpers that read the elements of a
 // value.
 const readingParameters = "(held: any, read: (held: any) => any, "
@@ -28,8 +31,7 @@ func (edits *fileEdits) isMissing() string {
 // guardHelpersSource generates the helpers of the checks that keep a loop from being
 // endless.
 func (edits *fileEdits) guardHelpersSource() string {
-	if !edits.asksSizes() && !edits.checksLimits && !edits.checksTypes && !edits.checksPlaces &&
-		!edits.countsWalks {
+	if !edits.stopsLoops() {
 		return ""
 	}
 
@@ -42,6 +44,7 @@ func (edits *fileEdits) guardHelpersSource() string {
 		isNeeded bool
 	}{
 		{edits.typedSource, edits.checksTypes},
+		{edits.placedSource, edits.checksFound},
 		{edits.sizeSource, edits.asksSizes()},
 		{edits.mappedSource, edits.checksMapped},
 		{edits.comparedSource, edits.checksComparisons},
@@ -57,6 +60,12 @@ func (edits *fileEdits) guardHelpersSource() string {
 	}
 
 	return source.String()
+}
+
+// stopsLoops reports whether a check can stop a loop.
+func (edits *fileEdits) stopsLoops() bool {
+	return edits.asksSizes() || edits.checksTypes || edits.checksFound || edits.checksLimits ||
+		edits.checksPlaces || edits.countsWalks
 }
 
 // asksSizes reports whether a check asks for the size of a value.
@@ -100,8 +109,18 @@ func (edits *fileEdits) typedSource() string {
 		edits.prefix + grewHelper + "(name, location, \"the value is not what its type says\"); } "
 }
 
+// placedSource is the helper that checks the place that indexOf of a list gives: -1, or an integer
+// that is not in front of the start and that a list can have. A start below zero counts from the end,
+// and a fraction is cut off, so both say nothing.
+func (edits *fileEdits) placedSource() string {
+	return functionKeyword + edits.prefix + placedHelper + "(place: any, start: any, " + violationPlace + resultStart +
+		"return place === -1 || typeof place === \"number\" && place % 1 === 0 && place >= 0 && place < " +
+		strconv.Itoa(longestArray) + " && !(start % 1 === 0 && place < start) ? place : " +
+		edits.prefix + grewHelper + "(name, location, \"a search gives a place in front of its start\"); } "
+}
+
 func (edits *fileEdits) sizeSource() string {
-	return functionKeyword + edits.prefix + sizeHelper + "(held: any, " + violationPlace + "): number { " +
+	return functionKeyword + edits.prefix + sizeHelper + heldParameter + violationPlace + "): number { " +
 		"const isView = " + edits.prefix + isViewHelper + "(held); const size: unknown = " +
 		"isView ? held.buffer.maxByteLength ?? held.byteLength : " + edits.prefix + isArrayHelper +
 		"(held) || held.size === " + edits.missing() + " ? held.length : held.size; " +
@@ -116,7 +135,7 @@ func (edits *fileEdits) mappedSource() string {
 }
 
 func (edits *fileEdits) comparedSource() string {
-	return functionKeyword + edits.prefix + comparedHelper + "(held: any, " + violationPlace + resultStart +
+	return functionKeyword + edits.prefix + comparedHelper + heldParameter + violationPlace + resultStart +
 		"return " + edits.isMissing() + " ? held : { get size(): any { return held.size; }, " +
 		"has: (value: any): any => held.has(value), " +
 		"keys: (): any => " + edits.prefix + stepsHelper +
@@ -171,7 +190,7 @@ func (edits *fileEdits) limitSource() string {
 		"): any { if (typeof value !== \"number\" || " +
 		"(direction === " + strconv.Itoa(int(neverRises)) + " ? value > before : " +
 		"direction === " + strconv.Itoa(int(neverFalls)) + " ? value < before : " +
-		"direction === " + strconv.Itoa(int(fallsAlways)) + " ? value >= before : " +
+		"direction === " + strconv.Itoa(int(fallsAlways)) + " ? !(value < before && value >= 0 && value % 1 === 0) : " +
 		"before === " + edits.missing() + " ? value > " + strconv.Itoa(longestArray) + " : value !== before)) { " +
 		edits.stops() + "} return value; } "
 }

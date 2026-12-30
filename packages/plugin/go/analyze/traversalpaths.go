@@ -76,6 +76,11 @@ func (analyzer *Analyzer) newPathSearch(passes func(node *shimast.Node) bool) *p
 	}
 }
 
+// everyWay is a search for all paths.
+func (analyzer *Analyzer) everyWay() *pathSearch {
+	return analyzer.newPathSearch(func(*shimast.Node) bool { return false })
+}
+
 // inAll follows statements in their order.
 func (search *pathSearch) inAll(statements []*shimast.Node) exits {
 	found := fallsThrough(false)

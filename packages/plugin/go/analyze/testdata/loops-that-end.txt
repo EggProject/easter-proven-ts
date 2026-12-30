@@ -1,0 +1,1101 @@
+=== conditions not empty
+export function f(queue: number[]): void {
+  while (!(queue.length === 0)) {
+    queue.pop();
+  }
+}
+
+=== conditions key length
+export function f(queue: number[]): void {
+  while (queue["length"] > 0) {
+    queue.pop();
+  }
+}
+
+=== conditions key length own
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue["length"] > 0) {
+    queue.pop();
+  }
+}
+
+=== conditions write first
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    queue[0] = 1;
+    queue.shift();
+  }
+}
+
+=== conditions test
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  while (p.test(text)) {
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions leave exec
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  while (true) {
+    const m = p.exec(text);
+    if (m === null) {
+      break;
+    }
+    count = (count + m.index) % 7;
+  }
+  return count;
+}
+
+=== conditions leave exec return
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    if (!m) {
+      return count;
+    }
+    count = (count + m.index) % 7;
+  }
+}
+
+=== conditions leave exec else
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    if (m !== null) {
+      count = (count + m.index) % 7;
+    } else {
+      return count;
+    }
+  }
+}
+
+=== conditions leave outer
+export function f(text: string): number {
+  let count = 0;
+  outer: for (const part of text.split(",")) {
+    const p = /a/gu;
+    for (;;) {
+      const m = p.exec(part);
+      if (m === null) {
+        continue outer;
+      }
+      count = (count + 1) % 7;
+    }
+  }
+  return count;
+}
+
+=== conditions leave shift
+export function f(given: readonly number[]): number {
+  const queue: number[] = [...given];
+  let sum = 0;
+  while (true) {
+    const next = queue.shift();
+    if (next === undefined) {
+      break;
+    }
+    sum = (sum + next) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave shift parameter
+export function f(queue: number[]): number {
+  let sum = 0;
+  while (true) {
+    const next = queue.shift();
+    if (next === undefined) {
+      break;
+    }
+    sum = (sum + next) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave shift first
+export function f(given: readonly number[]): number {
+  const queue: number[] = [...given];
+  let next: number | undefined = queue.shift();
+  let sum = 0;
+  for (;;) {
+    if (next === undefined) {
+      return sum;
+    }
+    sum = (sum + next) % 7;
+    next = queue.shift();
+  }
+}
+
+=== conditions leave length
+export function f(queue: number[]): void {
+  while (true) {
+    if (queue.length === 0) {
+      return;
+    }
+    queue.pop();
+  }
+}
+
+=== conditions leave length own
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (true) {
+    if (queue.length === 0) {
+      return;
+    }
+    queue.pop();
+  }
+}
+
+=== conditions leave length own behind
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (true) {
+    queue.pop();
+    if (queue.length === 0) {
+      return;
+    }
+  }
+}
+
+=== conditions leave fill
+export function f(): number {
+  const list: number[] = [];
+  while (true) {
+    if (list.length >= 10) {
+      return list.length;
+    }
+    list.push(1);
+  }
+}
+
+=== conditions fallback index
+export function f(text: string): void {
+  let at = text.indexOf("a");
+  while (!(at < 0)) {
+    at = text.indexOf("a", at + 1);
+  }
+}
+
+=== conditions leave search
+export function f(text: string): number {
+  let at = -1;
+  let count = 0;
+  while (true) {
+    at = text.indexOf("a", at + 1);
+    if (at === -1) {
+      break;
+    }
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== halves closed
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length - 1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const value = values[middle];
+    if (value === undefined) {
+      return -1;
+    }
+    if (value === wanted) {
+      return middle;
+    }
+    if (value < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return -1;
+}
+
+=== halves open
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const value = values[middle];
+    if (value !== undefined && value < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+=== halves upper
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    const value = values[middle];
+    if (value !== undefined && value <= wanted) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return low;
+}
+
+=== halves distance
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length - 1;
+  while (low <= high) {
+    const middle = low + Math.floor((high - low) / 2);
+    const value = values[middle] ?? 0;
+    if (value === wanted) {
+      return middle;
+    }
+    if (value < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return -1;
+}
+
+=== halves distance trunc open
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = low + Math.trunc((high - low) / 2);
+    const value = values[middle] ?? 0;
+    if (value < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+=== halves leave
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length - 1;
+  while (true) {
+    if (low > high) {
+      return -1;
+    }
+    const middle = Math.floor((low + high) / 2);
+    const value = values[middle] ?? 0;
+    if (value === wanted) {
+      return middle;
+    }
+    if (value < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+}
+
+=== halves for
+export function f(values: readonly number[], wanted: number): number {
+  for (let low = 0, high = values.length - 1; low <= high;) {
+    const middle = Math.floor((low + high) / 2);
+    const value = values[middle] ?? 0;
+    if (value === wanted) {
+      return middle;
+    }
+    if (value < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return -1;
+}
+
+=== halves do
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length - 1;
+  if (low > high) {
+    return -1;
+  }
+  do {
+    const middle = Math.floor((low + high) / 2);
+    const value = values[middle] ?? 0;
+    if (value === wanted) {
+      return middle;
+    }
+    if (value < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  } while (low <= high);
+  return -1;
+}
+
+=== halves answer
+export function f(isEnough: (value: number) => boolean): number {
+  let low = 0;
+  let high = 1000;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (isEnough(middle)) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return low;
+}
+
+=== halves answer best
+export function f(isEnough: (value: number) => boolean): number {
+  let low = 0;
+  let high = 1000;
+  let best = -1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    if (isEnough(middle)) {
+      best = middle;
+      high = middle - 1;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return best;
+}
+
+=== halves two pointers
+export function f(values: readonly number[]): number {
+  let left = 0;
+  let right = values.length - 1;
+  let count = 0;
+  while (left < right) {
+    const one = values[left] ?? 0;
+    const other = values[right] ?? 0;
+    if (one + other > 4) {
+      right -= 1;
+    } else {
+      left += 1;
+    }
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== levels flag
+export function f(values: readonly number[]): number {
+  let isOpen = true;
+  let index = 0;
+  while (isOpen) {
+    if (index >= values.length) {
+      isOpen = false;
+    } else {
+      index++;
+    }
+  }
+  return index;
+}
+
+=== levels three
+export function f(): number {
+  let a = 3;
+  let b = 3;
+  let c = 3;
+  while (a > 0) {
+    if (c > 0) {
+      c--;
+    } else if (b > 0) {
+      b--;
+      c = 3;
+    } else {
+      a--;
+      b = 3;
+      c = 3;
+    }
+  }
+  return a;
+}
+
+=== levels unequal
+export function f(values: readonly number[]): number {
+  let index = 0;
+  let n = 0;
+  while (index !== values.length) {
+    index++;
+    n = (n + 1) % 4;
+  }
+  return n;
+}
+
+=== rounds catch own
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    try {
+      queue.pop();
+    } catch {
+      console.log("x");
+    }
+  }
+}
+
+=== rounds catch work
+const work = (one: number): void => {
+  if (one > 1) {
+    throw new Error("x");
+  }
+};
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    try {
+      const one = queue.shift();
+      work(one ?? 0);
+    } catch {
+      console.log("x");
+    }
+  }
+}
+
+=== rounds switch every
+export function f(given: readonly number[], mode: "a" | "b"): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    switch (mode) {
+      case "a":
+        queue.pop();
+        break;
+      case "b":
+        queue.shift();
+        break;
+    }
+  }
+}
+
+=== rounds condition and
+export function f(text: string, limit: number): number {
+  const p = /a/gu;
+  let m: RegExpExecArray | null = null;
+  let count = 0;
+  while (count < limit && (m = p.exec(text)) !== null) {
+    count += m.index > 100 ? 0 : 0;
+  }
+  return count;
+}
+
+=== texts starts
+export function f(t: string): string {
+  let r = t;
+  while (r.startsWith(" ")) {
+    r = r.slice(1);
+  }
+  return r;
+}
+
+=== texts ends
+export function f(t: string): string {
+  let r = t;
+  while (r.endsWith("/")) {
+    r = r.slice(0, -1);
+  }
+  return r;
+}
+
+=== texts substring
+export function f(t: string): number {
+  let s = t;
+  let n = 0;
+  while (s.length > 0) {
+    s = s.substring(1);
+    n = (n + 1) % 5;
+  }
+  return n;
+}
+
+=== writes class local
+export function f(values: readonly number[]): void {
+  for (let index: number = 0; index < values.length; index += 1) {
+    class Local {
+      public readonly size: number = 1;
+      public grow(): number {
+        return this.size;
+      }
+    }
+    const made: Local = new Local();
+    console.log(made.size);
+  }
+}
+
+=== writes bytes
+export function f(bytes: Uint8Array): void {
+  for (let index: number = 0; index < bytes.length; index += 2) {
+    bytes[index + 1] = 0;
+  }
+}
+
+=== writes bytes first
+export function f(bytes: Uint8Array): void {
+  for (let index: number = 0; index < bytes.length; index += 2) {
+    bytes[7] = 0;
+  }
+}
+
+=== writes keys copied
+export function f(source: { readonly [key: string]: string }): { [key: string]: string } {
+  const result: { [key: string]: string } = {};
+  for (const key in source) {
+    result[key] = "x";
+  }
+  return result;
+}
+
+=== writes keys other type
+interface Item {
+  name: string;
+}
+export function f(item: Item): void {
+  for (item.name in { a: 1 }) {
+    console.log(item.name);
+  }
+}
+
+=== writes keys list
+export function f(): string[] {
+  const parts = ["a"];
+  for (const key in { q: 1 }) {
+    parts[0] = key;
+  }
+  return parts;
+}
+
+=== writes copy class getter
+export const seen: number[] = [1];
+export class Meter {
+  public get price(): number {
+    seen.push(1);
+    return 1;
+  }
+}
+export function f(from: readonly number[], box: { readonly price: number }): number {
+  let count = 0;
+  for (let index = 0; index < from.length; index++) {
+    const copy = { ...box };
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+export function g(): number {
+  return f(seen, new Meter());
+}
+
+=== writes rest class getter
+export const seen: number[] = [1];
+export class Meter {
+  public readonly a: number = 1;
+  public get price(): number {
+    seen.push(1);
+    return 1;
+  }
+}
+export function f(
+  from: readonly number[],
+  box: { readonly price: number; readonly a: number },
+): number {
+  let count = 0;
+  for (let index = 0; index < from.length; index++) {
+    const { a, ...rest } = box;
+    count = (count + a) % 7;
+  }
+  return count;
+}
+export function g(): number {
+  return f(seen, new Meter());
+}
+
+=== writes rest assigned
+export function f(from: readonly number[], box: { readonly price: number }): void {
+  let rest: { readonly price?: number } = {};
+  for (let index = 0; index < from.length; index++) {
+    ({ ...rest } = box);
+  }
+  console.log(rest);
+}
+
+=== calls fill of functions
+export function run(tasks: readonly (() => void)[]): number {
+  const waiting: (() => void)[] = [];
+  const known: Map<string, () => void> = new Map();
+  for (const task of tasks) {
+    waiting.push(task);
+    known.set("a", task);
+  }
+  let count = 0;
+  while (waiting.length > 0) {
+    waiting.pop();
+    count = known.size;
+  }
+  return count;
+}
+
+=== calls is array and stringify
+export function run(list: readonly unknown[]): string {
+  let text = "";
+  for (const one of list) {
+    if (!Array.isArray(one)) { text = JSON.stringify(one) ?? ""; }
+    try { text = String(one); } catch (error: unknown) { console.error("failed", error); }
+  }
+  return text;
+}
+
+=== classes 14
+class PriceError extends Error {
+  public constructor(message: string, cause: Error) {
+    super(message, { cause });
+  }
+}
+interface Item {
+  readonly name: string;
+  readonly error: Error;
+}
+export function collect(items: readonly Item[]): Error[] {
+  const errors: Error[] = [];
+  for (const item of items) {
+    errors.push(new PriceError(item.name, item.error));
+  }
+  return errors;
+}
+
+=== classes 14 correct type
+class NameError extends ReferenceError {}
+export function collect(items: readonly string[]): Error[] {
+  const errors: Error[] = [];
+  for (const item of items) { errors.push(new NameError(item)); }
+  return errors;
+}
+
+=== values calculated fallback
+export function run(rows: readonly (readonly number[])[], row: number, given: readonly number[] | undefined): number {
+  let count: number = 0;
+  for (let index: number = 0; index < rows[row - 1 + 2]!.length; index += 1) { count = index; }
+  for (let index: number = 0; index < (given || []).length; index += 1) { count = index; }
+  for (let index: number = 0; index < (row === 1 ? given ?? [] : [1, 2]).length; index += 1) { count = index; }
+  return count;
+}
+
+=== values 15 correct name
+export function run(): number {
+  const count: () => number = (): number => { let index: number = 0; index += 1; return index; };
+  let index: number = 0;
+  while (index < 10) { index += 1; }
+  return count();
+}
+export function other(): number {
+  const count: () => number = (): number => { let inner: number = 0; inner += 1; return inner; };
+  let index: number = 0;
+  while (index < 10) { index += 1; }
+  return count();
+}
+
+=== values 17 correct row index
+export function run(rows: readonly (readonly number[])[], row: number): void {
+  for (let index: number = 0; index < rows[row + 1]!.length; index += 1) { const seen: number = index; }
+}
+export function tick(rows: { readonly [key: string]: readonly number[] }): void {
+  for (let index: number = 0; index < rows[`1`]!.length; index += 1) { const seen: number = index; }
+}
+export function control(rows: readonly (readonly number[])[], row: number): void {
+  for (let index: number = 0; index < rows[row]!.length; index += 1) { const seen: number = index; }
+}
+
+=== values 18 correct fallback
+export function run(names: readonly string[] | undefined): void {
+  for (let index: number = 0; index < (names ?? []).length; index += 1) { const seen: number = index; }
+}
+export function either(first: boolean, values: readonly number[], other: readonly number[]): void {
+  for (let index: number = 0; index < (first ? values : other).length; index += 1) { const seen: number = index; }
+}
+
+=== lengths everyday
+interface Order { readonly lines: readonly number[]; readonly tags?: readonly string[] }
+export function a(groups: Record<string, readonly number[]>, key: string): number {
+  const lines: readonly number[] = groups[key] ?? []; let last: number = 0;
+  for (let index: number = 0; index < lines.length; index += 1) { last = index; }
+  return last;
+}
+export function b(groups: Map<string, readonly number[]>, key: string): number {
+  const lines: readonly number[] | undefined = groups.get(key); let last: number = 0;
+  if (lines === undefined) { return 0; }
+  for (let index: number = 0; index < lines.length; index += 1) { last = index; }
+  return last;
+}
+export function d(order: Order): number {
+  const tags: readonly string[] = order.tags ?? []; let last: number = 0;
+  for (let index: number = 0; index < tags.length; index += 1) { last = index; }
+  return last;
+}
+export function e(orders: readonly Order[]): void {
+  for (let at: number = 0; at < orders.length; at += 1) {
+    const order: Order = orders[at]!;
+    for (let index: number = 0; index < order.lines.length; index += 1) { const seen: number = index; }
+  }
+}
+
+=== shorter everyday
+export function stack(start: readonly number[]): number {
+  let rest: readonly number[] = start;
+  while (rest.length > 0) { rest = rest.slice(0, -1); }
+  return rest.length;
+}
+export function batches(start: readonly number[]): void {
+  let rest: readonly number[] = start;
+  while (rest.length > 0) { const batch: readonly number[] = rest.slice(0, 2); const next: readonly number[] = rest.slice(2); rest = next; }
+}
+export function trim(values: number[]): void { const most: number = 2; while (values.length > most) { values.length = most; } }
+export function both(o: { v: number[] }): void { while (o.v.length > 0) { if (o.v.length > 2) { o.v = []; } else { o.v = o.v.slice(1); } } }
+export class Queue {
+  #waiting: number[] = [1, 2];
+  public drain(): void { while (this.#waiting.length !== 0) { const [first, ...rest] = this.#waiting; this.#waiting = rest; } }
+}
+
+=== shorter 21 correct field slice
+export class Runner {
+  #waiting: number[] = [1];
+  public run(): void { while (this.#waiting.length > 0) { this.#waiting = this.#waiting.slice(1); } }
+}
+
+=== shorter 22 correct named rest
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { const rest: readonly number[] = queue.slice(1); queue = rest; }
+}
+export function empty(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { queue = []; }
+}
+
+=== shorter 23 correct splice
+export function run(queue: number[]): void {
+  while (queue.length > 0) { const batch: number[] = queue.splice(0, queue.length); }
+}
+export function last(queue: number[]): void { while (queue.length > 0) { queue.splice(-1, 1); } }
+export function end(queue: number[]): void { while (queue.length > 0) { queue.splice(queue.length - 1, 1); } }
+
+=== shorter 09 slice from end
+export function fromTheEnd(from: readonly string[]): number {
+  let rest = [...from];
+  while (rest.length > 0) {
+    rest = rest.slice(0, -1);
+  }
+  return rest.length;
+}
+
+=== constant loop constant
+const WIDTH = 8; export function f(t: string): string { let out = t; while (out.length < WIDTH) { out = "0" + out; } return out; }
+
+=== order skip spaces then always one
+export function f(text: string): number { let at = 0; while (at < text.length) { while (at < text.length && text[at] === " ") { at++; } at++; } return at; }
+
+=== order skip spaces then one
+export function f(text: string): number { let at = 0; while (at < text.length) { while (at < text.length && text[at] === " ") { at++; } if (at < text.length) { at++; } } return at; }
+
+=== objects fields of two parameters
+interface Basket { readonly items: number[] }
+export function addFrom(to: Basket, from: Basket): void { for (const value of from.items) { to.items.push(value); } }
+
+=== objects private field function
+class Basket { private readonly items: number[] = [1]; public static move(to: Basket, from: Basket): void { for (const value of from.items) { to.items.push(value); } } } export function f(): void { Basket.move(new Basket(), new Basket()); }
+
+=== objects this and parameter index
+export class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } }
+
+=== objects two index
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); const b = new Basket(); a.addFrom(b); b.addFrom(a); }
+
+=== objects two new index
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects two new of
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects two of
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); const b = new Basket(); a.addFrom(b); b.addFrom(a); }
+
+=== bound c1
+const stored: number[] = [];
+export function storeAll(from: readonly number[]): void { for (const value of from) { stored.push(value); } }
+
+=== bound c2
+const stored: number[] = [];
+const put = (value: number): number => stored.push(value);
+export function storeAll(from: readonly number[]): void { for (const value of from) { put(value); } }
+
+=== bound c3
+export function both(list: readonly number[]): boolean { const known = new Set<number>([1]); const has = (value: number): boolean => known.has(value); let last = false; for (const value of list) { last = has(value); } return last; }
+
+=== bound c4
+export function lowest(list: readonly number[]): number { let last = 0; for (const value of list) { last = Math.min(value, 1); } return last; }
+
+=== bound floor index
+export function f(list: readonly number[]): number { const floor = Math.floor; let sum = 0; for (let i = 0; i < list.length; i++) { sum = floor(i); } return sum; }
+
+=== bound log
+export function f(list: readonly string[]): void { const log = console.log; for (const text of list) { log(text); } }
+
+=== bound set of map
+export function f(names: readonly string[]): void { const counts = new Map<string, number>(); const set = counts.set.bind(counts); for (const name of names) { set(name, 1); } }
+
+=== bound module push
+// run: m.storeAll([1,2])
+const stored: number[] = [];
+const put = stored.push.bind(stored);
+export function storeAll(from: readonly number[]): void { for (const value of from) { put(value); } }
+
+=== bound exported class
+// run: (new m.Basket()).addFrom(new m.Basket())
+export class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } }
+
+=== patterns control or quote
+export function f(text: string): number { const pattern = /\cA|\"/g; let count = 0; while (pattern.test(text)) { count = 1; } return count; }
+
+=== patterns two unicode escapes
+// run: m.lastOne('abb a')
+export function lastOne(text: string): string { const pattern = /\u0061\u0062*/gu; let last = ""; for (let found = pattern.exec(text); found !== null; found = pattern.exec(text)) { last = found[0]; } return last; }
+
+=== search count
+export function f(text: string): number { let count = 0; let position = 0; while ((position = text.indexOf(",", position)) !== -1) { count++; position += 1; } return count; }
+
+=== search field
+export function f(box: { readonly text: string }): void { let at = box.text.indexOf("a"); while (at !== -1) { at = box.text.indexOf("a", at + 1); } }
+
+=== search for end
+export function f(text: string): number { const end = text.indexOf(";"); let sum = 0; for (let index = 0; index < end; index++) { sum = index; } return sum; }
+
+=== search from
+export function f(text: string): void { let start = 0; while (true) { const at = text.indexOf("a", start); if (at === -1) { break; } start = at + 1; } }
+
+=== search guarded
+export function f(text: string, needle: string): void { if (needle.length === 0) { return; } let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + needle.length); } }
+
+=== search in list
+export function f(list: readonly number[]): void { let at = list.indexOf(1); while (at !== -1) { at = list.indexOf(1, at + 1); } }
+
+=== search left by return
+export function f(text: string): number { let last = -1; let from = 0; for (;;) { const at = text.indexOf(",", from); if (at === -1) { return last; } last = at; from = at + 1; } }
+
+=== search lines
+export function f(lines: readonly string[]): string[] { const parts: string[] = []; for (const line of lines) { let from = 0; while (true) { const at = line.indexOf(",", from); if (at < 0) { parts.push(line.slice(from)); break; } parts.push(line.slice(from, at)); from = at + 1; } } return parts; }
+
+=== search nested
+export function f(text: string): void { let from = 0; let end = text.indexOf(";", from); while (end !== -1) { let at = text.indexOf(",", from); while (at !== -1 && at < end) { at = text.indexOf(",", at + 1); } from = end + 1; end = text.indexOf(";", from); } }
+
+=== search other field
+export function f(box: { readonly text: string; readonly seen: number[] }): void { let at = box.text.indexOf("a"); while (at !== -1) { box.seen.push(at); at = box.text.indexOf("a", at + 1); } }
+
+=== search replace
+export function f(text: string): string[] { const parts: string[] = []; let from = 0; let at = text.indexOf(","); while (at >= 0) { parts.push(text.slice(from, at)); from = at + 1; at = text.indexOf(",", from); } parts.push(text.slice(from)); return parts; }
+
+=== search stepped
+export function f(text: string): void { let at = text.indexOf("a"); while (at !== -1) { at++; at = text.indexOf("a", at); } }
+
+=== rounds leaves by a condition
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { values.push(value); if (limit > 0) { break; } } }
+
+=== rounds leaves by both branches
+export function f(values: number[], limit: number): number { for (const value of values) { values.push(value); if (limit > 0) { break; } else { return 1; } } return 0; }
+
+=== rounds while
+export function f(limit: PositiveInteger): void { while (true) { if (limit > 0) { break; } } }
+
+=== nothing leaves inside
+interface Part { readonly size: number }
+export function f(first: Part | null): number { let next = first; let size = 0; for (;;) { if (next === null) { return size; } size = next.size; next = null; } }
+
+=== nothing loose
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next: Part | null | undefined = first; while (next != null) { next = undefined; } }
+
+=== nothing null
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next = first; while (next !== null) { next = null; } }
+
+=== nothing undefined by the value
+interface Part { readonly size: number }
+export function f(first?: Part): void { let next = first; while (next) { next = undefined; } }
+
+=== keys cleared
+export function f(set: Set<number>): void { while (set.size > 0) { set.clear(); } }
+
+=== keys empties all
+export function f(set: Set<number>): void { while (set.size > 0) { for (const key of set) { set.delete(key); } } }
+
+=== keys field of class
+export class Queue { readonly #waiting: Set<number> = new Set([1, 2]); run(): number { let sum = 0; while (this.#waiting.size > 0) { const [key] = this.#waiting; if (key === undefined) { break; } this.#waiting.delete(key); sum = key; } return sum; } }
+
+=== keys key written
+export function f(set: Set<string>): number { let count = 0; do { for (const key of set) { count = key.length; set.delete(key); break; } } while (set.size > 0); return count; }
+
+=== keys local map
+export function f(most: number): void { const map = new Map([[1, 1], [2, 2]]); while (map.size > most) { const key = map.keys().next().value; if (key === undefined) { break; } map.delete(key); } }
+
+=== keys map of this round
+export function f(map: Map<number, number>): void { while (map.size > 0) { const key = map.keys().next().value; if (key === undefined) { break; } map.delete(key); } }
+
+=== keys pattern of set
+export function f(set: Set<number>): void { while (set.size !== 0) { const [first] = set; if (first !== undefined) { set.delete(first); } else { return; } } }
+
+=== keys size by truth
+export function f(set: Set<number>): void { while (set.size) { const key = set.keys().next().value; if (key === undefined) { return; } set.delete(key); } }
+
+=== keys smallest by iterator
+export function f(map: Map<number, number>, most: number): void { while (map.size > most) { const key = map.keys().next().value; if (key === undefined) { break; } map.delete(key); } }
+
+=== keys stopped when filled by alias
+export function f(set: Set<number>, second: Set<number>): void { let next = 3; while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); second.add(next); next = (next + 1) % 9; } }
+
+=== numbered function for each
+export function f(list: number[]): void { list.forEach((value: number): void => { list[4] = value; }); }
+
+=== numbered generator
+function* each(list: number[]): Generator<number, void, unknown> { for (const value of list) { yield value; } }
+export function f(list: number[]): void { for (const value of each(list)) { list[5] = value; } }
+
+=== numbered own list
+export function f(): number { const list = [1, 2]; let last = 0; for (const value of list) { list[7] = value; last = value; } return last; }
+
+=== numbered rows
+export function f(rows: number[][]): void { for (const row of rows) { for (const value of row) { row[0] = value; } } }
+
+=== numbered taken and written
+export function f(list: number[]): void { for (const value of list) { list.pop(); list[4] = value; } }
+
+=== numbered views
+export function f(list: number[]): void { for (const [place, value] of list.entries()) { list[4] = value + place; } }
+
+=== numbered written element
+export function f(list: number[]): void { for (const value of list) { list[4] = value; } }
+
+=== numbered written in a function
+function put(list: number[], value: number): void { list[3] = value; }
+export function f(list: number[]): void { for (const value of list) { put(list, value); } }
+
+=== waiting limit by round
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  for (let round = 0; round < 10; round++) {
+    const limit = size - round;
+    for (let index = 0; index < limit; index++) { await Promise.resolve(); }
+  }
+}
+
+=== waiting limit falls
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < limit; index++) { await Promise.resolve(); }
+    limit = limit - 1;
+  }
+}
+
+=== waiting wrapped callback
+export function f(size: number): void {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  [1, 2].forEach(((x: number): void => { for (let i = 0; i < limit; i++) { limit = limit - 1; } }) as (x: number) => void);
+}
+
+=== handed on apply
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; for (const x of list) { n = add.apply(undefined, [n, x]); } return n; }
+
+=== handed on bound
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; for (const x of list) { n = add.bind(undefined, n)(x); } return n; }
+
+=== handed on call
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; for (const x of list) { n = add.call(undefined, n, x); } return n; }
+
+=== handed on reflect
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; for (const x of list) { n = Reflect.apply(add, undefined, [n, x]); } return n; }
+
+=== handed on while call
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; let i = 0; while (i < list.length) { n = add.call(undefined, n, 1); n = Reflect.apply(add, undefined, [n, 1]); n = add.bind(undefined, n)(1); i += 1; } return n; }
+
+=== chosen classes
+export function total(values: readonly number[], weak: boolean): number {
+  let sum = 0;
+  for (const value of values) { new (weak ? WeakSet : Set)(); sum += 1; }
+  return sum;
+}
+
+=== chosen functions
+export function total(values: readonly number[], up: boolean): number {
+  let sum = 0;
+  for (const value of values) { sum += (up ? Math.ceil : Math.floor)(value); }
+  return sum;
+}
+
+=== chosen functions while
+export function total(values: readonly number[], up: boolean): void {
+  let at = 0;
+  while (at < values.length) { (up ? Math.ceil : Math.floor)(1.5); at += 1; }
+}
+
+=== chosen other method
+export class Loud extends Array<number> { public override pop(): number | undefined { return 1; } }
+export function sum(values: readonly number[]): number { let n = 0; for (const value of values) { n = value; } return n; }
+
+=== lengths a direct
+interface Goal { readonly steps: PositiveInteger }
+export function plain(goal: Goal): number { let index: number = 0; while (index < goal.steps) { index += 1; } return index; }
+
+=== lengths c length
+export function table(row: readonly number[]): void { const { length } = row; for (let at: number = 0; at < length; at += 1) { console.log(at); } }
+
+=== lengths ctl length
+export function table(row: readonly number[]): void { const length = row.length; for (let at: number = 0; at < length; at += 1) { console.log(at); } }
+
+=== lengths e length
+export function table(rows: readonly (readonly number[])[]): void { for (const row of rows) { const { length } = row; for (let at: number = 0; at < length; at += 1) { console.log(at); } } }
+
+=== lengths length renamed
+export function table(row: string): void { const { length: size } = row; for (let at: number = 0; at < size; at += 1) { console.log(at); } }
+
+=== objects this twice copy
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(): void { for (const item of [...this.#items]) { this.#items.push(item); } }
+}
+
+=== set emptied in a generator
+function* all(keys: Set<number>): Generator<number> { while (keys.size > 0) { const [key] = keys; if (key === undefined) { return; } keys.delete(key); yield key; } }
+export function total(): number { const seen = new Set<number>(); for (const key of all(new Set<number>([1, 2]))) { seen.add(key); } return seen.size; }
+
+=== chosen own function that only calculates
+const values: number[] = [1];
+const same = (value: number): number => value;
+export function total(up: boolean): number { let sum = 0; for (const value of values) { sum = (up ? same : Math.floor)(value); } return sum; }
+
+=== another list gets longer through its length
+export function copy(list: readonly number[], target: number[]): void { for (const value of list) { target.length = target.length + 1; Object.assign(target, { length: target.length + 1 }); } }

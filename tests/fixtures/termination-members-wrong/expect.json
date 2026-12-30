@@ -167,15 +167,6 @@
       {
         "code": "CP200",
         "file": "src/reads-and-writes.ts",
-        "line": 93,
-        "contains": [
-          "end of the for loop in readByRestOfPattern.",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reads-and-writes.ts",
         "line": 100,
         "contains": [
           "End not proven for the for...of over from in readByAddition",

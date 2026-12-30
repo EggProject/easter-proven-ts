@@ -37,17 +37,19 @@ func Remainder(dividend, divisor, result Term) Approximation {
 	undefined := Or(IsNaN(dividend), IsNaN(divisor), isInfinite(dividend), isZero(divisor))
 	exact := apply(Float, "fp.fma RNE", Negate(quotient), divisor, dividend)
 
+	bounds := implies(Not(undefined), And(
+		apply(Boolean, floatLessThan, absolute(result), absolute(divisor)),
+		apply(Boolean, floatLessOrEqual, absolute(result), absolute(dividend)),
+		same(IsNegative(result), IsNegative(dividend)),
+		implies(apply(Boolean, floatLessThan, absolute(dividend), absolute(divisor)), same(result, dividend)),
+		implies(And(IsInteger(dividend), IsInteger(divisor)), IsInteger(result)),
+	))
+	made := bounds.madeFrom()
+	made.remainder = &remainderOf{dividend: dividend, divisor: divisor, result: result}
+	bounds.origin = &made
+
 	return Approximation{
-		Facts: []Term{
-			same(IsNaN(result), undefined),
-			implies(Not(undefined), And(
-				apply(Boolean, floatLessThan, absolute(result), absolute(divisor)),
-				apply(Boolean, floatLessOrEqual, absolute(result), absolute(dividend)),
-				same(IsNegative(result), IsNegative(dividend)),
-				implies(apply(Boolean, floatLessThan, absolute(dividend), absolute(divisor)), same(result, dividend)),
-				implies(And(IsInteger(dividend), IsInteger(divisor)), IsInteger(result)),
-			)),
-		},
+		Facts: []Term{same(IsNaN(result), undefined), bounds},
 		Witness: Or(undefined, isInfinite(divisor), And(
 			apply(Boolean, floatLessThan, absolute(quotient), Number(exactIntegerBound)),
 			apply(Boolean, floatEqual, result, exact),

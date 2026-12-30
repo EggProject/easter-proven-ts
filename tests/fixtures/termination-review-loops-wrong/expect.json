@@ -320,15 +320,6 @@
       {
         "code": "CP200",
         "file": "src/patterns.ts",
-        "line": 21,
-        "contains": [
-          "Contract not proven for end of the for loop in inInitializer.",
-          "no number and no text of the loop is proven to rise or to fall in every round"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/patterns.ts",
         "line": 31,
         "contains": [
           "Contract not proven for end of the while loop in fromIterator.",

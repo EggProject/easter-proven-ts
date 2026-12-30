@@ -20,10 +20,23 @@ const (
 
 // truthOf is the value of a condition, open when the facts do not decide it.
 func (search *evidence) truthOf(known *facts, text string) truth {
-	if found := known.truthOf(text); found != open || search.isOver() {
+	if found := known.truthOf(text); found != open {
 		return found
 	}
 
+	if found, isFound := known.found().truths[text]; isFound || search.isOver() {
+		return found
+	}
+
+	result := search.truthOfTerm(known, text)
+	if search.steps >= settings.EmptyLength {
+		known.found().truths[text] = result
+	}
+
+	return result
+}
+
+func (search *evidence) truthOfTerm(known *facts, text string) truth {
 	head, arguments := search.partsOf(text)
 
 	switch head {
@@ -89,7 +102,7 @@ func (search *evidence) truthOfBranches(known *facts, arguments []string) truth 
 }
 
 // truthOfSame is the value of an equality. Two numbers with one range can still differ, so
-// only conditions and equal texts are decided.
+// only conditions, equal texts and numbers that are never equal are decided.
 func (search *evidence) truthOfSame(known *facts, sides []string) truth {
 	left, right := sides[settings.FirstArgument], sides[settings.SecondArgument]
 	first, second := search.truthOf(known, left), search.truthOf(known, right)
@@ -98,6 +111,10 @@ func (search *evidence) truthOfSame(known *facts, sides []string) truth {
 	case left == right:
 		return holds
 	case first == open || second == open:
+		if search.compare(known, left, right).within(less|greater) == holds {
+			return fails
+		}
+
 		return open
 	case first == second:
 		return holds
@@ -166,6 +183,18 @@ func (search *evidence) chosen(known *facts, text string) string {
 
 // rangeOf is the range of a number.
 func (search *evidence) rangeOf(known *facts, text string) numberRange {
+	result, isFound := known.found().ranges[text]
+	if !isFound {
+		result = search.rangeOfTerm(known, text)
+		if search.steps >= settings.EmptyLength {
+			known.found().ranges[text] = result
+		}
+	}
+
+	return result
+}
+
+func (search *evidence) rangeOfTerm(known *facts, text string) numberRange {
 	stored := known.rangeOf(text)
 
 	head, arguments := search.partsOf(text)
@@ -174,7 +203,7 @@ func (search *evidence) rangeOf(known *facts, text string) numberRange {
 	}
 
 	if head != listChoice {
-		return stored.met(search.computed(known, head, arguments))
+		return stored.met(search.computed(known, head, arguments)).met(search.ordered(known, text, head, arguments))
 	}
 
 	joined := noNumber()
@@ -186,6 +215,32 @@ func (search *evidence) rangeOf(known *facts, text string) numberRange {
 	})
 
 	return stored.met(joined)
+}
+
+// ordered is what the order of two numbers says about the range of a result: a difference is
+// negative only when the first number is below the second one, and a middle lies between both.
+func (search *evidence) ordered(known *facts, text, head string, arguments []string) numberRange {
+	result := anyNumber()
+
+	if head == floatSubtract && arguments[settings.FirstArgument] == roundToNearest {
+		order := search.compare(known, arguments[leftOperand], arguments[rightOperand])
+		if order&less == noOutcome {
+			result.low = settings.Zero
+		}
+
+		if order&greater == noOutcome {
+			result.high = settings.Zero
+		}
+
+		return result
+	}
+
+	if found := search.middleOf(known, text); found != nil {
+		low, high := search.rangeOf(known, found.low), search.rangeOf(known, found.high)
+		result.low, result.high = low.low, high.high
+	}
+
+	return result
 }
 
 // computed is the range of the result of an operation on numbers.
@@ -305,12 +360,26 @@ func convertedLength(arguments []string, _ []numberRange) numberRange {
 
 // compare are the possible outcomes of the comparison of two numbers.
 func (search *evidence) compare(known *facts, left, right string) outcomes {
+	sides := left + settings.Space + right
+
+	result, isFound := known.found().outcomes[sides]
+	if !isFound {
+		result = search.compareTerms(known, left, right)
+		if search.steps >= settings.EmptyLength {
+			known.found().outcomes[sides] = result
+		}
+	}
+
+	return result
+}
+
+func (search *evidence) compareTerms(known *facts, left, right string) outcomes {
 	left, right = search.chosen(known, left), search.chosen(known, right)
 	if search.isOver() {
 		return everyOutcome
 	}
 
-	stored := known.orderOf(left, right)
+	stored := known.orderOf(left, right) & known.orderThrough(left, right)
 
 	if head, arguments := search.partsOf(left); head == listChoice {
 		return stored & search.compareBranches(known, arguments, right)
@@ -325,8 +394,14 @@ func (search *evidence) compare(known *facts, left, right string) outcomes {
 		return stored & first.kinds()
 	}
 
-	return stored & first.compared(second) & search.shifted(known, left, right) &
-		search.shifted(known, right, left).flipped()
+	return stored & first.compared(second) & search.calculated(known, left, right) &
+		search.calculated(known, right, left).flipped()
+}
+
+// calculated are the possible outcomes of a comparison by the way the left side is calculated.
+func (search *evidence) calculated(known *facts, left, right string) outcomes {
+	return search.shifted(known, left, right) & search.comparedMiddle(known, left, right) &
+		search.comparedInteger(known, left, right)
 }
 
 // compareBranches are the possible outcomes of the comparison of a choice with a number.
@@ -375,15 +450,36 @@ func (search *evidence) shiftedFrom(known *facts, start string, distance numberR
 		return distance.shiftedOutcomes(search.rangeOf(known, start).spacing())
 	}
 
-	order := known.orderOf(start, other)
-	possible := distance.passedOutcomes(order)
-	base := search.rangeOf(known, start)
+	order := known.orderOf(start, other) & known.orderThrough(start, other)
+	if head, _ := search.partsOf(start); head != "" {
+		order = search.compare(known, start, other)
+	}
 
-	if base.isIntegral && base.isFinite() && search.rangeOf(known, other).isIntegral {
+	base, compared := search.rangeOf(known, start), search.rangeOf(known, other)
+
+	possible := distance.passedOutcomes(order)
+	if distance.leaves(base, order) || distance.leaves(compared, order) {
+		possible &^= equal
+	}
+
+	if base.isIntegral && base.isFinite() && compared.isIntegral {
 		possible &= distance.integerOutcomes(order)
 	}
 
 	return possible
+}
+
+// leaves reports whether a distance is so large that a start, which stands on one side of another
+// number or on it, is on this side after it. The range is the one of the start or the one of the
+// other number: a sum with a start beyond the other number is not smaller than the same sum with the
+// other number, because rounding to the nearest keeps the order, and that sum has left the number.
+func (known numberRange) leaves(from numberRange, order outcomes) bool {
+	if !from.isFinite() {
+		return false
+	}
+
+	return order&less == noOutcome && known.low >= from.spacing() ||
+		order&greater == noOutcome && known.high <= -from.spacing()
 }
 
 // shiftedOutcomes are the possible outcomes of the comparison of start + distance with the

@@ -4,7 +4,7 @@ export function f(item?: Good): void { const w: Item | undefined = item; if (w) 
 export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
 
 === optional call
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns can break PositiveOrZeroNumber
 function lower(i: Item): void { i.price = -1; }
 export function f(item?: Good): void { if (item) { lower(item); } }
 export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
@@ -48,8 +48,7 @@ want: Contract not proven for parameter item.price of f when it returns
 export function f({ box: { item } }: { box: { item: Good } }): void { const w: Item = item; w.price = -1; }
 export function g(item: Good): PositiveOrZeroNumber { f({ box: { item } }); return item.price; }
 
-=== reassigned
-want: Contract not proven for parameter item.price of f when it returns
+=== ok reassigned
 export function f(item?: Good): void { item = { price: 1 }; const w: Item = item; w.price = -1; }
 export function g(item: Good): PositiveOrZeroNumber { f(item); return item.price; }
 

@@ -33,6 +33,9 @@ type traversalSearch struct {
 	others bool
 	// isShared says that the code gets the iterable itself under a name that is not known.
 	isShared bool
+	// longest is the length up to which the code between two elements can make the list longer, or
+	// zero.
+	longest int
 }
 
 // searchParametersName is the class of the platform for the parameters of an address.
@@ -497,6 +500,48 @@ func (search *traversalSearch) madeBehind(name *shimast.Node) *shimast.Node {
 	return value
 }
 
+// stepsOfLists are the members of a list that a traversal can read: the methods that give its
+// iterators, the steps of these, and the length up to which they go. Every other method that a class
+// overrides runs only where the program calls it
+// (https://tc39.es/ecma262/#sec-createarrayiterator).
+func stepsOfLists() []string {
+	return []string{iteratorSymbol, valuesMethod, keysMethod, entriesMethod, nextName, lengthProperty}
+}
+
+// operationsBehind are the operations on which the elements of a value rest: those of a traversal for
+// a value that a place holds, and every operation, which is nil, for one that a call can give, such as
+// values.slice(), which an own class can answer with the list itself.
+func (analyzer *Analyzer) operationsBehind(iterable *shimast.Node) []string {
+	if analyzer.isHeldValue(iterable) {
+		return stepsOfLists()
+	}
+
+	return nil
+}
+
+// isHeldValue reports whether a parameter, a field, an element or a constant with the value of one of
+// them gives an expression its value.
+func (analyzer *Analyzer) isHeldValue(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+	if isMemberRead(expression) {
+		return analyzer.isHeldValue(expression.Expression())
+	}
+
+	symbol := analyzer.variableOf(expression)
+
+	switch {
+	case expression.Kind == shimast.KindThisKeyword:
+		return true
+	case symbol == nil || symbol.ValueDeclaration() == nil:
+		return false
+	case symbol.ValueDeclaration().Kind == shimast.KindParameter:
+		return true
+	default:
+		return isNamedConstant(symbol.ValueDeclaration()) && symbol.ValueDeclaration().Initializer() != nil &&
+			analyzer.isHeldValue(symbol.ValueDeclaration().Initializer())
+	}
+}
+
 // endOfValue is endOf for a value that only its type describes.
 func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimchecker.Type) string {
 	kinds := search.analyzer.collectionsOf(current)
@@ -505,7 +550,8 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 		return unknownIterator
 	}
 
-	if place := search.analyzer.replacedOperationOf(iterable); place != "" && len(kinds) > settings.EmptyLength {
+	place := search.analyzer.replacedOperationOf(iterable, search.analyzer.operationsBehind(iterable)...)
+	if place != "" && len(kinds) > settings.EmptyLength {
 		return "the program replaces an operation of the built-in lists at " + place + ", so " +
 			nodeText(sourceFileOf(iterable), iterable) + " can have elements without an end"
 	}

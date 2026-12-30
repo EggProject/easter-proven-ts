@@ -12,16 +12,60 @@ type facts struct {
 	around *facts
 	truths map[string]truth
 	ranges map[string]numberRange
-	orders map[string]outcomes
+	// orders are the possible outcomes of a comparison, by its left and its right side.
+	orders map[string]map[string]outcomes
+	// answers are the results that were found out since the last change. A part of a term stands in
+	// many places, and each place asks for it again.
+	answers answers
+	// version counts the changes.
+	version int
 	// impossible says that the facts exclude each other.
 	impossible bool
 	changed    bool
 }
 
+// answers are the results for terms, as long as the facts stay as they are.
+type answers struct {
+	truths   map[string]truth
+	ranges   map[string]numberRange
+	outcomes map[string]outcomes
+	version  int
+}
+
+// change counts a change of the facts.
+func (known *facts) change() {
+	known.changed = true
+	known.version++
+}
+
+// found are the results for the facts as they are now. A branch without a fact of its own has those
+// of the facts around it.
+func (known *facts) found() *answers {
+	for known.version == settings.EmptyLength && known.around != nil {
+		known = known.around
+	}
+
+	version := settings.EmptyLength
+	for current := known; current != nil; current = current.around {
+		version += current.version
+	}
+
+	if known.answers.truths == nil || known.answers.version != version {
+		known.answers = answers{
+			truths: map[string]truth{}, ranges: map[string]numberRange{}, outcomes: map[string]outcomes{},
+			version: version,
+		}
+	}
+
+	return &known.answers
+}
+
 func newFacts(around *facts) *facts {
 	return &facts{
-		around: around, truths: map[string]truth{}, ranges: map[string]numberRange{}, orders: map[string]outcomes{},
-		impossible: around != nil && around.impossible, changed: false,
+		around: around, truths: map[string]truth{}, ranges: map[string]numberRange{},
+		orders:     map[string]map[string]outcomes{},
+		impossible: around != nil && around.impossible, changed: false, version: settings.EmptyLength,
+		answers: answers{truths: nil, ranges: nil, outcomes: nil, version: settings.EmptyLength},
 	}
 }
 
@@ -47,7 +91,7 @@ func (known *facts) rangeOf(text string) numberRange {
 
 func (known *facts) orderOf(left, right string) outcomes {
 	for current := known; current != nil; current = current.around {
-		if found, isKnown := current.orders[left+settings.Space+right]; isKnown {
+		if found, isKnown := current.orders[left][right]; isKnown {
 			return found
 		}
 	}
@@ -66,7 +110,7 @@ func (search *evidence) narrow(known *facts, text string, added numberRange) {
 	}
 
 	known.ranges[text] = after
-	known.changed = true
+	known.change()
 	known.impossible = known.impossible || after.isEmpty()
 
 	switch head, arguments := search.partsOf(text); head {
@@ -128,7 +172,7 @@ func (known *facts) keep(text string, before, value truth) {
 	switch before {
 	case open:
 		known.truths[text] = value
-		known.changed = true
+		known.change()
 	case value:
 	default:
 		known.impossible = true
@@ -270,10 +314,13 @@ func (search *evidence) order(known *facts, left, right string, possible outcome
 	}
 
 	if possible != before {
-		known.orders[left+settings.Space+right] = possible
-		known.orders[right+settings.Space+left] = possible.flipped()
-		known.changed = true
+		known.keepOrder(left, right, possible)
+		known.keepOrder(right, left, possible.flipped())
+		known.change()
 	}
+
+	search.orderSum(known, left)
+	search.orderSum(known, right)
 
 	first, second := search.rangeOf(known, left), search.rangeOf(known, right)
 	search.narrow(known, left, second.reached(possible))

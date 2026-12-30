@@ -288,14 +288,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/optional-parameter.ts",
-        "line": 4,
-        "contains": [
-          "[CP200] Contract not proven for return value of discountOf.\n  at:          src/optional-parameter.ts:4\n  function:    discountOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: discount === undefined, discount (declared outside this function)\n  candidate:   => returns -Infinity\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/outer-constant.ts",
         "line": 6,
         "contains": [

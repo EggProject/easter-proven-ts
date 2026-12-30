@@ -191,12 +191,7 @@ func (analyzer *Analyzer) functionBound(call *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	symbol := analyzer.variableOf(skipOuter(skipOuter(bind.Expression()).Expression()))
-	if symbol == nil {
-		return nil
-	}
-
-	return analyzer.functionOfSymbol(symbol)
+	return analyzer.functionValue(skipOuter(bind.Expression()).Expression())
 }
 
 // givesByPosition reports whether a call gives its arguments to the parameters of a code by

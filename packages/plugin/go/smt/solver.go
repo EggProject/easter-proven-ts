@@ -132,7 +132,7 @@ func (solver *Solver) Script(query *Query) string {
 	var builder strings.Builder
 	builder.WriteString("(set-option :produce-models true)\n")
 	builder.WriteString(settings.StringEncodingOption)
-	builder.WriteString(solver.limits())
+	builder.WriteString(solver.limits(query.Limit))
 	builder.WriteString(settings.RandomSeedOptions)
 
 	for _, declaration := range query.Declarations {
@@ -212,10 +212,15 @@ func (solver *Solver) run(script string) (string, error) {
 	return output, nil
 }
 
-// limits are the options that bound the work and the memory of z3.
-func (solver *Solver) limits() string {
+// limits are the options that bound the work and the memory of z3, with the limit of the solver
+// where a query has none of its own.
+func (solver *Solver) limits(limit uint64) string {
+	if limit == settings.EmptyLength {
+		limit = solver.Rlimit
+	}
+
 	return fmt.Sprintf(
-		"(set-option :rlimit %d)\n(set-option :memory_max_size %d)\n", solver.Rlimit, settings.MemoryLimit,
+		"(set-option :rlimit %d)\n(set-option :memory_max_size %d)\n", limit, settings.MemoryLimit,
 	)
 }
 

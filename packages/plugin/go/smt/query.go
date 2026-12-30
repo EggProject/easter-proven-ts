@@ -29,6 +29,8 @@ type Query struct {
 	Hypotheses   []Term
 	Goal         Term
 	Observe      []Observed
+	// Limit is the resource limit of this query, or 0 for the one of the solver.
+	Limit uint64
 }
 
 // Value is one entry of a counterexample.

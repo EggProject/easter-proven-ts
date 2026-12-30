@@ -17,6 +17,8 @@ const firstEpoch = 0
 // destructuring assignment writes every target of its pattern. Any of them can
 // change a value other references see, so it starts a new epoch.
 func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
+	written := prover.writtenLengthOf(assigned)
+
 	switch assigned.Kind {
 	case shimast.KindPropertyAccessExpression:
 		prover.assignProperty(assigned, stored)
@@ -30,6 +32,7 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	}
 
 	prover.nextOwnEpoch()
+	prover.noteWrittenLength(assigned, written, stored)
 }
 
 // assignProperty stores a value in object.name.
@@ -383,13 +386,25 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 		switch declaration.Kind {
 		case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindParameter:
 			if declaration.Type() != nil {
-				return prover.analyzer.shapeOf(declaration.Type())
+				return prover.analyzer.shapeOfField(declaration)
 			}
 		default:
 		}
 	}
 
 	return anythingShape()
+}
+
+// shapeOfField is the type that a field is declared with. A field with a question mark takes undefined,
+// too: where the option exactOptionalPropertyTypes forbids that, TypeScript reports it
+// (https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html).
+func (analyzer *Analyzer) shapeOfField(declaration *shimast.Node) *shape {
+	declared := analyzer.shapeOf(declaration.Type())
+	if declaration.QuestionToken() == nil || declared.kind == shapeAnything {
+		return declared
+	}
+
+	return optionalShape(declared)
 }
 
 // The array methods that add elements to an array.

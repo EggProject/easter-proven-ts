@@ -439,12 +439,6 @@
       {
         "code": "CP200",
         "file": "src/known-contents-changed.ts",
-        "line": 58,
-        "contains": ["Contract not proven for end of the for...in loop in targetOfForInWrong."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/known-contents-changed.ts",
         "line": 60,
         "contains": ["Contract not proven for return value of targetOfForInWrong"]
       },

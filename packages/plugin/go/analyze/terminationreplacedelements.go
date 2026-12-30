@@ -41,7 +41,7 @@ func (analyzer *Analyzer) replacesElement(target *shimast.Node, list *shimast.Sy
 // isShownBefore reports whether a condition directly in front of a node shows an element
 // that nothing takes away up to an end.
 func (analyzer *Analyzer) isShownBefore(node *shimast.Node, element elementOf, end int) bool {
-	return slices.ContainsFunc(conditionsBefore(node), func(shown shownCondition) bool {
+	return slices.ContainsFunc(analyzer.conditionsBefore(node), func(shown shownCondition) bool {
 		return analyzer.showsElement(shown, element) && analyzer.keepsEveryElement(element.list, shown.expression, end)
 	})
 }
@@ -70,7 +70,7 @@ func endOfStatement(target *shimast.Node) int {
 // conditionsBefore are the conditions directly in front of a node that decide whether it
 // runs: that of the statement or the operator around it, and those of the statements
 // before it that leave the block.
-func conditionsBefore(node *shimast.Node) []shownCondition {
+func (analyzer *Analyzer) conditionsBefore(node *shimast.Node) []shownCondition {
 	switch parent := node.Parent; parent.Kind {
 	case shimast.KindIfStatement:
 		branches := parent.AsIfStatement()
@@ -85,7 +85,9 @@ func conditionsBefore(node *shimast.Node) []shownCondition {
 	case shimast.KindBinaryExpression:
 		return shownByOperator(node, parent.AsBinaryExpression())
 	case shimast.KindBlock:
-		return shownByLeaving(parent.AsBlock().Statements.Nodes, node)
+		return analyzer.shownByLeaving(parent.AsBlock().Statements.Nodes, node)
+	case shimast.KindCaseClause, shimast.KindDefaultClause:
+		return analyzer.shownByLeaving(parent.Statements(), node)
 	default:
 		return nil
 	}
@@ -119,9 +121,12 @@ func shownInBranch(node, condition, whenTrue, whenFalse *shimast.Node) []shownCo
 	}
 }
 
-// shownByLeaving are the conditions of the statements before one in a block whose branch
-// leaves the block: they were false when the statement runs.
-func shownByLeaving(statements []*shimast.Node, node *shimast.Node) []shownCondition {
+// shownByLeaving are the conditions of the statements before one in a block of which one branch
+// goes on nowhere in the block: the statement runs only behind the other branch.
+func (analyzer *Analyzer) shownByLeaving(statements []*shimast.Node, node *shimast.Node) []shownCondition {
+	search := analyzer.everyWay()
+	leaves := func(branch *shimast.Node) bool { return !search.in(branch).falls }
+
 	var shown []shownCondition
 
 	for _, statement := range statements {
@@ -129,27 +134,10 @@ func shownByLeaving(statements []*shimast.Node, node *shimast.Node) []shownCondi
 			break
 		}
 
-		if statement.Kind == shimast.KindIfStatement && leavesBlock(statement.AsIfStatement().ThenStatement) {
-			shown = append(shown, shownCondition{expression: statement.AsIfStatement().Expression, isTrue: false})
-		}
+		shown = append(shown, shownBehind(statement, leaves)...)
 	}
 
 	return shown
-}
-
-// leavesBlock reports whether a branch ends with a statement that goes on nowhere behind it
-// in the block around it.
-func leavesBlock(branch *shimast.Node) bool {
-	if branch.Kind == shimast.KindBlock {
-		statements := branch.AsBlock().Statements.Nodes
-
-		return len(statements) > settings.EmptyLength && leavesBlock(statements[len(statements)-singleMember])
-	}
-
-	return slices.Contains([]shimast.Kind{
-		shimast.KindReturnStatement, shimast.KindThrowStatement, shimast.KindBreakStatement,
-		shimast.KindContinueStatement,
-	}, branch.Kind)
 }
 
 // showsElement reports whether a condition that was true, or false, shows that a list has an
@@ -170,25 +158,36 @@ func (analyzer *Analyzer) keepsEveryElement(list *shimast.Symbol, condition *shi
 	})
 }
 
+// takesNoElement reports whether a use of a list leaves every element in it.
 func (analyzer *Analyzer) takesNoElement(use *shimast.Node) bool {
 	use = withOuter(use)
 	access := use.Parent
 
 	switch access.Kind {
+	case shimast.KindSpreadElement:
+		// In a pattern, ...list gives the variable another list.
+		return !isWriteTarget(use)
+	case shimast.KindForOfStatement:
+		return access.Expression() == use
 	case shimast.KindElementAccessExpression:
 		return access.Expression() == use && callOf(access) == nil && (!isWriteTarget(access) ||
 			analyzer.givesNumber(access.AsElementAccessExpression().ArgumentExpression))
 	case shimast.KindPropertyAccessExpression:
-		call := callOf(access)
-		if call == nil {
-			return !isWriteTarget(access)
-		}
-
-		return call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&
-			slices.Contains(methodsThatTakeNothing(), access.Name().Text())
+		return analyzer.memberTakesNothing(access)
 	default:
 		return false
 	}
+}
+
+// memberTakesNothing is takesNoElement for a member of the list that is read or called.
+func (analyzer *Analyzer) memberTakesNothing(access *shimast.Node) bool {
+	call := callOf(access)
+	if call == nil {
+		return !isWriteTarget(access)
+	}
+
+	return call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&
+		slices.Contains(methodsThatTakeNothing(), access.Name().Text())
 }
 
 // methodsThatTakeNothing are methods of a list that leave every element in it. What a

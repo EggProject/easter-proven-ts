@@ -82,7 +82,7 @@ func (analyzer *Analyzer) askTogether(goals []smt.Term) ([]smt.Term, bool) {
 	}
 
 	result, solveError := analyzer.solver.Check(&smt.Query{
-		Declarations: nil, Hypotheses: nil, Goal: smt.And(goals...), Observe: observed,
+		Declarations: nil, Hypotheses: nil, Goal: smt.And(goals...), Observe: observed, Limit: settings.EmptyLength,
 	})
 	if solveError != nil {
 		return nil, false

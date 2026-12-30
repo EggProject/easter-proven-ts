@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -46,6 +47,9 @@ type growthSearch struct {
 	// context is the number of the call whose code is searched, and contexts how many were.
 	context  int
 	contexts int
+	// longest is the largest length that the writes to elements at written numbers give the
+	// list, or zero without such a write.
+	longest  int
 	isHidden bool
 	// isAlone says that a variable of the function around the traversal is the only
 	// holder of the value.
@@ -112,7 +116,10 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	case found == nil && growth.isAlone:
 		return ""
 	case found == nil:
-		return search.guardGrowth(read)
+		inner := *search
+		inner.longest = growth.longest
+
+		return inner.guardGrowth(read)
 	default:
 	}
 
@@ -126,7 +133,7 @@ func (search *traversalSearch) newGrowthSearch(held *shimast.Node, root holderRo
 		lent: maps.Clone(search.lent), context: settings.FirstElement, contexts: settings.FirstElement,
 		functions: map[*shimast.Node][][]contextArgument{}, hidden: map[*shimast.Node][][]contextArgument{},
 		running:  map[*shimast.Node]bool{},
-		isHidden: false, searchedValues: false, added: nil, repeated: nil, removes: false,
+		isHidden: false, searchedValues: false, added: nil, repeated: nil, removes: false, longest: settings.Zero,
 	}
 	growth.isAlone = root.origin == newOrigin && growth.isHeldOnce(root)
 
@@ -401,7 +408,7 @@ func growingMethods() []string {
 }
 
 func shrinkingMethods() []string {
-	return []string{popMethod, shiftMethod, spliceMethod, "delete", "clear"}
+	return []string{popMethod, shiftMethod, spliceMethod, deleteMethod, clearMethod}
 }
 
 // inCode searches code, also the functions that are written in it: they can run
@@ -542,11 +549,12 @@ func (growth *growthSearch) inNew(node *shimast.Node) {
 	analyzer := growth.analyzer
 
 	switch {
+	case analyzer.choosesLibraryClass(node):
 	case analyzer.classNamed(skipOuter(node.Expression())) != nil:
 		growth.inConstruction(node)
 	case !analyzer.callsPlatform(node):
 		growth.inOtherCall(node)
-	case !growth.givesArguments(node):
+	case !growth.givesArguments(node, skipOuter(node.Expression())):
 		growth.adds(node)
 	default:
 		growth.inFunctionOfLibrary(node)
@@ -566,12 +574,24 @@ func (growth *growthSearch) inOtherCall(call *shimast.Node) {
 // inFunctionOfLibrary searches the code of the project that a function of the library runs.
 // inArguments and inMethod judge what the function does itself.
 func (growth *growthSearch) inFunctionOfLibrary(call *shimast.Node) {
+	if growth.analyzer.stepsList(call) {
+		return
+	}
+
 	if name := growth.analyzer.libraryCall(call); name == "" || runsGenerator(name) ||
 		!growth.analyzer.takesKnownArguments(call) {
 		growth.inUnknown(call)
 	} else {
 		growth.inPlace(call, name)
 	}
+}
+
+// stepsList reports whether a call is a step of an iterator that the library makes there over a list, a
+// Set or a Map, as in map.keys().next(): it runs no code of the project.
+func (analyzer *Analyzer) stepsList(call *shimast.Node) bool {
+	iterator := analyzer.receiverOf(call, nextName)
+
+	return iterator != nil && analyzer.givesListIterator(iterator)
 }
 
 // inPlace searches the code of the project that a node runs, when the call graph knows all of
@@ -763,15 +783,19 @@ func iteratedPart(node *shimast.Node) *shimast.Node {
 // inTarget records an element or a length that is assigned: it can make an array
 // longer. A write to an object from outside can run code.
 func (growth *growthSearch) inTarget(target *shimast.Node) {
-	const lengthName = "length"
-
 	switch target.Kind {
 	case shimast.KindElementAccessExpression:
 		growth.inElement(target)
 	case shimast.KindPropertyAccessExpression:
-		if target.Name().Text() == lengthName && growth.mayBeHeld(target.Expression()) {
+		isLength := target.Name().Text() == lengthProperty
+
+		switch {
+		case isLength && growth.mayBeHeld(target.Expression()):
 			growth.inLength(target)
-		} else {
+		case isLength && growth.analyzer.isArrayLike(growth.analyzer.presentType(target.Expression())):
+			// The length of a list is a field of its own that no setter stands behind
+			// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-array-exotic-objects).
+		default:
 			growth.inWrite(target)
 		}
 	default:
@@ -785,21 +809,35 @@ func (growth *growthSearch) inLength(target *shimast.Node) {
 	assignment := withOuter(target).Parent
 	growth.removes = true
 
+	if longest, isWritten := assignedNumber(assignment); isWritten {
+		growth.longest = max(growth.longest, longest)
+
+		return
+	}
+
 	isLess := assignment.Kind == shimast.KindBinaryExpression &&
-		(lessensLength(assignment, func(expression *shimast.Node) bool {
+		lessensLength(assignment, func(expression *shimast.Node) bool {
 			return growth.analyzer.isSamePath(expression, target)
-		}) || isAssignmentOfNumber(assignment))
+		})
 
 	if !isLess && !isDecrement(assignment) {
 		growth.adds(target)
 	}
 }
 
-// isAssignmentOfNumber reports whether an assignment gives its target a written number.
-func isAssignmentOfNumber(assignment *shimast.Node) bool {
-	return !isDefaultInPattern(assignment) &&
-		assignment.AsBinaryExpression().OperatorToken.Kind == shimast.KindEqualsToken &&
-		skipOuter(assignment.AsBinaryExpression().Right).Kind == shimast.KindNumericLiteral
+// assignedNumber is the written number that an assignment gives its target, and whether it does.
+func assignedNumber(assignment *shimast.Node) (int, bool) {
+	if assignment.Kind != shimast.KindBinaryExpression || isDefaultInPattern(assignment) ||
+		assignment.AsBinaryExpression().OperatorToken.Kind != shimast.KindEqualsToken {
+		return settings.Zero, false
+	}
+
+	number, isNumber := literalNumber(assignment.AsBinaryExpression().Right)
+	if !isNumber || number != math.Trunc(number) || number < settings.Zero || number > longestArray {
+		return settings.Zero, false
+	}
+
+	return int(number), true
 }
 
 // isDecrement reports whether an expression subtracts one from its operand.
@@ -814,22 +852,33 @@ func isDecrement(expression *shimast.Node) bool {
 	}
 }
 
-// inElement is inTarget for an element. A written index adds one element at most in all rounds
-// together.
+// inElement is inTarget for an element.
 func (growth *growthSearch) inElement(target *shimast.Node) {
 	analyzer := growth.analyzer
 	list := target.Expression()
 
-	if growth.mayBeHeld(list) {
-		if analyzer.isArrayLike(analyzer.presentType(growth.held)) &&
-			skipOuter(target.AsElementAccessExpression().ArgumentExpression).Kind == shimast.KindNumericLiteral {
-			return
-		}
-
+	if longest, isWritten := analyzer.writtenLength(target); isWritten {
+		growth.longest = max(growth.longest, longest)
+	} else if growth.mayBeHeld(list) {
 		growth.addsKey(target, target.AsElementAccessExpression().ArgumentExpression)
 	} else if !analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(list)) {
 		growth.inWrite(target)
 	}
+}
+
+// writtenLength is the length that a list has at least behind a write to an element at a written
+// number, as in list[4] = value, and whether the node is such a write. A list that is longer keeps its
+// length (https://tc39.es/ecma262/#sec-array-exotic-objects-defineownproperty-p-desc). So these writes
+// give the list no more elements than the largest of them says, however often they run, and an
+// iterator over a list goes to the next position with each step.
+func (analyzer *Analyzer) writtenLength(target *shimast.Node) (int, bool) {
+	index, isNumber := literalNumber(target.AsElementAccessExpression().ArgumentExpression)
+	if !isNumber || index != math.Trunc(index) || index >= longestArray ||
+		!analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(target.Expression())) {
+		return settings.Zero, false
+	}
+
+	return int(index) + nextElement, true
 }
 
 // addsKey records code that adds an element with a key. The one that is read again adds
@@ -895,83 +944,30 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 		return
 	}
 
-	if function := growth.analyzer.codeRun(call, callee); function != nil {
+	if function := growth.analyzer.codeCalled(call, callee); function != nil {
 		growth.inFunction(call, function)
 
 		return
 	}
 
-	if growth.analyzer.runsNoCode(call) || growth.analyzer.isBoundForCall(call) {
+	if growth.analyzer.runsNoCode(call) || growth.analyzer.bindsForCall(call) {
 		return
 	}
 
-	// A variable with a method of the library in it, such as all.add.bind(all), says
-	// nothing about the object that the method changes, and neither does tools[0].
+	callee = growth.analyzer.heldMethod(callee)
+
+	// A variable with a method of the library in it that is no constant says nothing about
+	// the object that the method changes, and neither does tools[0]. The type of (up ? more : Math.floor)
+	// or of a field can name a function of the library where one of the project runs.
 	switch {
 	case !growth.analyzer.callsPlatform(call),
-		callee.Kind == shimast.KindElementAccessExpression && accessedName(callee) == nil:
+		callee.Kind != shimast.KindIdentifier && !growth.analyzer.namesPlatformMember(callee):
 		growth.inOtherCall(call)
 	case callee.Kind == shimast.KindIdentifier && !growth.analyzer.isPlatformName(callee):
 		growth.inUnknown(call)
 	default:
 		growth.inLibrary(call, callee)
 	}
-}
-
-// codeRun is the function of the project that a call runs, itself or through a method that every
-// function has, or nil.
-func (analyzer *Analyzer) codeRun(call, callee *shimast.Node) *shimast.Node {
-	if function := analyzer.calledCode(call, callee); function != nil {
-		return function
-	}
-
-	return analyzer.codePassed(call, callee)
-}
-
-// codePassed is the function of the project that call, apply, Reflect.apply or a call of what bind
-// gives runs, or nil. One that names this can get the value that is read there.
-func (analyzer *Analyzer) codePassed(call, callee *shimast.Node) *shimast.Node {
-	passed := analyzer.valuePassed(call, callee)
-	if passed == nil {
-		return nil
-	}
-
-	function := analyzer.functionValue(skipOuter(passed))
-	if function == nil || function.Body() == nil || makesGenerator(function) ||
-		hasPart(function, func(node *shimast.Node) bool { return node.Kind == shimast.KindThisKeyword }) {
-		return nil
-	}
-
-	return function
-}
-
-// valuePassed is the expression of the function that codePassed looks for, or nil.
-func (analyzer *Analyzer) valuePassed(call, callee *shimast.Node) *shimast.Node {
-	switch {
-	case call.Kind != shimast.KindCallExpression:
-		return nil
-	case callee.Kind == shimast.KindPropertyAccessExpression && analyzer.reflects(callee):
-		if len(call.Arguments()) == settings.EmptyLength {
-			return nil
-		}
-
-		return call.Arguments()[settings.FirstArgument]
-	case analyzer.runsPlainly(call, callMethod), analyzer.runsPlainly(call, applyMethod):
-		return callee.Expression()
-	case callee.Kind == shimast.KindCallExpression && analyzer.runsPlainly(callee, bindMethod):
-		return skipOuter(callee.Expression()).Expression()
-	default:
-		return nil
-	}
-}
-
-// isBoundForCall reports whether a call of bind makes a function that the code calls at once and
-// that is known: bind itself runs none of it.
-func (analyzer *Analyzer) isBoundForCall(bind *shimast.Node) bool {
-	around := withOuter(bind).Parent
-
-	return analyzer.runsPlainly(bind, bindMethod) && around.Kind == shimast.KindCallExpression &&
-		skipOuter(around.Expression()) == bind && analyzer.codePassed(around, bind) != nil
 }
 
 // inSettled searches the getters that an async function runs: it reads then of what it
@@ -994,7 +990,7 @@ func (growth *growthSearch) inLibrary(call, callee *shimast.Node) {
 		growth.adds(call)
 	}
 
-	if !growth.givesArguments(call) {
+	if !growth.givesArguments(call, callee) {
 		growth.adds(call)
 	}
 
@@ -1020,12 +1016,12 @@ func (growth *growthSearch) inMethod(call, receiver *shimast.Node, method string
 // leaves it as it is: a function that only reads what it gets does, and a method of an
 // array, a Set or a Map changes its object and none of its arguments. A function such as
 // Object.assign can change them.
-func (growth *growthSearch) givesArguments(call *shimast.Node) bool {
+func (growth *growthSearch) givesArguments(call, callee *shimast.Node) bool {
 	analyzer := growth.analyzer
 	name := analyzer.libraryCall(call)
 
 	return name != "" && analyzer.recursion.graph.onlyReads(name) ||
-		call.Kind == shimast.KindCallExpression && analyzer.isMethodOfCollection(skipOuter(call.Expression())) ||
+		call.Kind == shimast.KindCallExpression && analyzer.isMethodOfCollection(callee) ||
 		!slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
 			return !isFunctionExpression(skipOuter(argument)) && growth.mayBeHeld(skipOuter(argument))
 		})
@@ -1158,7 +1154,9 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	}
 
 	return !growth.areApart(growth.rootBehind(expression), growth.root) && !growth.isMadeAfter(expression) &&
-		analyzer.canMeet(expression, growth.held) && !analyzer.staysInside(expression, growth.held, growth.whole)
+		analyzer.canMeet(expression, growth.held) &&
+		!analyzer.staysInside(expression, growth.held, growth.whole) &&
+		!analyzer.areListsOfTwoObjects(expression, growth.held)
 }
 
 // isMadeAfter reports whether the function has got the value that is read from its

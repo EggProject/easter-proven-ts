@@ -49,6 +49,76 @@ func factsWhile(condition *shimast.Node) []shownFact {
 	return factsOf(shownCondition{expression: condition, isTrue: true})
 }
 
+// factsOfRound are the facts that a place in every round of a loop shows, which each round that is
+// followed by another one passes once: the condition of the loop, and the condition of each if
+// statement of the body with a branch that leaves the loop. while (true) { if (next === undefined)
+// { break; } ... } asks the same as while (next !== undefined).
+func (analyzer *Analyzer) factsOfRound(loop *shimast.Node) []shownFact {
+	var facts []shownFact
+	if condition := goesOnWhile(loop); condition != nil {
+		facts = factsWhile(condition)
+	}
+
+	search := analyzer.everyWay()
+	leaves := func(branch *shimast.Node) bool { return search.leavesLoop(branch, loop) }
+
+	// The round is over behind a statement that can start the next one.
+	for _, statement := range statementsInOrder(loop.Statement()) {
+		for _, shown := range shownBehind(statement, leaves) {
+			facts = append(facts, factsOf(shown)...)
+		}
+
+		if left := search.in(statement); left.continues[loop] || !left.falls {
+			break
+		}
+	}
+
+	return facts
+}
+
+// shownBehind are the conditions that hold behind a statement: an if statement with a branch that is
+// left, which leaves reports, lets only the other branch go on.
+func shownBehind(statement *shimast.Node, leaves func(branch *shimast.Node) bool) []shownCondition {
+	if statement.Kind != shimast.KindIfStatement {
+		return nil
+	}
+
+	var shown []shownCondition
+
+	branches := statement.AsIfStatement()
+	if leaves(branches.ThenStatement) {
+		shown = append(shown, shownCondition{expression: branches.Expression, isTrue: false})
+	}
+
+	if branches.ElseStatement != nil && leaves(branches.ElseStatement) {
+		shown = append(shown, shownCondition{expression: branches.Expression, isTrue: true})
+	}
+
+	return shown
+}
+
+// leavesLoop reports whether every path through a branch leaves a loop around it.
+func (search *pathSearch) leavesLoop(branch, loop *shimast.Node) bool {
+	left := search.in(branch)
+
+	return !left.falls && !left.continues[loop]
+}
+
+// statementsInOrder are the statements of a body that run one after the other, also those of
+// blocks that only group them.
+func statementsInOrder(body *shimast.Node) []*shimast.Node {
+	if body.Kind != shimast.KindBlock {
+		return []*shimast.Node{body}
+	}
+
+	var statements []*shimast.Node
+	for _, statement := range body.AsBlock().Statements.Nodes {
+		statements = append(statements, statementsInOrder(statement)...)
+	}
+
+	return statements
+}
+
 // factsOf are the facts that a condition shows. A true && has two true sides, and a false ||
 // has two false ones. A form that is not named here shows only that it is true.
 func factsOf(shown shownCondition) []shownFact {

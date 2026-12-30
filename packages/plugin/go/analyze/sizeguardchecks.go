@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,7 +15,8 @@ import (
 // The helpers of the checks that keep a loop from being endless. sizeOf gives the
 // number of elements of a value, and grew throws. steps reads an iterable and counts,
 // callback counts the calls of a function, limit checks a value that a loop reads, and
-// typed checks that a value is what its type says. elements is steps for a place where
+// typed checks that a value is what its type says. placed checks that a search goes on behind
+// its start. elements is steps for a place where
 // nothing runs between two elements: it reads all of them and returns a list. counted is
 // the generator behind steps. target runs a function with the value that a pattern gets
 // from an outer one, mapped counts the elements of each value that a function returns, and
@@ -26,6 +28,7 @@ const (
 	callbackHelper = "_callback"
 	limitHelper    = "_limit"
 	typedHelper    = "_typed"
+	placedHelper   = "_placed"
 	elementsHelper = "_elements"
 	countedHelper  = "_counted"
 	targetHelper   = "_target"
@@ -94,6 +97,10 @@ func (analyzer *Analyzer) guardLoop(edits *fileEdits, node *shimast.Node) {
 
 	if limits := guards.reads[node]; limits != nil {
 		analyzer.guardLimits(edits, node, limits)
+	}
+
+	if calls := guards.places[node]; calls != nil {
+		analyzer.guardPlaces(edits, node, calls)
 	}
 }
 
@@ -269,6 +276,12 @@ func (analyzer *Analyzer) guardRounds(edits *fileEdits, loop *shimast.Node, guar
 		edits.checksSizes = true
 	}
 
+	if guard.least != settings.Zero {
+		least := strconv.Itoa(guard.least)
+		size += argumentSeparator + rounds + " < " + least + " && (" + rounds + assignment + least +
+			settings.CloseParenthesis
+	}
+
 	edits.wrap(held, settings.OpenParenthesis+value+assignment+settings.OpenParenthesis,
 		callEnd+rounds+assignment+size+argumentSeparator+value+settings.CloseParenthesis+chainText(held))
 
@@ -318,6 +331,32 @@ func (analyzer *Analyzer) guardLimits(edits *fileEdits, loop *shimast.Node, limi
 	}
 }
 
+// guardPlaces compares the place that each search in a list gives with its start. A list of another
+// program can have a method indexOf of its own.
+func (analyzer *Analyzer) guardPlaces(edits *fileEdits, loop *shimast.Node, calls map[*shimast.Node]bool) {
+	edits.checksFound = true
+
+	start := edits.stateName()
+	edits.wrapLoop(loop, start+anyType)
+
+	for _, call := range slices.SortedFunc(maps.Keys(calls), func(first, second *shimast.Node) int {
+		return cmp.Compare(first.Pos(), second.Pos())
+	}) {
+		given := strconv.Itoa(settings.Zero)
+
+		if arguments := call.Arguments(); len(arguments) > settings.SecondArgument {
+			given = start
+			edits.wrap(
+				arguments[settings.SecondArgument],
+				start+assignment+settings.OpenParenthesis, settings.CloseParenthesis,
+			)
+		}
+
+		edits.wrapCall(call, placedHelper, given+argumentSeparator+
+			analyzer.guardedName(edits, skipOuter(call.Expression()).Expression()))
+	}
+}
+
 // guardLimit checks one read of a limit, whose last value is in the variable state.
 func (analyzer *Analyzer) guardLimit(
 	edits *fileEdits, read *shimast.Node, direction limitGuard, state, largest string,
@@ -327,7 +366,7 @@ func (analyzer *Analyzer) guardLimit(
 	before := settings.OpenParenthesis + state + assignment + edits.prefix + limitHelper + settings.OpenParenthesis
 	after := strings.Join(others, argumentSeparator) + settings.CloseParenthesis
 
-	if direction == fallsAlways && !isLengthRead(read) {
+	if direction == fallsAlways && !isLengthRead(read) && !isSizeRead(read) {
 		// The list itself is read: its length is checked, and then the list is given.
 		before = settings.OpenParenthesis + before
 		after = memberSeparator + lengthProperty + after + argumentSeparator + nodeText(edits.file, read) +
@@ -385,14 +424,14 @@ func (analyzer *Analyzer) largestLimit(
 	return settings.OpenParenthesis + state + " < " + limit + " ? " + limit + " : " + state + settings.CloseParenthesis
 }
 
-// firstLimit is the limit before the first read: the largest length there is, or a
-// number that every other one passes.
+// firstLimit is the limit before the first read: the largest length there is, one more than it for a
+// length that has to be smaller, or a number that every other one passes.
 func firstLimit(read *shimast.Node, direction limitGuard) string {
 	switch {
 	case direction == staysSame:
 		return missingValue
 	case direction == fallsAlways:
-		return noLimit
+		return strconv.Itoa(longestArray + nextElement)
 	case read.Name().Text() == lengthProperty:
 		return strconv.Itoa(longestArray)
 	case direction == neverRises:

@@ -381,7 +381,7 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 
 	switch {
 	case name == lengthProperty && (object.object == nil || prover.analyzer.hasListClass(access.Expression)):
-		return prover.lengthOf(node, object)
+		return prover.lengthOf(node, access.Expression, object)
 	case object.object != nil:
 		return prover.readField(object.object, name, node)
 	default:
@@ -389,9 +389,10 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	}
 }
 
-// lengthOf is the value of value.length: known for a text and for an array of the prover, a
-// length for every other list, and nothing for anything else.
-func (prover *prover) lengthOf(node *shimast.Node, object value) value {
+// lengthOf is the value of the length of an expression, which a node reads, as in values.length and in
+// const { length } = values: known for a text and for an array of the prover, a length for every other
+// list, and nothing for anything else.
+func (prover *prover) lengthOf(node, expression *shimast.Node, object value) value {
 	switch {
 	case object.isScalar() && object.term.Sort == smt.String:
 		length := prover.lengthOfText(object.term, nodeText(prover.file, node))
@@ -399,7 +400,7 @@ func (prover *prover) lengthOf(node *shimast.Node, object value) value {
 		return scalarValue(prover.whenPresent(node, absentTerm(object), length))
 	case object.array != nil:
 		return scalarValue(prover.snapshotOf(object.array).length)
-	case prover.analyzer.isCertainList(node.Expression()) || prover.analyzer.guardsList(node):
+	case prover.analyzer.isCertainList(expression):
 		// The elements are not known. The type of the length can be a union such as 0 | 2,
 		// which has no sort of its own.
 		length := prover.opaqueValue(smt.Float, nodeText(prover.file, node))
@@ -449,12 +450,15 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 
 	index := skipOuter(access.ArgumentExpression)
 
-	if access.QuestionDotToken == nil && object.object != nil && index.Kind == shimast.KindStringLiteral {
+	if access.QuestionDotToken == nil && object.object != nil && (index.Kind == shimast.KindStringLiteral ||
+		index.Kind == shimast.KindNoSubstitutionTemplateLiteral) {
 		return prover.readField(object.object, nameText(index), node)
 	}
 
 	indexValue := prover.value(access.ArgumentExpression)
 	if access.QuestionDotToken != nil || object.array == nil {
+		prover.noteLetter(node, object, indexValue)
+
 		return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
 	}
 

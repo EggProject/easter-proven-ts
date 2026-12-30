@@ -376,10 +376,10 @@ func isPlainCalculation(expression *shimast.Node) bool {
 	}
 }
 
-// comparedCandidates are the limits that a loop reaches only by a comparison with one value: in a
+// equalityCandidates are the limits that a loop reaches only by a comparison with one value: in a
 // round that goes on behind if (value === 3) { break; }, a number that starts below 3 and rises by
 // one stays at most 3.
-func (prover *prover) comparedCandidates(current *loop) []candidate {
+func (prover *prover) equalityCandidates(current *loop) []candidate {
 	var candidates []candidate
 
 	if current.node == nil {
