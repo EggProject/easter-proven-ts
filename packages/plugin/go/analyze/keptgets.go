@@ -139,29 +139,37 @@ func (prover *prover) haveTypes(asked []*shape, given []*shimast.Node) bool {
 }
 
 // obligateCollected records the conditions of what a call puts into a Map or a Set, when they are
-// those of what the get of a class returns, and reports whether they are. For every other
-// condition obligateCollection does it.
-func (prover *prover) obligateCollected(node, callee *shimast.Node, arguments []value) bool {
+// those of what the get of a class returns. For every other condition obligateCollection does it.
+func (prover *prover) obligateCollected(node, callee *shimast.Node, arguments []value) {
+	collection := prover.collectionOfGets(node, callee)
+
+	switch {
+	case collection == nil:
+	case node.Kind == shimast.KindNewExpression:
+		prover.obligateEntries(collection, node)
+	default:
+		for position := range min(len(collection.members), len(arguments)) {
+			prover.obligateCollectedPart(collection.members[position], node.Arguments()[position], arguments[position])
+		}
+	}
+}
+
+// collectionOfGets is the type of the Map or Set into which a call puts something, when its only
+// conditions are those of what the get of a class returns, or nil.
+func (prover *prover) collectionOfGets(node, callee *shimast.Node) *shape {
 	collection := prover.collectionChanged(node, callee)
 	if collection == nil || !prover.analyzer.hasConditions(collection) || !prover.analyzer.asksOnlyGets(collection) {
-		return false
+		return nil
 	}
 
-	if node.Kind == shimast.KindNewExpression {
-		prover.obligateEntries(collection, node)
-
-		return true
+	if node.Kind != shimast.KindNewExpression {
+		method, known := prover.analyzer.accessedName(callee)
+		if known && method != addMethod && method != setMethod {
+			return nil
+		}
 	}
 
-	if method, known := prover.analyzer.accessedName(callee); known && method != addMethod && method != setMethod {
-		return false
-	}
-
-	for position := range min(len(collection.members), len(arguments)) {
-		prover.obligateCollectedPart(collection.members[position], node.Arguments()[position], arguments[position])
-	}
-
-	return true
+	return collection
 }
 
 // collectionChanged is the type of the Map or Set that new makes, or that a method is called on,

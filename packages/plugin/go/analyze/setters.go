@@ -47,6 +47,7 @@ func (analyzer *Analyzer) askingSetter(resolved *shape, member *shimast.Node) *f
 
 	return &field{
 		shape: taken, name: name, optional: false, readonly: false, private: false, numeric: false, method: false,
+		computed: false, inferred: false,
 	}
 }
 

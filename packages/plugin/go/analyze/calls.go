@@ -84,7 +84,7 @@ func (prover *prover) plainCall(
 		prover.obligateBorrowedBefore(node, effects)
 	}
 
-	isCollected := prover.obligateCollected(node, callee, arguments)
+	prover.obligateCollected(node, callee, arguments)
 	prover.exposeSpreadElements(node, declaration, effects)
 
 	lent := prover.lendingOf(node, declaration, effects, arguments)
@@ -92,11 +92,7 @@ func (prover *prover) plainCall(
 	prover.obligateLent(lent, declaration, calleeName, argumentNodes,
 		prover.withoutAdded(node, callee, receiver, arguments, lent))
 	prover.obligateArrayChange(node, callee, receiver, arguments)
-
-	if !isCollected {
-		prover.obligateCollection(node, callee, declaration, arguments)
-	}
-
+	prover.obligateCollection(node, callee, declaration, arguments)
 	prover.libraryWrites(node, callee, declaration, receiver, arguments)
 
 	prover.exposeReceiver(node, effects, receiver)
