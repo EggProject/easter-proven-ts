@@ -279,6 +279,9 @@ func (values *typedValues) keepsKinds(symbol *shimast.Symbol, name *shimast.Node
 // when it starts. A var is undefined for a function that runs before its line.
 func (values *typedValues) firstKinds(declaration *shimast.Node) valueKinds {
 	switch {
+	case isAmbient(declaration):
+		// The file that runs is another one.
+		return anyValues
 	case declaration.Kind == shimast.KindParameter:
 		return values.parameterKinds(declaration)
 	case declaration.Kind == shimast.KindEnumMember && declaration.Initializer() == nil:
@@ -324,8 +327,9 @@ func (values *typedValues) writtenKinds(mention *shimast.Node, before valueKinds
 
 // excludedKinds are the kinds that a test in front of a name rules out: TypeScript leaves them
 // out of the type there. It believes in the test also when a function changes the variable in
-// between, when a type predicate lies, and when the variable is compared with a value that has
-// another type than TypeScript says, so none is ruled out then.
+// between, when a type predicate lies, when the variable is compared with a value that has
+// another type than TypeScript says, and when only a type says that the code before the name
+// ends, so none is ruled out then.
 func (values *typedValues) excludedKinds(symbol *shimast.Symbol, name *shimast.Node) valueKinds {
 	excluded := values.analyzer.certainKindsOfType(values.analyzer.checker.GetTypeOfSymbol(symbol)) &^
 		values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(name))
@@ -335,26 +339,64 @@ func (values *typedValues) excludedKinds(symbol *shimast.Symbol, name *shimast.N
 	}
 
 	return excluded & values.answered(kindsQuestion{symbol: symbol, isExcluded: true}, anyValues, noValues,
-		func() bool { return all(values.analyzer.mentionsOf(symbol, name), values.isTestedExactly) })
+		func() bool {
+			return !values.analyzer.endsByType(symbol.Declarations()[settings.FirstElement]) &&
+				all(values.analyzer.mentionsOf(symbol, name), values.isTestedExactly)
+		})
 }
 
-// isTestedExactly reports whether no wrong exclusion can come from a mention of a variable. The
-// type of its first value is such a test too.
+// isTestedExactly reports whether no wrong exclusion can come from a mention of a variable.
 func (values *typedValues) isTestedExactly(mention *shimast.Node) bool {
-	placed := outerParent(mention)
-	isExact := true
+	return !isWritten(mention) && !values.analyzer.decidesByFunction(mention) && values.standsInExactTests(mention)
+}
 
-	switch placed.parent.Kind {
-	case shimast.KindSwitchStatement:
-		isExact = false
-	case shimast.KindBinaryExpression:
-		isExact = values.comparesExactly(placed)
-	case shimast.KindVariableDeclaration:
-		isExact = placed.parent.Initializer() != nil && values.hasItsType(placed.parent.Initializer())
-	default:
+// standsInExactTests reports whether every comparison and every switch around a mention compares
+// with values of the types that TypeScript says: it takes text?.length === size for a test of the
+// text too. The type of the first value of a variable is such a test as well.
+func (values *typedValues) standsInExactTests(mention *shimast.Node) bool {
+	child, parent := mention, mention.Parent
+	for parent != nil && !endsTest(child, parent) {
+		if !values.testsExactly(child, parent) {
+			return false
+		}
+
+		child, parent = parent, parent.Parent
 	}
 
-	return isExact && !isWritten(mention) && !values.analyzer.decidesByFunction(mention)
+	return true
+}
+
+func (values *typedValues) testsExactly(child, parent *shimast.Node) bool {
+	switch parent.Kind {
+	case shimast.KindBinaryExpression:
+		return values.comparesExactly(placement{child: child, parent: parent})
+	case shimast.KindSwitchStatement:
+		return child != parent.Expression() || all(switchClauses(parent), func(clause *shimast.Node) bool {
+			return clause.Kind == shimast.KindDefaultClause || values.isExactOther(child, clause.Expression())
+		})
+	case shimast.KindParameter, shimast.KindVariableDeclaration:
+		return child != parent.Name() || values.startsExactly(parent)
+	default:
+		return true
+	}
+}
+
+// endsTest reports whether the value of a part of the code is no part of a test around it.
+func endsTest(child, parent *shimast.Node) bool {
+	isArgument := parent.Kind == shimast.KindCallExpression && parent.Expression() != child
+	isAround := isStatement(parent) && parent.Kind != shimast.KindSwitchStatement
+
+	return isArgument || isAround || shimast.IsFunctionLike(parent) || parent.Kind == shimast.KindCaseClause
+}
+
+// startsExactly reports whether the first value of a variable has its type. A parameter without
+// one is checked at run time.
+func (values *typedValues) startsExactly(declaration *shimast.Node) bool {
+	if declaration.Initializer() == nil {
+		return declaration.Kind == shimast.KindParameter
+	}
+
+	return values.hasItsType(declaration.Initializer())
 }
 
 // hasItsType reports whether an expression has only values of the type that TypeScript says.
@@ -362,21 +404,35 @@ func (values *typedValues) hasItsType(node *shimast.Node) bool {
 	return values.kindsOf(node).within(values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(node)))
 }
 
-// comparesExactly reports whether the other side of a comparison has the type that TypeScript
-// says. A class can answer instanceof itself.
+// comparesExactly reports whether TypeScript draws the right conclusion from an operator with a
+// value. A class can answer instanceof itself, a text can be == to a number, and TypeScript
+// forgets the values such as 0 and "" on the left of ??.
 func (values *typedValues) comparesExactly(placed placement) bool {
 	expression := placed.parent.AsBinaryExpression()
-
-	switch operator := expression.OperatorToken.Kind; {
-	case operator == shimast.KindInstanceOfKeyword || operator == shimast.KindInKeyword:
-		return false
-	case !isComparison(operator):
-		return true
-	}
 
 	other := expression.Left
 	if other == placed.child {
 		other = expression.Right
+	}
+
+	switch operator := expression.OperatorToken.Kind; {
+	case operator == shimast.KindInstanceOfKeyword, operator == shimast.KindInKeyword,
+		operator == shimast.KindQuestionQuestionToken:
+		return false
+	case isEquality(operator):
+		return values.isExactOther(placed.child, other)
+	case isComparison(operator):
+		return values.kindsOf(other).within(undefinedValues | nullValues)
+	default:
+		return true
+	}
+}
+
+// isExactOther reports whether the value that a part of the code is compared with has the type
+// that TypeScript says. Of the text that a typeof is compared with it has to know the letters.
+func (values *typedValues) isExactOther(compared, other *shimast.Node) bool {
+	if skipOuter(compared).Kind == shimast.KindTypeOfExpression {
+		return isTextLiteral(skipOuter(other))
 	}
 
 	return values.hasItsType(other)

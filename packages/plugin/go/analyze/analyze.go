@@ -246,6 +246,8 @@ type Analyzer struct {
 	// nameUses remembers for each file what its names are used for (usesIn), and
 	// objectNames the answers of givesObject.
 	nameUses map[*shimast.SourceFile]*nameUses
+	// believedEnds has for each file what ends the code before it only by a type (endsByType).
+	believedEnds map[*shimast.SourceFile][]*shimast.Node
 	// symbols are the answers of valueSymbol.
 	symbols map[*shimast.Node]*shimast.Symbol
 	// noVariables is the empty set that the sets of written variables come from
@@ -329,6 +331,7 @@ func New(
 		mentions:       map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
 		namedVariables: map[askedVariable]namedVariable{},
 		nameUses:       map[*shimast.SourceFile]*nameUses{},
+		believedEnds:   map[*shimast.SourceFile][]*shimast.Node{},
 		symbols:        map[*shimast.Node]*shimast.Symbol{},
 		noVariables:    newSharedMap[*shimast.Symbol, bool](),
 		changeOwners:   newChangeOwners(),

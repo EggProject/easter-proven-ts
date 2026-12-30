@@ -336,7 +336,7 @@ func runsForever(condition, body *shimast.Node) bool {
 func (evaluator *packageEvaluator) executeSwitch(statement *shimast.Node, part func(run func() bool) bool) bool {
 	hasDefault, lastEnds := false, false
 
-	for _, clause := range statement.AsSwitchStatement().CaseBlock.AsCaseBlock().Clauses.Nodes {
+	for _, clause := range switchClauses(statement) {
 		hasDefault = hasDefault || clause.Kind == shimast.KindDefaultClause
 		lastEnds = part(func() bool {
 			return evaluator.executeAll(clause.Statements())

@@ -129,6 +129,64 @@ func TestTypeWithoutProofGivesNoCondition(test *testing.T) {
 	}
 }
 
+// TestTypeThatEndsTheCodeGivesNoCondition has tests in front of code that ends only because a type
+// says so.
+func TestTypeThatEndsTheCodeGivesNoCondition(test *testing.T) {
+	test.Parallel()
+
+	const missing = "export function total(price?: number, kind?: string): PositiveNumber { "
+
+	for name, function := range map[string]string{
+		"a function that gives never": "declare function fail(): never;\n" + missing +
+			"if (price === undefined) { fail(); } return magnitude(price); }",
+		"a function that gives never in front of a comma": "declare function fail(): never;\n" + missing +
+			"if (price === undefined) { fail(), 1; } return magnitude(price); }",
+		"an assertion of false": "function check(isKnown: boolean): asserts isKnown {}\n" + missing +
+			"if (price === undefined) { check(false); } return magnitude(price); }",
+		"a switch over all cases": missing + `const known = kind as "a" | "b";
+			if (price === undefined) { switch (known) { case "a": return 1; case "b": return 1; } }
+			return magnitude(price); }`,
+	} {
+		expectNoCondition(test, name, function)
+	}
+}
+
+// TestWrongConclusionOfTypeScriptGivesNoCondition has tests that TypeScript takes for more than
+// they show.
+func TestWrongConclusionOfTypeScriptGivesNoCondition(test *testing.T) {
+	test.Parallel()
+
+	for name, function := range map[string]string{
+		"a text that is equal to a number": `export function total(price: number | string): PositiveNumber {
+			return price == 1 ? magnitude(price) : 1; }`,
+		"an empty text in front of another value": `
+			export function total(price: number | string, prices: number[]): PositiveNumber {
+			return (price ?? prices[0]!) ? 1 : magnitude(price); }`,
+		"a case with the type of a value": `export function total(value: unknown, price?: number): PositiveNumber {
+			switch (typeof price?.valueOf()) { case typeof value: return magnitude(price); default: return 1; } }`,
+	} {
+		expectNoCondition(test, name, function)
+	}
+}
+
+// TestFirstValueWithoutItsTypeGivesNoCondition has variables whose first value is another one than
+// their type says.
+func TestFirstValueWithoutItsTypeGivesNoCondition(test *testing.T) {
+	test.Parallel()
+
+	for name, function := range map[string]string{
+		"a constant of a declaration": `declare const price = 5;
+			export function total(): PositiveNumber { return magnitude(price); }`,
+		"a member of a declared enum": `declare enum Rate { Now = 5 }
+			export function total(): PositiveNumber { return magnitude(Rate.Now); }`,
+		"a first value of a parameter with a wrong type": `
+			export function total(text?: string, price: number | undefined = text?.length!): PositiveNumber {
+			return magnitude(price); }`,
+	} {
+		expectNoCondition(test, name, function)
+	}
+}
+
 // TestCalculationWithAnyGivesNoCondition has calculations that give a bigint for bigints.
 func TestCalculationWithAnyGivesNoCondition(test *testing.T) {
 	test.Parallel()
@@ -198,6 +256,22 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 			return magnitude(text.length); }`,
 		"a constant of the library": `export function total(): PositiveNumber {
 			return magnitude(Math.PI) + magnitude(Number.MAX_SAFE_INTEGER) + magnitude(Infinity); }`,
+		"a member of an enum": `enum Rate { Low = 1, High, Highest = High }
+			export function total(): PositiveNumber { return magnitude(Rate.High) + magnitude(Rate.Highest); }`,
+		"an assertion of the same type": `export function total(price: number): PositiveNumber {
+			return magnitude((price as number)!); }`,
+		"a counter of a loop": `export function total(count: number): PositiveNumber {
+			for (let index = 0; index < count; index++) { return magnitude(index); } return 1; }`,
+	} {
+		expectCondition(test, name, function)
+	}
+}
+
+// TestTestedArgumentGivesTheCondition has tests that rule out the other kinds of an argument.
+func TestTestedArgumentGivesTheCondition(test *testing.T) {
+	test.Parallel()
+
+	for name, function := range map[string]string{
 		"a number of a union": `export function total(price: number | string): PositiveNumber {
 			return typeof price === "string" ? 1 : magnitude(price); }`,
 		"two tested variables that are compared": `
@@ -208,24 +282,32 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 			const sent = price as number | null; return sent === null ? 1 : magnitude(sent); }`,
 		"a tested value of any type": `export function total(text: string): PositiveNumber {
 			const read: unknown = JSON.parse(text); return typeof read === "number" ? magnitude(read) : 1; }`,
+		"a tested length": `export function total(price?: number, text?: string): PositiveNumber {
+			return price?.valueOf() === text!.length ? magnitude(price) : 1; }`,
+		"a loose test for undefined and null": `export function total(price?: number): PositiveNumber {
+			return price == null ? 1 : magnitude(price); }`,
+		"a switch with a default": `export function total(price?: number): PositiveNumber {
+			switch (price) { case undefined: return 1; default: return magnitude(price); } }`,
+		"a switch over the type": `export function total(price: number | string): PositiveNumber {
+			switch (typeof price) { case "string": return 1; default: return magnitude(price); } }`,
 		"a tested optional parameter": `export function total(price?: number): PositiveNumber {
 			if (price === undefined) { return 1; } return magnitude(price); }`,
 		"a replaced optional parameter": `export function total(price?: number): PositiveNumber {
 			return magnitude(price ?? 1); }`,
-		"a member of an enum": `enum Rate { Low = 1, High, Highest = High }
-			export function total(): PositiveNumber { return magnitude(Rate.High) + magnitude(Rate.Highest); }`,
-		"an assertion of the same type": `export function total(price: number): PositiveNumber {
-			return magnitude((price as number)!); }`,
-		"a counter of a loop": `export function total(count: number): PositiveNumber {
-			for (let index = 0; index < count; index++) { return magnitude(index); } return 1; }`,
 	} {
-		test.Run(name, func(test *testing.T) {
-			test.Parallel()
-
-			project := packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function)
-			expectMessages(test, analyzePackages(test, project))
-		})
+		expectCondition(test, name, function)
 	}
+}
+
+// expectCondition fails the test unless the result of magnitude in a function is proven.
+func expectCondition(test *testing.T, name, function string) {
+	test.Helper()
+	test.Run(name, func(test *testing.T) {
+		test.Parallel()
+
+		project := packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function)
+		expectMessages(test, analyzePackages(test, project))
+	})
 }
 
 // TestExportedConstantGivesTheCondition holds that a constant keeps its value, also when other
@@ -274,6 +356,11 @@ func TestTextThatIsNoneGivesNoCondition(test *testing.T) {
 	test.Parallel()
 
 	for _, body := range []string{
+		"return text?.length === sizes[\"a\"] ? size(text) : 1;",
+		"return text?.at(0) === names[0] ? size(text) : 1;",
+		"return names[0] === (names[1], text) ? size(text) : 1;",
+		"switch (text?.length) { case sizes[\"a\"]: return size(text); default: return 1; }",
+		"switch (text) { case names[0]: return size(text); default: return 1; }",
 		"return size(JSON.stringify(value));",
 		"return size(new Date(String(value)).toJSON());",
 		`let first = "a"; let second = "b"; first = second; first = JSON.stringify(value); second = first;
@@ -283,7 +370,8 @@ func TestTextThatIsNoneGivesNoCondition(test *testing.T) {
 			"export declare function size(text: string): number;\n",
 			"export function size(text) { return typeof text === \"string\" ? 1 : -1; }\n",
 			"import { size } from \"pricing\";\n"+
-				"export function total(value: unknown): PositiveNumber { "+body+" }",
+				"export function total(value: unknown, sizes: Record<string, number>, names: string[], "+
+				"text?: string): PositiveNumber { "+body+" }",
 		)
 		expectMessages(test, analyzePackages(test, project), notProvenReturn)
 	}
