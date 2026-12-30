@@ -75,7 +75,6 @@ const cases = [
       "examples:nextjs",
       "examples:react-vite",
       "fixtures ",
-      "fixtures:declaration-errors",
       "go:analyze",
       "go:plugin",
       "go:predicate",
@@ -87,10 +86,17 @@ const cases = [
       "solver",
     ],
   },
-  // Every example imports the package as an ECMAScript module, for which this is the declaration.
+  // Every example and the projects of the test of declaration files import the package as an ECMAScript module, for which this is the declaration.
   {
     file: "packages/types/index.d.mts",
-    selects: ["examples:", "fixtures ", "go:analyze", LINT, "scripts:documentation"],
+    selects: [
+      "examples:",
+      "fixtures ",
+      "fixtures:declaration-errors",
+      "go:analyze",
+      LINT,
+      "scripts:documentation",
+    ],
   },
   {
     file: ".agents/skills/clean/scripts/clean-inventory.mjs",
