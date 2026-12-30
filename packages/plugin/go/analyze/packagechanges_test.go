@@ -305,7 +305,7 @@ func TestWrongFileIsReportedWhenNoOtherOneCanRun(test *testing.T) {
 		},
 		"a missing file": {
 			files: map[string]string{modulesOfUses: twoFiles},
-			want:  []string{notProvenResult, foundAt + runningModule},
+			want:  []string{foundAt + runningModule, notProvenResult},
 		},
 		"a file for browsers": {
 			files: map[string]string{

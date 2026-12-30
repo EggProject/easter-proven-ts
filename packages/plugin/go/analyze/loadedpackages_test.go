@@ -481,7 +481,7 @@ func TestEntryThatNamesAStylesheet(test *testing.T) {
 		"with a function": {
 			types: "export declare function count(): number;\n",
 			main:  importTheme + "export const total: number = count();\n",
-			want:  []string{canRunInstead(theme, typesOfTheme)},
+			want:  []string{notProvenResult + shopPackage, canRunInstead(theme, typesOfTheme)},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -848,11 +848,13 @@ func TestSecondCopyBehindALink(test *testing.T) {
 		want    []string
 	}{
 		"merged": {
-			options: nil, exclude: nil, want: []string{missing, wrongResultOf(installedShop + indexScript)},
+			options: nil, exclude: nil, want: []string{
+				missing, wrongResultOf(installedShop + indexScript), notProvenResult + shopPackage,
+			},
 		},
 		"without merging": {
 			options: map[string]any{"deduplicatePackages": false}, exclude: nil,
-			want: []string{notProvenImport(shopPackage)},
+			want: []string{notProvenResult + shopPackage, notProvenImport(shopPackage)},
 		},
 		"excluded": {options: nil, exclude: []string{shopPackage}, want: []string{unprovenPrice}},
 	} {
