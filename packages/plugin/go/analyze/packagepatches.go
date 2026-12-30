@@ -22,12 +22,14 @@ import (
 
 // packageLoads says which files load the packages of a project.
 type packageLoads struct {
-	// loading are the first files that load something from a folder of a package, by the folder,
-	// and the folder of the package that such a file belongs to.
-	loading map[string][]string
+	// loading are the first files of other packages that load something from a package, by the
+	// real path of its folder. pnpm links one folder to many places.
+	loading map[string]string
 	// changed are the packages whose object the project uses for more than reading a member,
 	// with the first place.
 	changed map[string]string
+	// folders are those in which files were looked for.
+	folders map[string]bool
 	// unknown is the place of the first load whose name only the run knows, or "".
 	unknown string
 }
@@ -45,11 +47,9 @@ func (analyzer *Analyzer) whyExportsChange(function *packageFunction) string {
 		return place + " can change the exports of the package, which is no ES module"
 	}
 
-	for _, name := range loads.loading[function.folder] {
-		if !isInFolder(name, function.folder) {
-			return analyzer.relativePath(name) +
-				" loads the package, which is no ES module, and can change its exports"
-		}
+	if name := loads.loading[realPath(analyzer.program, function.folder)]; name != "" {
+		return analyzer.relativePath(name) +
+			" loads the package, which is no ES module, and can change its exports"
 	}
 
 	if loads.unknown != "" {
@@ -71,8 +71,10 @@ type loadReader struct {
 
 func (analyzer *Analyzer) readLoads() *packageLoads {
 	reader := &loadReader{
-		packageLoads: &packageLoads{loading: map[string][]string{}, changed: map[string]string{}, unknown: ""},
-		analyzer:     analyzer, seen: map[string]bool{}, files: nil,
+		packageLoads: &packageLoads{
+			loading: map[string]string{}, changed: map[string]string{}, folders: map[string]bool{}, unknown: "",
+		},
+		analyzer: analyzer, seen: map[string]bool{}, files: nil,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -95,7 +97,7 @@ func (analyzer *Analyzer) readLoads() *packageLoads {
 func (reader *loadReader) readProjectFile(file *shimast.SourceFile) {
 	reader.analyzer.findChangedExports(file, reader.changed)
 
-	for _, specifier := range file.Imports() {
+	for _, specifier := range moduleSpecifiers(reader.analyzer.program, file) {
 		if !importsOnlyTypes(specifier) {
 			reader.addModules(reader.analyzer.projectFiles.manifests.importedModules(file, specifier.Text()), "")
 		}
@@ -106,15 +108,16 @@ func (reader *loadReader) readProjectFile(file *shimast.SourceFile) {
 	}
 }
 
-// addModules adds the files that can run for modules. from is the file of a package that loads
-// them, or "" for one of the project.
+// addModules adds the files that can run for modules. from is the real path of the file of a
+// package that loads them, or "" for one of the project.
 func (reader *loadReader) addModules(modules []*importedModule, from string) {
 	for _, module := range modules {
 		reader.addFiles(reader.filesOf(module), from)
 	}
 }
 
-// filesOf are the files that can run for a module, none for one that a runner brings itself.
+// filesOf are the files that can run for a module, none for one that a runner brings itself. The
+// proofs rest on the package.json that chooses them, and on the places where none was found.
 func (reader *loadReader) filesOf(module *importedModule) []string {
 	manifests := reader.analyzer.projectFiles.manifests
 
@@ -129,9 +132,29 @@ func (reader *loadReader) filesOf(module *importedModule) []string {
 	var files []string
 	for _, folder := range manifests.packageFolders(module) {
 		files = append(files, manifests.runningFiles(folder, module)...)
+		reader.analyzer.packages.restsOnManifest(manifests, folder)
+		reader.folders[folder] = true
 	}
 
+	reader.restsOnNearerFolders(module)
+
 	return files
+}
+
+// restsOnNearerFolders notes that no package is nearer than the found one, or that there is none,
+// because one that comes later can run and change the exports.
+func (reader *loadReader) restsOnNearerFolders(module *importedModule) {
+	if module.packageName == "" {
+		return
+	}
+
+	for folder := range foldersOfModules(module) {
+		if folderExists(reader.analyzer.program, folder) {
+			return
+		}
+
+		reader.analyzer.packages.digests[path.Join(folder, settings.PackageFile)] = ""
+	}
 }
 
 // isOfRunner reports whether a name is one of the modules that a runner brings itself.
@@ -150,17 +173,33 @@ func (reader *loadReader) addFiles(names []string, from string) {
 }
 
 func (reader *loadReader) addFile(name, from string) {
-	if folder, isInstalled := installedFolder(name); isInstalled && from != "" && !isInFolder(from, folder) {
-		reader.loading[folder] = append(reader.loading[folder], from)
+	program := reader.analyzer.program
+
+	if link, isInstalled := installedFolder(name); isInstalled && from != "" {
+		folder := realPath(program, link)
+		if reader.loading[folder] == "" && !isOfPackageIn(from, folder) {
+			reader.loading[folder] = from
+		}
 	}
 
-	if isJavaScript(name) && !reader.seen[name] {
-		reader.seen[name] = true
+	if actual := realPath(program, name); isJavaScript(name) && !reader.seen[actual] {
+		reader.seen[actual] = true
 		reader.files = append(reader.files, name)
 	}
 }
 
-// readFile adds what a file of a package loads. The proofs rest on its text.
+// isOfPackageIn reports whether a file belongs to the package in a folder, and not to one in the
+// node_modules of that folder.
+func isOfPackageIn(name, folder string) bool {
+	if own, isInstalled := installedFolder(name); isInstalled {
+		return own == folder
+	}
+
+	return isInFolder(name, folder)
+}
+
+// readFile adds what a file of a package loads. The proofs rest on its text. A runner looks for
+// the modules from the real path of the file (https://nodejs.org/api/modules.html#all-together).
 func (reader *loadReader) readFile(name string) {
 	place := shimtspath.RootedFilePathFromNormalized(name)
 
@@ -176,8 +215,10 @@ func (reader *loadReader) readFile(name string) {
 	options.FileName = place
 	file := shimparser.ParseSourceFile(options, text, shimcore.ScriptKindJS)
 
+	actual := realPath(reader.analyzer.program, name)
+
 	for _, specifier := range reader.readUnknownLoads(file) {
-		reader.addModules(reader.modulesFrom(path.Dir(name), specifier), name)
+		reader.addModules(reader.modulesFrom(path.Dir(actual), specifier), actual)
 	}
 }
 
@@ -213,7 +254,7 @@ func (reader *loadReader) readUnknownLoads(file *shimast.SourceFile) []string {
 
 	visit = func(node *shimast.Node) bool {
 		switch specifier := specifierOf(node); {
-		case specifier != nil && isTextLiteral(specifier):
+		case specifier != nil && isTextLiteral(specifier) && !namesLoader(skipOuter(specifier).Text()):
 			specifiers = append(specifiers, skipOuter(specifier).Text())
 		case specifier != nil || loadsByOtherWay(node):
 			reader.addUnknown(reader.analyzer.location(file, node))
@@ -246,34 +287,59 @@ func specifierOf(node *shimast.Node) *shimast.Node {
 	return nil
 }
 
+// namesLoader reports whether a specifier names the module of Node.js whose members load every
+// file and give the loaded ones (https://nodejs.org/api/module.html).
+func namesLoader(specifier string) bool {
+	return strings.TrimPrefix(specifier, "node:") == moduleName
+}
+
 func isLoader(callee *shimast.Node) bool {
 	return callee.Kind == shimast.KindImportKeyword || hasName(callee, requireName)
 }
 
-// loadsByOtherWay reports whether a name can lead to a module in another way than by a call that
-// states it: require that is handed on, a loader that is made, and the modules that were loaded.
+// loadsByOtherWay reports whether an expression can lead to a module in another way than by a call
+// that states it: require that is handed on, the loader of another file, a text that runs as code,
+// and the modules that were loaded.
 func loadsByOtherWay(node *shimast.Node) bool {
-	if node.Kind != shimast.KindIdentifier {
-		return false
+	if isMemberAccess(node) {
+		return isMemberOfLoader(node)
 	}
 
-	parent := node.Parent
-	isMember := parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == node
+	if node.Kind != shimast.KindIdentifier || isNameOfMember(node) {
+		return false
+	}
 
 	switch node.Text() {
 	case requireName:
-		if isMember {
-			return hasName(parent.Expression(), moduleName)
-		}
-
-		return !isHarmlessRequire(node, parent)
-	case "createRequire", "mainModule", "_load", "_cache":
+		return !isHarmlessRequire(node, node.Parent)
+	case evalFunction:
+		return callOf(node) != nil
+	case "createRequire":
 		return true
-	case "children", "parent", "constructor":
-		return isMember && hasName(parent.Expression(), moduleName)
 	default:
 		return false
 	}
+}
+
+// isMemberOfLoader reports whether a member gives another loader or a module, as
+// require.main.require and module.parent do.
+func isMemberOfLoader(member *shimast.Node) bool {
+	switch textOfKey(keyOfAccess(member)) {
+	case requireName:
+		return !isWritten(member)
+	case "createRequire", "getBuiltinModule", "mainModule":
+		return true
+	case "children", "parent", "constructor":
+		return isModuleObject(skipOuter(member.Expression()))
+	default:
+		return false
+	}
+}
+
+// isModuleObject reports whether an expression is module or require.main.
+func isModuleObject(object *shimast.Node) bool {
+	return hasName(object, moduleName) || isMemberAccess(object) &&
+		textOfKey(keyOfAccess(object)) == mainMember && hasName(skipOuter(object.Expression()), requireName)
 }
 
 // isHarmlessRequire reports whether a use of require calls it, asks what it is, reads a member
@@ -299,9 +365,11 @@ func (analyzer *Analyzer) findChangedExports(file *shimast.SourceFile, changed m
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		name := cmp.Or(newImportedModule("", requiredName(node)).packageName, analyzer.packageUsedWhole(node))
-		if name != "" && changed[name] == "" {
-			changed[name] = analyzer.location(file, node)
+		specifier := cmp.Or(requiredName(node), unfollowedImport(node), analyzer.packageUsedWhole(node))
+		if specifier != "" {
+			for _, name := range analyzer.packagesBehind(file, specifier) {
+				changed[name] = cmp.Or(changed[name], analyzer.location(file, node))
+			}
 		}
 
 		return node.ForEachChild(visit)
@@ -310,7 +378,47 @@ func (analyzer *Analyzer) findChangedExports(file *shimast.SourceFile, changed m
 	file.AsNode().ForEachChild(visit)
 }
 
-// packageUsedWhole is the package whose object an expression hands to code that can change it,
+// packagesBehind are the packages that a specifier can name, also one such as #prices, which
+// stands in the field "imports" of a package.json, or one from "paths" of tsconfig.json.
+func (analyzer *Analyzer) packagesBehind(file *shimast.SourceFile, specifier string) []string {
+	var names []string
+
+	for _, module := range analyzer.projectFiles.manifests.importedModules(file, specifier) {
+		if module.packageName != "" {
+			names = append(names, module.packageName)
+		}
+	}
+
+	for _, place := range analyzer.placesInPaths(file, specifier) {
+		if name, isInstalled := installedPackage(place); isInstalled {
+			names = append(names, name)
+		}
+	}
+
+	return names
+}
+
+// unfollowedImport is the specifier of a call such as import("prices").then(change), whose
+// promise goes to code that nobody follows, or "".
+func unfollowedImport(node *shimast.Node) string {
+	if node.Kind != shimast.KindCallExpression || node.Expression().Kind != shimast.KindImportKeyword {
+		return ""
+	}
+
+	specifier := specifierOf(node)
+	if specifier == nil || !isTextLiteral(specifier) {
+		return ""
+	}
+
+	switch outerParent(node).parent.Kind {
+	case shimast.KindAwaitExpression, shimast.KindExpressionStatement, shimast.KindVoidExpression:
+		return ""
+	default:
+		return skipOuter(specifier).Text()
+	}
+}
+
+// packageUsedWhole is the specifier of the package whose object an expression hands to code that can change it,
 // or "".
 func (analyzer *Analyzer) packageUsedWhole(node *shimast.Node) string {
 	if !isVariableRead(node) && node.Kind != shimast.KindAwaitExpression && !isMemberAccess(node) ||
@@ -327,39 +435,42 @@ func (analyzer *Analyzer) packageUsedWhole(node *shimast.Node) string {
 		return ""
 	}
 
-	return newImportedModule("", found.ofPackage.specifier).packageName
+	return found.ofPackage.specifier
 }
 
 // isWholeObject reports whether an imported value is an object with functions of a package, and
-// not one of the functions.
+// not one of the functions. A function with members is both.
 func (analyzer *Analyzer) isWholeObject(node *shimast.Node, found *importedValue) bool {
 	return found.ofPackage.member == "" &&
 		(found.ofPackage.exported == "" || found.ofPackage.exported == defaultExport) &&
-		!analyzer.isCallable(node)
+		(!analyzer.isCallable(node) ||
+			len(analyzer.checker.GetPropertiesOfType(analyzer.checker.GetTypeAtLocation(node))) > settings.EmptyLength)
 }
 
-// isReadAsObject reports whether the place of an expression reads a member of it, or gives it
-// another name that is followed.
+// isReadAsObject reports whether the place of an expression reads a member of it, calls it, asks
+// what it is, or gives it another name that is followed.
 func isReadAsObject(node *shimast.Node) bool {
 	place := placeOf(node)
 	parent := place.Parent
 
 	switch parent.Kind {
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return parent.Expression() == place && accessedName(parent) != nil && !writesMember(parent)
+		return parent.Expression() == place && accessedName(parent) != nil && !isWritten(parent)
+	case shimast.KindCallExpression, shimast.KindNewExpression:
+		return parent.Expression() == place
+	case shimast.KindBinaryExpression:
+		return isQuestion(parent.AsBinaryExpression().OperatorToken.Kind)
 	case shimast.KindVariableDeclaration:
 		return parent.Name() == place || isConstantDeclaration(parent) && parent.Type() == nil
-	case shimast.KindAwaitExpression, shimast.KindExpressionStatement, shimast.KindTypeOfExpression,
-		shimast.KindExportAssignment, shimast.KindQualifiedName:
-		return true
 	default:
-		return false
+		return slices.Contains([]shimast.Kind{
+			shimast.KindAwaitExpression, shimast.KindExpressionStatement, shimast.KindTypeOfExpression,
+			shimast.KindTypeQuery, shimast.KindExportAssignment, shimast.KindQualifiedName,
+		}, parent.Kind)
 	}
 }
 
-// writesMember reports whether the place of a member gives it another value or removes it.
-func writesMember(member *shimast.Node) bool {
-	_, isWritten := writtenValue(member)
-
-	return isWritten || placeOf(member).Parent.Kind == shimast.KindDeleteExpression
+// isQuestion reports whether an operator only asks what its values are.
+func isQuestion(operator shimast.Kind) bool {
+	return isComparison(operator) || operator == shimast.KindInKeyword || operator == shimast.KindInstanceOfKeyword
 }

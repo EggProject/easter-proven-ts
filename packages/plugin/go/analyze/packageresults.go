@@ -26,6 +26,8 @@ type packageUse struct {
 	packageName string
 	// doubt is why no function is known whose proof would show the result.
 	doubt string
+	// isPromise reports whether the types promise something about an argument, as value is number does.
+	isPromise bool
 }
 
 // addResult adds a call whose result is a number, text or boolean that the types of a package
@@ -46,12 +48,39 @@ func (analyzer *Analyzer) addResult(code *packageCode, call *shimast.Node) {
 	switch packageName := newImportedModule("", imported.specifier).packageName; {
 	case analyzer.options.Excluded(packageName):
 		code.excluded[call] = packageName
-	case isDisbelieved(call) && !isAssertion(declaration):
+	case analyzer.isOwnFunction(calleeOf(call), declaration):
+		code.ownFunctions[call] = true
+	case isDisbelieved(call, declaration):
 		code.disbelieved[call] = true
 	default:
 		use := analyzer.newPackageUse(code, call, declaration, imported)
 		code.uses, code.called[call] = append(code.uses, use), use.function
 	}
+}
+
+// isOwnFunction reports whether a name is a constant that holds a function written in its place,
+// as in const compare: Comparator = (first: number, second: number): number => first - second,
+// and its declared type promises nothing about an argument.
+func (analyzer *Analyzer) isOwnFunction(callee, declaration *shimast.Node) bool {
+	if callee.Kind != shimast.KindIdentifier || predicateOf(declaration) != nil {
+		return false
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(callee)
+	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
+		return false
+	}
+
+	constant := symbol.Declarations()[settings.FirstElement]
+	if constant.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(constant) ||
+		constant.Initializer() == nil {
+		return false
+	}
+
+	// An assertion can give the function a type that it does not have.
+	written := constant.Initializer()
+
+	return written.Kind == shimast.KindArrowFunction || written.Kind == shimast.KindFunctionExpression
 }
 
 // addHandedOn adds a function of a package that the project gives to code which calls it by
@@ -61,10 +90,8 @@ func (analyzer *Analyzer) addHandedOn(code *packageCode, node *shimast.Node) {
 		return
 	}
 
-	place := placeOf(node)
-
 	for _, signature := range analyzer.callSignatures(analyzer.checker.GetTypeAtLocation(node)) {
-		if !analyzer.isBelieved(signature.Declaration()) || !analyzer.isBelievedBehind(place, signature) {
+		if !analyzer.isBelieved(signature.Declaration()) || !analyzer.isBelievedBehind(node, signature) {
 			continue
 		}
 
@@ -76,9 +103,10 @@ func (analyzer *Analyzer) addHandedOn(code *packageCode, node *shimast.Node) {
 }
 
 // isHandedOn reports whether a node reads a variable or a member and does more with it than to
-// call it or to read a member that calls nothing.
+// call it under its own type or to read a member that calls nothing.
 func isHandedOn(node *shimast.Node) bool {
-	if !isVariableRead(node) && !isMemberAccess(node) || isTypeNode(node) || callOf(node) != nil {
+	if !isVariableRead(node) && !isMemberAccess(node) || isTypeNode(node) ||
+		callOf(node) != nil && assertionAround(node) == nil {
 		return false
 	}
 
@@ -90,6 +118,21 @@ func isHandedOn(node *shimast.Node) bool {
 	name := accessedName(place.Parent)
 
 	return name == nil || callsItsObject(name.Text())
+}
+
+// assertionAround is the outermost type assertion around an expression, as in
+// priceOf as unknown as (amount: number) => number, or nil. Its type is the one that the code
+// behind it sees.
+func assertionAround(node *shimast.Node) *shimast.Node {
+	var assertion *shimast.Node
+
+	for around := node.Parent; around != nil && skipOuter(around) == node; around = around.Parent {
+		if assertedType(around) != nil {
+			assertion = around
+		}
+	}
+
+	return assertion
 }
 
 // isVariableRead reports whether a node is the name of a variable in an expression, also as the
@@ -104,10 +147,11 @@ func callsItsObject(name string) bool {
 	return name == "call" || name == applyMethod || name == bindMethod
 }
 
-// isBelievedBehind reports whether code behind a place believes the result of a function that
+// isBelievedBehind reports whether code behind a node believes the result of a function that
 // stands there. A place that keeps the type of the function loses nothing, because a call
 // through it is found by its declaration.
-func (analyzer *Analyzer) isBelievedBehind(place *shimast.Node, signature *shimchecker.Signature) bool {
+func (analyzer *Analyzer) isBelievedBehind(node *shimast.Node, signature *shimchecker.Signature) bool {
+	place := placeOf(node)
 	isScalar := analyzer.isScalarType(analyzer.checker.GetReturnTypeOfSignature(signature)) ||
 		isAssertion(signature.Declaration())
 
@@ -115,7 +159,7 @@ func (analyzer *Analyzer) isBelievedBehind(place *shimast.Node, signature *shimc
 		return isScalar
 	}
 
-	expected := analyzer.callSignatures(analyzer.checker.GetContextualType(place, wholeContext))
+	expected := analyzer.callSignatures(analyzer.typeSeenBehind(node))
 
 	return slices.ContainsFunc(expected, func(asked *shimchecker.Signature) bool {
 		if asked.Declaration() == nil {
@@ -125,6 +169,22 @@ func (analyzer *Analyzer) isBelievedBehind(place *shimast.Node, signature *shimc
 		return !analyzer.isBelieved(asked.Declaration()) && !usesNoResult(asked.Declaration()) &&
 			(isScalar || analyzer.isScalarType(analyzer.checker.GetReturnTypeOfSignature(asked)))
 	})
+}
+
+// typeSeenBehind is the type under which the code behind a node sees its value. An assertion to any
+// leaves it to the place around the assertion.
+func (analyzer *Analyzer) typeSeenBehind(node *shimast.Node) *shimchecker.Type {
+	assertion := assertionAround(node)
+	if assertion == nil {
+		return analyzer.checker.GetContextualType(placeOf(node), wholeContext)
+	}
+
+	asserted := analyzer.checker.GetTypeAtLocation(assertion)
+	if asserted.Flags()&shimchecker.TypeFlagsAny != noFlags {
+		return analyzer.checker.GetContextualType(placeOf(assertion), wholeContext)
+	}
+
+	return asserted
 }
 
 // usesNoResult reports whether a type of a callback gives nobody its result: it has none, or it
@@ -202,8 +262,13 @@ func isAssertion(declaration *shimast.Node) bool {
 }
 
 // isDisbelieved reports whether nobody believes the type of the result of a call, because it is
-// dropped or goes at once into a variable of the type unknown.
-func isDisbelieved(call *shimast.Node) bool {
+// dropped or goes at once into a variable of the type unknown, and its declaration promises
+// nothing about an argument.
+func isDisbelieved(call, declaration *shimast.Node) bool {
+	if isAssertion(declaration) {
+		return false
+	}
+
 	placed := outerParent(call)
 
 	switch parent := placed.parent; parent.Kind {
@@ -225,17 +290,18 @@ func (analyzer *Analyzer) newPackageUse(
 	types, _ := installedPackage(string(sourceFileOf(declaration).FileName()))
 	use := &packageUse{
 		node: node, packageName: cmp.Or(withTypesIn(types), types), function: nil, doubt: "",
+		isPromise: predicateOf(declaration) != nil,
 	}
 
 	switch {
-	case predicateOf(declaration) != nil:
+	case use.isPromise:
 		use.doubt = "nothing proves what a type predicate of a package promises about its argument"
 	case node.Kind == shimast.KindTaggedTemplateExpression:
 		use.doubt = "the prover does not read a function that a tagged template calls"
 	case imported.importing == nil:
 		use.doubt = "the prover cannot tell which function of the package runs here"
 	default:
-		returns := analyzer.shapeOf(analyzer.namedResult(declaration.Type()))
+		returns := analyzer.declaredResult(declaration.Type())
 		if !returns.isDecidable() {
 			use.doubt = "the prover does not compare the JavaScript with the declared result " +
 				nodeText(sourceFileOf(declaration), declaration.Type())
@@ -247,6 +313,28 @@ func (analyzer *Analyzer) newPackageUse(
 	}
 
 	return use
+}
+
+// declaredResult is the declared type of a result, with the alias of a package that it names, or
+// that a member of a union names, followed.
+func (analyzer *Analyzer) declaredResult(declared *shimast.Node) *shape {
+	named := analyzer.namedResult(declared)
+	if named == nil || named.Kind != shimast.KindUnionType {
+		return analyzer.shapeOf(named)
+	}
+
+	written := named.AsUnionTypeNode().Types.Nodes
+	members := make([]*shape, settings.EmptyLength, len(written))
+
+	for _, member := range written {
+		members = append(members, analyzer.shapeOf(analyzer.namedResult(member)))
+	}
+
+	if !all(members, (*shape).isDecidable) {
+		return analyzer.shapeOf(named)
+	}
+
+	return analyzer.namedUnion(members, joinedNames(members, unionSeparator))
 }
 
 // namedResult is the type that the aliases of a package stand for. The plugin does not look into
@@ -342,11 +430,11 @@ func (analyzer *Analyzer) reportUse(use *packageUse, doubt packageDoubt) {
 // suggestion is a way to write the same without a belief.
 func (use *packageUse) suggestion() string {
 	switch {
+	case use.isPromise:
+		return "test the value itself in the project, for example with typeof"
 	case use.node.Kind != shimast.KindCallExpression && use.node.Kind != shimast.KindTaggedTemplateExpression:
 		return "hand on a function of the project that calls it, stores the result in a const of the type unknown " +
 			"and tests it"
-	case outerParent(use.node).parent.Kind == shimast.KindExpressionStatement:
-		return "test the value in the project"
 	default:
 		return "store the result in a const of the type unknown, as in const result: unknown = " +
 			"..., and test it with typeof before it is used"

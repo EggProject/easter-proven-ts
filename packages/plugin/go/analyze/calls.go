@@ -486,8 +486,6 @@ func (prover *prover) callbackRan(node *shimast.Node, receiver value) {
 	}
 }
 
-// resolvedCallee is the declaration a call resolves to, or nil and why the
-// call is not analysed.
 // believedResult is the result that the declared type of a call gives, or an unknown value where
 // the project believes nothing of the type of a package.
 func (prover *prover) believedResult(node *shimast.Node, declared func() (value, bool)) (value, bool) {
@@ -498,6 +496,8 @@ func (prover *prover) believedResult(node *shimast.Node, declared func() (value,
 	return declared()
 }
 
+// resolvedCallee is the declaration a call resolves to, or nil and why the
+// call is not analysed.
 type resolvedCallee struct {
 	declaration *shimast.Node
 	reason      string
@@ -516,6 +516,12 @@ func (prover *prover) analysedCallee(node *shimast.Node, calleeName string) reso
 	packageName := cmp.Or(prover.excludedPackage(declaration), prover.analyzer.packages.excluded[node])
 	if packageName != "" {
 		return resolvedCallee{declaration: nil, reason: calleeName + "(...) from excluded package " + packageName}
+	}
+
+	if prover.analyzer.packages.ownFunctions[node] {
+		return resolvedCallee{
+			declaration: nil, reason: calleeName + "(...), a function of the project under a type of a package",
+		}
 	}
 
 	return resolvedCallee{declaration: declaration, reason: ""}

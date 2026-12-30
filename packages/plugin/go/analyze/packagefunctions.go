@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -594,14 +595,15 @@ func (current *shape) isDecidable() bool {
 	}
 }
 
-// literalValue is the value of a literal type, such as "open", -1 and true.
+// literalValue is the value of a literal type, such as "open", -1 and true. Half of a surrogate
+// pair is written as utf8.RuneError here, so a text with that character can stand for another one.
 func (current *shape) literalValue() (smt.Term, bool) {
 	text, isTextOrNumber := literalText(current)
 
 	switch {
 	case current.literal == settings.TrueText || current.literal == settings.FalseText:
 		return smt.BooleanLiteral(current.literal == settings.TrueText), true
-	case !isTextOrNumber:
+	case !isTextOrNumber || strings.ContainsRune(text, utf8.RuneError):
 		return smt.BooleanLiteral(false), false
 	case isStringLiteralText(current.literal):
 		return smt.StringLiteral(text), true

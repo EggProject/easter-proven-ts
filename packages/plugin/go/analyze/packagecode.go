@@ -103,6 +103,9 @@ type packageCode struct {
 	loads *packageLoads
 	// excluded are the calls through an import of an excluded package, with its name.
 	excluded map[*shimast.Node]string
+	// ownFunctions are the calls of a function of the project that has a type of a package. No
+	// JavaScript of the package runs there, and no condition of the type is believed.
+	ownFunctions map[*shimast.Node]bool
 	// functions are the functions in the order of their first call.
 	functions []*packageFunction
 }
@@ -144,6 +147,10 @@ func (analyzer *Analyzer) provePackageCode() error {
 func (analyzer *Analyzer) restsOnResolution() {
 	places := analyzer.packages.calledFolders()
 	manifests := analyzer.projectFiles.manifests
+
+	if analyzer.packages.loads != nil {
+		maps.Copy(places, analyzer.packages.loads.folders)
+	}
 
 	for folder := range manifests.choosing {
 		analyzer.packages.restsOnManifest(manifests, folder)
@@ -320,7 +327,7 @@ func newPackageCode() *packageCode {
 	return &packageCode{
 		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, uses: nil,
 		byCall: map[calledName]*packageFunction{}, disbelieved: map[*shimast.Node]bool{},
-		excluded: map[*shimast.Node]string{}, loads: nil,
+		excluded: map[*shimast.Node]string{}, ownFunctions: map[*shimast.Node]bool{}, loads: nil,
 		otherFiles: map[string]otherFiles{}, changeable: map[string]bool{}, misread: map[string]bool{},
 		named: map[packageFunctionName][]*packageFunction{}, files: map[string][]*shimast.SourceFile{},
 		again: map[*shimast.Symbol]exportsAgain{},

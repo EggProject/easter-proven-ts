@@ -58,6 +58,8 @@ type usedPackage struct{ types, script, main string }
 const (
 	declaredNumberOfPrice = "export declare function priceOf(amount: number): number;\n"
 	callWithAmount        = "priceOf(amount)"
+	callThatGivesNull     = "priceOf(amount) === null ? 1 : 0"
+	usedOwn               = "export function used(amount: number): number { return own(amount) > 5 ? 0 : 1; }\n"
 	callAsCallback        = "[amount].map(priceOf).length"
 	// lyingPrice gives a text, and nothing proves or refutes it.
 	lyingPrice = "export function priceOf(amount) { return JSON.parse(\"\\\"wrong\\\"\"); }\n"
@@ -95,6 +97,11 @@ func undecidedResults() map[string]usedPackage {
 			"type Price = number;\nexport declare function priceOf(amount: number): Price;\n", lie,
 			compared,
 		},
+		"a half of a character": {
+			"export declare function priceOf(amount: number): \"\\ud83d\";\n",
+			"export function priceOf(amount) { return \"\\ufffd\"; }\n",
+			callOfPrice("priceOf(amount) === \"\\ud83d\" ? 1 : 0"),
+		},
 		"a type predicate": {
 			"export declare function priceOf(amount: unknown): amount is number;\n",
 			"export function priceOf(amount) { return true; }\n",
@@ -117,7 +124,7 @@ func undecidedForms() map[string]usedPackage {
 	return map[string]usedPackage{
 		"a variable that can change": {
 			number, lie, importOfPrice + "let own = priceOf;\n" +
-				"export function used(amount: number): number { return own(amount) > 5 ? 0 : 1; }\n",
+				usedOwn,
 		},
 		"an object with every name": {
 			number, lie, "import * as prices from \"pricing\";\nconst all = { ...prices };\n" +
@@ -140,7 +147,7 @@ func undecidedForms() map[string]usedPackage {
 		"bind":              {number, lie, comparedCall("priceOf.bind(undefined, amount)()")},
 		"an annotated constant": {
 			number, lie, importOfPrice + "const own: (amount: number) => number = priceOf;\n" +
-				"export function used(amount: number): number { return own(amount) > 5 ? 0 : 1; }\n",
+				usedOwn,
 		},
 		"an argument of a function of the project": {
 			number, lie, importOfPrice + "function run(own: (amount: number) => number): number { return own(1); }\n" +
@@ -149,6 +156,18 @@ func undecidedForms() map[string]usedPackage {
 		"a field of an object": {
 			number, lie, importOfPrice + "const own: { run: (amount: number) => number } = { run: priceOf };\n" +
 				"export function used(amount: number): number { return own.run(amount) > 5 ? 0 : 1; }\n",
+		},
+		"a call under another type": {number, lie, comparedCall("(priceOf as (amount: number) => number)(amount)")},
+		"a call under two assertions": {
+			number, lie, comparedCall("(priceOf as unknown as (amount: number) => number)(amount)"),
+		},
+		"a constant under two assertions": {
+			number, lie, importOfPrice + "const own = priceOf as unknown as (amount: number) => number;\n" +
+				usedOwn,
+		},
+		"a constant behind any": {
+			number, lie, importOfPrice + "const own: (amount: number) => number = priceOf as any;\n" +
+				usedOwn,
 		},
 		"a short field": {
 			number, lie, importOfPrice + "const own: { priceOf: (amount: number) => number } = { priceOf };\n" +
@@ -179,6 +198,31 @@ type decidedUse struct {
 	want []string
 }
 
+func decidedAliases() map[string]decidedUse {
+	return map[string]decidedUse{
+		"an alias in the types": {usedPackage{
+			"type Amount = number;\ntype Price = Amount;\nexport declare function priceOf(amount: number): Price;\n",
+			"export function priceOf(amount) {\n  return amount * 2;\n}\n",
+			callOfPrice(callWithAmount),
+		}, nil},
+		"an alias in a union": {usedPackage{
+			"type State = \"open\" | \"shut\";\nexport declare function priceOf(amount: number): State | null;\n",
+			"export function priceOf(amount) {\n  if (amount === 0) return null;\n  return \"open\";\n}\n",
+			callOfPrice(callThatGivesNull),
+		}, nil},
+		"a wrong value under an alias in a union": {usedPackage{
+			"type State = \"open\" | \"shut\";\nexport declare function priceOf(amount: number): State | null;\n",
+			"export function priceOf(amount) {\n  return amount > 1 ? null : \"none\";\n}\n",
+			callOfPrice(callThatGivesNull),
+		}, []string{violatedCode}},
+		"a wrong value under an alias": {usedPackage{
+			"type State = \"open\" | \"shut\";\nexport declare function priceOf(amount: number): State;\n",
+			"export function priceOf(amount) {\n  return amount > 1 ? \"open\" : \"none\";\n}\n",
+			callOfPrice("priceOf(amount) === \"open\" ? 1 : 0"),
+		}, []string{violatedCode}},
+	}
+}
+
 func decidedUses() map[string]decidedUse {
 	const (
 		compared = "export declare function priceOf(first: number, second: number): -1 | 0 | 1;\n"
@@ -199,21 +243,11 @@ func decidedUses() map[string]decidedUse {
 			"export declare function priceOf(amount: number): \"open\" | \"shut\" | null;\n",
 			"export function priceOf(amount) {\n  if (amount === 0) return null;\n" +
 				"  return amount > 1 ? \"open\" : \"shut\";\n}\n",
-			callOfPrice("priceOf(amount) === null ? 1 : 0"),
+			callOfPrice(callThatGivesNull),
 		}, nil},
 		"null that the types leave out": {usedPackage{
 			"export declare function priceOf(amount: number): \"open\" | \"shut\";\n",
 			"export function priceOf(amount) {\n  if (amount === 0) return null;\n  return \"open\";\n}\n",
-			callOfPrice("priceOf(amount) === \"open\" ? 1 : 0"),
-		}, []string{violatedCode}},
-		"an alias in the types": {usedPackage{
-			"type Amount = number;\ntype Price = Amount;\nexport declare function priceOf(amount: number): Price;\n",
-			"export function priceOf(amount) {\n  return amount * 2;\n}\n",
-			callOfPrice(callWithAmount),
-		}, nil},
-		"a wrong value under an alias": {usedPackage{
-			"type State = \"open\" | \"shut\";\nexport declare function priceOf(amount: number): State;\n",
-			"export function priceOf(amount) {\n  return amount > 1 ? \"open\" : \"none\";\n}\n",
 			callOfPrice("priceOf(amount) === \"open\" ? 1 : 0"),
 		}, []string{violatedCode}},
 		"two signatures": {usedPackage{
@@ -242,7 +276,10 @@ func decidedUses() map[string]decidedUse {
 func TestResultsWithSeveralSignaturesAndLiteralsAreProven(test *testing.T) {
 	test.Parallel()
 
-	for name, one := range decidedUses() {
+	uses := decidedUses()
+	maps.Copy(uses, decidedAliases())
+
+	for name, one := range uses {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
@@ -289,6 +326,55 @@ func TestResultsThatNobodyBelievesPass(test *testing.T) {
 
 			project := packageOfPrices(
 				declaredClamp, "export function priceOf(amount) { "+undecided+" }\n", importOfPrice+one.main)
+			expectMessages(test, analyzeProject(test, project), one.want...)
+		})
+	}
+}
+
+// TestPromiseAboutAnArgumentHasItsOwnSuggestion holds that the message of a type predicate names a
+// step that tells TypeScript the type of the argument.
+func TestPromiseAboutAnArgumentHasItsOwnSuggestion(test *testing.T) {
+	test.Parallel()
+
+	expectPart(test, analyzeProject(test, packageOfPrices(
+		"export declare function priceOf(amount: unknown): amount is number;\n",
+		"export function priceOf(amount) { return true; }\n",
+		importOfPrice+"export function used(amount: unknown): number {\n  return priceOf(amount) ? amount : 0;\n}\n",
+	)), "suggestion:  test the value itself in the project")
+}
+
+// TestOwnFunctionUnderATypeOfAPackage holds that no JavaScript of a package is behind a function
+// that the project writes under a type of the package, and that nobody believes a condition there.
+func TestOwnFunctionUnderATypeOfAPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		types = "export type Compute = (amount: number) => number;\n" +
+			"export type Priced = (amount: number) => PositiveOrZeroNumber;\n"
+		start = "import type { Compute, Priced } from \"pricing\";\n"
+	)
+
+	for name, one := range map[string]struct {
+		main string
+		want []string
+	}{
+		"a result without a condition": {
+			"const own: Compute = (amount: number): number => amount * 2;\n" +
+				usedOwn, nil,
+		},
+		"a condition that the function breaks": {
+			"const own: Priced = (amount: number): number => -1;\n" +
+				"export function used(amount: number): PositiveOrZeroNumber { return own(amount); }\n",
+			[]string{notProvenReturn},
+		},
+		"a function of an unknown origin": {
+			"export function used(own: Compute): number { return own(1) > 5 ? 0 : 1; }\n", []string{notProvenResult},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := packageOfPrices(types, "export {};\n", start+one.main)
 			expectMessages(test, analyzeProject(test, project), one.want...)
 		})
 	}
