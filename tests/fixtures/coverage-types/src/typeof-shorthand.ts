@@ -14,3 +14,6 @@ export function priced(): typeof item.price {
 export function pricedWrong(): typeof item.price {
   return -1;
 }
+export function whole(): typeof item {
+  return { price: 1 };
+}

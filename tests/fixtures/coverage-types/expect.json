@@ -1563,6 +1563,42 @@
         "file": "src/typeof-shorthand.ts",
         "line": 15,
         "contains": ["Contract not proven for return value of pricedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-shorthand.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of whole"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-shorthand.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of whole"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-field-of-a-function.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of priced"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-field-of-a-function.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of priced"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-field-of-a-function.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of pricedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-field-of-a-function.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of pricedWrong"]
       }
     ]
   }
