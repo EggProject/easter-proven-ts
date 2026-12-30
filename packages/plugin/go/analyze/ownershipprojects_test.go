@@ -149,8 +149,9 @@ function use(): Condition {
 	}
 }
 
-// TestAKeyIsNamedInEachFile verifies that a wrong type predicate counts for the file and
-// for the name that it stands with, and for no other, whichever of them is asked first.
+// TestAKeyIsNamedInEachFile verifies that a wrong type predicate in a file that imports a
+// key counts for this file and for the name that it stands with, and for no other,
+// whichever of them is asked first.
 func TestAKeyIsNamedInEachFile(test *testing.T) {
 	test.Parallel()
 
