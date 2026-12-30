@@ -593,7 +593,9 @@ func (flow *programFlow) readDeclared(symbol *shimast.Symbol, declaration *shima
 		flow.move(flow.variable(symbol), use.into)
 		flow.ownMember(declaration, use)
 
-		if flow.isWritable(declaration) {
+		// Only a class that extends the one with an abstract member has its code, and that class
+		// can stand in other code.
+		if flow.isWritable(declaration) || declaration.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags {
 			flow.put(use.into, flow.outside)
 		}
 	case !flow.graph.analyzer.isPrimitive(use.site):

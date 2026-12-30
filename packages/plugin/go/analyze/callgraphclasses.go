@@ -504,13 +504,6 @@ func (flow *programFlow) constructBy(made *classFlow, base *entity) {
 
 // classMember adds a member of a class to its instances, or to the class itself.
 func (flow *programFlow) classMember(made *classFlow, member *shimast.Node) {
-	if member.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags {
-		// Only a class that extends this one has the code, and it can stand in other code.
-		flow.put(flow.memberCell(made.instance, member, ""), flow.outside)
-
-		return
-	}
-
 	switch member.Kind {
 	case shimast.KindConstructor:
 		if isCode(member) {
