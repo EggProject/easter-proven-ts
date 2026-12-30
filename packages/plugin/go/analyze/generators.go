@@ -8,6 +8,7 @@ import (
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // makesGenerator reports whether a call of a function only makes an iterator,
@@ -23,12 +24,54 @@ func (analyzer *Analyzer) calledGenerator(call *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	function := analyzer.calledFunction(call, skipOuter(call.Expression()))
+	callee := skipOuter(call.Expression())
+
+	function := analyzer.functionValue(callee)
+	if function == nil {
+		function = analyzer.ownMethod(callee)
+	}
+
+	if function == nil {
+		function = analyzer.methodOfOwnObject(callee)
+	}
+
 	if function == nil || !makesGenerator(function) {
 		return nil
 	}
 
 	return function
+}
+
+// methodOfOwnObject is the only function that a member such as box.items stands for when the
+// program makes every object that can stand in front of it, or nil. An object from outside of the
+// program can have another method under this name, and so can one of a class that such code extends.
+func (analyzer *Analyzer) methodOfOwnObject(callee *shimast.Node) *shimast.Node {
+	if !isMemberAccess(callee) || callee.Flags&shimast.NodeFlagsOptionalChain != noFlags ||
+		analyzer.recursion == nil || !analyzer.makesEvery(callee.Expression()) {
+		return nil
+	}
+
+	functions := analyzer.objectsOf(callee)
+	if len(functions) != singleMember || functions[settings.FirstElement].kind != functionEntity {
+		return nil
+	}
+
+	return functions[settings.FirstElement].node
+}
+
+// makesEvery reports whether the program itself makes every object that an expression can stand
+// for, and keeps it from all other code, which could give it another method.
+func (analyzer *Analyzer) makesEvery(expression *shimast.Node) bool {
+	object := analyzer.ownObject(skipOuter(expression))
+	if object.Kind == shimast.KindNewExpression {
+		return analyzer.makesOwnObject(object)
+	}
+
+	objects := analyzer.objectsOf(expression)
+
+	return len(objects) > settings.EmptyLength && !slices.ContainsFunc(objects, func(made *entity) bool {
+		return made.kind != objectEntity || made.origin != nil || analyzer.canPublish(made)
+	})
 }
 
 // ownIterator is the method [Symbol.iterator] of a new object of a class of the
@@ -107,7 +150,7 @@ func (search *traversalSearch) endOfGenerator(function, call *shimast.Node) stri
 
 	inner.lent = search.withArguments(function, call)
 	inner.others = search.others || function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags &&
-		runsOthers([]*shimast.Node{function.Body()})
+		search.analyzer.runsOthers([]*shimast.Node{function.Body()}, nil)
 
 	reason := ""
 
@@ -204,8 +247,9 @@ func (search *traversalSearch) endOfPart(node *shimast.Node) string {
 		return inner.endOf(node.Expression())
 	case !isLoop(node) || search.analyzer.leavesFirstRound(node) || search.analyzer.endingLoops[node]:
 		return ""
-	case node.Kind == shimast.KindForOfStatement && !isForAwait(node):
+	case node.Kind == shimast.KindForOfStatement && !search.analyzer.waitsForInput(node):
 		inner := *search
+		inner.others = search.others || isForAwait(node)
 		inner.code = append(slices.Clone(search.code), codeOfRound(node)...)
 		inner.present, inner.reader = nil, nil
 
@@ -217,7 +261,7 @@ func (search *traversalSearch) endOfPart(node *shimast.Node) string {
 
 // endOfLoop is why a loop may not end, or "" when it does.
 func (analyzer *Analyzer) endOfLoop(loop *shimast.Node) string {
-	if analyzer.endingLoops[loop] {
+	if analyzer.endingLoops[loop] || analyzer.structures.ofLoop(loop).isEnded {
 		return ""
 	}
 
@@ -249,9 +293,17 @@ func (prover *prover) generatorLoopEnds(loop *shimast.Node) bool {
 		return false
 	}
 
-	analyzer.noteEnd(loop, prover.endsByMeasure(loop))
+	isEnding := prover.endsByMeasure(loop, nil)
+	endsForProgram := isEnding
 
-	return analyzer.endingLoops[loop] || analyzer.yieldsInEveryRound(loop) ||
+	if !isEnding {
+		given := prover.numbersGiven(function)
+		endsForProgram = len(given) > settings.EmptyLength && prover.endsByMeasure(loop, given)
+	}
+
+	analyzer.noteEnd(loop, endsForProgram)
+
+	return isEnding || endsForProgram && !analyzer.isCalledOutside(function) || analyzer.yieldsInEveryRound(loop) ||
 		analyzer.endsForEveryReader(loop, function)
 }
 
@@ -263,20 +315,103 @@ func (analyzer *Analyzer) noteEnd(loop *shimast.Node, isEnding bool) {
 }
 
 // endsByMeasure reports whether the loop that the prover runs ends by the rules for
-// all loops: then the generator can be read to its end as well.
-func (prover *prover) endsByMeasure(loop *shimast.Node) bool {
+// all loops, with what else is known about its values: then the generator can be read to its end
+// as well.
+func (prover *prover) endsByMeasure(loop *shimast.Node, given []smt.Term) bool {
+	if loop.Kind == shimast.KindForInStatement {
+		return prover.endOfKeys(loop, loop.Expression()).reason == ""
+	}
+
 	if len(prover.loops) == settings.EmptyLength ||
-		goesOnWhile(loop) == nil && !prover.analyzer.mayReadWithoutEnd(loop) {
+		loop.Kind == shimast.KindForOfStatement && !prover.analyzer.mayReadWithoutEnd(loop) {
 		return false
 	}
 
-	if !prover.movesList(loop) && !prover.hasMeasure(prover.loops[len(prover.loops)-singleMember], loop) {
+	current := *prover.loops[len(prover.loops)-singleMember]
+	current.entryPath, current.endPath = slices.Concat(current.entryPath, given), slices.Concat(current.endPath, given)
+
+	if !prover.movesList(loop) && !prover.hasMeasure(&current, loop) {
 		return false
 	}
 
 	prover.analyzer.noteLimits(loop)
 
 	return true
+}
+
+// numbersGiven is what holds for the parameters of a generator that are numbers: each of them has
+// one of the values that the calls in the program give, as in range(3) and range(list.length). It
+// is empty when one of these calls is not known. A call outside of the program can give Infinity.
+// This is the propagation of constants over calls
+// (https://pages.cs.wisc.edu/~fischer/cs701.f14/INTERPROCEDURAL-ANALYSIS-AUX/SummaryFns.html).
+func (prover *prover) numbersGiven(function *shimast.Node) []smt.Term {
+	var given []smt.Term
+
+	for _, parameter := range parametersOf(function) {
+		if number, isNumber := prover.numberOf(parameter.Symbol()); isNumber {
+			given = append(given, prover.analyzer.valuesGiven(function, parameter, number)...)
+		}
+	}
+
+	return given
+}
+
+// numberOf is the number that a variable holds, and whether it is one for certain.
+func (prover *prover) numberOf(symbol *shimast.Symbol) (smt.Term, bool) {
+	known, isKnown := prover.state.get(symbol)
+
+	return known.term, isKnown && known.isScalar() && !known.mayBeAbsent() && known.term.Sort == smt.Float
+}
+
+// valuesGiven says that the number of a parameter is one of those that the calls give, or nothing
+// when a call is not known.
+func (analyzer *Analyzer) valuesGiven(function, parameter *shimast.Node, number smt.Term) []smt.Term {
+	var values []smt.Term
+
+	isKnown := analyzer.everyReader(function, map[*shimast.Node]bool{}, func(call *shimast.Node) bool {
+		argument, isGiven := analyzer.valueGiven(call, parameter)
+		if !isGiven || argument == nil {
+			return false
+		}
+
+		value, isBounded := analyzer.numberGiven(argument, number)
+		if !slices.Contains(values, value) {
+			values = append(values, value)
+		}
+
+		return isBounded
+	})
+	if !isKnown || len(values) == settings.EmptyLength {
+		return nil
+	}
+
+	return []smt.Term{smt.Or(values...)}
+}
+
+// numberGiven is what an argument says about the parameter that gets it: its value, the range of
+// a length, or the condition of its type.
+func (analyzer *Analyzer) numberGiven(argument *shimast.Node, parameter smt.Term) (smt.Term, bool) {
+	argument = skipOuter(argument)
+
+	if number, isFinite := analyzer.finiteNumber(argument); isFinite {
+		return smt.And(
+			smt.Compare(settings.GreaterOrEqual, parameter, smt.Number(number)),
+			smt.Compare(settings.LessOrEqual, parameter, smt.Number(number)),
+		), true
+	}
+
+	if analyzer.readsSize(argument) {
+		return smt.And(
+			smt.IsInteger(parameter), smt.Compare(settings.GreaterOrEqual, parameter, smt.Number(settings.Zero)),
+			smt.Compare(settings.LessOrEqual, parameter, smt.Number(smt.LargestSafeInteger)),
+		), true
+	}
+
+	if condition := analyzer.checkedCondition(argument); condition != nil {
+		return smt.ApplyPredicate(condition, parameter), true
+	}
+
+	return parameter, false
 }
 
 // mayReadWithoutEnd reports whether a loop is a for...of statement whose elements are not
@@ -354,20 +489,67 @@ func (analyzer *Analyzer) everyReader(
 
 	visited[function] = true
 
-	if function.Symbol() == nil || function.Name() == nil || function.Kind != shimast.KindFunctionDeclaration {
+	if function.Kind == shimast.KindMethodDeclaration {
+		return analyzer.everyCallOfMethod(function, accepts)
+	}
+
+	if call := callOfWhole(function); call != nil && function.Name() == nil {
+		return accepts(call)
+	}
+
+	return analyzer.everyCallOfNamed(function, accepts)
+}
+
+// everyCallOfNamed is everyReader for a function that a declaration or a constant names.
+func (analyzer *Analyzer) everyCallOfNamed(function *shimast.Node, accepts func(call *shimast.Node) bool) bool {
+	declaration := declarationOfFunction(function)
+	if declaration == nil || declaration.Symbol() == nil || declaration != function && function.Name() != nil {
 		return false
 	}
 
-	return analyzer.everyUse(function.Symbol(), func(mention *shimast.Node) bool {
-		if mention.Parent == function || isModuleName(mention) {
-			return true
-		}
+	return analyzer.everyUse(declaration.Symbol(), func(mention *shimast.Node) bool {
+		call := callOfWhole(mention)
 
-		call := withOuter(mention).Parent
-
-		return call != nil && call.Kind == shimast.KindCallExpression && call.Expression() == withOuter(mention) &&
-			accepts(call)
+		return mention.Parent == declaration || isModuleName(mention) || call != nil && accepts(call)
 	})
+}
+
+// callOfWhole is the call whose callee is an expression, or nil.
+func callOfWhole(callee *shimast.Node) *shimast.Node {
+	whole := withOuter(callee)
+	if whole.Parent == nil || whole.Parent.Kind != shimast.KindCallExpression || whole.Parent.Expression() != whole {
+		return nil
+	}
+
+	return whole.Parent
+}
+
+// everyCallOfMethod is everyReader for a method. Each call of a method with this name counts, and
+// the call graph has the calls that do not name it, as in box[key]().
+func (analyzer *Analyzer) everyCallOfMethod(method *shimast.Node, accepts func(call *shimast.Node) bool) bool {
+	if analyzer.recursion == nil || method.Name().Kind == shimast.KindComputedPropertyName {
+		return false
+	}
+
+	calls := map[*shimast.Node]bool{}
+
+	return analyzer.everyNaming(method.Name(), func(name *shimast.Node) bool {
+		return declaresName(name) || isCalledName(name, func(call *shimast.Node) bool {
+			calls[call] = true
+
+			return accepts(call)
+		})
+	}) && !slices.ContainsFunc(analyzer.graphRuns().callersOf(method), func(run codeRun) bool {
+		return !run.direct || !calls[run.site]
+	})
+}
+
+// isCalledOutside reports whether code outside of the program can call a function.
+func (analyzer *Analyzer) isCalledOutside(function *shimast.Node) bool {
+	declaration := declarationOfFunction(function)
+
+	return function.Kind == shimast.KindMethodDeclaration ||
+		declaration != nil && analyzer.isVisibleOutside(declaration)
 }
 
 // isModuleName reports whether a name only stands in an import or an export. Code that
@@ -379,6 +561,128 @@ func isModuleName(name *shimast.Node) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// readsAtOnce reports whether a call or a new reads an iterable to its end before it returns. Many
+// other functions of the library, such as Iterator.from, only keep it for a later reader.
+func (analyzer *Analyzer) readsAtOnce(call *shimast.Node) bool {
+	if call.Kind == shimast.KindNewExpression {
+		return analyzer.copiesElements(skipOuter(call.Expression()))
+	}
+
+	return call.Kind == shimast.KindSpreadElement || slices.Contains([]string{
+		"ArrayConstructor.from", "ObjectConstructor.fromEntries", "ObjectConstructor.groupBy", "MapConstructor.groupBy",
+		"PromiseConstructor.all", "PromiseConstructor.allSettled", "PromiseConstructor.any", "PromiseConstructor.race",
+	}, analyzer.libraryCall(call))
+}
+
+// yieldsToReaders reports whether the program shows all code that runs at a yield of the generator
+// around a loop until its next step, and searches it: what the readers of the generator run between
+// two elements. A reader that is a generator itself runs its own readers there too. For a loop that
+// has to end, a reader outside of the program is asked for nothing (everyReaderEnds), and what such
+// a reader changes is checked like everything that only other code can do.
+func (found *growth) yieldsToReaders(node *shimast.Node) bool {
+	generator := outerFunction(node)
+	if node.AsYieldExpression().AsteriskToken != nil || found.isHidden || generator == nil {
+		return false
+	}
+
+	codes, isKnown := found.analyzer.codeOfReaders(generator, generator, map[*shimast.Node]bool{})
+	if !isKnown {
+		return false
+	}
+
+	// What the readers name was there before the generator started, or belongs to another call.
+	found.isHidden = true
+
+	for _, code := range codes {
+		found.inReader(code)
+	}
+
+	found.isHidden = false
+
+	for symbol := range found.enlarged {
+		found.captured[symbol] = true
+	}
+
+	return !slices.ContainsFunc(codes, func(code *shimast.Node) bool { return found.isSearched(outerFunction(code)) })
+}
+
+// inReader searches code that a reader runs between two elements.
+func (found *growth) inReader(code *shimast.Node) {
+	function := skipOuter(code)
+
+	switch {
+	case found.analyzer.isFunctionValue(code):
+		found.unknown = true
+	case isFunctionExpression(function):
+		found.inFunction(function)
+	default:
+		found.search(code)
+	}
+
+	if code.Kind != shimast.KindVariableDeclarationList && isLoop(code.Parent) &&
+		assignedExpression(code.Parent) == code {
+		forEachTarget(code, found.inTarget)
+	}
+}
+
+// codeOfReaders is the code that the readers of a generator in the program run between two
+// elements, and whether all of it is known. Code that waits lets everything else run, and the
+// generator around the loop, first, may not read itself.
+func (analyzer *Analyzer) codeOfReaders(
+	generator, first *shimast.Node, visited map[*shimast.Node]bool,
+) ([]*shimast.Node, bool) {
+	var codes []*shimast.Node
+
+	isKnown := generator.ModifierFlags()&shimast.ModifierFlagsAsync == noFlags &&
+		analyzer.everyReader(generator, visited, func(call *shimast.Node) bool {
+			code, isRead := analyzer.codeOfReader(call)
+			codes = append(codes, code...)
+
+			around := outerFunction(call)
+			if !isRead || analyzer.runsOthers(code, nil) || around == first {
+				return false
+			}
+
+			isPassedOn := withOuter(call).Parent.Kind == shimast.KindYieldExpression ||
+				slices.ContainsFunc(code, holdsYield)
+			if !isPassedOn {
+				return true
+			}
+
+			further, isKnown := analyzer.codeOfReaders(around, first, visited)
+			codes = append(codes, further...)
+
+			return isKnown
+		})
+
+	return codes, isKnown
+}
+
+// codeOfReader is the code that the reader of a generator runs between two elements.
+func (analyzer *Analyzer) codeOfReader(call *shimast.Node) ([]*shimast.Node, bool) {
+	place := withOuter(call).Parent
+
+	switch place.Kind {
+	case shimast.KindForOfStatement:
+		return codeOfRound(place), !isForAwait(place)
+	case shimast.KindYieldExpression:
+		return nil, true
+	case shimast.KindVariableDeclaration:
+		return []*shimast.Node{place.Name()}, place.Name().Kind == shimast.KindArrayBindingPattern
+	case shimast.KindSpreadElement, shimast.KindCallExpression, shimast.KindNewExpression:
+		found := analyzer.traversalsOf(sourceFileOf(call), place)
+		position := slices.IndexFunc(found, func(read *traversal) bool { return skipOuter(read.iterable) == call })
+
+		if position == notFound || found[position].waits || found[position].isShared || !analyzer.readsAtOnce(place) {
+			return nil, false
+		}
+
+		return found[position].code, true
+	default:
+		return nil, false
 	}
 }
 

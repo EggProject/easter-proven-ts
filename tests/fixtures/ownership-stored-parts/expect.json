@@ -158,15 +158,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/one-object-twice-captured.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the for...of over items in late",
-          "other code runs at each await of the traversal, and it can add an element to items"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/one-object-twice-captured.ts",

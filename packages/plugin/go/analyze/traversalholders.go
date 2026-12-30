@@ -75,7 +75,7 @@ func (search *mentionSearch) useOf(mention *shimast.Node) mentionUse {
 	parent := node.Parent
 
 	switch {
-	case onlyReadsOperand(parent, node):
+	case onlyReadsOperand(parent, node), search.analyzer.asksForClass(parent):
 		return readsValue
 	case parent.Kind == shimast.KindReturnStatement:
 		return returnsValue
@@ -97,13 +97,40 @@ func onlyReadsOperand(parent, node *shimast.Node) bool {
 		return parent.Name() == node
 	case shimast.KindImportSpecifier, shimast.KindImportClause, shimast.KindExportSpecifier,
 		shimast.KindForOfStatement, shimast.KindTypeOfExpression, shimast.KindExpressionStatement,
-		shimast.KindIfStatement:
+		shimast.KindIfStatement, shimast.KindWhileStatement, shimast.KindDoStatement, shimast.KindForStatement,
+		shimast.KindSwitchStatement, shimast.KindVoidExpression, shimast.KindTypeQuery:
 		return true
+	case shimast.KindPrefixUnaryExpression:
+		return parent.AsPrefixUnaryExpression().Operator == shimast.KindExclamationToken
+	case shimast.KindConditionalExpression:
+		return parent.AsConditionalExpression().Condition == node
+	case shimast.KindBinaryExpression:
+		return comparesIdentity(parent.AsBinaryExpression().OperatorToken.Kind)
 	case shimast.KindSpreadElement:
 		return !isAssignmentTarget(parent.Parent)
 	default:
 		return false
 	}
+}
+
+// asksForClass reports whether an expression is an instanceof with a class of the library: one of
+// the program can have a method that gets the value
+// (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-instanceofoperator).
+func (analyzer *Analyzer) asksForClass(expression *shimast.Node) bool {
+	if expression.Kind != shimast.KindBinaryExpression {
+		return false
+	}
+
+	asked := expression.AsBinaryExpression()
+
+	return asked.OperatorToken.Kind == shimast.KindInstanceOfKeyword &&
+		skipOuter(asked.Right).Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(skipOuter(asked.Right))
+}
+
+// comparesIdentity reports whether an operator compares two values and runs no code for it, as ==
+// does when it converts an object.
+func comparesIdentity(operator shimast.Kind) bool {
+	return operator == shimast.KindEqualsEqualsEqualsToken || operator == shimast.KindExclamationEqualsEqualsToken
 }
 
 // useOfMember is what an access of a member does with the value.

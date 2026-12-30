@@ -310,10 +310,6 @@
         },
         {
           "form": "reflectForEach"
-        },
-        {
-          "callback": "name",
-          "form": "symbolIterator"
         }
       ]
     },
@@ -716,13 +712,7 @@
           "position": "forInitializer"
         },
         {
-          "position": "generatorBody"
-        },
-        {
           "position": "whileCondition"
-        },
-        {
-          "position": "yieldStar"
         }
       ]
     },

@@ -1,0 +1,1171 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/asy-01-endless-inner.ts",
+        "line": 7,
+        "contains": ["Not proven that two goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/asy-01-endless-inner.ts",
+        "line": 12,
+        "contains": ["Not proven that run goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/asy-01-endless-inner.ts",
+        "line": 12,
+        "contains": ["End not proven for the call Array.fromAsync(...) in run."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/asy-02-push-elsewhere.ts",
+        "line": 8,
+        "contains": ["Not proven that two goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/asy-02-push-elsewhere.ts",
+        "line": 14,
+        "contains": ["Not proven that run goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/asy-02-push-elsewhere.ts",
+        "line": 14,
+        "contains": ["End not proven for the call Array.fromAsync(...) in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/awa-01-growing-list.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the for...of loop in f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awa-01-growing-list.ts",
+        "line": 4,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/awa-02-growing-parameter.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the for...of loop in f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awa-02-growing-parameter.ts",
+        "line": 3,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/con-02-outer-limit.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over digits() in program."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/con-03-calculated-limit.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over digits() in program."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/con-05-while-past-outer-limit.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in program."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-03-never-done.ts",
+        "line": 12,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-04-passes-by.ts",
+        "line": 14,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-05-state-outside.ts",
+        "line": 14,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-07-range-infinity.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over range(1, Infinity) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-10-list-grows.ts",
+        "line": 21,
+        "contains": ["End not proven for the for...of over over(numbers) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-11-list-grows-in-function.ts",
+        "line": 20,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-12-reset-by-return.ts",
+        "line": 17,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-13-replaced.ts",
+        "line": 19,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-14-read-twice.ts",
+        "line": 16,
+        "contains": ["End not proven for the for...of over numbers in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-14-read-twice.ts",
+        "line": 19,
+        "contains": ["End not proven for the for...of over numbers in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-15-changed-by-other-method.ts",
+        "line": 19,
+        "contains": ["End not proven for the for...of over numbers in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-18-small-step.ts",
+        "line": 14,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-19-finally.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-20-done-shorthand.ts",
+        "line": 15,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-21-limit-rises.ts",
+        "line": 15,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-22-parameter-assigned.ts",
+        "line": 19,
+        "contains": ["End not proven for the for...of over range(1, 5) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-23-parameter-rises-in-next.ts",
+        "line": 19,
+        "contains": ["End not proven for the for...of over range(1, 5) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-25-outer-infinity.ts",
+        "line": 15,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-26-two-iterators-in-one-state.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over numbers in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-27-done-from-value.ts",
+        "line": 16,
+        "contains": ["End not proven for the for...of over source in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/han-29-changed-by-reader-through-next.ts",
+        "line": 17,
+        "contains": ["End not proven for the for...of over count() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-02-push-in-body.ts",
+        "line": 7,
+        "contains": ["End not proven for the for...of over read(list) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-04-push-alias.ts",
+        "line": 7,
+        "contains": ["End not proven for the for...of over read(list) in all."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/idx-04-push-alias.ts",
+        "line": 12,
+        "contains": [
+          "both and both are passed to all together, and parameter list of all can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-05-push-through-function.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over read(kept) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-06-pattern-target.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over read(kept.size) in all."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/idx-06-pattern-target.ts",
+        "line": 8,
+        "contains": [
+          "read(kept.size) is stored in kept.size[kept.size.length]: kept is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-07-array-from-mapper.ts",
+        "line": 7,
+        "contains": ["End not proven for the call Array.from(...) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-09-named-mapper.ts",
+        "line": 11,
+        "contains": ["End not proven for the call Array.from(...) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-10-passed-on.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over twice(list) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-12-yield-in-round.ts",
+        "line": 12,
+        "contains": ["End not proven for the for...of over twice(list) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-13-second-reader.ts",
+        "line": 7,
+        "contains": ["End not proven for the spread of read(list) in first."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-13-second-reader.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over read(list) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-14-await-in-round.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over read(kept) in all."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/idx-14-await-in-round.ts",
+        "line": 10,
+        "contains": ["Not proven that all goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-15-index-reset.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over read(list) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-16-shared-index.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over read(list) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-17-list-of-generator-given-out.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over read() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-20-while-true-leaves.ts",
+        "line": 11,
+        "contains": ["End not proven for the spread of read(list) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-21-destructured-default.ts",
+        "line": 7,
+        "contains": ["End not proven for the for...of over read(list) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-22-call-argument-order.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over read(this.list) in Grower.all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-23-captured-list.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over read() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-24-map-object-setter.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over read() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/idx-25-limit-raised.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over count(box) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-01-ring.ts",
+        "line": 8,
+        "contains": ["End not proven for the spread of walk(first) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-02-grown-by-reader.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over walk(first) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-01-override.ts",
+        "line": 14,
+        "contains": ["End not proven for the spread of box.three() in own."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-02-replaced.ts",
+        "line": 13,
+        "contains": ["End not proven for the spread of new Box().three() in own."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-03-replaced-on-object.ts",
+        "line": 13,
+        "contains": ["End not proven for the spread of box.three() in own."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-04-replaced-by-alias.ts",
+        "line": 14,
+        "contains": ["End not proven for the spread of box.three() in own."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-05-assign.ts",
+        "line": 13,
+        "contains": ["End not proven for the spread of box.three() in own."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-06-two-objects.ts",
+        "line": 16,
+        "contains": ["End not proven for the spread of chosen.three() in own."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-07-push-this.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over box.each() in own."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-10-second-call.ts",
+        "line": 9,
+        "contains": ["End not proven for the spread of new Numbers().upTo(3) in few."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-10-second-call.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over numbers.upTo(Infinity) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-11-by-key.ts",
+        "line": 9,
+        "contains": ["End not proven for the spread of new Numbers().upTo(3) in few."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-11-by-key.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over new Numbers()[key](Infinity) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-12-push-by-key.ts",
+        "line": 10,
+        "contains": ["End not proven for the spread of new Box().each() in few."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-12-push-by-key.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over box[key]() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-14-taken-off.ts",
+        "line": 10,
+        "contains": ["End not proven for the spread of tools.upTo(4) in few."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/met-14-taken-off.ts",
+        "line": 14,
+        "contains": ["End not proven for the for...of over upTo(Infinity) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-01-infinity.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over range(Infinity) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-02-two-calls-one-endless.ts",
+        "line": 7,
+        "contains": ["End not proven for the spread of range(3) in few."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-02-two-calls-one-endless.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over range(Infinity) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-05-parameter-of-caller.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over range(limit) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-06-too-large.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over range(9007199254740994) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-08-exported-step.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in evens."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-08-exported-step.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over evens(5) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-10-default-infinity.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over range() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-11-assigned.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over range(3) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-14-step-zero.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over range(0, 10, 0) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-15-step-mixed.ts",
+        "line": 7,
+        "contains": ["End not proven for the spread of range(0, 10, 2) in some."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-15-step-mixed.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over range(0, 10, -1) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-19-by-other-name.ts",
+        "line": 8,
+        "contains": ["End not proven for the spread of range(3) in few."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-19-by-other-name.ts",
+        "line": 12,
+        "contains": ["End not proven for the for...of over other(Infinity) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/ran-21-expression-called.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over (function* (): Generator<number> {"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-01-class-gets-list.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/red-01-class-gets-list.ts",
+        "line": 13,
+        "contains": [
+          "values is used after it was moved into the test (values as unknown) instanceof Keeper at src/red-01-class-gets-list.ts:10, which stores it at src/red-01-class-gets-list.ts:4."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/red-03-assigned-in-choice.ts",
+        "line": 4,
+        "contains": [
+          "held.length > 5 ? held : values is stored in held, a variable declared outside this function: held is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-03-assigned-in-choice.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/red-03-assigned-in-choice.ts",
+        "line": 5,
+        "contains": [
+          "values is used after it was moved into held, a variable declared outside this function at src/red-03-assigned-in-choice.ts:4."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-05-length-grows.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-07-length-negative-step.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-09-index-rises.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-11-splice-adds.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-12-splice-spread.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-12-splice-spread.ts",
+        "line": 3,
+        "contains": ["End not proven for the spread of rest in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-13-call-adds.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/red-13-call-adds.ts",
+        "line": 6,
+        "contains": [
+          "values is used after it was moved into parameter argument 2 of add.call at src/red-13-call-adds.ts:6 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-14-apply-adds.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/red-14-apply-adds.ts",
+        "line": 6,
+        "contains": [
+          "values is used after it was moved into parameter argument 2 of add.apply at src/red-14-apply-adds.ts:6, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-15-bind-adds.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/red-15-bind-adds.ts",
+        "line": 6,
+        "contains": [
+          "values is used after it was moved into parameter argument 2 of add.bind at src/red-15-bind-adds.ts:6 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-16-this-adds.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/red-16-this-adds.ts",
+        "line": 6,
+        "contains": [
+          "values is used after it was moved into parameter argument 1 of add.call at src/red-16-this-adds.ts:6 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-17-reflect-adds.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/red-17-reflect-adds.ts",
+        "line": 6,
+        "contains": [
+          "values is used after it was moved into parameter argument 3 of Reflect.apply at src/red-17-reflect-adds.ts:6, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-19-flat-map-endless.ts",
+        "line": 7,
+        "contains": ["End not proven for the spread of rows.values().flatMap(endless) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-19-flat-map-endless.ts",
+        "line": 7,
+        "contains": ["End not proven for one step of rows.values().flatMap(endless) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-19-flat-map-endless.ts",
+        "line": 9,
+        "contains": ["End not proven for new Set(...) in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-20-flat-map-adds.ts",
+        "line": 1,
+        "contains": ["End not proven for new Set(...) in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-20-flat-map-adds.ts",
+        "line": 7,
+        "contains": ["End not proven for the spread of rows.values().flatMap(partsOf) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-20-flat-map-adds.ts",
+        "line": 7,
+        "contains": ["End not proven for one step of rows.values().flatMap(partsOf) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-22-parameters-append.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over all in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-24-parameters-given.ts",
+        "line": 6,
+        "contains": ["End not proven for the for...of over all in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-26-class-of-map-own-values.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over this.values() in Prices.total."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-26-class-of-map-own-values.ts",
+        "line": 15,
+        "contains": ["End not proven for new Prices(...) in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-27-class-of-map-in-derived.ts",
+        "line": 4,
+        "contains": ["End not proven for the for...of over this in Prices.total."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-27-class-of-map-in-derived.ts",
+        "line": 17,
+        "contains": ["End not proven for new Own(...) in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-28-class-of-map-grows.ts",
+        "line": 4,
+        "contains": ["End not proven for the for...of over this.values() in Prices.total."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-28-class-of-map-grows.ts",
+        "line": 11,
+        "contains": ["End not proven for new Prices(...) in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-29-await-then-round.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/red-29-await-then-round.ts",
+        "line": 4,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/red-29-await-then-round.ts",
+        "line": 7,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/red-29-await-then-round.ts",
+        "line": 17,
+        "contains": [
+          "all cannot be moved into parameter items of f, which uses it after its await at src/red-29-await-then-round.ts:4: all is captured by the function at src/red-29-await-then-round.ts:11."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-30-await-in-try.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/red-30-await-in-try.ts",
+        "line": 4,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/red-30-await-in-try.ts",
+        "line": 18,
+        "contains": [
+          "all cannot be moved into parameter items of f, which uses it after its await at src/red-30-await-in-try.ts:4: all is captured by the function at src/red-30-await-in-try.ts:12."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-31-await-in-condition.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/red-31-await-in-condition.ts",
+        "line": 3,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/red-31-await-in-condition.ts",
+        "line": 16,
+        "contains": [
+          "all cannot be moved into parameter items of f, which uses it after its await at src/red-31-await-in-condition.ts:3: all is captured by the function at src/red-31-await-in-condition.ts:10."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-32-await-breaks-inner.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/red-32-await-breaks-inner.ts",
+        "line": 4,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/red-32-await-breaks-inner.ts",
+        "line": 16,
+        "contains": [
+          "all cannot be moved into parameter items of f, which uses it after its await at src/red-32-await-breaks-inner.ts:4: all is captured by the function at src/red-32-await-breaks-inner.ts:10."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-33-await-breaks-label.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/red-33-await-breaks-label.ts",
+        "line": 4,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/red-33-await-breaks-label.ts",
+        "line": 16,
+        "contains": [
+          "all cannot be moved into parameter items of f, which uses it after its await at src/red-33-await-breaks-label.ts:4: all is captured by the function at src/red-33-await-breaks-label.ts:10."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-35-await-finally-continues.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/red-35-await-finally-continues.ts",
+        "line": 4,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/red-35-await-finally-continues.ts",
+        "line": 18,
+        "contains": [
+          "all cannot be moved into parameter items of f, which uses it after its await at src/red-35-await-finally-continues.ts:4: all is captured by the function at src/red-35-await-finally-continues.ts:12."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-36-default-in-pattern.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-37-named-callback-gets-list.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-37-named-callback-gets-list.ts",
+        "line": 6,
+        "contains": ["Contract not proven for end of the forEach loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-38-named-for-each-on-set.ts",
+        "line": 1,
+        "contains": ["End not proven for new Set(...) in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-38-named-for-each-on-set.ts",
+        "line": 6,
+        "contains": ["End not proven for the call all.forEach(...) in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/red-39-typed-list-as-object.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-02-same-list.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over f(first, second) in probe."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/typ-02-same-list.ts",
+        "line": 10,
+        "contains": [
+          "first and second are passed to f together, and parameter list of f can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-03-assigned-parameter.ts",
+        "line": 15,
+        "contains": ["End not proven for the for...of over f(first) in probe."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-04-reader-adds.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over f(first) in probe."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/typ-04-reader-adds.ts",
+        "line": 11,
+        "contains": [
+          "first is used after it was moved into parameter list of f at src/typ-04-reader-adds.ts:9, which is not proven to let it go: the analysis cannot follow it at src/typ-04-reader-adds.ts:3."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-05-iterator-replaced.ts",
+        "line": 15,
+        "contains": ["End not proven for the for...of over f(first) in probe."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-06-iterator-replaced-behind-type.ts",
+        "line": 16,
+        "contains": ["End not proven for the for...of over f(first) in probe."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-08-constant-iterable-grows.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over first in probe."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-10-set-grows-in-reader.ts",
+        "line": 8,
+        "contains": ["End not proven for new Set(...) in probe."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-10-set-grows-in-reader.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over f(first) in probe."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-11-given-twice.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over f(list) in probe."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-12-any-that-writes.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over f(first) in probe."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/typ-13-any-that-pushes.ts",
+        "line": 5,
+        "contains": [
+          "value is used after it was moved into parameter value of held.push at src/typ-13-any-that-pushes.ts:4, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-13-any-that-pushes.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over f(first, first) in probe."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/typ-13-any-that-pushes.ts",
+        "line": 11,
+        "contains": [
+          "first and first are passed to f together, and parameter list of f can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-03-equal-between.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over naturals() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-04-negative.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over naturals() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-06-digits-above.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over digits() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-07-digits-equal-ten.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over digits() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-08-step-two-equal-odd.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over evens() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-10-huge-limit.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over naturals() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-12-start-given-above.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over from(5) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-13-start-unknown.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over from(start) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-15-step-given-down.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over from(0, -3) in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-16-updated-twice.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over swing() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-17-updated-by-closure.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over swing() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-18-updated-in-if.ts",
+        "line": 12,
+        "contains": ["End not proven for the for...of over swing() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-19-second-yield.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over swing() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-20-element-changed.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over naturals() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-21-continue-skips.ts",
+        "line": 12,
+        "contains": ["End not proven for the for...of over swing() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-22-step-changes.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over from() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-23-condition-with-and.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over naturals() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-24-condition-continue.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over naturals() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-27-doubles-from-zero.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over powers() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/val-28-half.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over halves() in all."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/yie-01-growing-while-yielding.ts",
+        "line": 7,
+        "contains": ["End not proven for the spread of f([1]) in run."]
+      }
+    ]
+  }
+}
