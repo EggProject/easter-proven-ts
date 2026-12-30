@@ -2128,3 +2128,18 @@ export function total(): number { const keys = new Set<number>([1, 2]); let sum 
 === assign makes the list longer that is read
 want: [CP200] End not proven for the for...of over list in grow
 export function grow(list: number[]): void { for (const value of list) { Object.assign(list, { length: list.length + 1 }); console.log(value); } }
+
+=== list gets longer through Reflect.set
+want: [CP200] End not proven for the for...of over list in total
+export function total(): number { const list = [1]; let sum = 0; for (const value of list) { Reflect.set(list, list.length, value); sum += 1; } return sum; }
+
+=== list gets longer when a stack is disposed
+want: [CP200] End not proven for the for...of over list in total
+const list = [1];
+const more = (): void => { list.push(1); };
+export function total(): number { let sum = 0; for (const value of list) { using stack = new DisposableStack(); stack.defer(more); sum += value; } return sum; }
+
+=== reader fills the list of a generator through Reflect.set
+want: [CP200] End not proven for the for...of over all(list) in total
+function* all(list: number[]): Generator<number> { while (list.length > 0) { const value = list.shift(); if (value === undefined) { return; } yield value; } }
+export function total(): number { const list = [1]; let sum = 0; for (const value of all(list)) { Reflect.set(list, list.length, value); sum += 1; } return sum; }

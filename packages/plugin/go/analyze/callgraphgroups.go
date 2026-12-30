@@ -367,15 +367,28 @@ type sharedCalls struct {
 	// functions are the codes, and result is what they give.
 	functions *valueCell
 	result    *valueCell
-	arguments []*valueCell
+	// others are the values that are no function of the project, as the getter of a description
+	// that comes from outside, and receivers what each of them gets as this.
+	others, receivers *valueCell
+	arguments         []*valueCell
 }
 
 func newSharedCalls(arguments []*valueCell) *sharedCalls {
-	return &sharedCalls{runs: newSharedRuns(), arguments: arguments, functions: newCell(), result: newCell()}
+	return &sharedCalls{
+		runs: newSharedRuns(), arguments: arguments, functions: newCell(), result: newCell(),
+		others: newCell(), receivers: newCell(),
+	}
 }
 
 // share adds a function, which gets the receivers as its this.
 func (flow *programFlow) share(calls *sharedCalls, function *entity, receivers *valueCell) {
+	if function.kind != functionEntity {
+		flow.put(calls.others, function)
+		flow.move(receivers, calls.receivers)
+
+		return
+	}
+
 	call := &callFlow{
 		site: function.node, runner: function.node, receiver: receivers, result: calls.result,
 		entered: nil, values: nil, arguments: calls.arguments, missing: nil,
@@ -402,11 +415,17 @@ func (flow *programFlow) joinCalls(inner, outer *sharedCalls) {
 	inner.runs.join(outer.runs)
 	flow.move(inner.functions, outer.functions)
 	flow.move(inner.result, outer.result)
+	flow.move(inner.others, outer.others)
+	flow.move(inner.receivers, outer.receivers)
 }
 
 // runShared lets a place run the functions of shared calls. Where a call starts a new turn,
 // the function around it does not run itself, so that place has edges of its own.
 func (flow *programFlow) runShared(site *shimast.Node, calls *sharedCalls) {
+	flow.each(calls.others, func(other *entity) {
+		flow.runHidden(site, other, calls.receivers, calls.arguments, calls.result)
+	})
+
 	if flow.startsNewTurn(site) {
 		flow.each(calls.functions, func(function *entity) {
 			flow.addRun(flow.runnerOf(site), site, function.node, false)

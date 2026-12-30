@@ -22,7 +22,7 @@ const (
 func firstArgumentWriters() map[string][]string {
 	return map[string][]string{
 		objectConstructor: {assignMethod, definePropertyMethod, definePropertiesMethod, setterOfPrototype},
-		reflectNamespace:  {setMethod, definePropertyMethod, "deleteProperty", setterOfPrototype},
+		reflectNamespace:  {setMethod, definePropertyMethod, deletePropertyMethod, setterOfPrototype},
 	}
 }
 
@@ -187,12 +187,17 @@ func standardFunctionOf(declaration *shimast.Node) standardFunction {
 	function := standardFunction{owner: "", name: nameOfMember(declaration)}
 
 	for current := declaration.Parent; current != nil; current = current.Parent {
-		if (current.Kind == shimast.KindInterfaceDeclaration || current.Kind == shimast.KindModuleDeclaration) &&
-			current.Name() != nil {
-			function.owner = current.Name().Text()
-
-			return function
+		isOwner := current.Kind == shimast.KindInterfaceDeclaration || current.Kind == shimast.KindModuleDeclaration
+		if !isOwner || current.Name() == nil {
+			continue
 		}
+
+		// The types of Node.js declare global functions in the block declare global of a module.
+		if current.Name().Text() != globalScope {
+			function.owner = current.Name().Text()
+		}
+
+		break
 	}
 
 	return function

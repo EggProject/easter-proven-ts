@@ -13,15 +13,6 @@
         "file": "src/abort-controller-kept.ts",
         "line": 4,
         "contains": [
-          "End not proven for new AbortController() in load",
-          "AbortController.new is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/abort-controller-kept.ts",
-        "line": 4,
-        "contains": [
           "End not proven for controller.abort() in (anonymous function)",
           "AbortController.abort is not in the list of the functions that end"
         ]
@@ -43,15 +34,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/abort-signal.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for new AbortController() in load",
-          "AbortController.new is not in the list of the functions that end"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/abort-signal.ts",
@@ -68,15 +50,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/copy-stored.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for new Headers() in one",
-          "Headers.new is not in the list of the functions that end"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/copy-stored.ts",
@@ -84,15 +57,6 @@
         "contains": [
           "Not proven that one goes on after this await",
           "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/copy-stored.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for new Headers(headers) in one",
-          "Headers.new is not in the list of the functions that end"
         ]
       },
       {
@@ -163,24 +127,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/element-scrolled.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for target.postMessage({ port }, \"*\") in send",
-          "Window.postMessage is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/element-scrolled.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for port.start() in send",
-          "MessagePort.start is not in the list of the functions that end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/elements-of-page.ts",
         "line": 2,
@@ -224,15 +170,6 @@
         "file": "src/fetch-controller.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/fetch-controller.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for new AbortController() in load",
-          "AbortController.new is not in the list of the functions that end"
-        ]
       },
       {
         "severity": "warning",
@@ -303,24 +240,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/fetch-headers.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for new Headers() in load",
-          "Headers.new is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/fetch-headers.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for headers.set(\"a\", token) in load",
-          "Headers.set is not in the list of the functions that end"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/fetch-headers.ts",
@@ -351,15 +270,6 @@
         "file": "src/listener-options.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/listener-options.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for new AbortController() in listen",
-          "AbortController.new is not in the list of the functions that end"
-        ]
       },
       {
         "code": "CP100",
@@ -469,15 +379,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/read-before-storing.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for new AbortController() in one",
-          "AbortController.new is not in the list of the functions that end"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/read-before-storing.ts",
@@ -547,15 +448,6 @@
         "file": "src/socket.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/socket.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for new WebSocket(url) in connect",
-          "WebSocket.new is not in the list of the functions that end"
-        ]
       }
     ]
   }

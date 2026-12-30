@@ -17,6 +17,7 @@ const (
 	storedInvisibly    = "which can store it, because its body is not visible"
 	priceNotKeptByCall = "[CP200] Contract not proven for parameter item.price of use when it returns"
 	currentCanChange   = "[CP403] current is passed to rely, which runs code that can change current"
+	priceSetTooLow     = "[CP100] Contract violated: value assigned to item[\"price\"] in use"
 	useCanBreak        = "[CP100] Contract violated: return value of use"
 	// evenAndOdd count a number that can be Infinity.
 	evenAndOdd = "for the recursion even -> odd -> even"
@@ -510,7 +511,7 @@ export function use(item: Item, other: Item, early: boolean): void {
 		}},
 		{name: "the fourth argument of Reflect.set", source: `
 export function use(item: Item): void { Reflect.set({ price: 0 }, "price", -1, item); }
-`, want: []string{priceNotKeptByCall}, ends: []string{"for Reflect.set("}},
+`, want: []string{priceSetTooLow, priceNotKeptByCall}, ends: nil},
 		{name: "during a tag", ends: nil, source: `
 interface Product { price: number }
 function tag(parts: TemplateStringsArray): string { throw new Error(parts[0]); }
@@ -580,12 +581,7 @@ export function use(box: { readonly price: number } | undefined): PositiveOrZero
 		want, ends       []string
 	}{
 		{program: mapped, ends: nil, between: `console.log("between");`, want: nil},
-		{
-			program: mapped,
-			between: `Reflect.set(boxes[0] ?? {}, "price", -1);`,
-			want:    broken,
-			ends:    []string{"for Reflect.set("},
-		},
+		{program: mapped, ends: nil, between: `Reflect.set(boxes[0] ?? {}, "price", -1);`, want: broken},
 		{
 			ends:    nil,
 			program: mapped, want: broken,
@@ -682,10 +678,11 @@ const store = { save(item: Item): void {} };
 Object.defineProperty(store, "save", { `+key+`: (item: Item): void => { kept = item; } });
 export function use(): number { const item: Item = { price: 1 }; store.save(item); item.price = 2; return kept.price; }
 `)
+		// The function gets every Item, and the type of the other one in the store does not say so.
 		expectMessages(
 			test, messages,
+			openWrite+"store[\"save\"]",
 			"[CP401] item is used after it was moved into parameter item of store.save",
-			"[CP200] End not proven for Object.defineProperty(store",
 		)
 	}
 }
@@ -845,7 +842,7 @@ func TestFieldsOfAClassThatIsNotNamedCount(test *testing.T) {
 			"make(Base);")},
 		{
 			name: "behind the type of a class of the library",
-			ends: []string{lowAgain, "for AbortController in module top level."},
+			ends: nil,
 			want: wrong,
 			source: madeWhileRead(
 				"class Low extends AbortController "+raising+
@@ -1028,27 +1025,27 @@ func TestClassGetsAnotherBase(test *testing.T) {
 		changes = "Object.setPrototypeOf(Low, Raising);\n"
 	)
 
-	wrong, changesBase := []string{currentCanChange}, []string{changesPrototype}
+	wrong := []string{currentCanChange}
 
 	expectCases(test, []effectCase{
-		{name: "another base", ends: changesBase, want: wrong, source: madeWhileRead(
+		{name: "another base", ends: nil, want: wrong, source: madeWhileRead(
 			plain+"class Low extends Plain {}\n"+changes, makesLow)},
-		{name: "another base for super(...)", ends: changesBase, want: wrong, source: madeWhileRead(
+		{name: "another base for super(...)", ends: nil, want: wrong, source: madeWhileRead(
 			plain+"class Low extends Plain { public constructor() { super(); } }\n"+changes, makesLow)},
 		{name: "another base through __proto__", ends: nil, want: wrong, source: madeWhileRead(plain+
 			"class Low extends Plain {}\n(Low as unknown as { __proto__: unknown }).__proto__ = Raising;\n", makesLow)},
 		{
 			name: "another base in a static method",
-			ends: []string{"for the recursion Low.change -> Low.change.", changesPrototype},
-			want: wrong,
+			ends: nil,
+			want: []string{openWrite + "this[]", currentCanChange},
 			source: madeWhileRead(plain+
 				"class Low extends Plain { public static change(): void { "+
 				"Object.setPrototypeOf(this, Raising); } }\n", makesLow),
 		},
 		{
 			name: "another base through Reflect.set",
-			ends: []string{setsByReflect},
-			want: wrong,
+			ends: nil,
+			want: []string{openWrite + "Low[\"__proto__\"]", currentCanChange},
 			source: madeWhileRead(plain+
 				"class Low extends Plain {}\nReflect.set(Low, \"__proto__\", Raising);\n", makesLow),
 		},
@@ -1057,8 +1054,8 @@ func TestClassGetsAnotherBase(test *testing.T) {
 			"function put(key: string): void { (Low as any)[key] = Raising; }\n", makesLow)},
 		{
 			name: "another base through a parameter this",
-			ends: changesBase,
-			want: wrong,
+			ends: []string{changesPrototype},
+			want: []string{openWrite + "this[]", currentCanChange},
 			source: madeWhileRead(plain+
 				"class Low extends Plain {}\nfunction change(this: object): void { "+
 				"Object.setPrototypeOf(this, Raising); }\nchange.call(Low);\n", makesLow),
@@ -1071,18 +1068,16 @@ func TestClassGetsAnotherBase(test *testing.T) {
 func TestPrototypeOfAnObjectIsNoBase(test *testing.T) {
 	test.Parallel()
 
-	changesBase := []string{changesPrototype}
-
 	expectCases(test, []effectCase{
 		{
 			name: "another prototype of an object in a constant",
-			ends: changesBase, want: nil, source: madeWhileRead(
+			ends: nil, want: nil, source: madeWhileRead(
 				"class Plain {}\nclass Low extends Plain {}\nconst bare = { size: 1 };\n"+
 					"Object.setPrototypeOf(bare, null);\n", makesLow),
 		},
-		{name: "another prototype of an object", ends: changesBase, want: nil, source: madeWhileRead(
+		{name: "another prototype of an object", ends: nil, want: nil, source: madeWhileRead(
 			"class Plain {}\nclass Low extends Plain {}\nObject.setPrototypeOf({}, null);\n", makesLow)},
-		{name: "a class without a base", ends: changesBase, want: nil, source: madeWhileRead(
+		{name: "a class without a base", ends: nil, want: nil, source: madeWhileRead(
 			"class Plain {}\nObject.setPrototypeOf({}, null);\n", "new Plain();")},
 	})
 }

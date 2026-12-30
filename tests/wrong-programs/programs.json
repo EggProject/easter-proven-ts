@@ -307,9 +307,6 @@
         },
         {
           "form": "proxyForEach"
-        },
-        {
-          "form": "reflectForEach"
         }
       ]
     },
@@ -1611,11 +1608,6 @@
           "access": "nonNull",
           "owner": "field"
         }
-      ],
-      "endNotProven": [
-        {
-          "access": "reflect"
-        }
       ]
     },
     "array-changed-by-a-write": {
@@ -1774,14 +1766,6 @@
         {
           "access": "increment",
           "owner": "parameter"
-        }
-      ],
-      "endNotProven": [
-        {
-          "access": "define"
-        },
-        {
-          "access": "set"
         }
       ]
     },
@@ -6032,17 +6016,6 @@
         {
           "low": "negative"
         }
-      ],
-      "endNotProven": [
-        {
-          "write": "define"
-        },
-        {
-          "write": "receiver"
-        },
-        {
-          "write": "reflect"
-        }
       ]
     },
     "disposal-at-the-end-of-a-block": {
@@ -6370,14 +6343,6 @@
       "refused": [
         {
           "low": "negative"
-        }
-      ],
-      "endNotProven": [
-        {
-          "hide": "created"
-        },
-        {
-          "hide": "prototype"
         }
       ]
     },
@@ -9424,88 +9389,7 @@
       ],
       "endNotProven": [
         {
-          "call": "at"
-        },
-        {
           "call": "concat"
-        },
-        {
-          "call": "every"
-        },
-        {
-          "call": "filter"
-        },
-        {
-          "call": "find"
-        },
-        {
-          "call": "findIndex"
-        },
-        {
-          "call": "findLast"
-        },
-        {
-          "call": "findLastIndex"
-        },
-        {
-          "call": "flatMap"
-        },
-        {
-          "call": "includes"
-        },
-        {
-          "call": "indexOf"
-        },
-        {
-          "call": "join"
-        },
-        {
-          "call": "lastIndexOf"
-        },
-        {
-          "call": "map"
-        },
-        {
-          "call": "reduce"
-        },
-        {
-          "call": "reduceRight"
-        },
-        {
-          "call": "reverse"
-        },
-        {
-          "call": "slice"
-        },
-        {
-          "call": "some"
-        },
-        {
-          "call": "sort"
-        },
-        {
-          "call": "sortBy"
-        },
-        {
-          "call": "toLocaleString"
-        },
-        {
-          "call": "toReversed"
-        },
-        {
-          "call": "toSorted"
-        },
-        {
-          "call": "toSortedBy"
-        },
-        {
-          "call": "toSpliced"
-        },
-        {
-          "call": "toString"
-        },
-        {
-          "call": "with"
         }
       ]
     },

@@ -16,8 +16,13 @@ const (
 	// runsCallbacks calls them before it returns, or in the queue of microtasks,
 	// which is emptied before a timer gets its turn.
 	runsCallbacks callbackWay = iota
-	// keepsCallbacks stores them like every other value and calls none.
+	// keepsCallbacks stores them like every other value in its object and calls none.
 	keepsCallbacks
+	// givesCallbacks calls none, and only what the function gives can hold them.
+	givesCallbacks
+	// readsCallbacks calls none and lets nothing hold them: it compares, converts or prints
+	// what it gets.
+	readsCallbacks
 	// defersCallbacks lets a timer or an event call them: other work gets its turn
 	// before. An event is raised by functions that are not in the list.
 	defersCallbacks
@@ -58,6 +63,13 @@ type endingFunction struct {
 	maps bool
 	// indexed says that it reads a list by its length and its places, and runs no iterator.
 	indexed bool
+	// copies says that what it makes holds what it reads out of its first argument, and never
+	// this argument.
+	copies bool
+	// defines says that it writes the members or the prototype of an object by their names.
+	defines bool
+	// alone says that only a call without arguments ends.
+	alone bool
 }
 
 // endingGroup are functions of the same interfaces that behave alike. The clause
@@ -161,6 +173,12 @@ func (function endingFunction) indexing() endingFunction {
 	return function
 }
 
+func (function endingFunction) copying() endingFunction {
+	function.converts, function.copies = true, true
+
+	return function
+}
+
 func (function endingFunction) overriding() endingFunction {
 	function.overrides = true
 
@@ -171,7 +189,7 @@ func behaving(way callbackWay) endingFunction {
 	return endingFunction{
 		clause: "", callbacks: way, converts: false, overrides: false, species: false, deep: false, held: false,
 		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
-		indexed: false,
+		indexed: false, copies: false, defines: false, alone: false,
 	}
 }
 
@@ -182,14 +200,16 @@ func endingFunctions() map[string]endingFunction {
 	functions := map[string]endingFunction{}
 
 	for _, group := range slices.Concat(
-		listFunctions(), collectionFunctions(), bufferFunctions(), textFunctions(), languageFunctions(),
-		objectFunctions(), promiseFunctions(), webFunctions(),
+		listFunctions(), collectionFunctions(), bufferFunctions(), textFunctions(), numberFunctions(),
+		languageFunctions(), timeFunctions(), objectFunctions(), promiseFunctions(), webFunctions(), pageFunctions(),
+		exchangeFunctions(), canvasFunctions(),
 	) {
 		maps.Copy(functions, group.members())
 	}
 
 	for _, group := range slices.Concat(
 		constructingFunctions(), symbolFunctions(), plainFunctions(), platformFunctions(), webConstructors(),
+		pageConstructors(), nodeFunctions(),
 	) {
 		function := group.behaviour
 		function.clause = group.prefix
@@ -202,39 +222,62 @@ func endingFunctions() map[string]endingFunction {
 	return functions
 }
 
-// The clauses of the functions of the objects Array and Object.
+// followedFunctions are all functions that end, by their names.
+func followedFunctions() map[string]endingFunction {
+	functions := endingFunctions()
+	for _, group := range writingFunctions() {
+		maps.Copy(functions, group.members())
+	}
+
+	functions["FormData.new"] = emptyFormData()
+	for _, name := range wordsOf("scroll scrollBy scrollTo") {
+		functions[name] = functions["Window"+memberSeparator+name]
+	}
+
+	return functions
+}
+
+// The clauses of functions of ECMAScript that several groups name.
 const (
-	arrayClauses  = "sec-array."
-	objectClauses = "sec-object."
+	arrayClauses   = "sec-array."
+	jsonClauses    = "sec-json."
+	objectClauses  = "sec-object."
+	promiseClauses = "sec-promise."
+	reflectClauses = "sec-reflect."
+	textClauses    = "sec-string.prototype."
 )
 
 func listFunctions() []endingGroup {
 	const lists, array = "Array ReadonlyArray", "sec-array.prototype."
 
 	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
+	gives, reads := behaving(givesCallbacks), behaving(readsCallbacks)
 
 	return []endingGroup{
-		{lists, array, "at entries every find findIndex findLast findLastIndex forEach includes indexOf keys " +
-			"lastIndexOf reduce reduceRight some toReversed values", runs},
+		{lists, array, "every find findIndex findLast findLastIndex forEach reduce reduceRight some", runs},
+		{lists, array, "at entries includes indexOf keys lastIndexOf toReversed values", reads},
 		{lists, array, "toSorted", runs.converting()},
 		{arrayTypeName, array, sortMethod, runs.converting()},
-		{arrayTypeName, array, "copyWithin fill pop push reverse shift unshift", keeps},
+		{arrayTypeName, array, "copyWithin pop reverse shift", reads},
+		{arrayTypeName, array, "fill push unshift", keeps},
 		{arrayTypeName, array, spliceMethod, keeps.makingSame()},
-		{lists, array, "concat toSpliced with", keeps.makingSame()},
-		{lists, array, "filter slice", runs.makingSame()},
+		{lists, array, "concat toSpliced with", gives.makingSame()},
+		{lists, array, "filter", runs.makingSame()},
+		{lists, array, "slice", reads.makingSame()},
 		{lists, array, "flatMap map", runs.makingSame().mapping()},
-		{lists, array, flatMethod, runs.makingSame().flattening()},
-		{lists, array, "join toString", runs.runningOwn()},
-		{lists, array, toLocaleStringMember, runs.runningOwn().readingTrees().calling(toLocaleStringMember)},
-		{arrayConstructorName, arrayClauses, fromMethod, runs.converting()},
-		{arrayConstructorName, arrayClauses, "fromAsync", runs.converting().calling(thenMethod)},
+		{lists, array, flatMethod, reads.makingSame().flattening()},
+		{lists, array, "join toString", reads.runningOwn()},
+		{lists, array, toLocaleStringMember, reads.runningOwn().readingTrees().calling(toLocaleStringMember)},
+		{arrayConstructorName, arrayClauses, fromMethod, runs.copying()},
+		{arrayConstructorName, arrayClauses, "fromAsync", runs.copying().calling(thenMethod)},
 		{
 			iteratorTypeName,
 			"sec-iterator.prototype.",
 			"drop every filter find flatMap forEach map reduce some take toArray",
 			runs.overriding().calling("next return"),
 		},
-		{arrayConstructorName, arrayClauses, "isArray of", keeps},
+		{arrayConstructorName, arrayClauses, "isArray", reads},
+		{arrayConstructorName, arrayClauses, "of", gives},
 		{iteratorConstructor, "sec-iterator.", "concat from zip zipKeyed", runs.converting()},
 		{"Generator", "sec-generator.prototype.", iteratorSteps, keeps},
 		{"AsyncGenerator", "sec-asyncgenerator-prototype-", iteratorSteps, keeps},
@@ -247,19 +290,24 @@ func collectionFunctions() []endingGroup {
 	const keyed, unkeyed, weak = "sec-map.prototype.", "sec-set.prototype.", "sec-weakmap.prototype."
 
 	runs, keeps, defers := behaving(runsCallbacks), behaving(keepsCallbacks), behaving(defersCallbacks)
+	reads := behaving(readsCallbacks)
 
 	return []endingGroup{
-		{mapTypeName, keyed, "clear delete entries get has keys set values", keeps},
-		{readonlyMapTypeName, keyed, "entries get has keys values", keeps},
+		{mapTypeName, keyed, "clear delete entries get has keys values", reads},
+		{mapTypeName, keyed, setMethod, keeps},
+		{readonlyMapTypeName, keyed, "entries get has keys values", reads},
 		{"Map ReadonlyMap", keyed, "forEach", runs},
-		{weakMapTypeName, weak, "delete get has set", keeps},
-		{setTypeName, unkeyed, "add clear delete entries has keys values", keeps},
-		{readonlySetTypeName, unkeyed, "entries has keys values", keeps},
+		{weakMapTypeName, weak, "delete get has", reads},
+		{weakMapTypeName, weak, setMethod, keeps},
+		{setTypeName, unkeyed, addMethod, keeps},
+		{setTypeName, unkeyed, "clear delete entries has keys values", reads},
+		{readonlySetTypeName, unkeyed, "entries has keys values", reads},
 		{everySet, unkeyed, "forEach", runs},
-		{everySet, unkeyed, "difference intersection isDisjointFrom isSubsetOf isSupersetOf " +
-			"symmetricDifference union", keeps.runningOwn().calling("has keys next")},
-		{weakSetTypeName, "sec-weakset.prototype.", "add delete has", keeps},
-		{"WeakRef", "sec-weak-ref.prototype.", "deref", keeps},
+		{everySet, unkeyed, "difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference " +
+			"union", behaving(givesCallbacks).runningOwn().calling("has keys next")},
+		{weakSetTypeName, "sec-weakset.prototype.", addMethod, keeps},
+		{weakSetTypeName, "sec-weakset.prototype.", "delete has", reads},
+		{"WeakRef", "sec-weak-ref.prototype.", "deref", reads},
 		{disposableStack, "sec-disposablestack.prototype.", "adopt defer move use", keeps},
 		{disposableStack, "sec-disposablestack.prototype.", "dispose", keeps.runningHeld()},
 		{asyncDisposableStack, "sec-asyncdisposablestack.prototype.", "adopt defer move use", keeps},
@@ -283,19 +331,26 @@ func typedArrayNames() string { return strings.Join(typedArrays(), nameSeparator
 func bufferFunctions() []endingGroup {
 	const clause = "sec-%typedarray%.prototype."
 
-	converting := behaving(runsCallbacks).converting()
+	runs, converting := behaving(runsCallbacks).converting(), behaving(readsCallbacks).converting()
 
 	return []endingGroup{
 		{
 			typedArrayNames(),
 			clause,
-			"at copyWithin entries every fill find findIndex findLast findLastIndex forEach includes " +
-				"indexOf keys lastIndexOf reduce reduceRight reverse set some sort toReversed toSorted values with",
+			"every find findIndex findLast findLastIndex forEach reduce reduceRight some sort toSorted",
+			runs,
+		},
+		{
+			typedArrayNames(),
+			clause,
+			"at copyWithin entries fill includes indexOf keys lastIndexOf reverse set toReversed values with",
 			converting,
 		},
-		{typedArrayNames(), clause, "filter map slice subarray", converting.makingSame()},
+		{typedArrayNames(), clause, "filter map", runs.makingSame()},
+		{typedArrayNames(), clause, "slice subarray", converting.makingSame()},
 		{typedArrayNames(), clause, "join toLocaleString toString", converting.runningOwn()},
-		{named(typedArrayNames(), "Constructor"), "sec-%typedarray%.", "from of", converting},
+		{named(typedArrayNames(), "Constructor"), "sec-%typedarray%.", fromMethod, runs},
+		{named(typedArrayNames(), "Constructor"), "sec-%typedarray%.", "of", converting},
 		{uint8ArrayTypeName, "sec-uint8array.prototype.", "setFromBase64 setFromHex toBase64 toHex", converting},
 		{"Uint8ArrayConstructor", "sec-uint8array.", "fromBase64 fromHex", converting},
 		{
@@ -304,7 +359,8 @@ func bufferFunctions() []endingGroup {
 		},
 		{"ArrayBufferConstructor", "sec-arraybuffer.", "isView", converting},
 		{"SharedArrayBuffer", "sec-sharedarraybuffer.prototype.", "grow slice", converting.makingSame()},
-		{"DataView", "sec-dataview.prototype.", "getBigInt64 getBigUint64 getFloat16 getFloat32 getFloat64 getInt16 " +
+		{"DataView", "sec-dataview.prototype.", "getBigInt64 getBigUint64 getFloat16 getFloat32 " +
+			"getFloat64 getInt16 " +
 			"getInt32 getInt8 getUint16 getUint32 getUint8 setBigInt64 setBigUint64 setFloat16 setFloat32 setFloat64 " +
 			"setInt16 setInt32 setInt8 setUint16 setUint32 setUint8", converting},
 		{"Atomics", "sec-atomics.", "add and compareExchange exchange isLockFree load notify or pause store sub " +
@@ -332,21 +388,56 @@ func matching() string {
 }
 
 func textFunctions() []endingGroup {
-	converting := behaving(runsCallbacks).converting()
+	converting := behaving(readsCallbacks).converting()
 
 	return []endingGroup{
-		{stringObject, "sec-string.prototype.", "at charAt charCodeAt codePointAt concat endsWith includes indexOf " +
-			"isWellFormed lastIndexOf localeCompare normalize padEnd padStart repeat " +
-			"slice startsWith substr substring toLocaleLowerCase toLocaleUpperCase " +
-			"toLowerCase toString toUpperCase toWellFormed trim trimEnd trimStart valueOf", converting.runningOwn()},
+		{stringObject, textClauses, "at charAt charCodeAt codePointAt concat endsWith includes indexOf " +
+			"isWellFormed lastIndexOf localeCompare normalize padEnd padStart repeat slice startsWith substring " +
+			"toLocaleLowerCase toLocaleUpperCase toLowerCase toString toUpperCase toWellFormed trim trimEnd " +
+			"trimStart valueOf", converting.runningOwn()},
 		{
 			stringObject,
-			"sec-string.prototype.",
-			"match matchAll replace replaceAll search split",
+			textClauses,
+			"match matchAll search split",
 			converting.runningOwn().calling(matching()),
 		},
+		{
+			stringObject,
+			textClauses,
+			"replace replaceAll",
+			behaving(runsCallbacks).runningOwn().calling(matching()),
+		},
+		{stringObject, textClauses, "anchor big blink bold fixed fontcolor fontsize italics link small strike " +
+			"sub substr sup", converting.runningOwn()},
 		{stringConstructorName, "sec-string.", "fromCharCode fromCodePoint raw", converting},
-		{"NumberConstructor", "sec-number.", "isFinite isInteger isNaN isSafeInteger parseFloat parseInt", converting},
+		{symbolConstructorName, "sec-symbol.", "for keyFor", converting},
+		{symbolTypeName, "sec-symbol.prototype.", "toString valueOf", converting},
+		{
+			regularExpressionName,
+			"sec-regexp.prototype.",
+			"exec test",
+			converting.runningOwn().calling(matching()),
+		},
+		{"RegExpConstructor", "sec-regexp.", "escape", converting},
+		{"DateConstructor", "sec-date.", "now parse UTC", converting},
+		{dateObject, settings.TemporalAddress + "#sec-date.prototype.", "toTemporalInstant", converting.runningOwn()},
+		{dateObject, "sec-date.prototype.", "getDate getDay getFullYear getHours getMilliseconds getMinutes " +
+			"getMonth getSeconds getTime getTimezoneOffset getUTCDate getUTCDay getUTCFullYear getUTCHours " +
+			"getUTCMilliseconds getUTCMinutes getUTCMonth getUTCSeconds setDate setFullYear setHours " +
+			"setMilliseconds setMinutes setMonth setSeconds setTime setUTCDate setUTCFullYear setUTCHours " +
+			"setUTCMilliseconds setUTCMinutes setUTCMonth setUTCSeconds toDateString toISOString toJSON " +
+			"toLocaleDateString toLocaleString toLocaleTimeString toString toTimeString toUTCString " +
+			"valueOf", converting.runningOwn()},
+	}
+}
+
+// numberFunctions are the functions of Number, Math and BigInt.
+func numberFunctions() []endingGroup {
+	converting := behaving(readsCallbacks).converting()
+
+	return []endingGroup{
+		{"NumberConstructor", "sec-number.", "isFinite isInteger isNaN isSafeInteger parseFloat " +
+			"parseInt", converting},
 		{
 			"Number",
 			"sec-number.prototype.",
@@ -356,28 +447,13 @@ func textFunctions() []endingGroup {
 		{
 			"Math",
 			"sec-math.",
-			"abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 floor fround " +
-				"hypot imul log log10 log1p log2 max min pow random round sign sin sinh sqrt tan tanh trunc",
+			"abs acos acosh asin asinh atan atan2 atanh cbrt ceil clz32 cos cosh exp expm1 f16round floor fround " +
+				"hypot imul log log10 log1p log2 max min pow random round sign sin sinh sqrt sumPrecise tan tanh " +
+				"trunc",
 			converting,
 		},
 		{bigIntObject, "sec-bigint.prototype.", "toLocaleString toString valueOf", converting},
 		{"BigIntConstructor", "sec-bigint.", "asIntN asUintN", converting},
-		{symbolConstructorName, "sec-symbol.", "for keyFor", converting},
-		{symbolTypeName, "sec-symbol.prototype.", "toString valueOf", converting},
-		{
-			regularExpressionName,
-			"sec-regexp.prototype.",
-			"exec test toString",
-			converting.runningOwn().calling(matching()),
-		},
-		{"DateConstructor", "sec-date.", "now parse UTC", converting},
-		{dateObject, "sec-date.prototype.", "getDate getDay getFullYear getHours getMilliseconds getMinutes getMonth " +
-			"getSeconds getTime getTimezoneOffset getUTCDate getUTCDay getUTCFullYear getUTCHours getUTCMilliseconds " +
-			"getUTCMinutes getUTCMonth getUTCSeconds setDate setFullYear setHours setMilliseconds setMinutes " +
-			"setMonth setSeconds setTime setUTCDate setUTCFullYear setUTCHours setUTCMilliseconds " +
-			"setUTCMinutes setUTCMonth setUTCSeconds toDateString toISOString toJSON " +
-			"toLocaleDateString toLocaleString toLocaleTimeString toString toTimeString toUTCString " +
-			"valueOf", converting.runningOwn()},
 	}
 }
 
@@ -387,9 +463,11 @@ func languageFunctions() []endingGroup {
 	const (
 		clause     = settings.InternationalizationAddress + "#sec-intl."
 		formatting = "format formatToParts resolvedOptions"
+
+		supportedLocales = "supportedLocalesOf"
 	)
 
-	converting := behaving(runsCallbacks).converting()
+	converting := behaving(readsCallbacks).converting()
 
 	return []endingGroup{
 		{"Intl", clause, "getCanonicalLocales supportedValuesOf", converting},
@@ -411,43 +489,104 @@ func languageFunctions() []endingGroup {
 		{"PluralRules", clause + "pluralrules.prototype.", "resolvedOptions select selectRange", converting},
 		{"DisplayNames", clause + "displaynames.prototype.", "of resolvedOptions", converting},
 		{"Segmenter", clause + "segmenter.prototype.", "resolvedOptions segment", converting},
-		{"Locale", clause + "locale.prototype.", "maximize minimize toString", converting},
+		{"Segments", settings.InternationalizationAddress + "#sec-%intlsegmentsprototype%.", "containing", converting},
+		{"Locale", clause + "locale.prototype.", "getCalendars getCollations getHourCycles getNumberingSystems " +
+			"getTextInfo getTimeZones getWeekInfo maximize minimize toString", converting},
+		{"CollatorConstructor", clause + "collator.", supportedLocales, converting},
+		{"DateTimeFormatConstructor", clause + "datetimeformat.", supportedLocales, converting},
+		{"DisplayNames", clause + "displaynames.", supportedLocales, converting},
+		{"DurationFormat", clause + "durationformat.", supportedLocales, converting},
+		{"ListFormat", clause + "listformat.", supportedLocales, converting},
+		{"NumberFormatConstructor", clause + "numberformat.", supportedLocales, converting},
+		{"PluralRulesConstructor", clause + "pluralrules.", supportedLocales, converting},
+		{"RelativeTimeFormat", clause + "relativetimeformat.", supportedLocales, converting},
+		{"Segmenter", clause + "segmenter.", supportedLocales, converting},
+	}
+}
+
+// timeFunctions are the functions of Temporal. They read the fields of the objects that they get
+// (https://tc39.es/proposal-temporal/#sec-temporal-preparecalendarfields).
+func timeFunctions() []endingGroup {
+	const (
+		clause  = settings.TemporalAddress + "#sec-temporal."
+		texts   = " toJSON toLocaleString toString valueOf"
+		changes = "add equals since subtract until with"
+		making  = "compare from"
+	)
+
+	converting := behaving(readsCallbacks).converting().readingTrees()
+
+	return []endingGroup{
 		{
-			"Now", settings.TemporalAddress + "#sec-temporal.now.",
+			"Now", clause + "now.",
 			"instant plainDateISO plainDateTimeISO plainTimeISO timeZoneId zonedDateTimeISO", converting,
 		},
+		{"Duration", clause + "duration.prototype.", "abs add negated round subtract total with" + texts, converting},
+		{"DurationConstructor", clause + "duration.", making, converting},
+		{
+			"Instant", clause + "instant.prototype.", "add equals round since subtract toZonedDateTimeISO " +
+				"until" + texts,
+			converting,
+		},
+		{"InstantConstructor", clause + "instant.", making + " fromEpochMilliseconds " +
+			"fromEpochNanoseconds", converting},
+		{
+			"PlainDate", clause + "plaindate.prototype.",
+			changes + " toPlainDateTime toPlainMonthDay toPlainYearMonth toZonedDateTime " +
+				"withCalendar" + texts, converting,
+		},
+		{"PlainDateConstructor", clause + "plaindate.", making, converting},
+		{
+			"PlainDateTime", clause + "plaindatetime.prototype.",
+			changes + " round toPlainDate toPlainTime toZonedDateTime withCalendar withPlainTime" + texts, converting,
+		},
+		{"PlainDateTimeConstructor", clause + "plaindatetime.", making, converting},
+		{"PlainMonthDay", clause + "plainmonthday.prototype.", "equals toPlainDate with" + texts, converting},
+		{"PlainMonthDayConstructor", clause + "plainmonthday.", fromMethod, converting},
+		{"PlainTime", clause + "plaintime.prototype.", changes + " round" + texts, converting},
+		{"PlainTimeConstructor", clause + "plaintime.", making, converting},
+		{"PlainYearMonth", clause + "plainyearmonth.prototype.", changes + " toPlainDate" + texts, converting},
+		{"PlainYearMonthConstructor", clause + "plainyearmonth.", making, converting},
+		{
+			"ZonedDateTime", clause + "zoneddatetime.prototype.",
+			changes + " getTimeZoneTransition round startOfDay toInstant toPlainDate toPlainDateTime toPlainTime " +
+				"withCalendar withPlainTime withTimeZone" + texts, converting,
+		},
+		{"ZonedDateTimeConstructor", clause + "zoneddatetime.", making, converting},
 	}
 }
 
 func objectFunctions() []endingGroup {
-	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
+	runs, gives, reads := behaving(runsCallbacks), behaving(givesCallbacks), behaving(readsCallbacks)
 
 	return []endingGroup{
 		{
 			objectConstructorName, objectClauses, "getOwnPropertyDescriptor getOwnPropertyDescriptors getPrototypeOf",
-			keeps.revealing(),
+			gives.revealing(),
 		},
-		{reflectObject, "sec-reflect.", "get getOwnPropertyDescriptor getPrototypeOf", keeps.revealing()},
-		{reflectObject, "sec-reflect.", "has isExtensible ownKeys preventExtensions", keeps.converting()},
-		{errorConstructorName, "sec-error.", "isError", keeps},
-		{jsonObject, "sec-json.", "isRawJSON rawJSON", runs.converting()},
-		{objectConstructorName, objectClauses, "assign entries getOwnPropertyNames getOwnPropertySymbols " +
-			"hasOwn is isExtensible isFrozen isSealed keys values", keeps.converting()},
-		{objectConstructorName, objectClauses, "fromEntries", keeps.converting().naming()},
-		{objectConstructorName, objectClauses, "freeze preventExtensions seal", keeps},
-		{objectConstructorName, objectClauses, groupByMethod, runs.converting().naming()},
-		{"MapConstructor", "sec-map.", groupByMethod, runs.converting()},
+		{reflectObject, reflectClauses, "get getOwnPropertyDescriptor getPrototypeOf", gives.revealing()},
+		{reflectObject, reflectClauses, "has isExtensible ownKeys preventExtensions", reads.converting()},
+		{errorConstructorName, "sec-error.", "isError", reads},
+		{jsonObject, jsonClauses, "isRawJSON rawJSON", reads.converting()},
+		{objectConstructorName, objectClauses, "assign entries values", gives.converting()},
+		{objectConstructorName, objectClauses, "getOwnPropertyNames getOwnPropertySymbols hasOwn is isExtensible " +
+			"isFrozen isSealed keys", reads.converting()},
+		{objectConstructorName, objectClauses, "fromEntries", gives.copying().naming()},
+		{objectConstructorName, objectClauses, "freeze preventExtensions seal", gives},
+		{objectConstructorName, objectClauses, groupByMethod, runs.copying().naming()},
+		{"MapConstructor", "sec-map.", groupByMethod, runs.copying()},
 		{
 			objectTypeName,
 			"sec-object.prototype.",
 			"hasOwnProperty isPrototypeOf propertyIsEnumerable toLocaleString toString " +
 				valueOfMember,
-			runs.runningOwn(),
+			reads.runningOwn(),
 		},
-		{booleanTypeName, "sec-boolean.prototype.", valueOfMember, runs},
-		{functionTypeName, "sec-function.prototype.", toStringMember, runs},
-		{jsonObject, "sec-json.", "parse stringify", runs.converting().readingTrees().indexing()},
-		{errorTypeName, "sec-error.prototype.", toStringMember, runs.runningOwn()},
+		{booleanTypeName, "sec-boolean.prototype.", valueOfMember, reads},
+		{typedArrayNames(), "sec-object.prototype.", valueOfMember, reads},
+		{functionTypeName, "sec-function.prototype.", toStringMember, reads},
+		{jsonObject, jsonClauses, "parse", runs.converting().readingTrees().indexing().naming()},
+		{jsonObject, jsonClauses, "stringify", runs.converting().readingTrees().indexing()},
 	}
 }
 
@@ -455,13 +594,18 @@ func promiseFunctions() []endingGroup {
 	running := behaving(runsCallbacks).runningOwn().calling(thenMethod)
 
 	return []endingGroup{
-		{promiseConstructorName, "sec-promise.", "all allSettled any race", running.makingSame()},
-		{promiseConstructorName, "sec-promise.", "reject resolve try", running.makingSame()},
+		{promiseConstructorName, promiseClauses, "all allSettled any race", running.copying().makingSame()},
+		{promiseConstructorName, promiseClauses, "reject", behaving(givesCallbacks).makingSame()},
+		{
+			promiseConstructorName, promiseClauses, "resolve",
+			behaving(givesCallbacks).runningOwn().calling(thenMethod).makingSame(),
+		},
+		{promiseConstructorName, promiseClauses, "try", running.makingSame()},
 		{"Promise", "sec-promise.prototype.", "catch finally then", running.makingSame()},
 		{"PromiseLike", "sec-promise.prototype.", thenMethod, running.makingSame()},
 		{
 			promiseConstructorName, settings.AwaitDictionaryAddress + "#sec-promise.", "allKeyed allSettledKeyed",
-			running.makingSame(),
+			running.makingSame().naming(),
 		},
 	}
 }
@@ -469,16 +613,18 @@ func promiseFunctions() []endingGroup {
 // constructingFunctions are the constructors, also called without new. The prefix
 // is the whole clause.
 func constructingFunctions() []endingGroup {
-	const constructors = settings.InternationalizationAddress + "#constructor-properties-of-the-intl-object"
+	const constructors = settings.InternationalizationAddress + "#sec-constructor-properties-of-the-intl-object"
 
-	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
+	runs, keeps, reads := behaving(runsCallbacks), behaving(keepsCallbacks), behaving(readsCallbacks)
 
 	return []endingGroup{
-		{"", "sec-string-constructor-string-value", "StringConstructor.call StringConstructor.new", runs.runningOwn()},
-		{"", "sec-number-constructor-number-value", "NumberConstructor.call NumberConstructor.new", runs.runningOwn()},
-		{"", "sec-boolean-constructor-boolean-value", "BooleanConstructor.call BooleanConstructor.new", keeps},
-		{"", "sec-bigint-constructor-number-value", "BigIntConstructor.call", runs.runningOwn()},
-		{"", "sec-symbol-description", "SymbolConstructor.call", runs.converting()},
+		{"", "sec-string-constructor-string-value", "StringConstructor.call " +
+			"StringConstructor.new", reads.runningOwn()},
+		{"", "sec-number-constructor-number-value", "NumberConstructor.call " +
+			"NumberConstructor.new", reads.runningOwn()},
+		{"", "sec-boolean-constructor-boolean-value", "BooleanConstructor.call BooleanConstructor.new", reads},
+		{"", "sec-bigint-constructor-number-value", "BigIntConstructor.call", reads.runningOwn()},
+		{"", "sec-symbol-description", "SymbolConstructor.call", reads.converting()},
 		{"", "sec-array", "ArrayConstructor.call ArrayConstructor.new", keeps},
 		{"", "sec-object-value", "ObjectConstructor.call ObjectConstructor.new", keeps},
 		{"", "sec-map-iterable", "MapConstructor.new", keeps.runningOwn()},
@@ -502,38 +648,41 @@ func constructingFunctions() []endingGroup {
 			"SuppressedErrorConstructor.call SuppressedErrorConstructor.new",
 			keeps.converting(),
 		},
-		{"", "sec-typedarray-constructors", named(typedArrayNames(), "Constructor.new"), runs.converting()},
-		{"", "sec-arraybuffer-length", "ArrayBufferConstructor.new", runs.converting()},
-		{"", "sec-sharedarraybuffer-length", "SharedArrayBufferConstructor.new", runs.converting()},
-		{"", "sec-dataview-buffer-byteoffset-bytelength", "DataViewConstructor.new", runs.converting()},
-		{"", constructors, named(
-			"Collator DateTimeFormat DisplayNames DurationFormat ListFormat Locale NumberFormat PluralRules "+
-				"RelativeTimeFormat Segmenter", "Constructor.new",
-		), runs.converting()},
-		{
-			"", constructors,
-			"DateTimeFormatConstructor.call NumberFormatConstructor.call", runs.converting(),
-		},
-		{"", "sec-date", "DateConstructor.call DateConstructor.new", runs.runningOwn()},
-		{"", "sec-regexp-pattern-flags", "RegExpConstructor.call RegExpConstructor.new", runs.runningOwn()},
-		{"", "sec-error-message", "ErrorConstructor.call ErrorConstructor.new", runs.converting().makingSimple()},
-		{"", "sec-aggregate-error", "AggregateErrorConstructor.call AggregateErrorConstructor.new", keeps.converting()},
+		{"", "sec-typedarray-constructors", named(typedArrayNames(), "Constructor.new"), keeps.converting()},
+		{"", "sec-arraybuffer-length", "ArrayBufferConstructor.new", reads.converting()},
+		{"", "sec-sharedarraybuffer-length", "SharedArrayBufferConstructor.new", reads.converting()},
+		{"", "sec-dataview-buffer-byteoffset-bytelength", "DataViewConstructor.new", keeps.converting()},
+		{"", constructors, "CollatorConstructor.call CollatorConstructor.new DateTimeFormatConstructor.call " +
+			"DateTimeFormatConstructor.new DisplayNames.new DurationFormat.new ListFormat.new Locale.new " +
+			"NumberFormatConstructor.call NumberFormatConstructor.new PluralRulesConstructor.new " +
+			"RelativeTimeFormat.new Segmenter.new", reads.converting()},
+		{"", settings.TemporalAddress + "#sec-constructor-properties-of-the-temporal-object", named(
+			"Duration Instant PlainDate PlainDateTime PlainMonthDay PlainTime PlainYearMonth ZonedDateTime",
+			"Constructor.new",
+		), reads.converting()},
+		{"", "sec-date", "DateConstructor.call DateConstructor.new", reads.runningOwn()},
+		{"", "sec-regexp-pattern-flags", "RegExpConstructor.call RegExpConstructor.new", reads.runningOwn()},
+		{"", "sec-error-message", "ErrorConstructor.call ErrorConstructor.new", keeps.converting().makingSimple()},
+		{"", "sec-aggregate-error", "AggregateErrorConstructor.call " +
+			"AggregateErrorConstructor.new", keeps.converting()},
 		{"", "sec-nativeerror", "EvalErrorConstructor.call EvalErrorConstructor.new RangeErrorConstructor.call " +
 			"RangeErrorConstructor.new ReferenceErrorConstructor.call ReferenceErrorConstructor.new " +
 			"SyntaxErrorConstructor.call SyntaxErrorConstructor.new TypeErrorConstructor.call " +
-			"TypeErrorConstructor.new " +
-			"URIErrorConstructor.call URIErrorConstructor.new", runs.converting().makingSimple()},
+			"TypeErrorConstructor.new URIErrorConstructor.call " +
+			"URIErrorConstructor.new", keeps.converting().makingSimple()},
 	}
 }
 
 // symbolFunctions are the functions whose name is a symbol of ECMAScript.
 func symbolFunctions() []endingGroup {
-	const iterators = "ArrayIterator AsyncIteratorObject BuiltinIterator Generator IteratorObject MapIterator " +
-		"RegExpStringIterator SetIterator StringIterator"
+	const (
+		iterators = "ArrayIterator Generator IteratorObject MapIterator RegExpStringIterator SegmentIterator " +
+			"SetIterator StringIterator"
+		segments = settings.InternationalizationAddress + "#sec-%intlsegmentsprototype%-%symbol.iterator%"
+	)
 
-	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
-
-	matches := runs.runningOwn().calling(matching())
+	runs, keeps, reads := behaving(runsCallbacks), behaving(keepsCallbacks), behaving(readsCallbacks)
+	matches := reads.runningOwn().calling(matching())
 
 	return []endingGroup{
 		{"", "sec-array.prototype-%symbol.iterator%", named("Array ReadonlyArray", iteratorSuffix), keeps},
@@ -542,13 +691,22 @@ func symbolFunctions() []endingGroup {
 		{"", "sec-map.prototype-%symbol.iterator%", named("Map ReadonlyMap", iteratorSuffix), keeps},
 		{"", "sec-set.prototype-%symbol.iterator%", named(everySet, iteratorSuffix), keeps},
 		{"", "sec-%iteratorprototype%-%symbol.iterator%", named(iterators, iteratorSuffix), keeps},
+		{"", segments, named("Segments", iteratorSuffix), keeps},
+		{"", "sec-createunmappedargumentsobject", named("IArguments", iteratorSuffix), keeps},
+		{
+			"", "sec-%asynciteratorprototype%-%symbol.asynciterator%",
+			"AsyncGenerator.[Symbol.asyncIterator] AsyncIteratorObject.[Symbol.asyncIterator]", keeps,
+		},
 		{"", "sec-regexp.prototype-%symbol.match%", "RegExp.[Symbol.match]", matches},
 		{"", "sec-regexp-prototype-%symbol.matchall%", "RegExp.[Symbol.matchAll]", matches},
-		{"", "sec-regexp.prototype-%symbol.replace%", "RegExp.[Symbol.replace]", matches},
+		{
+			"", "sec-regexp.prototype-%symbol.replace%", "RegExp.[Symbol.replace]",
+			runs.runningOwn().calling(matching()),
+		},
 		{"", "sec-regexp.prototype-%symbol.search%", "RegExp.[Symbol.search]", matches},
 		{"", "sec-regexp.prototype-%symbol.split%", "RegExp.[Symbol.split]", matches},
 		{"", "sec-symbol.prototype-%symbol.toprimitive%", "Symbol.[Symbol.toPrimitive]", keeps},
-		{"", "sec-date.prototype-%symbol.toprimitive%", "Date.[Symbol.toPrimitive]", runs.runningOwn()},
+		{"", "sec-date.prototype-%symbol.toprimitive%", "Date.[Symbol.toPrimitive]", reads.runningOwn()},
 		{"", "sec-function.prototype-%symbol.hasinstance%", "Function.[Symbol.hasInstance]", keeps.converting()},
 		{"", "sec-disposablestack.prototype-%symbol.dispose%", "DisposableStack.[Symbol.dispose]", keeps.runningHeld()},
 		{
@@ -565,9 +723,13 @@ const iteratorSuffix = ".[Symbol.iterator]"
 
 // plainFunctions are the functions of the global object of ECMAScript.
 func plainFunctions() []endingGroup {
-	converting := behaving(runsCallbacks).converting()
+	converting := behaving(readsCallbacks).converting()
 
 	return []endingGroup{
+		{"", "sec-string.prototype.trimstart", "String.trimLeft", converting.runningOwn()},
+		{"", "sec-string.prototype.trimend", "String.trimRight", converting.runningOwn()},
+		{"", "sec-escape-string", "escape", converting},
+		{"", "sec-unescape-string", "unescape", converting},
 		{"", "sec-parsefloat-string", "parseFloat", converting},
 		{"", "sec-parseint-string-radix", "parseInt", converting},
 		{"", "sec-isnan-number", isNaNFunction, converting},
@@ -614,31 +776,36 @@ func platformFunctions() []endingGroup {
 	)
 
 	runs, keeps, defers := behaving(runsCallbacks), behaving(keepsCallbacks), behaving(defersCallbacks)
+	reads := behaving(readsCallbacks)
 
 	return []endingGroup{
-		{"", timers + "#dom-settimeout", "setTimeout", defers},
-		{"", timers + "#dom-setinterval", "setInterval", defers},
-		{"", timers + "#dom-cleartimeout", "clearTimeout", keeps},
-		{"", timers + "#dom-clearinterval", "clearInterval", keeps},
-		{"", timers + "#dom-queuemicrotask", "queueMicrotask", runs},
+		{"", timers + "#dom-settimeout", inWindow("setTimeout"), defers},
+		{"", timers + "#dom-setinterval", inWindow("setInterval"), defers},
+		{"", timers + "#dom-cleartimeout", inWindow("clearTimeout"), reads},
+		{"", timers + "#dom-clearinterval", inWindow("clearInterval"), reads},
+		{"", timers + "#dom-queuemicrotask", inWindow("queueMicrotask"), runs},
 		{"", frames + "#dom-animationframeprovider-requestanimationframe", "requestAnimationFrame " +
 			"AnimationFrameProvider.requestAnimationFrame", defers},
-		{"", frames + "#dom-animationframeprovider-cancelanimationframe", "cancelAnimationFrame " +
-			"AnimationFrameProvider.cancelAnimationFrame", keeps},
+		{"", frames + "#animationframeprovider-cancelanimationframe", "cancelAnimationFrame " +
+			"AnimationFrameProvider.cancelAnimationFrame", reads},
 		{"", node + "timers.html#setimmediatecallback-args", "setImmediate", defers},
-		{"", node + "timers.html#clearimmediateimmediate", "clearImmediate", keeps},
+		{"", node + "timers.html#clearimmediateimmediate", "clearImmediate", reads},
 		{"", node + "process.html#processnexttickcallback-args", "Process.nextTick", runs},
 		{"", events + "#dom-eventtarget-addeventlistener", listenerPrefix + "addEventListener", defers.converting()},
 		{
 			"",
 			events + "#dom-eventtarget-removeeventlistener",
 			listenerPrefix + "removeEventListener",
-			keeps.converting(),
+			reads.converting(),
 		},
 		{"", events + "#dom-eventtarget-eventtarget", "EventTarget.new", keeps},
 		{"", events + "#dom-event-event", "Event.new", keeps.converting()},
 	}
 }
+
+// inWindow are the names of a function of the global object: that of the function, and that of
+// the member of the object window.
+func inWindow(name string) string { return name + " WindowOrWorkerGlobalScope." + name }
 
 // listenerPrefix is the interface that every object with listeners inherits from.
 const listenerPrefix = "EventTarget."
@@ -662,19 +829,23 @@ func webFunctions() []endingGroup {
 		fetching = settings.FetchAddress + "#"
 	)
 
-	runs, keeps := behaving(runsCallbacks), behaving(keepsCallbacks)
+	keeps, reads := behaving(keepsCallbacks), behaving(readsCallbacks)
 
 	return []endingGroup{
-		{"Console", settings.ConsoleAddress + "#", "assert clear count countReset debug dir dirxml error group " +
-			"groupCollapsed groupEnd info log table time timeEnd timeLog trace warn", runs.runningOwn().readingTrees()},
-		{"ParentNode", document + "parentnode-", "querySelector querySelectorAll", keeps.converting()},
-		{"Document NonElementParentNode", document + "nonelementparentnode-", "getElementById", keeps.converting()},
 		{
-			searchParametersName, address + "urlsearchparams-", "append delete get getAll has set size sort",
-			keeps.converting(),
+			"Console", settings.ConsoleAddress + "#",
+			"assert clear count countReset debug dir dirxml error group groupCollapsed groupEnd info log table " +
+				"time timeEnd timeLog trace warn",
+			reads.runningOwn().readingTrees(),
 		},
-		{"Body", fetching + "dom-body-", "arrayBuffer blob formData json text", keeps},
-		{"Performance", settings.HighResolutionTimeAddress + "#dom-performance-", "now", keeps},
+		{"ParentNode", document + "parentnode-", "querySelector querySelectorAll", reads.converting()},
+		{"Document NonElementParentNode", document + "nonelementparentnode-", "getElementById", reads.converting()},
+		{
+			searchParametersName, address + "urlsearchparams-", "append delete get getAll has set sort",
+			reads.converting(),
+		},
+		{"Body", fetching + "dom-body-", "arrayBuffer blob bytes formData json text", reads},
+		{performanceTypeName, settings.HighResolutionTimeAddress + "#dom-performance-", "now", keeps},
 	}
 }
 
@@ -692,11 +863,11 @@ func webConstructors() []endingGroup {
 		{"", address + "dom-url-url", "URL.new", keeps.converting()},
 		{"", address + "dom-urlsearchparams-urlsearchparams", "URLSearchParams.new", keeps.runningOwn()},
 		{"", fetching + "dom-response", "Response.new", keeps.runningOwn()},
-		{"", fetching + "dom-response-json", "Response.json", keeps.runningOwn().readingTrees()},
-		{"", fetching + "dom-global-fetch", "fetch", keeps.runningOwn()},
+		{"", fetching + "dom-response-json", "Response.json", behaving(readsCallbacks).runningOwn().readingTrees()},
+		{"", fetching + "dom-global-fetch", inWindow("fetch"), keeps.runningOwn()},
 		{
-			"", settings.WebPagesAddress + "structured-data.html#dom-structuredclone", "structuredClone",
-			keeps.converting().readingTrees(),
+			"", settings.WebPagesAddress + "structured-data.html#dom-structuredclone", inWindow(cloneFunction),
+			behaving(readsCallbacks).converting().readingTrees(),
 		},
 	}
 }

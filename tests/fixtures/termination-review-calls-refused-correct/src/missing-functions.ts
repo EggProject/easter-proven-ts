@@ -1,0 +1,10 @@
+export const a = (): string => RegExp.escape("a");
+export const b = (): object => Object.defineProperty({ x: 1 }, "x", { value: 2 });
+export const d = (): boolean => URL.canParse("http://a");
+export const e = (): string => new URL("http://a").toString();
+export const g = (): string => new URLSearchParams("a=1").toString();
+export const h = (): Headers => new Headers();
+export const i = (): AbortController => new AbortController();
+export const j = (): string => btoa("a");
+export const k = (): Temporal.PlainDate => Temporal.PlainDate.from("2026-01-01");
+export const l = (): Temporal.Instant => new Date(0).toTemporalInstant();

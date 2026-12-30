@@ -1946,7 +1946,7 @@ export function f(count: number): number {
 }
 
 === functions closure slice
-want: [CP200] End not proven for the recursion add -> add
+want: [CP200] End not proven for the recursion f -> f
 export function f(steps: (() => void)[]): number {
   if (steps.length === 0) {
     return 0;

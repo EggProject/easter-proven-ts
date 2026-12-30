@@ -158,15 +158,6 @@
       {
         "code": "CP200",
         "file": "src/a-joined-name-of-a-getter.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for Object.defineProperty(box, \"pri\" + \"ce\", { get: (): number => list.push(\"b\") }) in module top level.",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/a-joined-name-of-a-getter.ts",
         "line": 7,
         "contains": [
           "End not proven for the for...of over list in run.",
@@ -529,15 +520,6 @@
         "contains": [
           "End not proven for the for...of over list in run.",
           "lists[0]?.push(entry) at src/concat-gives-the-list.ts:6 can add an element to list during the traversal",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/define-property-gives-the-list.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for Object.defineProperty(basket, \"prices\", { value: list }) in run.",
           "runForever of @easter-proven-ts/types"
         ]
       },

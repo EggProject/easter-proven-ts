@@ -229,7 +229,7 @@ func (search *traversalSearch) leftForNextCall(literal, next *shimast.Node) ([]*
 
 	var carried []*shimast.Symbol
 
-	isKnown := all(writtenNames(next), func(name *shimast.Node) bool {
+	isKnown := all(identifiersAssignedBy(next), func(name *shimast.Node) bool {
 		symbol := search.analyzer.variableOf(name)
 		if symbol == nil || symbol.ValueDeclaration() == nil {
 			return false
@@ -253,8 +253,8 @@ func leavesStepUnknown(part *shimast.Node) bool {
 	return part.Kind == shimast.KindThisKeyword || part.Kind == shimast.KindTryStatement || shimast.IsFunctionLike(part)
 }
 
-// writtenNames are the names that the code of a function assigns.
-func writtenNames(function *shimast.Node) []*shimast.Node {
+// identifiersAssignedBy are the names that the code of a function assigns.
+func identifiersAssignedBy(function *shimast.Node) []*shimast.Node {
 	var names []*shimast.Node
 
 	contains(function.Body(), func(node *shimast.Node) bool {

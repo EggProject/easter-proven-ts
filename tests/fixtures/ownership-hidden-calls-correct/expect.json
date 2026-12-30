@@ -76,15 +76,6 @@
         "file": "src/library-reads-object.ts",
         "line": 26,
         "contains": [
-          "End not proven for String(given) + [given].join(\", \") in read",
-          "it runs code that is not known"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/library-reads-object.ts",
-        "line": 26,
-        "contains": [
           "End not proven for [given].join(\", \") in read",
           "it runs code that is not known"
         ]

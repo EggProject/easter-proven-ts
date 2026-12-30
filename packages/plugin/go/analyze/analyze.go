@@ -97,8 +97,10 @@ type objectAnswers struct {
 	// madeObjects has the fields of every object that the project shows, nil until they are
 	// asked for, and madeWritten the lists of names in it. waitingObjects has the fields that
 	// the types can have which are not read yet, and waitingTypes these types, nil after that.
-	madeObjects    *namedObjects
-	madeWritten    map[string]bool
+	madeObjects *namedObjects
+	madeWritten map[string]bool
+	// objectsTyped are the types of these objects, nil until they are asked for (typesOfObjects).
+	objectsTyped   []*shimchecker.Type
 	waitingObjects *namedObjects
 	// typeObjects remembers objectsIn, and objectPairs what two object types have to do with
 	// each other.
@@ -307,6 +309,7 @@ func newStrangerAnswers() strangerAnswers {
 func newObjectAnswers() objectAnswers {
 	return objectAnswers{
 		madeObjects:    nil,
+		objectsTyped:   nil,
 		madeWritten:    map[string]bool{},
 		waitingObjects: nil,
 		waitingTypes:   nil,

@@ -97,6 +97,7 @@ func (flow *programFlow) runCollection(run *libraryRun) bool {
 
 	call := run.call
 	run.contents = newCell()
+	run.read = run.contents
 
 	switch method.result {
 	case givesList:
@@ -112,7 +113,7 @@ func (flow *programFlow) runCollection(run *libraryRun) bool {
 	flow.storeArguments(run, method)
 	flow.giveCollection(run)
 	flow.runGiven(run)
-	flow.runOwn(call, run.behaviour, run.contents)
+	flow.runOwn(run)
 
 	if method.flattens {
 		flow.each(run.contents, func(held *entity) { flow.elementsOf(held, run.contents) })
@@ -188,10 +189,15 @@ func (flow *programFlow) storeEntries(run *libraryRun) {
 // newMember is the end of the name of a constructor of the library.
 const newMember = "Constructor" + memberSeparator + "new"
 
-// readsMethod reports whether a use calls a method that the library declares. A
-// collection of the library has it from its prototype, so none of its elements is it.
+// readsMethod reports whether a use reads a method that the library declares and that is in the
+// list of those that end, or calls any one of the library. An object that the library made has
+// it from its prototype, so none of its elements is it, unless the program names its members.
 func (flow *programFlow) readsMethod(held *entity, use *memberUse) bool {
-	return flow.given != nil && !held.named && use.platform && !use.hidden &&
+	if held.named || use.hidden || !use.platform {
+		return false
+	}
+
+	return use.method || flow.given != nil &&
 		use.site.Kind == shimast.KindPropertyAccessExpression && callOf(use.site) != nil
 }
 

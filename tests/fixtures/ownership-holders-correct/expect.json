@@ -54,15 +54,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/fields-read-object.ts",
-        "line": 18,
-        "contains": [
-          "End not proven for new AbortController() in new Shelf",
-          "AbortController.new is not in the list of the functions that end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/inner-function-at-once.ts",
         "line": 3,

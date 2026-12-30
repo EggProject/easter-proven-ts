@@ -84,15 +84,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/growing-collections.ts",
-        "line": 70,
-        "contains": [
-          "End not proven for Reflect.apply(list.push, list, [item]) in growingArrayByReflection",
-          "the function that it calls is not known"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/growing-collections.ts",
         "line": 70,

@@ -215,6 +215,8 @@
     "tests/fixtures/termination-recursion-undecided",
     "tests/fixtures/termination-recursion-wrong",
     "tests/fixtures/termination-review-calls-correct",
+    "tests/fixtures/termination-review-calls-refused-correct",
+    "tests/fixtures/termination-review-calls-refused-wrong",
     "tests/fixtures/termination-review-calls-wrong",
     "tests/fixtures/termination-review-emitted-correct",
     "tests/fixtures/termination-review-emitted-wrong",

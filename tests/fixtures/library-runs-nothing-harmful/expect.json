@@ -189,15 +189,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/correct-object-create-getter.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for Object.create({}, { price: { get(): number { void shared.price; return 1; } } }) in module top level",
-          "ObjectConstructor.create is not in the list of the functions that end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/correct-object-key-calls.ts",
         "line": 2,
@@ -238,15 +229,6 @@
         "file": "src/correct-some-reads-element-getter.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/correct-some-reads-element-getter.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for Object.defineProperty(loud, 0, { get(): number { return spoil(); } }) in module top level",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
       },
       {
         "code": "CP100",

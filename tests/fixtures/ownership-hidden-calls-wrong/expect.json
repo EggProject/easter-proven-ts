@@ -125,15 +125,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/library-reads-fields.ts",
-        "line": 28,
-        "contains": [
-          "End not proven for Object.values(given) in values",
-          "it runs code that is not known"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/library-reads-fields.ts",
         "line": 30,

@@ -31,6 +31,8 @@ type memberUse struct {
 	// platform says that ECMAScript or the platform declares the member, so a value
 	// from outside or from a package has the function of the library.
 	platform bool
+	// method says that this declaration is a method in the list of the functions that end.
+	method bool
 	// hidden says that the language or the library reads the member.
 	hidden bool
 }
@@ -38,7 +40,7 @@ type memberUse struct {
 func (*programFlow) newUse(site *shimast.Node, receivers, into *valueCell) *memberUse {
 	return &memberUse{
 		site: site, receivers: receivers, into: into, written: nil, name: "", named: false, platform: false,
-		hidden: false, found: nil, seen: map[*entity]bool{}, inherited: map[*entity]bool{}, objects: nil,
+		method: false, hidden: false, found: nil, seen: map[*entity]bool{}, inherited: map[*entity]bool{}, objects: nil,
 	}
 }
 
@@ -170,9 +172,7 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 
 	flow.readWhole(held, use)
 
-	accessors := held.getters
 	if use.named {
-		accessors = flow.member(held, getterPrefix+use.name)
 		flow.move(flow.readable(held, use.name), use.into)
 		flow.move(flow.readable(held, anyMember), use.into)
 		flow.move(flow.writtenOutside(use.name), use.into)
@@ -180,7 +180,9 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 		flow.move(flow.everyReadable(held), use.into)
 	}
 
-	flow.useAccessors(accessors, use)
+	for _, accessors := range flow.accessorsNamed(held, held.getters, getterPrefix, use) {
+		flow.useAccessors(accessors, use)
+	}
 
 	inherited := flow.inheritedBy(held, use)
 	if inherited == held.parents {
@@ -188,6 +190,18 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 	}
 
 	flow.each(inherited, func(parent *entity) { flow.read(parent, use) })
+}
+
+// accessorsNamed are the cells of the accessors that a use can run: those with its name and
+// those whose name is not known, or every one when its own name is not known.
+func (flow *programFlow) accessorsNamed(
+	held *entity, every *valueCell, prefix string, use *memberUse,
+) []*valueCell {
+	if !use.named {
+		return []*valueCell{every}
+	}
+
+	return []*valueCell{flow.member(held, prefix+use.name), flow.member(held, prefix+anyMember)}
 }
 
 // useAccessors runs the getters that a use finds, or gives them to what it looks for.
@@ -358,6 +372,9 @@ func (flow *programFlow) write(held *entity, use *memberUse) {
 	flow.each(use.written, func(value *entity) { flow.refuseWritten(held, value, use) })
 
 	if use.name == ancestorMember {
+		flow.replaceParent(use.site, held, use.written)
+	} else if !use.named && !flow.writesList(use.site) {
+		// The name can be __proto__ too.
 		flow.move(use.written, held.parents)
 	}
 
@@ -368,6 +385,12 @@ func (flow *programFlow) write(held *entity, use *memberUse) {
 
 	flow.move(use.written, flow.member(held, name))
 	flow.runSetters(held, use)
+}
+
+// writesList reports whether an assignment writes a list by its type. As a prototype it brings
+// no code of the program, only its elements under numbers.
+func (flow *programFlow) writesList(site *shimast.Node) bool {
+	return isMemberAccess(site) && flow.graph.analyzer.isArrayLikeNode(site)
 }
 
 // refuseWritten refuses a value that is written to an object of other code. What another
@@ -417,12 +440,10 @@ func (flow *programFlow) eachSetter(held *entity, use *memberUse, watch func(acc
 
 	use.inherited[held] = true
 
-	accessors := held.setters
-	if use.named {
-		accessors = flow.member(held, setterPrefix+use.name)
+	for _, accessors := range flow.accessorsNamed(held, held.setters, setterPrefix, use) {
+		flow.each(accessors, watch)
 	}
 
-	flow.each(accessors, watch)
 	flow.each(flow.inheritedBy(held, use), func(parent *entity) { flow.eachSetter(parent, use, watch) })
 }
 
@@ -526,11 +547,26 @@ func (flow *programFlow) declaredMember(symbol *shimast.Symbol, use *memberUse) 
 	for _, declaration := range symbol.Declarations() {
 		isPlatform := isPlatformFile(sourceFileOf(declaration))
 		use.platform = use.platform || isPlatform
+		use.method = use.method || flow.isListedMethod(declaration)
 
 		if use.written == nil {
 			flow.readDeclared(symbol, declaration, use)
 		}
 	}
+}
+
+// isListedMethod reports whether a declaration of the library is a method, which stands on a
+// prototype, of a function that ends. A member such as resolve of Promise.withResolvers is a
+// value of its object.
+func (flow *programFlow) isListedMethod(declaration *shimast.Node) bool {
+	isMethod := declaration.Kind == shimast.KindMethodSignature || declaration.Kind == shimast.KindMethodDeclaration
+	if !isMethod || !isPlatformFile(sourceFileOf(declaration)) {
+		return false
+	}
+
+	_, isListed := flow.ending[listedName(libraryName(declaration))]
+
+	return isListed
 }
 
 // writeDeclared gives a write to the variable of a module, or to a member that the platform
@@ -557,7 +593,9 @@ func (flow *programFlow) readDeclared(symbol *shimast.Symbol, declaration *shima
 		flow.move(flow.variable(symbol), use.into)
 		flow.ownMember(declaration, use)
 
-		if flow.isWritable(declaration) {
+		// Only a class that extends the one with an abstract member has its code, and that class
+		// can stand in other code.
+		if flow.isWritable(declaration) || declaration.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags {
 			flow.put(use.into, flow.outside)
 		}
 	case !flow.graph.analyzer.isPrimitive(use.site):

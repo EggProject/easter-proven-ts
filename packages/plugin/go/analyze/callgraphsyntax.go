@@ -24,6 +24,12 @@ const (
 	returnMember      = "return"
 	doneValueMember   = "value"
 	ancestorMember    = "__proto__"
+	// keptByLibrary is the way to what an object of the library calls when it is disposed of.
+	keptByLibrary = "kept"
+	// onlyRead is the way to what a function of the library reads and does not give, and
+	// readAndGiven the way to what it reads and gives in a new object.
+	onlyRead     = "read"
+	readAndGiven = "read and given"
 )
 
 // followedSymbols are the well-known symbols whose members the graph runs where
@@ -137,7 +143,7 @@ func (flow *programFlow) memberCell(held *entity, declaration *shimast.Node, pre
 		return flow.member(held, prefix+anyMember)
 	}
 
-	if name == ancestorMember {
+	if namesParent(name, declaration) {
 		return held.parents
 	}
 
@@ -146,6 +152,14 @@ func (flow *programFlow) memberCell(held *entity, declaration *shimast.Node, pre
 	}
 
 	return flow.member(held, prefix+name)
+}
+
+// namesParent reports whether a member of a literal gives the object its prototype. A name in
+// brackets, a shorthand and a method make a member with the name __proto__ (https://tc39.es/
+// ecma262/multipage/ecmascript-language-expressions.html#sec-runtime-semantics-propertydefinitionevaluation).
+func namesParent(name string, declaration *shimast.Node) bool {
+	return name == ancestorMember && declaration.Kind == shimast.KindPropertyAssignment &&
+		declaration.Name().Kind != shimast.KindComputedPropertyName
 }
 
 // isPlainMember reports whether a member of a literal or a field holds no object.
@@ -232,7 +246,6 @@ func (flow *programFlow) binary(node *shimast.Node, into *valueCell) {
 	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken, shimast.KindQuestionQuestionToken:
 		flow.move(flow.of(left), into)
 		flow.move(flow.of(right), into)
-	case shimast.KindEqualsEqualsEqualsToken, shimast.KindExclamationEqualsEqualsToken:
 	case shimast.KindInKeyword:
 		if left.Kind != shimast.KindPrivateIdentifier {
 			flow.convert(node, left)
@@ -240,7 +253,9 @@ func (flow *programFlow) binary(node *shimast.Node, into *valueCell) {
 	case shimast.KindInstanceOfKeyword:
 		flow.runMember(node, flow.of(right), symbolMember("hasInstance"), []*valueCell{flow.of(left)}, flow.ignored)
 	default:
-		flow.calculate(node, expression)
+		if flow.graph.analyzer.convertsOperands(expression) {
+			flow.calculate(node, expression)
+		}
 	}
 }
 
@@ -256,8 +271,7 @@ func (flow *programFlow) calculate(node *shimast.Node, expression *shimast.Binar
 }
 
 func (flow *programFlow) unary(node *shimast.Node, _ *valueCell) {
-	if node.Kind == shimast.KindPrefixUnaryExpression &&
-		node.AsPrefixUnaryExpression().Operator == shimast.KindExclamationToken {
+	if isNegation(node) {
 		return
 	}
 
@@ -266,6 +280,12 @@ func (flow *programFlow) unary(node *shimast.Node, _ *valueCell) {
 	if isIncrement(node) {
 		flow.assign(unaryOperand(node), newCell())
 	}
+}
+
+// isNegation reports whether an expression is the operator !, which converts nothing.
+func isNegation(node *shimast.Node) bool {
+	return node.Kind == shimast.KindPrefixUnaryExpression &&
+		node.AsPrefixUnaryExpression().Operator == shimast.KindExclamationToken
 }
 
 func (flow *programFlow) template(node *shimast.Node, _ *valueCell) {
@@ -446,10 +466,35 @@ func (flow *programFlow) runIterator(
 // asynchronous disposal gives
 // (https://tc39.es/proposal-explicit-resource-management/#sec-dispose).
 func (flow *programFlow) dispose(site *shimast.Node, value *valueCell) {
+	flow.runDisposal(site, value)
+
+	if kept, isNew := flow.result(site, value, keptByLibrary); isNew {
+		flow.gatherKept(value, kept)
+		flow.gatherKept(kept, kept)
+		flow.runCallbacks(flow.newCall(site, value, flow.ignored), kept, []*valueCell{kept})
+		flow.runDisposal(site, kept)
+	}
+}
+
+// runDisposal runs the methods of the program that dispose of a value.
+func (flow *programFlow) runDisposal(site *shimast.Node, value *valueCell) {
 	disposed, _ := flow.result(site, value, symbolMember(asyncDisposeName))
 	flow.runMember(site, value, symbolMember("dispose"), noArguments(), flow.ignored)
 	flow.runMember(site, value, symbolMember(asyncDisposeName), noArguments(), disposed)
 	flow.settle(site, disposed)
+}
+
+// gatherKept adds what the objects of the library among some values keep: a DisposableStack
+// calls it when it is disposed of, and no method of the program stands for that
+// (https://tc39.es/proposal-explicit-resource-management/#sec-disposablestack.prototype.defer).
+func (flow *programFlow) gatherKept(value, kept *valueCell) {
+	flow.each(value, func(held *entity) {
+		flow.family(held, map[*entity]bool{}, func(owner *entity) {
+			if owner.mixed || owner.kind == libraryEntity {
+				flow.membersOf(held, kept)
+			}
+		})
+	})
 }
 
 // settle is what awaiting a value gives. The method then of an object of the
@@ -712,22 +757,7 @@ func (flow *programFlow) function(node *shimast.Node) *functionCells {
 	flow.put(made.passed, flow.givenAt(node))
 
 	for _, parameter := range node.Parameters() {
-		cell := flow.singleValue(flow.givenAt(parameter))
-		made.parameters = append(made.parameters, cell)
-		flow.put(made.passed, flow.givenAt(parameter))
-
-		value := newCell()
-		if parameter.AsParameterDeclaration().DotDotDotToken != nil {
-			flow.put(value, flow.listOf(parameter, made.passed))
-		} else {
-			flow.move(cell, value)
-		}
-
-		if parameter.Initializer() != nil {
-			flow.move(flow.of(parameter.Initializer()), value)
-		}
-
-		flow.bind(parameter.Name(), value)
+		flow.parameter(made, parameter)
 	}
 
 	if body := node.Body(); body.Kind != shimast.KindBlock {
@@ -735,6 +765,31 @@ func (flow *programFlow) function(node *shimast.Node) *functionCells {
 	}
 
 	return made
+}
+
+// parameter connects a parameter of a function with the names that it declares. Other code gives
+// it a value too, and with a parameter named this the object of the call.
+func (flow *programFlow) parameter(made *functionCells, parameter *shimast.Node) {
+	cell := flow.singleValue(flow.givenAt(parameter))
+	made.parameters = append(made.parameters, cell)
+	flow.put(made.passed, flow.givenAt(parameter))
+
+	if isThisParameter(parameter) {
+		flow.move(cell, made.this)
+	}
+
+	value := newCell()
+	if parameter.AsParameterDeclaration().DotDotDotToken != nil {
+		flow.put(value, flow.listOf(parameter, made.passed))
+	} else {
+		flow.move(cell, value)
+	}
+
+	if parameter.Initializer() != nil {
+		flow.move(flow.of(parameter.Initializer()), value)
+	}
+
+	flow.bind(parameter.Name(), value)
 }
 
 // leadingThisParameters is how many parameters named this stand before the first one that

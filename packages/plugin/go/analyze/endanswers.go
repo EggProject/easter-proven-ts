@@ -49,6 +49,8 @@ type endAnswers struct {
 	assigned map[*shimast.Symbol]bool
 	// namings are the places that name something in the whole project (placesNaming).
 	namings *namings
+	// typeTested says of a variable whether typeof stands in front of its name (standsBehindTypeOf).
+	typeTested map[*shimast.Symbol]bool
 	// excludedNames are the places of the other files with code, by their text (writtenNames).
 	excludedNames *namings
 	// bounds says for a write at an index whether it adds no element (staysInBounds).
@@ -76,6 +78,7 @@ func newEndAnswers() endAnswers {
 		declaredMembers:  map[string]bool{},
 		assigned:         map[*shimast.Symbol]bool{},
 		namings:          nil,
+		typeTested:       map[*shimast.Symbol]bool{},
 		excludedNames:    nil,
 		bounds:           map[*shimast.Node]bool{},
 	}

@@ -172,13 +172,15 @@ func (flow *programFlow) receive(call *callFlow, callee *shimast.Node) {
 	}
 }
 
-// superCall runs the constructor of the base class on the same instance.
+// superCall runs the constructor of the base class on the same instance. The base is what the
+// class inherits from when the call runs, not what its declaration names
+// (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-getsuperconstructor).
 func (flow *programFlow) superCall(call *callFlow, node *shimast.Node) {
 	for parent := node.Parent; parent != nil; parent = parent.Parent {
 		if isClass(parent) {
 			made := flow.class(parent)
 			call.receiver = made.self
-			flow.each(made.base, func(target *entity) { flow.enter(call, target) })
+			flow.each(made.held.parents, func(target *entity) { flow.enter(call, target) })
 
 			return
 		}
@@ -234,7 +236,14 @@ func (flow *programFlow) isForeign(declaration *shimast.Node) bool {
 	file := sourceFileOf(declaration)
 
 	return !flow.graph.analyzer.isProjectFile(file) || file.IsDeclarationFile ||
-		isAmbient(declaration) && !flow.isDeclaredField(declaration)
+		isAmbient(declaration) && !flow.isDeclaredField(declaration) && !isOfInterface(declaration)
+}
+
+// isOfInterface reports whether a declaration is an interface or one of its members. In an
+// extension of a module of the project it states only a type, and the module has the code.
+func isOfInterface(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindInterfaceDeclaration ||
+		declaration.Parent != nil && declaration.Parent.Kind == shimast.KindInterfaceDeclaration
 }
 
 // isDeclaredField reports whether a declaration is a field with the word declare in a class of
@@ -381,22 +390,33 @@ func (flow *programFlow) callsReflected(call *callFlow, callee *shimast.Node) bo
 	}
 
 	flow.each(call.arguments[settings.FirstElement], func(target *entity) {
-		if target.kind != functionEntity && target.kind != classEntity {
-			flow.enter(call, flow.unknown)
-
-			return
-		}
-
-		if !call.known {
-			flow.calls = append(flow.calls, reflected)
-		}
-
-		call.known = true
-
-		flow.enter(reflected, target)
+		flow.enterReflected(call, reflected, target)
 	})
 
 	return true
+}
+
+// enterReflected runs one function that Reflect.apply or Reflect.construct gets, which can be
+// one of the library.
+func (flow *programFlow) enterReflected(call, reflected *callFlow, target *entity) {
+	runsLibrary := target.kind == libraryEntity && !reflected.constructs
+	if target.kind != functionEntity && target.kind != classEntity && !runsLibrary {
+		flow.enter(call, flow.unknown)
+
+		return
+	}
+
+	if !call.known {
+		flow.calls = append(flow.calls, reflected)
+	}
+
+	call.known = true
+
+	flow.enter(reflected, target)
+
+	if runsLibrary {
+		flow.touchBorrowing(reflected, target)
+	}
 }
 
 // bindFunction gives the arguments of bind to a function without running it. The

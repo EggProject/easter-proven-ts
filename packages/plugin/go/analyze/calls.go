@@ -201,6 +201,7 @@ func (prover *prover) libraryWrites(
 
 	function := standardFunctionOf(declaration)
 	if slices.Contains(firstArgumentWriters()[function.owner], function.name) {
+		prover.definesValues(node, function, arguments)
 		prover.exposeWritten(function, node.Arguments(), arguments)
 	}
 
