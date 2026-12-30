@@ -17,7 +17,7 @@ import (
 // provenBuiltIns are the objects and functions of JavaScript whose results the proofs know.
 func provenBuiltIns() []string {
 	return []string{
-		mathObject, numberObject, "String", booleanObject, objectTypeName, isFiniteName, isNaNName, parseFloatName,
+		mathObject, numberObject, "String", booleanTypeName, objectTypeName, isFiniteName, isNaNName, parseFloatName,
 		parseIntegerName, regularExpressionName, reflectNamespace,
 	}
 }

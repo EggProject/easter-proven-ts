@@ -118,8 +118,8 @@ func isWrittenMember(member, name *shimast.Node) bool {
 }
 
 func isExportsObject(node *shimast.Node) bool {
-	return isNamed(node, exportsName) || node.Kind == shimast.KindPropertyAccessExpression &&
-		isNamed(node.Expression(), moduleName) && isNamed(node.Name(), exportsName)
+	return hasName(node, exportsName) || node.Kind == shimast.KindPropertyAccessExpression &&
+		hasName(node.Expression(), moduleName) && hasName(node.Name(), exportsName)
 }
 
 // readRequiredExports finds the files whose exports a file takes with require and does
@@ -238,7 +238,7 @@ func onlyReplacesExports(node *shimast.Node) bool {
 		return isAssignedTarget(node) || isTypeQuestion(node)
 	}
 
-	if isNamed(node, moduleName) && !isNameOfMember(node) {
+	if hasName(node, moduleName) && !isNameOfMember(node) {
 		return isTypeQuestion(node)
 	}
 

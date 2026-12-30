@@ -12,9 +12,6 @@ import (
 // parseFloatName is the function that reads the number at the start of a text.
 const parseFloatName = "parseFloat"
 
-// booleanObject is the function that makes a boolean of a value.
-const booleanObject = "Boolean"
-
 // The methods of a text that take a regular expression.
 const (
 	replaceMethod    = "replace"
@@ -70,7 +67,7 @@ func (evaluator *packageEvaluator) isFunctionOfMath(name *shimast.Node) bool {
 	declarations := evaluator.analyzer.checker.GetSymbolAtLocation(name).Declarations()
 
 	return !slices.ContainsFunc(declarations, func(declaration *shimast.Node) bool {
-		return declaration.Kind != shimast.KindMethodSignature || !isNamed(declaration.Parent.Name(), mathObject) ||
+		return declaration.Kind != shimast.KindMethodSignature || !hasName(declaration.Parent.Name(), mathObject) ||
 			slices.ContainsFunc(declaration.Parameters(), takesList)
 	})
 }
@@ -102,7 +99,7 @@ func (evaluator *packageEvaluator) globalCall(node *shimast.Node, name string, g
 	switch name {
 	case "String":
 		return evaluator.written(node, first)
-	case booleanObject:
+	case booleanTypeName:
 		return knownTerm(evaluator.truth(node, first))
 	case numberObject:
 		return evaluator.converted(node, first)

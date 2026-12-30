@@ -638,7 +638,9 @@ func (prover *prover) askedByObject(written *shimast.Node, object value, names n
 
 	asked := prover.analyzer.fieldsAsked(own, names)
 	for _, under := range valuesUnder(own, names) {
-		asked = append(asked, &field{shape: under, name: "", optional: false, readonly: false, method: false})
+		asked = append(asked, &field{
+			shape: under, name: "", optional: false, readonly: false, private: false, numeric: false, method: false,
+		})
 	}
 
 	return asked
@@ -691,11 +693,30 @@ func (prover *prover) exposeWrittenUnknown(written *shimast.Node) {
 		declared = anythingShape()
 	}
 
+	checked := prover.checkedTypes(declared, written)
+
 	prover.eachName(func(name *followedName) {
-		if prover.writtenBehind(declared, written, name) && !prover.allowsTheSame(declared, written, name) {
+		if prover.writtenBehind(declared, written, name) && !prover.allowsTheSame(declared, written, name) &&
+			all(checked, func(one *shape) bool { return prover.writtenBehind(one, written, name) }) {
 			prover.exposeValue(name.value)
 		}
 	})
+}
+
+// checkedTypes are the types that a value has to fit each of, when it is written through an
+// expression whose annotations do not show its type: the members of the type that
+// the plugin infers.
+func (prover *prover) checkedTypes(declared *shape, written *shimast.Node) []*shape {
+	if declared.kind != shapeAnything {
+		return nil
+	}
+
+	inferred := prover.objectType(written)
+	if inferred == nil {
+		return nil
+	}
+
+	return flattened(inferred)
 }
 
 // allowsTheSame reports whether the annotations do not show what can be written
@@ -1047,19 +1068,21 @@ func (analyzer *Analyzer) preservesShown(target, source *shape) bool {
 		return known
 	}
 
-	seen := map[shapePair]bool{}
+	// A pair counts as preserved while it is compared, which ends the comparison of
+	// recursive types. When a condition is lost, that can have been wrong.
+	var assumed []shapePair
 
-	preserved := analyzer.preservesSeen(target, source, seen)
-	if preserved {
-		// No pair that the comparison met loses a condition, also not one it met twice.
-		maps.Copy(analyzer.preserved, seen)
+	preserved := analyzer.preservesSeen(target, source, &assumed)
+	if !preserved {
+		for _, pair := range assumed {
+			delete(analyzer.preserved, pair)
+		}
 	}
 
 	return preserved
 }
 
-// shapePair is a target and a source shape preserves compares; seen pairs end
-// the comparison of recursive types.
+// shapePair is a target and a source shape preserves compares.
 type shapePair struct {
 	target *shape
 	source *shape
@@ -1067,18 +1090,25 @@ type shapePair struct {
 
 // preservesSeen is preservesShown inside of one comparison. What loses a condition does so
 // in every comparison, and what loses none here can rest on a pair whose answer is open.
-func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePair]bool) bool {
-	pair := shapePair{target: target, source: source}
-	if target == source || !analyzer.hasConditions(source) || seen[pair] {
+func (analyzer *Analyzer) preservesSeen(target, source *shape, assumed *[]shapePair) bool {
+	if target == source || !analyzer.hasConditions(source) {
 		return true
 	}
 
+	if analyzer.isDecidedAtOnce(target, source) {
+		return analyzer.preservesPair(target, source, assumed)
+	}
+
+	pair := shapePair{target: target, source: source}
+
 	known, found := analyzer.preserved[pair]
 	if !found {
-		seen[pair] = true
+		analyzer.preserved[pair] = true
 
-		known = analyzer.preservesPair(target, source, seen)
-		if !known {
+		known = analyzer.preservesPair(target, source, assumed)
+		if known {
+			*assumed = append(*assumed, pair)
+		} else {
 			analyzer.preserved[pair] = false
 		}
 	}
@@ -1086,12 +1116,30 @@ func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePai
 	return known
 }
 
-func (analyzer *Analyzer) preservesPair(target, source *shape, seen map[shapePair]bool) bool {
+// isDecidedAtOnce reports whether two types can be compared without a look into the objects
+// that their fields hold. A project has many such pairs, so nothing is remembered for them.
+func (analyzer *Analyzer) isDecidedAtOnce(target, source *shape) bool {
+	if target.kind != shapeObject || source.kind != shapeObject {
+		return areScalars(target, source)
+	}
+
+	return !slices.ContainsFunc(source.fields, func(relied *field) bool {
+		written, found := target.field(relied.name)
+
+		return found && analyzer.hasConditions(relied.shape) && !areScalars(written.shape, relied.shape)
+	})
+}
+
+func areScalars(first, second *shape) bool {
+	return first.kind == shapeScalar && second.kind == shapeScalar
+}
+
+func (analyzer *Analyzer) preservesPair(target, source *shape, assumed *[]shapePair) bool {
 	targetInner, _ := optionalInner(target)
 	sourceInner, _ := optionalInner(source)
 
 	if targetInner.isList() && sourceInner.isList() {
-		return analyzer.preservesElements(targetInner, sourceInner, seen)
+		return analyzer.preservesElements(targetInner, sourceInner, assumed)
 	}
 
 	if targetInner.kind != sourceInner.kind {
@@ -1100,26 +1148,32 @@ func (analyzer *Analyzer) preservesPair(target, source *shape, seen map[shapePai
 
 	switch sourceInner.kind {
 	case shapeObject:
-		return analyzer.preservesFields(targetInner, sourceInner, seen)
+		return analyzer.preservesFields(targetInner, sourceInner, assumed)
 	case shapeScalar:
 		return sameContract(targetInner, sourceInner)
 	default:
-		return false
+		// The same union, tuple, Map or Set can be written in two places.
+		return analyzer.identityOf(targetInner) == analyzer.identityOf(sourceInner)
 	}
 }
 
 // preservesElements reports whether an array or a tuple keeps the condition of
 // every element of another one. Each element of an array can be at every place.
-func (analyzer *Analyzer) preservesElements(target, source *shape, seen map[shapePair]bool) bool {
+func (analyzer *Analyzer) preservesElements(target, source *shape, assumed *[]shapePair) bool {
 	if target.kind == source.kind && len(target.members) != len(source.members) {
 		return false
 	}
 
 	for index := range max(len(target.members), len(source.members)) {
 		element := &field{
-			shape: target.elementAt(index), name: "", optional: false, readonly: target.readonly, method: false,
+			shape: target.elementAt(index), name: "", optional: false, readonly: target.readonly,
+			private: false, numeric: false, method: false,
 		}
-		if !analyzer.preservesSlot(element, source.elementAt(index), seen) {
+
+		held := *element
+		held.shape = source.elementAt(index)
+
+		if !analyzer.preservesSlot(element, &held, assumed) {
 			return false
 		}
 	}
@@ -1143,14 +1197,14 @@ func (current *shape) elementAt(index int) *shape {
 
 // preservesFields reports whether every field of source with a condition is
 // a field of target that keeps it.
-func (analyzer *Analyzer) preservesFields(target, source *shape, seen map[shapePair]bool) bool {
+func (analyzer *Analyzer) preservesFields(target, source *shape, assumed *[]shapePair) bool {
 	for _, sourceField := range source.fields {
 		if !analyzer.hasConditions(sourceField.shape) {
 			continue
 		}
 
 		targetField, found := target.field(sourceField.name)
-		if !found || !analyzer.preservesSlot(targetField, sourceField.shape, seen) {
+		if !found || !analyzer.preservesSlot(targetField, sourceField, assumed) {
 			return false
 		}
 	}
@@ -1161,14 +1215,22 @@ func (analyzer *Analyzer) preservesFields(target, source *shape, seen map[shapeP
 // preservesSlot reports whether a field or element slot of target keeps the
 // condition of what it holds in source. A readonly slot keeps a number,
 // string or boolean, which a reference cannot replace; an object or array in
-// a readonly slot can still be changed.
-func (analyzer *Analyzer) preservesSlot(target *field, source *shape, seen map[shapePair]bool) bool {
-	if inner, _ := optionalInner(source); target.readonly && inner.kind == shapeScalar {
+// a readonly slot can still be changed. A slot that can be written keeps nothing
+// when it takes undefined and the one in source does not, because undefined can then be
+// written into the object through it.
+func (analyzer *Analyzer) preservesSlot(target, source *field, assumed *[]shapePair) bool {
+	if inner, _ := optionalInner(source.shape); target.readonly && inner.kind == shapeScalar {
 		return true
 	}
 
-	return analyzer.preservesSeen(target.shape, source, seen)
+	if !target.readonly && mayBeMissing(target) && !mayBeMissing(source) {
+		return false
+	}
+
+	return analyzer.preservesSeen(target.shape, source.shape, assumed)
 }
+
+func mayBeMissing(slot *field) bool { return slot.optional || acceptsUndefined(slot.shape) }
 
 // sameContract reports whether two scalar shapes carry the same condition.
 func sameContract(target, source *shape) bool {

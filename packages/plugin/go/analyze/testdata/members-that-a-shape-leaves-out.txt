@@ -103,11 +103,20 @@ export function put(g: Iterable<Weak>): void { for (const x of g) { x.price = -1
 export function f(cb: (g: Good[]) => void, g: Good[], r: (g: Good[]) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
 
 === a promise with the same type
+want: Contract not proven for parameter g in put
+want: Contract not proven for parameter g of put when it returns
+want: Contract not proven for parameter g in f
+want: g is used after it was moved into parameter g of cb
+want: Contract not proven for argument g of cb in f
+want: Contract not proven for parameter g of f when it calls r
+want: Contract not proven for argument g of r in f
+want: Contract not proven for parameter g of f when it returns
 interface Good { price: PositiveOrZeroNumber }
 export async function put(g: Promise<Good>): Promise<void> { const x = await g; x.price = 2; }
 export function f(cb: (g: Promise<Good>) => void, g: Promise<Good>, r: (g: Promise<Good>) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }
 
-=== a generic type beside other functions
+=== a generic type beside other functions, which is read like the interface without a parameter
+want: g is used after it was moved into parameter g of cb
 interface Good { price: PositiveOrZeroNumber } interface Weak { price: number } interface Box<T> { value: T }
 export function put(g: Weak): void { g.price = -1; }
 export function f(cb: (g: Box<Good>) => void, g: Box<Good>, r: (g: Box<Good>) => PositiveOrZeroNumber): PositiveOrZeroNumber { cb(g); return r(g); }

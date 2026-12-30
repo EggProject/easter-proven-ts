@@ -121,7 +121,7 @@ func provenPackages() map[string]provenPackage {
 			types: declaredText, main: usedText, want: []string{atThree},
 			script: "export function textOf(text) {\n\n  return text.length;\n}\n",
 		},
-		"null": {
+		"null in a sum": {
 			types: declaredText, main: usedText, want: []string{atThree},
 			script: "export function textOf(text) {\n  if (text) return text;\n  return null;\n}\n",
 		},
@@ -173,7 +173,7 @@ func TestLyingTypesOfPackagesAreNotProven(test *testing.T) {
 		"a default value": "function inner(size = 5) { return size; }\n" +
 			"export function lie(text) { return inner(text); }",
 		"an assignment": "export function lie(text) { let size = 0; size = JSON.parse(text); return size; }",
-		"a list": "export function lie(text) { const sizes = [1]; const other = /** @type {any} */ (sizes);" +
+		"a list of sizes": "export function lie(text) { const sizes = [1]; const other = /** @type {any} */ (sizes);" +
 			" other.push(text); return sizes[1] ?? 0; }",
 		"a field": "export function lie(text) { const box = { size: 1 }; change(box, text); return box.size; }\n" +
 			"function change(box, text) { box.size = text; }",
@@ -199,7 +199,7 @@ func TestLyingTypesOfPackagesAreNotProven(test *testing.T) {
 			" return size; }",
 		"a catch clause": "export function lie(text) { let size = 0; try { size = text; JSON.parse(text); size = 1; }" +
 			" catch { return size; } return size; }",
-		"a pattern": "export function lie(text) { let size = 0; [size] = [text]; return size; }",
+		"a pattern of a list": "export function lie(text) { let size = 0; [size] = [text]; return size; }",
 		"a second declaration": "export function lie(text) { var size = 0; for (const one of [1])" +
 			" { var size = text; } return size; }",
 		"an async function":      "export async function lie(text) { return 1; }",

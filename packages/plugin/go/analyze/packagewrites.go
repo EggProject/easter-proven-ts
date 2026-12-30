@@ -151,7 +151,7 @@ func (analyzer *Analyzer) handsOnMember(access *shimast.Node) bool {
 		// The function that they give reads or changes the prototype of what it is called on.
 		return true
 	case readingTrap:
-		return isNamed(skipOuter(access.Expression()), reflectNamespace)
+		return hasName(skipOuter(access.Expression()), reflectNamespace)
 	default:
 		return false
 	}
@@ -279,7 +279,7 @@ func isWriterByCall(access *shimast.Node) bool {
 
 	owner := skipOuter(access.Expression())
 
-	return isNamed(owner, reflectNamespace) || isAccess(owner) && textOfKey(keyOfAccess(owner)) == reflectNamespace
+	return hasName(owner, reflectNamespace) || isAccess(owner) && textOfKey(keyOfAccess(owner)) == reflectNamespace
 }
 
 func isAccess(node *shimast.Node) bool {

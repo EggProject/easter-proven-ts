@@ -18,7 +18,7 @@ func TestTheOrderOfPlacesHasNoTies(test *testing.T) {
 	test.Parallel()
 
 	analyzer := loadedFiles(test, map[string]string{
-		loadedMain: "import \"./first\";\nimport \"./second\";\nmake()();\n",
+		singleFile: "import \"./first\";\nimport \"./second\";\nmake()();\n",
 		"first.ts": "export let price = 1;\n", "second.ts": "export let price = 1;\n",
 	})
 	first, second := variableOf(analyzer, "first.ts"), variableOf(analyzer, "second.ts")

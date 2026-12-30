@@ -154,7 +154,7 @@ func TestNamesExportedAgainAreReadOnce(test *testing.T) {
 	test.Parallel()
 
 	analyzer := loadedFiles(test, map[string]string{
-		loadedMain: "import { first, second } from \"./all\";\nfirst();\nsecond();\nfirst();\n",
+		singleFile: "import { first, second } from \"./all\";\nfirst();\nsecond();\nfirst();\n",
 		"all.ts":   "export * from \"./prices\";\n",
 		"prices.ts": "export function first(): void {}\nexport function second(): void {}\n" +
 			"export default first;\n",

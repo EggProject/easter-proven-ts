@@ -92,6 +92,6 @@ func (prover *prover) aliasSettled(then *thenCall, result value) {
 
 	prover.aliasResult(&resultAlias{
 		result: result, declared: declared, argument: then.settled, own: own, node: nil,
-		asserted: disturbed.asserted, sameType: false, elements: false,
+		asserted: disturbed.asserted, sameType: false, elements: false, keepsThis: false,
 	})
 }

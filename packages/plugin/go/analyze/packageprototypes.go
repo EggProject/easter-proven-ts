@@ -187,7 +187,7 @@ func (kept *keptPrototype) staysInCall(placed placement) bool {
 // isMemberOfReflect reports whether a callee is a function of Reflect, which can call another
 // one, such as Reflect.apply.
 func isMemberOfReflect(callee *shimast.Node) bool {
-	return isAccess(callee) && isNamed(skipOuter(callee.Expression()), reflectNamespace)
+	return isAccess(callee) && hasName(skipOuter(callee.Expression()), reflectNamespace)
 }
 
 // staysInResult reports whether the prototype stays with the result of an operator or of a
@@ -249,7 +249,7 @@ func (kept *keptPrototype) staysInVariable(name *shimast.Node) bool {
 func isCallOfCreate(call *shimast.Node) bool {
 	callee := skipOuter(call.Expression())
 
-	return isAccess(callee) && isNamed(skipOuter(callee.Expression()), objectTypeName) &&
+	return isAccess(callee) && hasName(skipOuter(callee.Expression()), objectTypeName) &&
 		textOfKey(keyOfAccess(callee)) == createMethod
 }
 

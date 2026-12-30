@@ -161,7 +161,7 @@ func (analyzer *Analyzer) isMadeHere(node *shimast.Node) bool {
 }
 
 func isClassOrFunction(node *shimast.Node) bool {
-	return isWrittenFunction(node) || node.Kind == shimast.KindClassExpression ||
+	return isCodeOfFunction(node) || node.Kind == shimast.KindClassExpression ||
 		node.Kind == shimast.KindClassDeclaration
 }
 
@@ -175,8 +175,8 @@ func (analyzer *Analyzer) givesNewObject(call *shimast.Node) bool {
 			!slices.Contains(writerOwners(), callee.Text())
 	}
 
-	return callee.Kind == shimast.KindPropertyAccessExpression && isNamed(callee.Name(), createMethod) &&
-		isNamed(callee.Expression(), objectTypeName) && analyzer.isUseOfGlobal(callee.Expression())
+	return callee.Kind == shimast.KindPropertyAccessExpression && hasName(callee.Name(), createMethod) &&
+		hasName(callee.Expression(), objectTypeName) && analyzer.isUseOfGlobal(callee.Expression())
 }
 
 // isOwnPrototype reports whether a node is the prototype of a function or a class of the

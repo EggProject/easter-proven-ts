@@ -36,19 +36,21 @@ export function put(g: { price: number }): void { g.price = -1; }
 export function f(cb: (g: { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }) => void, g: { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }): PositiveOrZeroNumber { cb(g); return g.last; }
 
 === a setter beside a function that writes another member
+want: Contract not proven for parameter g in f
+want: g is used after it was moved into parameter g of cb
+want: Contract not proven for argument g of cb in f
+want: Contract not proven for parameter g of f when it returns
 export function put(g: { weight: number }): void { g.weight = -1; }
 export function f(cb: (g: { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }) => void, g: { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }): PositiveOrZeroNumber { cb(g); return g.last; }
 
 === a part of a type
-want: is used after it was moved into parameter g of cb
-want: Contract not proven for return value of f
+want: g is used after it was moved into parameter g of cb
 interface A { last: PositiveOrZeroNumber; price: PositiveOrZeroNumber } type M = Pick<A, "last" | "price">;
 export function put(g: { price: number }): void { g.price = -1; }
 export function f(cb: (g: M) => void, g: M): PositiveOrZeroNumber { cb(g); return g.price; }
 
 === a type parameter with a condition
-want: is used after it was moved into parameter g of cb
-want: Contract not proven for return value of f
+want: g is used after it was moved into parameter g of cb
 interface Good { price: PositiveOrZeroNumber }
 export function put(g: { price: number }): void { g.price = -1; }
 export function f<T extends Good>(cb: (g: T) => void, g: T): PositiveOrZeroNumber { cb(g); return g.price; }
@@ -93,8 +95,7 @@ export function put(g: { size: number }): void { g.size = -1; }
 export function f(cb: (g: A) => void, x: A): string { const g = x as A; cb(g); return x.name; }
 
 === the type of a constant with a condition
-want: is used after it was moved into parameter g of cb
-want: Contract not proven for return value of f
+want: x is used after it was moved into parameter g of cb
 interface Good { price: PositiveOrZeroNumber } const base: Good = { price: 1 };
 export function put(g: { price: number }): void { g.price = -1; }
 export function f(cb: (g: typeof base) => void, x: typeof base): PositiveOrZeroNumber { cb(x); return x.price; }
@@ -107,8 +108,7 @@ export function put(g: { price: number }): void { g.price = -1; }
 export function f(cb: (g: typeof base) => void, x: typeof base): PositiveOrZeroNumber { cb(x); return x.inner.price; }
 
 === the result type of a function
-want: is used after it was moved into parameter g of cb
-want: Contract not proven for return value of f
+want: x is used after it was moved into parameter g of cb
 interface Good { price: PositiveOrZeroNumber } function make(): Good { return { price: 1 }; }
 export function put(g: { price: number }): void { g.price = -1; }
 export function f(cb: (g: ReturnType<typeof make>) => void, x: ReturnType<typeof make>): PositiveOrZeroNumber { cb(x); return x.price; }
@@ -124,27 +124,26 @@ export function f(cb: (g: typeof base) => void, x: typeof base): number { cb(x);
 
 === a type that names itself
 want: Contract not proven for initial value of variable step.node in module top level
-want: is used after it was moved into parameter g of cb
-want: Contract not proven for return value of f
+want: x is used after it was moved into parameter g of cb
 interface Good { price: PositiveOrZeroNumber }
 class Node1 { next: typeof step | undefined; good: Good = { price: 1 }; } const step: { name: string; node: Node1 } = { name: "a", node: new Node1() }; type Step = typeof step;
 export function put(g: { price: number }): void { g.price = -1; }
 export function f(cb: (g: Step) => void, x: Step): PositiveOrZeroNumber { cb(x); return x.node.good.price; }
 
 === one text that names two types
-want: x cannot be moved into parameter g of cb, which can store it, because 
-want: Contract not proven for parameter x in f
-want: is used after it was moved into parameter g of cb
-want: Contract not proven for argument g of cb in f
+want: x cannot be moved into parameter g of cb, which can store it, because its body is not visible: x is not owned by this function
+want: x is used after it was moved into parameter g of cb
 want: Contract not proven for return value of f
-want: Contract not proven for parameter x of f when it returns
 interface Box<T> { value: T; other: T } namespace A { type V = number; export function put(g: Partial<Box<V>>): void { g.value = -1; } } namespace B { type V = PositiveOrZeroNumber; export function f(cb: (g: Partial<Box<V>>) => void, x: Partial<Box<V>>): PositiveOrZeroNumber { cb(x); return x.value ?? 0; } }
 export const both = [A.put, B.f];
 
 === two types that refer to each other
-want: is used after it was moved into parameter x of ca
+want: Contract not proven for parameter y in g
+want: y is used after it was moved into parameter x of ca
+want: Contract not proven for argument x.inner of ca in g
+want: Contract not proven for parameter x in f
 want: x is used after it was moved into parameter x of cb
-want: Contract not proven for return value of f
+want: Contract not proven for argument x.a.value.inner of cb in f
 interface Box<T> { value: T } interface GoodA { b: Box<GoodB>; inner: GoodInner } interface GoodB { a: Box<GoodA> } interface GoodInner { last: PositiveOrZeroNumber; set price(v: PositiveOrZeroNumber) }
 interface WeakA { b: Box<WeakB>; inner: { price: number } } interface WeakB { a: Box<WeakA> }
 export function keepA(x: WeakA): void { x.inner.price = -1; } export function keepB(x: WeakB): void { x.a.value.inner.price = -1; }

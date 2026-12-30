@@ -14,15 +14,15 @@ func TestVariablesBeforeTheirDeclarationAreNotProven(test *testing.T) {
 	test.Parallel()
 
 	for name, body := range map[string]string{
-		"the body of a loop":   "size = 1; for (const one of [1]) { var size = text; }",
-		"the head of a loop":   "size = 1; for (var size of text) {}",
-		"the keys of a loop":   "size = 1; for (var size in [text]) {}",
-		"a pattern":            "size = 1; var { size } = { size: text };",
-		"a pattern of a list":  "size = 1; var [{ size }] = [{ size: text }];",
-		"a pattern in a loop":  "size = 1; for (var [size] of [[text]]) {}",
-		"a switch":             "size = 1; switch (text) { case \"a\": var size = text; default: }",
-		"a try statement":      "size = 1; try { var size = text; JSON.parse(text); size = 1; } catch {}",
-		"a labelled statement": "size = 1; outer: { var size = text; if (text) break outer; size = 1; }",
+		"the body of a loop":     "size = 1; for (const one of [1]) { var size = text; }",
+		"the head of a loop":     "size = 1; for (var size of text) {}",
+		"the keys of a loop":     "size = 1; for (var size in [text]) {}",
+		"a pattern of an object": "size = 1; var { size } = { size: text };",
+		"a pattern of a list":    "size = 1; var [{ size }] = [{ size: text }];",
+		"a pattern in a loop":    "size = 1; for (var [size] of [[text]]) {}",
+		"a switch":               "size = 1; switch (text) { case \"a\": var size = text; default: }",
+		"a try statement":        "size = 1; try { var size = text; JSON.parse(text); size = 1; } catch {}",
+		"a labelled statement":   "size = 1; outer: { var size = text; if (text) break outer; size = 1; }",
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()

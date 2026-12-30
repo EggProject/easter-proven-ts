@@ -250,7 +250,13 @@ func (value *reachedValue) isBrokenIn(asked objectPair) bool {
 		*answer |= value.analyzer.breaksInPair(written, relied)
 	}
 
-	if value.fits(written) && value.fits(relied) {
+	// Only when the two answers differ, it matters whether the value fits both types.
+	if breaks := *answer & (breaksFitting | breaksOther); breaks != breaksFitting && breaks != breaksOther {
+		return breaks != noAnswer
+	}
+
+	// The value has few types, and a function reaches many.
+	if value.fits(relied) && value.fits(written) {
 		return *answer&breaksFitting != noAnswer
 	}
 

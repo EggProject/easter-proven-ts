@@ -117,7 +117,7 @@ export function isAdult(age: PositiveOrZeroNumber): boolean {
 }
 ```
 
-**Never** declare a type named `Contract` in the project: the plugin reads no condition from it, and each use of `type Contract<Base, Condition> = Base` by a name, also an imported or a renamed one, is `CP020`. Through the type `import("...")` it gives no error and no check ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)).
+**Never** declare a type named `Contract` in the project: the plugin reads no condition from it, and each use of `type Contract<Base, Condition> = Base` by a name, also an imported or a renamed one, and through the type `import("...")`, is `CP020`.
 
 Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/own-condition.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/own-condition.ts), [in declaration files](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations_test.go), [how a condition type is found](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/contracts.go).
 
@@ -356,14 +356,13 @@ The plugin could not decide. The code can be right or wrong, and the build fails
 
 | The list contains                                                           | Fails                                                                         | Passes                                                                                                                                                                                                                                                            | Source                                                                                                                                                                                                                                                                                     |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| a call of your own function, `its declared type has no contract`            | the helper returns `number`                                                   | the helper returns `PositiveOrZeroNumber`, [see below](#a-helper-returns-a-bare-number)                                                                                                                                                                           | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/helper.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/helper.ts)                                                                |
+| a call of your own function, `its declared type has no contract`            | the helper returns `number`, or its own type parameter                        | the helper returns `PositiveOrZeroNumber`, [see below](#a-helper-returns-a-bare-number); for a type parameter, store the result in a `const` and test it                                                                                                          | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/helper.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/helper.ts)                                                                |
 | the same for a built-in or a package function                               | `return Math.cbrt(value);`                                                    | store it in a `const`, test it, return the `const`                                                                                                                                                                                                                | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/math-roots-and-powers.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/built-in.ts)                              |
 | `Number.MAX_SAFE_INTEGER`                                                   | `count > Number.MAX_SAFE_INTEGER`                                             | [`!Number.isSafeInteger(count)`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/number-is-safe-integer.ts), or the literal: `count > 9007199254740991`, for a negative type `count < -9007199254740991` | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/number-max-safe-integer.ts), [correct for each integer type](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/guards.ts) |
 | `Number(...)`, `Number.parseInt(...)`                                       | `return Number.parseInt(text, 10);`                                           | store it in a `const`, test it, return the `const`                                                                                                                                                                                                                | [both](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/parse-int.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts)                                                  |
 | `JSON.parse(...)`, a value of type `any`                                    | `JSON.parse(text) as Item`                                                    | read each field, [see below](#a-value-comes-from-json)                                                                                                                                                                                                            | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/json.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/json.ts)                                                                    |
 | `from excluded package`                                                     | `return scale(value);`                                                        | store the result in a `const`, test it, return the `const`                                                                                                                                                                                                        | [both](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/exclusions_test.go)                                                                                                                                                                             |
 | `declared outside this function`                                            | a `const` of the module                                                       | the same `const` inside the function                                                                                                                                                                                                                              | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/outer-constant.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/outer-constant.ts)                                                |
-| the same for a destructured parameter                                       | `({ price }: Item)`                                                           | `(item: Item)`, and `const { price } = item;` in the body                                                                                                                                                                                                         | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/destructured-parameter.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/destructured-parameter.ts)                                |
 | the same for an optional parameter                                          | `discount?: PositiveOrZeroNumber`                                             | `discount: PositiveOrZeroNumber \| undefined`                                                                                                                                                                                                                     | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/optional-parameter.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/nullish.ts)                                                   |
 | the same for a parameter of type `unknown`                                  | `typeof raw !== "number"` and then `return raw;`                              | `const price = Number(raw);`, or `String(raw)`; test `typeof raw` and the `const`                                                                                                                                                                                 | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/unknown-parameter.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/unknown-parameter.ts)                                          |
 | the same in a callback, for a parameter of the function around it           | `(price: PositiveOrZeroNumber): PositiveOrZeroNumber => Math.min(price, cap)` | a `for` loop that pushes `Math.min(price, cap)`; in place of `.then`, use `await`                                                                                                                                                                                 | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/captured-parameter.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/captured-parameter.ts)                                        |
@@ -473,6 +472,41 @@ Keep each number the loop changes inside a condition of the library after every 
 
 Source: [loops that are not proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-unproven/src/main.ts), [a result tested after the loop](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/paired-counts.ts), [loops that are proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-proven/src/main.ts), [the search](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/invariants.go).
 
+### The reason is `the prover does not know the type of ...`
+
+A value is stored in an object, and nothing written says which type this object has. TypeScript infers `Box<number>` for the field `box`, and drops from it whether `number` was a condition type. The plugin looks for the condition in the code that makes the value, and does not find it behind a `WeakRef`:
+
+```ts
+export class Shelf {
+  box = new WeakRef(emptyBox()).deref()!;
+}
+
+export function lower(shelf: Shelf): void {
+  shelf.box.value = -1;
+}
+```
+
+```text
+[CP200] Contract not proven for value assigned to shelf.box.value in lower.
+  at:          src/unknown-object.ts:16
+  function:    lower
+  obligation:  value assigned to shelf.box.value
+  condition:   the type of shelf.box.value
+  hypotheses:  (none)
+  reason:      the proof depends on values the prover does not analyse: value assigned to shelf.box.value (the prover does not know the type of shelf.box.value; write the type of the variable that holds the object)
+  suggestion:  guard the value before using it, for example with a comparison that throws or falls back
+```
+
+Correct: write the type at the field or the variable that holds the object, with the condition when the object has one:
+
+```ts
+export class Shelf {
+  box: Box<number> = new WeakRef(emptyBox()).deref()!;
+}
+```
+
+Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/unknown-object.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/unknown-object.ts).
+
 ### The reason is `z3 answered unknown`
 
 The solver did not decide the query within its fixed limit. Give a partial result a name and a guard, or move it into a function with a condition as its return type. See [Speed](https://github.com/EggProject/easter-proven-ts/wiki/Speed).
@@ -485,9 +519,7 @@ The reason goes on with the construct. `a declaration file of the project descri
 
 `the plugin does not know this form` and `the ownership rules pass by this name` mean that the plugin met an expression no rule of it covers, so it cannot say that the code around it is right. Write the same with other forms, and report the message: no program is known that gets it, and [a test goes through every form the compiler has](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/forms_internal_test.go).
 
-In every other case a condition type is written inside a type the plugin cannot check, for example a `Promise` that is not the return type of a function, a generic type such as `Box<PositiveOrZeroNumber>`, an index signature, a call signature, `value is PositiveOrZeroNumber` or `asserts value is PositiveOrZeroNumber`. Write an object type, an array or a union with `undefined`. Replace a type guard by the comparison itself or by a function that returns the tested value.
-
-An object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field gives no error and is not proven ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)).
+In every other case a condition type is written inside a type the plugin cannot check, for example a `Promise` that is not the return type of a function, another generic type of the standard library such as `Iterable<PositiveOrZeroNumber>`, an index signature, a call signature, `value is PositiveOrZeroNumber` or `asserts value is PositiveOrZeroNumber`. Write an object type, an array or a union with `undefined`. Replace a type guard by the comparison itself or by a function that returns the tested value. When the message names an object type of an installed package, such as `Item` from `import type { Item } from "shop"`, write this type out in your own code, see [Data from outside](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-package). When it names a generic class or a `#` field of one, see [its repair](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#where-a-condition-is-not-supported). In place of a condition in a template literal type or in `Uppercase<NonEmptyString>`, take `string` and test the value where it is used.
 
 Source: [JavaScript with a declaration file](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-declared-javascript/expect.json), [a key after a spread](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-key-after-spread/expect.json), [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-guard.ts), [an index signature](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/index-signature.ts), [a tested value that is returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts).
 
@@ -559,11 +591,21 @@ interface Named {
 
 The other spelling can also be the name of a variable, a parameter, a function or another declaration. [A correct program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/src/variable.ts) with the variable `𝒴` and a split field name `𝒴` gets this error too. The repair is the same.
 
-The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `both[key]` with `const key = "\u{1F600}"`, or a type argument, `Record<"\u{1F600}", number>`, there is no error and a wrong value can pass ([#34](https://github.com/EggProject/easter-proven-ts/issues/34)).
+The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a type argument, `Record<"\u{1F600}", PositiveOrZeroNumber>`, there is no error, and a wrong value written under the other spelling can pass ([#34](https://github.com/EggProject/easter-proven-ts/issues/34)).
 
 When the split name stands in a package you cannot change, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error. The TypeScript source of a workspace package outside `node_modules` is a file of the project and keeps the error.
 
 Source: [the forms of a name](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/field-name-in-two-spellings.ts), [a package](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagetexts_test.go), [one spelling](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/field-name.ts), [the check](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/fieldnames.go).
+
+### The reason is `the checks at run time read the built-in objects from globalThis, and the file gives this name another value`
+
+A module declares or imports something with the name `globalThis` outside of its functions and blocks. The checks the plugin writes into the module read `Array`, `Map` and the other built-in objects from `globalThis`, so this value would take their place. Give it another name, here `settings`:
+
+```ts
+export const settings = { currency: "EUR" };
+```
+
+Source: [the check](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/globalobject.go), [a program with the error](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-modules/src/own-global-object.ts), [the repair](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/global-object.ts).
 
 ### The reason is `the solver failed`
 

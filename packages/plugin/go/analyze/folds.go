@@ -187,7 +187,7 @@ func (prover *prover) foldIteration(callback *shimast.Node, receiver value, labe
 		text := accumulator.Name().Text()
 		prover.obligateShape(prover.analyzer.shapeOf(accumulator.Type()), prover.state.at(symbol), place{
 			node:      accumulator,
-			target:    target("argument "+text, " of the "+method+" callback", "passes "+text, equalsText),
+			target:    target(argumentPrefix+text, " of the "+method+" callback", passesPrefix+text, equalsText),
 			path:      "",
 			condition: nil,
 			optional:  false,
@@ -347,7 +347,7 @@ func (prover *prover) obligateComparator(node *shimast.Node, receiver value, met
 		prover.at(called, func() {
 			prover.obligateShape(prover.analyzer.shapeOf(parameter.Type()), element, place{
 				node:      node.Arguments()[settings.FirstElement],
-				target:    target("argument "+name, " of the "+method+" comparator", "passes "+name, equalsText),
+				target:    target(argumentPrefix+name, " of the "+method+" comparator", passesPrefix+name, equalsText),
 				path:      "",
 				condition: facts,
 				optional:  false,

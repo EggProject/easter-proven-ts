@@ -118,14 +118,14 @@ func TestPassedNamesAreReported(test *testing.T) {
 	}
 }
 
-// loadedMain is the file that the program of loadedFiles starts with.
-const loadedMain = "main.ts"
+// singleFile is the file of a program that has one.
+const singleFile = "main.ts"
 
 // loaded is an analyzer for a program of one file.
 func loaded(test *testing.T, text string) *Analyzer {
 	test.Helper()
 
-	return loadedFiles(test, map[string]string{loadedMain: text})
+	return loadedFiles(test, map[string]string{singleFile: text})
 }
 
 // loadedFiles is an analyzer for a program of some files; main.ts names the others.
@@ -159,7 +159,7 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 
 // onlyFile is the one file of an analyzer that loaded made.
 func onlyFile(analyzer *Analyzer) *shimast.SourceFile {
-	return analyzer.program.SourceFile(filepath.Join(analyzer.workingDirectory, "main.ts"))
+	return analyzer.program.SourceFile(filepath.Join(analyzer.workingDirectory, singleFile))
 }
 
 // quietForms run no code but that of their parts, of a function they name, or of

@@ -55,7 +55,7 @@ func TestMembersThatChangeMathAreSeen(test *testing.T) {
 			runsMade,
 		"a name in pieces that is given": `const run = (make) => make("Math.abs = () => -1")();` +
 			`run((() => 0)["construc" + "tor"]);`,
-		"the object itself":                 `wrap(Math.valueOf(), "abs", made);`,
+		"the value of the object":           `wrap(Math.valueOf(), "abs", made);`,
 		"the object itself by a text":       `wrap(Math["valueOf"](), "abs", made);`,
 		"the object itself in pieces":       `wrap(Math["value" + "Of"](), "abs", made);`,
 		"the object itself by a key":        `wrap(Math[["value", "Of"].join("")](), "abs", made);`,
@@ -89,7 +89,7 @@ func TestMembersThatAreHandedOnGiveNoCondition(test *testing.T) {
 	test.Parallel()
 
 	for name, change := range map[string]string{
-		"an argument":                `wrap(Math[key], "abs");`,
+		"one argument":               `wrap(Math[key], "abs");`,
 		"a result of Math":           `wrap(Math[key](1), "abs", made);`,
 		"a member of a text":         `wrap(""[key], "trim", made);`,
 		"a result":                   `export const read = () => ""[key];`,
@@ -100,7 +100,7 @@ func TestMembersThatAreHandedOnGiveNoCondition(test *testing.T) {
 		"a member of a class":        `""[key] instanceof Prices.Price;`,
 		"the value of a member":      `wrap(""[key].valueOf(), "trim");`,
 		"a kept member":              `const all = {}; all.texts = ""[key]; wrap(all, "trim");`,
-		"a list":                     `wrap([""[key]], "trim");`,
+		"a list in place":            `wrap([""[key]], "trim");`,
 		"the getter in a variable":   `const get = "".__lookupGetter__(key); wrap(get.call(""), "trim");`,
 		"an optional member":         `wrap(""?.[key], "trim");`,
 		"a returned member":          `export function read(text) { return text[key]; }`,
@@ -237,12 +237,12 @@ func TestPatternsAndCastsThatChangeMathAreSeen(test *testing.T) {
 	test.Parallel()
 
 	for name, change := range map[string]string{
-		"Math out of globalThis": `const { Math: own } = globalThis; own.abs = made;`,
-		"a function that writes": `const { assign } = Object; assign(Math, { abs: made });`,
-		"the object itself":      `const { valueOf: own } = Math; own.call(Math).abs = made;`,
-		"a prototype":            `const { prototype } = String; wrap(prototype, "trim");`,
-		"the rest":               `const { floor, ...others } = globalThis; wrap(others.Math, "abs", made);`,
-		"a nested pattern":       `const { Math: { abs } } = globalThis; wrap(abs, "name");`,
+		"Math out of globalThis":  `const { Math: own } = globalThis; own.abs = made;`,
+		"a function that writes":  `const { assign } = Object; assign(Math, { abs: made });`,
+		"the value of the object": `const { valueOf: own } = Math; own.call(Math).abs = made;`,
+		"a prototype":             `const { prototype } = String; wrap(prototype, "trim");`,
+		"the rest":                `const { floor, ...others } = globalThis; wrap(others.Math, "abs", made);`,
+		"a nested pattern":        `const { Math: { abs } } = globalThis; wrap(abs, "name");`,
 		"a call of a cast": `const key = ["__define", "Getter__"].join(""); ` +
 			`/** @type {any} */ (Math[key])("abs", () => made);`,
 		"a cast that is given":   `wrap(/** @type {any} */ (Math), "abs", made);`,

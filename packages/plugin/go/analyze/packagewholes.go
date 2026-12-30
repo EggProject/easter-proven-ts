@@ -136,7 +136,7 @@ func isGivenToExports(use *shimast.Node, names map[string]bool) bool {
 // function with a name that is the exports.
 func isMemberOfExports(member *shimast.Node, function string) bool {
 	return member.Kind == shimast.KindPropertyAccessExpression &&
-		(isExportsObject(member.Expression()) || isNamed(member.Expression(), function))
+		(isExportsObject(member.Expression()) || hasName(member.Expression(), function))
 }
 
 // losesValue reports whether the value of an assignment to the exports goes nowhere else

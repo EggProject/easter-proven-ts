@@ -205,6 +205,7 @@ interface Named { name: string }
 export const f = (o: { x: Good; y: Named }): { a: Good; b: Named } => ({ a: o.x, b: o.y });
 
 === a checked part in two holders without required fields
+want: Contract not proven for return value of isGood
 interface Cart { first?: Good; price?: number }
 function isGood(value: unknown): value is Good { return typeof value === "object"; }
 export const f = (a: Cart, b: Cart, x: Good): Cart[] => { if (isGood(x)) { a.first = x; b.first = x; } return [a, b]; };

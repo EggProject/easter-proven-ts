@@ -210,19 +210,8 @@ func (evaluator *packageEvaluator) store(name *shimast.Node, stored packageValue
 func (evaluator *packageEvaluator) isLocal(symbol *shimast.Symbol) bool {
 	return len(symbol.Declarations()) > settings.EmptyLength &&
 		!slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-			return !isInside(declaration, evaluator.function)
+			return !isInside(declaration.Parent, evaluator.function)
 		})
-}
-
-// isInside reports whether a node stands in another one.
-func isInside(node, around *shimast.Node) bool {
-	for node = node.Parent; node != nil; node = node.Parent {
-		if node == around {
-			return true
-		}
-	}
-
-	return false
 }
 
 // merged is whenTrue when a condition holds, and whenFalse otherwise.

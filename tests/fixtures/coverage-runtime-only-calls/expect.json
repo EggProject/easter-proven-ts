@@ -8,6 +8,12 @@
   },
   "runtime": [
     {
+      "module": "generic-result-under-assertion.js",
+      "expression": "module.rest()",
+      "throws": "ContractViolation",
+      "message": "violated at rest return value"
+    },
+    {
       "module": "overload-entry.js",
       "expression": "module.size(-1)",
       "throws": "ContractViolation",
@@ -72,6 +78,18 @@
       "expression": "module.asserted()",
       "throws": "ContractViolation",
       "message": "violated at kept parameter price (src/function-type-of-parameter.ts:5): got -1"
+    },
+    {
+      "module": "destructured-rest-parameter.js",
+      "expression": "module.first(-1)",
+      "throws": "ContractViolation",
+      "message": "violated at first parameter price (src/destructured-rest-parameter.ts:3): got -1"
+    },
+    {
+      "module": "this-argument.js",
+      "expression": "module.price()",
+      "throws": "ContractViolation",
+      "message": "violated at priceOf parameter this.price (src/this-argument.ts:6): got -1"
     }
   ]
 }

@@ -64,6 +64,20 @@ func (prover *prover) condition(node *shimast.Node) smt.Term {
 	}
 }
 
+// asserted is the value of an expression that an assertion gives another type.
+func (prover *prover) asserted(node, assertion *shimast.Node) value {
+	result := prover.value(assertion.Expression())
+	prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
+
+	// A class that extends this one can ask for more than its own conditions.
+	if prover.analyzer.thisIn(assertedType(assertion)) != nil &&
+		skipOuter(assertion.Expression()).Kind != shimast.KindThisKeyword {
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+
+	return result
+}
+
 // value evaluates an expression: its obligations are recorded, its effects on
 // local bindings are applied, and its value is returned.
 func (prover *prover) value(node *shimast.Node) value {
@@ -72,10 +86,7 @@ func (prover *prover) value(node *shimast.Node) value {
 	}
 
 	if assertion := outerAssertion(node); assertion != nil {
-		result := prover.value(assertion.Expression())
-		prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
-
-		return result
+		return prover.asserted(node, assertion)
 	}
 
 	node = skipOuter(node)
@@ -146,6 +157,8 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindNumericLiteral:                prover.numericLiteral,
 		shimast.KindStringLiteral:                 literal,
 		shimast.KindNoSubstitutionTemplateLiteral: literal,
+		// Nothing is known of null but its source, which obligateParts asks for.
+		shimast.KindNullKeyword: func(*shimast.Node) value { return unknownValue() },
 		shimast.KindTrueKeyword: func(*shimast.Node) value {
 			return scalarValue(smt.BooleanLiteral(true))
 		},

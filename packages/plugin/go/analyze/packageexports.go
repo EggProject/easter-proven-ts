@@ -318,7 +318,7 @@ func (analyzer *Analyzer) isFunctionValue(value *shimast.Node) bool {
 		}
 	}
 
-	return isWrittenFunction(value)
+	return isCodeOfFunction(value)
 }
 
 // function adds the code of a function that a declaration or an expression writes.
@@ -458,7 +458,7 @@ func (analyzer *Analyzer) loadedByRequire(call *shimast.Node) *shimast.SourceFil
 // requiredName is the name in a call such as require("./price"), or "".
 func requiredName(call *shimast.Node) string {
 	if call.Kind != shimast.KindCallExpression || len(call.Arguments()) != singleArgument ||
-		!isNamed(call.Expression(), requireName) ||
+		!hasName(call.Expression(), requireName) ||
 		call.Arguments()[settings.FirstElement].Kind != shimast.KindStringLiteral {
 		return ""
 	}
@@ -466,7 +466,7 @@ func requiredName(call *shimast.Node) string {
 	return call.Arguments()[settings.FirstElement].Text()
 }
 
-func isNamed(node *shimast.Node, name string) bool {
+func hasName(node *shimast.Node, name string) bool {
 	return node != nil && node.Kind == shimast.KindIdentifier && node.Text() == name
 }
 

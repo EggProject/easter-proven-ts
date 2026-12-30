@@ -357,7 +357,7 @@ func (analyzer *Analyzer) whyFunctionIsNotRead(function, declaration *shimast.No
 	name := declaration.Name()
 
 	switch {
-	case function == nil || !isWrittenFunction(function) || function.Body() == nil:
+	case function == nil || !isCodeOfFunction(function) || function.Body() == nil:
 		return "the export is no function that is written there"
 	case !isPlainFunction(function):
 		return "the function is async or a generator"
@@ -383,9 +383,9 @@ func (analyzer *Analyzer) whyNamesAreNotKnown(function *shimast.Node) string {
 	}
 }
 
-// isWrittenFunction reports whether a node is the code of a function with parameters of
+// isCodeOfFunction reports whether a node is the code of a function with parameters of
 // its own, and no method.
-func isWrittenFunction(node *shimast.Node) bool {
+func isCodeOfFunction(node *shimast.Node) bool {
 	return node.Kind == shimast.KindFunctionDeclaration || node.Kind == shimast.KindFunctionExpression ||
 		node.Kind == shimast.KindArrowFunction
 }

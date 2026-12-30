@@ -308,13 +308,10 @@ func (analyzer *Analyzer) standardSendsOut(node *shimast.Node) bool {
 		analyzer.typeArguments(analyzer.checker.GetTypeAtLocation(callee.Expression())), hidesObject)
 }
 
-// functionObject is the global object that makes a function of a text.
-const functionObject = "Function"
-
 // functionOwners are the interfaces of the standard library that declare call,
 // apply and bind.
 func functionOwners() []string {
-	return []string{"CallableFunction", "NewableFunction", functionObject}
+	return []string{"CallableFunction", "NewableFunction", functionTypeName}
 }
 
 // sendsOut marks the methods of values that code that is not visible gets, or

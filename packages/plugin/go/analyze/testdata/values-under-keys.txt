@@ -44,11 +44,15 @@ class Shop { constructor(private readonly all: Record<string, Good>, private rea
 export const shop = new Shop({}, { price: 1 });
 
 === only readers
+want: Contract not proven for return value of make
+want: Contract not proven for return value of f
 const make = (item: Good): { all: Record<string, Good>; one: Good } => ({ all: { a: item }, one: item });
 function look(item: Good): number { return item.price; }
 export function f(): Record<string, Good> { const made = make({ price: 1 }); look(made.one); return made.all; }
 
 === a field beside a counter
+want: Contract not proven for initial value of field all in field all
+want: Contract not proven for return value of Shop.get
 class Shop { private count: number = 0; private readonly all: Record<string, Good> = {}; public get(): Record<string, Good> { this.count += 1; return this.all; } }
 export const shop = new Shop();
 

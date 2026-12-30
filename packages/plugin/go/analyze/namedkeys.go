@@ -116,7 +116,23 @@ func (analyzer *Analyzer) checksName(call *shimast.Node) bool {
 	function := analyzer.functionValue(callee)
 
 	return function != nil && function.Body() != nil && analyzer.isProjectFile(sourceFileOf(function)) &&
-		analyzer.isCheckedName(function.Type())
+		analyzer.isCheckedName(function.Type()) &&
+		(!analyzer.isOpen(function.Type()) || analyzer.listsAllNames(call, analyzer.shapeOf(function.Type())))
+}
+
+// listsAllNames reports whether the type of a call has every name that the check of a generic
+// function lets through: that check is the one of the constraint, and same<"a">(key) says less.
+func (analyzer *Analyzer) listsAllNames(call *shimast.Node, checked *shape) bool {
+	names, known := propertyNames(checked)
+	listed := map[string]bool{}
+
+	for _, part := range analyzer.unionParts(analyzer.checker.GetTypeAtLocation(call)) {
+		if part.Flags()&shimchecker.TypeFlagsStringOrNumberLiteral != noFlags {
+			listed[shimchecker.GetPropertyNameFromType(part)] = true
+		}
+	}
+
+	return known && all(names, func(name string) bool { return listed[name] })
 }
 
 // makesSymbol reports whether a call makes a symbol, which is the name of no
@@ -129,18 +145,21 @@ func (analyzer *Analyzer) makesSymbol(call *shimast.Node) bool {
 }
 
 // isCheckedName reports whether the check at run time compares a value with the
-// names of a declared type. It does so only for names that are written in the
-// type: Exclude<keyof Item, "price">, an enum and a type parameter get no check.
+// names of a declared type: the names are written in the type, or the plugin works them
+// out from it, as those of Exclude<keyof Item, "price"> and of an enum.
 func (analyzer *Analyzer) isCheckedName(declared *shimast.Node) bool {
 	return declared != nil && comparesNames(analyzer.shapeOf(declared))
 }
 
 func comparesNames(declared *shape) bool {
 	switch declared.kind {
-	case shapeLiteral, shapeScalar, shapeTypeof:
+	case shapeScalar, shapeTypeof:
 		return true
+	case shapeLiteral:
+		// The check of an enum lets First | Second through, which is no name of a member.
+		return orCombined(declared) == ""
 	case shapeUnion, shapeIntersection:
-		return all(declared.members, comparesNames)
+		return all(declared.members, comparesNames) && combinedValues(declared.members) == ""
 	default:
 		return false
 	}
@@ -363,4 +382,20 @@ func (analyzer *Analyzer) namedIn(file *shimast.SourceFile, text string) map[*sh
 	analyzer.mentions[asked] = named
 
 	return named
+}
+
+// propertyName is literalPropertyName that also knows the one text or number that a
+// constant in brackets stands for, as in const key = "price"; { [key]: 1 }.
+func (analyzer *Analyzer) propertyName(name *shimast.Node) (string, bool) {
+	text, named := literalPropertyName(name)
+	if named || name.Kind != shimast.KindComputedPropertyName {
+		return text, named
+	}
+
+	key := name.Expression()
+	if analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsStringOrNumberLiteral == noFlags {
+		return "", false
+	}
+
+	return analyzer.singleNameOfKey(key)
 }

@@ -88,10 +88,7 @@ func TestHarmlessErrorsProveNoMoreThanRightCode(test *testing.T) {
 	)
 
 	for name, one := range map[string]struct {
-		hidden string
-		openly string
-		main   string
-		want   string
+		hidden, openly, main, want string
 	}{
 		"a namespace nobody declares": {
 			hidden: "declare function least(): Missing.Price;\n",
@@ -124,7 +121,8 @@ func TestHarmlessErrorsProveNoMoreThanRightCode(test *testing.T) {
 			hidden: "export type Get<Type> = Type['price'];\n",
 			openly: "export type Get<Type> = Type extends { price: infer Price } ? Price : unknown;\n",
 			main: importOfGet +
-				"export function price(value: Get<{ name: string }> & {}): number { return value; }\n",
+				"export function price(value: Get<{ name: string }> & {}): number {\n" +
+				"  const read: number = value;\n  return read;\n}\n",
 			want: notNumber,
 		},
 	} {

@@ -78,11 +78,6 @@
       "returns": -1
     },
     {
-      "module": "weaker-name-by-a-default.js",
-      "expression": "module.namedByADefault()",
-      "returns": -1
-    },
-    {
       "module": "captured-variable-write.js",
       "expression": "module.byAnArrowFunction()",
       "returns": -1
@@ -168,14 +163,9 @@
       "returns": -1
     },
     {
-      "module": "split-name-constant-key.js",
-      "expression": "module.lowered({ \"\\u{1F600}\": 1 })",
+      "module": "split-name-in-type-argument.js",
+      "expression": "((both) => { module.lowered(both); return both[\"\\u{1F600}\"]; })({ \"\\u{1F600}\": 1 })",
       "returns": -1
-    },
-    {
-      "module": "split-name-constant-key.js",
-      "expression": "(() => { try { return module.returnedWithItsCondition({ \"\\u{1F600}\": 1 }); } catch (error) { return error.name; } })()",
-      "returns": "ContractViolation"
     }
   ]
 }

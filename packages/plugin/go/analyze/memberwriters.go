@@ -54,7 +54,7 @@ func writerOwners() []string {
 
 // codeMakers run a text as code, which can do everything.
 func codeMakers() []string {
-	return []string{evalFunction, functionObject}
+	return []string{evalFunction, functionTypeName}
 }
 
 // collectLibraryWrite adds the functions that a function of the standard
@@ -599,7 +599,7 @@ func (analyzer *Analyzer) collectDescriptorField(target writtenMember, property 
 // descriptorKinds are the fields of a property descriptor that hold a
 // function, and what runs it.
 func descriptorKinds() map[string]memberKind {
-	return map[string]memberKind{"get": getterMember, "set": setterMember, valueName: calledMember}
+	return map[string]memberKind{getMethod: getterMember, "set": setterMember, valueName: calledMember}
 }
 
 // collectDescribed adds what one field of a property descriptor holds.

@@ -660,7 +660,7 @@ func (analyzer *Analyzer) fieldRunsNothing(property *shimast.Node) bool {
 // regular expressions of the library.
 func (analyzer *Analyzer) makesPlainValue(class *shimast.Node) bool {
 	return class.Kind == shimast.KindIdentifier &&
-		slices.Contains([]string{"Date", regularExpressionName}, class.Text()) && analyzer.isLibraryName(class)
+		slices.Contains([]string{dateObject, regularExpressionName}, class.Text()) && analyzer.isLibraryName(class)
 }
 
 func (analyzer *Analyzer) startsPlain(value *shimast.Node) bool {

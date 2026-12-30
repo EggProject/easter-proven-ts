@@ -111,11 +111,11 @@ func (analyzer *Analyzer) isOwnSymbol(key *shimast.Node) bool {
 	}
 
 	callee := made.Expression()
-	if callee.Kind == shimast.KindPropertyAccessExpression && isNamed(callee.Name(), "for") {
+	if callee.Kind == shimast.KindPropertyAccessExpression && hasName(callee.Name(), "for") {
 		callee = callee.Expression()
 	}
 
-	return isNamed(callee, "Symbol") && analyzer.isUseOfGlobal(callee)
+	return hasName(callee, "Symbol") && analyzer.isUseOfGlobal(callee)
 }
 
 // isCaller reports whether a member is a function that calls the one before the point.

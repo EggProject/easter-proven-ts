@@ -282,16 +282,16 @@ func (evaluator *packageEvaluator) assign(name *shimast.Node, stored packageValu
 func canBeAssigned(symbol *shimast.Symbol, name *shimast.Node) bool {
 	return len(symbol.Declarations()) > settings.EmptyLength &&
 		!slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-			return !keepsAssignedValue(declarationAround(declaration)) ||
-				isReadonlyVariable(declarationAround(declaration)) ||
+			return !keepsAssignedValue(variableAround(declaration)) ||
+				isReadonlyVariable(variableAround(declaration)) ||
 				sourceFileOf(declaration) != sourceFileOf(name) ||
 				isBlockScoped(symbol) && enclosingFunction(declaration) == enclosingFunction(name) &&
 					name.Pos() < declaration.End()
 		})
 }
 
-// declarationAround is the variable or the parameter in whose pattern a name stands.
-func declarationAround(declaration *shimast.Node) *shimast.Node {
+// variableAround is the variable or the parameter in whose pattern a name stands.
+func variableAround(declaration *shimast.Node) *shimast.Node {
 	for declaration.Kind == shimast.KindBindingElement {
 		declaration = declaration.Parent.Parent
 	}

@@ -68,5 +68,5 @@ flowchart TD
 ## Checks
 
 - The new test fails without the change and passes with it.
-- `npm test -- go fixtures` is green, and `npm run lint:go` reports nothing.
+- The tests of the changed functions are green, and `npm run lint:go` reports nothing. "Checks" of the skill `pull-requests` says when the whole selection of the change runs.
 - The review of a change under `packages/plugin/go` goes through the seven kinds, first through "Superfluous question" and "Discarded work", which no growth test finds.

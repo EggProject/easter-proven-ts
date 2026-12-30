@@ -66,6 +66,9 @@ func withoutOwnership(analyzer *analyze.Analyzer) *analyze.Analyzer {
 // mainModule is the file of the only module of a test.
 const mainModule = "main.ts"
 
+// itemName is the name of the object type in most programs.
+const itemName = "Item"
+
 // analyzeModule analyses a module whose whole text is given, after the
 // adjustments.
 func analyzeModule(test *testing.T, module string, solver *smt.Solver, adjustments ...adjustment) *analyze.Result {

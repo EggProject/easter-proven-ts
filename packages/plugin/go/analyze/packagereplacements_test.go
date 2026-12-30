@@ -420,7 +420,7 @@ func TestPackagesAreLoadedWithoutTheSnapshot(test *testing.T) {
 	writeFile(test, document, empty)
 	test.Setenv(settings.CompilationSnapshot, document)
 
-	for _, build := range []string{"first", "second"} {
+	for _, build := range []string{"one", "two"} {
 		messages, _ := runFolder(test, directory, nil)
 		if len(messages) != singleMessage || !strings.Contains(messages[settings.FirstElement], foundAt+fileOfPrices) {
 			test.Errorf("the %s build does not find the wrong function:\n%s", build, strings.Join(messages, "\n"))

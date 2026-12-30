@@ -137,12 +137,6 @@
       {
         "code": "CP200",
         "file": "src/imitated-instance.ts",
-        "line": 17,
-        "contains": ["Contract not proven for argument value of keepText in made"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/imitated-instance.ts",
         "line": 18,
         "contains": ["Contract not proven for return value.price of made"]
       },
@@ -181,12 +175,6 @@
         "contains": [
           "found is used after it was moved into kept at src/kept-on-both-paths.ts:14 in an earlier iteration of the loop"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/kept-on-both-paths.ts",
-        "line": 14,
-        "contains": ["Contract not proven for argument items[0].price of kept.push in split"]
       },
       {
         "code": "CP401",

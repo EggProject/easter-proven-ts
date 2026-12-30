@@ -67,6 +67,10 @@ const (
 	regularExpressionName = "RegExp"
 	objectTypeName        = "Object"
 	stringTypeName        = "String"
+	booleanTypeName       = "Boolean"
+	bigIntegerTypeName    = "BigInt"
+	symbolTypeName        = "Symbol"
+	functionTypeName      = "Function"
 	weakMapTypeName       = "WeakMap"
 	// finalizationRegistry holds its targets only weakly.
 	finalizationRegistry = "FinalizationRegistry"
@@ -81,12 +85,13 @@ func collections() []string { return []string{mapTypeName, setTypeName, weakMapT
 // code whose body is not visible.
 func readingOwners() []string {
 	return []string{
-		"Array", arrayConstructor, asyncGeneratorTypeName, "AsyncIterator", "BigInt", "BigIntConstructor",
-		consoleTypeName, "Date", dateConstructor, "Error", "ErrorConstructor", generatorTypeName, "Iterator",
-		booleanObject, iteratorTypeName,
+		"Array", arrayConstructor, asyncGeneratorTypeName, "AsyncIterator", bigIntegerTypeName, "BigIntConstructor",
+		booleanTypeName,
+		consoleTypeName, dateObject, dateConstructor, "Error", "ErrorConstructor", generatorTypeName, "Iterator",
+		iteratorTypeName,
 		jsonObject, mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
 		objectTypeName, objectConstructor, promiseTypeName, promiseConstructor, promiseLikeName, reflectNamespace,
-		regularExpressionName, setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", "Symbol",
+		regularExpressionName, setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", symbolTypeName,
 		"SymbolConstructor", weakMapTypeName, "WeakRef", "WeakSet",
 	}
 }
@@ -95,7 +100,7 @@ func readingOwners() []string {
 // read what they get; structuredClone copies it.
 func readingFunctions() []string {
 	return []string{
-		cloneFunction, isNaNName, isFiniteName, "parseInt", "parseFloat", stringTypeName, "Number", booleanObject,
+		cloneFunction, isNaNName, isFiniteName, "parseInt", "parseFloat", stringTypeName, "Number", booleanTypeName,
 	}
 }
 

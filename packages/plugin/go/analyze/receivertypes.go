@@ -296,7 +296,7 @@ func (analyzer *Analyzer) memberOwnerType(owner *shimast.Node) *shape {
 	case owner == nil:
 		return nil
 	case isClass(owner):
-		return analyzer.classShape(owner)
+		return analyzer.privateClassShape(owner)
 	case owner.Kind == shimast.KindTypeLiteral:
 		return analyzer.shapeOf(owner)
 	case owner.Kind == shimast.KindInterfaceDeclaration:
@@ -333,10 +333,5 @@ func (analyzer *Analyzer) interfaceShape(declaration *shimast.Node) *shape {
 		return known
 	}
 
-	resolved := newShape(shapeObject, thisKeyword)
-	resolved.declaration = declaration
-	analyzer.classShapes[declaration] = resolved
-	resolved.fields = analyzer.declarationFields(declaration.Symbol().Declarations())
-
-	return resolved
+	return analyzer.fillOwner(declaration, declaration.Symbol().Declarations())
 }

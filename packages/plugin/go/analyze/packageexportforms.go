@@ -247,7 +247,7 @@ func (common *commonFiles) hasHelpersOfESBuild(file *shimast.SourceFile, name st
 // an ES module: __export(names, { priceOf: () => priceOf }) and
 // module.exports = __toCommonJS(names); nil for any other value.
 func (common *commonFiles) copiedExports(value *shimast.Node) *shimast.Node {
-	if value.Kind != shimast.KindCallExpression || !isNamed(value.Expression(), copyOfESBuild) ||
+	if value.Kind != shimast.KindCallExpression || !hasName(value.Expression(), copyOfESBuild) ||
 		len(value.Arguments()) != singleArgument ||
 		value.Arguments()[settings.FirstElement].Kind != shimast.KindIdentifier {
 		return nil
@@ -270,7 +270,7 @@ func namedExports(file *shimast.SourceFile, names string) *shimast.Node {
 
 	for _, statement := range file.Statements.Nodes {
 		if call := calledIn(statement, exportOfESBuild); call != nil && len(call.Arguments()) == argumentsOfStar &&
-			isNamed(call.Arguments()[settings.FirstElement], names) {
+			hasName(call.Arguments()[settings.FirstElement], names) {
 			objects = append(objects, call.Arguments()[settings.SecondArgument])
 		}
 	}
@@ -287,7 +287,7 @@ func namedExports(file *shimast.SourceFile, names string) *shimast.Node {
 func calledIn(statement *shimast.Node, name string) *shimast.Node {
 	if statement.Kind != shimast.KindExpressionStatement ||
 		statement.Expression().Kind != shimast.KindCallExpression ||
-		!isNamed(statement.Expression().Expression(), name) {
+		!hasName(statement.Expression().Expression(), name) {
 		return nil
 	}
 
@@ -297,13 +297,13 @@ func calledIn(statement *shimast.Node, name string) *shimast.Node {
 // onlyExports reports whether nothing but the helpers of esbuild gets the object with
 // the names of the exports.
 func onlyExports(node *shimast.Node, names string) bool {
-	if isNamed(node, names) {
+	if hasName(node, names) {
 		parent := node.Parent
 
 		return parent.Kind == shimast.KindVariableDeclaration && parent.Name() == node && parent.Initializer() != nil &&
 			withoutSpaces(parent.Initializer()) == "{}" ||
-			parent.Kind == shimast.KindCallExpression && (isNamed(parent.Expression(), exportOfESBuild) ||
-				isNamed(parent.Expression(), starOfESBuild) || isNamed(parent.Expression(), copyOfESBuild))
+			parent.Kind == shimast.KindCallExpression && (hasName(parent.Expression(), exportOfESBuild) ||
+				hasName(parent.Expression(), starOfESBuild) || hasName(parent.Expression(), copyOfESBuild))
 	}
 
 	return !node.ForEachChild(func(child *shimast.Node) bool { return !onlyExports(child, names) })
@@ -455,7 +455,7 @@ func (common *commonFiles) againOf(statement *shimast.Node) *shimast.Node {
 // or nil.
 func (common *commonFiles) againOfTypeScript(statement *shimast.Node) *shimast.Node {
 	arguments := statement.Expression().Arguments()
-	if !isNamed(arguments[settings.SecondArgument], exportsName) ||
+	if !hasName(arguments[settings.SecondArgument], exportsName) ||
 		!common.hasHelpers(sourceFileOf(statement), exportStarName, "__createBinding") {
 		return nil
 	}
@@ -555,7 +555,7 @@ func (exported *commonExports) isKnownModule(node *shimast.Node) bool {
 	parent := node.Parent
 
 	return parent.Kind == shimast.KindPropertyAccessExpression && parent.Expression() == node &&
-		isNamed(parent.Name(), exportsName) && exported.isKnownObject(parent)
+		hasName(parent.Name(), exportsName) && exported.isKnownObject(parent)
 }
 
 // isKnownObject takes in a use of exports or module.exports.
@@ -607,7 +607,7 @@ func (exported *commonExports) isKnownWhole(object *shimast.Node) bool {
 func (exported *commonExports) isDefinition(call, object *shimast.Node) bool {
 	callee, arguments := call.Expression(), call.Arguments()
 	if call.Parent.Kind != shimast.KindExpressionStatement ||
-		callee.Kind != shimast.KindPropertyAccessExpression || !isNamed(callee.Expression(), objectTypeName) ||
+		callee.Kind != shimast.KindPropertyAccessExpression || !hasName(callee.Expression(), objectTypeName) ||
 		callee.Name().Text() != definePropertyMethod || len(arguments) != argumentsOfDefine ||
 		arguments[settings.FirstElement] != object ||
 		arguments[settings.SecondArgument].Kind != shimast.KindStringLiteral {

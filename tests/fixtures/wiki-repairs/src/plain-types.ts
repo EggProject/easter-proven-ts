@@ -61,18 +61,6 @@ export function teaPrice(): PositiveOrZeroNumber {
   return teaItem().price;
 }
 
-export function priceOfReference(reference: WeakRef<Item>): PositiveOrZeroNumber {
-  const found = reference.deref();
-  if (found === undefined) {
-    throw new RangeError("no item");
-  }
-  const price = found.price;
-  if (!Number.isFinite(price) || price < 0) {
-    throw new RangeError("invalid price");
-  }
-  return price;
-}
-
 export class Priced {
   readonly price: PositiveOrZeroNumber;
   constructor(price: PositiveOrZeroNumber) {

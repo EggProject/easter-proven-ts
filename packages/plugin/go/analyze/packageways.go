@@ -19,7 +19,7 @@ import (
 // or give the function that makes a function of a text.
 func namesOfWays() []string {
 	return []string{
-		constructorMember, functionObject, evalFunction, "__proto__", valueOfMethod,
+		constructorMember, functionTypeName, evalFunction, "__proto__", valueOfMethod,
 		"__defineGetter__", "__defineSetter__",
 	}
 }
