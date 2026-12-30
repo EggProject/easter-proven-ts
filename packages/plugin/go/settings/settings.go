@@ -523,6 +523,12 @@ const (
 	// cycle visits, one less than what a Map of V8 can hold. Only a Proxy that makes new
 	// objects without an end comes near to it.
 	StructureSizeLimit = 1<<24 - 1
+	// AddedRoundsLimit is the number of rounds that a loop over a list from outside may make
+	// beyond the elements that the list has at the start, while code runs that the program does not
+	// show. A callback that adds some elements passes, and one that adds an element in each round is
+	// stopped before the memory is full: so many numbers, texts or small objects take 43 to 100 MB
+	// in V8, and StructureSizeLimit of them 0.2 to 1.7 GB.
+	AddedRoundsLimit = 1_000_000
 	// StructurePathLimit is the number of steps that the message of this check shows of the
 	// way to the cycle.
 	StructurePathLimit = 16

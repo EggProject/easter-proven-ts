@@ -41,7 +41,8 @@ func (prover *prover) takesFromCollection(loop *shimast.Node, fact shownFact) bo
 	}
 
 	taken := &takenKeys{
-		takenList: takenList{prover: prover, found: found, list: skipOuter(read.Expression())}, isFilled: isFilled,
+		takenList: takenList{prover: prover, found: found, list: skipOuter(read.Expression()), isOpen: false},
+		isFilled:  isFilled,
 	}
 
 	return analyzer.isKeyed(taken.list) && analyzer.replacedOperationOf(taken.list) == "" &&
@@ -97,13 +98,22 @@ func (taken *takenKeys) getsNoKey() bool {
 		func(part *shimast.Node) bool { return part == nil },
 	)
 
-	return (analyzer.isHeldAlone(analyzer.rootOf(taken.list)) ||
-		!analyzer.runsOthers(code, taken.found.loop) && taken.readersAddNoKey(code)) &&
-		analyzer.addsNoKey(taken.found.loop, taken.list, code)
+	if !analyzer.isHeldAlone(analyzer.rootOf(taken.list)) &&
+		(analyzer.runsOthers(code, taken.found.loop) || !taken.readersAddNoKey(code)) {
+		return false
+	}
+
+	added, isOpen := analyzer.addsKey(taken.found.loop, taken.list, code)
+	taken.isOpen = isOpen
+
+	return added == nil
 }
 
-// addsNoKey reports whether no code that a node runs adds a key to a collection.
-func (analyzer *Analyzer) addsNoKey(whole, held *shimast.Node, code []*shimast.Node) bool {
+// addsKey is code that a node runs and that adds a key to a collection, or nil, and whether it calls a
+// function that code outside of the program gives, which can add one.
+func (analyzer *Analyzer) addsKey(
+	whole, held *shimast.Node, code []*shimast.Node,
+) (*shimast.Node, bool) {
 	search := &traversalSearch{
 		analyzer: analyzer, whole: whole, code: code, others: false,
 		generators: map[*shimast.Node]bool{}, present: nil, reader: nil,
@@ -111,7 +121,17 @@ func (analyzer *Analyzer) addsNoKey(whole, held *shimast.Node, code []*shimast.N
 		longest: settings.Zero,
 	}
 
-	return search.newGrowthSearch(held, analyzer.rootOf(held)).additionIn(code) == nil
+	growth := search.newGrowthSearch(held, analyzer.rootOf(held))
+	added := growth.additionIn(code)
+
+	return added, growth.open != nil
+}
+
+// addsNoKey reports whether no code that a node runs can add a key to a collection.
+func (analyzer *Analyzer) addsNoKey(whole, held *shimast.Node, code []*shimast.Node) bool {
+	added, isOpen := analyzer.addsKey(whole, held, code)
+
+	return added == nil && !isOpen
 }
 
 // readersAddNoKey reports whether no reader of the generator around the loop adds a key while the

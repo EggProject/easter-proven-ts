@@ -181,7 +181,9 @@ func (found *structures) writeEntry(edits *fileEdits, check *structureChecks) {
 	body := check.function.Body()
 	if body.Kind != shimast.KindBlock {
 		edits.insertFirst(edits.startOf(body), "(("+text+callEnd+settings.OpenParenthesis)
-		edits.closeLast(body, "))")
+		edits.closeAt(body, "))")
+		// Only the function around the patterns of the parameters closes behind this check.
+		edits.edits[len(edits.edits)-singleMember].sequence = math.MaxInt - singleMember
 
 		return
 	}
@@ -247,7 +249,8 @@ func (found *structures) writeLoopCheck(edits *fileEdits, loop *shimast.Node, wa
 	}
 
 	round := found.roundOf(edits, loop, walked, rounds)
-	check := round.condition + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis +
+	check := round.condition + " < 0" + found.outgrown(loop, walked, rounds) + ") { " +
+		edits.prefix + grewHelper + settings.OpenParenthesis +
 		javaScriptString(name) + argumentSeparator + javaScriptString(found.analyzer.location(edits.file, loop)) +
 		argumentSeparator + "\"the walk goes on for longer than the value was large\"); } "
 
@@ -286,7 +289,8 @@ func (found *structures) roundOf(
 	others := rounds + othersState
 	condition := " if (((typeof " + name + " === \"object\" && " + name + " !== null) || typeof " + name +
 		" === \"function\" ? (" + others + assignment + notReset + ", --" + rounds + ") : (" + others + assignment +
-		others + " < 0 ? " + found.roundsLeft(loop, walked.value) + " + 1 : " + others + " - 1))"
+		others + " < 0 ? " + found.roundsLeft(loop, walked.value) + " + " +
+		strconv.Itoa(found.addedRounds(loop)+nextElement) + " : " + others + " - 1))"
 
 	if walked.taken.place != nil {
 		return countedRound{condition: ";" + condition, place: walked.taken.place.End()}
@@ -305,12 +309,16 @@ func (found *structures) countWays(edits *fileEdits, loop *shimast.Node, walked 
 		found.walkedCall(edits, walked.names, walkedPlace{value: name, path: name, node: loop}),
 		settings.CloseParenthesis,
 	) + argumentSeparator + strconv.Itoa(walked.repeats) + argumentSeparator +
-		"(ways: number): void => { " + rounds + " = ways; })"
+		"(ways: number): void => { " + found.mostOf(loop, walked, rounds) + rounds + assignment +
+		waysWith(found.addedRounds(loop)) + "; })"
 	declaration := found.analyzer.valueSymbol(walked.value).ValueDeclaration()
 	start := declaration.Initializer()
 
 	states := rounds + othersState + assignment + notReset + argumentSeparator + rounds + assignment +
 		strconv.Itoa(settings.Zero)
+	if found.countsLength(loop, walked) {
+		states += argumentSeparator + rounds + mostState + assignment + strconv.Itoa(settings.Zero)
+	}
 
 	if start == nil || !isInside(declaration, loop) {
 		edits.wrapLoop(loop, states+endStatement+call)
@@ -322,6 +330,55 @@ func (found *structures) countWays(edits *fileEdits, loop *shimast.Node, walked 
 
 	before := edits.prefix + walkedHelper + settings.OpenParenthesis
 	edits.wrap(start, before, strings.TrimPrefix(call, before+name))
+}
+
+// addedRounds is the number of rounds that a loop may have beyond what its value gives at the start: a
+// function that code outside of the program gives can add some elements or parts.
+func (found *structures) addedRounds(loop *shimast.Node) int {
+	if found.analyzer.growthWithoutGiven(loop).callsGiven {
+		return settings.AddedRoundsLimit
+	}
+
+	return settings.Zero
+}
+
+// mostState ends the name of the largest length that a walked list may have.
+const mostState = "_most"
+
+// countsLength reports whether the emitted code looks at the length of a walked list in every round. A
+// function from outside can make each round put more elements into it than the one before, so the memory
+// would be full before the rounds are used up.
+func (found *structures) countsLength(loop *shimast.Node, walked loopStructure) bool {
+	return found.addedRounds(loop) != settings.Zero && walked.repeats != settings.EmptyLength &&
+		found.roundsLeft(loop, walked.value) == walked.value.Text()+"."+lengthProperty
+}
+
+// mostOf sets the largest length: every element is a way to a part, or one that other code adds.
+func (found *structures) mostOf(loop *shimast.Node, walked loopStructure, rounds string) string {
+	if !found.countsLength(loop, walked) {
+		return ""
+	}
+
+	return rounds + mostState + " = ways + " + strconv.Itoa(settings.AddedRoundsLimit) + "; "
+}
+
+// outgrown is the condition that a walked list has more elements than it may have.
+func (found *structures) outgrown(loop *shimast.Node, walked loopStructure, rounds string) string {
+	if !found.countsLength(loop, walked) {
+		return ""
+	}
+
+	return " || " + found.roundsLeft(loop, walked.value) + " > " + rounds + mostState
+}
+
+// waysWith is the number of ways with the rounds that other code may add. A larger count could not go
+// down one by one.
+func waysWith(added int) string {
+	if added == settings.Zero {
+		return "ways"
+	}
+
+	return "ways > " + strconv.Itoa(largestCount-added) + " ? ways : ways + " + strconv.Itoa(added)
 }
 
 // writeNotes writes at the calls of a recursion that they give a part of a checked value,

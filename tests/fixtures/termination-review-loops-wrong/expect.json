@@ -212,24 +212,6 @@
       {
         "code": "CP200",
         "file": "src/hidden-changes.ts",
-        "line": 71,
-        "contains": [
-          "End not proven for the for...of over values in Replaced.addAll.",
-          "this.add(value) at src/hidden-changes.ts:72 can add an element to values during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/hidden-changes.ts",
-        "line": 89,
-        "contains": [
-          "End not proven for the for...of over values in Assigned.addAll.",
-          "this.add(value) at src/hidden-changes.ts:90 can add an element to values during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/hidden-changes.ts",
         "line": 99,
         "contains": [
           "Contract not proven for end of the while loop in restOfElement.",

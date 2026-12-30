@@ -14,7 +14,8 @@ import (
 
 // The helpers of the checks that keep a loop from being endless. sizeOf gives the
 // number of elements of a value, and grew throws. steps reads an iterable and counts,
-// callback counts the calls of a function, limit checks a value that a loop reads, and
+// callback counts the calls of a function, limit checks a value that a loop reads, most
+// checks a length to which other code may add some elements, and
 // typed checks that a value is what its type says. placed checks that a search goes on behind
 // its start. elements is steps for a place where
 // nothing runs between two elements: it reads all of them and returns a list. counted is
@@ -27,6 +28,7 @@ const (
 	stepsHelper    = "_steps"
 	callbackHelper = "_callback"
 	limitHelper    = "_limit"
+	mostHelper     = "_most"
 	typedHelper    = "_typed"
 	placedHelper   = "_placed"
 	elementsHelper = "_elements"
@@ -136,8 +138,8 @@ func (analyzer *Analyzer) guardValue(edits *fileEdits, node *shimast.Node) {
 			strconv.Itoa(int(guard))+argumentSeparator+analyzer.guardedName(edits, node))
 	}
 
-	if guards.callbacks[node] {
-		analyzer.guardCallback(edits, node)
+	if added, isGuarded := guards.callbacks[node]; isGuarded {
+		analyzer.guardCallback(edits, node, added)
 	}
 }
 
@@ -229,6 +231,9 @@ func (analyzer *Analyzer) guardedPlace(edits *fileEdits, guard stepGuard) string
 	place := strings.TrimSuffix(analyzer.guardedName(edits, guard.held), settings.CloseParenthesis)
 
 	switch {
+	case guard.added > settings.Zero:
+		return place + argumentSeparator + cmp.Or(guard.limit, missingValue) + argumentSeparator +
+			strconv.Itoa(guard.lead) + argumentSeparator + strconv.Itoa(guard.added) + settings.CloseParenthesis
 	case guard.lead > settings.EmptyLength:
 		return place + argumentSeparator + cmp.Or(guard.limit, missingValue) + argumentSeparator +
 			strconv.Itoa(guard.lead) + settings.CloseParenthesis
@@ -262,7 +267,17 @@ func (analyzer *Analyzer) guardRounds(edits *fileEdits, loop *shimast.Node, guar
 	name := edits.stateName()
 	value, rounds := name+"_value", name+"_rounds"
 
-	edits.wrapLoop(loop, value+anyAnnotation+argumentSeparator+rounds+assignment+strconv.Itoa(settings.Zero))
+	none := strconv.Itoa(settings.Zero)
+	declaration := value + anyAnnotation + argumentSeparator + rounds + assignment + none
+	most, isOutgrown := name+"_most", ""
+
+	if guard.added != settings.Zero {
+		// A callback can add many elements in one round, so the length counts too.
+		declaration += argumentSeparator + most + assignment + none
+		isOutgrown = " || " + sizeOfCounted(value) + " > " + most
+	}
+
+	edits.wrapLoop(loop, declaration)
 
 	place := analyzer.guardedName(edits, held)
 	size := edits.prefix + sizeHelper + settings.OpenParenthesis + cmp.Or(guard.limit, value) + argumentSeparator +
@@ -281,10 +296,15 @@ func (analyzer *Analyzer) guardRounds(edits *fileEdits, loop *shimast.Node, guar
 			settings.CloseParenthesis
 	}
 
+	if guard.added != settings.Zero {
+		size = most + assignment + size + " + " + strconv.Itoa(guard.added)
+	}
+
 	edits.wrap(held, settings.OpenParenthesis+value+assignment+settings.OpenParenthesis,
 		callEnd+rounds+assignment+size+argumentSeparator+value+settings.CloseParenthesis+chainText(held))
 
-	check := "if (--" + rounds + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis + place + "; } "
+	check := "if (--" + rounds + " < 0" + isOutgrown + ") { " + edits.prefix + grewHelper +
+		settings.OpenParenthesis + place + "; } "
 
 	body := loop.Statement()
 	if body.Kind == shimast.KindBlock {
@@ -306,7 +326,9 @@ func (analyzer *Analyzer) guardLimits(edits *fileEdits, loop *shimast.Node, limi
 
 	slices.SortFunc(reads, func(first, second *shimast.Node) int { return first.End() - second.End() })
 
-	names, declaration := map[string]string{}, ""
+	names := map[string]string{}
+
+	var declarations []string
 
 	for _, read := range reads {
 		text := nodeText(edits.file, read)
@@ -314,15 +336,11 @@ func (analyzer *Analyzer) guardLimits(edits *fileEdits, loop *shimast.Node, limi
 			continue
 		}
 
-		if declaration != "" {
-			declaration += argumentSeparator
-		}
-
 		names[text] = edits.stateName()
-		declaration += names[text] + anyAnnotation + assignment + firstLimit(read, limits[read])
+		declarations = append(declarations, limitStates(names[text], read, limits[read])...)
 	}
 
-	edits.wrapLoop(loop, declaration)
+	edits.wrapLoop(loop, strings.Join(declarations, argumentSeparator))
 
 	for _, read := range reads {
 		state := names[nodeText(edits.file, read)]
@@ -356,10 +374,32 @@ func (analyzer *Analyzer) guardPlaces(edits *fileEdits, loop *shimast.Node, call
 	}
 }
 
+// limitStates are the declarations of what the check of a limit keeps between two reads.
+func limitStates(name string, read *shimast.Node, direction limitGuard) []string {
+	last := name + anyAnnotation + assignment + firstLimit(read, direction)
+	if direction == risesLittle || direction == fallsMostly {
+		return []string{name + valueSuffix + anyAnnotation, last}
+	}
+
+	return []string{last}
+}
+
 // guardLimit checks one read of a limit, whose last value is in the variable state.
 func (analyzer *Analyzer) guardLimit(
 	edits *fileEdits, read *shimast.Node, direction limitGuard, state, largest string,
 ) {
+	switch direction {
+	case risesLittle:
+		analyzer.guardMost(edits, read, state)
+
+		return
+	case fallsMostly:
+		analyzer.guardRoundsLeft(edits, read, state)
+
+		return
+	default:
+	}
+
 	others := []string{"", largest, strconv.Itoa(int(direction)), analyzer.guardedName(edits, read)}
 
 	before := settings.OpenParenthesis + state + assignment + edits.prefix + limitHelper + settings.OpenParenthesis
@@ -378,6 +418,40 @@ func (analyzer *Analyzer) guardLimit(
 	}
 
 	edits.wrap(read, before, after)
+}
+
+// otherwise stands between the two values of a choice.
+const otherwise = " : "
+
+// valueSuffix ends the name of the variable that holds the value of a read.
+const valueSuffix = "_value"
+
+// guardMost checks one read of a length to which other code may add some elements. The variable state
+// holds the largest length that may come.
+func (analyzer *Analyzer) guardMost(edits *fileEdits, read *shimast.Node, state string) {
+	edits.checksMost = true
+
+	value := state + valueSuffix
+	edits.wrap(read, settings.OpenParenthesis+value+assignment+settings.OpenParenthesis, callEnd+
+		state+assignment+edits.prefix+mostHelper+settings.OpenParenthesis+value+argumentSeparator+state+
+		argumentSeparator+analyzer.guardedName(edits, read)+argumentSeparator+value+settings.CloseParenthesis)
+}
+
+// guardRoundsLeft counts the rounds of a loop at the read of a size in its condition. The variable state
+// holds how many may still come: one for each key that the collection has at the start, and one for
+// each that other code may add.
+func (analyzer *Analyzer) guardRoundsLeft(edits *fileEdits, read *shimast.Node, state string) {
+	value := state + valueSuffix
+
+	size := value
+	if !isLengthRead(read) && !isSizeRead(read) {
+		size += memberSeparator + lengthProperty
+	}
+
+	edits.wrap(read, settings.OpenParenthesis+value+assignment+settings.OpenParenthesis, callEnd+
+		state+assignment+state+" === "+edits.missing()+" ? "+size+" + "+strconv.Itoa(settings.AddedRoundsLimit)+
+		otherwise+state+" - 1, "+state+" >= 0 ? "+value+otherwise+edits.prefix+grewHelper+settings.OpenParenthesis+
+		analyzer.guardedName(edits, read)+settings.CloseParenthesis)
 }
 
 // startsStatement reports whether the text of an expression begins a statement that stands
@@ -420,14 +494,15 @@ func (analyzer *Analyzer) largestLimit(
 
 	limit := strconv.FormatFloat(longest, 'f', settings.EmptyLength, settings.DoubleBits)
 
-	return settings.OpenParenthesis + state + " < " + limit + " ? " + limit + " : " + state + settings.CloseParenthesis
+	return settings.OpenParenthesis + state + " < " + limit + " ? " + limit + otherwise +
+		state + settings.CloseParenthesis
 }
 
 // firstLimit is the limit before the first read: the largest length there is, one more than it for a
 // length that has to be smaller, or a number that every other one passes.
 func firstLimit(read *shimast.Node, direction limitGuard) string {
 	switch {
-	case direction == staysSame:
+	case direction == staysSame || direction == risesLittle || direction == fallsMostly:
 		return missingValue
 	case direction == fallsAlways:
 		return strconv.Itoa(longestArray + nextElement)
@@ -440,14 +515,26 @@ func firstLimit(read *shimast.Node, direction limitGuard) string {
 	}
 }
 
+// sizeOfCounted is the number of elements that a list, a Set or a Map has now. Its size was asked
+// before, so the value is one of these.
+func sizeOfCounted(held string) string {
+	return "(" + held + "." + lengthProperty + " ?? " + held + "." + sizeName + ")"
+}
+
 // guardCallback counts the calls that forEach of a Set or a Map makes.
-func (analyzer *Analyzer) guardCallback(edits *fileEdits, call *shimast.Node) {
+func (analyzer *Analyzer) guardCallback(edits *fileEdits, call *shimast.Node, added int) {
 	edits.checksCallbacks = true
 
 	callback := call.Arguments()[settings.FirstArgument]
 	held := skipOuter(call.Expression()).Expression()
 
-	edits.wrap(call, edits.prefix+callbackHelper+valueStart, callEnd+analyzer.guardedName(edits, held))
+	name := analyzer.guardedName(edits, held)
+	if added != settings.Zero {
+		name = strings.TrimSuffix(name, settings.CloseParenthesis) + argumentSeparator + strconv.Itoa(added) +
+			settings.CloseParenthesis
+	}
+
+	edits.wrap(call, edits.prefix+callbackHelper+valueStart, callEnd+name)
 
 	value, counting := edits.prefix+heldName, edits.prefix+countingName
 	edits.closeAt(held, "), ("+value+anyAnnotation+argumentSeparator+counting+anyAnnotation+"): any => ("+value)

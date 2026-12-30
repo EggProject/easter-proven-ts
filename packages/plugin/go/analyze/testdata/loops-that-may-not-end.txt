@@ -1521,7 +1521,7 @@ want: [CP200]
 class Basket { readonly #items: number[] = [1]; public async addFrom(other: Basket): Promise<void> { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); await Promise.resolve(); } } } export async function f(): Promise<void> { const first = new Basket(); const second = new Basket(); const one = first.addFrom(second); const two = second.addFrom(first); await one; await two; }
 
 === objects swapped await
-want: [CP200]
+want: [CP401]
 class Basket { readonly #items: number[] = [1]; public async addFrom(other: Basket): Promise<void> { for (const value of other.#items) { this.#items.push(value); await Promise.resolve(); } } } export async function f(): Promise<void> { const first = new Basket(); const second = new Basket(); const one = first.addFrom(second); const two = second.addFrom(first); await one; await two; }
 
 === objects swapped callback
@@ -1779,9 +1779,7 @@ export function f(set: Set<number>): void { while (set.size > 0) { for (const ke
 want: [CP200]
 export function f(set: Set<number>, most: number): void { while (set.size > most) { for (const key of set) { set.delete(key); break; } } }
 
-=== keys filled by a callback
-want: [CP200]
-export function f(set: Set<number>, done: (key: number) => void): void { while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); done(key); } }
+=== undefined) { break; } set.delete(key); done(key); } }
 
 === keys filled by a method
 want: [CP200]

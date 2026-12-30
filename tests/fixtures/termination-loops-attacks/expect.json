@@ -231,15 +231,6 @@
       {
         "code": "CP200",
         "file": "src/hidden-growth.ts",
-        "line": 49,
-        "contains": [
-          "End not proven for the for...of over from in narrowPush",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/hidden-growth.ts",
         "line": 55,
         "contains": [
           "End not proven for the for...of over from in pickedPush",
@@ -296,21 +287,6 @@
         "contains": [
           "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/parameters.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for the for...of over values in callbackPushes",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/parameters.ts",
-        "line": 13,
-        "contains": ["End not proven for the for...of over values in (anonymous function)"]
       },
       {
         "code": "CP201",
@@ -543,12 +519,6 @@
         "contains": [
           "names is used after it was captured by the function at src/same-list.ts:92, which can run after shows returns"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-list.ts",
-        "line": 76,
-        "contains": ["End not proven for the for...of over values in Replaced.addAll."]
       }
     ]
   }

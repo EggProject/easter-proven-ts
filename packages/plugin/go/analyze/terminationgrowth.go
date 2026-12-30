@@ -75,6 +75,10 @@ type growth struct {
 	replaced bool
 	// unknown says that code runs that the search does not know.
 	unknown bool
+	// skipsGiven says that the search leaves out what a function does that code outside of the program
+	// gives, and callsGiven that it has left out one.
+	skipsGiven bool
+	callsGiven bool
 	// foreign says that code can run in the loop that the program does not show, such
 	// as a setter of an object that another program gives.
 	foreign bool
@@ -88,6 +92,27 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 		return known
 	}
 
+	found := analyzer.searchGrowth(loop, false)
+	analyzer.growths[loop] = found
+
+	return found
+}
+
+// growthWithoutGiven is growthIn without what the functions do that code outside of the program
+// gives.
+func (analyzer *Analyzer) growthWithoutGiven(loop *shimast.Node) *growth {
+	if known, found := analyzer.otherGrowths[loop]; found {
+		return known
+	}
+
+	found := analyzer.searchGrowth(loop, true)
+	analyzer.otherGrowths[loop] = found
+
+	return found
+}
+
+// searchGrowth is growthIn for a loop that was not searched yet.
+func (analyzer *Analyzer) searchGrowth(loop *shimast.Node, skipsGiven bool) *growth {
 	found := &growth{
 		analyzer:     analyzer,
 		loop:         loop,
@@ -114,6 +139,8 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 		isShorteningPath: false,
 		replaced:         false,
 		unknown:          false,
+		skipsGiven:       skipsGiven,
+		callsGiven:       false,
 		foreign:          !analyzer.runsNoOtherCode(loop),
 		limits:           map[*shimast.Node]limitGuard{},
 	}
@@ -129,8 +156,6 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 			found.enlarge(list)
 		}
 	}
-
-	analyzer.growths[loop] = found
 
 	return found
 }
@@ -800,6 +825,11 @@ func (found *growth) inCall(call *shimast.Node) {
 // for, such as the method of a class: every function that the call graph shows there.
 func (found *growth) inOtherCall(call, callee *shimast.Node) {
 	runs, isKnown := found.analyzer.runsAtPlace(call)
+	if !isKnown && found.skipsGiven && found.analyzer.callsGivenFunction(call) {
+		found.callsGiven = true
+		isKnown = true
+	}
+
 	if !isKnown || found.analyzer.declarationOfCall(call) == nil || !found.analyzer.readsOnly(runs, "") {
 		found.inUnknownCall(call, callee)
 	} else {

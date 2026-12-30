@@ -15,6 +15,8 @@ type endAnswers struct {
 	givenNames *moduleNames
 	// growths remembers what the code of each loop can make larger (growthIn).
 	growths map[*shimast.Node]*growth
+	// otherGrowths is the same without what functions from outside do (growthWithoutGiven).
+	otherGrowths map[*shimast.Node]*growth
 	// uses remembers for each file where its variables are named (usesOf).
 	uses map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node
 	// accessors are the places that give a member code of its own, by its name, once
@@ -66,6 +68,7 @@ func newEndAnswers() endAnswers {
 		published:        nil,
 		givenNames:       nil,
 		growths:          map[*shimast.Node]*growth{},
+		otherGrowths:     map[*shimast.Node]*growth{},
 		uses:             map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
 		accessors:        nil,
 		hiding:           map[*shimast.Node]bool{},

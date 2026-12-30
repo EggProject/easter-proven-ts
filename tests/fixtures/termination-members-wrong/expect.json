@@ -25,16 +25,6 @@
       {
         "code": "CP200",
         "file": "src/getters.ts",
-        "line": 83,
-        "contains": [
-          "End not proven for the for...of over from in callField",
-          "this.#run() at src/getters.ts:42 can add an element to from during the traversal",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/getters.ts",
         "line": 91,
         "contains": [
           "End not proven for the for...of over from in ownSet",
@@ -310,25 +300,6 @@
         "line": 180,
         "contains": [
           "own is used after it was captured by the function at src/reads-and-writes.ts:176, which can run after writtenInALiteral returns."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/unnamed-fields.ts",
-        "line": 18,
-        "contains": [
-          "End not proven for the for...of over from in byName",
-          "this.#run() at src/getters.ts:42 can add an element to from during the traversal",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/unnamed-fields.ts",
-        "line": 30,
-        "contains": [
-          "end of the for loop in byNameWithAnIndex.",
-          "runForever of @easter-proven-ts/types"
         ]
       },
       {

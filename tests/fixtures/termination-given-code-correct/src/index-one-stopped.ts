@@ -1,0 +1,1 @@
+export function f(values: number[], visit: (value: number) => void): void { for (let index = 0; index < values.length; index++) { const value = values[index]; if (value !== undefined) { visit(value); } } }

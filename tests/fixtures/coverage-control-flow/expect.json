@@ -523,12 +523,6 @@
       {
         "code": "CP200",
         "file": "src/undefined-in-loop.ts",
-        "line": 21,
-        "contains": ["End not proven for the for...of over names in presentText."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/undefined-in-loop.ts",
         "line": 34,
         "contains": ["Contract not proven for return value of absentWrong"]
       },

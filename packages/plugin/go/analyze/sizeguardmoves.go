@@ -4,6 +4,8 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // movedPlace is where the patterns of a declaration read their values, and the texts
@@ -12,12 +14,19 @@ type movedPlace struct {
 	// start stands in front of the first pattern, and end behind the last one.
 	start, end string
 	position   int
+	// order puts the patterns in front of the checks of the parameters, which read the names that the
+	// patterns declare.
+	order int
 	// isParameter says that each pattern stands in the pattern of a last parameter, which
 	// gives it no value of its own.
 	isParameter bool
 	// isInner says that the patterns are the parameters of a function around the body.
 	isInner bool
 }
+
+// startsBody puts the patterns of the parameters in front of every check at the start of a body, also of
+// those that insertFirst puts there.
+const startsBody = -2
 
 // movePatterns gives the values of some patterns a name, and lets the patterns read them
 // behind the declaration. A pattern stands in front of those inside of it, because it declares
@@ -42,11 +51,13 @@ func (analyzer *Analyzer) movePatterns(edits *fileEdits, declaration *shimast.No
 		}
 
 		edits.insertMoved(place.position, before, pattern, behind)
+		edits.edits[len(edits.edits)-singleMember].start = place.order
+
 		before = argumentSeparator
 	}
 
 	if place.isInner {
-		edits.closeAt(declaration.Body(), "))()")
+		edits.closeLast(declaration.Body(), "))()")
 	}
 }
 
@@ -67,10 +78,11 @@ func (edits *fileEdits) placeBehind(declaration *shimast.Node) movedPlace {
 		return edits.placeInLoop(declaration)
 	case !shimast.IsFunctionLike(declaration):
 		return movedPlace{
-			position: declaration.End(), start: argumentSeparator, end: "", isParameter: false, isInner: false,
+			position: declaration.End(), start: argumentSeparator, end: "",
+			isParameter: false, order: settings.Zero, isInner: false,
 		}
 	case movesIntoBody(declaration):
-		return edits.placeInBody(declaration.Body())
+		return edits.placeInBody(declaration)
 	default:
 		return placeInParameters(declaration)
 	}
@@ -84,7 +96,7 @@ func (edits *fileEdits) placeInLoop(loop *shimast.Node) movedPlace {
 
 	return movedPlace{
 		position: edits.startOf(body), start: "{ " + keywordOf(loop.AsForInOrOfStatement().Initializer),
-		end: endStatement, isParameter: false, isInner: false,
+		end: endStatement, isParameter: false, order: settings.Zero, isInner: false,
 	}
 }
 
@@ -103,15 +115,23 @@ func keywordOf(list *shimast.Node) string {
 
 // placeInBody is the start of the body of a function. An expression gets a function around
 // it, whose parameters are the patterns.
-func (edits *fileEdits) placeInBody(body *shimast.Node) movedPlace {
+func (edits *fileEdits) placeInBody(function *shimast.Node) movedPlace {
+	body := function.Body()
 	if body.Kind == shimast.KindBlock {
+		position := edits.startOf(body) + len("{")
+		// A directive counts only in front of every other statement.
+		if last := statementBeforeChecks(function); last != nil && isDirective(last) {
+			position = last.End()
+		}
+
 		return movedPlace{
-			position: edits.startOf(body) + len("{"), start: " var ", end: ";", isParameter: false, isInner: false,
+			position: position, start: " var ", end: ";", isParameter: false, order: startsBody, isInner: false,
 		}
 	}
 
 	return movedPlace{
-		position: edits.startOf(body), start: valueStart, end: ") => (", isParameter: false, isInner: true,
+		position: edits.startOf(body), start: valueStart, end: ") => (",
+		isParameter: false, order: startsBody, isInner: true,
 	}
 }
 
@@ -121,7 +141,7 @@ func placeInParameters(function *shimast.Node) movedPlace {
 	parameters := function.ParameterList()
 	place := movedPlace{
 		position: parameters.Nodes[len(parameters.Nodes)-singleArgument].End(), start: ", ...{ ",
-		end: blockEnd + anyAnnotation, isParameter: true, isInner: false,
+		end: blockEnd + anyAnnotation, isParameter: true, order: startsBody, isInner: false,
 	}
 
 	if parameters.HasTrailingComma() {

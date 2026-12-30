@@ -61,7 +61,7 @@ func TestNoTypeHasTheNameOfAnotherHelper(test *testing.T) {
 
 	others := []string{
 		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, sizeHelper, grewHelper, stepsHelper,
-		callbackHelper, limitHelper, typedHelper, elementsHelper, countedHelper, targetHelper, mappedHelper,
+		callbackHelper, limitHelper, mostHelper, typedHelper, elementsHelper, countedHelper, targetHelper, mappedHelper,
 		comparedHelper, listIterator, iteratorKey, isViewHelper, heldName, countingName, walkedHelper, passesHelper,
 		passingHelper, takenHelper, passedNote, descriptorHelper, prototypeHelper, keysHelper, placedHelper,
 		patternHelper, bigIntegerHelper, changeHelper, upperHelper, lowerHelper, readableHelper, applyHelper,

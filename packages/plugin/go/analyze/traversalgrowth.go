@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"maps"
 	"math"
 	"slices"
@@ -28,6 +29,9 @@ type growthSearch struct {
 	// held is the expression of the value that is read, and root what it starts
 	// with.
 	held *shimast.Node
+	// open is the first call of a function that code outside of the program gives. What it adds is
+	// counted while the traversal runs.
+	open *shimast.Node
 	// added is the first code that can add an element, and repeated the first one
 	// that adds the element that is read again.
 	added    *shimast.Node
@@ -100,31 +104,48 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	}
 
 	name := nodeText(sourceFileOf(held), held)
-	if search.others && !analyzer.isHeldAlone(root) {
-		return "other code runs at each await of the traversal, and it " + addsElement + name
-	}
-
 	// The list in a field of what a parameter stands for has a name only where it is read.
 	if isPath {
 		held = read
 	}
 
-	growth := search.newGrowthSearch(held, root)
-	found := growth.additionIn(search.code)
+	return search.reasonOf(search.newGrowthSearch(held, root), read, name)
+}
+
+// reasonOf is growthOf for a value that code of the traversal can have, when the emitted code cannot
+// make sure of its size.
+func (search *traversalSearch) reasonOf(growth *growthSearch, read *shimast.Node, name string) string {
+	added := growth.additionIn(search.code)
+
+	counted := *search
+	counted.longest = growth.longest
+
+	waits := search.others && !search.analyzer.isHeldAlone(growth.root)
 
 	switch {
-	case found == nil && growth.isAlone:
+	case added != nil:
+	case !waits && growth.open == nil:
+		return counted.reasonOfUnseen(growth, read)
+	case counted.countsAdded(read):
 		return ""
-	case found == nil:
-		inner := *search
-		inner.longest = growth.longest
-
-		return inner.guardGrowth(read)
+	case waits:
+		return "other code runs at each await of the traversal, and it " + addsElement + name
 	default:
+		added = growth.open
 	}
 
-	return nodeText(sourceFileOf(found), found) + " at " + analyzer.location(sourceFileOf(found), found) +
+	return nodeText(sourceFileOf(added), added) + " at " + search.analyzer.location(sourceFileOf(added), added) +
 		" " + addsElement + name + " during the traversal, and every added element is read too"
+}
+
+// reasonOfUnseen is reasonOf for a traversal in which only code can add an element that the program
+// does not show.
+func (search *traversalSearch) reasonOfUnseen(growth *growthSearch, read *shimast.Node) string {
+	if growth.isAlone {
+		return ""
+	}
+
+	return search.guardGrowth(read)
 }
 
 func (search *traversalSearch) newGrowthSearch(held *shimast.Node, root holderRoot) *growthSearch {
@@ -132,7 +153,7 @@ func (search *traversalSearch) newGrowthSearch(held *shimast.Node, root holderRo
 		analyzer: search.analyzer, whole: search.whole, held: held, root: root, isAlone: false, present: search.present,
 		lent: maps.Clone(search.lent), context: settings.FirstElement, contexts: settings.FirstElement,
 		functions: map[*shimast.Node][][]contextArgument{}, hidden: map[*shimast.Node][][]contextArgument{},
-		running:  map[*shimast.Node]bool{},
+		running: map[*shimast.Node]bool{}, open: nil,
 		isHidden: false, searchedValues: false, added: nil, repeated: nil, removes: false, longest: settings.Zero,
 	}
 	growth.isAlone = root.origin == newOrigin && growth.isHeldOnce(root)
@@ -598,6 +619,11 @@ func (analyzer *Analyzer) stepsList(call *shimast.Node) bool {
 // it and every function of the library there, except one, changes nothing.
 func (growth *growthSearch) inPlace(node *shimast.Node, except string) {
 	place, isKnown := growth.analyzer.runsAtPlace(node)
+	if !isKnown && growth.canReach(node) && growth.analyzer.callsGivenFunction(node) {
+		growth.open = cmp.Or(growth.open, node)
+		isKnown = true
+	}
+
 	if !isKnown || !growth.analyzer.readsOnly(place, except) {
 		growth.inUnknown(node)
 
@@ -1104,11 +1130,16 @@ func insertsBySplice(arguments []*shimast.Node) bool {
 	return len(arguments) > argumentsInFrontOfAdded || slices.ContainsFunc(arguments, isSpread)
 }
 
+// canReach reports whether code that the search does not see can have the value that is read.
+func (growth *growthSearch) canReach(code *shimast.Node) bool {
+	return !growth.isAlone || growth.gives(code)
+}
+
 // inUnknown judges code that the search does not see: it can add an element, unless
 // the function around the traversal holds the value alone. Then only the functions
 // that the unknown code can run are searched, because they can name the variable.
 func (growth *growthSearch) inUnknown(code *shimast.Node) {
-	if !growth.isAlone || growth.gives(code) {
+	if growth.canReach(code) {
 		growth.adds(code)
 	} else {
 		growth.inValues()

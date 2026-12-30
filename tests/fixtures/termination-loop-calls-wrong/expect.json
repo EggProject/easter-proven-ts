@@ -4,15 +4,6 @@
     "diagnostics": [
       {
         "code": "CP200",
-        "file": "src/accessor-field-method.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the for...of over tool.items in accessorFieldMethod.",
-          "tool.step(item) at src/accessor-field-method.ts:10 can add an element to tool.items during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/assign-getter.ts",
         "line": 4,
         "contains": [
@@ -84,15 +75,6 @@
         "contains": ["End not proven for the recursion Tool.step -> Node1.walk -> Tool.step."]
       },
       {
-        "code": "CP200",
-        "file": "src/callback-field.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for the for...of over items in callbackField.",
-          "this.run(value) at src/callback-field.ts:4 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/callback-field.ts",
         "line": 16,
@@ -104,7 +86,10 @@
         "code": "CP200",
         "file": "src/callback-field.ts",
         "line": 4,
-        "contains": ["End not proven for the recursion Tool.step -> Node1.walk -> Tool.step."]
+        "contains": [
+          "End not proven for the recursion Tool.step -> Node1.walk -> Tool.step.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
       },
       {
         "code": "CP200",
@@ -113,24 +98,6 @@
         "contains": [
           "End not proven for the for...of over waiting in runForTwo.",
           "waiting.push(\"b\") at src/callback-parameter.ts:33 can add an element to waiting during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/callback-parameter.ts",
-        "line": 14,
-        "contains": [
-          "End not proven for the for...of over waiting in runForAnother.",
-          "use() at src/callback-parameter.ts:15 can add an element to waiting during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/callback-parameter.ts",
-        "line": 21,
-        "contains": [
-          "End not proven for the for...of over waiting in runForAssigned.",
-          "use() at src/callback-parameter.ts:22 can add an element to waiting during the traversal, and every added element is read too"
         ]
       },
       {
@@ -338,15 +305,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/for-each-as-class.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the for...of over items in forEachAsClass.",
-          "walk.forEach((value: number): void => {"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/for-each-as-class.ts",
         "line": 8,
@@ -503,29 +461,11 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/list-as-class.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for the for...of over items in listAsClass.",
-          "adder.push(item + 1) at src/list-as-class.ts:9 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/list-as-class.ts",
         "line": 15,
         "contains": [
           "items and items are passed to listAsClass together, and parameter adder of listAsClass can change them."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/local-variable-of-earlier-call.ts",
-        "line": 12,
-        "contains": [
-          "End not proven for the recursion localVariableOfEarlierCall -> localVariableOfEarlierCall.",
-          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
         ]
       },
       {
@@ -733,15 +673,6 @@
         "file": "src/method-pushes.ts",
         "line": 9,
         "contains": ["End not proven for the for...of over queue.items in methodPushes."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/microtask.ts",
-        "line": 3,
-        "contains": [
-          "End not proven for the for...of over items in microtask.",
-          "other code runs at each await of the traversal, and it can add an element to items"
-        ]
       },
       {
         "code": "CP403",
@@ -978,29 +909,11 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/set-as-class.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for the for...of over items in setAsClass.",
-          "adder.add(item + 1) at src/set-as-class.ts:9 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/set-as-class.ts",
         "line": 15,
         "contains": [
           "items and items as unknown as Adder are passed to setAsClass together, and parameter adder of setAsClass can change them."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/set-as-interface.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the for...of over items in setAsInterface.",
-          "adder.add(item + 1) at src/set-as-interface.ts:7 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -1301,6 +1214,69 @@
         "line": 22,
         "contains": [
           "items is used after it was moved into parameter all of Item at src/values-getter-class.ts:21, which stores it at src/values-getter-class.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-field-method.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over tool.items in accessorFieldMethod.",
+          "this.items.push(value) at src/accessor-field-method.ts:4 can add an element to tool.items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-field.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over items in callbackField.",
+          "items.push(value) at src/callback-field.ts:16 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-each-as-class.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over items in forEachAsClass.",
+          "this.children at src/recursive-method.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-as-class.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over items in listAsClass.",
+          "this.children at src/recursive-method.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/microtask.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in microtask.",
+          "items.push(1) at src/microtask.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-as-class.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over items in setAsClass.",
+          "this.children at src/recursive-method.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-as-interface.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over items in setAsInterface.",
+          "this.items at src/method-pushes.ts:4 can add an element to items during the traversal, and every added element is read too"
         ]
       }
     ]

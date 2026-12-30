@@ -415,7 +415,7 @@
       "module": "untrue-texts.js",
       "expression": "(() => { const all = new Set([{ index: 1 }]); module.placesOf({ matchAll: () => all }, { get count() { return 0; }, set count(value) { all.add({ index: all.size + 1 }); } }); })()",
       "throws": "ContractViolation",
-      "message": "the loop that reads text (src/untrue-texts.ts:75) was stopped: the value is not what its type says"
+      "message": "contract string violated at read parameter text (src/untrue-texts.ts:74)"
     },
     {
       "module": "module-lists.js",
@@ -529,7 +529,7 @@
       "module": "hidden-conversions.js",
       "expression": "module.readByPattern()",
       "throws": "ContractViolation",
-      "message": "the loop that reads from (src/hidden-conversions.ts:287) was stopped: other code changes its size while the loop runs"
+      "message": "contract string violated at readPattern parameter name (src/hidden-conversions.ts:284)"
     },
     {
       "module": "hidden-conversions.js",

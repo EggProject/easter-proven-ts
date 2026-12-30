@@ -155,6 +155,19 @@ func (analyzer *Analyzer) callsUnknown(site *shimast.Node, calls *placeCalls) bo
 		calls.onLibraryObject && analyzer.namesLibraryMethod(site)
 }
 
+// callsGivenFunction reports whether a call runs a function that code outside of the program
+// gives, such as a parameter of an exported function, a method behind an interface or an element of a
+// list from outside, and nothing else that is not known.
+func (analyzer *Analyzer) callsGivenFunction(call *shimast.Node) bool {
+	if call.Kind != shimast.KindCallExpression || analyzer.recursion == nil || analyzer.isUndecidedCall(call) {
+		return false
+	}
+
+	calls := analyzer.recursion.graph.calls[call]
+
+	return calls != nil && calls.isOpen
+}
+
 // callsKnownParameter reports whether a call runs a parameter that every call of its function
 // gives a function of the project. No other program can call this function, so the call graph
 // has every function that the parameter can be.

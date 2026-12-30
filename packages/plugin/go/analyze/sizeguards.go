@@ -33,8 +33,9 @@ type sizeGuards struct {
 	mapped map[*shimast.Node]*shimast.Node
 	// comparisons are the values whose keys a method of a Set reads.
 	comparisons map[*shimast.Node]bool
-	// callbacks are the calls of forEach of a Set or a Map whose callback is counted.
-	callbacks map[*shimast.Node]bool
+	// callbacks are the calls of forEach of a Set or a Map whose callback is counted, with the
+	// number of elements that code outside of the program may add meanwhile.
+	callbacks map[*shimast.Node]int
 	// reads are the limits that a round of a loop reads.
 	reads map[*shimast.Node]map[*shimast.Node]limitGuard
 	// types are the values that count as a text, a view of bytes or a list because their
@@ -53,7 +54,7 @@ func newSizeGuards() *sizeGuards {
 		rounds: map[*shimast.Node]stepGuard{}, steps: map[*shimast.Node]stepGuard{},
 		moved: map[*shimast.Node][]*shimast.Node{}, mapped: map[*shimast.Node]*shimast.Node{},
 		comparisons: map[*shimast.Node]bool{},
-		callbacks:   map[*shimast.Node]bool{}, reads: map[*shimast.Node]map[*shimast.Node]limitGuard{},
+		callbacks:   map[*shimast.Node]int{}, reads: map[*shimast.Node]map[*shimast.Node]limitGuard{},
 		types: map[*shimast.Node]typeGuard{}, places: map[*shimast.Node]map[*shimast.Node]bool{},
 		readers: map[*shimast.Node]bool{},
 	}
@@ -86,8 +87,14 @@ const (
 	neverRises
 	// neverFalls is a number that the condition compares with a larger value.
 	neverFalls
+	// risesLittle is a length that the condition compares with a smaller value, while code from
+	// outside of the program can add some elements to the list.
+	risesLittle
 	// fallsAlways is the length of a list from which every round takes an element.
 	fallsAlways
+	// fallsMostly is the size of a list or a collection from which every round takes an element, while code
+	// from outside of the program can add some elements.
+	fallsMostly
 )
 
 // guardGrowth makes sure that code from outside of the program cannot make a traversal

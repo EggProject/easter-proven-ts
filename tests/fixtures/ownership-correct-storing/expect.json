@@ -263,15 +263,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/loop-stores-each.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for the for...of over items in store",
-          "other code runs at each await of the traversal, and it can add an element to items"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/loop-stores-each.ts",
@@ -342,15 +333,6 @@
         "file": "src/readonly-element.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/readonly-element.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the for...of over cart.items in report",
-          "logger.log(item) at src/readonly-element.ts:6 can add an element to cart.items during the traversal, and every added element is read too"
-        ]
       },
       {
         "code": "CP100",

@@ -53,6 +53,7 @@ func (edits *fileEdits) guardHelpersSource() string {
 		{edits.elementsSource, edits.copiesSteps},
 		{edits.callbackSource, edits.checksCallbacks},
 		{edits.limitSource, edits.checksLimits},
+		{edits.mostSource, edits.checksMost},
 	} {
 		if helper.isNeeded {
 			source.WriteString(helper.source())
@@ -149,13 +150,14 @@ func (edits *fileEdits) targetSource() string {
 
 func (edits *fileEdits) stepsSource() string {
 	return functionKeyword + edits.prefix + stepsHelper + readingParameters + violationPlace +
-		", limit?: any, lead = 0" + resultStart + edits.givesMissing() +
-		"return " + edits.prefix + countedHelper + "(held, read, name, location, limit, lead); } " +
+		", limit?: any, lead = 0, added = 0" + resultStart + edits.givesMissing() +
+		"return " + edits.prefix + countedHelper + "(held, read, name, location, limit, lead, added); } " +
 		functionKeyword + "* " + edits.prefix + countedHelper + readingParameters + violationPlace +
-		", limit: any, lead: number" + resultStart +
-		"let rounds = lead > 0 ? 0 : " + edits.roundsLimit() + endStatement +
+		", limit: any, lead: number, added: number" + resultStart +
+		"let rounds = lead > 0 ? 0 : (" + edits.roundsLimit() + ") + added; const most = rounds" + endStatement +
 		"for (const element of read(held)) { if (lead > 0) { lead--; if (lead === 0) { yield element; rounds = " +
-		edits.roundsLimit() + "; continue; } } else if (--rounds < 0) { " + edits.stops() + "} yield element; } } "
+		edits.roundsLimit() + "; continue; } } else if (--rounds < 0 || added > 0 && " +
+		sizeOfCounted("held") + " > most) { " + edits.stops() + "} yield element; } } "
 }
 
 // elementsSource is the helper that reads all elements at once. A list with the iterator of
@@ -176,11 +178,12 @@ func (edits *fileEdits) elementsSource() string {
 
 func (edits *fileEdits) callbackSource() string {
 	return functionKeyword + edits.prefix + callbackHelper +
-		"(held: any, run: (held: any, counted: any) => any, " + violationPlace + resultStart +
+		"(held: any, run: (held: any, counted: any) => any, " + violationPlace + ", added = 0" + resultStart +
 		"let rounds = " + edits.isMissing() + " ? 0 : " + edits.prefix + sizeHelper +
-		"(held, name, location); " +
+		"(held, name, location) + added; const most = rounds; " +
 		"return run(held, (callback: any): any => typeof callback !== \"function\" ? callback : " +
-		"function (this: any, value: any, key: any, all: any): void { if (--rounds < 0) { " +
+		"function (this: any, value: any, key: any, all: any): void { " +
+		"if (--rounds < 0 || added > 0 && held.size > most) { " +
 		edits.stops() + "} callback.call(this, value, key, all); }); } "
 }
 
@@ -193,4 +196,14 @@ func (edits *fileEdits) limitSource() string {
 		"direction === " + strconv.Itoa(int(fallsAlways)) + " ? !(value < before && value >= 0 && value % 1 === 0) : " +
 		"before === " + edits.missing() + " ? value > " + strconv.Itoa(longestArray) + " : value !== before)) { " +
 		edits.stops() + "} return value; } "
+}
+
+// mostSource is the helper that checks a length to which other code may add some elements, and gives
+// the largest one that may come.
+func (edits *fileEdits) mostSource() string {
+	return functionKeyword + edits.prefix + mostHelper + "(value: any, most: any, " + violationPlace +
+		resultStart + "if (most === " + edits.missing() + ") { most = value + " +
+		strconv.Itoa(settings.AddedRoundsLimit) + "; } " +
+		"if (typeof value !== \"number\" || !(value <= most) || value > " + strconv.Itoa(longestArray) +
+		") { " + edits.stops() + "} return most; } "
 }

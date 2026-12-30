@@ -23,6 +23,8 @@ type stepGuard struct {
 	// isCopied says that nothing runs between two elements, so that the emitted code can
 	// read them all at once, which costs less than an iterator of its own.
 	isCopied bool
+	// added is the number of elements that code outside of the program may add meanwhile.
+	added int
 	// least is the number of elements that the program itself can give a shorter list.
 	least int
 }
@@ -73,6 +75,29 @@ func (search *traversalSearch) countsView(held *shimast.Node, limit string) bool
 
 	return search.countsAt(search.analyzer.viewAround(collection), stepGuard{
 		held: collection, limit: limit, lead: settings.EmptyLength, isCopied: false, least: search.longest,
+		added: settings.Zero,
+	})
+}
+
+// countsAdded notes the check for a value to which code outside of the program can add elements, and
+// reports whether there is a place for it: a for...of statement, or forEach of a Set or a
+// Map. The check lets some elements pass, because a callback may add them on purpose, and stops one
+// that adds an element in every round. A generator can stop and go on later, so every reader of it
+// has to be known.
+func (search *traversalSearch) countsAdded(held *shimast.Node) bool {
+	generator := outerFunction(held)
+	isRead := isInside(held, search.whole) && !search.runsReader(generator) ||
+		generator != nil && makesGenerator(generator) && search.analyzer.knownReadersEnd(generator)
+
+	if search.longest != settings.Zero || !isRead {
+		return false
+	}
+
+	collection := wholeChoice(held)
+
+	return search.countsAt(search.analyzer.viewAround(collection), stepGuard{
+		held: collection, limit: "", lead: settings.EmptyLength, isCopied: false, least: settings.Zero,
+		added: settings.AddedRoundsLimit,
 	})
 }
 
@@ -109,7 +134,7 @@ func (search *traversalSearch) countsReader() bool {
 
 	return search.countsAt(reader, stepGuard{
 		held: reader, limit: search.analyzer.limitOfIterator(search.reader), lead: settings.EmptyLength,
-		isCopied: false, least: search.longest,
+		isCopied: false, least: search.longest, added: settings.Zero,
 	})
 }
 
@@ -247,7 +272,7 @@ func (search *traversalSearch) countsMethod(place, read *shimast.Node, guard ste
 		return false
 	}
 
-	guards.callbacks[call] = true
+	guards.callbacks[call] = max(guards.callbacks[call], guard.added)
 
 	return true
 }
@@ -262,6 +287,7 @@ func noteCount(checks map[*shimast.Node]stepGuard, place *shimast.Node, guard st
 
 		guard.isCopied = guard.isCopied && known.isCopied
 		guard.least = max(guard.least, known.least)
+		guard.added = max(guard.added, known.added)
 	}
 
 	checks[place] = guard

@@ -28,24 +28,6 @@
           "End not proven for the call Array.from(...) in mapsFirstSix.",
           "the generator zeros may never end: nothing proves that its loop at src/digits.ts:10 ends"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/unknown-code.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for the for...of over names in each.",
-          "use(name) at src/unknown-code.ts:9 can add an element to names during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/unknown-code.ts",
-        "line": 14,
-        "contains": [
-          "End not proven for the for...of over names in printAll.",
-          "printer.print(name) at src/unknown-code.ts:15 can add an element to names during the traversal, and every added element is read too"
-        ]
       }
     ]
   }

@@ -34,7 +34,34 @@ func (found *growth) isSteadyRead(node *shimast.Node) bool {
 // isSteadyLength is isSteadyRead for a length.
 func (found *growth) isSteadyLength(node *shimast.Node) bool {
 	return found.keepsSize(node.Expression()) &&
-		(!found.foreign || found.holdsLength(node.Expression()) || found.checksLength(node))
+		(!found.foreign || found.holdsLength(node.Expression()) || found.checksLength(node)) ||
+		found.checksAdded(node)
+}
+
+// checksAdded is checksLength for a loop that calls functions which code outside of the program
+// gives, and that makes the list longer in no other way. The emitted code lets the length rise by the
+// elements that such a function may add, so the limit of the loop stays below a number that no
+// round moves. The length may decide only this limit: nothing else may read it.
+func (found *growth) checksAdded(node *shimast.Node) bool {
+	if !found.unknown || found.sideInCondition(node, found.sideOfLength) != neverRises ||
+		found.readsOutsideCondition(node) {
+		return false
+	}
+
+	others := found.analyzer.growthWithoutGiven(found.loop)
+
+	return others.callsGiven && !others.shortens() && others.numberedLength(node.Expression()) == settings.Zero &&
+		others.keepsSize(node.Expression()) && found.checks(node, risesLittle)
+}
+
+// readsOutsideCondition reports whether a loop reads what a node reads at another place than its
+// condition.
+func (found *growth) readsOutsideCondition(node *shimast.Node) bool {
+	condition, isRead := goesOnWhile(found.loop), readsText(node)
+
+	return contains(found.loop, func(part *shimast.Node) bool {
+		return isRead(part) && !isInside(part, condition)
+	})
 }
 
 // holdsLength reports whether no code outside of the program can change the length of

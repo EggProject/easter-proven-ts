@@ -142,15 +142,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/holders.ts",
-        "line": 34,
-        "contains": [
-          "End not proven for the for...of over values in callsHook",
-          "hooks.visit(key) at src/holders.ts:35 can add an element to values during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/holders.ts",
         "line": 44,
@@ -239,24 +230,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/kept-functions.ts",
-        "line": 64,
-        "contains": [
-          "End not proven for the for...of over from in runsGiven",
-          "visit(value) at src/kept-functions.ts:65 can add an element to from during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/narrow-types.ts",
-        "line": 15,
-        "contains": [
-          "End not proven for the for...of over from in copyTo",
-          "to.add(value + 1) at src/narrow-types.ts:16 can add an element to from during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/narrow-types.ts",
         "line": 21,
         "contains": [
@@ -271,15 +244,6 @@
         "contains": [
           "End not proven for the for...of over from in copyWith",
           "add(value + 1) at src/narrow-types.ts:28 can add an element to from during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/narrow-types.ts",
-        "line": 33,
-        "contains": [
-          "End not proven for the for...of over from in putTo",
-          "to.set(key + 1, 0) at src/narrow-types.ts:34 can add an element to from during the traversal, and every added element is read too"
         ]
       },
       {
@@ -358,6 +322,15 @@
         "line": 95,
         "contains": [
           "log and ...one are passed to log.addFrom together, and parameter this of log.addFrom can change them"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/holders.ts",
+        "line": 34,
+        "contains": [
+          "End not proven for the for...of over values in callsHook.",
+          "all.set(key + 1, 1) at src/holders.ts:46 can add an element to values during the traversal, and every added element is read too"
         ]
       }
     ]

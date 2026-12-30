@@ -23,21 +23,43 @@ type takenList struct {
 	// list is the expression in the condition of the loop: a variable, or a path such as
 	// this.#waiting.
 	list *shimast.Node
+	// isOpen says that the loop calls a function that code outside of the program gives, which can add
+	// elements.
+	isOpen bool
+}
+
+// growthOfTaking is what the code of a loop can make larger, and whether a function that code outside of
+// the program gives can do more. It is nil when other code runs that the search does not know.
+func (analyzer *Analyzer) growthOfTaking(loop *shimast.Node) (*growth, bool) {
+	found := analyzer.growthIn(loop)
+	if !found.unknown {
+		return found, false
+	}
+
+	found = analyzer.growthWithoutGiven(loop)
+	if found.unknown || !found.callsGiven {
+		return nil, false
+	}
+
+	return found, true
 }
 
 // takesFromList reports whether every round of a loop shortens the list whose length a fact
 // of its condition shows to be at least one.
 func (prover *prover) takesFromList(loop *shimast.Node, fact shownFact) bool {
-	found := prover.analyzer.growthIn(loop)
+	found, isOpen := prover.analyzer.growthOfTaking(loop)
+	if found == nil {
+		return false
+	}
 
 	read := fact.lengthAbove(settings.Zero, func(expression *shimast.Node, least float64) bool {
 		return prover.isAtLeast(found, expression, least)
 	})
-	if read == nil || found.unknown || outerAssertion(read.Expression()) != nil {
+	if read == nil || outerAssertion(read.Expression()) != nil {
 		return false
 	}
 
-	taken := &takenList{prover: prover, found: found, list: skipOuter(read.Expression())}
+	taken := &takenList{prover: prover, found: found, list: skipOuter(read.Expression()), isOpen: isOpen}
 
 	return prover.analyzer.isArrayLike(prover.analyzer.checker.GetTypeAtLocation(taken.list)) &&
 		prover.analyzer.replacedOperationOf(taken.list) == "" && taken.staysOne() && taken.getsNothing() &&
@@ -54,13 +76,19 @@ func (taken *takenList) everyRound() bool {
 // checksFall notes the check of the length, and reports whether it has a place. It is the
 // only one that the end of the loop needs.
 func (taken *takenList) checksFall(read *shimast.Node) bool {
-	clear(taken.found.limits)
+	limits := taken.prover.analyzer.growthIn(taken.found.loop)
+	clear(limits.limits)
 
 	if read.Kind == shimast.KindElementAccessExpression && isLengthRead(read) {
 		read = skipOuter(read.Expression())
 	}
 
-	return taken.found.checks(read, fallsAlways)
+	// A function from outside may add some elements, so then the emitted code counts the rounds.
+	if taken.isOpen {
+		return limits.checks(read, fallsMostly)
+	}
+
+	return limits.checks(read, fallsAlways)
 }
 
 // takesFromPath reports whether a variable that the condition of a loop asks for a value
@@ -69,15 +97,15 @@ func (taken *takenList) checksFall(read *shimast.Node) bool {
 // place that takes, and the emitted code checks that there.
 func (prover *prover) takesFromPath(loop *shimast.Node, variable *shimast.Symbol) bool {
 	analyzer := prover.analyzer
-	found := analyzer.growthIn(loop)
+	found, isOpen := analyzer.growthOfTaking(loop)
 	call := analyzer.onlyTaking(loop, variable)
 
-	if call == nil || found.unknown {
+	if call == nil || found == nil {
 		return false
 	}
 
 	receiver := skipOuter(call.Expression()).Expression()
-	taken := &takenList{prover: prover, found: found, list: skipOuter(receiver)}
+	taken := &takenList{prover: prover, found: found, list: skipOuter(receiver), isOpen: isOpen}
 	isTaking := func(node *shimast.Node) bool { return node == call && !isCaught(node, loop) }
 
 	return outerAssertion(receiver) == nil && taken.isPlainList() && taken.staysOne() && taken.getsNothing() &&

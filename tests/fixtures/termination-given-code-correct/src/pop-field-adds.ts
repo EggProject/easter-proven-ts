@@ -1,0 +1,1 @@
+export class Queue { readonly #waiting: number[] = []; public add(value: number): void { this.#waiting.push(value); } public run(visit: (value: number) => void): void { let next = this.#waiting.shift(); while (next !== undefined) { visit(next); next = this.#waiting.shift(); } } }

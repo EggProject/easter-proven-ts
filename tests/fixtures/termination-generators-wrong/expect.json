@@ -319,15 +319,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/growing-reader.ts",
-        "line": 44,
-        "contains": [
-          "End not proven for the for...of over all in callerCanAdd",
-          "other code runs at each await of the traversal, and it can add an element to all"
-        ]
-      },
-      {
         "code": "CP201",
         "severity": "warning",
         "file": "src/growing-reader.ts",

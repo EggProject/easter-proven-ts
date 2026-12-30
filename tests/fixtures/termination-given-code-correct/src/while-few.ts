@@ -1,0 +1,1 @@
+export function f(values: readonly number[], visit: (value: number) => void): void { let index = 0; while (index < values.length) { const value = values[index]; if (value !== undefined) { visit(value); } index += 1; } }

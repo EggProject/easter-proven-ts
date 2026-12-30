@@ -208,12 +208,6 @@
         "code": "CP200",
         "file": "src/visitor-changes-tree.ts",
         "line": 5,
-        "contains": ["End not proven for the for...of over tree.children in visit."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/visitor-changes-tree.ts",
-        "line": 5,
         "contains": ["Contract not proven for argument tree of visit in visit."]
       }
     ]

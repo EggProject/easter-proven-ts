@@ -1335,18 +1335,6 @@
         "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/followed-object.ts",
-        "line": 9,
-        "contains": ["End not proven for the for...of over boxes in filled."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/followed-object.ts",
-        "line": 15,
-        "contains": ["End not proven for the for...of over boxes in filledWrong."]
-      },
-      {
         "code": "CP201",
         "file": "src/generic-standard-type.ts",
         "line": 13,

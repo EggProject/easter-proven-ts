@@ -287,12 +287,6 @@
         "line": 59
       },
       {
-        "code": "CP200",
-        "file": "src/waiting.ts",
-        "line": 68,
-        "contains": ["End not proven for the for...of over values in growsWhileWaiting"]
-      },
-      {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting.ts",

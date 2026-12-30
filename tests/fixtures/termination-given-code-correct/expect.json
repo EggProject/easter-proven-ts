@@ -1,0 +1,397 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-stopped.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/swapped-await.ts",
+        "line": 1,
+        "contains": ["Not proven that Basket.addFrom goes on after this await."]
+      }
+    ]
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "await.js",
+      "expression": "module.f(globalThis.a=[\"a\",\"b\"], async () => { if (globalThis.a.length < 5) { globalThis.a.push(\"b\"); } }).then(() => \"ends\")",
+      "resolves": "ends"
+    },
+    {
+      "module": "boxes.js",
+      "expression": "module.f([{ set() {} }])"
+    },
+    {
+      "module": "class-field-callback.js",
+      "expression": "new module.Bus([() => { }]).fire()"
+    },
+    {
+      "module": "difference.js",
+      "expression": "module.f([1,2,3], () => { })"
+    },
+    {
+      "module": "field.js",
+      "expression": "new module.Store([1,2]).each(() => { })"
+    },
+    {
+      "module": "forof-few.js",
+      "expression": "module.f(globalThis.a=[1,2], (v) => { if (v < 4) { globalThis.a.push(v + 2); } })"
+    },
+    {
+      "module": "forof-none.js",
+      "expression": "module.f([1,2], () => {})"
+    },
+    {
+      "module": "generator.js",
+      "expression": "module.f([1,2], () => {})",
+      "returns": 2
+    },
+    {
+      "module": "given-object.js",
+      "expression": "module.f([1], { visit() { } })"
+    },
+    {
+      "module": "index-few.js",
+      "expression": "module.f(globalThis.a=[1,2], (v) => { if (v < 4) { globalThis.a.push(v + 2); } })"
+    },
+    {
+      "module": "map-entries.js",
+      "expression": "module.f(new Map([[1, 1]]), () => { })"
+    },
+    {
+      "module": "narrow-add.js",
+      "expression": "(() => { const all = new Set([1, 2]); const to = new Set(); module.copyTo(all, to); return to.size; })()",
+      "returns": 2
+    },
+    {
+      "module": "nested.js",
+      "expression": "module.f([1,2], () => {})"
+    },
+    {
+      "module": "optional.js",
+      "expression": "module.f([1,2])"
+    },
+    {
+      "module": "own-list-given.js",
+      "expression": "module.f((l) => { if (l.length < 3) { l.push(1); } })",
+      "returns": 3
+    },
+    {
+      "module": "pop-beside.js",
+      "expression": "module.f([1], () => { })"
+    },
+    {
+      "module": "set-foreach.js",
+      "expression": "module.f(globalThis.a=new Set([1]), (v) => { if (v < 5) { globalThis.a.add(v + 1); } })"
+    },
+    {
+      "module": "spread-into.js",
+      "expression": "module.f([1,2], () => 3)",
+      "returns": [3, 3]
+    },
+    {
+      "module": "steps-given.js",
+      "expression": "module.f([() => {}, () => {}])"
+    },
+    {
+      "module": "tree-recursion.js",
+      "expression": "module.walk(globalThis.t={ value: 1, children: [{ value: 2, children: [] }] }, () => { })",
+      "returns": 2
+    },
+    {
+      "module": "tree-stack-pop.js",
+      "expression": "module.walk(globalThis.t={ value: 1, children: [{ value: 2, children: [] }] }, () => { })",
+      "returns": 2
+    },
+    {
+      "module": "tree-visit-seen.js",
+      "expression": "module.walk(globalThis.t={ value: 1, children: [{ value: 2, children: [] }] }, () => { })",
+      "returns": 2
+    },
+    {
+      "module": "while-few.js",
+      "expression": "module.f(globalThis.a=[1,2], (v) => { if (v < 4) { globalThis.a.push(v + 2); } })"
+    },
+    {
+      "module": "count-callback-rows.js",
+      "expression": "module.f([[1,2],[],[3]], () => {})"
+    },
+    {
+      "module": "count-method.js",
+      "expression": "module.f([{ area() { return 1; } }, { area() { return 2; } }])",
+      "returns": 2
+    },
+    {
+      "module": "await-stopped.js",
+      "expression": "module.f(globalThis.a=[\"a\"], async () => { globalThis.a.push(\"b\"); })",
+      "rejects": "ContractViolation"
+    },
+    {
+      "module": "boxes-stopped.js",
+      "expression": "module.f(globalThis.a=[{ set() { globalThis.a.push(this); } }])",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "class-listeners-stopped.js",
+      "expression": "(() => { const b = new module.Bus(); const l = () => { b.on(l); }; b.on(l); b.fire(); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "do-stopped.js",
+      "expression": "module.f(globalThis.a=[1,2,3], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "field-stopped.js",
+      "expression": "new module.Store(globalThis.a=[1]).each(() => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "forof-double-stopped.js",
+      "expression": "module.f(globalThis.a=[1], () => { globalThis.a.push(...globalThis.a.slice(0, 50000)); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "forof-number-stopped.js",
+      "expression": "module.f(globalThis.a=[1], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "forof-object-stopped.js",
+      "expression": "module.f(globalThis.a=[{ n: 1 }], (o) => { globalThis.a.push({ n: o.n + 1 }); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "forof-text-stopped.js",
+      "expression": "module.f(globalThis.a=[\"a\"], (t) => { globalThis.a.push(`${globalThis.a.length} is a text of its own`); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "generator-read-stopped.js",
+      "expression": "module.f(globalThis.a=[1], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "generator-stopped.js",
+      "expression": "[...module.g(globalThis.a=[1], () => { globalThis.a.push(1); })].length",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "getter-by-name-index-stopped.js",
+      "expression": "(() => { const names = [\"price\"]; return module.byName(names, { get price() { names.push(\"price\"); return 1; } }, \"price\"); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "getter-by-name-stopped.js",
+      "expression": "(() => { const names = [\"price\"]; return module.byName(names, { get price() { names.push(\"price\"); return 1; } }); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "getter-field-stopped.js",
+      "expression": "(() => { const all = new Set([1]); return module.callField(all, { get width() { all.add(all.size + 1); return 1; } }); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "given-object-stopped.js",
+      "expression": "module.f(globalThis.a=[1], { visit() { globalThis.a.push(1); } })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "index-one-stopped.js",
+      "expression": "module.f(globalThis.a=[1], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "later-callback-stopped.js",
+      "expression": "(() => { module.setLater(() => { module.waiting.push(\"b\"); }); return module.assigned(); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "map-entries-stopped.js",
+      "expression": "module.f(globalThis.a=new Map([[1, 1]]), (v) => { globalThis.a.set(v + 1, 1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "method-replaced-stopped.js",
+      "expression": "(() => { const values = [1]; const own = new module.Replaced(); own.replace((value) => { values.push(value); }); own.addAll(values); return own.sum; })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "method-stopped.js",
+      "expression": "module.f(globalThis.a=[{ area() { globalThis.a.push(this); return 1; } }])",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "module-list-stopped.js",
+      "expression": "module.f(() => { module.add(); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "narrow-add-stopped.js",
+      "expression": "(() => { const all = new Set([1]); return module.copyTo(all, all); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "narrow-set-stopped.js",
+      "expression": "(() => { const all = new Map([[1, 1]]); return module.putTo(all, all); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "nested-stopped.js",
+      "expression": "module.f(globalThis.a=[1], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "own-list-given-stopped.js",
+      "expression": "module.f((l) => { l.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "pop-beside-stopped.js",
+      "expression": "module.f(globalThis.a=[1], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "quotient-stopped.js",
+      "expression": "module.f(globalThis.a=[1,2,3], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "set-again-stopped.js",
+      "expression": "module.f(globalThis.a=new Set([1]), (v) => { globalThis.a.delete(v); globalThis.a.add(v); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "set-foreach-stopped.js",
+      "expression": "module.f(globalThis.a=new Set([1]), (v) => { globalThis.a.add(v + 1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "set-stopped.js",
+      "expression": "module.f(globalThis.a=new Set([1]), (v) => { globalThis.a.add(v + 1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "steps-given-stopped.js",
+      "expression": "module.f(globalThis.a=[() => { globalThis.a.push(globalThis.a[0]); }])",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "tree-stack-pop-stopped.js",
+      "expression": "module.walk(globalThis.t={ value: 1, children: [{ value: 2, children: [] }] }, (k) => { k.children.push(globalThis.t); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "tree-stack-stopped.js",
+      "expression": "module.walk(globalThis.t={ value: 1, children: [{ value: 2, children: [] }] }, (k) => { k.children.push(globalThis.t); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "tree-visit-pop-stopped.js",
+      "expression": "module.walk(globalThis.t={ value: 1, children: [{ value: 2, children: [] }] }, (k) => { k.children.push(globalThis.t); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "two-lists-stopped.js",
+      "expression": "module.f(globalThis.a=[1], [1], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "keys-callback.js",
+      "expression": "(() => { const set = new Set([1, 2]); let n = 0; module.f(set, (key) => { n++; if (key < 5) { set.add(key + 2); } }); return n; })()",
+      "returns": 6
+    },
+    {
+      "module": "pop-beside-adds.js",
+      "expression": "(() => { const values = [1, 2]; let n = 0; module.f(values, (value) => { n++; if (value < 5) { values.push(value + 2); } }); return n; })()",
+      "returns": 6
+    },
+    {
+      "module": "shift-beside-adds.js",
+      "expression": "(() => { const values = [1, 2]; let n = 0; module.f(values, (value) => { n++; if (value < 5) { values.push(value + 2); } }); return n; })()",
+      "returns": 6
+    },
+    {
+      "module": "pop-condition-adds.js",
+      "expression": "(() => { const values = [1, 2]; let n = 0; module.f(values, (value) => { n++; if (value < 5) { values.push(value + 2); } }); return n; })()",
+      "returns": 6
+    },
+    {
+      "module": "pop-field-adds.js",
+      "expression": "(() => { const q = new module.Queue(); q.add(1); let n = 0; q.run((v) => { n++; if (v < 4) { q.add(v + 1); } }); return n; })()",
+      "returns": 4
+    },
+    {
+      "module": "tree-visit-pop-adds.js",
+      "expression": "module.walk({ value: 1, children: [{ value: 2, children: [] }] }, (k) => { if (k.value < 6) { k.children.push({ value: k.value + 3, children: [] }, { value: 9, children: [] }); } })",
+      "returns": 10
+    },
+    {
+      "module": "tree-visit-next-adds.js",
+      "expression": "module.last({ value: 1 }, (item) => { if (item.value < 5) { item.next = { value: item.value + 1 }; } })",
+      "returns": 5
+    },
+    {
+      "module": "swapped-await.js",
+      "expression": "(() => { const first = new module.Basket(); const second = new module.Basket(); return first.addFrom(second).then(() => second.addFrom(first)).then(() => second.size()); })()",
+      "resolves": 3
+    },
+    {
+      "module": "keys-callback-stopped.js",
+      "expression": "(() => { const set = new Set([1]); module.f(set, (key) => { set.add(key + 1); }); return set.size; })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "keys-two-callbacks-stopped.js",
+      "expression": "(() => { const set = new Set([1]); module.f(set, (key) => { set.add(key); set.add(key + 1); }); return set.size; })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "pop-condition-stopped.js",
+      "expression": "(() => { const values = [1, 2]; let n = 0; module.f(values, (value) => { n++; values.push(value + 2); }); return n; })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "pop-condition-many-stopped.js",
+      "expression": "(() => { const values = [1, 2]; let n = 0; module.f(values, (value) => { n++; values.push(value, value + 2, value); }); return n; })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "pop-field-stopped.js",
+      "expression": "(() => { const q = new module.Queue(); q.add(1); let n = 0; q.run((v) => { n++; q.add(v + 1); }); return n; })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "count-outside-taken-T4-stopped.js",
+      "expression": "module.f(globalThis.a = [{ value: 1, children: [{ value: 2, children: [] }] }], () => { globalThis.a.push({ value: 1, children: [{ value: 2, children: [] }] }); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "count-outside-taken-module-T16-stopped.js",
+      "expression": "module.f(() => { module.all.push(undefined); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "count-outside-taken-n6-stopped.js",
+      "expression": "module.f(globalThis.a = [1], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    }
+  ]
+}

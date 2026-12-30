@@ -511,6 +511,11 @@
       "module": "state-parameter-kinds.js",
       "expression": "module.f()",
       "returns": 0
+    },
+    {
+      "module": "pattern-behind-checks.js",
+      "expression": "[module.walk([{kids:[{kids:[]}]},{kids:[]}]), module.arrowWalk([{kids:[{kids:[]}]},{kids:[]}])].join()",
+      "returns": "1,1"
     }
   ]
 }

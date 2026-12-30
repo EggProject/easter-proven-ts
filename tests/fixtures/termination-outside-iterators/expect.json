@@ -920,6 +920,21 @@
       "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.textSpread({ length: 3, [Symbol.iterator]: endless }); })()",
       "throws": "ContractViolation",
       "message": "the loop that reads text (src/calls.ts:26) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "checked-behind-the-pattern.js",
+      "expression": "Object.assign(new module.Kept(), { items: [1, 2, 3] }).count",
+      "returns": 2
+    },
+    {
+      "module": "checked-behind-the-pattern.js",
+      "expression": "module.further([1, 2, 3], 4)",
+      "returns": 3
+    },
+    {
+      "module": "checked-behind-the-pattern.js",
+      "expression": "module.arrow([1, 2], 3)",
+      "returns": 2
     }
   ]
 }

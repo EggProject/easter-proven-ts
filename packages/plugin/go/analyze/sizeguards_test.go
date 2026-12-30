@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -221,6 +222,39 @@ export function sum(from: readonly number[]): number {
   for (let index = 0; index < from.length; index++) { found = from[index] ?? 0; }
   return found;
 }`, checksLimit},
+	})
+}
+
+// TestGivenFunctionsMayAddSomeElements verifies what counts the elements that a function from
+// outside adds to the list, the Set or the Map of a loop.
+func TestGivenFunctionsMayAddSomeElements(test *testing.T) {
+	test.Parallel()
+
+	added := strconv.Itoa(settings.AddedRoundsLimit)
+
+	verifyGuards(test, map[string]guardedLoop{
+		"a traversal": {`
+export function each(from: readonly number[], visit: (value: number) => void): void {
+  for (const value of from) { visit(value); }
+}`, " + " + added + ", "},
+		"an index": {`
+export function each(from: readonly number[], visit: (value: number) => void): void {
+  for (let index = 0; index < from.length; index++) { visit(index); }
+}`, "__most("},
+		"a list that every round shortens": {`
+export function each(from: number[], visit: (value: number) => void): void {
+  let value = from.pop();
+  while (value !== undefined) { visit(value); value = from.pop(); }
+}`, ".length + " + added},
+		"a Set that every round shortens": {`
+export function each(from: Set<number>, visit: (value: number) => void): void {
+  while (from.size > 0) {
+    const [key] = from;
+    if (key === undefined) { break; }
+    from.delete(key);
+    visit(key);
+  }
+}`, "_value + " + added},
 	})
 }
 

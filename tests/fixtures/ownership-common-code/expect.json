@@ -37,15 +37,6 @@
         "contains": ["Contract not proven for return value of read"]
       },
       {
-        "code": "CP200",
-        "file": "src/functions-stored.ts",
-        "line": 20,
-        "contains": [
-          "End not proven for the for...of over this.handlers in Emitter.emit",
-          "handler(text) at src/functions-stored.ts:21 can add an element to this.handlers during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/functions-stored.ts",
         "line": 45,

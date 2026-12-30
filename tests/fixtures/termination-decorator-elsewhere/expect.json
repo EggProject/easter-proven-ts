@@ -35,7 +35,7 @@
         "line": 19,
         "contains": [
           "End not proven for the for...of over from in read",
-          "tool.random() at src/a-parameter-whose-method-is-decorated.ts:20 can add an element to from during the traversal",
+          "tool.random at src/a-parameter-whose-method-is-decorated.ts:20 can add an element to from during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },

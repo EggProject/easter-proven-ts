@@ -77,8 +77,10 @@ type fileEdits struct {
 	checksSteps     bool
 	checksCallbacks bool
 	checksLimits    bool
-	checksTypes     bool
-	checksFound     bool
+	// checksMost is set for a length to which other code may add some elements.
+	checksMost  bool
+	checksTypes bool
+	checksFound bool
 	// checksPlaces is set for a loop whose rounds a written number limits. The others are
 	// set for the checks of the iterators that a spread, a pattern or a method of the
 	// library reads.
@@ -119,6 +121,7 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 		checksSteps:       false,
 		checksCallbacks:   false,
 		checksLimits:      false,
+		checksMost:        false,
 		checksTypes:       false,
 		checksFound:       false,
 		checksPlaces:      false,

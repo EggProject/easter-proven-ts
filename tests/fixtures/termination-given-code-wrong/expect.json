@@ -1,0 +1,201 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/body-length.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counter-reset.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/counter-reset.ts",
+        "line": 1,
+        "contains": [
+          "box is used after it was moved into parameter box of visit at src/counter-reset.ts:1 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/halving.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/index-back.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-adder.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over values in each."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/known-adder.ts",
+        "line": 3,
+        "contains": [
+          "all is passed to each, which runs code that can change all, and parameter values of each has a readonly field: all is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-adder-exported.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over values in each."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/known-adder-exported.ts",
+        "line": 3,
+        "contains": [
+          "all is passed to each, which runs code that can change all, and parameter values of each has a readonly field: all is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-push-beside.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameter-recursion.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion each -> each."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/tree-async.ts",
+        "line": 2,
+        "contains": [
+          "visit(kid) is changed or given away while visit still uses it: that call was started before, and can go on after an await, because its body is not visible."
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/tree-async.ts",
+        "line": 2,
+        "contains": ["Not proven that walk goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-async.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/tree-async.ts",
+        "line": 2,
+        "contains": [
+          "walk(kid, visit) is changed or given away while visit still uses it: that call was started before, and can go on after an await, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-async-index.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/tree-async-index.ts",
+        "line": 2,
+        "contains": [
+          "visit(kid) is changed or given away while visit still uses it: that call was started before, and can go on after an await, because its body is not visible."
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/tree-async-index.ts",
+        "line": 2,
+        "contains": ["Not proven that walk goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-async-index.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/tree-async-index.ts",
+        "line": 2,
+        "contains": [
+          "walk(kid, visit) is changed or given away while visit still uses it: that call was started before, and can go on after an await, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-visit-first.ts",
+        "line": 2,
+        "contains": ["Contract not proven for argument tree of walk in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/visitor-changes-tree.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument tree of visit in visit."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/counter-reset.ts",
+        "line": 1,
+        "contains": [
+          "box is used after it was moved into parameter box of visit at src/counter-reset.ts:1 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/counter-reset.ts",
+        "line": 1,
+        "contains": [
+          "box is used after it was moved into parameter box of visit at src/counter-reset.ts:1 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/tree-async-index.ts",
+        "line": 2,
+        "contains": ["Not proven that walk goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/tree-async.ts",
+        "line": 2,
+        "contains": ["Not proven that walk goes on after this await."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/tree-visit-first.ts",
+        "line": 2,
+        "contains": [
+          "walk(kid, visit) is changed or given away while visit still uses it: that call was started before, and can go on after an await, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/visitor-changes-tree.ts",
+        "line": 4,
+        "contains": [
+          "visit(child, look) is changed or given away while look still uses it: that call was started before, and can go on after an await, because its body is not visible."
+        ]
+      }
+    ]
+  }
+}

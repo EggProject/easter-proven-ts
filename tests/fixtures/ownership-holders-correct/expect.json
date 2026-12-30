@@ -189,15 +189,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/utility-types.ts",
-        "line": 17,
-        "contains": [
-          "End not proven for the for...of over listeners in tell",
-          "listener(point) at src/utility-types.ts:18 can add an element to listeners during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/value-shown-to-callback.ts",
         "line": 3,
