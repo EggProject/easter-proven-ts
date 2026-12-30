@@ -14,8 +14,10 @@ import (
 // prove decides every part of the call graph and reports the calls whose end is
 // not known.
 func (proof *recursionProof) prove() {
-	for _, part := range proof.graph.inOrder {
-		proof.provePart(part)
+	for _, whole := range proof.graph.inOrder {
+		for _, part := range proof.graph.repeated(whole) {
+			proof.provePart(part)
+		}
 	}
 
 	for index, call := range proof.graph.undecided {

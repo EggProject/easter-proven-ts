@@ -421,7 +421,7 @@ func (analyzer *Analyzer) isKnownValue(expression *shimast.Node) bool {
 // inMember searches the getters and setters that reading or writing a field can
 // run. An interface does not say whether the object has one, so every one of the
 // program with this name counts. The code of a package is not known, and neither is
-// what a field of the platform does when it is written. An object of another program
+// what a field of the platform outside of a page does when it is written. An object of another program
 // can have an accessor that makes a list longer: the emitted code checks the limits of
 // the loop for that (checksLimit).
 func (found *growth) inMember(access *shimast.Node) {
@@ -440,8 +440,11 @@ func (found *growth) inMember(access *shimast.Node) {
 	case !isDeclaredOutside(symbol):
 		found.inHidden(analyzer.accessorsNamed(name.Text(), accessOf(access), object))
 	case callOf(access) != nil:
+	case isWriteTarget(access) && writesMarkup(access):
+		found.inPlace(access)
 	default:
-		found.unknown = found.unknown || isWriteTarget(access) || !analyzer.isGlobalLibrary(name) ||
+		found.unknown = found.unknown || isWriteTarget(access) && !analyzer.writesPage(access) ||
+			!analyzer.isGlobalLibrary(name) ||
 			len(analyzer.accessorsNamed(name.Text(), accessOf(access), object)) > settings.EmptyLength
 	}
 }
@@ -1520,11 +1523,26 @@ func (analyzer *Analyzer) replacedMember(access *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	if symbol := analyzer.checker.GetSymbolAtLocation(name); symbol != nil && !isDeclaredOutside(symbol) {
+	if symbol := analyzer.checker.GetSymbolAtLocation(name); symbol != nil && !isDeclaredOutside(symbol) ||
+		analyzer.getsPlainValue(access) {
 		return nil
 	}
 
 	return name
+}
+
+// getsPlainValue reports whether an assignment gives a member that is never an object, such as
+// id, a value that is none either: no use of the member runs such a value. An asserted type
+// can hide a function.
+func (analyzer *Analyzer) getsPlainValue(access *shimast.Node) bool {
+	written := withOuter(access).Parent
+	if written.Kind != shimast.KindBinaryExpression {
+		return false
+	}
+
+	right := written.AsBinaryExpression().Right
+
+	return analyzer.isPrimitive(access) && analyzer.isPrimitive(right) && outerAssertion(right) == nil
 }
 
 // nameOfAccessor is the name of a getter or a setter, or calculatedName.

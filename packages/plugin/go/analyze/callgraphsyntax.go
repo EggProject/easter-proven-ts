@@ -321,7 +321,7 @@ func (flow *programFlow) convertValue(site *shimast.Node, value *valueCell) {
 	}
 
 	flow.each(value, func(held *entity) {
-		if held.convertsElements() {
+		if flow.convertsElements(held) {
 			flow.convertValue(site, flow.member(held, elementsName))
 		}
 	})
@@ -332,8 +332,11 @@ func conversionMembers() []string {
 	return []string{toStringMember, valueOfMember, symbolMember("toPrimitive"), symbolMember("toStringTag")}
 }
 
-// convertsElements reports whether the conversion of an object converts its elements too.
-func (held *entity) convertsElements() bool { return held.kind == objectEntity && !isClass(held.node) }
+// convertsElements reports whether the conversion of an object converts its elements too. That of
+// an element of a page gives its name and asks nothing that it holds.
+func (flow *programFlow) convertsElements(held *entity) bool {
+	return held.kind == objectEntity && !isClass(held.node) && !flow.isPageObject(held)
+}
 
 // handling is a value that a place of the source handles in one way.
 type handling struct {

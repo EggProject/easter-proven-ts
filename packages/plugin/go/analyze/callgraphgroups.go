@@ -288,7 +288,7 @@ func (flow *programFlow) listGroup(group *entity) *entity {
 	flow.groups.lists[group], flow.groups.lists[lists] = lists, lists
 	flow.move(group.held.cell, reached)
 	flow.each(reached, func(held *entity) {
-		if held.convertsElements() {
+		if flow.convertsElements(held) {
 			flow.move(flow.member(held, elementsName), reached)
 		}
 	})

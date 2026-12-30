@@ -100,6 +100,12 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 	flow.runEntries(run)
 	flow.passLater(run)
 	flow.noteTrees(run)
+	flow.raise(run)
+	flow.makeForPage(run)
+
+	if listedName(run.name) == addingListener {
+		flow.listen(call)
+	}
 
 	flow.writeUnlisted(run, owner)
 
@@ -330,10 +336,18 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 		return
 	}
 
-	flow.gatherReceiver(run, contents)
+	if run.behaviour.texts {
+		flow.gatherPassed(run)
 
-	if run.read != contents {
-		flow.gatherReceiver(run, run.read)
+		return
+	}
+
+	if !run.behaviour.apart {
+		flow.gatherReceiver(run, contents)
+
+		if run.read != contents {
+			flow.gatherReceiver(run, run.read)
+		}
 	}
 
 	for position, argument := range call.arguments {
@@ -349,6 +363,38 @@ func (flow *programFlow) gatherValues(run *libraryRun) {
 	}
 }
 
+// gatherPassed is gatherValues for a function that converts its arguments to texts: it keeps
+// them, or gives one of them back, and what the object of the call holds only when it finds
+// something there. Each of many
+// calls of append on one element got a copy of everything that the element holds.
+func (flow *programFlow) gatherPassed(run *libraryRun) {
+	if run.behaviour.raises == insertsNodes && flow.given == nil {
+		flow.events.inserts[run.call.site] = true
+	}
+
+	if run.behaviour.callbacks == keepsCallbacks {
+		flow.keepArguments(run.call)
+	}
+
+	if givesPrimitive(run.target) {
+		return
+	}
+
+	if !run.behaviour.apart {
+		flow.gatherReceiver(run, run.contents)
+
+		return
+	}
+
+	for _, argument := range run.call.arguments {
+		flow.move(argument, run.contents)
+
+		if run.call.spread {
+			flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, run.contents) })
+		}
+	}
+}
+
 // needsNoContents reports whether nothing reads what the call gathers, because its
 // function only keeps or compares its arguments and gives a number, a text or a boolean, such as
 // push.
@@ -358,7 +404,7 @@ func (run *libraryRun) needsNoContents() bool {
 
 	return run.isListed && givesPrimitive(run.target) &&
 		(behaviour.callbacks == keepsCallbacks || behaviour.callbacks == readsCallbacks) &&
-		behaviour.calls == "" && !behaviour.converts && !behaviour.deep && !behaviour.held &&
+		behaviour.calls == "" && !behaviour.converts && !behaviour.texts && !behaviour.deep && !behaviour.held &&
 		!behaviour.reveals && !behaviour.flattens
 }
 
@@ -444,6 +490,7 @@ func (flow *programFlow) mix(call *callFlow) {
 
 		flow.each(call.arguments[settings.FirstArgument], func(target *entity) {
 			flow.refuseShared(call.site, target)
+			flow.writeListeners(call, target, given)
 			flow.each(argument, func(held *entity) {
 				flow.put(target.copies, held)
 				// It writes a member __proto__ as an assignment does.
@@ -587,6 +634,12 @@ func (flow *programFlow) gatherElements(run *libraryRun, list *valueCell) {
 
 // keepArgument lets the object of a call keep an argument and what the argument holds.
 func (flow *programFlow) keepArgument(call *callFlow, argument *valueCell) {
+	if flow.events.inserts[call.site] {
+		flow.insert(call, argument)
+
+		return
+	}
+
 	given := newCell()
 	flow.move(argument, given)
 	flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, given) })
@@ -690,6 +743,12 @@ func (flow *programFlow) runOwn(run *libraryRun) {
 		flow.runBySuper(call, behaviour)
 
 		return
+	}
+
+	if behaviour.texts {
+		for _, argument := range call.arguments {
+			flow.convertValue(call.site, argument)
+		}
 	}
 
 	if behaviour.converts {

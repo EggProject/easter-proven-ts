@@ -99,13 +99,18 @@ func (part *recursivePart) without(removed codeRun) []*recursivePart {
 	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool {
 		return run.pair() == removed.pair() || run.site == removed.site
 	})
-	next := map[*shimast.Node][]*shimast.Node{}
 
+	return circles(part.codes, runs)
+}
+
+// circles are the strongly connected parts of some calls between some codes.
+func circles(codes []*shimast.Node, runs []codeRun) []*recursivePart {
+	next := map[*shimast.Node][]*shimast.Node{}
 	for _, run := range runs {
 		next[run.from] = append(next[run.from], run.code)
 	}
 
-	return circlesBetween(part.codes, runs, partsOfCalls(part.codes, next))
+	return circlesBetween(codes, runs, partsOfCalls(codes, next))
 }
 
 // circlesBetween are the strongly connected parts that have a call inside, in the order of the

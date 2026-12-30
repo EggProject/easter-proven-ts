@@ -369,6 +369,7 @@ func (flow *programFlow) write(held *entity, use *memberUse) {
 
 	use.seen[held] = true
 
+	flow.writeListener(held, use)
 	flow.each(use.written, func(value *entity) { flow.refuseWritten(held, value, use) })
 
 	if use.name == ancestorMember {
@@ -579,6 +580,10 @@ func (flow *programFlow) writeDeclared(symbol *shimast.Symbol, use *memberUse) {
 	isPlatform := slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
 		return isPlatformFile(sourceFileOf(declaration))
 	})
+	if isPlatform && slices.Contains(markupMembers(), symbol.Name()) {
+		flow.runListeners(use.site, flow.events.inserted)
+	}
+
 	if isPlatform && isPrimitiveType(flow.graph.analyzer.checker.GetTypeOfSymbol(symbol)) {
 		flow.convertValue(use.site, use.written)
 	}

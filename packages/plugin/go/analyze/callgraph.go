@@ -53,6 +53,9 @@ type callGraph struct {
 	listed   map[string]endingFunction
 	methods  map[string]bool
 	changing map[string]bool
+	// once are the calls that raise an event once for each object, with the code that makes the
+	// only object of the call (repeats).
+	once map[*shimast.Node]*shimast.Node
 	// undecided are in the order in which they were found.
 	undecided []undecidedCall
 }
@@ -163,7 +166,7 @@ func newEmptyGraph(analyzer *Analyzer) *callGraph {
 		files: map[*shimast.SourceFile]int{}, reasons: map[undecidedPlace]bool{},
 		shared: map[*shimast.Node][]sharedRun{}, knownShared: map[sharedRun]bool{},
 		places: map[*shimast.Node]*sharedRuns{}, calls: map[*shimast.Node]*placeCalls{}, listed: nil, methods: nil,
-		changing: nil,
+		changing: nil, once: map[*shimast.Node]*shimast.Node{},
 	}
 }
 

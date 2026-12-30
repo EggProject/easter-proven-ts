@@ -66,6 +66,8 @@ type programFlow struct {
 	// given follows where the values from outside come from. It is nil for the calls: they
 	// only ask whether a value comes from there.
 	given *givenValues
+	// events are the listeners of the program.
+	events *pageEvents
 	// groups let the places that read one big set share it.
 	groups *valueGroups
 	// patterns are the objects that the patterns of declarations take apart.
@@ -149,6 +151,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		callbacks:        map[*shimast.Node]*callbackRuns{},
 		given:            nil,
 		groups:           newValueGroups(),
+		events:           newPageEvents(),
 		ownLists:         false,
 		reloads:          false,
 		trees:            nil,

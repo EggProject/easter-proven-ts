@@ -565,6 +565,8 @@ func (flow *programFlow) enterPackage(call *callFlow, target *entity) {
 // graph does not see, also inside of an object: that code can run it at once.
 func (flow *programFlow) giveAway(call *callFlow) {
 	for _, argument := range flow.handedOver(call) {
+		flow.passOn(argument)
+
 		if flow.given == nil {
 			flow.handOver(call.site, flow.groupOf(argument))
 		} else {

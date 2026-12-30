@@ -49,6 +49,13 @@ func (graph *callGraph) callsAt(site *shimast.Node) *placeCalls {
 func (flow *programFlow) noteCall(call *callFlow) {
 	isOutside := func(held *entity) bool { return held.kind == outsideEntity }
 
+	if slices.ContainsFunc(call.values, func(held *entity) bool {
+		return held.kind != libraryEntity && held.kind != objectEntity
+	}) {
+		// Another function than the one of the page can run there.
+		delete(flow.graph.once, call.site)
+	}
+
 	if slices.ContainsFunc(call.values, isOutside) {
 		flow.graph.callsAt(call.site).isOpen = true
 	}
@@ -332,7 +339,7 @@ func (graph *callGraph) libraryMethods() map[string]bool {
 	if graph.methods == nil {
 		graph.methods = map[string]bool{}
 
-		for name := range graph.ending() {
+		for name := range endingFunctions() {
 			graph.methods[name[strings.LastIndex(name, memberSeparator)+singleMember:]] = true
 		}
 	}
@@ -344,6 +351,9 @@ func (graph *callGraph) libraryMethods() map[string]bool {
 func (graph *callGraph) ending() map[string]endingFunction {
 	if graph.listed == nil {
 		graph.listed = endingFunctions()
+		for _, group := range pageWriters() {
+			maps.Copy(graph.listed, group.members())
+		}
 	}
 
 	return graph.listed

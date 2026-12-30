@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -18,9 +19,9 @@ const (
 // nothing else that runs code of the program before they return. Which ones do, such as those
 // that raise an event, stands in testdata/functions-in-no-list.txt.
 
-// writingFunctions are the functions that end and that change an object which was there before.
-// They are not in endingFunctions: the rules for loops and for sizes count a function there as
-// one that changes nothing, unless they name it themselves (onlyReads).
+// writingFunctions are the functions that end and that change an object of the program which was
+// there before. They are not in endingFunctions: the rules for loops and for sizes count a
+// function there as one that changes nothing, unless they name it themselves (onlyReads).
 func writingFunctions() []endingGroup {
 	reads := behaving(readsCallbacks).converting()
 	defining := behaving(givesCallbacks)
@@ -29,14 +30,27 @@ func writingFunctions() []endingGroup {
 	return []endingGroup{
 		{objectConstructorName, objectClauses, "create defineProperties defineProperty setPrototypeOf", defining},
 		{reflectObject, reflectClauses, "defineProperty deleteProperty set setPrototypeOf", defining},
-		{"Headers", settings.FetchAddress + "#dom-headers-", "append delete set", reads},
-		{"FormData", settings.FormDataAddress + "#dom-formdata-", "append delete set", reads},
-		{"Storage", settings.WebPagesAddress + "webstorage.html#dom-storage-", "clear removeItem setItem", reads},
 		{"TextEncoder", settings.EncodingAddress + "#dom-textencoder-", "encodeInto", reads},
 		{
 			"Crypto", settings.CryptographyAddress + "#Crypto-method-", "getRandomValues",
 			behaving(givesCallbacks).converting(),
 		},
+	}
+}
+
+// pageWriters are the functions that end and that change only what the platform keeps, such as
+// the elements of a page. No list, Set or Map of the program is another one behind them, but a
+// loop over what the platform keeps, such as the children of an element, can be longer: no rule
+// proves the end of such a loop.
+func pageWriters() []endingGroup {
+	const pages = settings.WebPagesAddress
+
+	reads, texts := behaving(readsCallbacks).converting(), behaving(readsCallbacks).convertingTexts()
+
+	return slices.Concat(elementWriters(), eventRaisers(), []endingGroup{
+		{"Headers", settings.FetchAddress + "#dom-headers-", "append delete set", texts},
+		{"FormData", settings.FormDataAddress + "#dom-formdata-", "append delete set", texts},
+		{"Storage", pages + "webstorage.html#dom-storage-", "clear removeItem setItem", texts},
 		{
 			elementTypeName,
 			settings.LayoutViewAddress + "#dom-element-",
@@ -47,10 +61,63 @@ func writingFunctions() []endingGroup {
 		{"Event", settings.DocumentAddress + "#dom-event-", "initEvent preventDefault stopImmediatePropagation " +
 			"stopPropagation", reads},
 		{"WebSocket", settings.WebSocketAddress + "#dom-websocket-", "close send", reads},
-		{"EventSource", settings.WebPagesAddress + "server-sent-events.html#dom-eventsource-", "close", reads},
+		{"EventSource", pages + "server-sent-events.html#dom-eventsource-", "close", reads},
+		{"CanvasState", pages + "canvas.html#dom-context-2d-", "reset restore", reads},
+	})
+}
+
+// elementWriters are the functions that make elements and change the tree of a page.
+//
+// The focused element loses the focus when it leaves the page, and some browsers raise blur then.
+// Each of these events needs a call of focus before it, whose edges lead to the listeners of blur
+// already.
+func elementWriters() []endingGroup {
+	const document = settings.DocumentAddress + "#dom-"
+
+	keeps := behaving(keepsCallbacks).converting()
+	makes := behaving(readsCallbacks).converting().standingApart()
+	texts := behaving(readsCallbacks).convertingTexts()
+	inserts := behaving(keepsCallbacks).convertingTexts()
+	inserts.raises = insertsNodes
+
+	return []endingGroup{
+		{documentTypeName, document + "document-", "createElement createElementNS", makes},
+		{documentTypeName, document + "document-", "adoptNode importNode", keeps.standingApart()},
+		{"Node", document + "node-", "appendChild insertBefore replaceChild", inserts},
+		{"Node", document + "node-", "cloneNode", keeps},
+		{"Node", document + "node-", "normalize removeChild", texts},
+		{"ParentNode", document + "parentnode-", "append prepend replaceChildren", inserts},
+		{"ChildNode", document + "childnode-", "after before replaceWith", inserts},
+		{"ChildNode", document + "childnode-", "remove", texts},
+		{elementTypeName, document + "element-", "insertAdjacentElement", inserts},
 		{
-			"CanvasState", settings.WebPagesAddress + "canvas.html#dom-context-2d-", "reset restore", reads,
+			elementTypeName,
+			settings.WebPagesAddress + "dynamic-markup-insertion.html#dom-element-",
+			"insertAdjacentHTML",
+			inserts,
 		},
+		{elementTypeName, document + "element-", "insertAdjacentText removeAttribute removeAttributeNS " +
+			"setAttribute setAttributeNS toggleAttribute", texts},
+		{"DOMTokenList", document + "domtokenlist-", "add remove replace toggle", texts},
+	}
+}
+
+// eventRaisers are the functions that run listeners before they return.
+func eventRaisers() []endingGroup {
+	const pages = settings.WebPagesAddress + "interaction.html#dom-"
+
+	raising := func(events raisedEvents) endingFunction {
+		function := behaving(readsCallbacks).converting().standingApart()
+		function.raises = events
+
+		return function
+	}
+
+	return []endingGroup{
+		{"EventTarget", settings.DocumentAddress + "#dom-eventtarget-", "dispatchEvent", raising(raisesGiven)},
+		{"AbortController", settings.DocumentAddress + "#dom-abortcontroller-", "abort", raising(raisesAbort)},
+		{"HTMLElement", pages, "click", raising(raisesAll)},
+		{"HTMLOrSVGOrMathMLElement", pages, "blur focus", raising(raisesFocus)},
 	}
 }
 
@@ -73,25 +140,27 @@ func pageFunctions() []endingGroup {
 
 	reads := behaving(readsCallbacks).converting()
 	keeps := behaving(keepsCallbacks).converting()
+	finds := behaving(readsCallbacks).finding()
 
 	return []endingGroup{
 		{elementTypeName, document + "element-", "closest getAttribute getAttributeNS getAttributeNames " +
 			"getAttributeNode getAttributeNodeNS getElementsByClassName getElementsByTagName " +
-			"getElementsByTagNameNS hasAttribute hasAttributeNS hasAttributes matches webkitMatchesSelector", reads},
+			"getElementsByTagNameNS hasAttribute hasAttributeNS hasAttributes matches webkitMatchesSelector", finds},
 		{elementTypeName, settings.LayoutViewAddress + "#dom-element-", "checkVisibility getBoundingClientRect " +
 			"getClientRects", reads},
 		{"Node", document + "node-", "compareDocumentPosition contains getRootNode hasChildNodes " +
 			"isDefaultNamespace isEqualNode isSameNode lookupNamespaceURI lookupPrefix", reads},
 		{documentTypeName, document + "document-", "createAttribute createAttributeNS createComment " +
-			"createDocumentFragment createEvent createRange createTextNode getElementsByClassName " +
-			"getElementsByTagName getElementsByTagNameNS", reads},
-		{documentTypeName, pages + "dom.html#dom-document-", "getElementsByName", reads},
+			"createDocumentFragment createEvent createRange createTextNode", reads.standingApart()},
+		{documentTypeName, document + "document-", "getElementsByClassName getElementsByTagName " +
+			"getElementsByTagNameNS", finds},
+		{documentTypeName, pages + "dom.html#dom-document-", "getElementsByName", finds},
 		{documentTypeName, pages + "interaction.html#dom-document-", "hasFocus", reads},
-		{"NodeList NodeListOf", document + "nodelist-", itemFunction, reads},
-		{"HTMLCollectionBase HTMLCollectionOf", document + "htmlcollection-", itemFunction, reads},
-		{"HTMLCollection HTMLCollectionOf", document + "htmlcollection-", "namedItem", reads},
-		{"NamedNodeMap", document + "namednodemap-", "getNamedItem getNamedItemNS item", reads},
-		{"DOMTokenList", document + "domtokenlist-", "contains item supports", reads},
+		{"NodeList NodeListOf", document + "nodelist-", itemFunction, finds},
+		{"HTMLCollectionBase HTMLCollectionOf", document + "htmlcollection-", itemFunction, finds},
+		{"HTMLCollection HTMLCollectionOf", document + "htmlcollection-", "namedItem", finds},
+		{"NamedNodeMap", document + "namednodemap-", "getNamedItem getNamedItemNS item", finds},
+		{"DOMTokenList", document + "domtokenlist-", "contains item supports", finds},
 		{
 			"Event", document + "event-", "composedPath",
 			reads,

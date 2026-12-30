@@ -41,6 +41,12 @@ type endingFunction struct {
 	// converts says that it converts or reads what it gets, so that toString,
 	// valueOf, toJSON, an accessor or an iterator of the project runs.
 	converts bool
+	// texts says that it converts its arguments to texts, and reads no member and no element of
+	// them: append of an element does so with everything that is no node.
+	texts bool
+	// apart says that it reads and gives its arguments only, and never what the object of the call
+	// holds: createElement makes the same element whatever stands in the document.
+	apart bool
 	// overrides says that it calls other methods of the object, which a class of
 	// the project can override.
 	overrides bool
@@ -70,6 +76,8 @@ type endingFunction struct {
 	defines bool
 	// alone says that only a call without arguments ends.
 	alone bool
+	// raises are the events of a page whose listeners it runs before it returns.
+	raises raisedEvents
 }
 
 // endingGroup are functions of the same interfaces that behave alike. The clause
@@ -103,6 +111,25 @@ func wordsOf(list string) []string {
 // The ways in which the functions of the list behave.
 func (function endingFunction) converting() endingFunction {
 	function.converts = true
+
+	return function
+}
+
+func (function endingFunction) convertingTexts() endingFunction {
+	function.texts, function.apart = true, true
+
+	return function
+}
+
+// finding is convertingTexts for a function that gives what the object of the call holds.
+func (function endingFunction) finding() endingFunction {
+	function.texts = true
+
+	return function
+}
+
+func (function endingFunction) standingApart() endingFunction {
+	function.apart = true
 
 	return function
 }
@@ -189,13 +216,13 @@ func behaving(way callbackWay) endingFunction {
 	return endingFunction{
 		clause: "", callbacks: way, converts: false, overrides: false, species: false, deep: false, held: false,
 		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
-		indexed: false, copies: false, defines: false, alone: false,
+		indexed: false, copies: false, defines: false, alone: false, raises: raisesNothing,
 	}
 }
 
 // endingFunctions are the functions that end, by the name that libraryName gives.
-// A function that is missing is undecided. dispatchEvent, abort, emit and click
-// are missing on purpose: they run the listeners before they return.
+// A function that is missing is undecided. emit is missing on purpose: it runs the listeners
+// before it returns, and no rule follows them.
 func endingFunctions() map[string]endingFunction {
 	functions := map[string]endingFunction{}
 
@@ -225,7 +252,7 @@ func endingFunctions() map[string]endingFunction {
 // followedFunctions are all functions that end, by their names.
 func followedFunctions() map[string]endingFunction {
 	functions := endingFunctions()
-	for _, group := range writingFunctions() {
+	for _, group := range slices.Concat(writingFunctions(), pageWriters()) {
 		maps.Copy(functions, group.members())
 	}
 
@@ -764,9 +791,8 @@ func protocols() map[string]bool {
 // process.nextTick let nothing else in.
 //
 // Missing on purpose, because they run code of the project before they return:
-// dispatchEvent, abort, click and emit; on, once and off of an EventEmitter, which
-// raise newListener and removeListener; createElement, setAttribute, append and
-// everything else that runs the reactions of a custom element.
+// emit, on, once and off of an EventEmitter, which raise newListener and
+// removeListener, and define of the custom elements, whose reactions no rule follows.
 func platformFunctions() []endingGroup {
 	const (
 		timers = settings.WebPagesAddress + "timers-and-user-prompts.html"
@@ -791,7 +817,7 @@ func platformFunctions() []endingGroup {
 		{"", node + "timers.html#setimmediatecallback-args", "setImmediate", defers},
 		{"", node + "timers.html#clearimmediateimmediate", "clearImmediate", reads},
 		{"", node + "process.html#processnexttickcallback-args", "Process.nextTick", runs},
-		{"", events + "#dom-eventtarget-addeventlistener", listenerPrefix + "addEventListener", defers.converting()},
+		{"", events + "#dom-eventtarget-addeventlistener", addingListener, defers.converting()},
 		{
 			"",
 			events + "#dom-eventtarget-removeeventlistener",
@@ -808,7 +834,10 @@ func platformFunctions() []endingGroup {
 func inWindow(name string) string { return name + " WindowOrWorkerGlobalScope." + name }
 
 // listenerPrefix is the interface that every object with listeners inherits from.
-const listenerPrefix = "EventTarget."
+const (
+	listenerPrefix = "EventTarget."
+	addingListener = listenerPrefix + "addEventListener"
+)
 
 // listedName is the name under which a function of the library stands in the list.
 // The library of TypeScript declares addEventListener again for each interface.
@@ -838,8 +867,8 @@ func webFunctions() []endingGroup {
 				"time timeEnd timeLog trace warn",
 			reads.runningOwn().readingTrees(),
 		},
-		{"ParentNode", document + "parentnode-", "querySelector querySelectorAll", reads.converting()},
-		{"Document NonElementParentNode", document + "nonelementparentnode-", "getElementById", reads.converting()},
+		{"ParentNode", document + "parentnode-", "querySelector querySelectorAll", reads.finding()},
+		{"Document NonElementParentNode", document + "nonelementparentnode-", "getElementById", reads.finding()},
 		{
 			searchParametersName, address + "urlsearchparams-", "append delete get getAll has set sort",
 			reads.converting(),

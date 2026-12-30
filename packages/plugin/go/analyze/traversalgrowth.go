@@ -859,7 +859,7 @@ func (growth *growthSearch) inElement(target *shimast.Node) {
 
 	if longest, isWritten := analyzer.writtenLength(target); isWritten {
 		growth.longest = max(growth.longest, longest)
-	} else if growth.mayBeHeld(list) {
+	} else if !analyzer.writesPage(target) && growth.mayBeHeld(list) {
 		growth.addsKey(target, target.AsElementAccessExpression().ArgumentExpression)
 	} else if !analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(list)) {
 		growth.inWrite(target)
@@ -893,17 +893,21 @@ func (growth *growthSearch) addsKey(code, key *shimast.Node) {
 }
 
 // inWrite judges a write to a field of an object that no literal of the function
-// makes. inMember searches the setters of the program. What a field of the platform or
-// of a package does when it is written is not known, and neither is it for a calculated
+// makes. inMember searches the setters of the program. What a field of a package
+// or of the language does when it is written is not known, and neither is it for a calculated
 // name of an object that can be one of these. The setter of an object of another
 // program, which can add an element too, is stopped by the check of guardGrowth.
 func (growth *growthSearch) inWrite(target *shimast.Node) {
+	if writesMarkup(target) {
+		growth.inPlace(target, "")
+	}
+
 	root := growth.rootBehind(target.Expression())
 	if root.symbol != nil && root.origin == newOrigin && !root.isPath {
 		return
 	}
 
-	if !growth.analyzer.writesOwnMember(target) {
+	if !growth.analyzer.writesOwnMember(target) && !growth.analyzer.writesPage(target) {
 		growth.inUnknown(target)
 	}
 }
@@ -1003,6 +1007,10 @@ func (growth *growthSearch) inLibrary(call, callee *shimast.Node) {
 
 // inMethod judges what a method of the standard library does with its own object.
 func (growth *growthSearch) inMethod(call, receiver *shimast.Node, method string) {
+	if growth.analyzer.changesPage(call, receiver) {
+		return
+	}
+
 	if slices.Contains(shrinkingMethods(), method) && growth.mayBeHeld(receiver) {
 		growth.removes = true
 	}

@@ -181,17 +181,14 @@ Window: alert confirm print prompt
 
 reason: It raises an event, and the listeners run before it returns.
 -: dispatchEvent reportError
-AbortController: abort
 ElementInternals: checkValidity reportValidity
-EventTarget: dispatchEvent
 FileReader: abort
 HTMLButtonElement: checkValidity reportValidity
-HTMLElement: click hidePopover showPopover togglePopover
+HTMLElement: hidePopover showPopover togglePopover
 HTMLFieldSetElement: checkValidity reportValidity
 HTMLFormElement: checkValidity reportValidity requestSubmit
 HTMLInputElement: checkValidity reportValidity
 HTMLObjectElement: checkValidity reportValidity
-HTMLOrSVGOrMathMLElement: blur focus
 HTMLOutputElement: checkValidity reportValidity
 HTMLSelectElement: checkValidity reportValidity
 HTMLTextAreaElement: checkValidity reportValidity
@@ -202,11 +199,9 @@ WindowOrWorkerGlobalScope: reportError
 XMLHttpRequest: abort open send
 
 reason: It changes or copies a tree of elements, and the reactions of custom elements run before it returns ([CEReactions]).
-ChildNode: after before remove replaceWith
 CustomElementRegistry: define initialize upgrade
-DOMTokenList: add remove replace toggle
-Document: adoptNode close createElement createElementNS execCommand importNode open write writeln
-Element: insertAdjacentElement insertAdjacentHTML removeAttribute removeAttributeNS removeAttributeNode setAttribute setAttributeNS setAttributeNode setAttributeNodeNS setHTML setHTMLUnsafe toggleAttribute
+Document: close execCommand open write writeln
+Element: removeAttributeNode setAttributeNode setAttributeNodeNS setHTML setHTMLUnsafe
 HTMLDialogElement: close requestClose show showModal
 HTMLFormElement: reset
 HTMLOptionsCollection: add remove
@@ -215,8 +210,7 @@ HTMLTableElement: deleteCaption deleteRow deleteTFoot deleteTHead
 HTMLTableRowElement: deleteCell
 HTMLTableSectionElement: deleteRow
 NamedNodeMap: removeNamedItem removeNamedItemNS setNamedItem setNamedItemNS
-Node: appendChild cloneNode insertBefore normalize removeChild replaceChild
-ParentNode: append moveBefore prepend replaceChildren
+ParentNode: moveBefore
 Range: cloneContents createContextualFragment deleteContents extractContents insertNode surroundContents
 ShadowRoot: setHTMLUnsafe
 XSLTProcessor: transformToDocument transformToFragment
@@ -976,7 +970,7 @@ Document: captureEvents caretPositionFromPoint caretRangeFromPoint clear createC
 DocumentFragment: getElementById
 DocumentOrShadowRoot: elementFromPoint elementsFromPoint getAnimations
 DocumentPictureInPicture: requestWindow
-Element: attachShadow computedStyleMap getHTML hasPointerCapture insertAdjacentText releasePointerCapture requestFullscreen requestPointerLock setPointerCapture
+Element: attachShadow computedStyleMap getHTML hasPointerCapture releasePointerCapture requestFullscreen requestPointerLock setPointerCapture
 ElementInternals: setFormValue setValidity
 EncodedAudioChunk: copyTo
 EncodedVideoChunk: copyTo

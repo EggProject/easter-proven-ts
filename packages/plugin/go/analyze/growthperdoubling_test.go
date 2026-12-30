@@ -69,6 +69,27 @@ func chainedPrograms() []growingProgram {
 	}
 }
 
+// pagePrograms have many functions that change a page and many listeners.
+func pagePrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "listeners that raise the next event", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "const target = new EventTarget();\nexport function call0(): void { console.log(0); }\n",
+			step: "target.addEventListener(\"event#\", (): void => { call#-(); });\nexport function call#(): void {\n" +
+				"  const item = document.createElement(\"li\");\n  item.textContent = \"text\";\n  document.body.append(item);\n" +
+				"  target.dispatchEvent(new Event(\"event#\"));\n}\n",
+			end: "",
+		},
+		{
+			name: "clicks on elements with listeners", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "export function call0(): void { console.log(0); }\n",
+			step: "const link# = document.createElement(\"a\");\nlink#.onclick = (): void => { call#-(); };\n" +
+				"export function call#(): void { document.body.append(link#); link#.click(); }\n",
+			end: "",
+		},
+	}
+}
+
 // namesakePrograms have many methods of one name.
 func namesakePrograms() []growingProgram {
 	return []growingProgram{
@@ -270,7 +291,7 @@ func loopPrograms() []growingProgram {
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 	programs := slices.Concat(
-		repeatingPrograms(), chainedPrograms(), namesakePrograms(), lendingPrograms(), endingPrograms(), loopPrograms(),
+		repeatingPrograms(), chainedPrograms(), pagePrograms(), namesakePrograms(), lendingPrograms(), endingPrograms(), loopPrograms(),
 	)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 

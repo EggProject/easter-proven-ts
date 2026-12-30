@@ -1,0 +1,70 @@
+package analyze
+
+import (
+	"path"
+	"slices"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// pageLibrary begins the name of each file of the library of TypeScript that declares a page.
+const pageLibrary = "lib.dom."
+
+// changesPage reports whether a call runs a function that changes only what the platform keeps,
+// such as add of the classes of an element. The type of the object is one that the checks see, so
+// no Set of the program stands behind it.
+func (analyzer *Analyzer) changesPage(call, object *shimast.Node) bool {
+	name := analyzer.libraryCall(call)
+
+	return name != "" && slices.ContainsFunc(pageWriters(), func(group endingGroup) bool {
+		_, isWriter := group.members()[name]
+
+		return isWriter
+	}) && analyzer.belongsToPage(object) && analyzer.givenFlow().isChecked(object)
+}
+
+// writesPage reports whether a write gives a member of the page, such as textContent, a value that
+// is no object. It changes no list, Set or Map of the program, apart from the parameters of a URL
+// (https://url.spec.whatwg.org/#dom-url-search).
+func (analyzer *Analyzer) writesPage(target *shimast.Node) bool {
+	object, written := target.Expression(), withOuter(target).Parent
+	symbol := analyzer.checker.GetTypeAtLocation(object).Symbol()
+
+	return written.Kind == shimast.KindBinaryExpression && analyzer.isPrimitive(written.AsBinaryExpression().Right) &&
+		analyzer.belongsToPage(object) && (symbol == nil || symbol.Name() != "URL") &&
+		analyzer.givenFlow().isChecked(object)
+}
+
+// markupMembers are the members of an element that make other elements from a text and put them into
+// the page. The load event of a new frame runs there at once
+// (https://html.spec.whatwg.org/multipage/iframe-embed-object.html#process-the-iframe-attributes).
+func markupMembers() []string { return []string{"innerHTML", "outerHTML"} }
+
+// writesMarkup reports whether a write can put new elements into the page.
+func writesMarkup(target *shimast.Node) bool {
+	name := accessedName(target)
+
+	return name != nil && slices.Contains(markupMembers(), name.Text())
+}
+
+// belongsToPage reports whether a page declares every type that an expression can have.
+func (analyzer *Analyzer) belongsToPage(object *shimast.Node) bool {
+	members := presentMembers(analyzer.checker.GetTypeAtLocation(object))
+
+	return len(members) > settings.EmptyLength && !slices.ContainsFunc(members, func(member *shimchecker.Type) bool {
+		symbol := member.Symbol()
+
+		return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength || !all(symbol.Declarations(), isOfPage)
+	})
+}
+
+// isOfPage reports whether the library of TypeScript for a page has a declaration.
+func isOfPage(declaration *shimast.Node) bool {
+	file := sourceFileOf(declaration)
+
+	return isPlatformFile(file) && strings.HasPrefix(path.Base(string(file.FileName())), pageLibrary)
+}
