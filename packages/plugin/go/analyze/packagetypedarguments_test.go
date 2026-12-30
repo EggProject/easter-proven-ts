@@ -163,12 +163,17 @@ func TestVariablesAreFollowedOnce(test *testing.T) {
 func TestTextThatIsNoneGivesNoCondition(test *testing.T) {
 	test.Parallel()
 
-	for _, text := range []string{"JSON.stringify(value)", "new Date(String(value)).toJSON()"} {
+	for _, body := range []string{
+		"return size(JSON.stringify(value));",
+		"return size(new Date(String(value)).toJSON());",
+		`let first = "a"; let second = "b"; first = second; first = JSON.stringify(value); second = first;
+			return size(first + second);`,
+	} {
 		project := packageOfPrices(
 			"export declare function size(text: string): number;\n",
 			"export function size(text) { return typeof text === \"string\" ? 1 : -1; }\n",
 			"import { size } from \"pricing\";\n"+
-				"export function total(value: unknown): PositiveNumber { return size("+text+"); }",
+				"export function total(value: unknown): PositiveNumber { "+body+" }",
 		)
 		expectMessages(test, analyzePackages(test, project), notProvenReturn)
 	}

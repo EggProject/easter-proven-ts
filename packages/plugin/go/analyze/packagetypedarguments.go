@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -22,6 +21,8 @@ type typedValues struct {
 	open map[*shimast.Symbol]bool
 	// refuted are the variables that can have another type, whatever is open.
 	refuted map[*shimast.Symbol]bool
+	// order are the open variables in the order in which they were met.
+	order []*shimast.Symbol
 }
 
 // takesDeclaredTypes reports whether every argument of a call has the type that the function
@@ -50,7 +51,9 @@ func (analyzer *Analyzer) hasDeclaredType(parameter, argument *shimast.Node) boo
 		return true
 	}
 
-	values := typedValues{analyzer: analyzer, open: map[*shimast.Symbol]bool{}, refuted: map[*shimast.Symbol]bool{}}
+	values := typedValues{
+		analyzer: analyzer, open: map[*shimast.Symbol]bool{}, refuted: map[*shimast.Symbol]bool{}, order: nil,
+	}
 
 	return values.isTyped(argument)
 }
@@ -96,24 +99,10 @@ func (analyzer *Analyzer) getsAssertedType(node *shimast.Node) bool {
 // isJoinedText reports whether + has a text on one side: it gives a text or throws.
 func (values *typedValues) isJoinedText(expression *shimast.BinaryExpression) bool {
 	return expression.OperatorToken.Kind == shimast.KindPlusToken &&
-		values.isEither(expression, func(side *shimast.Node) bool {
+		slices.ContainsFunc([]*shimast.Node{expression.Left, expression.Right}, func(side *shimast.Node) bool {
 			return values.analyzer.checker.GetTypeAtLocation(side).Flags()&shimchecker.TypeFlagsStringLike != noFlags &&
 				values.isTyped(side)
 		})
-}
-
-// isEither asks for both sides of an operator. What the left side assumed about the open
-// variables does not hold for the right one when the answer was no.
-func (values *typedValues) isEither(expression *shimast.BinaryExpression, asked func(side *shimast.Node) bool) bool {
-	open := maps.Clone(values.open)
-
-	if asked(expression.Left) {
-		return true
-	}
-
-	values.open = open
-
-	return asked(expression.Right)
 }
 
 // isTypedByOperand reports it for an operator with one operand, which gives a bigint for a
@@ -141,7 +130,7 @@ func (values *typedValues) isTypedResult(expression *shimast.BinaryExpression) b
 	case shimast.KindMinusToken, shimast.KindAsteriskToken, shimast.KindSlashToken, shimast.KindPercentToken,
 		shimast.KindAsteriskAsteriskToken, shimast.KindAmpersandToken, shimast.KindBarToken, shimast.KindCaretToken,
 		shimast.KindLessThanLessThanToken, shimast.KindGreaterThanGreaterThanToken:
-		return values.isEither(expression, values.isTyped)
+		return values.isTyped(expression.Left) || values.isTyped(expression.Right)
 	case shimast.KindLessThanToken, shimast.KindGreaterThanToken, shimast.KindLessThanEqualsToken,
 		shimast.KindGreaterThanEqualsToken:
 		return true
@@ -201,10 +190,27 @@ func (values *typedValues) isTypedVariable(name *shimast.Node) bool {
 		return !values.refuted[symbol]
 	}
 
-	values.open[symbol] = true
-	values.refuted[symbol] = !values.getsTypedValues(symbol, name)
+	before := len(values.order)
+	values.open[symbol], values.order = true, append(values.order, symbol)
 
-	return !values.refuted[symbol]
+	if values.getsTypedValues(symbol, name) {
+		return true
+	}
+
+	values.refuted[symbol] = true
+	values.forget(before)
+
+	return false
+}
+
+// forget takes back the answers about the variables that were met since the first ones,
+// because they can rest on one that is refuted now.
+func (values *typedValues) forget(first int) {
+	for _, later := range values.order[first:] {
+		delete(values.open, later)
+	}
+
+	values.order = values.order[:first]
 }
 
 // getsTypedValues is isTypedVariable for a variable that was not followed yet.
