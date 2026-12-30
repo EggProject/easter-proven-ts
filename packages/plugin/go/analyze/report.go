@@ -92,14 +92,14 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 }
 
 // reportSolverFailure reports an obligation for which the solver gave no answer at all.
-func (analyzer *Analyzer) reportSolverFailure(prover *prover, current *obligation, failure error) {
+func (analyzer *Analyzer) reportSolverFailure(prover *prover, current *obligation, solveError error) {
 	analyzer.reportUnproven(prover.file, current.node, &diagnostic.UnprovenReport{
 		Location:   analyzer.location(prover.file, current.node),
 		Function:   prover.name,
 		Obligation: current.what,
 		Condition:  current.condition,
 		Hypotheses: prover.hypothesisText,
-		Reason:     "the solver failed: " + failure.Error(),
+		Reason:     "the solver failed: " + solveError.Error(),
 		Candidate:  "",
 		Suggestion: "reinstall " + settings.PluginPackage + " with its optional dependencies, which hold its z3 binary",
 	})

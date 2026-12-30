@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -522,12 +523,28 @@ func TestLengthsOfTextsThatCanBeMissing(test *testing.T) {
 func TestFailedSolverIsReportedForPackages(test *testing.T) {
 	test.Parallel()
 
-	project := packageOfPrices(declaredClamp, "export function priceOf(amount) { return Number(amount); }\n", usedClamp)
-	solver := &smt.Solver{Path: filepath.Join(test.TempDir(), "missing"), Rlimit: settings.ResourceLimit}
-	messages, _ := runWithSolver(test, writeProject(test, project), nil, solver)
+	for name, project := range map[string]temporaryProject{
+		"a declared condition": packageOfPrices(
+			declaredClamp, "export function priceOf(amount) { return Number(amount); }\n", usedClamp),
+		"a condition that the type does not state": packageOfPrices(
+			"export declare function sizeOf(text: string): number;\n",
+			"export function sizeOf(text) { return text.length; }\n",
+			`import { sizeOf } from "pricing";
+			export function size(text: string): PositiveOrZeroNumber { return sizeOf(text); }`),
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
 
-	if text := strings.Join(messages, lineEnd); !strings.Contains(text, runningModule+inFirstLine) ||
-		!strings.Contains(text, "the solver failed") {
-		test.Errorf("want the failure of the solver in %s, got %q", runningModule, messages)
+			solver := &smt.Solver{Path: filepath.Join(test.TempDir(), "missing"), Rlimit: settings.ResourceLimit}
+			messages, _ := runWithSolver(test, writeProject(test, project), nil, solver)
+
+			if !slices.ContainsFunc(messages, isFailureInPackage) {
+				test.Errorf("want the failure of the solver in %s, got %q", runningModule, messages)
+			}
+		})
 	}
+}
+
+func isFailureInPackage(message string) bool {
+	return strings.Contains(message, runningModule+inFirstLine) && strings.Contains(message, "the solver failed")
 }

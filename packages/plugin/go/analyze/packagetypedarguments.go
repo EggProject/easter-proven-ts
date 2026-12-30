@@ -154,7 +154,7 @@ func (values *typedValues) kindsOfCall(call *shimast.Node) valueKinds {
 	signature := values.analyzer.checker.GetResolvedSignature(call)
 	if signature == nil || signature.Declaration() == nil || signature.Declaration().Type() == nil ||
 		!isStandardLibraryFile(sourceFileOf(signature.Declaration())) ||
-		!values.isExactFunction(skipOuter(call.Expression())) {
+		!values.isExactFunction(call, skipOuter(call.Expression())) {
 		return anyValues
 	}
 
@@ -167,15 +167,30 @@ func (values *typedValues) kindsOfCall(call *shimast.Node) valueKinds {
 }
 
 // isExactFunction reports whether a function of the library is one that converts or
-// calculates, or a method of a number, text or boolean.
-func (values *typedValues) isExactFunction(callee *shimast.Node) bool {
+// calculates, or a method of a number, text or boolean that gives a value of its own.
+func (values *typedValues) isExactFunction(call, callee *shimast.Node) bool {
 	if callee.Kind == shimast.KindPropertyAccessExpression {
 		return values.isLibraryNameOf(callee.Expression(), mathObject, numberObject, stringObject, dateObject) ||
-			values.holdsOneKind(callee.Expression())
+			values.holdsOneKind(callee.Expression()) && values.isExactMethod(call, callee.Name().Text())
 	}
 
 	return values.isLibraryNameOf(callee, numberObject, stringObject, booleanTypeName,
 		"parseInt", "parseFloat", "isNaN", "isFinite")
+}
+
+// isExactMethod reports whether a method of a number, text or boolean gives a value of its own.
+// A method that searches a text gives what a method of its argument gives, when it has one.
+func (values *typedValues) isExactMethod(call *shimast.Node, method string) bool {
+	if _, searches := searchMethods()[method]; searches {
+		pattern := skipOuter(call.Arguments()[settings.FirstArgument])
+
+		return pattern.Kind == shimast.KindRegularExpressionLiteral ||
+			values.kindsOf(pattern).within(anyValues&^objectValues)
+	}
+
+	_, isOfText := textMethods()[method]
+
+	return isOfText || slices.Contains(numericMethods(), method)
 }
 
 // holdsOneKind reports whether an object of an access is a number, a text or a boolean, and the

@@ -63,6 +63,8 @@ func TestArgumentWithoutItsTypeGivesNoCondition(test *testing.T) {
 			return early; }`,
 		"the length of a list": `export function total(prices: number[]): PositiveNumber {
 			return magnitude(prices.length); }`,
+		"a method that calls one of its argument": `export function total(text: string, part: any): PositiveNumber {
+			return magnitude(text.search(part)); }`,
 		"a result of a method": `export function total(prices: number[]): PositiveNumber {
 			return magnitude(prices.pop()!); }`,
 	} {
@@ -235,6 +237,10 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 	test.Parallel()
 
 	for name, function := range map[string]string{
+		"a place in a text": `export function total(text: string, part: string): PositiveNumber {
+			return magnitude(text.search(/[a-z]/) + text.search(part)); }`,
+		"a method of a number": `export function total(price: number): PositiveNumber {
+			return magnitude(price.valueOf()); }`,
 		"a checked parameter": `export function total(price: number): PositiveNumber { return magnitude(price); }`,
 		"an own optional parameter": `export function total(rate?: number): PositiveNumber {
 			return magnitude(1, rate); }`,

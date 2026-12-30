@@ -57,13 +57,7 @@ func (analyzer *Analyzer) provePackageFunction(packaged *Analyzer, function *pac
 
 	evaluators, undecided := analyzer.proveRunningFiles(packaged, function, others.replaced)
 
-	// Another run can get an answer, so a failure is never taken for one that stays undecided.
-	for _, evaluator := range evaluators {
-		for _, failed := range evaluator.failures {
-			packaged.reportSolverFailure(evaluator.prover, failed.obligation, failed.failure)
-		}
-	}
-
+	packaged.reportFailuresOf(evaluators)
 	analyzer.diagnostics = append(analyzer.diagnostics, packaged.diagnostics...)
 
 	switch {
@@ -72,6 +66,18 @@ func (analyzer *Analyzer) provePackageFunction(packaged *Analyzer, function *pac
 	case len(packaged.diagnostics) == settings.EmptyLength:
 		function.unstated = analyzer.unstatedConditions(packaged, function, evaluators)
 	default:
+	}
+}
+
+// reportFailuresOf reports every question that the solver did not answer. Another run can get
+// an answer, so a failure is never taken for one that stays undecided.
+func (analyzer *Analyzer) reportFailuresOf(evaluators []*packageEvaluator) {
+	for _, evaluator := range evaluators {
+		for _, failed := range evaluator.failures {
+			analyzer.reportSolverFailure(evaluator.prover, failed.obligation, failed.solveError)
+		}
+
+		evaluator.failures = nil
 	}
 }
 
@@ -461,12 +467,8 @@ func (evaluator *packageEvaluator) prove(declared *shape) (packageDoubt, bool) {
 	return undecided, false
 }
 
-// doubtOf is the reason why a value is undecided, or none. It keeps a failure of the solver.
+// doubtOf is the reason why a value is undecided, or none.
 func (evaluator *packageEvaluator) doubtOf(decided *decidedReturn, returned *packageReturn) packageDoubt {
-	if decided.failure != nil {
-		evaluator.failures = append(evaluator.failures, decided)
-	}
-
 	if decided.status != smt.Unknown {
 		return packageDoubt{location: "", reason: ""}
 	}
@@ -479,8 +481,8 @@ func (evaluator *packageEvaluator) doubtOf(decided *decidedReturn, returned *pac
 // decidedReturn is what the solver says about one value: proved, disproved with a
 // counterexample that can happen, or unknown with the reason.
 type decidedReturn struct {
-	// failure is why the solver gave no answer at all.
-	failure    error
+	// solveError is why the solver gave no answer at all.
+	solveError error
 	obligation *obligation
 	reason     string
 	model      []smt.Value
@@ -517,7 +519,7 @@ func (evaluator *packageEvaluator) decideGoal(
 	goal smt.Term, known map[string]bool, condition string, returned *packageReturn,
 ) *decidedReturn {
 	decided := &decidedReturn{
-		status: smt.Proved, reason: "", failure: nil, obligation: nil, model: nil, isRefuted: false,
+		status: smt.Proved, reason: "", solveError: nil, obligation: nil, model: nil, isRefuted: false,
 	}
 
 	if returned.value.isUnknown() {
@@ -545,7 +547,7 @@ func (evaluator *packageEvaluator) decideGoal(
 
 	switch {
 	case solveError != nil:
-		decided.status, decided.reason, decided.failure = smt.Unknown, "the solver failed", solveError
+		decided.status, decided.reason, decided.solveError = smt.Unknown, "the solver failed", solveError
 	case result.Status == smt.Unknown:
 		decided.status, decided.reason = smt.Unknown, "z3 answered unknown: "+result.Reason
 	case result.Status == smt.Disproved:
@@ -553,7 +555,7 @@ func (evaluator *packageEvaluator) decideGoal(
 		decided.status, decided.isRefuted = smt.Disproved, true
 
 		isConfirmed, model, confirmError := prover.confirmed(asked, unknown, result.Model)
-		decided.failure = confirmError
+		decided.solveError = confirmError
 
 		if decided.model = model; !isConfirmed {
 			decided.status = smt.Unknown
@@ -561,6 +563,10 @@ func (evaluator *packageEvaluator) decideGoal(
 				strings.Join(slices.Compact(descriptions(unknown)), ", ")
 		}
 	default:
+	}
+
+	if decided.solveError != nil {
+		evaluator.failures = append(evaluator.failures, decided)
 	}
 
 	return decided
@@ -611,7 +617,13 @@ func (analyzer *Analyzer) unstatedConditions(
 	}
 
 	return sync.OnceValue(func() []*Contract {
-		return provenOfLibrary(analyzer.libraryContracts(), function.returns.contract.Primitive, evaluators)
+		proven := provenOfLibrary(analyzer.libraryContracts(), function.returns.contract.Primitive, evaluators)
+
+		packaged.diagnostics = nil
+		packaged.reportFailuresOf(evaluators)
+		analyzer.diagnostics = append(analyzer.diagnostics, packaged.diagnostics...)
+
+		return proven
 	})
 }
 

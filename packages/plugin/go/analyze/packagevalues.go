@@ -84,7 +84,7 @@ type packageEvaluator struct {
 	stored map[string][]*shimast.Symbol
 	// returns are the values that the function gives, in the order of the code.
 	returns []packageReturn
-	// failures are the values for which the solver gave no answer at all.
+	// failures are the questions that the solver did not answer and that no message has yet.
 	failures []*decidedReturn
 	// doubts has an unknown boolean behind the first form that can throw, never end or leave
 	// in a way that is not followed. The code behind it can be out of reach, so nothing
