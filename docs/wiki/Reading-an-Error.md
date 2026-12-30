@@ -41,7 +41,7 @@ flowchart TD
 - The part that breaks is named by its path: `return value.items[].quantity of addItem` is the field `quantity` of any element, `argument prices[1] of count in countNegative` is the second listed element.
 - `hypotheses` lists what the plugin knows about the inputs. A fact you expect and do not find there is the fact to add, as a type or as a guard.
 - After `CP001` or `CP002` is repaired, new `CP100` and `CP200` errors can appear: a function is proven only when its types are complete.
-- The same code gives the same answer on every run. Running again changes nothing. Renaming a variable changes nothing either, except when its name is the other spelling in [the program also writes this name as ...](#the-reason-is-the-program-also-writes-this-name-as-).
+- The same code gives the same answer on every run, and running again changes nothing, except after [`the solver failed`](#the-reason-is-the-solver-failed). Renaming a variable changes nothing either, except when its name is the other spelling in [the program also writes this name as ...](#the-reason-is-the-program-also-writes-this-name-as-).
 - No idea left: leave the build red. Report the code, the `file:line` and what you tried.
 
 Each example leaves out its `import type` line.
