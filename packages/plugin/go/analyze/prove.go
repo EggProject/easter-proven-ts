@@ -83,6 +83,8 @@ type prover struct {
 	observe        []smt.Observed
 	hypothesisText []string
 	hypotheses     []smt.Term
+	// awaited are the results of calls whose conditions nobody has asked for yet.
+	awaited []awaitedConditions
 	// definitions are the positions of the hypotheses that cost z3 many steps
 	// (textLength).
 	definitions map[int]bool
@@ -111,6 +113,8 @@ type prover struct {
 	// evaluated stops at one of its ?.
 	chainStops []smt.Term
 	fresh      int
+	// carryingLoops is the number of loops around the current place that need an invariant.
+	carryingLoops int
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
@@ -197,7 +201,7 @@ func (analyzer *Analyzer) newProver(
 
 		passingToLibrary: false, exposedAround: nil, exposedSources: nil, exposing: nil, exposedObjects: nil,
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
-		readByIndex: false, groups: nil,
+		readByIndex: false, groups: nil, awaited: nil, carryingLoops: settings.EmptyLength,
 
 		objectTypes: map[*shimast.Node]*shape{}, resolving: nil, readConstants: map[*shimast.Symbol]bool{},
 		variables: newAssignedVariables(),

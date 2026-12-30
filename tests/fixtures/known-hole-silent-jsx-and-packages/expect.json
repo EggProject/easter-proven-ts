@@ -1,4 +1,11 @@
 {
+  "packages": {
+    "price-tools": {
+      "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\nexport declare function total(name: string): PositiveOrZeroNumber;\n",
+      "index.js": "const counts = new Map();\n\nexport function total(name) {\n  counts.set(name, \"wrong\");\n  return counts.get(name);\n}\n"
+    }
+  },
   "check": {
     "exit": 0,
     "diagnostics": []
@@ -31,6 +38,11 @@
       "module": "react-context-value.js",
       "expression": "module.Page().props.value",
       "returns": -1
+    },
+    {
+      "module": "package-result.js",
+      "expression": "module.next(\"tea\")",
+      "returns": 1
     },
     {
       "module": "jsx-component-of-function-type.js",

@@ -14,26 +14,31 @@ const singleGoal = 1
 // knownGoals are the texts of the goals of a prover that need no question of
 // their own: true, every hypothesis, and the goals without a constant that one
 // common question proves. The rows of a table of literals have only such goals.
-func (analyzer *Analyzer) knownGoals(prover *prover) map[string]bool {
-	known := map[string]bool{settings.TrueText: true}
-	for index := range prover.hypotheses {
-		known[prover.hypotheses[index].Text] = true
-	}
-
-	for _, goal := range analyzer.provenTogether(prover.closedGoals(known)) {
+func (analyzer *Analyzer) knownGoals(prover *prover, goals []smt.Term) map[string]bool {
+	known := prover.knownFacts()
+	for _, goal := range analyzer.provenTogether(closedGoals(goals, known)) {
 		known[goal.Text] = true
 	}
 
 	return known
 }
 
+// knownFacts are the texts of true and of every hypothesis.
+func (prover *prover) knownFacts() map[string]bool {
+	known := map[string]bool{settings.TrueText: true}
+	for index := range prover.hypotheses {
+		known[prover.hypotheses[index].Text] = true
+	}
+
+	return known
+}
+
 // closedGoals are the goals without a constant that are not known, each once.
-// One obligation alone gets its own question anyway, so it gives none.
-func (prover *prover) closedGoals(known map[string]bool) []smt.Term {
+// One goal alone gets its own question anyway, so it gives none.
+func closedGoals(goals []smt.Term, known map[string]bool) []smt.Term {
 	var closed []smt.Term
 
-	for index := range prover.obligations {
-		goal := prover.obligations[index].goal
+	for _, goal := range goals {
 		if !known[goal.Text] && mentionsOnly(goal, settings.EmptyLength) {
 			closed = append(closed, goal)
 		}

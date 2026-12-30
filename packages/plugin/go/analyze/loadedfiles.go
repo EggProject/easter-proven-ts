@@ -3,10 +3,10 @@ package analyze
 import (
 	"cmp"
 	"encoding/json"
-	"maps"
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimcore "github.com/microsoft/typescript-go/shim/core"
@@ -37,6 +37,14 @@ const (
 	// indexName is the file of a folder, without its extension.
 	indexName           = "index"
 	javaScriptExtension = ".js"
+	commonExtension     = ".cjs"
+	// typeScriptCommonExtension is the one of a CommonJS file in TypeScript.
+	typeScriptCommonExtension = ".cts"
+	// typeScriptModuleExtension is the one of an ES module in TypeScript.
+	typeScriptModuleExtension = ".mts"
+	// typeScriptMarkupExtension is the one of a file with elements in TypeScript.
+	typeScriptMarkupExtension = ".tsx"
+	moduleExtension           = ".mjs"
 )
 
 // searchFolders returns the folders from which a file looks for what it
@@ -133,25 +141,47 @@ func folderExists(program *driver.Program, name string) bool {
 	return program.TSProgram.Host().FS().DirectoryExists(shimtspath.RootedDirectoryPath(name))
 }
 
+// fileExists reports whether there is a file at a path. TypeScript knows no path with a \,
+// which is a character of a name on one system and a separator on another.
 func fileExists(program *driver.Program, name string) bool {
-	return program.TSProgram.Host().FS().FileExists(shimtspath.RootedFilePathFromNormalized(name))
+	normalized, isNormalized := shimtspath.TryRootedFilePathFromNormalized(name)
+
+	return isNormalized && program.TSProgram.Host().FS().FileExists(normalized)
 }
 
 // packageManifests are the files package.json of a program, each read once: many
 // imports ask for the same one.
 type packageManifests struct {
 	program *driver.Program
-	// known holds the fields by the folder of the file.
+	// known holds the fields by the folder of the file, and texts what was read there.
 	known map[string]map[string]any
+	texts map[string]string
+	// choosing are the folders whose package.json was asked whether it replaces a package.
+	choosing map[string]bool
 	// searched holds the result of searchFolders, which is one for all the imports of
 	// a file.
 	searched map[*shimast.SourceFile][]string
+	// absent are the files that were looked for and are not there. TypeScript looks for
+	// several at the same time.
+	absent *sync.Map
 }
 
 func newPackageManifests(program *driver.Program) *packageManifests {
 	return &packageManifests{
-		program: program, known: map[string]map[string]any{}, searched: map[*shimast.SourceFile][]string{},
+		program: program, known: map[string]map[string]any{}, texts: map[string]string{},
+		choosing: map[string]bool{},
+		searched: map[*shimast.SourceFile][]string{}, absent: &sync.Map{},
 	}
+}
+
+// hasFile reports whether a file exists, and notes one that does not.
+func (manifests *packageManifests) hasFile(name string) bool {
+	exists := fileExists(manifests.program, name)
+	if !exists {
+		manifests.absent.Store(name, true)
+	}
+
+	return exists
 }
 
 // loadedFile returns the file that "require" loads for a path, or "":
@@ -160,7 +190,7 @@ func (manifests *packageManifests) loadedFile(name string) string {
 	places := append([]string{name}, withExtensions(name)...)
 
 	if folderExists(manifests.program, name) {
-		if entry, isText := manifests.fields(name)["main"].(string); isText && entry != "" {
+		if entry, isText := manifests.fields(name)[mainMember].(string); isText && entry != "" {
 			entry = path.Join(name, entry)
 			places = append(places, entry)
 			places = append(places, withExtensions(entry)...)
@@ -170,7 +200,7 @@ func (manifests *packageManifests) loadedFile(name string) string {
 		places = append(places, withExtensions(path.Join(name, indexName))...)
 	}
 
-	found := slices.IndexFunc(places, func(place string) bool { return fileExists(manifests.program, place) })
+	found := slices.IndexFunc(places, manifests.hasFile)
 	if found == notFound {
 		return ""
 	}
@@ -188,7 +218,7 @@ func withExtensions(name string) []string {
 func (manifests *packageManifests) fields(folder string) map[string]any {
 	known, isKnown := manifests.known[folder]
 	if !isKnown {
-		known = readManifest(manifests.program, folder)
+		known = manifests.readManifest(folder)
 		manifests.known[folder] = known
 	}
 
@@ -196,17 +226,31 @@ func (manifests *packageManifests) fields(folder string) map[string]any {
 }
 
 // readManifest reads the package.json in a folder, for fields.
-func readManifest(program *driver.Program, folder string) map[string]any {
+func (manifests *packageManifests) readManifest(folder string) map[string]any {
 	name := shimtspath.RootedFilePathFromNormalized(path.Join(folder, settings.PackageFile))
 
-	text, exists := program.TSProgram.Host().FS().ReadFile(name)
+	text, exists := manifests.program.TSProgram.Host().FS().ReadFile(name)
 	if !exists {
 		return nil
 	}
 
+	manifests.texts[folder] = text
+
 	var fields map[string]any
 	if json.Unmarshal([]byte(text), &fields) != nil {
 		return nil
+	}
+
+	var texts map[string]json.RawMessage
+	if json.Unmarshal([]byte(text), &texts) != nil {
+		return nil
+	}
+
+	// The keys of these fields have an order.
+	for _, name := range []string{"exports", "imports"} {
+		if field, isGiven := texts[name]; isGiven {
+			fields[name] = orderedValue(field)
+		}
 	}
 
 	return fields
@@ -216,7 +260,7 @@ func readManifest(program *driver.Program, folder string) map[string]any {
 // package.json. It passes over a value of another kind, such as false.
 func hasExports(fields map[string]any) bool {
 	switch fields["exports"].(type) {
-	case string, []any, map[string]any:
+	case string, []any, *orderedEntries:
 		return true
 	default:
 		return false
@@ -291,7 +335,7 @@ func (manifests *packageManifests) importedModules(
 		}
 
 		around := nearestManifest(manifests.program, folder)
-		for _, target := range targetsOf(manifests.fields(around)["imports"], specifier) {
+		for _, target := range manifests.targetsOf(around, manifests.fields(around)["imports"], specifier) {
 			module := newImportedModule(around, target)
 			module.isEntry = true
 			modules = append(modules, module)
@@ -307,30 +351,6 @@ func nearestManifest(program *driver.Program, folder string) string {
 	around := program.TSProgram.GetNearestAncestorDirectoryWithPackageJson(shimtspath.RootedDirectoryPath(folder))
 
 	return cmp.Or(string(around), folder)
-}
-
-// targetsOf returns the files and packages that "exports" or "imports" of a
-// package.json gives for a name, under every condition but those of types,
-// because the options of whoever runs the program choose the conditions.
-func targetsOf(entries any, name string) []string {
-	mapped, isMap := entries.(map[string]any)
-	if !isMap || !slices.ContainsFunc(slices.Collect(maps.Keys(mapped)), isEntryName) {
-		mapped = map[string]any{wholePackage: entries}
-	}
-
-	match := matchEntry(slices.Collect(maps.Keys(mapped)), name)
-	targets := targetsIn(mapped[match.key])
-
-	// Without a * in the key, one in a target is a part of the name.
-	if strings.Contains(match.key, anyText) {
-		for index, target := range targets {
-			targets[index] = strings.ReplaceAll(target, anyText, match.text)
-		}
-	}
-
-	slices.Sort(targets)
-
-	return slices.Compact(targets)
 }
 
 // entryOf returns the key of a path in a package in "exports": "./lib/price" for
@@ -349,41 +369,12 @@ func isEntryName(key string) bool {
 	return strings.HasPrefix(key, wholePackage) || strings.HasPrefix(key, entryMark)
 }
 
-// targetsIn returns every target in the value of an entry. The value null, which
-// refuses the name, has none.
-func targetsIn(value any) []string {
-	var parts []any
+// isConditionOfRunners reports whether something else than TypeScript can follow a
+// condition.
+func isConditionOfRunners(condition string) bool {
+	name, _, _ := strings.Cut(condition, "@")
 
-	switch entry := value.(type) {
-	case string:
-		return []string{entry}
-	case []any:
-		parts = entry
-	case map[string]any:
-		parts = partsOfRunners(entry)
-	default:
-	}
-
-	var targets []string
-	for _, part := range parts {
-		targets = append(targets, targetsIn(part)...)
-	}
-
-	return targets
-}
-
-// partsOfRunners returns what the conditions of an entry lead to, without those of
-// types.
-func partsOfRunners(conditions map[string]any) []any {
-	parts := make([]any, settings.EmptyLength, len(conditions))
-
-	for condition, part := range conditions {
-		if name, _, _ := strings.Cut(condition, "@"); name != typesCondition {
-			parts = append(parts, part)
-		}
-	}
-
-	return parts
+	return name != typesCondition
 }
 
 // keyMatch is a key that matches a name, and the text that * stands for in it.

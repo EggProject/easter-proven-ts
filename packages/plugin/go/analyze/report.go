@@ -11,7 +11,14 @@ import (
 
 // finish runs the solver on every obligation and reports CP100 or CP200.
 func (analyzer *Analyzer) finish(prover *prover) {
-	known := analyzer.knownGoals(prover)
+	prover.assumeAwaited()
+
+	goals := make([]smt.Term, len(prover.obligations))
+	for index := range prover.obligations {
+		goals[index] = prover.obligations[index].goal
+	}
+
+	known := analyzer.knownGoals(prover, goals)
 
 	for index := range prover.obligations {
 		current := &prover.obligations[index]
@@ -45,11 +52,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 
 	result, solveError := prover.decide(asked)
 	if solveError != nil {
-		unproven(
-			"the solver failed: "+solveError.Error(),
-			"",
-			"reinstall "+settings.PluginPackage+" with its optional dependencies, which hold its z3 binary",
-		)
+		analyzer.reportSolverFailure(prover, current, solveError)
 
 		return
 	}
@@ -66,7 +69,13 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 	case smt.Disproved:
 		unknown := prover.unknownValues(asked)
 
-		confirmed, model := prover.confirmed(asked, unknown, result.Model)
+		confirmed, model, confirmError := prover.confirmed(asked, unknown, result.Model)
+		if confirmError != nil {
+			analyzer.reportSolverFailure(prover, current, confirmError)
+
+			return
+		}
+
 		if !confirmed {
 			unproven(
 				"the proof depends on values the prover does not analyse: "+strings.Join(descriptions(unknown), ", "),
@@ -80,6 +89,20 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		analyzer.reportDisproved(prover, current, model)
 	default:
 	}
+}
+
+// reportSolverFailure reports an obligation for which the solver gave no answer at all.
+func (analyzer *Analyzer) reportSolverFailure(prover *prover, current *obligation, solveError error) {
+	analyzer.reportUnproven(prover.file, current.node, &diagnostic.UnprovenReport{
+		Location:   analyzer.location(prover.file, current.node),
+		Function:   prover.name,
+		Obligation: current.what,
+		Condition:  current.condition,
+		Hypotheses: prover.hypothesisText,
+		Reason:     "the solver failed: " + solveError.Error(),
+		Candidate:  "",
+		Suggestion: "reinstall " + settings.PluginPackage + " with its optional dependencies, which hold its z3 binary",
+	})
 }
 
 // reportDisproved reports an obligation with its counterexample.

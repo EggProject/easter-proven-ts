@@ -9,6 +9,7 @@ import {
 } from "#scripts/settings-copies.mjs";
 import { namesDeclaredAgain, strayValues } from "#scripts/settings-checks.mjs";
 import assert from "node:assert/strict";
+import { builtinModules } from "node:module";
 import { createHash } from "node:crypto";
 import { pinnedSolvers } from "#scripts/build-solver-packages.mjs";
 import { test } from "node:test";
@@ -21,6 +22,8 @@ const settings = await import("#scripts/settings.mjs");
 const { EMPTY_LENGTH, NODE_VERSION, PROJECT_NAME, REPOSITORY_ROOT } = settings;
 const ONE_FINDING = 1;
 const LAST = -1;
+// A text with quotation marks around it is every second part between them.
+const TEXT_AND_REST = 2;
 // The documents and configurations whose versions and package names are compared. Every other one is left out, such as docs/performance.md and CHANGELOG.md, which state versions of the past.
 const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^Dockerfile$|^docs/wiki/|^\.github/(?:actions|workflows)/|^\.(?:golangci\.yml|oxlintrc\.json)$|^packages/plugin/plugin\.cjs$|^(?!tests/).*package\.json$`;
 // The package.json files of the fixtures are the input of the plugin.
@@ -278,4 +281,19 @@ await test("every package.json takes a dependency in the same version", () => {
   const changed = { dependencies: { ttsc: "0.0.1" }, name: "changed" };
   const findings = differingDependencies({ ...manifests, "new/package.json": changed }, scope);
   assert.equal(findings.length, ONE_FINDING);
+});
+
+// The plugin reads no package with the name of a module of Node.js, because Node.js never loads that package. The names with node: or _ at their start are none of packages.
+await test("the plugin knows the name of every module of Node.js", () => {
+  const [go = ""] = Object.values(
+    matching(String.raw`^packages/plugin/go/analyze/packageglobals\.go$`),
+  );
+  const lists = go.slice(
+    go.indexOf("func harmlessModules"),
+    go.indexOf("func modulesOfOtherRunners"),
+  );
+  const parts = lists.split(/["`]/u).filter((_text, index) => index % TEXT_AND_REST);
+  const known = new Set(parts.flatMap((text) => text.split(/\s+/u)));
+  const missing = builtinModules.filter((name) => !/^(?:node:|_)/u.test(name) && !known.has(name));
+  assert.deepEqual(missing, []);
 });

@@ -25,11 +25,11 @@ type textCallee struct {
 // arguments that are numbers, texts or a regular expression.
 func (prover *prover) textMethods() map[string]func(call *textCallee) value {
 	return map[string]func(call *textCallee) value{
-		"padStart":  prover.padStart,
-		"search":    prover.search,
-		sliceMethod: prover.slice,
-		splitMethod: prover.split,
-		"trim":      prover.trim,
+		"padStart":   prover.padStart,
+		searchMethod: prover.search,
+		sliceMethod:  prover.slice,
+		splitMethod:  prover.split,
+		"trim":       prover.trim,
 	}
 }
 
@@ -188,7 +188,7 @@ func (analyzer *Analyzer) expressionRuns(callee *shimast.Node, name string, argu
 
 // patternMethods are the methods of a text that take a regular expression.
 func patternMethods() []string {
-	return []string{"match", "matchAll", "replace", "replaceAll", "search", splitMethod}
+	return []string{"match", "matchAll", replaceMethod, replaceAllMethod, searchMethod, splitMethod}
 }
 
 // arePlainArguments reports whether every argument is a number, a text,

@@ -344,6 +344,9 @@ func analyzeProgram(
 	}
 
 	result := analyzer.Run()
+	if result.PackagesError != nil {
+		failureLog().Print(result.PackagesError)
+	}
 
 	solverError = copied.verified()
 	if solverError == nil {
@@ -478,6 +481,42 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 	return exitSuccess
 }
 
+// hostInput is what ttsc asks of a file outside of the project that a result rests on.
+type hostInput struct{ digest, realPath string }
+
+// hostInputs returns the files that a result rests on: those of the solver binary and
+// those of the installed packages whose code was read. An empty digest or real path is
+// that of a file that is not there.
+func hostInputs(result *analyze.Result, binary *solvers.Binary) map[string]hostInput {
+	inputs := map[string]hostInput{}
+	for name, digest := range binary.Digests {
+		inputs[name] = hostInput{digest: digest, realPath: binary.RealPaths[name]}
+	}
+
+	for name, digest := range result.PackageFiles {
+		name = filepath.FromSlash(name)
+
+		resolved, resolveError := filepath.EvalSymlinks(name)
+		if resolveError != nil {
+			resolved = ""
+		}
+
+		inputs[name] = hostInput{digest: digest, realPath: resolved}
+	}
+
+	return inputs
+}
+
+// textOrNull is the witness of ttsc for a host input, which is null for a file that is
+// not there.
+func textOrNull(text string) *string {
+	if text == "" {
+		return nil
+	}
+
+	return &text
+}
+
 // asEmitted returns the errors as an emit of the analysed program reports them: at
 // their places in the source of the user, because the text with the runtime checks
 // moves what follows a check, and with the repair that TypeScript suggests. The emit
@@ -554,22 +593,29 @@ func discard(shimtspath.RootedFilePath, string, *shimcompiler.WriteFileData) err
 }
 
 // transform prints the source-to-source envelope used by bundler adapters. It
-// declares the files of the solver binary as host inputs with their digests
-// and real paths, the proof ttsc asks of a host input, so a bundler that keeps
-// transform results runs the plugin again, and checks the binary again, when
-// one of them changes.
+// declares the files of the solver binary and those of the installed packages whose
+// code was read as host inputs with their digests and real paths, the proof ttsc
+// asks of a host input, so a bundler that keeps transform results runs the plugin
+// again, and checks the binary again, when one of them changes.
 func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary) int {
+	inputs := hostInputs(result, binary)
 	envelope := struct {
-		TypeScript         map[string]string `json:"typescript"`
-		HostInputHashes    map[string]string `json:"hostInputHashes"`
-		HostInputRealpaths map[string]string `json:"hostInputRealpaths"`
-		HostInputs         []string          `json:"hostInputs"`
+		TypeScript         map[string]string  `json:"typescript"`
+		HostInputHashes    map[string]*string `json:"hostInputHashes"`
+		HostInputRealpaths map[string]*string `json:"hostInputRealpaths"`
+		HostInputs         []string           `json:"hostInputs"`
 	}{
 		TypeScript:         map[string]string{},
-		HostInputHashes:    binary.Digests,
-		HostInputRealpaths: binary.RealPaths,
-		HostInputs:         slices.Sorted(maps.Keys(binary.Digests)),
+		HostInputHashes:    map[string]*string{},
+		HostInputRealpaths: map[string]*string{},
+		HostInputs:         slices.Sorted(maps.Keys(inputs)),
 	}
+
+	for name, input := range inputs {
+		envelope.HostInputHashes[name] = textOrNull(input.digest)
+		envelope.HostInputRealpaths[name] = textOrNull(input.realPath)
+	}
+
 	// Every analysed file is listed, unchanged ones with their own text:
 	// bundler adapters treat a missing entry as a file outside the program
 	// and leave it untransformed with a warning.

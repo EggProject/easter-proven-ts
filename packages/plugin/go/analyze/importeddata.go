@@ -139,8 +139,8 @@ func scriptInPlace(program *driver.Program, name string) string {
 // not here: it runs nothing.
 func addedExtensions() []string {
 	return []string{
-		javaScriptExtension, ".node", ".wasm", ".jsx", ".mjs", ".cjs",
-		typeScriptExtension, ".tsx", ".mts", ".cts",
+		javaScriptExtension, ".node", ".wasm", ".jsx", moduleExtension, commonExtension,
+		typeScriptExtension, typeScriptMarkupExtension, typeScriptModuleExtension, typeScriptCommonExtension,
 	}
 }
 
@@ -231,7 +231,7 @@ func (manifests *packageManifests) placesInPackage(folder string, module *import
 		}}
 	}
 
-	targets := targetsOf(fields["exports"], entryOf(module.inPackage))
+	targets := manifests.targetsOf(folder, fields["exports"], entryOf(module.inPackage))
 	places := make([]importedPlace, settings.EmptyLength, len(targets))
 
 	for _, target := range targets {

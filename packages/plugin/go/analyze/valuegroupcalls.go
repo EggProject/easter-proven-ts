@@ -470,7 +470,7 @@ func isFieldReader(function standardFunction) bool {
 
 // reflectReaders are the functions of Reflect that run no function they get.
 func reflectReaders() []string {
-	return []string{"getOwnPropertyDescriptor", "getPrototypeOf", "has", "isExtensible", "ownKeys"}
+	return []string{"getOwnPropertyDescriptor", getPrototypeMethod, "has", "isExtensible", "ownKeys"}
 }
 
 // runningOwners are the iterators: going on with one runs the code that
