@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"math"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -109,43 +108,54 @@ func (prover *prover) movesInOrder(knowledge *roundKnowledge, measures []measure
 	level := roundKnowledge{known: knowledge.known, path: slices.Clone(knowledge.path)}
 
 	for len(measures) > settings.EmptyLength {
-		weak := make([]candidate, settings.EmptyLength, len(measures))
-		for _, current := range measures {
-			weak = append(weak, candidate{term: current.weak, text: current.strict.Text})
+		isMoving := prover.neverBack(&level, measures)
+		moving := slices.DeleteFunc(slices.Clone(measures), func(current measure) bool { return !isMoving(current) })
+
+		if len(moving) == settings.EmptyLength || prover.oneMoves(&level, moving) {
+			return len(moving) > settings.EmptyLength
 		}
 
-		first := prover.holding(level.known, level.path, weak, nil)
-		if len(first) == settings.EmptyLength {
-			return false
-		}
-
-		neverBack := func(current measure) bool {
-			return slices.ContainsFunc(first, func(held candidate) bool { return held.text == current.strict.Text })
-		}
-
-		moving := slices.DeleteFunc(slices.Clone(measures), func(current measure) bool { return !neverBack(current) })
-		if prover.oneMoves(&level, moving) {
-			return true
-		}
-
-		for _, current := range moving {
-			level.path = append(level.path, smt.Not(current.strict))
-		}
+		level.path = slices.Concat(level.path, unmoved(moving))
 
 		if !prover.asksRanges {
 			return prover.anyMoves(&level, measures)
 		}
 
-		measures = slices.DeleteFunc(slices.Clone(measures), neverBack)
+		measures = slices.DeleteFunc(slices.Clone(measures), isMoving)
 	}
 
 	return false
 }
 
+// neverBack tells which of the measures never move back.
+func (prover *prover) neverBack(knowledge *roundKnowledge, measures []measure) func(current measure) bool {
+	weak := make([]candidate, settings.EmptyLength, len(measures))
+	for index := range measures {
+		weak = append(weak, candidate{term: measures[index].weak, text: measures[index].strict.Text})
+	}
+
+	held := map[string]bool{}
+	for _, never := range prover.holding(knowledge.known, knowledge.path, weak, nil) {
+		held[never.text] = true
+	}
+
+	return func(current measure) bool { return held[current.strict.Text] }
+}
+
+// unmoved says that none of the measures moves.
+func unmoved(measures []measure) []smt.Term {
+	conditions := make([]smt.Term, settings.EmptyLength, len(measures))
+	for index := range measures {
+		conditions = append(conditions, smt.Not(measures[index].strict))
+	}
+
+	return conditions
+}
+
 func (prover *prover) anyMoves(knowledge *roundKnowledge, measures []measure) bool {
 	strict := make([]candidate, settings.EmptyLength, len(measures))
-	for _, current := range measures {
-		strict = append(strict, candidate{term: current.strict, text: ""})
+	for index := range measures {
+		strict = append(strict, candidate{term: measures[index].strict, text: ""})
 	}
 
 	return len(prover.holding(knowledge.known, knowledge.path, strict, nil)) > settings.EmptyLength
@@ -156,8 +166,8 @@ func (prover *prover) anyMoves(knowledge *roundKnowledge, measures []measure) bo
 // search either the lower end rises or the upper one falls.
 func (prover *prover) oneMoves(knowledge *roundKnowledge, measures []measure) bool {
 	moving := make([]smt.Term, settings.EmptyLength, len(measures))
-	for _, current := range measures {
-		moving = append(moving, current.strict)
+	for index := range measures {
+		moving = append(moving, measures[index].strict)
 	}
 
 	return smt.EvidentInCases(prover.rangeQuery(knowledge.known, knowledge.path), smt.Or(moving...))
@@ -202,30 +212,18 @@ func (prover *prover) rangeCandidates(current *loop) []candidate {
 	atStart := prover.startQuery(current)
 
 	for _, slot := range current.changedNumbers() {
-		low, high := smt.EndsOf(atStart, slot.initial)
-
-		if !math.IsInf(low, settings.EitherSign) {
-			candidates = append(candidates, candidate{
-				term: smt.Compare(settings.GreaterOrEqual, slot.state, smt.Number(low)), text: "",
-			})
-		}
-
-		if !math.IsInf(high, settings.EitherSign) {
-			candidates = append(candidates, candidate{
-				term: smt.Compare(settings.LessOrEqual, slot.state, smt.Number(high)), text: "",
-			})
-		}
+		candidates = append(candidates, candidatesBetween("", slot.state, smt.EndsOf(atStart, slot.initial))...)
 	}
 
 	return slices.Concat(candidates, prover.comparedCandidates(current), limitCandidates(current))
 }
 
 // changedNumbers are the slots of the numbers that a round gives another value.
-func (current *loop) changedNumbers() []loopSlot {
-	var changed []loopSlot
+func (current *loop) changedNumbers() []*loopSlot {
+	var changed []*loopSlot
 
 	for _, binding := range current.bindings {
-		slot := current.slots[binding.value]
+		slot := &current.slots[binding.value]
 		if slot.state.Sort == smt.Float && slot.next.Text != slot.state.Text {
 			changed = append(changed, slot)
 		}
@@ -244,11 +242,11 @@ func limitCandidates(current *loop) []candidate {
 	var candidates []candidate
 
 	for _, part := range smt.Conjuncts(*current.guard) {
-		left, right, isFound := smt.Compared(part)
-		if isFound && mentionsOnly(part, current.stateEnd) {
-			for _, operator := range []string{settings.LessOrEqual, settings.GreaterOrEqual} {
-				candidates = append(candidates, candidate{term: smt.Compare(operator, left, right), text: ""})
-			}
+		if sides := smt.Compared(part); sides != nil && mentionsOnly(part, current.stateEnd) {
+			candidates = append(candidates,
+				candidate{term: smt.Compare(settings.LessOrEqual, sides.Left, sides.Right), text: ""},
+				candidate{term: smt.Compare(settings.GreaterOrEqual, sides.Left, sides.Right), text: ""},
+			)
 		}
 	}
 
@@ -262,31 +260,33 @@ func (prover *prover) comparedCandidates(current *loop) []candidate {
 		return nil
 	}
 
-	state := func(expression *shimast.Node) *smt.Term {
-		for _, binding := range current.bindings {
-			slot := &current.slots[binding.value]
-			if slot.state.Sort == smt.Float && prover.analyzer.variableOf(expression) == binding.symbol {
-				return &slot.state
-			}
-		}
-
-		return nil
-	}
-
 	var candidates []candidate
 
-	for _, fact := range factsWhile(goesOnWhile(current.node)) {
-		if fact.relation != isBelow && fact.relation != isAtMost {
-			continue
-		}
+	facts := slices.DeleteFunc(factsWhile(goesOnWhile(current.node)), func(fact shownFact) bool {
+		return fact.relation != isBelow && fact.relation != isAtMost
+	})
 
-		left, right := state(fact.left), state(fact.right)
+	for _, fact := range facts {
+		left, right := prover.numberIn(current, fact.left), prover.numberIn(current, fact.right)
 		if left != nil && right != nil {
 			candidates = append(candidates, candidate{term: smt.Compare(settings.LessOrEqual, *left, *right), text: ""})
 		}
 	}
 
 	return candidates
+}
+
+// numberIn is the number at the start of a round of the variable that an expression reads, or nil.
+func (prover *prover) numberIn(current *loop, expression *shimast.Node) *smt.Term {
+	read := prover.analyzer.variableOf(expression)
+
+	for _, binding := range current.bindings {
+		if slot := &current.slots[binding.value]; slot.state.Sort == smt.Float && binding.symbol == read {
+			return &slot.state
+		}
+	}
+
+	return nil
 }
 
 // keptBy are the candidates that every round keeps true, by what may be assumed
@@ -452,6 +452,20 @@ func (prover *prover) goesOnAgain(current *loop) []smt.Term {
 		return nil
 	}
 
+	read := map[string]bool{}
+	for index := range prover.reads[current.reads.start:current.reads.end] {
+		addAll(read, prover.reads[current.reads.start+index].constantsOf())
+	}
+
+	parts := slices.DeleteFunc(smt.Conjuncts(*current.guard), func(part smt.Term) bool {
+		return !mentionsOnly(part, current.stateEnd) || mentionsAny(part, read) || smt.ReadsText(part)
+	})
+
+	return smt.SubstituteAll(parts, current.nextValues())
+}
+
+// nextValues are the values that a round gives the state of a loop.
+func (current *loop) nextValues() map[string]smt.Term {
 	next := map[string]smt.Term{}
 
 	for index := range current.slots {
@@ -460,20 +474,7 @@ func (prover *prover) goesOnAgain(current *loop) []smt.Term {
 		}
 	}
 
-	read := map[string]bool{}
-	for index := range prover.reads[current.reads.start:current.reads.end] {
-		addAll(read, prover.reads[current.reads.start+index].constantsOf())
-	}
-
-	var again []smt.Term
-
-	for _, part := range smt.Conjuncts(*current.guard) {
-		if mentionsOnly(part, current.stateEnd) && !mentionsAny(part, read) && !smt.ReadsText(part) {
-			again = append(again, smt.Substitute(part, next))
-		}
-	}
-
-	return again
+	return next
 }
 
 // conditionsWithout are the conditions of a path without those that say something about a
@@ -523,7 +524,8 @@ func (prover *prover) steadyPositions(current *loop, found *growth) []int {
 		mentioned := map[string]bool{}
 		addConstants(mentioned, prover.hypotheses[position])
 
-		if prover.noted.aboutTexts[position] || read.areSteady(mentioned) || !read.isAnyOpen(mentioned) && slices.Contains(before, position) {
+		isKept := !read.isAnyOpen(mentioned) && slices.Contains(before, position)
+		if isKept || prover.noted.aboutTexts[position] || read.areSteady(mentioned) {
 			positions = append(positions, position)
 		}
 	}
@@ -543,26 +545,30 @@ func (prover *prover) constantsReadIn(current *loop, found *growth) readConstant
 
 	for index := range prover.reads[current.reads.start:current.reads.end] {
 		read := &prover.reads[current.reads.start+index]
-		if prover.analyzer.givesOwnValue(read.node) {
-			continue
-		}
 
-		kind, names := constants.open, read.constantsOf()
-		if found.isSteadyRead(read.node) {
-			kind = constants.steady
-		} else if found.foreign && read.node != nil {
-			names = read.movableOf()
-		}
-
-		// A variable that says which element is read is no value that the list gives.
-		for _, constant := range names {
-			if !read.index[constant] {
-				kind[constant] = true
-			}
+		switch {
+		case prover.analyzer.givesOwnValue(read.node):
+			// Nothing else can change it.
+		case found.isSteadyRead(read.node):
+			read.addTo(constants.steady, read.constantsOf())
+		case found.foreign && read.node != nil:
+			read.addTo(constants.open, read.movableOf())
+		default:
+			read.addTo(constants.open, read.constantsOf())
 		}
 	}
 
 	return constants
+}
+
+// addTo adds constants of a read to others. A variable that says which element is read is no value
+// that the list gives.
+func (current *readValue) addTo(kind map[string]bool, names []string) {
+	for _, constant := range names {
+		if !current.index[constant] {
+			kind[constant] = true
+		}
+	}
 }
 
 // areSteady reports whether there are constants and all of them are steady.

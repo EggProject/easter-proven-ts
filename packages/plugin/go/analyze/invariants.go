@@ -82,27 +82,38 @@ func (prover *prover) endCandidates(current *loop) []candidate {
 			continue
 		}
 
-		low, high := smt.EndsOf(atStart, slot.initial)
-		if !math.IsInf(low, settings.EitherSign) {
-			candidates = append(candidates, candidate{
-				term: smt.Compare(settings.GreaterOrEqual, slot.state, smt.Number(low)),
-				text: binding.name + " >= " + formatNumber(low) + " (its smallest value in front of the loop)",
-			})
-		}
+		ends := smt.EndsOf(atStart, slot.initial)
+		candidates = append(candidates, candidatesBetween(binding.name, slot.state, ends)...)
+	}
 
-		if !math.IsInf(high, settings.EitherSign) {
-			candidates = append(candidates, candidate{
-				term: smt.Compare(settings.LessOrEqual, slot.state, smt.Number(high)),
-				text: binding.name + " <= " + formatNumber(high) + " (its largest value in front of the loop)",
-			})
-		}
+	return candidates
+}
+
+// candidatesBetween say that a variable stays between the ends of its value in front of a loop.
+func candidatesBetween(name string, state smt.Term, ends smt.Ends) []candidate {
+	var candidates []candidate
+
+	if !math.IsInf(ends.Low, settings.EitherSign) {
+		candidates = append(candidates, candidate{
+			term: smt.Compare(settings.GreaterOrEqual, state, smt.Number(ends.Low)),
+			text: name + " >= " + formatNumber(ends.Low) + " (its smallest value in front of the loop)",
+		})
+	}
+
+	if !math.IsInf(ends.High, settings.EitherSign) {
+		candidates = append(candidates, candidate{
+			term: smt.Compare(settings.LessOrEqual, state, smt.Number(ends.High)),
+			text: name + " <= " + formatNumber(ends.High) + " (its largest value in front of the loop)",
+		})
 	}
 
 	return candidates
 }
 
 func formatNumber(number float64) string {
-	return strconv.FormatFloat(number, 'f', -1, settings.DoubleBits)
+	const everyDigit = -1
+
+	return strconv.FormatFloat(number, 'f', everyDigit, settings.DoubleBits)
 }
 
 // startQuery has what is known when a loop starts.

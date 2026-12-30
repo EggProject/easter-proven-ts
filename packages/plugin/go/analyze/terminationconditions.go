@@ -60,18 +60,12 @@ func (analyzer *Analyzer) factsOfRound(loop *shimast.Node) []shownFact {
 	}
 
 	search := analyzer.newPathSearch(func(*shimast.Node) bool { return false })
+	leaves := func(branch *shimast.Node) bool { return search.leavesLoop(branch, loop) }
 
 	// The round is over behind a statement that can start the next one.
 	for _, statement := range statementsInOrder(loop.Statement()) {
-		if statement.Kind == shimast.KindIfStatement {
-			branches := statement.AsIfStatement()
-			if search.leavesLoop(branches.ThenStatement, loop) {
-				facts = append(facts, factsOf(shownCondition{expression: branches.Expression, isTrue: false})...)
-			}
-
-			if branches.ElseStatement != nil && search.leavesLoop(branches.ElseStatement, loop) {
-				facts = append(facts, factsOf(shownCondition{expression: branches.Expression, isTrue: true})...)
-			}
+		for _, shown := range shownBehind(statement, leaves) {
+			facts = append(facts, factsOf(shown)...)
 		}
 
 		if left := search.in(statement); left.continues[loop] || !left.falls {
@@ -80,6 +74,27 @@ func (analyzer *Analyzer) factsOfRound(loop *shimast.Node) []shownFact {
 	}
 
 	return facts
+}
+
+// shownBehind are the conditions that hold behind a statement: an if statement with a branch that is
+// left, which leaves reports, lets only the other branch go on.
+func shownBehind(statement *shimast.Node, leaves func(branch *shimast.Node) bool) []shownCondition {
+	if statement.Kind != shimast.KindIfStatement {
+		return nil
+	}
+
+	var shown []shownCondition
+
+	branches := statement.AsIfStatement()
+	if leaves(branches.ThenStatement) {
+		shown = append(shown, shownCondition{expression: branches.Expression, isTrue: false})
+	}
+
+	if branches.ElseStatement != nil && leaves(branches.ElseStatement) {
+		shown = append(shown, shownCondition{expression: branches.Expression, isTrue: true})
+	}
+
+	return shown
 }
 
 // leavesLoop reports whether every path through a branch leaves a loop around it.

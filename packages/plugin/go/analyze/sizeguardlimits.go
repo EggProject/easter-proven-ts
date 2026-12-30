@@ -335,13 +335,18 @@ func (prover *prover) addOnce(current *loop, doubted *doubt, overRound func(term
 	}
 
 	for index := range reads {
-		node, bound := reads[index].node, bounds[index]
+		bound := bounds[index]
 		if places[bound.Text] == singleMember && slices.Contains(doubted.bounds, bound.Text) &&
-			node != nil && node.Kind == shimast.KindElementAccessExpression && smt.JoinsAtLeast(bound, boundsOfIndex) &&
-			prover.analyzer.loopAround(node) == current.node && enclosingFunction(node) == enclosingFunction(current.node) {
+			smt.JoinsAtLeast(bound, boundsOfIndex) && prover.readsElementOnce(current, reads[index].node) {
 			doubted.once = append(doubted.once, readOnce{bound: bound, answer: prover.freshVariable(smt.Boolean)})
 		}
 	}
+}
+
+// readsElementOnce reports whether a node reads an element once in each round of a loop.
+func (prover *prover) readsElementOnce(current *loop, node *shimast.Node) bool {
+	return node != nil && node.Kind == shimast.KindElementAccessExpression &&
+		prover.analyzer.loopAround(node) == current.node && enclosingFunction(node) == enclosingFunction(current.node)
 }
 
 // boundsOfIndex is the number of conditions that say together that an index is in the bounds of a

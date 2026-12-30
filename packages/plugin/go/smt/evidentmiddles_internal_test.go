@@ -8,21 +8,32 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
+// The numbers of the middles, beside those that the package names.
+const (
+	thirds       = 3
+	halfOfOne    = 0.5
+	oneAndAHalf  = 1.5
+	smallBound   = 100
+	smallNumbers = 4
+	comparedEnds = 2
+)
+
 // edgesOfMiddles are numbers at which a middle is rounded, and small ones.
 func edgesOfMiddles() []float64 {
-	const small = 4
-
 	edges := []float64{
-		exactIntegerBound, exactIntegerBound - 1, exactIntegerBound - 2, exactIntegerBound + 2,
-		exactIntegerBound / halves, exactIntegerBound/halves - 1, exactIntegerBound/halves + 1,
-		math.MaxFloat64, math.MaxFloat64 / halves, math.SmallestNonzeroFloat64, 3 * math.SmallestNonzeroFloat64,
-		math.Inf(settings.PositiveSign), math.NaN(), 0.5, 1.5, math.Nextafter(1, halves),
-	}
-	for number := range small {
-		edges = append(edges, float64(number), float64(number))
+		exactIntegerBound, exactIntegerBound - singleTerm, exactIntegerBound - halves, exactIntegerBound + halves,
+		exactIntegerBound / halves, exactIntegerBound/halves - singleTerm, exactIntegerBound/halves + singleTerm,
+		math.MaxFloat64, math.MaxFloat64 / halves, math.SmallestNonzeroFloat64,
+		thirds * math.SmallestNonzeroFloat64, math.Inf(settings.PositiveSign), math.NaN(),
+		halfOfOne, oneAndAHalf, math.Nextafter(singleTerm, halves),
 	}
 
-	return edges
+	small := make([]float64, smallNumbers)
+	for number := range small {
+		small[number] = float64(number)
+	}
+
+	return slices.Concat(edges, small, small)
 }
 
 func (current *questions) edge() float64 {
@@ -34,45 +45,99 @@ func (current *questions) edge() float64 {
 	return edge
 }
 
+func (current *questions) coin() bool { return one(current, []bool{true, false}) }
+
+// oneOf is the number of a constant of a question.
+func oneOf(index int) number {
+	return number{
+		term:  Variable(numberName(index), Float),
+		value: func(chosen *chosenValues) float64 { return chosen.numbers[index] },
+	}
+}
+
+func literal(value float64) number {
+	return number{term: Number(value), value: func(*chosenValues) float64 { return value }}
+}
+
+func sum(first, second number) number {
+	return calculated("+", first, second, func(left, right float64) float64 { return left + right })
+}
+
+// partOf is a number divided by one that is mostly 2, and mostly rounded.
+func (current *questions) partOf(operand number) number {
+	divisor := literal(one(current, []float64{halves, halves, halves, thirds, oneAndAHalf, singleTerm}))
+	divided := calculated("/", operand, divisor, func(left, right float64) float64 { return left / right })
+
+	if one(current, []bool{true, false, false, false}) {
+		return divided
+	}
+
+	return current.ofOneNumber(divided)
+}
+
 // middle is a number between the first two variables, in one of the forms in which programs write it.
 func (current *questions) middle() number {
-	variable := func(index int) number {
-		return number{
-			term:  Variable(numberName(index), Float),
-			value: func(chosen *chosenValues) float64 { return chosen.numbers[index] },
-		}
-	}
-	add := func(left, right number) number {
-		return calculated("+", left, right, func(left, right float64) float64 { return left + right })
-	}
-	divided := func(operand number) number {
-		divisor := one(current, []float64{halves, halves, halves, 3, 1.5, 1})
-		literal := number{term: Number(divisor), value: func(*chosenValues) float64 { return divisor }}
+	low, high := oneOf(settings.FirstElement), oneOf(settings.FirstElement+singleTerm)
 
-		return calculated("/", operand, literal, func(left, right float64) float64 { return left / right })
-	}
-	rounded := func(operand number) number {
-		if one(current, []bool{true, false, false, false}) {
-			return operand
-		}
-
-		return current.ofOneNumber(operand)
-	}
-	low, high := variable(settings.FirstElement), variable(settings.FirstElement+singleTerm)
-
-	result := rounded(divided(add(low, high)))
-	if one(current, []bool{true, false}) {
+	result := current.partOf(sum(low, high))
+	if current.coin() {
 		distance := calculated("-", high, low, func(left, right float64) float64 { return left - right })
-		result = add(low, rounded(divided(distance)))
+		result = sum(low, current.partOf(distance))
 	}
 
-	if one(current, []bool{true, false}) {
+	if current.coin() {
 		return result
 	}
 
-	step := one(current, []float64{1, -1, 0.5, halves})
+	return sum(result, literal(one(current, []float64{singleTerm, -singleTerm, halfOfOne, halves})))
+}
 
-	return add(result, number{term: Number(step), value: func(*chosenValues) float64 { return step }})
+// orderedEnds are hypotheses about the first two variables.
+func (current *questions) orderedEnds() []Term {
+	low, high := oneOf(settings.FirstElement).term, oneOf(singleTerm).term
+	order := one(current, []string{settings.LessThan, settings.LessOrEqual})
+	bound := one(current, []float64{
+		exactIntegerBound, exactIntegerBound / halves, math.MaxFloat64 / halves, smallBound,
+	})
+
+	hypotheses := []Term{
+		Compare(order, low, high), Compare(settings.LessOrEqual, high, Number(bound)),
+		Compare(settings.GreaterOrEqual, low, Number(one(current, []float64{settings.Zero, -bound}))),
+	}
+	if one(current, []bool{true, true, false}) {
+		hypotheses = append(hypotheses, IsInteger(low), IsInteger(high))
+	}
+
+	return hypotheses
+}
+
+// refutes reports whether the hypotheses of a query hold for numbers and its goal does not.
+func refutes(query *Query, numbers []float64) bool {
+	attempt := trial{
+		search:       newEvidence(query, []Term{query.Goal}),
+		computations: trialOperations(), constants: map[string]any{}, calculated: nil, values: map[string]any{},
+	}
+	for index := range query.Declarations {
+		attempt.constants[query.Declarations[index].Name] = numbers[index]
+	}
+
+	return attempt.value(query.Goal.Text) == any(false) &&
+		!slices.ContainsFunc(query.Hypotheses, func(hypothesis Term) bool {
+			return attempt.value(hypothesis.Text) != any(true)
+		})
+}
+
+// expectNoRefutation fails the test when random numbers refute a goal that is called evident.
+func (current *questions) expectNoRefutation(test *testing.T, query *Query) {
+	test.Helper()
+
+	const tries = 40
+
+	for range tries {
+		if numbers := []float64{current.edge(), current.edge()}; refutes(query, numbers) {
+			test.Fatalf("evident, but refuted by %v: %s of %v", numbers, query.Goal.Text, query.Hypotheses)
+		}
+	}
 }
 
 // TestNoFalseMiddleIsEvident verifies with random middles of random numbers that no order of a
@@ -80,65 +145,24 @@ func (current *questions) middle() number {
 func TestNoFalseMiddleIsEvident(test *testing.T) {
 	test.Parallel()
 
-	const tries, mostSeen = 40, 2
-
 	current, evident := newQuestions(settings.SeedOfQuestions), settings.EmptyLength
 
 	for range settings.RoundsOfQuestions {
-		chosen := current.values()
-		for index := range chosen.numbers {
-			chosen.numbers[index] = current.edge()
-		}
-
-		middle, end := current.middle(), current.random.IntN(mostSeen)
 		operator := one(current, []string{
 			settings.LessThan, settings.LessOrEqual, settings.GreaterThan, settings.GreaterOrEqual,
 		})
-		low, high := Variable(numberName(settings.FirstElement), Float), Variable(numberName(singleTerm), Float)
-		order := one(current, []string{settings.LessThan, settings.LessOrEqual})
-		bound := one(current, []float64{exactIntegerBound, exactIntegerBound / halves, math.MaxFloat64 / halves, 100})
-
-		hypotheses := []Term{
-			Compare(order, low, high), Compare(settings.LessOrEqual, high, Number(bound)),
-			Compare(settings.GreaterOrEqual, low, Number(one(current, []float64{0, -bound}))),
-		}
-		if one(current, []bool{true, true, false}) {
-			hypotheses = append(hypotheses, IsInteger(low), IsInteger(high))
-		}
-
 		query := &Query{
 			Declarations: []Declaration{
 				{Name: numberName(settings.FirstElement), Sort: Float}, {Name: numberName(singleTerm), Sort: Float},
 			},
-			Hypotheses: hypotheses, Goal: BooleanLiteral(true), Observe: nil, Limit: settings.EmptyLength,
+			Goal:       Compare(operator, current.middle().term, oneOf(current.random.IntN(comparedEnds)).term),
+			Hypotheses: current.orderedEnds(), Observe: nil, Limit: settings.EmptyLength,
 		}
 
-		goal := Compare(operator, middle.term, Variable(numberName(end), Float))
-		if !EvidentInCases(query, goal) {
-			continue
-		}
+		if EvidentInCases(query, query.Goal) {
+			evident++
 
-		evident++
-
-		for range tries {
-			for index := range chosen.numbers {
-				chosen.numbers[index] = current.edge()
-			}
-
-			attempt := trial{
-				search:       newEvidence(query, []Term{goal}),
-				computations: trialOperations(), constants: map[string]any{}, calculated: nil,
-				values: map[string]any{},
-			}
-			for index := range mostSeen {
-				attempt.constants[numberName(index)] = chosen.numbers[index]
-			}
-
-			if attempt.value(goal.Text) == false && !slices.ContainsFunc(hypotheses, func(hypothesis Term) bool {
-				return attempt.value(hypothesis.Text) != true
-			}) {
-				test.Fatalf("evident, but refuted by %v: %s of %v", chosen.numbers, goal.Text, hypotheses)
-			}
+			current.expectNoRefutation(test, query)
 		}
 	}
 

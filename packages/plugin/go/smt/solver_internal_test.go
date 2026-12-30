@@ -132,7 +132,8 @@ func TestTheSameQuestionRunsTheSolverOnce(test *testing.T) {
 
 	for _, goal := range []string{known, known, other, known} {
 		result, checkError := solver.Check(&Query{
-			Declarations: nil, Hypotheses: nil, Observe: nil, Limit: settings.EmptyLength, Goal: Variable(goal, Boolean),
+			Declarations: nil, Hypotheses: nil, Observe: nil, Limit: settings.EmptyLength,
+			Goal: Variable(goal, Boolean),
 		})
 		if checkError != nil || result.Status != Proved {
 			test.Fatalf("got %v and %v, want an answer", result, checkError)

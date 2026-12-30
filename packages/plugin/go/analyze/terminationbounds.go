@@ -24,11 +24,11 @@ type boundsQuestion struct {
 	analyzer *Analyzer
 	target   *shimast.Node
 	numbers  map[*shimast.Symbol]smt.Term
-	query    smt.Query
 	// lengths are those of the list of the write that the conditions read.
 	lengths []smt.Term
 	// shown are the texts of the conditions, which often are the goal itself.
 	shown []string
+	query smt.Query
 }
 
 // atPlace is where an expression was evaluated, and the end of the code that can have run from
@@ -49,7 +49,10 @@ func (found *growth) staysInBounds(target, index *shimast.Node, list *shimast.Sy
 
 	question := &boundsQuestion{
 		analyzer: found.analyzer, target: target, numbers: map[*shimast.Symbol]smt.Term{},
-		query:   smt.Query{Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil, Limit: settings.EmptyLength},
+		query: smt.Query{
+			Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil,
+			Limit: settings.EmptyLength,
+		},
 		lengths: nil, shown: nil,
 	}
 	end := endOfStatement(target)

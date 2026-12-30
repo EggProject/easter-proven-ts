@@ -231,7 +231,7 @@ func (search *evidence) ordered(known *facts, text, head string, arguments []str
 		return result
 	}
 
-	if found, isMiddle := search.middleOf(known, text); isMiddle {
+	if found := search.middleOf(known, text); found != nil {
 		low, high := search.rangeOf(known, found.low), search.rangeOf(known, found.high)
 		result.low, result.high = low.low, high.high
 	}
@@ -451,12 +451,10 @@ func (search *evidence) shiftedFrom(known *facts, start string, distance numberR
 		order = search.compare(known, start, other)
 	}
 
-	possible := distance.passedOutcomes(order)
 	base := search.rangeOf(known, start)
 
-	// The sum differs from the start on the side that is away from the other number.
-	if base.isFinite() && (order&less == noOutcome && distance.low >= base.spacing() ||
-		order&greater == noOutcome && distance.high <= -base.spacing()) {
+	possible := distance.passedOutcomes(order)
+	if base.isFinite() && distance.leaves(base.spacing(), order) {
 		possible &^= equal
 	}
 
@@ -465,6 +463,12 @@ func (search *evidence) shiftedFrom(known *facts, start string, distance numberR
 	}
 
 	return possible
+}
+
+// leaves reports whether a distance is so large that a start, which stands on one side of another
+// number or on it, is on this side after it.
+func (known numberRange) leaves(spacing float64, order outcomes) bool {
+	return order&less == noOutcome && known.low >= spacing || order&greater == noOutcome && known.high <= -spacing
 }
 
 // shiftedOutcomes are the possible outcomes of the comparison of start + distance with the

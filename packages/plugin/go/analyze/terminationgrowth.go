@@ -298,11 +298,12 @@ func (found *growth) inDeletion(node *shimast.Node) {
 // inLiteral searches the getters that a pattern such as ({ price: last } = box) runs.
 func (found *growth) inLiteral(literal *shimast.Node) {
 	for _, name := range found.analyzer.namesReadBy(literal) {
-		if name.node.Kind == shimast.KindSpreadAssignment {
+		switch {
+		case name.node.Kind == shimast.KindSpreadAssignment:
 			found.inRest(assignedValue(literal))
-		} else if name.symbol == nil || isDeclaredOutside(name.symbol) && !found.analyzer.isGlobalLibrary(name.node) {
+		case name.symbol == nil || isDeclaredOutside(name.symbol) && !found.analyzer.isGlobalLibrary(name.node):
 			found.unknown = true
-		} else {
+		default:
 			found.inAccessors(name.symbol.Name(), readAccess)
 		}
 	}
@@ -349,7 +350,8 @@ func makesPlainClass(class *shimast.Node) bool {
 
 	return extendedClass(class) == nil && class.ModifierFlags()&runsAtOnce == noFlags &&
 		!slices.ContainsFunc(class.Members(), func(member *shimast.Node) bool {
-			return member.Kind == shimast.KindClassStaticBlockDeclaration || member.ModifierFlags()&runsAtOnce != noFlags ||
+			return member.Kind == shimast.KindClassStaticBlockDeclaration ||
+				member.ModifierFlags()&runsAtOnce != noFlags ||
 				member.Name() != nil && member.Name().Kind == shimast.KindComputedPropertyName
 		})
 }

@@ -280,9 +280,9 @@ func sameNumbers(left, right number) condition {
 
 // randomQuestion are some hypotheses, a goal, and their query.
 type randomQuestion struct {
+	goal       condition
 	hypotheses []condition
 	query      Query
-	goal       condition
 }
 
 func (current *questions) next() *randomQuestion {

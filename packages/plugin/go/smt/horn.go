@@ -205,22 +205,28 @@ func MeasuresJoinedText(current Term) bool {
 	return HasPart(current, []string{"(str.len (" + joinedText + settings.Space})
 }
 
-// Compared are the two sides of the first equality of two numbers in a term.
-func Compared(current Term) (Term, Term, bool) {
+// Sides are the two sides of a comparison.
+type Sides struct{ Left, Right Term }
+
+// Compared are the two sides of the first equality of two numbers in a term, or nil.
+func Compared(current Term) *Sides {
 	content := opened(current)
 
 	parts := listParts(content.Text)
 	if len(parts) > rightOperand && parts[settings.FirstElement] == floatEqual {
-		return termWith(parts[leftOperand], Float, content.uses), termWith(parts[rightOperand], Float, content.uses), true
-	}
-
-	for _, part := range parts {
-		if left, right, isFound := Compared(termWith(part, Boolean, content.uses)); isFound {
-			return left, right, true
+		return &Sides{
+			Left:  termWith(parts[leftOperand], Float, content.uses),
+			Right: termWith(parts[rightOperand], Float, content.uses),
 		}
 	}
 
-	return current, current, false
+	for _, part := range parts {
+		if found := Compared(termWith(part, Boolean, content.uses)); found != nil {
+			return found
+		}
+	}
+
+	return nil
 }
 
 // JoinsAtLeast reports whether a term says in one conjunction that so many conditions hold.

@@ -104,7 +104,8 @@ func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 			smt.Arithmetic(settings.Subtraction, smt.Arithmetic("+", left, right), right),
 			left,
 		),
-		Observe: []smt.Observed{{Label: leftName, Term: left}, {Label: rightName, Term: right}}, Limit: settings.EmptyLength,
+		Observe: []smt.Observed{{Label: leftName, Term: left}, {Label: rightName, Term: right}},
+		Limit:   settings.EmptyLength,
 	}
 
 	result := check(test, newSolver(test), &query)
@@ -275,7 +276,8 @@ func solveMathCall(test *testing.T, solver *smt.Solver, call mathCall) string {
 		Declarations: []smt.Declaration{{Name: resultName, Sort: smt.Float}},
 		Hypotheses:   []smt.Term{smt.Equal(smt.Variable(resultName, smt.Float), encoded)},
 		Goal:         smt.BooleanLiteral(false),
-		Observe:      []smt.Observed{{Label: resultName, Term: smt.Variable(resultName, smt.Float)}}, Limit: settings.EmptyLength,
+		Observe:      []smt.Observed{{Label: resultName, Term: smt.Variable(resultName, smt.Float)}},
+		Limit:        settings.EmptyLength,
 	}
 
 	result := check(test, solver, &query)
@@ -446,7 +448,8 @@ func TestStringLengthOfConcatenationIsDecided(test *testing.T) {
 			nonEmpty,
 			smt.IfThenElse(smt.Equal(first, second), smt.StringLiteral(""), first),
 		),
-		Observe: []smt.Observed{{Label: firstName, Term: first}, {Label: secondName, Term: second}}, Limit: settings.EmptyLength,
+		Observe: []smt.Observed{{Label: firstName, Term: first}, {Label: secondName, Term: second}},
+		Limit:   settings.EmptyLength,
 	})
 	if result.Status != smt.Disproved {
 		test.Fatalf(expectedCounterexample, result)

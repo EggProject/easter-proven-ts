@@ -13,13 +13,14 @@ type facts struct {
 	truths map[string]truth
 	ranges map[string]numberRange
 	orders map[string]outcomes
+	// answers are the results that were found out since the last change. A part of a term stands in
+	// many places, and each place asks for it again.
+	answers answers
+	// version counts the changes.
+	version int
 	// impossible says that the facts exclude each other.
 	impossible bool
 	changed    bool
-	// version counts the changes, and answers are the results that were found out since the last
-	// one. A part of a term stands in many places, and each place asks for it again.
-	version int
-	answers answers
 }
 
 // answers are the results for terms, as long as the facts stay as they are.
@@ -50,7 +51,8 @@ func (known *facts) found() *answers {
 
 	if known.answers.truths == nil || known.answers.version != version {
 		known.answers = answers{
-			truths: map[string]truth{}, ranges: map[string]numberRange{}, outcomes: map[string]outcomes{}, version: version,
+			truths: map[string]truth{}, ranges: map[string]numberRange{}, outcomes: map[string]outcomes{},
+			version: version,
 		}
 	}
 

@@ -497,19 +497,30 @@ func (prover *prover) comparePart(source *partSource, result value) value {
 		length := prover.snapshotOf(result.array).length
 		prover.noted.resultLengths[source.callee.Parent] = length
 		prover.assumePart(source, length)
-	case source.size.term.Sort == smt.String:
-		if result.isScalar() && !result.mayBeAbsent() && result.term.Sort == smt.String {
-			prover.assumeText(
-				source.lengthOfPart(result.term, source.leavesOut()), nodeText(prover.file, source.callee)+partLengthLabel,
-			)
-		}
-	case result.isScalar() && !result.mayBeAbsent() && result.term.Sort == smt.String:
-		prover.assumePart(source, prover.lengthOfText(result.term, nodeText(prover.file, source.callee)+"(...)"))
+	case isPresentValue(&result, smt.String):
+		prover.compareTextPart(source, result.term)
 	default:
 		// How long the result is, is not known.
 	}
 
 	return result
+}
+
+// compareTextPart says how long the part of a text is. A text that is asked for as itself is compared
+// as one, too.
+func (prover *prover) compareTextPart(source *partSource, part smt.Term) {
+	label := nodeText(prover.file, source.callee)
+
+	if source.size.term.Sort == smt.String {
+		prover.assumeText(source.lengthOfPart(part, source.leavesOut()), label+partLengthLabel)
+	} else {
+		prover.assumePart(source, prover.lengthOfText(part, label+"(...)"))
+	}
+}
+
+// isPresentValue reports whether a value is one of a sort that is never undefined.
+func isPresentValue(current *value, sort smt.Sort) bool {
+	return current.isScalar() && !current.mayBeAbsent() && current.term.Sort == sort
 }
 
 // assumePart says how long the part is that a method gave.
@@ -610,7 +621,8 @@ func (prover *prover) assumeText(fact smt.Term, label string) {
 // SHORTCUT: a loop does not learn the place, because z3 does not decide the questions about it
 // within minutes; when the ranges of the numbers alone show that a search goes on behind the last place.
 func (prover *prover) noteFound(source *partSource, result value) {
-	if source.size.term.Sort != smt.Float || len(source.arguments) == settings.EmptyLength || !result.isScalar() || result.mayBeAbsent() {
+	if source.size.term.Sort != smt.Float || len(source.arguments) == settings.EmptyLength ||
+		!isPresentValue(&result, smt.Float) {
 		return
 	}
 
@@ -618,27 +630,37 @@ func (prover *prover) noteFound(source *partSource, result value) {
 		smt.IsSafeInteger(result.term),
 		smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(notFound)),
 	}
-	isFound := smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(settings.Zero))
 
 	// An empty text is also found behind the last letter, and there in front of a start that is
 	// larger than the length.
-	isWithin := source.isList || smt.IsFilledLiteral(source.arguments[settings.FirstArgument].term)
-	if isWithin {
-		facts = append(facts, implies(isFound, smt.Compare(settings.LessThan, result.term, source.size.term)))
-	}
-
-	if isWithin && source.method == indexOfMethod && len(source.arguments) > settings.SecondArgument {
-		start := source.arguments[settings.SecondArgument]
-		if start.isScalar() && !start.mayBeAbsent() && start.term.Sort == smt.Float {
-			facts = append(facts, smt.Or(
-				smt.Equal(result.term, smt.Number(notFound)), smt.Not(smt.IsInteger(start.term)),
-				smt.Compare(settings.LessThan, start.term, smt.Number(settings.Zero)),
-				smt.Compare(settings.GreaterOrEqual, result.term, start.term),
-			))
-		}
+	if source.isList || smt.IsFilledLiteral(source.arguments[settings.FirstArgument].term) {
+		facts = append(facts, implies(
+			smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(settings.Zero)),
+			smt.Compare(settings.LessThan, result.term, source.size.term),
+		))
+		facts = append(facts, source.foundBehindStart(result.term)...)
 	}
 
 	prover.assume(facts, nodeText(prover.file, source.callee)+"(...): the place of a found text or element")
+}
+
+// foundBehindStart says that indexOf finds nothing in front of the place where it starts, when the
+// call gives one.
+func (source *partSource) foundBehindStart(place smt.Term) []smt.Term {
+	if source.method != indexOfMethod || len(source.arguments) <= settings.SecondArgument {
+		return nil
+	}
+
+	start := source.arguments[settings.SecondArgument]
+	if !isPresentValue(&start, smt.Float) {
+		return nil
+	}
+
+	return []smt.Term{smt.Or(
+		smt.Equal(place, smt.Number(notFound)), smt.Not(smt.IsInteger(start.term)),
+		smt.Compare(settings.LessThan, start.term, smt.Number(settings.Zero)),
+		smt.Compare(settings.GreaterOrEqual, place, start.term),
+	)}
 }
 
 // takesElement reports whether the method takes an element out of the list itself.

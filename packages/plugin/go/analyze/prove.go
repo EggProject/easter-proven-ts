@@ -31,11 +31,6 @@ type prover struct {
 	// being assigned (evaluateTarget).
 	targets map[*shimast.Node]value
 	file    *shimast.SourceFile
-	// asksRanges says that the candidates are decided by the ranges of the numbers alone. z3
-	// can need minutes for a number that is divided and rounded.
-	asksRanges bool
-	// asksMeasures says that z3 is asked whether a measure of a loop moves, which has a small limit.
-	asksMeasures bool
 	// scope is the function being proven, or the top level of the file.
 	scope *shimast.Node
 	// groups are the values of the scope that can share an object; nil until a
@@ -163,6 +158,11 @@ type prover struct {
 	// returnShape is Type, and a returned expression is proven by the value
 	// it resolves to.
 	resolves bool
+	// asksRanges says that the candidates are decided by the ranges of the numbers alone. z3
+	// can need minutes for a number that is divided and rounded.
+	asksRanges bool
+	// asksMeasures says that z3 is asked whether a measure of a loop moves, which has a small limit.
+	asksMeasures bool
 }
 
 // newProver makes the prover of a scope, which runs code, whose nodes can be nil.
@@ -173,13 +173,8 @@ func (analyzer *Analyzer) newProver(
 	prover := &prover{
 		analyzer:       analyzer,
 		file:           file,
-		asksRanges:     false,
-		asksMeasures:   false,
 		scope:          scope,
 		spreads:        map[*shimast.Node]value{},
-		exposedSources: nil,
-		exposing:       nil,
-		exposedObjects: nil,
 		name:           name,
 		state:          newSharedMap[*shimast.Symbol, value](),
 		declared:       map[*shimast.Symbol]*shape{},
@@ -215,7 +210,8 @@ func (analyzer *Analyzer) newProver(
 
 		passingToLibrary: false, exposedAround: nil,
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
-		readByIndex: false, groups: nil,
+		readByIndex: false, groups: nil, asksRanges: false, asksMeasures: false,
+		exposedSources: nil, exposing: nil, exposedObjects: nil,
 
 		unrolledPosition: notUnrolling,
 

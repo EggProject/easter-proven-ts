@@ -102,29 +102,24 @@ func (analyzer *Analyzer) isPlainSearch(call *shimast.Node) bool {
 // onlyAssignment is the assignment with =, or the declaration, in the rounds of a loop that
 // gives a variable its value, when no other code writes the variable while the loop runs, or nil.
 func (analyzer *Analyzer) onlyAssignment(loop *shimast.Node, variable *shimast.Symbol) *shimast.Node {
-	var search *shimast.Node
+	written := slices.DeleteFunc(slices.Clone(analyzer.usesOf(variable)), func(use *shimast.Node) bool {
+		return !isWriteTarget(use) || standsBeside(loop, use)
+	})
+	declaration := variable.ValueDeclaration()
 
-	if declaration := variable.ValueDeclaration(); !standsBeside(loop, declaration) {
-		if !repeatsIn(loop, declaration) || givenBy(declaration) == nil {
+	switch {
+	case standsBeside(loop, declaration):
+		if len(written) != singleMember || outerFunction(written[settings.FirstElement]) != outerFunction(loop) ||
+			assignedValue(written[settings.FirstElement]) == nil {
 			return nil
 		}
 
-		search = declaration
+		return withOuter(written[settings.FirstElement]).Parent
+	case len(written) == settings.EmptyLength && repeatsIn(loop, declaration) && givenBy(declaration) != nil:
+		return declaration
+	default:
+		return nil
 	}
-
-	for _, use := range analyzer.usesOf(variable) {
-		if !isWriteTarget(use) || standsBeside(loop, use) {
-			continue
-		}
-
-		if outerFunction(use) != outerFunction(loop) || search != nil || assignedValue(use) == nil {
-			return nil
-		}
-
-		search = withOuter(use).Parent
-	}
-
-	return search
 }
 
 // standsBeside reports whether code of the function around a loop runs outside of the

@@ -125,6 +125,7 @@ func shownInBranch(node, condition, whenTrue, whenFalse *shimast.Node) []shownCo
 // goes on nowhere in the block: the statement runs only behind the other branch.
 func (analyzer *Analyzer) shownByLeaving(statements []*shimast.Node, node *shimast.Node) []shownCondition {
 	search := analyzer.newPathSearch(func(*shimast.Node) bool { return false })
+	leaves := func(branch *shimast.Node) bool { return !search.in(branch).falls }
 
 	var shown []shownCondition
 
@@ -133,19 +134,7 @@ func (analyzer *Analyzer) shownByLeaving(statements []*shimast.Node, node *shima
 			break
 		}
 
-		if statement.Kind != shimast.KindIfStatement {
-			continue
-		}
-
-		branches := statement.AsIfStatement()
-
-		if !search.in(branches.ThenStatement).falls {
-			shown = append(shown, shownCondition{expression: branches.Expression, isTrue: false})
-		}
-
-		if branches.ElseStatement != nil && !search.in(branches.ElseStatement).falls {
-			shown = append(shown, shownCondition{expression: branches.Expression, isTrue: true})
-		}
+		shown = append(shown, shownBehind(statement, leaves)...)
 	}
 
 	return shown

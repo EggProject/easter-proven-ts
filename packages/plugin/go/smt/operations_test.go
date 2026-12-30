@@ -316,7 +316,8 @@ func provesEach(test *testing.T, count int, statement func(index int) (string, [
 	}
 
 	result := check(test, newSolver(test), &smt.Query{
-		Declarations: declarations, Hypotheses: nil, Goal: smt.And(goals...), Observe: observed, Limit: settings.EmptyLength,
+		Declarations: declarations, Hypotheses: nil, Goal: smt.And(goals...), Observe: observed,
+		Limit: settings.EmptyLength,
 	})
 	if result.Status == smt.Proved {
 		return

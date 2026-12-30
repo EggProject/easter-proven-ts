@@ -77,18 +77,19 @@ func (prover *prover) takesFromPath(loop *shimast.Node, variable *shimast.Symbol
 	}
 
 	receiver := skipOuter(call.Expression()).Expression()
-	if outerAssertion(receiver) != nil {
-		return false
-	}
-
 	taken := &takenList{prover: prover, found: found, list: skipOuter(receiver)}
+	isTaking := func(node *shimast.Node) bool { return node == call && !isCaught(node, loop) }
+
+	return outerAssertion(receiver) == nil && taken.isPlainList() && taken.staysOne() && taken.getsNothing() &&
+		taken.isTakenByCall(call) && analyzer.everyRound(loop, isTaking) && taken.checksFall(taken.list)
+}
+
+// isPlainList reports whether the list has the operations of the library.
+func (taken *takenList) isPlainList() bool {
+	analyzer := taken.prover.analyzer
 
 	return analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(taken.list)) &&
-		analyzer.replacedOperationOf(taken.list) == "" && taken.staysOne() && taken.getsNothing() &&
-		taken.isTakenByCall(call) && analyzer.everyRound(loop, func(node *shimast.Node) bool {
-		return node == call && !isCaught(node, loop)
-	}) &&
-		taken.checksFall(taken.list)
+		analyzer.replacedOperationOf(taken.list) == ""
 }
 
 // onlyTaking is the call of pop or shift that gives a variable its value, when nothing else

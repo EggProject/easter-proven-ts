@@ -164,7 +164,8 @@ func (prover *prover) emptiesList(loop *shimast.Node, list *shimast.Symbol) bool
 			call := callOnReceiver(node)
 
 			return call != nil && len(call.Arguments()) == settings.EmptyLength &&
-				(prover.analyzer.isListCall(call, list, popMethod) || prover.analyzer.isListCall(call, list, shiftMethod))
+				(prover.analyzer.isListCall(call, list, popMethod) ||
+					prover.analyzer.isListCall(call, list, shiftMethod))
 		})
 }
 
