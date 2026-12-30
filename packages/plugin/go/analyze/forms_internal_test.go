@@ -118,11 +118,14 @@ func TestPassedNamesAreReported(test *testing.T) {
 	}
 }
 
+// loadedMain is the file that the program of loadedFiles starts with.
+const loadedMain = "main.ts"
+
 // loaded is an analyzer for a program of one file.
 func loaded(test *testing.T, text string) *Analyzer {
 	test.Helper()
 
-	return loadedFiles(test, map[string]string{"main.ts": text})
+	return loadedFiles(test, map[string]string{loadedMain: text})
 }
 
 // loadedFiles is an analyzer for a program of some files; main.ts names the others.

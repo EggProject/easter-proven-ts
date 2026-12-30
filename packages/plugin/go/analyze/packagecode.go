@@ -88,6 +88,10 @@ type packageCode struct {
 	otherFiles map[string]otherFiles
 	// changeable are the folders with the answer of canBeChanged.
 	changeable map[string]bool
+	// files are the files of the program of the packages in each folder of a called package.
+	files map[string][]*shimast.SourceFile
+	// again are the names that the modules of the project take from others with export *.
+	again map[*shimast.Symbol]exportsAgain
 	// misread are the files with another text than the one that TypeScript read.
 	misread map[string]bool
 	// unproven are the notes of noteUnproven.
@@ -108,6 +112,7 @@ func (analyzer *Analyzer) provePackageCode() error {
 	var packaged *Analyzer
 	if program != nil {
 		packaged = New(program, analyzer.workingDirectory, analyzer.options, analyzer.solver)
+		analyzer.packages.addFiles(program)
 	}
 
 	for _, function := range analyzer.packages.functions {
@@ -125,32 +130,45 @@ func (analyzer *Analyzer) provePackageCode() error {
 // package.json, and those that were looked for and are not there, because one that comes
 // later can run in the place of a proven one.
 func (analyzer *Analyzer) restsOnResolution() {
-	called := analyzer.packages.calledFolders()
-	isCalled := func(name string) bool {
-		return slices.ContainsFunc(called, func(folder string) bool { return isInFolder(name, folder) })
-	}
-
+	places := analyzer.packages.calledFolders()
 	manifests := analyzer.projectFiles.manifests
 
-	for _, folder := range slices.DeleteFunc(slices.Collect(maps.Keys(manifests.known)), func(name string) bool {
-		return !isCalled(name)
-	}) {
-		analyzer.packages.restsOnManifest(manifests, folder)
+	for folder := range manifests.known {
+		if len(foldersAround(folder, places)) > settings.EmptyLength {
+			analyzer.packages.restsOnManifest(manifests, folder)
+		}
 	}
 
-	analyzer.restsOnNearerFolders()
+	analyzer.restsOnNearerFolders(places)
 
 	for key := range manifests.absent.Range {
-		if name, isText := key.(string); isText && isCalled(name) && !folderExists(analyzer.program, name) {
+		if name, isText := key.(string); isText && isOfPlace(name, places) && !folderExists(analyzer.program, name) {
 			analyzer.packages.digests[name] = ""
 		}
 	}
 }
 
+// isOfPlace reports whether a file lies in one of some folders, or can run in the place of
+// one: node_modules/prices.web.js in that of node_modules/prices.
+func isOfPlace(name string, places map[string]bool) bool {
+	if len(foldersAround(name, places)) > settings.EmptyLength {
+		return true
+	}
+
+	for path.Ext(name) != "" {
+		name = strings.TrimSuffix(name, path.Ext(name))
+		if places[name] {
+			return true
+		}
+	}
+
+	return false
+}
+
 // restsOnNearerFolders notes that no other copy of a called package is nearer to a file that
-// imports it, also to the JavaScript in the folder of outDir. An installed package always has
-// a package.json.
-func (analyzer *Analyzer) restsOnNearerFolders() {
+// imports it, also to the JavaScript in the folder of outDir, and adds the folders where one
+// would be. An installed package always has a package.json.
+func (analyzer *Analyzer) restsOnNearerFolders(places map[string]bool) {
 	names := map[string]bool{}
 	for _, function := range analyzer.packages.functions {
 		names[function.packageName] = true
@@ -162,13 +180,14 @@ func (analyzer *Analyzer) restsOnNearerFolders() {
 				break
 			}
 
+			places[folder] = true
 			analyzer.packages.digests[path.Join(folder, settings.PackageFile)] = ""
 		}
 	}
 }
 
 // calledFolders are the folders of the packages whose functions the project calls.
-func (code *packageCode) calledFolders() []string {
+func (code *packageCode) calledFolders() map[string]bool {
 	folders := map[string]bool{}
 	for _, function := range code.functions {
 		folders[function.folder] = true
@@ -176,7 +195,18 @@ func (code *packageCode) calledFolders() []string {
 
 	delete(folders, "")
 
-	return slices.Collect(maps.Keys(folders))
+	return folders
+}
+
+// addFiles notes the files of the program of the packages by the called folders around them.
+func (code *packageCode) addFiles(program *driver.Program) {
+	called := code.calledFolders()
+
+	for _, file := range program.SourceFiles() {
+		for _, folder := range foldersAround(string(file.FileName()), called) {
+			code.files[folder] = append(code.files[folder], file)
+		}
+	}
 }
 
 // restsOnManifest notes the package.json that was read in a folder, or that it has none.
@@ -269,7 +299,8 @@ func newPackageCode() *packageCode {
 	return &packageCode{
 		called: map[*shimast.Node]*packageFunction{}, functions: nil, digests: map[string]string{}, unproven: nil,
 		otherFiles: map[string]otherFiles{}, changeable: map[string]bool{}, misread: map[string]bool{},
-		named: map[packageFunctionName][]*packageFunction{},
+		named: map[packageFunctionName][]*packageFunction{}, files: map[string][]*shimast.SourceFile{},
+		again: map[*shimast.Symbol]exportsAgain{},
 	}
 }
 
@@ -379,7 +410,7 @@ type calledName struct {
 func (analyzer *Analyzer) addCall(
 	code *packageCode, known map[calledName]*packageFunction, call *shimast.Node,
 ) {
-	imported, isImported := analyzer.importOf(call.Expression())
+	imported, isImported := analyzer.importOf(code, call.Expression())
 	if !isImported || analyzer.options.Excluded(newImportedModule("", imported.specifier).packageName) {
 		return
 	}
@@ -490,11 +521,31 @@ func (manifests *packageManifests) foldersOfPackage(importing *shimast.SourceFil
 			continue
 		}
 
+		found = append(found, manifests.nearerFiles(module)...)
+
 		nearest := folders[settings.FirstElement]
 		if actual := realPath(manifests.program, nearest); !known[actual] {
 			known[actual] = true
 
 			found = append(found, nearest)
+		}
+	}
+
+	return found
+}
+
+// nearerFiles are the places nearer than the folder of a package where a file has its name,
+// such as src/node_modules/prices.js, which require and bundlers take first.
+func (manifests *packageManifests) nearerFiles(module *importedModule) []string {
+	var found []string
+
+	for folder := range foldersOfModules(module) {
+		if folderExists(manifests.program, folder) {
+			break
+		}
+
+		if manifests.isFile(folder) || len(manifests.filesOfTools(folder)) > settings.EmptyLength {
+			found = append(found, folder)
 		}
 	}
 

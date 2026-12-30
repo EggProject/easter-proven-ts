@@ -57,7 +57,7 @@ func (entries *orderedEntries) readEntry(decoder *json.Decoder) error {
 	}
 
 	name := fmt.Sprint(key)
-	if !slices.Contains(entries.keys, name) {
+	if _, isKnown := entries.values[name]; !isKnown {
 		entries.keys = append(entries.keys, name)
 	}
 

@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -36,7 +35,13 @@ type importFollower struct {
 	// followed are the names that are being followed, because a file can export its own
 	// names again.
 	followed map[exportedName]bool
+	// again is that of packageCode.
+	again map[*shimast.Symbol]exportsAgain
 }
+
+// exportsAgain are the statements export * from "prices" of a module by the names that each
+// of them gives.
+type exportsAgain map[string][]*shimast.Node
 
 // exportedName is a name that a module exports, or a symbol without one.
 type exportedName struct {
@@ -45,8 +50,8 @@ type exportedName struct {
 }
 
 // importOf is the name of a package that an expression stands for.
-func (analyzer *Analyzer) importOf(node *shimast.Node) (packageImport, bool) {
-	follower := &importFollower{analyzer: analyzer, followed: map[exportedName]bool{}}
+func (analyzer *Analyzer) importOf(code *packageCode, node *shimast.Node) (packageImport, bool) {
+	follower := &importFollower{analyzer: analyzer, followed: map[exportedName]bool{}, again: code.again}
 	found := follower.expression(node)
 
 	// Only a package that is a function itself, by export = in its types, can be called
@@ -260,8 +265,8 @@ func (follower *importFollower) export(module *shimast.Symbol, name string) *imp
 		return follower.symbol(own)
 	}
 
-	for _, statement := range module.ValueDeclaration().AsSourceFile().Statements.Nodes {
-		if found := follower.exportedAgain(statement, name); found != nil {
+	for _, statement := range follower.exportedAgain(module)[name] {
+		if found := follower.imported(statement.ModuleSpecifier(), name); found != nil {
 			return found
 		}
 	}
@@ -269,19 +274,37 @@ func (follower *importFollower) export(module *shimast.Symbol, name string) *imp
 	return nil
 }
 
-// exportedAgain follows a name through export * from a module that has it.
-func (follower *importFollower) exportedAgain(statement *shimast.Node, name string) *importedValue {
-	if name == defaultExport || statement.Kind != shimast.KindExportDeclaration ||
-		statement.AsExportDeclaration().ExportClause != nil {
-		return nil
+// exportedAgain are the names that a module takes from others with export *. They are read
+// once for each module, because a project calls many names of one such file.
+func (follower *importFollower) exportedAgain(module *shimast.Symbol) exportsAgain {
+	known, isKnown := follower.again[module]
+	if isKnown {
+		return known
 	}
 
-	module := follower.analyzer.checker.GetSymbolAtLocation(statement.ModuleSpecifier())
+	known = exportsAgain{}
 
-	if module == nil || !slices.ContainsFunc(follower.analyzer.checker.GetExportsOfModule(module),
-		func(exported *shimast.Symbol) bool { return exported.Name() == name }) {
-		return nil
+	for _, statement := range module.ValueDeclaration().AsSourceFile().Statements.Nodes {
+		if statement.Kind == shimast.KindExportDeclaration && statement.AsExportDeclaration().ExportClause == nil {
+			known.add(follower.analyzer, statement)
+		}
 	}
 
-	return follower.imported(statement.ModuleSpecifier(), name)
+	delete(known, defaultExport)
+
+	follower.again[module] = known
+
+	return known
+}
+
+// add adds the names that a statement export * from "prices" gives.
+func (again exportsAgain) add(analyzer *Analyzer, statement *shimast.Node) {
+	source := analyzer.checker.GetSymbolAtLocation(statement.ModuleSpecifier())
+	if source == nil {
+		return
+	}
+
+	for _, exported := range analyzer.checker.GetExportsOfModule(source) {
+		again[exported.Name()] = append(again[exported.Name()], statement)
+	}
 }

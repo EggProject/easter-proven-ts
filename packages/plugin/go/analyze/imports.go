@@ -142,7 +142,8 @@ func isJSX(node *shimast.Node) bool {
 }
 
 // firstNode returns the first node for which matches is true, in a node and
-// everything below it, or nil.
+// everything below it, or nil. It leaves out every type, also one in a comment of
+// JSDoc, because a type does not run.
 func firstNode(node *shimast.Node, matches func(node *shimast.Node) bool) *shimast.Node {
 	switch {
 	case isTypeNode(node):

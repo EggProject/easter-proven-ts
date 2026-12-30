@@ -112,8 +112,12 @@ const list: number[] = [1];
 		test.Error("the prototype is not the one of the file")
 	}
 
-	kept := []int{len(common.numbers.known), len(common.uses), len(common.foreign)}
-	if !slices.Equal(kept, []int{singleArgument, singleArgument, singleArgument}) {
+	if file := onlyFile(analyzer); analyzer.whyFileIsNotRead(file)+analyzer.whyFileIsNotRead(file) != "" {
+		test.Error("the file is not read")
+	}
+
+	kept := []int{len(common.numbers.known), len(common.uses), len(common.foreign), len(common.unread)}
+	if !slices.Equal(kept, []int{singleArgument, singleArgument, singleArgument, singleArgument}) {
 		test.Errorf("%v answers are kept, want one of each kind", kept)
 	}
 }
@@ -140,6 +144,31 @@ const other = last;
 	for _, name := range []string{"first", "second", "third", "last"} {
 		if analyzer.common.origins[written[name][singleArgument]] != made {
 			test.Errorf("the origin of %s is not kept", name)
+		}
+	}
+}
+
+// TestNamesExportedAgainAreReadOnce verifies that the names which a file takes from others are
+// read once, however many of them the project calls.
+func TestNamesExportedAgainAreReadOnce(test *testing.T) {
+	test.Parallel()
+
+	analyzer := loadedFiles(test, map[string]string{
+		loadedMain: "import { first, second } from \"./all\";\nfirst();\nsecond();\nfirst();\n",
+		"all.ts":   "export * from \"./prices\";\n",
+		"prices.ts": "export function first(): void {}\nexport function second(): void {}\n" +
+			"export default first;\n",
+	})
+
+	code := analyzer.calledPackageCode()
+	if len(code.again) != singleArgument {
+		test.Fatalf("the names of %d files are kept, want one", len(code.again))
+	}
+
+	for _, names := range code.again {
+		if len(names["first"]) != singleArgument || len(names["second"]) != singleArgument ||
+			names[defaultExport] != nil {
+			test.Errorf("the names are %v", names)
 		}
 	}
 }

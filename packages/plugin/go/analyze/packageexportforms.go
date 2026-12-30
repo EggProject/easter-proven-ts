@@ -16,6 +16,8 @@ import (
 type commonFiles struct {
 	analyzer *Analyzer
 	exports  map[*shimast.SourceFile]*commonExports
+	// unread are the answers of whyFileIsNotRead.
+	unread map[*shimast.SourceFile]string
 	// required are the files that the calls of require give, or nil.
 	required map[*shimast.Node]*shimast.SourceFile
 	// assigned are the names that each file assigns after their declaration.
@@ -42,8 +44,8 @@ type commonFiles struct {
 
 func newCommonFiles(analyzer *Analyzer) *commonFiles {
 	return &commonFiles{
-		analyzer: analyzer,
-		exports:  map[*shimast.SourceFile]*commonExports{}, required: map[*shimast.Node]*shimast.SourceFile{},
+		analyzer: analyzer, unread: map[*shimast.SourceFile]string{},
+		exports: map[*shimast.SourceFile]*commonExports{}, required: map[*shimast.Node]*shimast.SourceFile{},
 		assigned: map[*shimast.SourceFile]map[string]bool{}, helpers: map[*shimast.SourceFile]map[string]int{},
 		changes: nil, builtIns: nil, uses: map[nameInFile]*usesOfText{}, numbers: newVariableAnswers(),
 		keeping: map[bool]*variableAnswers{true: newVariableAnswers(), false: newVariableAnswers()},

@@ -304,8 +304,18 @@ func (analyzer *Analyzer) functionOf(declaration *shimast.Node) (*shimast.Node, 
 }
 
 // whyFileIsNotRead is the reason for which the code of a file does not show what its
-// functions do, or "".
+// functions do, or "". Each file is asked once.
 func (analyzer *Analyzer) whyFileIsNotRead(file *shimast.SourceFile) string {
+	known, isKnown := analyzer.common.unread[file]
+	if !isKnown {
+		known = analyzer.readWhyFileIsNotRead(file)
+		analyzer.common.unread[file] = known
+	}
+
+	return known
+}
+
+func (analyzer *Analyzer) readWhyFileIsNotRead(file *shimast.SourceFile) string {
 	if len(analyzer.program.TSProgram.GetSyntacticDiagnostics(context.Background(), file)) > settings.EmptyLength {
 		return "the file has a syntax error"
 	}
@@ -598,9 +608,8 @@ func (analyzer *Analyzer) canBeChanged(packaged *Analyzer, folder string) bool {
 		return known
 	}
 
-	known = slices.ContainsFunc(packaged.program.SourceFiles(), func(file *shimast.SourceFile) bool {
-		return isInFolder(string(file.FileName()), folder) &&
-			(loadsOtherPackage(file) || firstNode(file.AsNode(), packaged.handsOnMember) != nil)
+	known = slices.ContainsFunc(analyzer.packages.files[folder], func(file *shimast.SourceFile) bool {
+		return loadsOtherPackage(file) || firstNode(file.AsNode(), packaged.handsOnMember) != nil
 	})
 	analyzer.packages.changeable[folder] = known
 

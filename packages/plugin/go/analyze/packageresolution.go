@@ -132,9 +132,7 @@ func (analyzer *Analyzer) whyOtherFilesRun(packaged *Analyzer, folder string) ot
 func (analyzer *Analyzer) readOtherFiles(packaged *Analyzer, folder string) otherFiles {
 	others := otherFiles{unread: "", replaced: ""}
 
-	files := slices.DeleteFunc(packaged.program.SourceFiles(), func(file *shimast.SourceFile) bool {
-		return !strings.HasPrefix(string(file.FileName()), folder+separator)
-	})
+	files := analyzer.packages.files[folder]
 
 	if slices.ContainsFunc(foldersOf(files, folder), func(place string) bool {
 		return analyzer.projectFiles.manifests.replacesFile(packaged.program, place)
@@ -217,6 +215,19 @@ func namesFolder(specifier string) bool {
 // isInFolder reports whether a path is a folder or lies in it.
 func isInFolder(name, folder string) bool {
 	return name == folder || strings.HasPrefix(name, folder+separator)
+}
+
+// foldersAround are those of some folders that a path is or lies in, the nearest first.
+func foldersAround(name string, folders map[string]bool) []string {
+	var around []string
+
+	for place, below := name, ""; place != below; place, below = path.Dir(place), place {
+		if folders[place] {
+			around = append(around, place)
+		}
+	}
+
+	return around
 }
 
 // foldersOf are the folders around the files of a package, up to its own folder.

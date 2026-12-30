@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"maps"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -331,6 +332,12 @@ func TestProofRestsOnAbsentFiles(test *testing.T) {
 	}
 }
 
+// fileOfName is a file with the name of the package, which require takes before its folder.
+const (
+	fileOfName   = "node_modules/pricing.js"
+	besideSource = "src/"
+)
+
 // TestProofRestsOnTheAbsenceOfANearerPackage holds that a copy of the package that is
 // installed later, nearer to the source or to its JavaScript, makes a bundler ask again.
 func TestProofRestsOnTheAbsenceOfANearerPackage(test *testing.T) {
@@ -338,14 +345,28 @@ func TestProofRestsOnTheAbsenceOfANearerPackage(test *testing.T) {
 
 	project := packageOfPrices(declaredClamp, rightClamp, usedClamp)
 	project.options = map[string]any{"outDir": "./dist"}
-	_, result := runProject(test, project)
+	directory := writeProject(test, project)
+	_, result := runFolder(test, directory, project.exclude)
 
-	for _, folder := range []string{"src/", "dist/"} {
-		if !slices.ContainsFunc(slices.Collect(maps.Keys(result.PackageFiles)), func(name string) bool {
-			return strings.HasSuffix(name, folder+modulesOfUses) && result.PackageFiles[name] == ""
-		}) {
-			test.Errorf("a package in %s is not noted: %v", folder, result.PackageFiles)
+	for _, absent := range []string{
+		besideSource + modulesOfUses, "dist/" + modulesOfUses, besideSource + fileOfName, "dist/" + fileOfName,
+		fileOfName, besideSource + "node_modules/pricing.web.js",
+	} {
+		if digest, isNoted := result.PackageFiles[path.Join(directory, absent)]; !isNoted || digest != "" {
+			test.Errorf("the absence of %s is not noted: %v", absent, result.PackageFiles)
 		}
+	}
+}
+
+// TestFileNearerThanThePackage holds that nothing is proven when a file with the name of the
+// package is nearer to the source than its folder, because require takes that file.
+func TestFileNearerThanThePackage(test *testing.T) {
+	test.Parallel()
+
+	for _, nearer := range []string{fileOfName, "node_modules/pricing.web.js"} {
+		project := withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp),
+			map[string]string{besideSource + nearer: "exports.priceOf = () => -1;\n"})
+		expectMessages(test, analyzePackages(test, project), notProvenResult)
 	}
 }
 
