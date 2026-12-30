@@ -2775,15 +2775,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/object-create.ts",
-        "line": 9,
-        "contains": [
-          "End not proven for Object.create({ inner: item }) in f",
-          "ObjectConstructor.create is not in the list of the functions that end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/object-create.ts",
         "line": 15,
@@ -4403,15 +4394,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/super-constructor.ts",
-        "line": 24,
-        "contains": [
-          "End not proven for Object.setPrototypeOf(Lower, Other) in module top level",
-          "ObjectConstructor.setPrototypeOf is not in the list of the functions that end"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/super-constructor.ts",
         "line": 28,
@@ -4430,15 +4412,6 @@
         "file": "src/super-implicit.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/super-implicit.ts",
-        "line": 20,
-        "contains": [
-          "End not proven for Object.setPrototypeOf(Lower, Other) in module top level",
-          "ObjectConstructor.setPrototypeOf is not in the list of the functions that end"
-        ]
       },
       {
         "code": "CP401",

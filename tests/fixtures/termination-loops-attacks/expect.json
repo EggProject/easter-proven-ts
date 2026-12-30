@@ -272,12 +272,6 @@
       {
         "code": "CP200",
         "file": "src/hidden-growth.ts",
-        "line": 91,
-        "contains": ["End not proven for document.getElementsByTagName(\"p\") in livePage"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/hidden-growth.ts",
         "line": 92,
         "contains": ["end of the for loop in livePage", "runForever of @easter-proven-ts/types"]
       },

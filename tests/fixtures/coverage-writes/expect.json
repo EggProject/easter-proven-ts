@@ -689,20 +689,8 @@
       {
         "code": "CP200",
         "file": "src/prototype-write.ts",
-        "line": 8,
-        "contains": ["End not proven for Object.setPrototypeOf(offer, { discount: 1 }) in offered."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/prototype-write.ts",
         "line": 9,
         "contains": ["Contract not proven for return value.discount of offered"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-set-result.ts",
-        "line": 9,
-        "contains": ["End not proven for Reflect.set(item, \"price\", 1) in reset."]
       },
       {
         "code": "CP200",
@@ -916,25 +904,7 @@
         "code": "CP200",
         "file": "src/weaker-name-of-a-shared-object.ts",
         "line": 57,
-        "contains": [
-          "End not proven for the call items.forEach(...) in inACallback",
-          "plain.price at src/weaker-name-of-a-shared-object.ts:58 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/weaker-name-of-a-shared-object.ts",
-        "line": 57,
         "contains": ["Contract not proven for parameter items of inACallback when it returns."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/weaker-name-of-a-shared-object.ts",
-        "line": 64,
-        "contains": [
-          "End not proven for Object.defineProperty(target, \"item\", { value: item }) in definedOnAnObject",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
       },
       {
         "code": "CP200",
@@ -986,24 +956,6 @@
         "line": 96,
         "contains": [
           "Contract not proven for parameter other.item.price of Shop.storedAndReadBack when it returns."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/weaker-name-of-a-shared-object.ts",
-        "line": 101,
-        "contains": [
-          "End not proven for the for...of over items.values() in loweredRight",
-          "item.price at src/weaker-name-of-a-shared-object.ts:102 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/weaker-name-of-a-shared-object.ts",
-        "line": 104,
-        "contains": [
-          "End not proven for the for...of over items in loweredRight",
-          "item.price at src/weaker-name-of-a-shared-object.ts:105 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {

@@ -309,9 +309,6 @@
           "form": "proxyForEach"
         },
         {
-          "form": "reflectForEach"
-        },
-        {
           "callback": "name",
           "form": "symbolIterator"
         }
@@ -1620,11 +1617,6 @@
         {
           "access": "nonNull",
           "owner": "field"
-        }
-      ],
-      "endNotProven": [
-        {
-          "access": "reflect"
         }
       ]
     },

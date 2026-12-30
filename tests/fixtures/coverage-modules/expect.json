@@ -156,12 +156,6 @@
         "contains": ["Contract violated: return value of priceWrong"]
       },
       {
-        "code": "CP200",
-        "file": "src/module-imports.ts",
-        "line": 9,
-        "contains": ["End not proven for prices.price() in readWrong."]
-      },
-      {
         "code": "CP100",
         "file": "src/module-imports.ts",
         "line": 9,

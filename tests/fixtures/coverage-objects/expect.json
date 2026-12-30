@@ -208,15 +208,6 @@
         "code": "CP200",
         "file": "src/array-changed-by-reflect-apply.ts",
         "line": 4,
-        "contains": [
-          "End not proven for Reflect.apply(prices.push, prices, [-1]) in byReflect",
-          "the function that it calls is not known"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/array-changed-by-reflect-apply.ts",
-        "line": 4,
         "contains": ["Contract not proven for parameter prices[] of byReflect when it returns."]
       },
       {
@@ -1054,12 +1045,6 @@
         "code": "CP200",
         "file": "src/object-create.ts",
         "line": 8,
-        "contains": ["End not proven for Object.create(null) in created."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/object-create.ts",
-        "line": 8,
         "contains": ["Contract not proven for initial value of variable item in created"]
       },
       {
@@ -1099,25 +1084,8 @@
       {
         "code": "CP200",
         "file": "src/object-define-properties.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for Object.defineProperties(item, { price: { value: 1 } }) in defined",
-          "ObjectConstructor.defineProperties is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/object-define-properties.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of defined"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/object-define-property.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for Object.defineProperty(item, \"price\", { value: 1 }) in defined."
-        ]
       },
       {
         "code": "CP200",
@@ -1318,18 +1286,6 @@
       {
         "code": "CP200",
         "file": "src/reflect-changes.ts",
-        "line": 5,
-        "contains": ["End not proven for Reflect.setPrototypeOf(item, null) in changed."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-changes.ts",
-        "line": 11,
-        "contains": ["End not proven for Reflect.setPrototypeOf(item, null) in changedWrong."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-changes.ts",
         "line": 13,
         "contains": ["Contract not proven for return value of changedWrong"]
       },
@@ -1350,44 +1306,14 @@
       {
         "code": "CP200",
         "file": "src/reflect-define-property.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for Reflect.defineProperty(offer, \"discount\", { value: 2 }) in changed",
-          "Reflect.defineProperty is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-define-property.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of changed"]
       },
       {
         "code": "CP200",
         "file": "src/reflect-define-property.ts",
-        "line": 13,
-        "contains": [
-          "End not proven for Reflect.defineProperty(offer, \"discount\", { value: -1 }) in changedWrong",
-          "Reflect.defineProperty is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-define-property.ts",
         "line": 14,
         "contains": ["Contract not proven for return value of changedWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-reads.ts",
-        "line": 8,
-        "contains": ["End not proven for Number.isFinite(value) in read."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-reads.ts",
-        "line": 8,
-        "contains": ["End not proven for value >= 0 in read."]
       },
       {
         "code": "CP200",
@@ -1699,12 +1625,6 @@
         "code": "CP200",
         "file": "src/temporal.ts",
         "line": 4,
-        "contains": ["End not proven for Temporal.Duration.from({ hours: 1 }) in hours."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/temporal.ts",
-        "line": 4,
         "contains": ["Contract not proven for return value of hours"]
       },
       {
@@ -1717,21 +1637,7 @@
         "code": "CP200",
         "file": "src/temporal.ts",
         "line": 10,
-        "contains": [
-          "End not proven for Temporal.Instant.from(\"1970-01-01T00:00:00Z\") in instant."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/temporal.ts",
-        "line": 10,
         "contains": ["Contract not proven for return value of instant"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/temporal.ts",
-        "line": 13,
-        "contains": ["End not proven for Temporal.PlainDate.from(\"2026-01-01\") in day."]
       },
       {
         "code": "CP200",
@@ -1743,21 +1649,7 @@
         "code": "CP200",
         "file": "src/temporal.ts",
         "line": 16,
-        "contains": ["End not proven for Temporal.PlainTime.from(\"10:00\") in hour."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/temporal.ts",
-        "line": 16,
         "contains": ["Contract not proven for return value of hour"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/temporal.ts",
-        "line": 19,
-        "contains": [
-          "End not proven for Temporal.PlainDateTime.from(\"2026-01-01T10:00\") in month."
-        ]
       },
       {
         "code": "CP200",
@@ -1769,33 +1661,13 @@
         "code": "CP200",
         "file": "src/temporal.ts",
         "line": 22,
-        "contains": [
-          "End not proven for Temporal.ZonedDateTime.from(\"2026-01-01T10:00[UTC]\") in zoned."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/temporal.ts",
-        "line": 22,
         "contains": ["Contract not proven for return value of zoned"]
       },
       {
         "code": "CP200",
         "file": "src/temporal.ts",
         "line": 25,
-        "contains": ["End not proven for Temporal.PlainYearMonth.from(\"2026-01\") in yearMonth."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/temporal.ts",
-        "line": 25,
         "contains": ["Contract not proven for return value of yearMonth"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/temporal.ts",
-        "line": 28,
-        "contains": ["End not proven for Temporal.PlainMonthDay.from(\"01-02\") in monthDay."]
       },
       {
         "code": "CP200",

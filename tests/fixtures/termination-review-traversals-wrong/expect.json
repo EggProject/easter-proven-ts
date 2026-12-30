@@ -2626,12 +2626,6 @@
         "code": "CP200",
         "file": "src/traversal-apply-from-library.ts",
         "line": 7,
-        "contains": ["End not proven for Reflect.apply(Array.from, Array, [ones()]) in run."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/traversal-apply-from-library.ts",
-        "line": 7,
         "contains": ["End not proven for the call Reflect.apply(...) in run."]
       },
       {

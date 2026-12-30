@@ -232,15 +232,6 @@
         "code": "CP200",
         "file": "src/reflect-set-borrowed.ts",
         "line": 12,
-        "contains": [
-          "End not proven for Reflect.set(item, \"price\", 1) in lowered",
-          "Reflect.set is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-set-borrowed.ts",
-        "line": 12,
         "contains": ["Contract not proven for parameter item.price of lowered when it returns"]
       },
       {

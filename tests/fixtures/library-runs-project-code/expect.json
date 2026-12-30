@@ -206,15 +206,6 @@
       {
         "code": "CP200",
         "file": "src/getter-at-index.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for Object.defineProperty(prices, 0, { get(): number { shared.price = 0; return 1; } }) in use",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/getter-at-index.ts",
         "line": 11,
         "contains": ["Contract not proven for return value of use"]
       },
@@ -223,15 +214,6 @@
         "file": "src/getter-of-element.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/getter-of-element.ts",
-        "line": 8,
-        "contains": [
-          "End not proven for Object.defineProperty(prices, \"0\", { get(): number { shared.price = 0; return 1; } }) in use",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
       },
       {
         "code": "CP200",

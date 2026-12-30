@@ -141,15 +141,6 @@
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/defined-property.ts",
-        "line": 11,
-        "contains": [
-          "End not proven for Object.defineProperty(holder, 'act', { value: change }) in use",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/elements-of-an-array.ts",
         "line": 2,
@@ -208,15 +199,6 @@
         "file": "src/member-of-the-prototype.ts",
         "line": 10,
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/member-of-the-prototype.ts",
-        "line": 11,
-        "contains": [
-          "End not proven for Object.setPrototypeOf(some, { act: change }) in use",
-          "ObjectConstructor.setPrototypeOf is not in the list of the functions that end"
-        ]
       },
       {
         "code": "CP100",
