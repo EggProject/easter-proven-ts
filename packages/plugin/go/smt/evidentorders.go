@@ -15,6 +15,26 @@ func (known *facts) keepOrder(left, right string, possible outcomes) {
 	known.orders[left][right] = possible
 }
 
+// orderSum stores how a sum that is compared with a number stands to what it is made of, so that an
+// order can go through it: from place >= start + 1 follows place > start.
+func (search *evidence) orderSum(known *facts, sum string) {
+	head, arguments := search.partsOf(sum)
+	if head != floatAdd && head != floatSubtract {
+		return
+	}
+
+	for _, operand := range arguments[leftOperand:] {
+		operand = search.chosen(known, operand)
+		before := known.orderOf(sum, operand)
+
+		if possible := before & search.compare(known, sum, operand); possible != before && possible != noOutcome {
+			known.keepOrder(sum, operand, possible)
+			known.keepOrder(operand, sum, possible.flipped())
+			known.change()
+		}
+	}
+}
+
 // largerThan are the numbers that a stored order says are not smaller than a number, each with the
 // possible outcomes of its comparison.
 func (known *facts) largerThan(number string) map[string]outcomes {

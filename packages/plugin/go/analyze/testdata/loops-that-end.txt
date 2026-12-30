@@ -878,3 +878,39 @@ export function f(text: string): number { const pattern = /\cA|\"/g; let count =
 === patterns two unicode escapes
 // run: m.lastOne('abb a')
 export function lastOne(text: string): string { const pattern = /\u0061\u0062*/gu; let last = ""; for (let found = pattern.exec(text); found !== null; found = pattern.exec(text)) { last = found[0]; } return last; }
+
+=== search count
+export function f(text: string): number { let count = 0; let position = 0; while ((position = text.indexOf(",", position)) !== -1) { count++; position += 1; } return count; }
+
+=== search field
+export function f(box: { readonly text: string }): void { let at = box.text.indexOf("a"); while (at !== -1) { at = box.text.indexOf("a", at + 1); } }
+
+=== search for end
+export function f(text: string): number { const end = text.indexOf(";"); let sum = 0; for (let index = 0; index < end; index++) { sum = index; } return sum; }
+
+=== search from
+export function f(text: string): void { let start = 0; while (true) { const at = text.indexOf("a", start); if (at === -1) { break; } start = at + 1; } }
+
+=== search guarded
+export function f(text: string, needle: string): void { if (needle.length === 0) { return; } let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + needle.length); } }
+
+=== search in list
+export function f(list: readonly number[]): void { let at = list.indexOf(1); while (at !== -1) { at = list.indexOf(1, at + 1); } }
+
+=== search left by return
+export function f(text: string): number { let last = -1; let from = 0; for (;;) { const at = text.indexOf(",", from); if (at === -1) { return last; } last = at; from = at + 1; } }
+
+=== search lines
+export function f(lines: readonly string[]): string[] { const parts: string[] = []; for (const line of lines) { let from = 0; while (true) { const at = line.indexOf(",", from); if (at < 0) { parts.push(line.slice(from)); break; } parts.push(line.slice(from, at)); from = at + 1; } } return parts; }
+
+=== search nested
+export function f(text: string): void { let from = 0; let end = text.indexOf(";", from); while (end !== -1) { let at = text.indexOf(",", from); while (at !== -1 && at < end) { at = text.indexOf(",", at + 1); } from = end + 1; end = text.indexOf(";", from); } }
+
+=== search other field
+export function f(box: { readonly text: string; readonly seen: number[] }): void { let at = box.text.indexOf("a"); while (at !== -1) { box.seen.push(at); at = box.text.indexOf("a", at + 1); } }
+
+=== search replace
+export function f(text: string): string[] { const parts: string[] = []; let from = 0; let at = text.indexOf(","); while (at >= 0) { parts.push(text.slice(from, at)); from = at + 1; at = text.indexOf(",", from); } parts.push(text.slice(from)); return parts; }
+
+=== search stepped
+export function f(text: string): void { let at = text.indexOf("a"); while (at !== -1) { at++; at = text.indexOf("a", at); } }

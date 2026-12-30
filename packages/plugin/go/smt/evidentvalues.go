@@ -102,7 +102,7 @@ func (search *evidence) truthOfBranches(known *facts, arguments []string) truth 
 }
 
 // truthOfSame is the value of an equality. Two numbers with one range can still differ, so
-// only conditions and equal texts are decided.
+// only conditions, equal texts and numbers that are never equal are decided.
 func (search *evidence) truthOfSame(known *facts, sides []string) truth {
 	left, right := sides[settings.FirstArgument], sides[settings.SecondArgument]
 	first, second := search.truthOf(known, left), search.truthOf(known, right)
@@ -111,6 +111,10 @@ func (search *evidence) truthOfSame(known *facts, sides []string) truth {
 	case left == right:
 		return holds
 	case first == open || second == open:
+		if search.compare(known, left, right).within(less|greater) == holds {
+			return fails
+		}
+
 		return open
 	case first == second:
 		return holds

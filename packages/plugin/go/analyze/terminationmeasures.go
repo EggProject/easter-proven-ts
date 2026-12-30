@@ -40,8 +40,9 @@ type roundKnowledge struct {
 func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 	measures := prover.measuresOf(current, loopNode)
 	knowledge := prover.knowledgeOf(current, loopNode)
+	knowledge.known = prover.withoutPlaces(knowledge.known)
 
-	if prover.movesByRanges(current, knowledge, measures) {
+	if prover.movesByRanges(current, knowledge, measures) || prover.movesByPlaces(current, knowledge, measures) {
 		return true
 	}
 
@@ -85,6 +86,55 @@ func (prover *prover) movesByRanges(current *loop, knowledge roundKnowledge, mea
 	knowledge.path = slices.Concat(knowledge.path, candidateTerms(kept))
 
 	return prover.moves(&knowledge, measures)
+}
+
+// movesByPlaces is movesByRanges with what is known about the places that searches of the rounds
+// find. The text or the list that is searched gets no larger.
+func (prover *prover) movesByPlaces(current *loop, knowledge roundKnowledge, measures []measure) bool {
+	if current.node == nil || len(prover.noted.places) == settings.EmptyLength {
+		return false
+	}
+
+	places := prover.steadyPlaces(current)
+	knowledge.known = slices.Concat(knowledge.known, places)
+
+	if len(places) == settings.EmptyLength || !prover.movesByRanges(current, knowledge, measures) {
+		return false
+	}
+
+	for _, position := range places {
+		prover.analyzer.guardPlace(current.node, prover.noted.places[position])
+	}
+
+	return true
+}
+
+// steadyPlaces are the positions of the hypotheses about the places that searches of the rounds find
+// in something that gets no larger.
+func (prover *prover) steadyPlaces(current *loop) []int {
+	found := prover.analyzer.growthIn(current.node)
+
+	return slices.DeleteFunc(positionsBefore(current.bodyHypotheses), func(position int) bool {
+		searched := prover.noted.places[position]
+
+		return searched == nil || !isInside(searched, current.node) || !found.keepsSize(searched)
+	})
+}
+
+// guardPlace makes the emitted code check that a text is one, or that a search in a list goes on
+// behind its start.
+func (analyzer *Analyzer) guardPlace(loop, searched *shimast.Node) {
+	if analyzer.isPrimitive(searched) {
+		analyzer.guardType(searched, isText)
+
+		return
+	}
+
+	if analyzer.guards.places[loop] == nil {
+		analyzer.guards.places[loop] = map[*shimast.Node]bool{}
+	}
+
+	analyzer.guards.places[loop][callOf(withOuter(searched).Parent)] = true
 }
 
 // moves reports whether one of the measures, or several of them in an order, are proven.

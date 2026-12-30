@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,7 +15,8 @@ import (
 // The helpers of the checks that keep a loop from being endless. sizeOf gives the
 // number of elements of a value, and grew throws. steps reads an iterable and counts,
 // callback counts the calls of a function, limit checks a value that a loop reads, and
-// typed checks that a value is what its type says. elements is steps for a place where
+// typed checks that a value is what its type says. placed checks that a search goes on behind
+// its start. elements is steps for a place where
 // nothing runs between two elements: it reads all of them and returns a list. counted is
 // the generator behind steps. target runs a function with the value that a pattern gets
 // from an outer one, mapped counts the elements of each value that a function returns, and
@@ -27,6 +29,7 @@ const (
 	limitHelper    = "_limit"
 	typedHelper    = "_typed"
 	listedHelper   = "_listed"
+	placedHelper   = "_placed"
 	elementsHelper = "_elements"
 	countedHelper  = "_counted"
 	targetHelper   = "_target"
@@ -95,6 +98,10 @@ func (analyzer *Analyzer) guardLoop(edits *fileEdits, node *shimast.Node) {
 
 	if limits := guards.reads[node]; limits != nil {
 		analyzer.guardLimits(edits, node, limits)
+	}
+
+	if calls := guards.places[node]; calls != nil {
+		analyzer.guardPlaces(edits, node, calls)
 	}
 }
 
@@ -319,6 +326,32 @@ func (analyzer *Analyzer) guardLimits(edits *fileEdits, loop *shimast.Node, limi
 	for _, read := range reads {
 		state := names[nodeText(edits.file, read)]
 		analyzer.guardLimit(edits, read, limits[read], state, analyzer.largestLimit(loop, read, limits[read], state))
+	}
+}
+
+// guardPlaces compares the place that each search in a list gives with its start. A list of another
+// program can have a method indexOf of its own.
+func (analyzer *Analyzer) guardPlaces(edits *fileEdits, loop *shimast.Node, calls map[*shimast.Node]bool) {
+	edits.checksFound = true
+
+	start := edits.stateName()
+	edits.wrapLoop(loop, start+anyType)
+
+	for _, call := range slices.SortedFunc(maps.Keys(calls), func(first, second *shimast.Node) int {
+		return cmp.Compare(first.Pos(), second.Pos())
+	}) {
+		given := strconv.Itoa(settings.Zero)
+
+		if arguments := call.Arguments(); len(arguments) > settings.SecondArgument {
+			given = start
+			edits.wrap(
+				arguments[settings.SecondArgument],
+				start+assignment+settings.OpenParenthesis, settings.CloseParenthesis,
+			)
+		}
+
+		edits.wrapCall(call, placedHelper, given+argumentSeparator+
+			analyzer.guardedName(edits, skipOuter(call.Expression()).Expression()))
 	}
 }
 

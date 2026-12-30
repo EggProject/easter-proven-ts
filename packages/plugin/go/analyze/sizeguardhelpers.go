@@ -45,6 +45,7 @@ func (edits *fileEdits) guardHelpersSource() string {
 	}{
 		{edits.typedSource, edits.checksTypes},
 		{edits.listedSource, edits.checksLists},
+		{edits.placedSource, edits.checksFound},
 		{edits.sizeSource, edits.asksSizes()},
 		{edits.mappedSource, edits.checksMapped},
 		{edits.comparedSource, edits.checksComparisons},
@@ -64,8 +65,8 @@ func (edits *fileEdits) guardHelpersSource() string {
 
 // stopsLoops reports whether a check can stop a loop.
 func (edits *fileEdits) stopsLoops() bool {
-	return edits.asksSizes() || edits.checksTypes || edits.checksLists || edits.checksLimits || edits.checksPlaces ||
-		edits.countsWalks
+	return edits.asksSizes() || edits.checksTypes || edits.checksLists || edits.checksFound || edits.checksLimits ||
+		edits.checksPlaces || edits.countsWalks
 }
 
 // asksSizes reports whether a check asks for the size of a value.
@@ -113,6 +114,16 @@ func (edits *fileEdits) listedSource() string {
 		"return typeof held === \"string\" || " + edits.prefix + isArrayHelper + "(held) || " +
 		edits.isMissing() + " ? held : " +
 		edits.prefix + grewHelper + "(name, location, \"the value is not what its type says\"); } "
+}
+
+// placedSource is the helper that checks the place that indexOf of a list gives: -1, or an integer
+// that is not in front of the start and that a list can have. A start below zero counts from the end,
+// and a fraction is cut off, so both say nothing.
+func (edits *fileEdits) placedSource() string {
+	return functionKeyword + edits.prefix + placedHelper + "(place: any, start: any, " + violationPlace + resultStart +
+		"return place === -1 || typeof place === \"number\" && place % 1 === 0 && place >= 0 && place < " +
+		strconv.Itoa(longestArray) + " && !(start % 1 === 0 && place < start) ? place : " +
+		edits.prefix + grewHelper + "(name, location, \"a search gives a place in front of its start\"); } "
 }
 
 func (edits *fileEdits) sizeSource() string {

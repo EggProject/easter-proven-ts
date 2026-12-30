@@ -1601,3 +1601,84 @@ export function f(text: string): string { const pattern = /\"*/g; let last = "";
 === patterns pair any number
 want: [CP200]
 export function f(text: string): string { const pattern = /\ud83d\ude00*/gu; let last = ""; for (let found = pattern.exec(text); found !== null; found = pattern.exec(text)) { last = found[0]; } return last; }
+
+=== search alias grows
+want: [CP200]
+function f(list: number[], other: number[]): void { let at = list.indexOf(1); while (at !== -1) { other.push(1); at = list.indexOf(1, at + 1); } }
+export function run(): void { const list = [1]; f(list, list); }
+
+=== search constant start
+want: [CP200]
+export function f(text: string): void { let at = 0; while (at !== -1) { at = text.indexOf("a", 0); } }
+
+=== search empty needle length
+want: [CP200]
+export function f(text: string, needle: string): void { let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + needle.length); } }
+
+=== search empty needle
+want: [CP200]
+export function f(text: string, needle: string): void { let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + 1); } }
+
+=== search field grows
+want: [CP200]
+export function f(box: { text: string }): void { let at = box.text.indexOf("a"); while (at !== -1) { box.text = box.text + "aa"; at = box.text.indexOf("a", at + 1); } }
+
+=== search from same place
+want: [CP200]
+export function f(text: string): void { let start = 0; while (true) { const at = text.indexOf("a", start); if (at === -1) { break; } start = at; } }
+
+=== search half step
+want: [CP200]
+export function f(text: string): void { let at = text.indexOf("a"); while (at !== -1) { at = text.indexOf("a", at + 0.5); } }
+
+=== search last index below zero
+want: [CP200]
+export function f(text: string): void { let at = text.lastIndexOf("a"); while (at !== -1) { at = text.lastIndexOf("a", at - 1); } }
+
+=== search last index
+want: [CP200]
+export function f(text: string): void { let at = text.lastIndexOf("a"); while (at !== -1) { at = text.lastIndexOf("a", at); } }
+
+=== search list grows
+want: [CP200]
+export function f(list: number[]): void { let at = list.indexOf(1); while (at !== -1) { at = list.indexOf(1, at + 1); list.push(1); } }
+
+=== search list start below zero
+want: [CP200]
+export function f(list: readonly number[]): void { let at = list.indexOf(1); while (at !== -1) { at = list.indexOf(1, at - 1); } }
+
+=== search list text union
+want: [CP200]
+export function f(list: readonly number[], start: number): void { let at = list.indexOf(1, start); while (at !== -1) { at = list.indexOf(1, at + start); } }
+
+=== search needle changes
+want: [CP200]
+export function f(text: string, first: string): void { let needle = first; if (needle.length === 0) { return; } let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + needle.length); needle = ""; } }
+
+=== search needle longer step
+want: [CP200]
+export function f(text: string, needle: string, step: string): void { if (needle.length === 0) { return; } let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + step.length); } }
+
+=== search not asked
+want: [CP200]
+export function f(text: string): void { let at = 0; while (at < 100) { at = text.indexOf("a", at + 1); } }
+
+=== search other text
+want: [CP200]
+export function f(texts: readonly string[]): void { let at = 0; let turn = 0; while (at !== -1) { turn = 1 - turn; const text = texts[turn] ?? ""; at = text.indexOf("a", turn); } }
+
+=== search position below zero
+want: [CP200]
+export function f(list: readonly number[]): void { let from = -3; while (from < 3) { const at = list.indexOf(1, from); from = at - 3; } }
+
+=== search starts again
+want: [CP200]
+export function f(text: string): void { let from = 0; while (true) { const at = text.indexOf("a", from); if (at === -1) { from = 0; } else { from = at + 1; } } }
+
+=== search stepped back
+want: [CP200]
+export function f(text: string): void { let at = text.indexOf("a"); while (at !== -1) { at--; at = text.indexOf("a", at); } }
+
+=== search text grows
+want: [CP200]
+export function f(start: string): void { let text = start; let from = 0; while (true) { const at = text.indexOf("a", from); if (at === -1) { break; } from = at + 1; text = text + "a"; } }

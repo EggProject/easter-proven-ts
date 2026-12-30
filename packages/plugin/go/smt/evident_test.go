@@ -98,7 +98,20 @@ func evidentOrders() []evidentCase {
 	isNotBelow := smt.Compare(settings.GreaterOrEqual, counter, limit)
 	isSafe, isBeyondSafe := between(limit, none, largest), between(limit, none, largest+first)
 
+	// The middle is not below the sum of the counter and 1.
+	isNotBelowSum := smt.Compare(settings.GreaterOrEqual, middle, raised)
+	isAboveCounter := smt.Compare(settings.GreaterThan, middle, counter)
+
 	return []evidentCase{
+		{"order through a sum", []smt.Term{between(counter, none, largest), isNotBelowSum}, isAboveCounter, true},
+		{
+			"sum stands still at a large number",
+			[]smt.Term{between(counter, none, largest+first), isNotBelowSum},
+			isAboveCounter, false,
+		},
+		{"numbers that are never equal", []smt.Term{isBelow}, smt.Not(smt.Equal(counter, limit)), true},
+		{"numbers that may be equal", []smt.Term{isNotBelow}, smt.Not(smt.Equal(counter, limit)), false},
+		{"equal numbers may be two zeros", []smt.Term{isNotBelow, smt.Not(isBelow)}, smt.Equal(counter, limit), false},
 		{"order through a middle", []smt.Term{isNotAboveMiddle, middleIsBelow}, isBelow, true},
 		{"middle is not above", []smt.Term{isNotBelowMiddle, middleIsBelow}, isBelow, false},
 		{

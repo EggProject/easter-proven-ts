@@ -54,6 +54,9 @@ type notedSizes struct {
 	boundValues map[*shimast.Node]value
 	// aboutTexts are the positions of the hypotheses that compare texts (assumeText).
 	aboutTexts map[int]bool
+	// places are the positions of the hypotheses about the place that a search in a loop finds, each
+	// with the text or the list that is searched.
+	places map[int]*shimast.Node
 }
 
 // absence says when something is undefined. It is asked only where the code asks, because the
@@ -67,7 +70,7 @@ func newNotedSizes() *notedSizes {
 		partLengths: map[*shimast.Symbol]smt.Term{}, resultLengths: map[*shimast.Node]smt.Term{},
 		taken:      map[*shimast.Node]absence{},
 		takenNames: map[*shimast.Symbol]absence{}, spreadSizes: map[*shimast.Node]sizedValue{},
-		boundValues: map[*shimast.Node]value{}, aboutTexts: map[int]bool{},
+		boundValues: map[*shimast.Node]value{}, aboutTexts: map[int]bool{}, places: map[int]*shimast.Node{},
 	}
 }
 
@@ -138,7 +141,7 @@ func (prover *prover) partSourceOf(node, callee *shimast.Node, receiver value, a
 	}
 
 	// A loop knows the lists that it takes elements from in another way (terminationtakings.go).
-	if !isRecursive {
+	if !isRecursive && method != indexOfMethod {
 		return nil
 	}
 
@@ -648,30 +651,56 @@ func (prover *prover) assumeText(fact smt.Term, label string) {
 // (https://tc39.es/ecma262/multipage/text-processing.html#sec-string.prototype.indexof,
 // https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.indexof).
 //
-// SHORTCUT: a loop does not learn the place, because z3 does not decide the questions about it
-// within minutes; when the ranges of the numbers alone show that a search goes on behind the last place.
+// In a loop only the ranges of the numbers get these facts: z3 does not decide the questions about
+// them within minutes.
 func (prover *prover) noteFound(source *partSource, result value) {
-	if source.size.term.Sort != smt.Float || len(source.arguments) == settings.EmptyLength ||
-		!isPresentValue(&result, smt.Float) {
+	if len(source.arguments) == settings.EmptyLength || !isPresentValue(&result, smt.Float) {
 		return
 	}
 
-	facts := []smt.Term{
-		smt.IsSafeInteger(result.term),
-		smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(notFound)),
+	size := source.size.term
+	if size.Sort == smt.String {
+		size = prover.lengthOfText(size, nodeText(prover.file, source.callee.Expression()))
 	}
 
 	// An empty text is also found behind the last letter, and there in front of a start that is
 	// larger than the length.
-	if source.isList || smt.IsFilledLiteral(source.arguments[settings.FirstArgument].term) {
-		facts = append(facts, implies(
-			smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(settings.Zero)),
-			smt.Compare(settings.LessThan, result.term, source.size.term),
-		))
-		facts = append(facts, source.foundBehindStart(result.term)...)
-	}
+	placed := append([]smt.Term{implies(
+		smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(settings.Zero)),
+		smt.Compare(settings.LessThan, result.term, size),
+	)}, source.foundBehindStart(result.term)...)
 
+	facts := append([]smt.Term{
+		smt.IsSafeInteger(result.term),
+		smt.Compare(settings.GreaterOrEqual, result.term, smt.Number(notFound)),
+	}, prover.placedFacts(source, placed)...)
+
+	first := len(prover.hypotheses)
 	prover.assume(facts, nodeText(prover.file, source.callee)+"(...): the place of a found text or element")
+
+	for position := first; position < len(prover.hypotheses) && !prover.isRecursive(); position++ {
+		prover.noted.places[position] = source.callee.Expression()
+	}
+}
+
+// placedFacts are facts about the place of an element or of a text that is not empty, as far as the
+// search is known to be one for it. A loop also learns them for a text that only a condition of the
+// program knows not to be empty.
+func (prover *prover) placedFacts(source *partSource, facts []smt.Term) []smt.Term {
+	searched := source.arguments[settings.FirstArgument]
+
+	switch {
+	case source.isList, smt.IsFilledLiteral(searched.term):
+		return facts
+	case prover.isRecursive(), !isPresentValue(&searched, smt.String):
+		return nil
+	default:
+		searchedSize := partSize{
+			term: prover.lengthOfText(searched.term, nodeText(prover.file, source.written[settings.FirstArgument])),
+		}
+
+		return []smt.Term{implies(searchedSize.isFilled(), smt.And(facts...))}
+	}
 }
 
 // foundBehindStart says that indexOf finds nothing in front of the place where it starts, when the
@@ -682,11 +711,17 @@ func (source *partSource) foundBehindStart(place smt.Term) []smt.Term {
 	}
 
 	start := source.arguments[settings.SecondArgument]
-	if !isPresentValue(&start, smt.Float) {
+	if !start.isScalar() || start.term.Sort != smt.Float {
 		return nil
 	}
 
+	absent := smt.BooleanLiteral(false)
+	if start.mayBeAbsent() {
+		absent = *start.absent
+	}
+
 	return []smt.Term{smt.Or(
+		absent,
 		smt.Equal(place, smt.Number(notFound)), smt.Not(smt.IsInteger(start.term)),
 		smt.Compare(settings.LessThan, start.term, smt.Number(settings.Zero)),
 		smt.Compare(settings.GreaterOrEqual, place, start.term),

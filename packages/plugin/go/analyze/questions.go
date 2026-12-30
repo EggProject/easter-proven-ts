@@ -117,7 +117,19 @@ func (prover *prover) withoutDefinitions(positions []int) []int {
 
 // cheapHypotheses are the hypotheses at some positions without the definitions.
 func (prover *prover) cheapHypotheses(positions []int) []smt.Term {
-	return prover.hypothesesAt(prover.withoutDefinitions(positions), nil)
+	return prover.hypothesesAt(prover.withoutPlaces(prover.withoutDefinitions(positions)), nil)
+}
+
+// withoutPlaces are the positions of the hypotheses without those about the place that a search
+// finds (noteFound). Only the ranges of the numbers get them.
+func (prover *prover) withoutPlaces(positions []int) []int {
+	if len(prover.noted.places) == settings.EmptyLength {
+		return positions
+	}
+
+	return slices.DeleteFunc(slices.Clone(positions), func(position int) bool {
+		return prover.noted.places[position] != nil
+	})
 }
 
 // rangeQuery is what is asked of the ranges of the numbers, with the hypotheses at some positions
@@ -125,7 +137,7 @@ func (prover *prover) cheapHypotheses(positions []int) []smt.Term {
 func (prover *prover) rangeQuery(known []int, path []smt.Term) *smt.Query {
 	return &smt.Query{
 		Declarations: prover.declarations,
-		Hypotheses:   slices.Concat(prover.cheapHypotheses(known), path),
+		Hypotheses:   slices.Concat(prover.hypothesesAt(prover.withoutDefinitions(known), nil), path),
 		Goal:         smt.BooleanLiteral(true),
 		Observe:      nil,
 		Limit:        settings.EmptyLength,
@@ -136,10 +148,12 @@ func (prover *prover) rangeQuery(known []int, path []smt.Term) *smt.Query {
 func (prover *prover) check(asked *question, positions []int) (smt.Result, error) {
 	result, checkError := prover.analyzer.solver.Check(&smt.Query{
 		Declarations: prover.declarations,
-		Hypotheses:   slices.Concat(prover.hypothesesAt(positions, asked.replacements), asked.path),
-		Goal:         asked.goal,
-		Observe:      asked.observe,
-		Limit:        asked.limit,
+		Hypotheses: slices.Concat(
+			prover.hypothesesAt(prover.withoutPlaces(positions), asked.replacements), asked.path,
+		),
+		Goal:    asked.goal,
+		Observe: asked.observe,
+		Limit:   asked.limit,
 	})
 	if checkError != nil {
 		return result, fmt.Errorf("asking the solver: %w", checkError)
@@ -151,7 +165,7 @@ func (prover *prover) check(asked *question, positions []int) (smt.Result, error
 // follows reports whether hypotheses and a path prove a goal, for a question whose
 // counterexample nobody reads. So z3 is not asked when a few chosen values are one.
 func (prover *prover) follows(known []int, path []smt.Term, goal smt.Term) bool {
-	known = prover.withoutFreeTexts(known, append([]smt.Term{goal}, path...))
+	known = prover.withoutPlaces(prover.withoutFreeTexts(known, append([]smt.Term{goal}, path...)))
 
 	stated := smt.Query{
 		Declarations: prover.declarations, Hypotheses: slices.Concat(prover.hypothesesAt(known, nil), path),

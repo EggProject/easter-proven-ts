@@ -319,6 +319,9 @@ func (search *evidence) order(known *facts, left, right string, possible outcome
 		known.change()
 	}
 
+	search.orderSum(known, left)
+	search.orderSum(known, right)
+
 	first, second := search.rangeOf(known, left), search.rangeOf(known, right)
 	search.narrow(known, left, second.reached(possible))
 	search.narrow(known, right, first.reached(possible.flipped()))
