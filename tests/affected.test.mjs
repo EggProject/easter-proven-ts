@@ -45,6 +45,7 @@ const cases = [
     file: "packages/plugin/go/predicate/syntax.go",
     selects: [
       ...PLUGIN,
+      "fixtures:declaration-errors",
       "fixtures:output-folder",
       "go:analyze",
       "go:plugin",
@@ -60,6 +61,7 @@ const cases = [
     file: "packages/plugin/go/analyze/testdata/computed-keys.txt",
     selects: [
       ...PLUGIN,
+      "fixtures:declaration-errors",
       "fixtures:output-folder",
       "go:analyze",
       "scripts:documentation",
@@ -70,6 +72,7 @@ const cases = [
     file: "packages/types/index.d.ts",
     selects: [
       ...PLUGIN,
+      "fixtures:declaration-errors",
       "go:analyze",
       "go:predicate",
       LINT,

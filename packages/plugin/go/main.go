@@ -13,6 +13,9 @@ import (
 	"slices"
 	"strings"
 
+	shimcompiler "github.com/microsoft/typescript-go/shim/compiler"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
+	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
 
@@ -117,7 +120,7 @@ func flagSetters() map[string]func(commandFlags *flags, text string) {
 func parseFlags(arguments []string) (flags, error) {
 	commandFlags := flags{
 		workingDirectory:  "",
-		configurationPath: "tsconfig.json",
+		configurationPath: settings.ConfigurationFile,
 		pluginsJSON:       "",
 		outputDirectory:   "",
 		emit:              false,
@@ -179,8 +182,13 @@ func loadProgram(commandFlags flags, options *driver.LoadProgramOptions) (*loade
 	return &loadedProgram{program: program, parseDiagnostics: parseDiagnostics}, true
 }
 
-// close releases the program; a failure to release it is reported on stderr.
+// close releases the program; a failure to release it is reported on stderr. An
+// error in the configuration leaves no program.
 func (loaded *loadedProgram) close() {
+	if loaded.program == nil {
+		return
+	}
+
 	closeError := loaded.program.Close()
 	if closeError != nil {
 		failureLog().Print(closeError)
@@ -222,6 +230,12 @@ func execute(command string, arguments []string) int {
 	typeScriptDiagnostics := analyzer.TypeScriptDiagnostics()
 	result, binary, analysisDiagnostics := analyzeProgram(analyzer, solver, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
+	stopping := driver.CountErrors(
+		stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics),
+	)
+
+	typeScriptDiagnostics = append(typeScriptDiagnostics,
+		unwrittenDeclarationErrors(command, loaded.program, analyzer, typeScriptDiagnostics, stopping)...)
 	all := slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
 
 	report.Report(
@@ -229,21 +243,44 @@ func execute(command string, arguments []string) int {
 		func(writer io.Writer) { driver.WritePrettyDiagnostics(writer, all, commandFlags.workingDirectory) },
 	)
 
-	stopping := stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics)
-	if driver.CountErrors(stopping) > noErrors {
+	if stopping > noErrors {
 		return exitErrors
 	}
 
 	code := write(command, commandFlags, loaded.program, result, binary)
-	if code != exitSuccess {
-		return code
-	}
-
-	if driver.CountErrors(typeScriptDiagnostics) > noErrors {
+	if code == exitSuccess && driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
 
-	return exitSuccess
+	return code
+}
+
+// unwrittenDeclarationErrors returns the errors of the declaration files that are
+// not among the known ones, when the command has to look for them.
+func unwrittenDeclarationErrors(
+	command string,
+	program *driver.Program,
+	analyzer *analyze.Analyzer,
+	known []driver.Diagnostic,
+	stopping int,
+) []driver.Diagnostic {
+	if !asksForDeclarationErrors(command, program, stopping) {
+		return nil
+	}
+
+	return asEmitted(program, analyzer.DeclarationErrors(known))
+}
+
+// asksForDeclarationErrors reports whether the command has to look for the errors
+// of the declaration files itself. The emit of build reports them, when it is
+// reached. A bundler writes no declaration file, so transform does not look for
+// them; only with "noEmit" TypeScript itself reports them in every command.
+func asksForDeclarationErrors(command string, program *driver.Program, stopping int) bool {
+	if program.TSProgram.Options().NoEmit.IsTrue() {
+		return true
+	}
+
+	return command == checkCommand || (command == buildCommand && stopping > noErrors)
 }
 
 // analyzerFor makes the analyzer of a command insert runtime checks only when the
@@ -431,12 +468,89 @@ func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) 
 	}
 
 	if len(emitDiagnostics) > settings.EmptyLength {
-		driver.WritePrettyDiagnostics(os.Stderr, emitDiagnostics, commandFlags.workingDirectory)
+		driver.WritePrettyDiagnostics(
+			os.Stderr, asEmitted(analysed, emitDiagnostics), commandFlags.workingDirectory,
+		)
 
 		return exitErrors
 	}
 
 	return exitSuccess
+}
+
+// asEmitted returns the errors as an emit of the analysed program reports them: at
+// their places in the source of the user, because the text with the runtime checks
+// moves what follows a check, and with the repair that TypeScript suggests. The emit
+// writes nothing and covers only the files that have an error. An error that it does
+// not have, such as a file that cannot be written, stays as it is.
+func asEmitted(analysed *driver.Program, reported []driver.Diagnostic) []driver.Diagnostic {
+	wanted := errorsWithoutPlaces(reported)
+	emitted := slices.DeleteFunc(emitAgain(analysed, reported), func(one driver.Diagnostic) bool {
+		return !wanted[withoutPlace(&one)]
+	})
+	replaced := errorsWithoutPlaces(emitted)
+
+	return append(emitted, slices.DeleteFunc(reported, func(one driver.Diagnostic) bool {
+		return replaced[withoutPlace(&one)]
+	})...)
+}
+
+// emitAgain returns the errors of an emit of the files that have an error. It writes
+// nothing.
+func emitAgain(analysed *driver.Program, reported []driver.Diagnostic) []driver.Diagnostic {
+	files := map[string]bool{}
+	for _, one := range reported {
+		files[one.File] = true
+	}
+
+	// With these options TypeScript stops before it makes a declaration file.
+	compilerOptions := analysed.TSProgram.Options()
+	noEmit, noEmitOnError := compilerOptions.NoEmit, compilerOptions.NoEmitOnError
+	compilerOptions.NoEmit, compilerOptions.NoEmitOnError = shimcore.TSFalse, shimcore.TSFalse
+
+	defer func() { compilerOptions.NoEmit, compilerOptions.NoEmitOnError = noEmit, noEmitOnError }()
+
+	var emitted []driver.Diagnostic
+
+	for _, file := range analysed.TSProgram.SourceFiles() {
+		if !files[string(file.FileName())] {
+			continue
+		}
+
+		_, found, emitError := analysed.EmitFile(nil, file, discard)
+		if emitError != nil {
+			failureLog().Printf("emit failed: %v", emitError)
+		}
+
+		emitted = append(emitted, found...)
+	}
+
+	return emitted
+}
+
+// errorWithoutPlace is what an error keeps when the text around it changes.
+type errorWithoutPlace struct {
+	file, message string
+	code          int32
+}
+
+func withoutPlace(one *driver.Diagnostic) errorWithoutPlace {
+	return errorWithoutPlace{file: one.File, message: one.Message, code: one.Code}
+}
+
+// errorsWithoutPlaces returns the set of the errors.
+func errorsWithoutPlaces(reported []driver.Diagnostic) map[errorWithoutPlace]bool {
+	set := make(map[errorWithoutPlace]bool, len(reported))
+	for _, one := range reported {
+		set[withoutPlace(&one)] = true
+	}
+
+	return set
+}
+
+// discard writes no file.
+func discard(shimtspath.RootedFilePath, string, *shimcompiler.WriteFileData) error {
+	return nil
 }
 
 // transform prints the source-to-source envelope used by bundler adapters. It

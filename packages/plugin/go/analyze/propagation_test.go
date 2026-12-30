@@ -123,7 +123,7 @@ func analyzeModules(
 	}
 
 	overlay.Set(
-		filepath.Join(directory, "tsconfig.json"),
+		filepath.Join(directory, settings.ConfigurationFile),
 		`{"compilerOptions":{"strict":true,"skipDefaultLibCheck":true,"target":"ES2022","lib":["ESNext","DOM"],`+
 			`"module":"commonjs","jsx":"preserve","rootDir":"src"},`+
 			`"files":[`+strings.Join(names, ",")+`]}`,
@@ -136,7 +136,7 @@ func analyzeModules(
 
 	program, parseDiagnostics, loadError := driver.LoadProgram(
 		directory,
-		filepath.Join(directory, "tsconfig.json"),
+		filepath.Join(directory, settings.ConfigurationFile),
 		options,
 	)
 	if loadError != nil {

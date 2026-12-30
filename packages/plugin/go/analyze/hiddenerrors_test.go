@@ -1,8 +1,16 @@
 package analyze_test
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/samchon/ttsc/packages/ttsc/driver"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // These tests hold which hidden errors of a declaration file stay hidden,
@@ -219,13 +227,14 @@ func unnamedType(source string) map[string]string {
 }
 
 // With "noEmit" TypeScript looks for the errors of the declaration files it would
-// write only when it has found no other error. A hidden error that stays hidden
-// must not keep it from looking.
+// write only when it has found no other error, and without it only while it writes
+// them. A hidden error that stays hidden must not keep the plugin from looking.
 func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
 	test.Parallel()
 
 	harmless := "export function count(): number {\n" + ignoredLine + "  const unused = 1;\n  return 2;\n}\n"
-	arguments := []string{noEmitArgument, "--declaration", "--noUnusedLocals"}
+	writing := []string{"--declaration", "--noUnusedLocals"}
+	arguments := slices.Concat(writing, []string{noEmitArgument})
 
 	alone := unnamedType(mainFile)
 	alone[mainFile] += harmless
@@ -238,6 +247,7 @@ func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
 		}
 
 		expectMessages(test, analyzeWithArguments(test, project, arguments...), unnamedTypeReport)
+		expectMessages(test, analyzeWithArguments(test, project, writing...), unnamedTypeReport)
 		expectMessages(test, analyzeWithArguments(
 			test, project, slices.Concat(arguments, []string{listOnlyArgument})...,
 		), unnamedTypeReport)
@@ -267,6 +277,42 @@ func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
 			numberAsText, unnamedTypeReport,
 		)
 	})
+}
+
+// ttsc moves the errors it reports back when a plugin puts text before each file,
+// so the same error has two places. It must not be reported twice.
+func TestDeclarationErrorBehindTextOfAnotherPlugin(test *testing.T) {
+	test.Parallel()
+
+	directory := writeProject(test, temporaryProject{
+		files: unnamedType(mainFile), links: nil, options: map[string]any{"declaration": true, "noEmit": true},
+		roots: []string{mainFile}, exclude: nil,
+	})
+
+	var loadOptions driver.LoadProgramOptions
+
+	loadOptions.SourcePreamble = "/** A banner.\n */\n"
+
+	program, _, loadError := driver.LoadProgram(
+		directory, filepath.Join(directory, settings.ConfigurationFile), loadOptions,
+	)
+	if loadError != nil {
+		test.Fatal(loadError)
+	}
+	defer closeProgram(test, program)
+
+	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
+	analyzer := analyze.New(program, directory, configuration.Defaults(), solver)
+
+	reported := analyzer.TypeScriptDiagnostics()
+	reported = append(reported, analyzer.DeclarationErrors(reported)...)
+
+	messages := make([]string, settings.EmptyLength, len(reported))
+	for _, one := range reported {
+		messages = append(messages, one.Message)
+	}
+
+	expectMessages(test, messages, unnamedTypeReport)
 }
 
 // With "listFilesOnly" TypeScript does not look for the errors of declaration
