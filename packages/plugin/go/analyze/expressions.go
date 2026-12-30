@@ -217,6 +217,8 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindYieldExpression:          prover.yieldExpression,
 		shimast.KindTemplateExpression:       prover.template,
 		shimast.KindTaggedTemplateExpression: prover.taggedTemplate,
+		shimast.KindVoidExpression:           prover.voidExpression,
+		shimast.KindTypeOfExpression:         prover.typeOfExpression,
 		shimast.KindArrowFunction:            ownFunction,
 		shimast.KindFunctionExpression:       ownFunction,
 		shimast.KindClassExpression: func(node *shimast.Node) value {
@@ -225,6 +227,22 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 			return unknownValue()
 		},
 	}
+}
+
+// voidExpression evaluates void operand: the operand runs, and the result is undefined
+// (https://tc39.es/ecma262/#sec-void-operator).
+func (prover *prover) voidExpression(node *shimast.Node) value {
+	prover.value(node.Expression())
+
+	return absentValue()
+}
+
+// typeOfExpression evaluates typeof operand: the operand runs, and to ask for its type runs no
+// code (https://tc39.es/ecma262/#sec-typeof-operator).
+func (prover *prover) typeOfExpression(node *shimast.Node) value {
+	prover.value(node.Expression())
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
 // deleteExpression evaluates delete object.name: the object changes without a
@@ -341,17 +359,47 @@ func (prover *prover) globalNumber(identifier *shimast.Node) (value, bool) {
 	return scalarValue(smt.Number(number)), true
 }
 
-// outerConstant is a constant declared outside the function: an unanalysed
-// value, the same one at every read.
+// outerConstant is a constant declared outside the function: the number or the text that the
+// program writes for it, or an unanalysed value, the same one at every read. A read before the
+// declaration throws (https://tc39.es/ecma262/#sec-declarative-environment-records-getbindingvalue-n-s).
 func (prover *prover) outerConstant(identifier *shimast.Node, symbol *shimast.Symbol) value {
 	if cached, found := prover.outerConstants[symbol]; found {
 		return cached
 	}
 
-	cached := prover.trustedValue(identifier, symbol)
+	cached, isWritten := prover.analyzer.writtenConstant(identifier)
+	if !isWritten {
+		cached = prover.trustedValue(identifier, symbol)
+	}
+
 	prover.outerConstants[symbol] = cached
 
 	return cached
+}
+
+// writtenConstant is the value of a constant for which the program writes a finite number, a
+// calculation of such numbers, or a text. The type has to agree: an assertion can hide the value.
+func (analyzer *Analyzer) writtenConstant(identifier *shimast.Node) (value, bool) {
+	sort, found := analyzer.sortOfType(identifier)
+	if !found {
+		return unknownValue(), false
+	}
+
+	if number, isFinite := analyzer.finiteNumber(identifier); isFinite {
+		return scalarValue(smt.Number(number)), sort == smt.Float
+	}
+
+	symbol := analyzer.valueSymbol(identifier)
+	if symbol == nil || !isNamedConstant(symbol.ValueDeclaration()) {
+		return unknownValue(), false
+	}
+
+	written := skipOuter(symbol.ValueDeclaration().Initializer())
+	if written.Kind != shimast.KindStringLiteral && written.Kind != shimast.KindNoSubstitutionTemplateLiteral {
+		return unknownValue(), false
+	}
+
+	return scalarValue(smt.StringLiteral(written.Text())), sort == smt.String
 }
 
 func isConstant(symbol *shimast.Symbol) bool {

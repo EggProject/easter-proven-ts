@@ -64,41 +64,6 @@ func (prover *prover) withElement(current *loop, loopNode *shimast.Node) *loop {
 	return &extended
 }
 
-// withConstants adds the numbers of the constants outside of the function that a loop names, as in
-// const limit = 3. A constant keeps the value of its declaration.
-func (prover *prover) withConstants(current *loop, loopNode *shimast.Node) *loop {
-	var facts []smt.Term
-
-	contains(loopNode, func(part *shimast.Node) bool {
-		if part.Kind == shimast.KindIdentifier {
-			facts = append(facts, prover.factOfConstant(part)...)
-		}
-
-		return false
-	})
-
-	extended := *current
-	extended.entryPath = slices.Concat(current.entryPath, facts)
-	extended.endPath = slices.Concat(current.endPath, facts)
-
-	return &extended
-}
-
-// factOfConstant is what the declaration of a constant outside of the function says about its number.
-func (prover *prover) factOfConstant(name *shimast.Node) []smt.Term {
-	constant, isRead := prover.outerConstants[prover.analyzer.valueSymbol(name)]
-	if !isRead || !constant.isScalar() || constant.mayBeAbsent() || constant.term.Sort != smt.Float {
-		return nil
-	}
-
-	fact, isKnown := prover.analyzer.numberGiven(name, constant.term)
-	if !isKnown {
-		return nil
-	}
-
-	return []smt.Term{fact}
-}
-
 // elementOfRound is the variable that a loop makes for its element, when it is a number that no
 // code assigns, or nil.
 func (prover *prover) elementOfRound(loop *shimast.Node) *shimast.Symbol {

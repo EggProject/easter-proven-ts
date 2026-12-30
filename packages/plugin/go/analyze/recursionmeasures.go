@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -169,35 +168,9 @@ func (prover *prover) recordCall(node *shimast.Node, arguments []value) {
 	proof := prover.analyzer.recursion
 	proof.calls[node] = append(proof.calls[node], &recordedCall{
 		prover: prover, arguments: prover.sizedArguments(node, arguments),
-		path:  slices.Concat(prover.path, prover.outerNumbers()),
+		path:  slices.Clone(prover.path),
 		known: prover.allPositions(), answers: map[string]bool{},
 	})
-}
-
-// outerNumbers says which number the constants have that the code reads and that are declared outside
-// of it, where the program writes the number. They are the same in every run.
-func (prover *prover) outerNumbers() []smt.Term {
-	var numbers []smt.Term
-
-	for symbol, known := range prover.outerConstants {
-		if !isNamedConstant(symbol.ValueDeclaration()) {
-			continue
-		}
-
-		number, isNumber := prover.analyzer.finiteNumber(symbol.ValueDeclaration().Initializer())
-		if !isNumber || !isPresentValue(&known, smt.Float) {
-			continue
-		}
-
-		numbers = append(numbers, smt.And(
-			smt.Compare(settings.GreaterOrEqual, known.term, smt.Number(number)),
-			smt.Compare(settings.LessOrEqual, known.term, smt.Number(number)),
-		))
-	}
-
-	slices.SortFunc(numbers, func(left, right smt.Term) int { return strings.Compare(left.Text, right.Text) })
-
-	return numbers
 }
 
 // parameterPairs are the pairs of parameters whose sizes are compared.

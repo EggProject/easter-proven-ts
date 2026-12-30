@@ -409,6 +409,20 @@ func TestMethodsOfTexts(test *testing.T) {
 	expectPrograms(test, "methods-of-texts.txt")
 }
 
+// TestCallsThatOnlyRead verifies that Number(text), JSON.parse(text), void and typeof end no fact when
+// they can change no object, and that code which one of them can run does.
+func TestCallsThatOnlyRead(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "calls-that-only-read.txt")
+}
+
+// TestConstantsOutsideOfAFunction verifies that a constant has the number or the text that the program
+// writes for it, and that no other name outside of a function has one.
+func TestConstantsOutsideOfAFunction(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "constants-outside-of-a-function.txt")
+}
+
 // TestFieldsOfThis verifies that a method proves a field of its object again when it gave
 // what the field holds to a weaker type.
 func TestFieldsOfThis(test *testing.T) {

@@ -1,0 +1,124 @@
+=== asserted
+want: [CP200] Contract not proven for return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const limit = "a" as unknown as number;
+export function f(): PositiveNumber { return limit; }
+
+=== before set
+export function f(): PositiveInteger { return limit; }
+const limit = 3;
+
+=== calculated
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const second = 1000; const minute = 60 * second;
+export function f(): PositiveNumber { return minute; }
+
+=== calculated
+want: [CP100] Contract violated: return value of f can break PositiveNumber
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const second = 1000; const nothing = second - 1000;
+export function f(): PositiveNumber { return nothing; }
+
+=== compared unreachable
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const limit: number = 3;
+export function f(): PositiveNumber { if (limit > 2) { return 1; } return 0; }
+
+=== compared
+want: [CP100] Contract violated: return value of f can break PositiveNumber
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const limit: number = 1;
+export function f(): PositiveNumber { if (limit > 2) { return 1; } return 0; }
+
+=== declared
+want: [CP200] Contract not proven for return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+declare const limit: number;
+export function f(): PositiveNumber { return limit; }
+
+=== exported
+export const limit = 3;
+export function f(count: number): PositiveInteger { for (let index = 0; index < limit; index += 1) { console.log(count); } return limit; }
+
+=== in namespace
+want: [CP200] Contract not proven for return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+namespace Limits { export const low = 0; }
+export function f(): PositiveNumber { return Limits.low; }
+
+=== infinite
+want: [CP200] Contract not proven for return value of f
+const large = 1e999;
+export function f(): PositiveInteger { return large; }
+
+=== literal
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const limit = 3;
+export function f(): PositiveNumber { return limit; }
+
+=== literal signed
+import type { NegativeNumber } from "@easter-proven-ts/types";
+const low = -3;
+export function f(): NegativeNumber { return low; }
+
+=== literal signed
+want: [CP100] Contract violated: return value of f can break PositiveNumber
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const low = -3;
+export function f(): PositiveNumber { return low; }
+
+=== literal zero
+want: [CP100] Contract violated: return value of f can break PositiveNumber
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const zero = 0;
+export function f(): PositiveNumber { return zero; }
+
+=== nan
+want: [CP200] Contract not proven for return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const limit: number = 0 / 0;
+export function f(): PositiveNumber { return limit; }
+
+=== negative zero
+const zero = -0;
+export function f(): PositiveOrZeroNumber { return zero; }
+
+=== number as text
+want: [CP200] Contract not proven for return value of f
+const name = 5 as unknown as string;
+export function f(): PositiveInteger { return name.length; }
+
+=== number type
+import type { PositiveNumber } from "@easter-proven-ts/types";
+const limit: number = 3;
+export function f(): PositiveNumber { return limit; }
+
+=== of outer function
+import type { PositiveNumber } from "@easter-proven-ts/types";
+export function f(): () => PositiveNumber { const limit = 3; return (): PositiveNumber => limit; }
+
+=== of outer function
+want: [CP100] Contract violated: return value of (anonymous function) can break PositiveNumber
+import type { PositiveNumber } from "@easter-proven-ts/types";
+export function f(): () => PositiveNumber { const limit = 0; return (): PositiveNumber => limit; }
+
+=== text asserted
+want: [CP200] Contract not proven for return value of f
+const name = { length: 0 } as unknown as string;
+export function f(): PositiveInteger { return name.length; }
+
+=== text
+const name = "abc";
+export function f(): PositiveInteger { return name.length; }
+
+=== text empty
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+const name = "";
+export function f(): PositiveInteger { return name.length; }
+
+=== let literal
+want: [CP200] Contract not proven for return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+let limit = 3;
+export function lower(): void { limit = 0; }
+export function f(): PositiveNumber { return limit; }

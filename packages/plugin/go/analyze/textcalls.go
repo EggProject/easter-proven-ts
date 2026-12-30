@@ -164,6 +164,7 @@ func (analyzer *Analyzer) callsTextMethod(node, callee *shimast.Node) bool {
 	disturbed := analyzer.disturbedByMethod(callee, name)
 
 	return disturbed.changesNothing() && !analyzer.conversionRuns(callee.Expression()) &&
+		!slices.ContainsFunc(node.Arguments(), analyzer.canHideObject) &&
 		!analyzer.expressionRuns(callee, name, node.Arguments()) &&
 		all(node.Arguments(), func(argument *shimast.Node) bool {
 			return analyzer.regularExpression(argument) != nil || !analyzer.conversionRuns(argument)
@@ -189,6 +190,64 @@ func (analyzer *Analyzer) expressionRuns(callee *shimast.Node, name string, argu
 // patternMethods are the methods of a text that take a regular expression.
 func patternMethods() []string {
 	return []string{matchMethod, matchAllMethod, replaceMethod, replaceAllMethod, searchMethod, splitMethod}
+}
+
+// callsPlainReader reports whether a call runs a global function or a function of a global object of
+// the standard library that only reads its arguments, such as Number(text) or JSON.parse(text), and
+// no argument is an object. A function put in its place can change an object, and so can a callback
+// and the conversion of an object that an assertion hides.
+func (analyzer *Analyzer) callsPlainReader(node, callee *shimast.Node) bool {
+	callee = skipOuter(callee)
+
+	if node.Kind != shimast.KindCallExpression || !analyzer.callsStandardLibrary(node) ||
+		callee.Kind != shimast.KindIdentifier && !analyzer.isNamespace(callee) || !analyzer.namesLibrary(callee) ||
+		slices.ContainsFunc(node.Arguments(), isSpread) || !analyzer.arePrimitive(node.Arguments()) {
+		return false
+	}
+
+	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(node).Declaration())
+	if !isReading(function) || resumesCode(function) || iterates(node, function) {
+		return false
+	}
+
+	name := callee
+	if isMemberAccess(callee) {
+		name = memberNameOf(callee)
+	}
+
+	disturbed := analyzer.disturbedByMethod(callee, name.Text())
+
+	return disturbed.changesNothing() && !slices.ContainsFunc(node.Arguments(), analyzer.canHideObject)
+}
+
+// canHideObject reports whether an object of the program can stand behind the type of a number or a
+// text, as in { toString } as unknown as string: its conversion runs code. Where the search does not
+// know the values, a declared type answers, because it is checked while the program runs.
+func (analyzer *Analyzer) canHideObject(expression *shimast.Node) bool {
+	if analyzer.regularExpression(expression) != nil {
+		return false
+	}
+
+	flow := analyzer.givenFlow()
+	cell := flow.of(skipOuter(expression))
+	flow.spread()
+
+	isChecked := flow.isChecked(expression)
+	if flow.isLost() || cell == nil {
+		return !isChecked
+	}
+
+	return slices.ContainsFunc(cell.inOrder, func(held *entity) bool {
+		switch held.kind {
+		case functionEntity, classEntity:
+			return true
+		case objectEntity:
+			// The list that split makes stands for its elements too.
+			return !isChecked || held.node == nil || held.node.Kind != shimast.KindCallExpression
+		default:
+			return false
+		}
+	})
 }
 
 // arePlainArguments reports whether every argument is a number, a text,

@@ -345,7 +345,7 @@ func undefinedComparison(operator shimast.Kind, left, right value) (smt.Term, bo
 		left, right = right, left
 	}
 
-	if !isUndefined(right) || !left.isKnown() {
+	if !isUndefined(right) || !left.isKnown() && !isUndefined(left) {
 		return none, false
 	}
 

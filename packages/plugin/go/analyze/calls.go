@@ -96,7 +96,7 @@ func (prover *prover) plainCall(
 
 	prover.exposeReceiver(node, effects, receiver)
 
-	if !prover.analyzer.callsTextMethod(node, callee) {
+	if !prover.analyzer.callsTextMethod(node, callee) && !prover.analyzer.callsPlainReader(node, callee) {
 		prover.changedByCall(effects, lent)
 	}
 
