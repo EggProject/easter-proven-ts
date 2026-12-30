@@ -56,6 +56,7 @@ func (edits *fileEdits) guardHelpersSource() string {
 		{edits.limitSource, edits.checksLimits},
 		{edits.walkSource, edits.checksWalks},
 		{edits.levelsSource, edits.countsLevels},
+		{edits.turnsSource, edits.countsTurns},
 	} {
 		if helper.isNeeded {
 			source.WriteString(helper.source())
@@ -68,7 +69,8 @@ func (edits *fileEdits) guardHelpersSource() string {
 // stopsLoops reports whether a check can stop a loop.
 func (edits *fileEdits) stopsLoops() bool {
 	return edits.asksSizes() || edits.checksTypes || edits.checksFound || edits.checksLimits ||
-		edits.checksPlaces || edits.countsWalks || edits.checksWalks || edits.countsLevels
+		edits.checksPlaces || edits.countsWalks || edits.checksWalks || edits.countsLevels ||
+		edits.countsTurns
 }
 
 // asksSizes reports whether a check asks for the size of a value.

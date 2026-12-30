@@ -68,6 +68,11 @@
       "module": "stopped.js",
       "expression": "(() => { const make = (...children) => { const node = { nodeType: 1, parentNode: null, childNodes: children, children, ownerDocument: { createTreeWalker: (top) => { const rest = [...top.children]; return { nextNode: () => { const next = rest.shift(); if (next === undefined) { return null; } rest.push(...next.children); return next; } }; } }, get firstChild() { return children[0] ?? null; }, append: (child) => { child.parentNode = node; children.push(child); }, removeChild: (child) => children.splice(children.indexOf(child), 1), cloneNode: () => make() }; for (const child of children) { child.parentNode = node; } return node; }; const tried = (run) => { try { return String(run()); } catch (error) { return `${error.name}: ${error.message}`; } }; const page = () => make(make(make()), make()); return [tried(() => module.depth(page())), tried(() => module.copyAll(page())), tried(() => module.fill(page())), tried(() => module.putBack(page()))].join('\\n'); })()",
       "returns": "3\n2\nContractViolation: [easter-proven-ts] the loop that reads node (src/stopped.ts:6) was stopped: the walk goes on for longer than the page had nodes, so the loop may never end\nContractViolation: [easter-proven-ts] the loop that reads node (src/stopped.ts:11) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "stopped.js",
+      "expression": "new (module.refill.constructor(\"return Promise\")())((resolve) => { let listener; let calls = 0; const run = () => { calls += 1; try { listener(); } catch (error) { resolve(`${error.name} after ${calls} calls: ${error.message}`); } }; const later = () => { Promise.resolve().then(run); }; module.refill({ append: later }, { addEventListener: (name, given) => { listener = given; } }); later(); })",
+      "resolves": "ContractViolation after 1048576 calls: [easter-proven-ts] the loop that reads the changes of the page (src/stopped.ts:37) was stopped: it changes the page again each time that the page calls it for such a change, so the loop may never end"
     }
   ]
 }

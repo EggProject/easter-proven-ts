@@ -103,6 +103,7 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 	flow.raise(run)
 	flow.react(run)
 	flow.makeForPage(run)
+	flow.observe(run)
 
 	if listedName(run.name) == addingListener {
 		flow.listen(call)

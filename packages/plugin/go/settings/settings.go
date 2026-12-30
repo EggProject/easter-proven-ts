@@ -529,6 +529,10 @@ const (
 	// cycle visits, one less than what a Map of V8 can hold. Only a Proxy that makes new
 	// objects without an end comes near to it.
 	StructureSizeLimit = 1<<24 - 1
+	// PageTurnLimit is the largest number of calls that a page may make for its own changes before its
+	// next task. A callback that takes one node out in each call needs as many as there are nodes, so the
+	// limit lies far above every page. A page reaches it in a few seconds, before its memory is full.
+	PageTurnLimit = 1<<20 - 1
 	// StructurePathLimit is the number of steps that the message of this check shows of the
 	// way to the cycle.
 	StructurePathLimit = 16

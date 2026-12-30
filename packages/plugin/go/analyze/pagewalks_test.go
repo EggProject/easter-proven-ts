@@ -32,16 +32,20 @@ func TestPageWalksThatAreCounted(test *testing.T) {
 	expectPrograms(test, countedWalks)
 
 	programs := programsOf(test, countedWalks)
-	if counted := countedOf(test, programs); len(counted) != len(programs) {
+	if counted := emitting(test, programs, levelsCall); len(counted) != len(programs) {
 		test.Errorf("every one has to be counted: %q, and these are: %q", programs, counted)
 	}
 
-	if counted := countedOf(test, programsOf(test, "page-walks-that-end.txt")); len(counted) != settings.EmptyLength {
+	programs = programsOf(test, "page-walks-that-end.txt")
+	if counted := emitting(test, programs, levelsCall); len(counted) != settings.EmptyLength {
 		test.Errorf("none has to be counted, and these are: %q", counted)
 	}
 }
 
-const countedWalks = "page-walks-that-are-counted.txt"
+const (
+	countedWalks = "page-walks-that-are-counted.txt"
+	levelsCall   = "_levels("
+)
 
 // programsOf are the programs of a file in testdata, each with its name in the first line.
 func programsOf(test *testing.T, file string) []string {
@@ -55,14 +59,14 @@ func programsOf(test *testing.T, file string) []string {
 	return strings.Split(lineEnd+string(written), lineEnd+programSign)[settings.SecondArgument:]
 }
 
-// countedOf are the programs whose emitted code has the count of a walk.
-func countedOf(test *testing.T, programs []string) []string {
+// emitting are the programs whose emitted code calls a helper.
+func emitting(test *testing.T, programs []string, helper string) []string {
 	test.Helper()
 
 	return slices.DeleteFunc(slices.Clone(programs), func(program string) bool {
 		_, source, _ := strings.Cut(program, lineEnd)
 		emitted := strings.Join(slices.Collect(maps.Values(analyzeResult(test, source).Rewritten)), lineEnd)
 
-		return !strings.Contains(emitted, "_levels(")
+		return !strings.Contains(emitted, helper)
 	})
 }

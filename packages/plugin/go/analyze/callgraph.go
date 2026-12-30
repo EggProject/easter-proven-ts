@@ -62,6 +62,9 @@ type callGraph struct {
 	// makes are the places that make or move elements, each with the classes of these elements for this
 	// of one class, when they are known.
 	makes map[*shimast.Node][]func(class *shimast.Node) ([]*shimast.Node, bool)
+	// turning are the functions that a page calls before its next task for a change that a call of them can
+	// make again (turncounts.go).
+	turning map[*shimast.Node]bool
 	// defined are the classes of the own elements.
 	defined []*shimast.Node
 	// undecided are in the order in which they were found.
@@ -176,8 +179,8 @@ func newEmptyGraph(analyzer *Analyzer) *callGraph {
 		places: map[*shimast.Node]*sharedRuns{}, calls: map[*shimast.Node]*placeCalls{}, listed: nil, methods: nil,
 		changing: nil, once: map[*shimast.Node]*shimast.Node{},
 		leaving: map[*shimast.Node]bool{}, removals: map[*shimast.Node]bool{}, defined: nil,
-		makers: map[*shimast.Node]bool{},
-		makes:  map[*shimast.Node][]func(class *shimast.Node) ([]*shimast.Node, bool){},
+		makers: map[*shimast.Node]bool{}, turning: map[*shimast.Node]bool{},
+		makes: map[*shimast.Node][]func(class *shimast.Node) ([]*shimast.Node, bool){},
 	}
 }
 

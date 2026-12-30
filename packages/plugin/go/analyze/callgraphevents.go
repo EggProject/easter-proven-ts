@@ -119,6 +119,10 @@ func (events *pageEvents) listenersOf(name string) *valueCell {
 func (flow *programFlow) hear(name string, listener *valueCell) {
 	flow.move(listener, flow.events.listenersOf(name))
 	flow.move(listener, flow.events.every)
+
+	if name == slotEvent || name == anyEvent {
+		flow.countTurns(listener)
+	}
 }
 
 // hearInserted notes a listener that an object which can be a frame has: to insert the frame

@@ -1,5 +1,5 @@
 // The build cannot show that these walks end, because the nodes that they add are walked too. The emitted
-// code counts the rounds and the steps, and stops them.
+// code counts the rounds, the steps and the calls of the page, and stops them.
 export function fill(node: Element): void {
   node.append(node.cloneNode(false));
   for (const child of [...node.children]) {
@@ -30,4 +30,11 @@ export function depth(node: Element): number {
     deepest = Math.max(deepest, depth(child));
   }
   return deepest + 1;
+}
+
+// A page calls such a listener before its next task, and each call asks for the next one.
+export function refill(host: HTMLElement, slot: HTMLSlotElement): void {
+  slot.addEventListener("slotchange", (): void => {
+    host.append("a");
+  });
 }
