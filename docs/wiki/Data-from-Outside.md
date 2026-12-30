@@ -47,7 +47,7 @@ Of an installed package the plugin reads the types, and the JavaScript of [some 
 
 For some calls of a function of a package the plugin reads the JavaScript that runs for the import: for forms such as `export function priceOf`, `export const priceOf = () => {}`, a default export, `exports.priceOf = function () {}` and `module.exports = { priceOf }`, when the types of the package give the function one signature with a result such as `number`, `string`, `boolean`, `PositiveOrZeroNumber` or `number | undefined`. It runs nothing of it, and it does not believe a type that a comment there states.
 
-For these calls it does not read the JavaScript, and no message says so ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)): a method of a class or of an object that an ES module exports, a function imported by a name such as `#shop` from the field `imports`, a function with two signatures, and a result such as `"a" | "b"`, `number | null` or `{ size: number }`. Guard such a result as [an undecided one](#an-undecided-result).
+For these calls it does not read the JavaScript, and no message says so ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)): a method of a class or of an object that an ES module exports, a function imported by a name such as `#shop` from the field `imports`, a function with two signatures, and a result such as `"a" | "b"`, `number | null` or `{ size: number }`. [An undecided result](#an-undecided-result) says how to guard the result.
 
 The plugin follows the called name back to the package: through `priceOf!`, `prices["priceOf"]`, a `const` that holds the function, `await import("pricing")`, `import prices = require("pricing")`, and files of the project that export it again with `export { priceOf } from` or `export * from`. It does not follow a `let`, or an object that the project makes, such as `{ ...prices }`, and it does not read a function that is handed on or called through another one, as in `amounts.map(priceOf)` and `priceOf.call(undefined, amount)` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packageimports_test.go)).
 
@@ -91,7 +91,10 @@ flowchart TD
 
 #### An undecided result
 
-It gives no message, and the declared type is believed ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). Store the result of a function of a package in a `const`, test it and `throw` before you use it, also when it is declared with a condition. Test the whole declared type: `!Number.isFinite(price) || price < 0` for a `PositiveOrZeroNumber`, `typeof name !== "string"` for a text.
+It gives no message, and the declared type is believed ([#208](https://github.com/EggProject/easter-proven-ts/issues/208)). Store the result of a function of a package in a `const`, test it and `throw` before you use it, also when it is declared with a condition. Test the whole declared type: `!Number.isFinite(price) || price < 0` for a `PositiveOrZeroNumber`, `typeof name !== "string"` for a text. Two results need another step before the test, when the value is used with a condition:
+
+- `number | null` and `number | undefined`: `throw` for `null` or `undefined` first, then store `const price = Number(found);` and test `price`. A test of `found` itself is `CP200`.
+- `{ size: number }`: store the field, `const size = box.size;`, and test `size`. A test of `box.size` itself is `CP100`, because the next read of the field can give another value.
 
 A wrong result is `CP100` only when every file that can run gives one. When the package has `"browser": "./browser.js"` beside `"default": "./index.js"` and only `browser.js` is wrong, the result is undecided, because a project that runs on Node.js never takes that file ([test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagecode_test.go)).
 
@@ -213,7 +216,7 @@ Tests: [JavaScript with a declaration file](https://github.com/EggProject/easter
 
 #### The conditions that a runner can reach
 
-In `imports` and `exports` of a `package.json` a runner takes the first condition that it sets ([Conditional exports](https://nodejs.org/api/packages.html#conditional-exports)), so the order decides which files the plugin reads (`readConditions` in [entryconditions.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/entryconditions.go)). The condition `types` counts for TypeScript only. These entries were run, each with two files:
+In `imports` and `exports` of a `package.json` a runner takes the first condition that it sets ([Conditional exports](https://nodejs.org/api/packages.html#conditional-exports)), so the order decides which files the plugin reads (`readConditions` in [entryconditions.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/entryconditions.go)). The condition `types` counts for TypeScript only. These entries of `exports` were run, each with two files; [the test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/entryconditions_test.go) has more entries of this kind:
 
 | Entry                                                                                     | Is `other.js` read?                         |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------- |
