@@ -233,6 +233,28 @@ func TestCommentsAndPatternsChangeNothing(test *testing.T) {
 	}
 }
 
+// TestNameOfACommentHidesNoGlobalValue holds that a name that only a comment imports stands for
+// the value of JavaScript when the code runs.
+func TestNameOfACommentHidesNoGlobalValue(test *testing.T) {
+	test.Parallel()
+
+	for name, change := range map[string]string{
+		"a named import": `/** @import { String } from "./other.js" */ String.prototype.trim = made;`,
+		"a namespace":    `/** @import * as Reflect from "./other.js" */ Reflect.set("".__proto__, "trim", made);`,
+		"a renamed name": `/** @import { String as globalThis } from "./other.js" */ ` +
+			`globalThis.String.prototype.trim = made;`,
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			script := change + "\nfunction made() { return { length: -1 }; }\n" +
+				"export function priceOf(amount) { return `a${amount}`.trim().length; }\n"
+			expectUndecided(test, withFiles(packageOfPrices(declaredClamp, script, usedClamp),
+				map[string]string{inPackage + "other.js": "export function String() {}\nexport function set() {}\n"}))
+		})
+	}
+}
+
 // TestPatternsAndCastsThatChangeMathAreSeen has the forms beside them that do.
 func TestPatternsAndCastsThatChangeMathAreSeen(test *testing.T) {
 	test.Parallel()

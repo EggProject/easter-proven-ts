@@ -264,7 +264,8 @@ func (values *typedValues) answered(
 func (values *typedValues) keepsKinds(symbol *shimast.Symbol, name *shimast.Node, allowed valueKinds) bool {
 	declaration := symbol.Declarations()[settings.FirstElement]
 
-	return values.firstKinds(declaration).within(allowed) && !isAssignedElsewhere(declaration) &&
+	return values.firstKinds(declaration).within(allowed) &&
+		(isConstant(symbol) || !isAssignedElsewhere(declaration)) &&
 		all(values.analyzer.mentionsOf(symbol, name), func(mention *shimast.Node) bool {
 			return !isWritten(mention) || values.writtenKinds(mention, allowed).within(allowed)
 		})

@@ -33,8 +33,6 @@ import (
 // packageFunction is a function of an installed package that the project calls by
 // the name of an import, whose declared result is a number, text or boolean.
 type packageFunction struct {
-	// call is the first call in the project.
-	call *shimast.Node
 	// declaration is the signature in the types of the package.
 	declaration *shimast.Node
 	returns     *shape
@@ -431,7 +429,7 @@ func (analyzer *Analyzer) addCall(
 
 	name := calledName{imported: imported, declaration: declaration}
 	if known[name] == nil {
-		known[name] = code.add(analyzer.newPackageFunction(imported, call, declaration, returns))
+		known[name] = code.add(analyzer.newPackageFunction(imported, declaration, returns))
 	}
 
 	code.called[call] = known[name]
@@ -478,12 +476,12 @@ func (analyzer *Analyzer) isOfForeignPackage(declaration *shimast.Node) bool {
 
 func (analyzer *Analyzer) newPackageFunction(
 	imported packageImport,
-	call, declaration *shimast.Node,
+	declaration *shimast.Node,
 	returns *shape,
 ) *packageFunction {
 	module := newImportedModule(path.Dir(string(imported.importing.FileName())), imported.specifier)
 	function := &packageFunction{
-		call: call, declaration: declaration, returns: returns,
+		declaration: declaration, returns: returns,
 		name: imported.exported, member: imported.member, packageName: module.packageName, folder: "",
 		unread: "", missing: "", hasUnread: false, running: nil, conditions: nil,
 	}

@@ -52,7 +52,23 @@ func TestLoopThatOnlyItsBodyEndsReturnsNothingElse(test *testing.T) {
 
 	expectMessages(test, analyzePackages(test, packageOfPrices(declaredNumber, start+"return 0;"+end, usedClamp)))
 
+	for name, inner := range map[string]string{
+		"a loop in it":      "for (const one of [amount]) { if (one) break; } return 1;",
+		"a switch in it":    "switch (amount) { case 1: break; } return 1;",
+		"a labelled block":  "own: { if (amount) break own; } return 1;",
+		"a labelled loop":   "own: for (const one of [amount]) { break own; } return 1;",
+		"a nested function": "const read = () => { for (;;) { break; } }; return 1;",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzePackages(test, packageOfPrices(declaredNumber, start+inner+end, usedClamp)))
+		})
+	}
+
 	for name, script := range map[string]string{
+		"a labelled break of the loop": "export function priceOf(amount) { own: do { if (amount > 0) return 1; " +
+			"for (;;) { break own; }" + end,
 		"a break":                    start + "break;" + end,
 		"a condition that can fail":  start + "} while (amount < 0); }\n",
 		"a wrong result in the body": start + "return -1;" + end,

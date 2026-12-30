@@ -343,7 +343,7 @@ func (evaluator *packageEvaluator) executeSwitch(statement *shimast.Node, part f
 		})
 	}
 
-	return hasDefault && lastEnds && !leaves(statement)
+	return hasDefault && lastEnds && !leaves(statement.AsSwitchStatement().CaseBlock)
 }
 
 func (evaluator *packageEvaluator) executeTry(statement *shimast.Node, part func(run func() bool) bool) bool {
@@ -362,9 +362,9 @@ func (evaluator *packageEvaluator) executeTry(statement *shimast.Node, part func
 	return ends
 }
 
-// leaves reports whether a break stands in a node outside nested functions. It can leave
-// the statement around it.
-func leaves(node *shimast.Node) bool {
-	return node.Kind == shimast.KindBreakStatement ||
-		!shimast.IsFunctionLike(node) && node.ForEachChild(leaves)
+// leaves reports whether a break inside a statement leaves it.
+func leaves(statement *shimast.Node) bool {
+	return firstNode(statement, func(node *shimast.Node) bool {
+		return node.Kind == shimast.KindBreakStatement && !isInside(jumpTarget(node), statement)
+	}) != nil
 }

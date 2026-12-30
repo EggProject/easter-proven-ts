@@ -224,6 +224,27 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 	}
 }
 
+// TestExportedConstantGivesTheCondition holds that a constant keeps its value, also when other
+// files can import it.
+func TestExportedConstantGivesTheCondition(test *testing.T) {
+	test.Parallel()
+
+	for name, function := range map[string]string{
+		"a constant of this file": `export const factor = Math.round(2);
+			export function total(): PositiveNumber { return magnitude(factor); }`,
+		"a constant of another file": `import { rate } from "./rate";
+			export function total(): PositiveNumber { return magnitude(rate); }`,
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := withFiles(packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function),
+				map[string]string{"src/rate.ts": "export const rate = Math.round(2);\n"})
+			expectMessages(test, analyzePackages(test, project))
+		})
+	}
+}
+
 // TestVariablesAreFollowedOnce holds that a constant with two uses of the one before it does not
 // double the search.
 func TestVariablesAreFollowedOnce(test *testing.T) {

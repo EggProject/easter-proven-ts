@@ -135,9 +135,32 @@ func (analyzer *Analyzer) unknownGlobal(file *shimast.SourceFile) *shimast.Node 
 			return loadsWithMeta(node)
 		}
 
-		return node.Kind == shimast.KindIdentifier && !isNameInDeclaration(node) && analyzer.isUseOfGlobal(node) &&
-			analyzer.isUnknownGlobal(node)
+		return node.Kind == shimast.KindIdentifier && !isNameInDeclaration(node) &&
+			(analyzer.isUseOfGlobal(node) && analyzer.isUnknownGlobal(node) || analyzer.isHiddenByComment(node))
 	})
+}
+
+// isHiddenByComment reports whether TypeScript takes a value for one that a comment imports, as
+// in /** @import { String } from "./text.js" */. The comment is not there when the code runs, so
+// the name stands for a global value.
+func (analyzer *Analyzer) isHiddenByComment(use *shimast.Node) bool {
+	symbol := analyzer.symbolOfUse(use)
+
+	return symbol != nil && slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return isInCommentImport(declaration) && !isInCommentImport(use)
+	})
+}
+
+// isInCommentImport reports whether a name, or the part of an import with it, stands in the
+// import of a comment.
+func isInCommentImport(node *shimast.Node) bool {
+	for current := node; current != nil; current = current.Parent {
+		if current.Kind == shimast.KindJSImportDeclaration {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (analyzer *Analyzer) isUnknownGlobal(use *shimast.Node) bool {
