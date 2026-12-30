@@ -19,7 +19,7 @@ const READ_WITHOUT_EFFECT = [
   {
     file: new RegExp(String.raw`^${PLUGIN}/.*_test\.go$`, "u"),
     reason: "Go lists the test files of every package, and compiles only those of the tested one",
-    task: /#check:go:/u,
+    task: /#check:(?:go:|scripts:language-programs$)/u,
   },
   {
     file: /^\.claude\/(?:skills)?$/u,

@@ -1,0 +1,58 @@
+[
+  {
+    "elements": "Unknown SingleLineCommentTrivia MultiLineCommentTrivia NewLineTrivia WhitespaceTrivia ConflictMarkerTrivia NonTextFileMarkerTrivia JsxTextAllWhiteSpaces",
+    "reason": "The scanner names white space, comments and unreadable text with them. They never become a node of the tree."
+  },
+  {
+    "elements": "BacktickToken HashToken JSDocCommentTextToken",
+    "reason": "The scanner uses them only inside comments."
+  },
+  {
+    "elements": "AssertKeyword",
+    "reason": "`import ... assert { ... }` is the withdrawn form of `import ... with { ... }`; the compiler refuses it (TS2880)."
+  },
+  {
+    "elements": "GlobalKeyword PackageKeyword",
+    "reason": "The parser turns both words into an `Identifier`: `global` in `declare global`, which the type `globalInterface` has, and `package`, which strict code cannot use as a name."
+  },
+  {
+    "elements": "IntrinsicKeyword",
+    "reason": "Only the declarations of the compiler itself can use it (TS2795)."
+  },
+  {
+    "elements": "SourceKeyword",
+    "reason": "`import source` gives the compiled code of a WebAssembly file, which has no value of a TypeScript type in it."
+  },
+  {
+    "elements": "WithStatement WithStatement.expression WithStatement.statement",
+    "reason": "Strict code forbids `with`, and the compiler treats every file as strict (TS1101)."
+  },
+  {
+    "elements": "MissingDeclaration TypeParameter.expression",
+    "reason": "The parser makes them for a program with a syntax error, which does not compile."
+  },
+  {
+    "elements": "Constructor.type SetAccessor.type PropertySignature.initializer",
+    "reason": "The parser reads them only to report an error: a constructor (TS1093) and a setter (TS1095) have no type of a result, and a property of an interface has no value (TS1247)."
+  },
+  {
+    "elements": "SyntheticExpression SyntheticReferenceExpression SyntheticReferenceExpression.expression SyntheticReferenceExpression.thisArg NotEmittedStatement NotEmittedTypeElement PartiallyEmittedExpression PartiallyEmittedExpression.expression",
+    "reason": "The checker and the emitter of the compiler make them; the parser never does."
+  },
+  {
+    "elements": "JSTypeAliasDeclaration JSImportDeclaration",
+    "reason": "The parser makes them from the comments of a JavaScript file, and what the compiler publishes of a tree leaves them out. The programs `callback`, `typedefProperty` and `imported` of comments.json have them."
+  },
+  {
+    "elements": "ArrowFunction.fullSignature FunctionDeclaration.fullSignature FunctionExpression.fullSignature MethodDeclaration.fullSignature",
+    "reason": "The parser takes it from a `@type` comment above a function of a JavaScript file, and what the compiler publishes of a tree leaves it out. The programs `functionSignature`, `variableSignature`, `expressionSignature` and `methodSignature` of comments.json have it."
+  },
+  {
+    "elements": "CallSignature.fullSignature ConstructSignature.fullSignature Constructor.fullSignature ConstructorType.fullSignature FunctionType.fullSignature GetAccessor.fullSignature IndexSignature.fullSignature MethodSignature.fullSignature SetAccessor.fullSignature",
+    "reason": "The declarations of the compiler give this property to everything with a signature. The parser fills it from a `@type` comment above a function of a JavaScript file, and the compiler refuses such a comment for a constructor (TS7006) and for an accessor (TS2322, TS7032). A signature without code has none."
+  },
+  {
+    "elements": "Count",
+    "reason": "The number of the kinds, not a kind."
+  }
+]
