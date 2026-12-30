@@ -138,7 +138,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		keys:           map[*shimast.Node]knownKey{},
 
 		hasElementGetter: false,
-		global:           nil,
+		global:           newEntity(libraryEntity, nil),
 		thrown:           newCell(),
 		ignored:          newCell(),
 		handled:          map[handling]*valueCell{},
@@ -303,8 +303,8 @@ func (flow *programFlow) identifier(node *shimast.Node, into *valueCell) {
 // globalValue is the object that holds Math, Set and everything else that every module
 // can name. One entity stands for it at each place that names globalThis.
 func (flow *programFlow) globalValue(node *shimast.Node) *entity {
-	if flow.global == nil {
-		flow.global = newEntity(libraryEntity, node)
+	if flow.global.node == nil {
+		flow.global.node = node
 	}
 
 	return flow.global
@@ -313,7 +313,7 @@ func (flow *programFlow) globalValue(node *shimast.Node) *entity {
 // addsGlobal reports whether a write to the global object gives it a member that the
 // library does not have, such as a cache of the program: it replaces nothing.
 func (flow *programFlow) addsGlobal(held *entity, use *memberUse) bool {
-	if held != flow.global || !use.named {
+	if held != flow.global || held.node == nil || !use.named {
 		return false
 	}
 
@@ -352,8 +352,10 @@ func (flow *programFlow) symbolValue(node *shimast.Node, symbol *shimast.Symbol,
 
 	for _, declaration := range symbol.Declarations() {
 		switch {
+		case isExtensionOfFile(symbol, declaration):
 		case isPlatformFile(sourceFileOf(declaration)):
 			flow.libraryValue(node, declaration, into)
+			flow.move(flow.member(flow.global, symbol.Name()), into)
 		case flow.isForeign(declaration):
 			if !flow.graph.analyzer.isPrimitive(node) {
 				flow.put(into, flow.foreign(declaration))
@@ -362,6 +364,16 @@ func (flow *programFlow) symbolValue(node *shimast.Node, symbol *shimast.Symbol,
 			flow.declaredValue(declaration, into)
 		}
 	}
+}
+
+// isExtensionOfFile reports whether a declaration of a module, such as declare module "./a",
+// extends a file that is loaded: the file gives the value, and what only the extension declares
+// is asked with the member.
+func isExtensionOfFile(module *shimast.Symbol, declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindModuleDeclaration && declaration.Name().Kind == shimast.KindStringLiteral &&
+		slices.ContainsFunc(module.Declarations(), func(other *shimast.Node) bool {
+			return other.Kind == shimast.KindSourceFile
+		})
 }
 
 // moveDeclared is move, but a value of a package that the place declares as a
@@ -467,7 +479,29 @@ func (flow *programFlow) variable(symbol *shimast.Symbol) *valueCell {
 	cell := newCell()
 	flow.variables[symbol] = cell
 
+	if declaration := symbol.ValueDeclaration(); declaration != nil && isAmbient(declaration) &&
+		declaration.Kind == shimast.KindVariableDeclaration {
+		flow.declaredGlobal(symbol, declaration, cell)
+	}
+
 	return cell
+}
+
+// declaredGlobal gives a variable that is only declared what the program writes to the member of
+// the global object with its name, and what the variable holds that another file makes with this
+// name. The three are one variable for the code that runs (https://tc39.es/ecma262/multipage/
+// executable-code-and-execution-contexts.html#sec-global-environment-records-getbindingvalue-n-s).
+func (flow *programFlow) declaredGlobal(symbol *shimast.Symbol, declaration *shimast.Node, cell *valueCell) {
+	for _, name := range []string{symbol.Name(), anyMember} {
+		flow.move(flow.member(flow.global, name), cell)
+	}
+
+	flow.move(cell, flow.member(flow.global, symbol.Name()))
+
+	other := flow.graph.analyzer.checker.GetGlobalSymbol(symbol.Name(), shimast.SymbolFlagsValue, nil)
+	if other != nil && other != symbol {
+		flow.symbolValue(declaration, other, cell)
+	}
 }
 
 // libraryValue is a function of the library that is used as a value, such as
