@@ -30,7 +30,9 @@ type effectCase struct {
 
 // notKept are the reports of a write that breaks the price, and of the price when other code sees it.
 func notKept(when string, more ...string) []string {
-	return append([]string{priceIsBroken, "[CP200] Contract not proven for parameter item.price of use " + when}, more...)
+	unproven := "[CP200] Contract not proven for parameter item.price of use " + when
+
+	return append([]string{priceIsBroken, unproven}, more...)
 }
 
 // expectCases analyses every program on its own.
