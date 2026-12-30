@@ -139,13 +139,18 @@ func (prover *prover) unmodelledValue(node *shimast.Node) value {
 	prover.walk(node)
 	prover.implicitRun(node)
 
-	if node.Kind == shimast.KindThisKeyword {
-		prover.nextOwnEpoch()
-	} else {
+	if node.Kind != shimast.KindThisKeyword {
 		prover.nextEpoch()
+
+		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node))
+	prover.nextOwnEpoch()
+
+	this := prover.opaqueOf(node, nodeText(prover.file, node))
+	this.source = node
+
+	return this
 }
 
 // expressionEvaluators evaluates each expression the prover models.
@@ -336,6 +341,7 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	access := node.AsPropertyAccessExpression()
 
 	object := prover.value(access.Expression)
+	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
 
 	if access.QuestionDotToken != nil || access.Name() == nil {
@@ -376,6 +382,7 @@ const lengthProperty = "length"
 func (prover *prover) elementAccess(node *shimast.Node) value {
 	access := node.AsElementAccessExpression()
 	object := prover.value(access.Expression)
+	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
 
 	index := skipOuter(access.ArgumentExpression)

@@ -625,3 +625,53 @@ export function copied(all: Set<Money>, amounts: Set<Amount>): void { for (const
 === a new instance whose fields have an annotation and an initial value
 class Child { price: PositiveOrZeroNumber = 1; } class Shelf { child = new Child(); }
 export function made(): Shelf { return new Shelf(); }
+
+=== this in a base behind a type alias with a type parameter
+want: value assigned to goods.next.price in linked
+want: value assigned to goods.next.price in linkedTwice
+want: value assigned to goods.next.price in linkedUsual
+type Same<Value> = Value; type Twice<Value> = Same<Value>;
+interface Linked<Label> { label: Label; price: number; next?: this } type Named<Label> = Twice<Linked<Label>>; type Usual<Value = Linked<string>> = Value;
+interface Goods extends Same<Linked<string>> { price: PositiveOrZeroNumber }
+interface NamedGoods extends Named<string> { price: PositiveOrZeroNumber }
+interface UsualGoods extends Usual { price: PositiveOrZeroNumber }
+export function linked(goods: Goods): void { goods.next = { label: "", price: -1 }; }
+export function linkedTwice(goods: NamedGoods): void { goods.next = { label: "", price: -1 }; }
+export function linkedUsual(goods: UsualGoods): void { goods.next = { label: "", price: -1 }; }
+export function linkedRight(goods: NamedGoods): void { goods.next = { label: "", price: 1 }; }
+
+=== this changed under a weaker type
+want: this.price of Goods.given when it returns
+want: this.price of Goods.named when it returns
+want: this.price of Goods.asserted when it returns
+want: this.price of Goods.later when it returns
+want: this.price of Goods.assigned when it returns
+want: this.price of Goods.listed when it returns
+interface Weak { price: number } function lower(weak: Weak): void { weak.price = -1; } function read(weak: Weak): number { return weak.price; }
+class Goods { price: PositiveOrZeroNumber = 1; box: Weak = { price: 1 }; parts: Weak[] = [];
+  given(): void { lower(this); }
+  named(): void { const weak: Weak = this; weak.price = -1; }
+  asserted(): void { (this as Weak).price = -1; }
+  later(): void { let weak: Weak = { price: 1 }; weak = this; weak.price = -1; }
+  assigned(): void { Object.assign(this, { price: -1 }); }
+  listed(): void { for (const weak of [this]) { lower(weak); } }
+  readRight(): number { this.price = 2; return read(this); }
+  fieldRight(): void { const box = this.box; box.price = -1; lower(this.box); const { box: other } = this; lower(other); }
+  partRight(): void { for (const part of this.parts) { part.price = -1; } const [first] = this.parts; if (first !== undefined) { lower(first); } }
+}
+
+=== a method that puts values into a collection and is not called there
+want: Contract not proven for collection behind all.add in taken
+want: Contract not proven for collection behind all in taken
+want: Contract not proven for collection behind all in shared
+want: Contract not proven for collection behind all in pattern
+want: Contract not proven for collection behind all.add in passed
+want: Contract not proven for collection behind all in passed
+want: Contract not proven for value weak of a collection in optional
+class Money { get cents(): PositiveOrZeroNumber { return 1; } } interface Amount { readonly cents: number }
+export function taken(all: Set<Money>, weak: Amount): void { const add = all.add; add.call(all, weak); }
+export function shared(all: Set<Money>, weak: Amount): void { Set.prototype.add.call(all, weak); }
+export function pattern(all: Map<string, Money>, weak: Amount): void { const { set } = all; set.apply(all, ["a", weak]); }
+export function passed(all: Set<Money>, weak: Amount[]): void { weak.forEach(all.add, all); }
+export function optional(all: Set<Money> | undefined, weak: Amount): void { all?.add(weak); }
+export function right(all: Set<Money>, money: Money, numbers: Set<number>): boolean { all.add(money); const add = numbers.add; add.call(numbers, 1); return all.has(money); }

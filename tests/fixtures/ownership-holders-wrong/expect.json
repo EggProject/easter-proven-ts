@@ -449,6 +449,18 @@
         "file": "src/thrown-with-object.ts",
         "line": 34,
         "contains": ["item is used after it was moved into saved at src/thrown-with-object.ts:31"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/fields-give-object-away.ts",
+        "line": 29,
+        "contains": ["Contract not proven for this.price of Tied.tie when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-stores-object.ts",
+        "line": 18,
+        "contains": ["Contract not proven for this.price of (anonymous function) when it returns"]
       }
     ]
   }

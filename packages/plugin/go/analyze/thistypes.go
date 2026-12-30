@@ -168,6 +168,7 @@ func (walk *thisWalk) inherited(declaration *shimast.Node) []*field {
 // inheritedFrom are the fields of one extended type.
 func (walk *thisWalk) inheritedFrom(extended *shimast.Node) []*field {
 	analyzer := walk.analyzer
+	extended = analyzer.givenByAlias(extended)
 
 	var inherited []*field
 
@@ -209,27 +210,55 @@ func (walk *thisWalk) inheritedFrom(extended *shimast.Node) []*field {
 // extendedDeclarations are the interfaces and classes of the project that a type
 // after extends names, without those that are extended without an end.
 func (analyzer *Analyzer) extendedDeclarations(extended *shimast.Node) []*shimast.Node {
-	symbol := resolveTypeSymbol(analyzer.checker, referencedName(extended))
+	symbol := resolveTypeSymbol(analyzer.checker, referencedName(analyzer.behindAliases(extended)))
 	if symbol == nil {
 		return nil
 	}
 
-	return slices.DeleteFunc(slices.Clone(analyzer.aliasedType(symbol).Declarations()), func(base *shimast.Node) bool {
+	return slices.DeleteFunc(slices.Clone(symbol.Declarations()), func(base *shimast.Node) bool {
 		return !declaresObjectType(base) || !analyzer.projectFiles.has(sourceFileOf(base)) ||
 			analyzer.scope.uses(base) >= settings.TypeRecursionLimit
 	})
 }
 
-// aliasedType is the class or interface behind the name of a type alias, or else the symbol
-// itself.
-func (analyzer *Analyzer) aliasedType(symbol *shimast.Symbol) *shimast.Symbol {
-	if alias := aliasOfReference(symbol); alias != nil {
-		if named := resolveTypeSymbol(analyzer.checker, referencedName(alias.Type())); named != nil {
-			return analyzer.aliasedType(named)
-		}
+// behindAliases is the reference to a type that is no alias: what the aliases before it stand
+// for. The type parameters of these aliases can still stand in it.
+func (analyzer *Analyzer) behindAliases(reference *shimast.Node) *shimast.Node {
+	reference = analyzer.givenByAlias(reference)
+	if alias := aliasOfReference(resolveTypeSymbol(analyzer.checker, referencedName(reference))); alias != nil {
+		return analyzer.behindAliases(alias.Type())
 	}
 
-	return symbol
+	return reference
+}
+
+// givenByAlias is the type argument that a reference to an alias stands for, as in Same<Item>
+// with type Same<Value> = Value, or else the reference itself.
+func (analyzer *Analyzer) givenByAlias(reference *shimast.Node) *shimast.Node {
+	alias := aliasOfReference(resolveTypeSymbol(analyzer.checker, referencedName(reference)))
+	if alias == nil {
+		return reference
+	}
+
+	given := resolveTypeSymbol(analyzer.checker, referencedName(analyzer.givenByAlias(alias.Type())))
+
+	position := slices.IndexFunc(alias.TypeParameters(), func(parameter *shimast.Node) bool {
+		return given != nil && parameter.Symbol() == given
+	})
+
+	if position < settings.FirstElement {
+		return reference
+	}
+
+	if arguments := reference.TypeArguments(); position < len(arguments) {
+		return analyzer.givenByAlias(arguments[position])
+	}
+
+	if fallback := alias.TypeParameters()[position].AsTypeParameterDeclaration().DefaultType; fallback != nil {
+		return analyzer.givenByAlias(fallback)
+	}
+
+	return reference
 }
 
 // aliasOfReference is the declaration of a type alias that is another name of a declared type,

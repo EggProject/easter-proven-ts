@@ -17,6 +17,8 @@ type followedName struct {
 	// field is the declaration of a field of this, which has no symbol here.
 	field *shimast.Node
 	value value
+	// isReceiver marks this itself: its fields without an object, such as numbers.
+	isReceiver bool
 }
 
 // followParameter follows the names of a parameter whose values are not known.
@@ -34,7 +36,7 @@ func (prover *prover) followParameter(parameter *shimast.Node) {
 		}
 
 		prover.follow(
-			&followedName{symbol: symbol, field: nil, value: current},
+			&followedName{symbol: symbol, field: nil, value: current, isReceiver: false},
 			prover.analyzer.followedType(symbol), "parameter "+name.Text())
 	}
 }
@@ -47,10 +49,9 @@ func (prover *prover) followCaptured(symbol *shimast.Symbol) {
 		return
 	}
 
-	if declared := prover.analyzer.followedType(symbol); declared != nil {
-		prover.follow(
-			&followedName{symbol: symbol, field: nil, value: unknownValue()}, declared, "variable "+symbol.Name())
-	}
+	prover.follow(
+		&followedName{symbol: symbol, field: nil, value: unknownValue(), isReceiver: false},
+		prover.analyzer.followedType(symbol), "variable "+symbol.Name())
 }
 
 // followedType is the type that other code relies on for a name, or nil.
@@ -62,11 +63,16 @@ func (analyzer *Analyzer) followedType(symbol *shimast.Symbol) *shape {
 	return analyzer.madeVariable(symbol)
 }
 
+// follow follows a name whose declared type is known, when it can hold an object.
 func (prover *prover) follow(name *followedName, declared *shape, text string) {
+	if declared == nil {
+		return
+	}
+
 	inner, _ := optionalInner(declared)
 	if holdsNoObject(inner) || !prover.analyzer.hasConditions(inner) || slices.ContainsFunc(
 		prover.followed, func(known *followedName) bool {
-			return known.symbol == name.symbol && known.field == name.field
+			return known.symbol == name.symbol && known.field == name.field && known.isReceiver == name.isReceiver
 		}) {
 		return
 	}
@@ -86,6 +92,9 @@ func (prover *prover) followFields(code []*shimast.Node) {
 
 	analyzer := prover.analyzer
 
+	receiver := &followedName{symbol: nil, field: nil, value: unknownValue(), isReceiver: true}
+	prover.follow(receiver, prover.typeOfThis(this), "this")
+
 	for _, field := range shimchecker.Checker_getPropertiesOfType(
 		analyzer.checker, analyzer.checker.GetTypeAtLocation(this)) {
 		declaration := field.ValueDeclaration()
@@ -93,10 +102,9 @@ func (prover *prover) followFields(code []*shimast.Node) {
 			continue
 		}
 
-		if declared := analyzer.memberType(field); declared != nil {
-			prover.follow(&followedName{symbol: nil, field: declaration, value: unknownValue()}, declared,
-				"field "+nodeText(sourceFileOf(declaration), declaration.Name()))
-		}
+		name := &followedName{symbol: nil, field: declaration, value: unknownValue(), isReceiver: false}
+		text := nodeText(sourceFileOf(declaration), declaration.Name())
+		prover.follow(name, analyzer.memberType(field), "field "+text)
 	}
 }
 
@@ -139,7 +147,7 @@ func thisInside(node *shimast.Node) *shimast.Node {
 // eachName visits every name of an object that the function knows or follows.
 func (prover *prover) eachName(visit func(name *followedName)) {
 	for symbol, current := range prover.state.entries() {
-		visit(&followedName{symbol: symbol, field: nil, value: current})
+		visit(&followedName{symbol: symbol, field: nil, value: current, isReceiver: false})
 	}
 
 	for _, name := range prover.followed {
@@ -150,6 +158,10 @@ func (prover *prover) eachName(visit func(name *followedName)) {
 // canBe reports whether an expression can give an object that a name holds, or a
 // part of it.
 func (prover *prover) canBe(source *shimast.Node, name *followedName) bool {
+	if name.isReceiver {
+		return prover.canBeThis(source)
+	}
+
 	if name.field == nil {
 		return prover.valueGroups().canBe(source, name.symbol)
 	}
@@ -159,6 +171,55 @@ func (prover *prover) canBe(source *shimast.Node, name *followedName) bool {
 	}
 
 	return prover.valueGroups().canBeReceiver(source)
+}
+
+// canBeThis reports whether an expression can give the object that the function is called on,
+// and not one of its fields, which are followed on their own.
+func (prover *prover) canBeThis(source *shimast.Node) bool {
+	if source = skipOuter(source); source.Kind == shimast.KindThisKeyword {
+		return prover.valueGroups().canBeReceiver(source)
+	}
+
+	if _, isField := prover.analyzer.readFromThis(source); isField {
+		return false
+	}
+
+	if source.Kind == shimast.KindIdentifier {
+		symbol := prover.analyzer.valueSymbol(source)
+		if from := valueNamedBy(symbol); from != nil && !within(source, symbol.ValueDeclaration()) {
+			return prover.canBeThis(from)
+		}
+	}
+
+	return prover.valueGroups().canBeReceiver(source)
+}
+
+// isThisItself reports whether an expression is this, under its own type.
+func isThisItself(expression *shimast.Node) bool {
+	return skipOuter(expression).Kind == shimast.KindThisKeyword && outerAssertion(expression) == nil
+}
+
+// valueNamedBy is the expression that a constant, a name of its pattern or the constant of a loop
+// reads, or nil.
+func valueNamedBy(symbol *shimast.Symbol) *shimast.Node {
+	if initial := constantInitializer(symbol); initial != nil {
+		return initial
+	}
+
+	if pattern := patternAround(symbol); pattern != nil && isConstantDeclaration(pattern.Parent) {
+		return sourceOfPattern(pattern)
+	}
+
+	if symbol == nil || !isConstant(symbol) {
+		return nil
+	}
+
+	declaration := symbol.ValueDeclaration()
+	if declaration.Parent.Parent.Kind != shimast.KindForOfStatement {
+		return nil
+	}
+
+	return declaration.Parent.Parent.Expression()
 }
 
 // readFromThis is the declaration of the field that an expression reads this through,

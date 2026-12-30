@@ -1440,24 +1440,6 @@
       },
       {
         "code": "CP100",
-        "file": "src/this-of-a-base-type.ts",
-        "line": 52,
-        "contains": ["Contract violated: return value.next.price of behindAliasWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/this-of-a-base-type.ts",
-        "line": 56,
-        "contains": ["Contract violated: argument other.price of item.same in overloadedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/this-of-a-base-type.ts",
-        "line": 60,
-        "contains": ["Contract violated: return value.next.price of besideStaticWrong"]
-      },
-      {
-        "code": "CP100",
         "file": "src/typeof-namespace.ts",
         "line": 22,
         "contains": ["Contract violated: return value.first of pricesWrong"]
@@ -1467,6 +1449,18 @@
         "file": "src/typeof-namespace.ts",
         "line": 26,
         "contains": ["Contract violated: return value.item.price of heldWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/instance-through-other-places.ts",
+        "line": 47,
+        "contains": ["Contract violated: return value.cents of eitherWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/instance-through-other-places.ts",
+        "line": 60,
+        "contains": ["Contract violated: value { cents: -1 } of a collection.cents in namedWrong"]
       },
       {
         "code": "CP200",
@@ -1505,16 +1499,46 @@
         "contains": ["Contract not proven for return value of missingWrong"]
       },
       {
-        "code": "CP100",
-        "file": "src/instance-through-other-places.ts",
-        "line": 47,
-        "contains": ["Contract violated: return value.cents of eitherWrong"]
+        "code": "CP200",
+        "file": "src/collection-of-another-type.ts",
+        "line": 48,
+        "contains": ["Contract not proven for collection behind all.add in takenWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-of-another-type.ts",
+        "line": 49,
+        "contains": ["Contract not proven for collection behind all in takenWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-of-another-type.ts",
+        "line": 53,
+        "contains": ["Contract not proven for collection behind all in sharedWrong"]
       },
       {
         "code": "CP100",
-        "file": "src/instance-through-other-places.ts",
-        "line": 60,
-        "contains": ["Contract violated: value { cents: -1 } of a collection.cents in namedWrong"]
+        "file": "src/this-of-a-base-type.ts",
+        "line": 58,
+        "contains": ["Contract violated: return value.next.price of behindAliasWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-of-a-base-type.ts",
+        "line": 62,
+        "contains": ["Contract violated: argument other.price of item.same in overloadedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-of-a-base-type.ts",
+        "line": 66,
+        "contains": ["Contract violated: return value.next.price of besideStaticWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-of-a-base-type.ts",
+        "line": 74,
+        "contains": ["Contract violated: return value.next.price of behindParameterWrong"]
       }
     ]
   }

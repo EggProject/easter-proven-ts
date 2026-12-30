@@ -142,8 +142,10 @@ func (prover *prover) haveTypes(asked []*shape, given []*shimast.Node) bool {
 // those of what the get of a class returns. A collection with another condition is not proven
 // anywhere, so nothing relies on what it holds.
 func (prover *prover) obligateCollected(node, callee *shimast.Node, arguments []value) {
+	prover.obligateMethodGivenOn(node, callee)
+
 	collection := prover.collectionChanged(node, callee)
-	if collection == nil || !prover.analyzer.hasConditions(collection) || !prover.analyzer.asksOnlyGets(collection) {
+	if !prover.asksWhatIsPut(collection) {
 		return
 	}
 
@@ -175,11 +177,78 @@ func (prover *prover) collectionChanged(node, callee *shimast.Node) *shape {
 	default:
 	}
 
-	if changed == nil || changed.kind != shapeMap && changed.kind != shapeSet {
+	if changed == nil {
 		return nil
 	}
 
-	return changed
+	inner, _ := optionalInner(changed)
+
+	return inner
+}
+
+// asksWhatIsPut reports whether a type is that of a Map or a Set in which only the gets of
+// classes have conditions: what is put into it is asked for them at the call.
+func (prover *prover) asksWhatIsPut(collection *shape) bool {
+	return collection != nil && (collection.kind == shapeMap || collection.kind == shapeSet) &&
+		prover.analyzer.hasConditions(collection) && prover.analyzer.asksOnlyGets(collection)
+}
+
+// obligateTakenMethod leaves a method undecided that puts values into a collection and is read
+// without a call: const add = all.add. What it gets later is not seen here.
+func (prover *prover) obligateTakenMethod(access *shimast.Node) {
+	collection := prover.objectType(access.Expression())
+	if !prover.asksWhatIsPut(collection) || !prover.analyzer.putsValues(access) {
+		return
+	}
+
+	prover.obligateTaken(access, collection)
+}
+
+// obligateMethodGivenOn is obligateTakenMethod for a call that gets such a method and a
+// collection: add.call(all, item), Reflect.apply(add, all, [item]).
+func (prover *prover) obligateMethodGivenOn(node, callee *shimast.Node) {
+	functions := node.Arguments()
+	if isMemberAccess(callee) {
+		functions = append(slices.Clone(functions), callee.Expression())
+	}
+
+	if !slices.ContainsFunc(functions, prover.analyzer.putsValues) {
+		return
+	}
+
+	for _, argument := range node.Arguments() {
+		if collection := prover.objectType(argument); prover.asksWhatIsPut(collection) {
+			prover.obligateTaken(argument, collection)
+		}
+	}
+}
+
+func (prover *prover) obligateTaken(taken *shimast.Node, collection *shape) {
+	text := nodeText(prover.file, taken)
+
+	prover.obligateUnknown(collection, place{
+		node:      taken,
+		target:    target("collection behind "+text, "", "changes the collection behind "+text, equalsText),
+		path:      "",
+		condition: nil,
+		optional:  false,
+		written:   false,
+	}, text+" (what a method that is read without a call puts into the collection is not known)")
+}
+
+// putsValues reports whether an expression is the method add or set of the library.
+func (analyzer *Analyzer) putsValues(expression *shimast.Node) bool {
+	current := analyzer.checker.GetTypeAtLocation(expression)
+	if current == nil || current.Symbol() == nil {
+		return false
+	}
+
+	method := current.Symbol()
+
+	return (method.Name() == addMethod || method.Name() == setMethod) &&
+		slices.ContainsFunc(method.Declarations(), func(declaration *shimast.Node) bool {
+			return isStandardLibraryFile(sourceFileOf(declaration))
+		})
 }
 
 // obligateEntries is obligateCollected for what a new collection starts with.
