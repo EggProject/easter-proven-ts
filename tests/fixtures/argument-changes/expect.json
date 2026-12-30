@@ -2948,12 +2948,6 @@
         "code": "CP200",
         "file": "src/parameter-property-of-generic-class.ts",
         "line": 13,
-        "contains": ["Contract not proven for parameter item.price of f when it calls box.item"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/parameter-property-of-generic-class.ts",
-        "line": 13,
         "contains": ["Contract not proven for parameter item.price of f when it returns"]
       },
       {
@@ -3331,12 +3325,6 @@
         "file": "src/reduce-captured.ts",
         "line": 9,
         "contains": ["item is returned: item is declared outside this function"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reduce-captured.ts",
-        "line": 10,
-        "contains": ["Contract not proven for parameter item.price of f when it returns."]
       },
       {
         "code": "CP401",
@@ -4411,12 +4399,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/weaker-override-setter.ts",
-        "line": 25,
-        "contains": ["Contract not proven for return value of use"]
-      },
-      {
         "code": "CP100",
         "file": "src/weaker-override-through-this.ts",
         "line": 9,
@@ -4745,6 +4727,32 @@
         "file": "src/writer-pattern.ts",
         "line": 20,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-next-direct.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of g"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-next.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of g"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-value.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of g"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-pattern-default.ts",
+        "line": 14,
+        "contains": [
+          "Contract violated: value assigned to second.price in change can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

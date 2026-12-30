@@ -5604,11 +5604,7 @@
           }
         }
       },
-      "refused": [
-        {
-          "list": "mapped"
-        }
-      ]
+      "refused": []
     },
     "lists-under-keys": {
       "text": [
@@ -5671,10 +5667,7 @@
       ],
       "refused": [
         {
-          "store": "coalesce"
-        },
-        {
-          "store": "read"
+          "type": "weaker"
         }
       ]
     },

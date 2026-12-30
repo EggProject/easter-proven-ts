@@ -260,7 +260,7 @@ func livesInMembers() []lifeForm {
 
 func laterUses() []useForm {
 	return []useForm{
-		{name: "returned", declarations: "", statement: "return VALUE;", result: "Item"},
+		{name: "returned", declarations: "", statement: "return VALUE;", result: itemName},
 		{
 			name:         "passed on",
 			declarations: "function look#(given: Item): PositiveOrZeroNumber { spoil(); return given.price; }",

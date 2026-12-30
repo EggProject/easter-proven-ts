@@ -31,10 +31,8 @@ func nameText(name *shimast.Node) string {
 //
 // It compares the names that namedField finds in the files that mayRead allows.
 // A name in any other place is not compared, for example the value of a constant
-// key or a type argument. Without a split name a write with a constant key is
-// lost too (https://github.com/EggProject/easter-proven-ts/issues/34, point 12),
-// and a computed field name in an interface is not checked
-// (https://github.com/EggProject/easter-proven-ts/issues/33, point 15).
+// key or a type argument
+// (https://github.com/EggProject/easter-proven-ts/issues/34, point 12).
 func (analyzer *Analyzer) checkFieldNames() {
 	split := analyzer.splitFieldNames()
 	if len(split) == settings.EmptyLength {

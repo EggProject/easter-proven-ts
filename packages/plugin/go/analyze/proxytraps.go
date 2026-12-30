@@ -52,7 +52,7 @@ func nameOfTrap(trap *shimast.Node) string {
 // trappedValuePosition. readingTrap gives the value of a member.
 const (
 	trappedValuePosition = 2
-	readingTrap          = "get"
+	readingTrap          = getMethod
 )
 
 func valueTraps() []string { return []string{setMethod, definePropertyMethod} }

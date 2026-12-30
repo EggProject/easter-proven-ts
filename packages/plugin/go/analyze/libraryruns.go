@@ -79,7 +79,7 @@ func nextNames() []string { return []string{"next", "return", "throw"} }
 
 func stepGetters() []string { return []string{"done", "value", lengthName} }
 
-func setNames() []string { return []string{"has", "keys", sizeName} }
+func setNames() []string { return []string{"has", keysMethod, sizeName} }
 
 func promiseNames() []string { return []string{thenName, "catch", "finally"} }
 

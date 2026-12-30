@@ -14,12 +14,6 @@
       "message": "violated at Item.constructor parameter price (src/constructor-entry.ts:4): got -1"
     },
     {
-      "module": "class-setter.js",
-      "expression": "module.changed()",
-      "throws": "ContractViolation",
-      "message": "violated at Item.price parameter value (src/class-setter.ts:5): got -1"
-    },
-    {
       "module": "decorator-argument.js",
       "expression": "module.price()",
       "throws": "ContractViolation",

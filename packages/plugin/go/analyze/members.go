@@ -36,6 +36,7 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 	object := prover.value(assigned.Expression())
 	text := nodeText(prover.file, assigned)
+	name := assigned.AsPropertyAccessExpression().Name()
 	where := place{
 		node:      assigned.Parent,
 		target:    target("value assigned to "+text, "", storesText+text, equalsText),
@@ -45,7 +46,6 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		written:   object.array == nil,
 	}
 
-	name := assigned.AsPropertyAccessExpression().Name()
 	if name.Text() == lengthProperty && object.array != nil {
 		prover.assignLength(object.array, where)
 
@@ -55,8 +55,8 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 	prover.exposeWrittenHolders(assigned.Expression(), object)
 
 	// The name can be a key of an index signature, too.
-	written := append([]*shape{prover.declaredShapeOf(name)},
-		valuesUnder(prover.analyzer.writtenType(assigned.Expression()), nameSet{name.Text(): true})...)
+	written := append(prover.askedOfField(name, prover.symbolOf(name), name.Text()),
+		valuesUnder(prover.changedType(assigned.Expression()), nameSet{name.Text(): true})...)
 
 	for _, declared := range written {
 		prover.storeUnder(declared, object, stored, where)
@@ -105,7 +105,8 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 			prover.assignLength(object.array, where)
 		}
 
-		if element := prover.writtenElement(access.Expression, object.array); element != nil {
+		names, _ := prover.analyzer.namesOfKey(access.ArgumentExpression)
+		if element := prover.writtenElement(access.Expression, object.array, names); element != nil {
 			prover.heldByWeaker(element, stored, object.array.identity)
 			prover.obligateShape(element, stored, where)
 		}
@@ -140,7 +141,7 @@ func (prover *prover) assignKeyed(
 // prover does not analyse the list, and no annotation shows what its elements
 // have to satisfy.
 func (prover *prover) exposeUntyped(list *shimast.Node, changed value) {
-	if !changed.isKnown() && prover.analyzer.isArrayLikeNode(list) && prover.analyzer.writtenType(list) == nil {
+	if !changed.isKnown() && prover.analyzer.isArrayLikeNode(list) && prover.changedType(list) == nil {
 		prover.exposeSourceTo(anythingShape(), list)
 	}
 }
@@ -151,8 +152,14 @@ func (prover *prover) exposeUntyped(list *shimast.Node, changed value) {
 // A write through an alias whose type has no contract keeps nothing: the
 // alias exposed the array, so its facts are unknown after the write. It
 // returns nil when nothing is to be kept.
-func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle) *shape {
-	declared := prover.declaredTypeOf(expression)
+//
+// The names are those of the positions that are written, or nil when they are not known.
+func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle, names nameSet) *shape {
+	declared := prover.objectType(expression)
+	if declared == nil || declared.unresolved {
+		declared = prover.declaredTypeOf(expression)
+	}
+
 	if declared == nil {
 		if handle.identity.exposedSince != notExposed {
 			return nil
@@ -161,11 +168,7 @@ func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHand
 		return handle.element
 	}
 
-	if inner, _ := optionalInner(declared); inner.kind == shapeArray {
-		return inner.element()
-	}
-
-	return nil
+	return prover.analyzer.elementWritten(declared, names)
 }
 
 // declaredTypeOf is the declared type of an expression that names a binding
@@ -180,7 +183,8 @@ func (prover *prover) declaredTypeOf(expression *shimast.Node) *shape {
 	case shimast.KindIdentifier:
 		return prover.declaredBinding(expression)
 	case shimast.KindPropertyAccessExpression:
-		if declared := prover.declaredShapeOf(expression.Name()); declared.kind != shapeAnything {
+		declared := prover.declaredShapeOf(expression.Name())
+		if declared.kind != shapeAnything {
 			return declared
 		}
 	default:
@@ -298,6 +302,9 @@ func (prover *prover) exposePart(target *shimast.Node, stored value, seen map[vi
 	}
 }
 
+// defaultLeftOut is why a name that a default value assigns is not known after it.
+const defaultLeftOut = "assigned in a default value, which can be left out"
+
 // standsIn evaluates the default value of a target, which runs or not.
 func (prover *prover) standsIn(standard *shimast.Node) {
 	if standard == nil {
@@ -305,7 +312,7 @@ func (prover *prover) standsIn(standard *shimast.Node) {
 	}
 
 	prover.value(standard)
-	prover.havoc(standard, "assigned in a default value, which can be left out")
+	prover.havoc(standard, defaultLeftOut)
 }
 
 // takenValue is the value a part of an assignment pattern takes from the value
@@ -321,7 +328,7 @@ func (prover *prover) takenValue(part *shimast.Node, position int, stored value)
 		return prover.takenPart(stored, position, written.target)
 	}
 
-	name, named := literalPropertyName(written.property)
+	name, named := prover.analyzer.propertyName(written.property)
 	if !named || stored.object == nil {
 		return unknownValue(), false
 	}
@@ -371,39 +378,71 @@ func (prover *prover) takenPart(stored value, position int, target *shimast.Node
 	return prover.indexRead(stored.array, position, target), true
 }
 
-// declaredShapeOf is the declared type of the field a name refers to, or a
-// shape without checks.
+// declaredShapeOf is the declared type of the field a name refers to, a shape
+// without checks, or one that cannot be checked when the object that has the
+// field is not followed and can have a condition.
 func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
-	symbol := prover.symbolOf(name)
-	if symbol == nil {
+	if declared := prover.fieldType(name); declared != nil {
+		return declared
+	}
+
+	return prover.openField(name)
+}
+
+// openField is the type of a field of an object that the plugin does not follow:
+// it cannot be checked when the object can have a condition.
+func (prover *prover) openField(name *shimast.Node) *shape {
+	if prover.isObjectWithoutContract(name.Parent) && !prover.lacksField(name) {
 		return anythingShape()
 	}
 
-	for _, declaration := range symbol.Declarations() {
-		switch declaration.Kind {
-		case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindParameter:
-			if declaration.Type() != nil {
-				return prover.analyzer.shapeOf(declaration.Type())
-			}
-		default:
-		}
+	unknown := newShape(shapeUnsupported, "the type of "+nodeText(prover.file, name.Parent))
+	unknown.unfollowed = true
+
+	return unknown
+}
+
+// lacksField reports whether an object type that the plugin has worked out does not have the
+// field that TypeScript finds there. Then the type is not the whole one, and shows nothing.
+func (prover *prover) lacksField(name *shimast.Node) bool {
+	declared := prover.objectType(name.Parent.Expression())
+	if declared == nil || declared.kind != shapeObject || declared.open {
+		return false
 	}
 
-	return anythingShape()
+	_, found := declared.field(name.Text())
+
+	return !found
+}
+
+// declaresField reports whether a declaration makes a field: a parameter of a
+// constructor, a get and a set can be one too, and this.price = 1 in a JavaScript class.
+func declaresField(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindPropertySignature ||
+		declaration.Kind == shimast.KindPropertyDeclaration || declaration.Kind == shimast.KindParameter ||
+		declaration.Kind == shimast.KindGetAccessor || declaration.Kind == shimast.KindSetAccessor ||
+		declaration.Kind == shimast.KindBinaryExpression
 }
 
 // The array methods that add elements to an array.
 const (
-	pushMethod    = "push"
-	unshiftMethod = "unshift"
-	popMethod     = "pop"
-	valuesMethod  = "values"
-	entriesMethod = "entries"
-	sliceMethod   = "slice"
-	reverseMethod = "reverse"
+	pushMethod       = "push"
+	unshiftMethod    = "unshift"
+	popMethod        = "pop"
+	valuesMethod     = "values"
+	entriesMethod    = "entries"
+	sliceMethod      = "slice"
+	reverseMethod    = "reverse"
+	copyWithinMethod = "copyWithin"
+	keysMethod       = "keys"
+	getMethod        = "get"
 	// toReversedMethod gives a new array.
 	toReversedMethod = "toReversed"
 	concatMethod     = "concat"
+	flatMethod       = "flat"
+	flatMapMethod    = "flatMap"
+	withMethod       = "with"
+	toSplicedMethod  = "toSpliced"
 	fromMethod       = "from"
 	shiftMethod      = "shift"
 	fillMethod       = "fill"
@@ -427,14 +466,60 @@ func arrayChangeArguments() map[string]int {
 // receiver must keep, or nil when the receiver is no array. The declared type
 // shows it for one of two arrays that a condition chooses.
 func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
-	switch {
-	case receiver.array != nil:
-		return prover.writtenElement(callee.Expression(), receiver.array)
-	case prover.analyzer.isArrayLikeNode(callee.Expression()):
-		return prover.analyzer.elementType(prover.analyzer.writtenType(callee.Expression()))
-	default:
+	if receiver.array != nil {
+		return prover.writtenElement(callee.Expression(), receiver.array, prover.analyzer.filledPositions(callee))
+	}
+
+	return prover.analyzer.elementWritten(
+		prover.changedType(callee.Expression()), prover.analyzer.filledPositions(callee))
+}
+
+// filledPositions are the names of the positions of a tuple that a call such as
+// pair.fill(value, 1) writes, or nil when they are not known.
+func (analyzer *Analyzer) filledPositions(callee *shimast.Node) nameSet {
+	call := outerParent(callee).parent
+	length, isTuple := analyzer.lengthOfTuple(callee.Expression())
+
+	method, _ := analyzer.accessedName(callee)
+	if method != fillMethod || !isTuple || slices.ContainsFunc(call.Arguments(), isSpread) {
 		return nil
 	}
+
+	bounds := []int{settings.FirstElement, length}
+
+	written := call.Arguments()[min(singleArgument, len(call.Arguments())):]
+	if len(written) > len(bounds) {
+		return nil
+	}
+
+	for index, bound := range written {
+		position, known := analyzer.positionNamed(bound)
+		if !known {
+			return nil
+		}
+
+		bounds[index] = min(position, length)
+	}
+
+	positions := nameSet{}
+	for position := bounds[settings.FirstElement]; position < bounds[singleArgument]; position++ {
+		positions[strconv.Itoa(position)] = true
+	}
+
+	return positions
+}
+
+// positionNamed is the position of a list that an expression names, or false when it is not one
+// number from the first position on.
+func (analyzer *Analyzer) positionNamed(expression *shimast.Node) (int, bool) {
+	name, known := analyzer.singleNameOfKey(expression)
+	if !known {
+		return settings.FirstElement, false
+	}
+
+	position, parseError := strconv.Atoi(name)
+
+	return position, parseError == nil && position >= settings.FirstElement
 }
 
 // obligateArrayChange records that every element push, unshift, splice or
@@ -445,10 +530,18 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 	}
 
 	prover.keepsLength(node, callee)
+	prover.keepsPositions(node, callee)
 
 	added := prover.addedArguments(node, callee)
-	if added.first < added.end {
-		prover.exposeUntyped(callee.Expression(), receiver)
+	if added.first >= added.end {
+		return
+	}
+
+	prover.exposeUntyped(callee.Expression(), receiver)
+
+	if prover.evolvingList(callee.Expression()) != nil {
+		// The list has the type of what is put into it, so everything fits.
+		return
 	}
 
 	element := prover.changedElement(callee, receiver)
@@ -461,7 +554,7 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 		prover.obligateAdded(element, receiver, arguments[index], place{
 			node: node.Arguments()[index],
 			target: target(
-				"argument "+position, " of "+nodeText(prover.file, callee), "passes "+position, equalsText),
+				argumentPrefix+position, ofCallee+nodeText(prover.file, callee), passesPrefix+position, equalsText),
 			path:      "",
 			condition: nil,
 			optional:  false,
@@ -491,15 +584,48 @@ func (prover *prover) keepsLength(node, callee *shimast.Node) {
 	}, "the number of elements of "+text)
 }
 
+// keepsPositions leaves a call undecided that can move an element of a tuple to a position
+// with another type: TypeScript allows it, and goes on relying on the types.
+func (prover *prover) keepsPositions(node, callee *shimast.Node) {
+	method, _ := prover.analyzer.accessedName(callee)
+	if !slices.Contains([]string{reverseMethod, sortMethod, copyWithinMethod}, method) {
+		return
+	}
+
+	tuple := prover.changedType(callee.Expression())
+	if tuple == nil || !slices.ContainsFunc(distributed(tuple), prover.analyzer.asksByPosition) {
+		return
+	}
+
+	text := nodeText(prover.file, callee.Expression())
+	prover.obligateUnknown(anythingShape(), place{
+		node: node,
+		target: target("positions of the elements of "+text, " after "+nodeText(prover.file, callee),
+			"moves the elements of "+text, equalsText),
+		path: "", condition: nil, optional: false, written: false,
+	}, "the positions of the elements of "+text)
+}
+
+// asksByPosition reports whether a type is a tuple with a condition that is not the one of
+// every position.
+func (analyzer *Analyzer) asksByPosition(container *shape) bool {
+	return container.kind == shapeTuple && analyzer.hasConditions(container) &&
+		len(analyzer.withoutAlike(container.members)) > singleMember
+}
+
 // exposeAddedArguments exposes, after a call of push, unshift, splice or fill, what it
-// added to an array whose element type has no conditions: the array gives it out
-// under a type that allows every write.
+// added to an array whose element type has no conditions, or is not known: the array gives
+// it out under a type that allows every write.
 func (prover *prover) exposeAddedArguments(node, callee *shimast.Node, receiver value, arguments []value) {
 	if !isMemberAccess(callee) {
 		return
 	}
 
 	element := prover.changedElement(callee, receiver)
+	if element == nil && receiver.array != nil {
+		element = anythingShape()
+	}
+
 	if element == nil || prover.analyzer.hasConditions(element) {
 		return
 	}
@@ -520,15 +646,40 @@ func (prover *prover) exposeAdded(element *shape, node *shimast.Node, argument v
 	}
 }
 
+// withoutAdded are the arguments of a call without the values that it only puts into an
+// array the prover knows: the element type of that array, and not the parameter of the
+// library, says how they can change there.
+func (prover *prover) withoutAdded(
+	node, callee *shimast.Node, receiver value, arguments []value, lent lending,
+) []value {
+	if lent.replaced || !isMemberAccess(callee) || receiver.array == nil ||
+		prover.changedElement(callee, receiver) == nil {
+		return arguments
+	}
+
+	arguments = slices.Clone(arguments)
+
+	added := prover.addedArguments(node, callee)
+	for index := added.first; index < added.end; index++ {
+		arguments[index] = unknownValue()
+	}
+
+	return arguments
+}
+
 // obligateAdded records that an argument, or every element of a spread one,
 // satisfies the element type of the array it is added to.
 func (prover *prover) obligateAdded(element *shape, receiver, argument value, where place) {
-	if receiver.array == nil && prover.keepsWritten(element, where.node, argument) {
+	isSpreadList := where.node.Kind == shimast.KindSpreadElement
+	if isSpreadList {
+		prover.exposeAdded(element, where.node, argument)
+	}
+
+	if (receiver.array == nil || isSpreadList) && prover.keepsWritten(element, where.node, argument) {
 		return
 	}
 
-	if where.node.Kind == shimast.KindSpreadElement {
-		prover.exposeAdded(element, where.node, argument)
+	if isSpreadList {
 		prover.obligateUnknown(element, where, "the elements of "+nodeText(prover.file, where.node))
 
 		return

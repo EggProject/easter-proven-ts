@@ -590,6 +590,11 @@ func TestConditionsInDeclaredTypes(test *testing.T) {
 				"export function wrong(): Own { " + returnPrice,
 			want: returned,
 		},
+		"a generic type": {
+			main: importOfDeclared +
+				"export function wrong(): Box<number> { return { value: 1, price: -1 }; }\n",
+			want: returned,
+		},
 		"a constant": {
 			main: importOfDeclared + "export const wrong: Item = { price: -1 };\n",
 			want: violated + "initial value of variable wrong.price",
@@ -614,23 +619,13 @@ func TestConditionsInDeclaredTypes(test *testing.T) {
 	}
 }
 
-// These types are not looked into, so the wrong value passes: a generic type,
-// as in a source (https://github.com/EggProject/easter-proven-ts/issues/33),
-// and a type of an installed package
-// (https://github.com/EggProject/easter-proven-ts/issues/36).
-func TestDeclaredTypesThatAreNotLookedInto(test *testing.T) {
+// An object type of an installed package is not looked into: with a condition in
+// it, it is CP200 (https://github.com/EggProject/easter-proven-ts/issues/36).
+func TestTypeOfAnInstalledPackageIsUndecided(test *testing.T) {
 	test.Parallel()
 
-	for name, main := range map[string]string{
-		"a generic type": importOfDeclared +
-			"export function wrong(): Box<number> { return { value: 1, price: -1 }; }\n",
-		"an installed package": "import type { Item } from \"shop\";\n" + wrongItem,
-	} {
-		test.Run(name, func(test *testing.T) {
-			test.Parallel()
-			expectMessages(test, analyzeDeclaredTypes(test, main))
-		})
-	}
+	expectMessages(test, analyzeDeclaredTypes(test, "import type { Item } from \"shop\";\n"+wrongItem),
+		"Item cannot be checked", "values the prover does not analyse: return value")
 }
 
 // TypeScript writes the number of a const enum in place of its name and drops

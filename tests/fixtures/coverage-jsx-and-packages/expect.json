@@ -77,14 +77,28 @@
       {
         "code": "CP200",
         "file": "src/react-use-ref.tsx",
+        "line": 11,
+        "contains": ["Contract not proven for initial value of variable last in PriceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-as-value.tsx",
         "line": 7,
-        "contains": ["Contract not proven for value assigned to last.current in Price."]
+        "contains": ["Contract not proven for parameter Price in page"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/package-argument.ts",
+        "line": 9,
+        "contains": [
+          "Contract violated: argument value of Effect.succeed in priceWrong can break PositiveOrZeroNumber"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/react-use-ref.tsx",
-        "line": 11,
-        "contains": ["Contract not proven for initial value of variable last in PriceWrong"]
+        "line": 7,
+        "contains": ["Contract not proven for value assigned to last.current in Price."]
       },
       {
         "code": "CP200",

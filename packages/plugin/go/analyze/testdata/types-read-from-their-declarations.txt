@@ -1,0 +1,318 @@
+=== the named field of a list
+want: Contract violated: value assigned to prices["label"] in wrong
+want: Contract violated: value assigned to prices.label in wrongField
+want: Contract violated: value assigned to prices[key] in wrongKey
+type Prices = number[] & { label: NonEmptyString };
+export function wrong(prices: Prices): void { prices["label"] = ""; }
+export function wrongField(prices: Prices): void { prices.label = ""; }
+export function wrongKey(prices: Prices, key: "label"): void { prices[key] = ""; }
+
+=== an element of a list that has a named field
+want: Contract violated: value assigned to prices[index] in wrong
+type Prices = PositiveOrZeroNumber[] & { label: string };
+export function wrong(prices: Prices, index: number): void { prices[index] = -1; }
+
+=== a callback with overloads
+want: value assigned to run(store).price in wrong
+interface Store { (): Good; (key: string): Good }
+function run<Type>(work: () => Type): Type { return work(); }
+export function wrong(store: Store): void { run(store).price = -1; }
+
+=== a spread before the argument that has the condition
+want: value assigned to result.price in wrong
+function either<Type>(first: Type, count: number, second: Type): Type { return count > 1 ? first : second; }
+export function wrong(loose: Item, rest: [number, Good]): void {
+  const result = either(loose, ...rest); result.price = -1;
+}
+
+=== a spread before the argument that has no condition
+want: Contract not proven for parameter pair of wrong
+function last<Type>(...all: Type[]): Type { return all[0]!; }
+export function wrong(loose: Item, pair: [Good, Good]): void { last(...pair, loose).price = -1; }
+
+=== spreads without a condition
+function last<Type>(...all: Type[]): Type { return all[0]!; }
+function two<Type>(first: Type, second: Type): Type { return second; }
+export function text(pair: [string, string]): string { return last(...pair, "a") + two(...pair) + last("b", ...pair); }
+export function item(items: Item[]): void { last(...items).price = -1; }
+
+=== Awaited of an object with a then
+interface Later { then(done: (text: string) => void): void }
+interface Chained<Type> { then<Result>(done: (text: Type) => Result): Chained<Result> }
+interface Failing<Type> { then(done: (text: Type) => void, failed: (reason: Error) => void): void }
+interface Counted { count: PositiveOrZeroNumber; then(done: (text: string) => void): void }
+export function later(text: Awaited<Later>): string { return text; }
+export function chained(text: Awaited<Promise<Chained<string>>>): string { return text; }
+export function failing(price: Awaited<Failing<PositiveOrZeroNumber>>): PositiveOrZeroNumber { return price; }
+export function counted(): Awaited<Counted> { return "a"; }
+
+=== Awaited of an object whose then gives a condition
+want: Contract violated: return value of wrong
+want: Contract violated: return value of wrongPromise
+want: Contract not proven for return value of wrongOptional
+interface Later<Type> { then(done: (price: Type) => void): void }
+interface Optional { then(done?: ((price: PositiveOrZeroNumber) => void) | null): void }
+export function wrong(): Awaited<Later<PositiveOrZeroNumber>> { return -1; }
+export function wrongPromise(): Awaited<Later<Promise<PositiveOrZeroNumber>>> { return -1; }
+export function wrongOptional(): Awaited<Optional> { return -1; }
+
+=== two conditions of one number
+interface First { price: PositiveInteger }
+export function stricter(): PositiveInteger & PositiveOrZeroNumber { return 1; }
+export function field(value: First & Good): PositiveInteger { value.price = 1; return value.price; }
+export function both(value: PositiveOrZeroNumber & Percent): PositiveOrZeroNumber { return value; }
+export function made(): PositiveOrZeroNumber & Percent { return 5; }
+
+=== two conditions of one number of which one fails
+want: Contract violated: return value of wrong
+want: Contract violated: value assigned to value.price in wrongField
+want: Contract violated: return value of wrongUpper
+want: Contract violated: return value of wrongLower
+interface First { price: PositiveInteger }
+export function wrong(): PositiveInteger & PositiveOrZeroNumber { return 0; }
+export function wrongField(value: First & Good): void { value.price = 0; }
+export function wrongUpper(): PositiveInteger & Percent { return 200; }
+export function wrongLower(): PositiveInteger & Percent { return -1; }
+
+=== the condition of a type argument and of its constraint
+want: Contract violated
+function show<Value extends PositiveOrZeroNumber>(value: Value): string { return String(value); }
+export function wrong(): string { return show<PositiveInteger>(0); }
+
+=== an index signature of the class itself
+class Prices { static [name: string]: PositiveOrZeroNumber; readonly title: string = ""; }
+export function right(prices: Prices): string { return prices.title; }
+
+=== a condition that TypeScript does not see in extends
+want: Contract not proven for return value of wrong
+want: Contract not proven for return value of wrongLiteral
+export function wrong(): Extract<number | string, PositiveOrZeroNumber> { return -1; }
+export function wrongLiteral(): Extract<1 | -1, PositiveOrZeroNumber> { return -1; }
+
+=== a condition that extends includes
+type Kind<Type> = Type extends PositiveOrZeroNumber ? "number" : "other";
+export function same(value: Extract<PositiveOrZeroNumber | string, PositiveOrZeroNumber>): PositiveOrZeroNumber {
+  return value;
+}
+export function stricter(value: Extract<PositiveInteger | string, PositiveOrZeroNumber>): PositiveOrZeroNumber {
+  return value;
+}
+export function text(): Kind<string> { return "other"; }
+export function literal(): Kind<1> { return "number"; }
+
+=== the default of a type parameter
+want: Contract violated: return value of wrong
+type Kept<Value extends PositiveOrZeroNumber = number> = Value;
+export function wrong(): Kept { return -1; }
+
+=== the default of a type parameter that is fulfilled
+type Kept<Value extends PositiveOrZeroNumber = number> = { price: Value };
+export function right(): Kept { return { price: 1 }; }
+
+=== the last overload of a constructor
+want: return value
+class Shop { constructor(price: number); constructor(price: PositiveOrZeroNumber); constructor(price: number) { void price; } }
+export function wrong(): ConstructorParameters<typeof Shop> { return [-1]; }
+
+=== the first overload of a constructor
+class Shop { constructor(price: PositiveOrZeroNumber); constructor(price: number); constructor(price: number) { void price; } }
+export function right(): ConstructorParameters<typeof Shop> { return [-1]; }
+
+=== an abstract class where a class to construct is asked for
+want: Contract violated: return value of wrong
+abstract class Shop { size: number = 1; }
+type Of<Type> = Type extends new (...values: any) => infer Made ? number : PositiveOrZeroNumber;
+export function wrong(): Of<typeof Shop> { return -1; }
+
+=== a method whose name is a symbol
+want: Contract violated: return value of wrong
+type Of<Type> = Type extends { [Symbol.iterator](): unknown } ? number : PositiveOrZeroNumber;
+export function wrong(): Of<Item> { return -1; }
+
+=== a type that names a field of itself
+interface Shop { price: PositiveOrZeroNumber; last: Shop["price"] }
+interface Generic<Type> { price: Type; last: Generic<Type>["price"] }
+interface Extended extends Good { last: Extended["price"] }
+type Alias = { price?: PositiveOrZeroNumber; last: Alias["price"] };
+interface Method { price(): PositiveOrZeroNumber; last: ReturnType<Method["price"]> }
+export function shop(): Shop { return { price: 1, last: 1 }; }
+export function generic(): Generic<PositiveOrZeroNumber> { return { price: 1, last: 1 }; }
+export function extended(): Extended { return { price: 1, last: 1 }; }
+export function alias(): Alias { return { last: undefined }; }
+export function method(): Method { return { price(): PositiveOrZeroNumber { return 1; }, last: 1 }; }
+
+=== a type that names a field with a condition of itself
+want: Contract violated: return value.last of wrong
+want: Contract violated: return value.last of wrongGeneric
+want: Contract violated: return value.last of wrongExtended
+want: return value.last of wrongAlias
+want: Contract violated: return value.last of wrongMethod
+interface Shop { price: PositiveOrZeroNumber; last: Shop["price"] }
+interface Generic<Type> { price: Type; last: Generic<Type>["price"] }
+interface Extended extends Good { last: Extended["price"] }
+type Alias = { price?: PositiveOrZeroNumber; last: Alias["price"] };
+interface Method { price(): PositiveOrZeroNumber; last: ReturnType<Method["price"]> }
+export function wrong(): Shop { return { price: 1, last: -1 }; }
+export function wrongGeneric(): Generic<PositiveOrZeroNumber> { return { price: 1, last: -1 }; }
+export function wrongExtended(): Extended { return { price: 1, last: -1 }; }
+export function wrongAlias(): Alias { return { last: -1 }; }
+export function wrongMethod(): Method { return { price(): PositiveOrZeroNumber { return 1; }, last: -1 }; }
+
+=== an alias that is mapped inside of itself
+type Tree = { price: PositiveOrZeroNumber; child?: Partial<Tree>; other?: Pick<Tree, "price"> };
+export function right(): Tree { return { price: 1, child: { price: 1 }, other: { price: 1 } }; }
+
+=== an alias that is mapped inside of itself and has a wrong field
+want: Contract violated: return value.child.price of wrong
+want: Contract violated: return value.other.price of wrongOther
+type Tree = { price: PositiveOrZeroNumber; child?: Partial<Tree>; other?: Pick<Tree, "price"> };
+export function wrong(): Tree { return { price: 1, child: { price: -1 } }; }
+export function wrongOther(): Tree { return { price: 1, other: { price: -1 } }; }
+
+=== the names of a class with a get
+class Cart { price: PositiveOrZeroNumber = 1; get size(): number { return 1; } }
+export function right(key: keyof Cart): number { return key.length; }
+
+=== fields under the names of a class with a get
+want: Contract not proven for return value of wrong
+class Cart { price: PositiveOrZeroNumber = 1; get size(): number { return 1; } }
+export function wrong(): { [Key in keyof Cart]: PositiveOrZeroNumber } { return { price: 1, size: -1 }; }
+
+=== names and texts between backticks, and the type -0
+interface Named { [`price`]: PositiveOrZeroNumber }
+export function named(): Named { return { [`price`]: 1 }; }
+export function zero(key: -0 | 1): number { return key; }
+export function open<Key extends "size" | "price">(key: Key, text: `on${Key}`): number { return key.length + text.length; }
+
+=== a wrong value under a name between backticks
+want: Contract violated: return value.price of wrong
+want: return value of wrongUnion
+interface Named { [`price`]: PositiveOrZeroNumber }
+export function wrong(): Named { return { [`price`]: -1 }; }
+export function wrongUnion(): PositiveOrZeroNumber | `auto` { return -1; }
+
+=== an element of a list under a number
+type Prices = PositiveOrZeroNumber[];
+export function right(): Prices[0] { return 1; }
+
+=== a wrong element of a list under a number
+want: Contract violated: return value of wrong
+type Prices = PositiveOrZeroNumber[];
+export function wrong(): Prices[0] { return -1; }
+
+=== a branch for a value that is missing, a text or no list
+type PriceOf<Type> = Type extends { price: infer Price } ? Price : never;
+type LengthOf<Type> = Type extends { length: infer Length } ? Length : PositiveOrZeroNumber;
+type Frozen<Type> = Type extends unknown[] ? Type : Readonly<Type>;
+export function price(): PriceOf<Good | undefined> { return 1; }
+export function length(): LengthOf<string> { return -1; }
+export function frozen(item: Frozen<Good>): PositiveOrZeroNumber { return item.price; }
+
+=== a wrong value for a branch
+want: Contract violated: return value of wrong
+want: Contract violated: return value.price of wrongFrozen
+type PriceOf<Type> = Type extends { price: infer Price } ? Price : never;
+type Frozen<Type> = Type extends unknown[] ? Type : Readonly<Type>;
+export function wrong(): PriceOf<Good | undefined> { return -1; }
+export function wrongFrozen(): Frozen<Good> { return { price: -1 }; }
+
+=== undefined in an optional field
+export class Shop { discount?: PositiveOrZeroNumber; clear(): void { this.discount = undefined; } }
+export function right(shop: Shop): void { shop.discount = undefined; }
+
+=== a wrong value in an optional field
+want: Contract violated: value assigned to shop.discount in wrong
+class Shop { discount?: PositiveOrZeroNumber; }
+export function wrong(shop: Shop): void { shop.discount = -1; }
+
+=== a field of one of two objects
+interface Free { price: null }
+interface Text { price: string }
+interface Offer { price?: PositiveOrZeroNumber }
+interface Deep { item: Good }
+interface DeepFree { item: Free }
+export function price(item: Good | Offer): void { item.price = 1; }
+export function kept(item: Good | Free): void { if (item.price !== null) { item.price = 2; } }
+export function inner(item: Deep | (Deep & { label: string })): void { item.item = { price: 1 }; }
+export function absent(item: Offer): void { item["price"] = undefined; }
+
+=== a wrong value for one of two objects
+want: Contract violated: value assigned to item.price in free
+want: Contract violated: value assigned to item["price"] in key
+want: value assigned to item.price in text
+want: value assigned to one.price in chosen
+want: value assigned to item.price in absent
+want: value assigned to one.price in absentChosen
+interface Free { price: null }
+interface Text { price: string }
+interface Offer { price?: PositiveOrZeroNumber }
+export function free(item: Good | Free): void { item.price = -1; }
+export function key(item: Good | Free): void { item["price"] = -1; }
+export function text(item: Good | Text): void { item.price = -1; }
+export function chosen(good: Good, other: Text, first: boolean): void { const one = first ? good : other; one.price = -1; }
+export function absent(item: Good | Offer): void { item.price = undefined; }
+export function absentChosen(good: Good, other: Offer, first: boolean): void { const one = first ? other : good; one.price = undefined; }
+
+=== the type that a method states for this
+export class Shelf { price: PositiveOrZeroNumber = 5; lower(this: { price: number }): void { this.price = -1; } }
+export class Box<Type> { constructor(public value: Type) {} raise(this: Box<PositiveOrZeroNumber>): void { this.value = 1; } }
+
+=== a wrong value for the type that a method states for this
+want: Contract violated: value assigned to this.value in Box.lower
+export class Box<Type> { constructor(public value: Type) {} lower(this: Box<PositiveOrZeroNumber>): void { this.value = -1; } }
+
+=== a copy of one of two objects
+interface Named { readonly price: PositiveOrZeroNumber }
+export function right(first: boolean, one: Named, other: Named): void { const copy = first ? { ...one, get size(): number { return 1; } } : { ...other, get size(): number { return 2; } }; copy.price = 1; }
+
+=== a wrong value in a copy of one of two objects
+want: Contract violated: value assigned to copy.price in wrong
+interface Named { readonly price: PositiveOrZeroNumber }
+interface Free { readonly price: null }
+export function wrong(first: boolean, one: Named, other: Free): void { const copy = first ? { ...one, get size(): number { return 1; } } : { ...other, get size(): number { return 2; } }; copy.price = -1; }
+
+=== every position of a tuple
+export function filled(pair: [PositiveOrZeroNumber, number]): void { pair.fill(1); }
+export function moved(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void { pair.reverse(); pair.sort(); pair.copyWithin(0, 1); }
+export function free(pair: [number, string]): void { pair.reverse(); }
+export function read(pair: [PositiveOrZeroNumber, number]): number[] { return pair.toReversed(); }
+
+=== a wrong value in every position of a tuple
+want: Contract violated: argument items[0] of pair.fill in filled
+want: Contract not proven for positions of the elements of pair after pair.reverse in reversed
+want: Contract not proven for positions of the elements of pair after pair.sort in sorted
+want: Contract not proven for positions of the elements of pair after pair.copyWithin in copied
+export function filled(pair: [PositiveOrZeroNumber, string]): void { pair.fill(-1); }
+export function reversed(pair: [PositiveOrZeroNumber, number]): void { pair.reverse(); }
+export function sorted(pair: [PositiveOrZeroNumber, number]): void { pair.sort(); }
+export function copied(pair: [PositiveOrZeroNumber, number]): void { pair.copyWithin(0, 1); }
+
+=== a condition in a template literal type
+want: Contract not proven for return value of empty
+want: Contract not proven for parameter width in shown
+export function empty(): `${string}${NonEmptyString}` { return ""; }
+export function shown(width: `${PositiveOrZeroNumber}px`): number { return width.length; }
+
+=== a list with elements that a spread adds
+want: Contract not proven for parameter changes of spliced
+class Box<T> { constructor(public value: T) {} }
+export function spliced(loose: Box<number>[], changes: [number, number, Box<PositiveOrZeroNumber>]): void { const copy = loose.toSpliced(...changes); copy[0]!.value = -1; }
+
+=== what a generic class holds without showing it
+want: Contract not proven for return value of made
+want: Contract not proven for parameter box in lent
+want: Contract not proven for return value of listed
+class Box<T> { #held: T; constructor(held: T) { this.#held = held; } get held(): T { return this.#held; } take(next: T): void { this.#held = next; } }
+class Bag<T> { list = new Set<T>(); add(one: T): void { this.list.add(one); } }
+export function made(): Box<PositiveOrZeroNumber> { return new Box(-1); }
+export function lent(box: Box<PositiveOrZeroNumber>): void { const loose: Box<number> = box; loose.take(-1); }
+export function listed(): Bag<PositiveOrZeroNumber> { const bag = new Bag<number>(); bag.add(-1); return bag; }
+
+=== a generic class that holds no condition
+class Box<T> { #held: T; constructor(held: T) { this.#held = held; } get held(): T { return this.#held; } set held(next: T) { this.#held = next; } take(next: T): void { this.#held = next; } }
+export function kept({ held }: Box<number>): number { return held; }
+export function lent(box: Box<number>): void { const loose: Box<number> = box; loose.take(-1); loose.held = -1; }
+
+=== a condition in a type that changes the case of a text
+want: Contract not proven for parameter name in shouted
+export function shouted(name: Uppercase<NonEmptyString>): string { return name; }

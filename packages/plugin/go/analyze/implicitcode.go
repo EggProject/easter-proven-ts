@@ -272,7 +272,7 @@ func (analyzer *Analyzer) madeByIterable(value *shimast.Node) bool {
 	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(value).Declaration())
 
 	return analyzer.namesLibrary(calleeOf(value)) && !analyzer.methodOverridden(function.name) &&
-		slices.Contains([]string{entriesMethod, "keys", valuesMethod, "matchAll", iteratorSymbol}, function.name)
+		slices.Contains([]string{entriesMethod, keysMethod, valuesMethod, "matchAll", iteratorSymbol}, function.name)
 }
 
 // disturbedByIterator is what the iterators do that the names of the project

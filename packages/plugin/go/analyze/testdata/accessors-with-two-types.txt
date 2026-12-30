@@ -1,0 +1,76 @@
+=== a write through what the get of a class gives
+want: Contract violated: value assigned to holder.box.value in wrong
+interface Box<T> { value: T }
+interface Maker { make(): Box<PositiveOrZeroNumber>; take(box: Box<number>): void }
+class Holder {
+  public constructor(private readonly maker: Maker) {}
+  public get box(): Box<PositiveOrZeroNumber> { return this.maker.make(); }
+  public set box(next: Box<number>) { this.maker.take(next); }
+}
+export function wrong(holder: Holder): void { holder.box.value = -1; }
+export function right(holder: Holder): void { holder.box.value = 1; }
+
+=== a write through a variable that holds what the get gives
+want: Contract violated: value assigned to box.value in wrong
+interface Box<T> { value: T }
+interface Maker { make(): Box<PositiveOrZeroNumber>; take(box: Box<number>): void }
+class Holder {
+  public constructor(private readonly maker: Maker) {}
+  public get box(): Box<PositiveOrZeroNumber> { return this.maker.make(); }
+  public set box(next: Box<number>) { this.maker.take(next); }
+}
+export function wrong(holder: Holder): void { const box = holder.box; box.value = -1; }
+
+=== a set of an interface that asks for more than its get gives
+want: Contract violated: value assigned to asks.price in wrong
+interface Asks { get price(): number; set price(next: PositiveOrZeroNumber) }
+export function wrong(asks: Asks): void { asks.price = -1; }
+export function right(asks: Asks): void { asks.price = 1; }
+
+=== a set of a class that asks for more than its get gives
+want: Contract violated: value assigned to asks.price in wrong
+class Asks { private held = 1; public get price(): number { return this.held; } public set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function wrong(asks: Asks): void { asks.price = -1; }
+
+=== a get without a type beside a set
+want: price needs an explicit return type annotation
+interface Priced { get price(); set price(value: PositiveOrZeroNumber) }
+export function run(item: Priced): number { return 1; }
+
+=== a get of a class without a type beside a set
+want: Priced.price needs an explicit return type annotation
+class Priced { private held = 1; public get price() { return this.held; } public set price(value: number) { this.held = value; } }
+export function run(item: Priced): number { return 1; }
+
+=== a get and a set with the same type without a name
+interface Holder { get box(): { price: PositiveOrZeroNumber }; set box(value: {
+  price: PositiveOrZeroNumber,
+}) }
+export function read(holder: Holder): PositiveOrZeroNumber { return holder.box.price; }
+
+=== a get and a set with two types without a name
+interface Holder { get box(): { price: PositiveOrZeroNumber }; set box(value: { price: number }) }
+export function read(holder: Holder): PositiveOrZeroNumber { return holder.box.price; }
+
+=== a set of a generic type that asks for more than its get gives
+want: Contract not proven for value assigned to box.value in wrong
+interface Box<Type> { get value(): number; set value(next: Type) }
+export function wrong(box: Box<PositiveOrZeroNumber>): void { box.value = -1; }
+
+=== a set of a generic type under a key
+want: Contract not proven for value assigned to box[key] in wrong
+interface Box<Type> { get value(): number; set value(next: Type | string) }
+export function wrong(box: Box<PositiveOrZeroNumber>, key: "value"): void { box[key] = -1; }
+
+=== a set of a generic type without a condition
+interface Box<Type> { get value(): number; set value(next: Type | string) }
+export function right(box: Box<number>): number { box.value = -1; box.value = "2"; return box.value; }
+
+=== object behind a type that only reads, correct
+interface View { get price(): number }
+export function f(item: Good): PositiveOrZeroNumber { const views: View[] = [item]; views.reverse(); return item.price; }
+
+=== object behind a type that reads and writes
+want: item.price
+interface View { get price(): number; set price(value: number) }
+export function f(item: Good): PositiveOrZeroNumber { const views: View[] = [item]; views[0]!.price = -1; return item.price; }

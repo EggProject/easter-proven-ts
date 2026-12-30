@@ -8,7 +8,8 @@ export const f = (open: { [name: string]: number; price: PositiveOrZeroNumber })
 want: value assigned to
 export const f = (r: Record<string, Good>, k: string): void => { r[k] = { price: -1 }; };
 
-=== a record that gets what fits
+=== a record is not checked, and what fits it is not reported
+want: unsupported construct: Record<string, Good>
 export const f = (r: Record<string, Good>, k: string, x: Good): void => { r[k] = { price: 1 }; r["b"] = x; };
 
 === one of two readonly objects under a key

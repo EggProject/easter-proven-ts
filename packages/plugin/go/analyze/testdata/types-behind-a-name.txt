@@ -1,0 +1,251 @@
+=== enum identity
+want: Contract violated: return value of wrong
+enum One { A = 1, B = 2 }
+enum Two { A = 1, B = 2 }
+type Of<T> = T extends One ? number : PositiveOrZeroNumber;
+export function first(): Of<One> { return -1; }
+export function wrong(): Of<Two> { return -1; }
+
+=== enum identity (a1r)
+enum One { A = 1, B = 2 }
+enum Two { A = 1, B = 2 }
+type Of<T> = T extends One ? PositiveOrZeroNumber : number;
+export function first(): Of<One> { return 1; }
+export function fine(): Of<Two> { return -1; }
+
+=== readonly constraint
+want: Contract violated: return value.item.price of made
+interface RP { readonly price: PositiveOrZeroNumber }
+interface Shelf<T extends RP> { readonly item: T }
+function read<T extends RP>(shelf: Shelf<T>): PositiveOrZeroNumber { return shelf.item.price; }
+function made(): Shelf<{ readonly price: number }> { return { item: { price: -1 } }; }
+export function wrong(): PositiveOrZeroNumber { return read<{ readonly price: number }>(made()); }
+
+=== this in intersection
+want: Contract not proven for return value of wrong
+interface Goods { price: number; next?: this }
+type Priced = Goods & { price: PositiveOrZeroNumber };
+export function wrong(): Priced { return { price: 1, next: { price: -1 } }; }
+
+=== unannotated private generic
+want: Contract not proven for return value of low
+class Box<T> { #value; constructor(value: T) { this.#value = value; } read(): T { return this.#value; } }
+export function low(): Box<PositiveOrZeroNumber> { return new Box<number>(-1); }
+
+=== plain value field
+want: Contract not proven for return value of low
+class Box<T> { value; constructor(value: T) { this.value = value; } }
+export function low(): Box<PositiveOrZeroNumber> { return { value: -1 }; }
+
+=== Omit of itself
+interface Node1 { price: PositiveOrZeroNumber; name: string; parent?: Omit<Node1, "parent"> }
+export function correct(): Node1 { return { price: 1, name: "a" }; }
+
+=== order
+interface Leaf { price: PositiveOrZeroNumber; tree?: Omit<Tree, "leaf"> }
+interface Tree { size: PositiveOrZeroNumber; leaf?: Leaf }
+export function t(): Tree { return { size: 1 }; }
+export function l(): Leaf { return { price: 1 }; }
+
+=== a class that extends a constant
+class Priced { price: PositiveOrZeroNumber = 1; }
+const Alias = Priced;
+class Goods extends Alias {}
+export function correct(item: Goods): number { return item.price; }
+
+=== generic alias of a contract
+type Id<T> = T;
+interface Goods { get price(): PositiveOrZeroNumber; set price(value: Id<PositiveOrZeroNumber>) }
+export function correct(): Goods { return { price: 1 }; }
+
+=== literal under constraint
+interface Box<T extends PositiveOrZeroNumber> { value: T }
+export function correct(): Box<5> { return { value: 5 }; }
+
+=== typeof narrowed
+export function correct(price?: PositiveOrZeroNumber): number { if (price !== undefined) { const other: typeof price = 1; return other; } return 1; }
+
+=== typeof of a narrowed field
+interface Box<Type> { value?: Type }
+interface Goods { price?: PositiveOrZeroNumber }
+export function field(item: Goods): number { if (item.price !== undefined) { const other: typeof item.price = 1; return other; } return 1; }
+export function generic(box: Box<Good>, one: Good): number { if (box.value !== undefined) { const other: typeof box.value = one; return other.price; } return 1; }
+
+=== a wrong value for typeof of a narrowed field
+want: Contract violated: initial value of variable other in field
+want: Contract violated: initial value of variable other.price in generic
+interface Box<Type> { value?: Type }
+interface Goods { price?: PositiveOrZeroNumber }
+export function field(item: Goods): number { if (item.price !== undefined) { const other: typeof item.price = -1; return other; } return 1; }
+export function generic(box: Box<Good>, one: Item): number { if (box.value !== undefined) { const other: typeof box.value = one; return other.price; } return 1; }
+
+=== typeof destructured
+export function correct({ price }: { price: PositiveOrZeroNumber }): typeof price { return 1; }
+
+=== typeof for of
+export function f(prices: PositiveOrZeroNumber[]): void { for (const one of prices) { const other: typeof one = 1; console.log(other); } }
+
+=== object pattern of list
+want: Contract violated: return value of first
+export function first({ 0: head }: PositiveOrZeroNumber[]): PositiveOrZeroNumber { return head; }
+export function callFirst(): PositiveOrZeroNumber { return first([]); }
+
+=== an object of an interface with a constant as a name
+const key = "price";
+interface K { [key]: PositiveOrZeroNumber }
+export function item(): K { return { price: 1 }; }
+
+=== a correct literal with a constant as a name
+const key = "price";
+interface K { price: PositiveOrZeroNumber }
+export function item(): K { return { [key]: 1 }; }
+
+=== a get with a condition beside a set without one
+export function read(i: { get value(): PositiveOrZeroNumber; set value(v: number) }): number { return i.value; }
+
+=== a price of a number
+interface Goods { price: PositiveOrZeroNumber }
+type PriceOf<Type> = Type extends { price: infer Price } ? Price : Type;
+export function right(): PriceOf<Goods | PositiveOrZeroNumber> { return 1; }
+
+=== an interface with a constant as a name
+want: Contract violated: return value.price of item
+const key = "price";
+interface K { [key]: PositiveOrZeroNumber }
+export function item(): K { return { price: -1 }; }
+
+=== an object literal with a constant as a name
+want: Contract violated: return value.price of item
+const key = "price";
+interface Goods { price: PositiveOrZeroNumber }
+export function item(): Goods { return { [key]: -1 }; }
+
+=== a weaker field with a constant as a name
+want: Contract violated: return value of item
+const key = "price";
+interface Goods { price: PositiveOrZeroNumber }
+export function item(k: { [key]: number }): PositiveOrZeroNumber { return k.price; }
+
+=== a field with a constant as a name
+const key = "price";
+export function item(k: { [key]: PositiveOrZeroNumber }): PositiveOrZeroNumber { return k.price; }
+
+=== a write under a constant that is a name
+want: Contract violated: value assigned to k[key] in item
+const key = "price";
+export function item(k: { [key]: PositiveOrZeroNumber }): void { k[key] = -1; }
+
+=== a class with a constant as a name
+want: Contract violated: value assigned to k.price in item
+const key = "price";
+class A { [key]: PositiveOrZeroNumber = 1; }
+export function item(k: A): void { k.price = -1; }
+
+=== a constant as a name after a spread
+want: Contract violated: return value.price of item
+const key = "price";
+interface Goods { price: PositiveOrZeroNumber }
+export function item(a: Goods): Goods { return { ...a, [key]: -1 }; }
+
+=== an object without a type with a constant as a name
+want: Contract violated: return value.price of item
+const key = "price";
+interface Goods { price: PositiveOrZeroNumber }
+export function item(): Goods { const a = { [key]: -1 }; return a; }
+
+=== a pattern with a constant as a name
+const key = "price";
+interface Goods { price: PositiveOrZeroNumber }
+export function item(a: Goods): PositiveOrZeroNumber { const { [key]: b } = a; return b; }
+
+=== a variable that is no constant as a name
+want: Contract not proven for return value.price of item
+interface Goods { price: PositiveOrZeroNumber }
+let key: "price" | "name" = "price";
+export function set(): void { key = "name"; }
+export function item(): Goods { return { price: 1, [key]: -1 } as Goods; }
+
+=== a write through a set without the condition of its get
+want: Contract violated: value assigned to v.value in f
+interface V { get value(): PositiveOrZeroNumber; set value(v: number) }
+export function f(): V { const v: V = { value: 1 }; v.value = -1; return v; }
+
+=== a write to a parameter through such a set
+want: Contract violated: value assigned to v.value in f
+interface V { get value(): PositiveOrZeroNumber; set value(v: number) }
+export function f(v: V): void { v.value = -1; }
+
+=== a correct write through such a set
+interface V { get value(): PositiveOrZeroNumber; set value(v: number) }
+export function f(v: V): void { v.value = 1; }
+
+=== a wrong object for such a pair
+want: Contract violated: return value.value of f
+interface V { get value(): PositiveOrZeroNumber; set value(v: number) }
+export function f(): V { return { value: -1 }; }
+
+=== a set that asks for more than its get
+want: Contract violated: value assigned to v.value in f
+interface W { get value(): number; set value(v: PositiveOrZeroNumber) }
+export function f(v: W): void { v.value = -1; }
+
+=== a correct write to a set that asks for more
+interface W { get value(): number; set value(v: PositiveOrZeroNumber) }
+export function f(v: W): number { v.value = 1; return v.value; }
+
+=== a get that gives less than its set takes
+want: Contract violated: return value of f
+interface W { get value(): number; set value(v: PositiveOrZeroNumber) }
+export function f(v: W): PositiveOrZeroNumber { return v.value; }
+
+=== an object with such a get returned under a stricter type
+want: Contract violated: return value.value of f
+interface W { get value(): number; set value(v: PositiveOrZeroNumber) }
+export function f(v: W): { value: PositiveOrZeroNumber } { return v; }
+
+=== such a pair under a weaker type
+want: Contract not proven for return value of f
+want: Contract not proven for parameter v.value of f
+interface V { get value(): PositiveOrZeroNumber; set value(v: number) }
+export function f(v: V): PositiveOrZeroNumber { const other: { value: number } = v; other.value = -1; return v.value; }
+
+=== such a set as the target of a pattern
+want: Contract violated: value assigned to v.value in f
+interface V { get value(): PositiveOrZeroNumber; set value(v: number) }
+export function f(v: V): void { ({ a: v.value } = { a: -1 }); }
+
+=== such a set as the target of an operator
+want: Contract violated: value assigned to v.value in f
+interface V { get value(): PositiveOrZeroNumber; set value(v: number) }
+export function f(v: V): void { v.value -= 100; }
+
+=== a generic get beside a set without a condition
+want: Contract violated: value assigned to v.value in f
+interface G<T> { get value(): T; set value(v: number) }
+export function f(v: G<PositiveOrZeroNumber>): void { v.value = -1; }
+
+=== a generic set beside a get without a condition
+want: Contract not proven for parameter v in f
+want: Contract not proven for value assigned to v.value in f
+interface G<T> { get value(): number; set value(v: T) }
+export function f(v: G<PositiveOrZeroNumber>): void { v.value = -1; }
+
+=== a class that extends another one with a list of its argument
+want: Contract not proven for return value of f
+class Box<T> { value: T; constructor(value: T) { this.value = value; } }
+class L<T> extends Box<T[]> {}
+export function f(p: number): L<PositiveOrZeroNumber> { return new L([p]); }
+
+=== a class that extends a constant of a constant
+class Box<T> { value: T; constructor(value: T) { this.value = value; } }
+const A = Box; const B = A;
+class C extends B<PositiveOrZeroNumber> {}
+export function f(c: C): PositiveOrZeroNumber { return c.value; }
+
+=== a wrong argument for a class that extends a constant of a constant
+want: Contract violated: argument value of C in f
+want: Contract not proven for return value of f
+class Box<T> { value: T; constructor(value: T) { this.value = value; } }
+const A = Box; const B = A;
+class C extends B<PositiveOrZeroNumber> {}
+export function f(): C { return new C(-1); }

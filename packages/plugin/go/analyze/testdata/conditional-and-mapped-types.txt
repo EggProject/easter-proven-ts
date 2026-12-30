@@ -1,0 +1,229 @@
+=== key of generic function
+want: Contract violated: value assigned to s[same<"a">(given as "a")] in f
+interface S { a: number; b: PositiveOrZeroNumber }
+function same<Key extends "a" | "b">(key: Key): Key { return key; }
+export function f(s: S, given: "a" | "b"): void { s[same<"a">(given as "a")] = -1; }
+
+=== computed name
+want: Contract violated: return value of f
+interface A { price: number }
+const key = "price";
+interface S extends A { [key]: PositiveOrZeroNumber }
+export function f(): S["price"] { return -1; }
+
+=== parameter property own type
+want: Contract violated: value assigned to s.other in f
+class Base { constructor(readonly price: number) {} }
+class Shop extends Base { other: Shop["price"] = 1; constructor(override readonly price: PositiveOrZeroNumber) { super(price); } }
+export function f(s: Shop): void { s.other = -1; }
+
+=== same without base
+class Shop { other: Shop["price"] = 1; constructor(readonly price: PositiveOrZeroNumber) {} }
+export function f(s: Shop): void { s.other = 1; }
+
+=== Readonly of union with itself
+interface Tree { price: PositiveOrZeroNumber; parent: Readonly<Tree | null> }
+export function f(t: Tree): PositiveOrZeroNumber { return t.price; }
+
+=== keyof itself
+interface S { price: PositiveOrZeroNumber; sub?: Record<keyof S, PositiveOrZeroNumber> }
+export function f(s: S): PositiveOrZeroNumber { return s.price; }
+
+=== Awaited then no function
+want: Contract violated: return value.price of wrong
+interface Step { then: string; price: PositiveOrZeroNumber }
+export function wrong(): Awaited<Step> { return { then: "a", price: -1 }; }
+
+=== default type arguments
+want: Contract violated: return value of wrong
+interface W<A, B = number> { a: A; b: B }
+type P<T> = T extends W<infer A> ? number : PositiveOrZeroNumber;
+export function wrong(): P<W<string, string>> { return -1; }
+
+=== alias not remembered
+want: Contract not proven for return value of wrong
+type M<T> = T extends string ? 1 : 2;
+type P<T> = T extends M<infer V> ? number : PositiveOrZeroNumber;
+export function wrong(): P<M<"a">> { return -1; }
+
+=== private constructor
+want: Contract violated: return value of wrong
+export class S { private constructor() {} static make(): S { return new S(); } }
+type K<T> = T extends new (...v: any) => unknown ? number : PositiveOrZeroNumber;
+export function wrong(): K<typeof S> { return -1; }
+
+=== hex bigint
+want: Contract violated: return value of wrong
+type X = 0x10n extends 16n ? PositiveOrZeroNumber : number;
+export function wrong(): X { return -1; }
+
+=== hex bigint (c6b)
+export function ok(): 0x10n { return 16n; }
+
+=== object vs function type
+interface Goods { price: PositiveOrZeroNumber; label: string }
+type D<T> = T extends (...v: any[]) => any ? T : T extends object ? { readonly [K in keyof T]: D<T[K]> } : T;
+export function ok(value: PositiveOrZeroNumber): D<Goods> { return { price: value, label: "a" }; }
+
+=== Function
+interface Goods { price: PositiveOrZeroNumber; label: string }
+type D<T> = T extends Function ? never : T;
+export function ok(value: PositiveOrZeroNumber): D<Goods> { return { price: value, label: "a" }; }
+
+=== function to void
+declare function make(a: string): PositiveOrZeroNumber;
+type F<T> = T extends (...v: any[]) => void ? PositiveOrZeroNumber : never;
+export function ok(value: PositiveOrZeroNumber): F<typeof make> { return value; }
+
+=== literal and condition
+export function ok(): PositiveOrZeroNumber & 5 { return 5; }
+
+=== in a field
+type A = { price: PositiveOrZeroNumber } & { price: 5 };
+export function ok(): A { return { price: 5 }; }
+
+=== string and pattern
+export function ok(): string & `a${string}` { return "ab"; }
+
+=== bigint
+export function ok(): bigint & 5n { return 5n; }
+
+=== Awaited Map
+declare function load(): Promise<Map<string, PositiveOrZeroNumber>>;
+export function ok(value: Awaited<ReturnType<typeof load>>): number { return value.size; }
+
+=== infer field of primitive
+type P<T> = T extends { price: infer F } ? F : T;
+export function ok(value: PositiveOrZeroNumber): P<PositiveOrZeroNumber> { return value; }
+
+=== infer in tuple
+type F<T> = T extends [infer A, infer B] ? A : never;
+export function ok(value: PositiveOrZeroNumber): F<[PositiveOrZeroNumber, string]> { return value; }
+
+=== infer in Map
+type F<T> = T extends Map<string, infer V> ? V : never;
+export function ok(value: PositiveOrZeroNumber): F<Map<string, PositiveOrZeroNumber>> { return value; }
+
+=== empty tuple
+type F<T> = T extends [] ? never : T;
+export function ok(value: PositiveOrZeroNumber[]): F<PositiveOrZeroNumber[]> { return value; }
+
+=== optional infer
+interface Goods { price: PositiveOrZeroNumber; label: string }
+type P<T> = T extends { price?: infer F } ? F : never;
+export function ok(value: PositiveOrZeroNumber): P<Goods> { return value; }
+
+=== infer twice
+type P<T> = T extends { a: infer A; b: infer A } ? A : never;
+export function ok(value: PositiveOrZeroNumber): P<{ a: PositiveOrZeroNumber; b: PositiveOrZeroNumber }> { return value; }
+
+=== optional void
+export function ok(value: PositiveOrZeroNumber): { a?: void; price: PositiveOrZeroNumber } { return { price: value }; }
+
+=== Promise helper
+type K<T> = T extends Promise<infer V> ? V : T;
+export function ok(value: PositiveOrZeroNumber): K<PositiveOrZeroNumber> { return value; }
+
+=== Exclude two objects
+interface A { kind: "a"; price: PositiveOrZeroNumber }
+interface B { kind: "b"; b: number }
+interface C { kind: "c"; c: number }
+export function ok(value: PositiveOrZeroNumber): Exclude<A | B | C, B | C> { return { kind: "a", price: value }; }
+
+=== Date
+interface Goods { price: PositiveOrZeroNumber; label: string }
+type K<T> = T extends Date ? string : T;
+export function ok(value: PositiveOrZeroNumber): K<Goods> { return { price: value, label: "a" }; }
+
+=== number vs object
+type K<T> = T extends { size: number } ? string : T;
+export function ok(value: PositiveOrZeroNumber): K<PositiveOrZeroNumber> { return value; }
+
+=== Map vs array
+type K<T> = T extends unknown[] ? string : T;
+export function ok(value: K<Map<string, PositiveOrZeroNumber>>): number { return value.size; }
+
+=== two enums
+enum A { X = 1 }
+enum B { X = 1 }
+export interface H { h?: A & B; price: PositiveOrZeroNumber }
+export function ok(value: PositiveOrZeroNumber): H { return { price: value }; }
+
+=== private fields
+export class A { private a: number = 1; x: PositiveOrZeroNumber = 1; }
+export class B { private a: number = 1; }
+export interface H { h?: A & B; price: PositiveOrZeroNumber }
+export function ok(value: PositiveOrZeroNumber): H { return { price: value }; }
+
+=== Awaited optional then
+want: Contract violated: return value.limit of wrong
+interface Rule { then?: string; limit: PositiveOrZeroNumber }
+export function wrong(): Awaited<Rule> { return { limit: -1 }; }
+
+=== enum Wrapper
+want: Contract violated: return value of wrong
+enum Level { Low, High }
+enum Color { Red, Green }
+interface Wrapper<Type> { value: Type }
+type Of<Type> = Type extends Wrapper<Color> ? number : PositiveOrZeroNumber;
+export function wrong(): Of<Wrapper<Level>> { return -1; }
+
+=== function type of an object
+type Resolved<Type> = Type extends (...values: any) => infer Result ? Result : Type;
+interface Goods { price: PositiveOrZeroNumber }
+export function right(): Resolved<Goods> { return { price: 1 }; }
+
+=== Pick optional of class with getter
+class Basket { discount?: PositiveOrZeroNumber; get size(): number { return 1; } }
+export function right(part: Pick<Basket, "discount">): number { return part.discount ?? 0; }
+
+=== KeyOf alias constraint
+type KeyOf<Type> = keyof Type;
+type Chosen<Type, Key extends KeyOf<Type>> = { [Name in Key]: Type[Name] };
+interface O { price?: PositiveOrZeroNumber }
+export function right(): Chosen<O, "price"> { return {}; }
+
+=== Extract with a condition
+want: Contract not proven for return value of wrong
+export function wrong(): Extract<number | string, PositiveOrZeroNumber> { return -1; }
+
+=== a function that a conditional type gives
+want: Contract not proven for return value of reader
+type Same<T> = T extends (...parameters: never) => unknown ? T : never;
+export function reader(): Same<(fee: PositiveOrZeroNumber) => PositiveOrZeroNumber> { return (_fee: PositiveOrZeroNumber): number => -1; }
+
+=== a function without its this
+want: Contract not proven for return value of reader
+function priceOf(this: { readonly price: PositiveOrZeroNumber }, _fee: PositiveOrZeroNumber): PositiveOrZeroNumber { return 1; }
+export function reader(): OmitThisParameter<typeof priceOf> { return (_fee: PositiveOrZeroNumber): number => -1; }
+
+=== a function that is built again by a conditional type
+want: Contract not proven for return value of reader
+type Again<T> = T extends (...parameters: infer Given) => infer Result ? (...parameters: Given) => Result : never;
+export function reader(): Again<(fee: PositiveOrZeroNumber) => PositiveOrZeroNumber> { return (_fee: PositiveOrZeroNumber): number => -1; }
+
+=== write through a mapped type over another name of keyof
+want: parameter strict.price of f when it returns
+type Loose = { readonly price: number };
+type Keys = keyof Loose;
+type Open = { [Key in Keys]: Loose[Key] };
+export function f(strict: Good): void { const weak: Open = strict; weak.price = -1; }
+
+=== write through a mapped type over a parameter for the keys of a known type
+want: parameter strict.price of f when it returns
+type Loose = { readonly price: number };
+type Open<Name extends keyof Loose> = { [Key in Name]: Loose[Key] };
+export function f(strict: Good): void { const weak: Open<"price"> = strict; weak.price = -1; }
+
+=== mapped type over another name of keyof
+want: Contract violated: value assigned to open.price in f
+type Loose = { readonly price?: PositiveOrZeroNumber };
+type Keys = keyof Loose;
+type Open = { [Key in Keys]: Loose[Key] };
+export function f(open: Open): void { open.price = -2; }
+
+=== mapped type over another name of keyof, correct
+type Loose = { readonly price?: PositiveOrZeroNumber };
+type Keys = keyof Loose;
+type Open = { [Key in Keys]: Loose[Key] };
+export function f(open: Open): void { open.price = 2; }

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,34 +22,75 @@ import (
 // a type can have thousands of both.
 type nameSet map[string]bool
 
+// sorted are the names in the same order in every run.
+func (names nameSet) sorted() []string { return slices.Sorted(maps.Keys(names)) }
+
+// hasOne reports whether one of the names fits.
+func (names nameSet) hasOne(fits func(name string) bool) bool {
+	for name := range names {
+		if fits(name) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // keyedTypes are the declared types of the fields that object[key] can write,
 // or one shape without checks when no field is known.
 func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*shape {
-	if elements := prover.analyzer.elementsWritten(access); elements != nil {
+	analyzer := prover.analyzer
+	container := prover.changedType(access.Expression)
+	names, known := analyzer.namesOfKey(access.ArgumentExpression)
+
+	elements := analyzer.elementsUnder(container, names)
+	if elements != nil && analyzer.isListPosition(access.ArgumentExpression, names) {
 		return elements
 	}
 
-	analyzer := prover.analyzer
-	names, known := analyzer.namesOfKey(access.ArgumentExpression)
-	found := analyzer.fieldsNamed(access.Expression, func(name string) bool {
-		return !known || names[name]
+	// number[] & { label: string } also has a field that is no position of the list.
+	fields := prover.fieldsNamed(access, func(name string) bool {
+		return !known || names[name] && (elements == nil || !isNumberName(name))
 	})
 
 	// The key can be one of a Record or an index signature, also when a field has
 	// its name: whoever reads under the key relies on the type of the signature.
-	found = append(found, valuesUnder(analyzer.writtenType(access.Expression), names)...)
-
+	found := slices.Concat(elements, fields, valuesUnder(container, names))
 	if !known {
 		// The value has no type that fits every field: only the ones that have a
 		// condition ask something of it.
 		found = slices.DeleteFunc(found, func(declared *shape) bool { return !analyzer.hasConditions(declared) })
 	}
 
-	if len(found) == settings.EmptyLength {
-		found = append(found, anythingShape())
+	return askedOrAnything(found)
+}
+
+// askedOrAnything are the types that ask something of a value, or one shape without checks.
+func askedOrAnything(asked []*shape) []*shape {
+	if len(asked) == settings.EmptyLength {
+		return []*shape{anythingShape()}
 	}
 
-	return found
+	return asked
+}
+
+// elementsUnder is elementsWritten for a key in brackets, or nil when the names of the key are
+// known and none is a position of a list.
+func (analyzer *Analyzer) elementsUnder(list *shape, names nameSet) []*shape {
+	if names != nil && !names.hasOne(isNumberName) {
+		return nil
+	}
+
+	return analyzer.elementsWritten(list, names)
+}
+
+// isListPosition reports whether a key names a position of a list and never a field of it.
+func (analyzer *Analyzer) isListPosition(key *shimast.Node, names nameSet) bool {
+	if names != nil {
+		return !names.hasOne(func(name string) bool { return !isNumberName(name) })
+	}
+
+	return analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsNumberLike != noFlags
 }
 
 // valuesUnder are the types that the index signatures of an object state for
@@ -147,9 +189,9 @@ func (signature *signatureShape) fits(name string) bool {
 // it (isNumericLiteralName): "01" and "inf" are other names than those of the
 // numbers that Go reads in them.
 func isNumberName(name string) bool {
-	number, notANumber := strconv.ParseFloat(name, settings.DoubleBits)
+	number, parseError := strconv.ParseFloat(name, settings.DoubleBits)
 
-	return notANumber == nil && name != negativeZeroName && predicate.FormatNumber(number) == name
+	return parseError == nil && name != negativeZeroName && predicate.FormatNumber(number) == name
 }
 
 // negativeZeroName is no text of a number: JavaScript writes -0 as "0".
@@ -174,55 +216,88 @@ func isSymbolName(name string) bool { return strings.HasPrefix(name, symbolNameP
 
 // areSymbolNames reports whether a key of known names is always a symbol.
 func areSymbolNames(names nameSet) bool {
-	for name := range names {
-		if !isSymbolName(name) {
-			return false
-		}
-	}
-
-	return names != nil
+	return names != nil && !names.hasOne(func(name string) bool { return !isSymbolName(name) })
 }
 
-// fieldsNamed are the declared types of the fields of an object whose names fit.
-func (analyzer *Analyzer) fieldsNamed(object *shimast.Node, fits func(name string) bool) []*shape {
+// fieldsNamed are the types of the fields of an object whose names fit.
+func (prover *prover) fieldsNamed(access *shimast.ElementAccessExpression, fits func(name string) bool) []*shape {
 	var found []*shape
 
-	for _, part := range analyzer.unionParts(analyzer.checker.GetTypeAtLocation(object)) {
-		for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, part) {
+	for _, part := range prover.analyzer.unionParts(prover.analyzer.checker.GetTypeAtLocation(access.Expression)) {
+		for _, property := range shimchecker.Checker_getPropertiesOfType(prover.analyzer.checker, part) {
 			if fits(property.Name()) {
-				found = append(found, analyzer.fieldShape(property))
+				found = append(found, prover.askedOfField(access.ArgumentExpression, property, property.Name())...)
 			}
 		}
 	}
 
-	return found
+	return prover.analyzer.withoutAlike(found)
 }
 
 // elementsWritten are the types of the elements of an array or a tuple that a
-// write can reach, or nil for another object.
-func (analyzer *Analyzer) elementsWritten(access *shimast.ElementAccessExpression) []*shape {
-	written := analyzer.writtenType(access.Expression)
-	if element := analyzer.elementType(written); element != nil {
-		return []*shape{element}
-	}
-
-	if written == nil {
+// write can reach, or nil for another object. One of several lists asks for all of theirs.
+// The names are those of the key, or nil when they are not known.
+func (analyzer *Analyzer) elementsWritten(list *shape, names nameSet) []*shape {
+	if list == nil {
 		return nil
 	}
 
-	inner, _ := optionalInner(written)
-	if inner.kind != shapeTuple {
+	inner, _ := optionalInner(list)
+
+	switch inner.kind {
+	case shapeArray, shapeSet:
+		return []*shape{inner.element()}
+	case shapeTuple:
+		return positionsNamed(inner, names)
+	case shapeUnion:
+		return analyzer.elementsOfAll(inner.members, names)
+	case shapeIntersection:
+		// number[] & { label: string } is a list with one more field.
+		return analyzer.elementsOfAll(slices.DeleteFunc(slices.Clone(inner.members), func(member *shape) bool {
+			return analyzer.elementsWritten(member, names) == nil
+		}), names)
+	case shapeUnsupported:
+		if inner.indexed != nil {
+			// The values of a Record are those of its index (valuesUnder).
+			return nil
+		}
+
+		// What the list holds has a condition, but not which one.
+		return []*shape{inner}
+	default:
 		return nil
 	}
+}
 
-	names, known := analyzer.namesOfKey(access.ArgumentExpression)
-	if !known {
-		return inner.members
-	}
-
+func (analyzer *Analyzer) elementsOfAll(lists []*shape, names nameSet) []*shape {
 	var elements []*shape
 
-	for index, member := range inner.members {
+	for _, list := range lists {
+		if isNullish(list) {
+			continue
+		}
+
+		written := analyzer.elementsWritten(list, names)
+		if written == nil {
+			return nil
+		}
+
+		for _, element := range written {
+			elements = analyzer.appendAlike(elements, element)
+		}
+	}
+
+	return elements
+}
+
+func positionsNamed(tuple *shape, names nameSet) []*shape {
+	if names == nil {
+		return tuple.members
+	}
+
+	elements := []*shape{}
+
+	for index, member := range tuple.members {
 		if names[strconv.Itoa(index)] {
 			elements = append(elements, member)
 		}
@@ -231,13 +306,15 @@ func (analyzer *Analyzer) elementsWritten(access *shimast.ElementAccessExpressio
 	return elements
 }
 
-// fieldShape is the declared type of a property, or a shape without checks.
-func (analyzer *Analyzer) fieldShape(property *shimast.Symbol) *shape {
-	if declared := analyzer.annotatedType(property); declared != nil {
-		return declared
+// elementWritten is the type that what is put into a list has to be of, or nil. The names are
+// those of the positions that it can get, or nil when they are not known.
+func (analyzer *Analyzer) elementWritten(list *shape, names nameSet) *shape {
+	elements := analyzer.elementsWritten(list, names)
+	if len(elements) == settings.EmptyLength {
+		return nil
 	}
 
-	return anythingShape()
+	return analyzer.askedByAll(elements)
 }
 
 // unionParts are the members of a union, or the type itself. A type parameter
@@ -277,4 +354,15 @@ func (analyzer *Analyzer) namesOfKey(key *shimast.Node) (nameSet, bool) {
 	}
 
 	return names, true
+}
+
+// singleNameOfKey is the only name that the type of a key allows, or false when it allows
+// several or none is known.
+func (analyzer *Analyzer) singleNameOfKey(key *shimast.Node) (string, bool) {
+	names, known := analyzer.namesOfKey(key)
+	if !known || len(names) != singleMember {
+		return "", false
+	}
+
+	return names.sorted()[settings.FirstElement], true
 }

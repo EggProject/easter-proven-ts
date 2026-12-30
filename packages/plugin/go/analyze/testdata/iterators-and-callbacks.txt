@@ -14,6 +14,7 @@ export function use(items: Good[]): PositiveOrZeroNumber { for (const one of ite
 export function use(items: Good[]): PositiveOrZeroNumber { for (const one of items.slice()) { one.price = 1; } return 1; }
 
 === h of one
+want: Contract not proven for return value of walk
 function* walk(items: Good[]): Generator<Good, void> { for (const one of items) { yield one; } }
 export function use(items: Good[]): PositiveOrZeroNumber { for (const one of walk(items)) { one.price = 1; } return 1; }
 

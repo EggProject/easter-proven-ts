@@ -1,8 +1,10 @@
-=== a record
+=== a record is not checked
+want: unsupported construct: Record<string, Good[]>
 export const f = (xs: readonly Good[]): Record<string, Good[]> => { const r: Record<string, Good[]> = {};
   for (const x of xs) { const k = String(x.price); (r[k] ??= []).push(x); } return r; };
 
-=== an index signature
+=== an index signature is not checked
+want: unsupported construct: [key: string]: Good[]
 export const f = (xs: readonly Good[]): { [key: string]: Good[] } => { const r: {
   [key: string]: Good[] } = {}; for (const x of xs) { const k = String(x.price); (r[k] ??= []).push(x);
   } return r; };

@@ -1,0 +1,66 @@
+=== typeof a field of a generic type
+want: Contract violated: return value of wrong
+interface Box<Type> { value: Type }
+export function right(box: Box<PositiveOrZeroNumber>): typeof box.value { return 1; }
+export function wrong(box: Box<PositiveOrZeroNumber>): typeof box.value { return -1; }
+
+=== typeof a field whose type parameter has a constraint
+want: Contract violated: return value of wrong
+interface Box<Type extends number> { inner: { value: Type } }
+export function wrong(box: Box<PositiveOrZeroNumber>): typeof box.inner.value { return -1; }
+
+=== typeof a field of a mapped type
+want: Contract violated: return value of wrong
+type Strict = { [Key in "count"]: PositiveOrZeroNumber };
+export function wrong(item: Strict): typeof item.count { return -1; }
+
+=== typeof a field of an object without a written type
+want: Contract not proven for initial value of variable other
+interface Box<Type> { value: Type }
+function make(): Box<PositiveOrZeroNumber> { return { value: 1 }; }
+export function wrong(): number { const box = make(); const other: typeof box.value = -1; return other; }
+
+=== typeof an optional field
+interface Goods { price?: PositiveOrZeroNumber; size?: number }
+export function right(item: Goods): typeof item.price { return 1; }
+export function none(item: Goods): typeof item.price { return undefined; }
+export function free(item: Goods): typeof item.size { return -1; }
+
+=== typeof an optional field with a wrong value
+want: Contract violated: return value of wrong
+interface Goods { price?: PositiveOrZeroNumber }
+export function wrong(item: Goods): typeof item.price { return -1; }
+
+=== typeof an optional parameter
+export function right(size?: PositiveOrZeroNumber, other: typeof size = 1): number { return other ?? 1; }
+
+=== typeof the length of a tuple
+export function right(both: [number, string]): typeof both.length { return 2; }
+
+=== a default that names an open type parameter
+want: Contract not proven for return value of make
+interface Priced { price: number }
+interface Named { id: string }
+type Row<T, U = T> = { value: U extends Priced ? PositiveOrZeroNumber : number };
+export function make<K extends Named>(item: K): Row<K> { return { value: -1 } as Row<K>; }
+
+=== a default that names a default
+want: Contract not proven for return value of make
+interface Priced { price: number }
+interface Named { id: string }
+type Row<T, U = T, V = U[]> = { value: V extends Priced[] ? PositiveOrZeroNumber : number };
+export function make<K extends Named>(item: K): Row<K> { return { value: -1 } as Row<K>; }
+
+=== a default that names a known type
+interface Priced { price: number }
+interface Named { id: string }
+type Row<T, U = T> = { value: U extends Priced ? PositiveOrZeroNumber : number };
+export function right(): Row<Priced> { return { value: 1 }; }
+export function free(): Row<Named> { return { value: -1 }; }
+
+=== a default that names a known type, with a wrong value
+want: Contract violated: return value.value of wrong
+interface Priced { price: number }
+interface Named { id: string }
+type Row<T, U = T> = { value: U extends Priced ? PositiveOrZeroNumber : number };
+export function wrong(): Row<Priced> { return { value: -1 }; }
