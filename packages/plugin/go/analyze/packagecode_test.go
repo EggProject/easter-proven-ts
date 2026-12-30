@@ -175,7 +175,7 @@ func TestLyingTypesOfPackagesAreNotProven(test *testing.T) {
 		"an assignment": "export function lie(text) { let size = 0; size = JSON.parse(text); return size; }",
 		"a list of sizes": "export function lie(text) { const sizes = [1]; const other = /** @type {any} */ (sizes);" +
 			" other.push(text); return sizes[1] ?? 0; }",
-		"a field": "export function lie(text) { const box = { size: 1 }; change(box, text); return box.size; }\n" +
+		"boxed field": "export function lie(text) { const box = { size: 1 }; change(box, text); return box.size; }\n" +
 			"function change(box, text) { box.size = text; }",
 		"a variable of the module": "let counter = 0;\nexport function lie(text) { set(text); return counter; }\n" +
 			"function set(text) { counter = text; }",
