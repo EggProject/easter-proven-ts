@@ -137,12 +137,12 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 		writeSource(test, filepath.Join(directory, name), text)
 	}
 
-	writeSource(test, filepath.Join(directory, "tsconfig.json"),
+	writeSource(test, filepath.Join(directory, settings.ConfigurationFile),
 		`{"compilerOptions":{"strict":true},"files":["main.ts"]}`)
 
 	var options driver.LoadProgramOptions
 
-	program, _, loadError := driver.LoadProgram(directory, "tsconfig.json", options)
+	program, _, loadError := driver.LoadProgram(directory, settings.ConfigurationFile, options)
 	if loadError != nil {
 		test.Fatal(loadError)
 	}

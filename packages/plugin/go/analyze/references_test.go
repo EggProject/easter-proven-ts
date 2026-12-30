@@ -5,6 +5,8 @@ import (
 	"maps"
 	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // These tests hold what the plugin does with the files of a project that is
@@ -41,14 +43,14 @@ func referencingProject(
 		files: files, links: nil, options: options, roots: []string{mainFile}, exclude: nil,
 	}
 
-	files[configurationFile] = projectConfigurationWith(test, project, map[string]any{
+	files[settings.ConfigurationFile] = projectConfigurationWith(test, project, map[string]any{
 		"references": referencesToShop(),
 	})
 
 	maps.Copy(shop, options)
 
 	project.options, project.roots = shop, referenced
-	files["shop/"+configurationFile] = projectConfiguration(test, project)
+	files["shop/"+settings.ConfigurationFile] = projectConfiguration(test, project)
 
 	return project
 }
@@ -95,11 +97,11 @@ func TestProjectWithoutASource(test *testing.T) {
 
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
-					configurationFile:           string(encoded),
-					"shop/" + configurationFile: "{ \"compilerOptions\": { \"composite\": true } }",
-					shopSource:                  wrongFunction,
-					mainFile:                    anyModule,
-					declarations:                emptyModule,
+					settings.ConfigurationFile:           string(encoded),
+					"shop/" + settings.ConfigurationFile: "{ \"compilerOptions\": { \"composite\": true } }",
+					shopSource:                           wrongFunction,
+					mainFile:                             anyModule,
+					declarations:                         emptyModule,
 				},
 				links: nil, options: nil, roots: nil, exclude: nil,
 			}), one.want...)
