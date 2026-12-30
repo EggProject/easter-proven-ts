@@ -1161,3 +1161,15 @@ interface Page { children: Page[] }
 var held: Page[];
 --- start2.ts
 var held: Page[];
+
+=== levels of class
+class Tree { readonly children: Tree[]; constructor(children: Tree[]) { this.children = children; } }
+function walk(tree: Tree): number { let level: readonly Tree[] = [tree]; let count = 0; while (level.length > 0) { count = 1; level = level.flatMap((node: Tree): readonly Tree[] => node.children); } return count; }
+export function run(): number { const list: Tree[] = []; const root = new Tree(list); root.children.push(root); return walk(root); }
+
+=== levels of list class
+const held: unknown[] = [];
+class More extends Array<Tree> { constructor(...given: Tree[]) { super(); held.push(given); } }
+class Tree { readonly children: Tree[]; constructor(children: Tree[]) { this.children = children; } }
+function walk(tree: Tree): number { let level: readonly Tree[] = [tree]; let count = 0; while (level.length > 0) { count = 1; level = level.flatMap((node: Tree): readonly Tree[] => node.children); } return count; }
+export function run(): number { const list = new More(); const root = new Tree(list); list.push(root); return walk(root); }

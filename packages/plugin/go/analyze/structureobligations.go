@@ -79,7 +79,7 @@ func (found *structures) argumentOf(run codeRun, parameter *shimast.Node) givenA
 	position := slices.Index(parametersOf(parameter.Parent), parameter)
 
 	switch {
-	case run.direct && found.makesList(run):
+	case found.makesList(run):
 		return givenArgument{value: nil, isKnown: true, isOutside: false}
 	case run.direct:
 		return found.directArgument(run, position)

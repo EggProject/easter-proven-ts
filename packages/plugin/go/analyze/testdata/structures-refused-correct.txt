@@ -733,3 +733,8 @@ export function run(): number { return walk(held); }
 --- start.ts
 interface Page { readonly children: readonly Page[] }
 const held: Page = { children: [] };
+
+=== levels of class
+class Tree { readonly children: readonly Tree[]; constructor(children: readonly Tree[]) { this.children = children; } }
+function walk(tree: Tree): number { let level: readonly Tree[] = [tree]; let count = 0; while (level.length > 0) { count += 1; level = level.flatMap((node: Tree): readonly Tree[] => node.children); } return count; }
+export function run(): number { return walk(new Tree([new Tree([]), new Tree([new Tree([])])])); }
