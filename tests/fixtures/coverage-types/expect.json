@@ -1599,6 +1599,86 @@
         "file": "src/typeof-field-of-a-function.ts",
         "line": 16,
         "contains": ["Contract not proven for return value of pricedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-as-enum.ts",
+        "line": 18,
+        "contains": ["Contract not proven for value in returnedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-as-enum.ts",
+        "line": 21,
+        "contains": ["Contract not proven for value in writtenWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-as-enum.ts",
+        "line": 24,
+        "contains": ["Contract not proven for access + 1 in computedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-as-enum.ts",
+        "line": 27,
+        "contains": ["Contract not proven for rules in nestedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-with-type-arguments.ts",
+        "line": 16,
+        "contains": ["Contract violated: argument value.price of keptItem in calledWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-with-type-arguments.ts",
+        "line": 19,
+        "contains": ["Contract violated: argument value.price of tools.keptItem in inAFieldWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-with-type-arguments.ts",
+        "line": 22,
+        "contains": ["Contract violated: argument value.price of kept<Item> in inPlaceWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/key-from-an-overload.ts",
+        "line": 16,
+        "contains": ["Contract violated: value assigned to prices[keyOf(1)] in writtenWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-argument-from-a-callback.ts",
+        "line": 18,
+        "contains": [
+          "Contract violated: argument items[0].price of visited([], (item: Item): void => {"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-arguments-in-a-list.ts",
+        "line": 17,
+        "contains": ["Contract violated: argument value.price of tools[0] in calledWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/type-arguments-in-a-list.ts",
+        "line": 20,
+        "contains": ["Contract not proven for argument value of twoTools[0] in calledOneOfTwoWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-result-of-a-callback.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of pricesWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-result-of-a-callback.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of pricesWrong"]
       }
     ]
   }

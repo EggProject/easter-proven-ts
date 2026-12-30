@@ -1,0 +1,95 @@
+The programs of an object that gets a second name whose type asks for less, and is changed through it.
+
+=== a function that gives a part under a weaker type
+want: Contract not proven for return value of wrong
+interface Shop { best: Good; draft: Item }
+function chosen(shop: Shop, isBest: boolean): Item { return isBest ? shop.best : shop.draft; }
+export function wrong(shop: Shop): PositiveOrZeroNumber { const one = chosen(shop, true); one.price = -1; return shop.best.price; }
+=== a function that gives a part in a list
+want: Contract not proven for return value of wrong
+interface Shop { best: Good }
+function chosen(shop: Shop): Item[] { return [shop.best]; }
+export function wrong(shop: Shop): PositiveOrZeroNumber { for (const one of chosen(shop)) { one.price = -1; } return shop.best.price; }
+=== a function that gives a part through a parameter with a default
+want: Contract not proven for return value of wrong
+interface Shop { best: Good }
+function chosen(shop: Shop, one: Item = shop.best): Item { return one; }
+export function wrong(shop: Shop): PositiveOrZeroNumber { chosen(shop).price = -1; return shop.best.price; }
+=== a function that gives a part under its own type
+interface Shop { best: Good }
+function chosen(shop: Shop): Good { return shop.best; }
+export function right(shop: Shop): number { return chosen(shop).price; }
+=== a getter that gives a part under a weaker type
+want: Contract not proven for return value of wrong
+class Shop { best: Good = { price: 1 }; get chosen(): Item { return this.best; } }
+export function wrong(shop: Shop): PositiveOrZeroNumber { shop.chosen.price = -1; return shop.best.price; }
+=== a getter in a pattern
+want: Contract not proven for return value of wrong
+class Shop { best: Good = { price: 1 }; get chosen(): Item { return this.best; } }
+export function wrong(shop: Shop): PositiveOrZeroNumber { const { chosen } = shop; chosen.price = -1; return shop.best.price; }
+=== a write through a second name
+want: Contract violated: value assigned to alias.price in wrong
+export function wrong(): number { const item: Good = { price: 1 }; const alias: Item = item; alias.price = -1; return item.price; }
+export function right(): number { const item: Good = { price: 1 }; const alias: Item = item; alias.price = 5; return item.price; }
+=== a write through the second name of a list
+want: Contract violated: value assigned to alias[0] in wrong
+want: Contract violated: argument items[0] of alias.push in added
+export function wrong(): number { const prices: PositiveOrZeroNumber[] = [1]; const alias: number[] = prices; alias[0] = -1; return prices[0] ?? 0; }
+export function added(): number { const prices: PositiveOrZeroNumber[] = [1]; const alias: number[] = prices; alias.push(-1); return prices[0] ?? 0; }
+=== a call that writes a local object
+want: Contract not proven for argument item after lower in wrong
+function lower(item: Item): void { item.price = -1; }
+export function wrong(): number { const item: Good = { price: 1 }; lower(item); return item.price; }
+=== a call that only reads a local object
+function read(item: Item): number { return item.price; }
+export function right(): number { const item: Good = { price: 1 }; return read(item) + item.price; }
+=== a call that keeps a local object as a type parameter
+class Box<Type> { value: Type; constructor(value: Type) { this.value = value; } }
+declare function made(): Good;
+export function right(): void { const box = new Box(made()); void box; }
+=== one of two objects under one of two keys
+want: Contract not proven for return value of wrong
+interface Strict { price: PositiveOrZeroNumber; count: PositiveOrZeroNumber }
+interface Loose { price: PositiveOrZeroNumber; count: number }
+export function wrong(flag: boolean, key: "a" | "b"): PositiveOrZeroNumber {
+  const strict: Strict = { price: 1, count: 1 };
+  const other: Strict = { price: 1, count: 1 };
+  const own: { a: Loose; b: Loose } = { a: { price: 1, count: 1 }, b: { price: 1, count: 1 } };
+  own[key] = flag ? strict : other;
+  own.a.count = -1;
+  return strict.count;
+}
+=== one of two objects in one of two lists
+want: Contract not proven for return value of wrong
+interface Strict { price: PositiveOrZeroNumber; count: PositiveOrZeroNumber }
+interface Loose { price: PositiveOrZeroNumber; count: number }
+export function wrong(flag: boolean): PositiveOrZeroNumber {
+  const strict: Strict = { price: 1, count: 1 };
+  const other: Strict = { price: 1, count: 1 };
+  const first: Loose[] = [];
+  const second: Loose[] = [];
+  (flag ? first : second).push(flag ? strict : other);
+  const got = first[0];
+  if (got !== undefined) { got.count = -1; }
+  return strict.count;
+}
+=== an object that is called a text
+want: Contract not proven for asserted value item as unknown as string in returned
+want: Contract not proven for asserted value item as unknown as string in named
+want: Contract not proven for asserted value item as unknown as string in chosen
+want: Contract not proven for asserted value hidden as string in hiddenBefore
+export function returned(item: Good): string { return item as unknown as string; }
+export function named(item: Good): void { const text: string = item as unknown as string; void text; }
+export function chosen(item: Good, flag: boolean): string { const text = flag ? (item as unknown as string) : ""; return text; }
+export function hiddenBefore(): string { const hidden: unknown = { price: 1 }; return hidden as string; }
+=== an object of a class that is called a list
+want: Contract not proven for asserted value new Late() as unknown as number[] in wrong
+class Late { forEach(callback: (value: number) => void): void { callback(1); } }
+export function wrong(): void { const list: number[] = new Late() as unknown as number[]; void list; }
+=== assertions that can be true
+type Identifier = string & { readonly tag: 1 };
+export function text(value: unknown): string { return value as string; }
+export function branded(value: Identifier): string { return value as unknown as string; }
+export function list(value: object): number[] { return value as number[]; }
+export function parsed(value: string): number[] { return JSON.parse(value) as number[]; }
+export function widened(value: Set<1 | 2>): Set<number> { return value as unknown as Set<number>; }

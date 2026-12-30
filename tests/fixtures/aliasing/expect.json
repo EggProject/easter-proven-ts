@@ -97,6 +97,46 @@
           "return value of literalThroughAlias",
           "a reference whose type has no contract"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 14,
+        "contains": [
+          "Contract violated: value assigned to plain.price in readonlyFieldThroughAlias"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 20,
+        "contains": ["Contract violated: value assigned to plain.price in mutableFieldThroughAlias"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 26,
+        "contains": ["Contract violated: value assigned to plain[0] in elementsThroughAlias"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 40,
+        "contains": [
+          "Contract violated: value assigned to (item as { price: number }).price in writtenThroughCast"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 46,
+        "contains": ["Contract violated: value assigned to plain.price in innerObjectThroughAlias"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 53,
+        "contains": ["Contract violated: value assigned to plain.price in literalThroughAlias"]
       }
     ]
   }

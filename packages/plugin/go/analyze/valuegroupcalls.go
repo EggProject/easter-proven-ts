@@ -130,6 +130,7 @@ func (reader *groupReader) projectCall(call *groupCall, declaration *shimast.Nod
 
 	reader.runs(call, function, disturbed)
 	reader.usedBy(call, effects)
+	reader.argumentsGoUnder(call, declaration, effects)
 
 	if function == nil && !isMemberAccess(call.callee) && !analyzer.namesClass(call.callee) &&
 		call.callee.Kind != shimast.KindSuperKeyword {

@@ -187,8 +187,33 @@ func (prover *prover) obligateUnknownLent(lent *lentPlace, argument value) {
 		return
 	}
 
-	own := prover.analyzer.writtenType(lent.node)
-	if own == nil || lent.parameter.Type() == nil ||
+	prover.obligateAfter(lent, prover.analyzer.writtenType(lent.node), "a value the prover does not analyse, which")
+}
+
+// obligateChanged leaves a call undecided that changes an object under a type that does not keep
+// the conditions of its own type: another name of the object relies on them. What the function
+// borrowed is proven where it returns (obligateBorrowedAtExit), so a later write can repair it.
+func (prover *prover) obligateChanged(lent *lentPlace, argument value) {
+	if !prover.isOfBorrowed(argument) {
+		prover.obligateAfter(lent, ownShapeOf(argument), "an object that")
+	}
+}
+
+// isOfBorrowed reports whether an object can be a borrowed one or a part of it.
+func (prover *prover) isOfBorrowed(argument value) bool {
+	search := identitySearch{holds: func(reached *identity) bool {
+		return slices.ContainsFunc(prover.borrowed, func(borrowed borrowedValue) bool {
+			return identityOf(borrowed.value) == reached
+		})
+	}, seen: nil, elements: true}
+
+	return search.finds(identityOf(argument))
+}
+
+// obligateAfter records that an argument has to have the conditions of its own type after a call
+// that changes it under a type without them.
+func (prover *prover) obligateAfter(lent *lentPlace, own *shape, changed string) {
+	if own == nil || lent.parameter.Type() == nil || prover.analyzer.isOpen(lent.parameter.Type()) ||
 		prover.analyzer.preserves(prover.analyzer.argumentShape(lent.parameter), own) {
 		return
 	}
@@ -204,7 +229,7 @@ func (prover *prover) obligateUnknownLent(lent *lentPlace, argument value) {
 		written:   false,
 	}
 
-	prover.obligateUnknown(own, where, text+" (a value the prover does not analyse, which "+
+	prover.obligateUnknown(own, where, text+" ("+changed+" "+
 		call+" changes through a type without its conditions)")
 }
 
@@ -215,6 +240,8 @@ func (prover *prover) changedLent(place *lentPlace, argument value) lentValue {
 
 		return noChange(argument)
 	}
+
+	prover.obligateChanged(place, argument)
 
 	contract, weaker := prover.parameterContract(place.parameter, argument)
 

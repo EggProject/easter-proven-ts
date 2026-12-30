@@ -21,3 +21,7 @@ export function keptPrice(): number {
 
   return saved[0]?.price ?? 0;
 }
+
+export function text(value: unknown): string {
+  return value as string;
+}

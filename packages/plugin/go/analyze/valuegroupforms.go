@@ -156,6 +156,7 @@ func (reader *groupReader) identifier(node *shimast.Node) {
 func (reader *groupReader) parameter(node *shimast.Node) {
 	if node.Initializer() != nil {
 		reader.bind(node.Name(), reader.groupOf(node.Initializer()))
+		reader.goesUnder(node.Type(), node.Initializer())
 	}
 
 	if node.Parent != reader.scope && node.Parent.Kind == shimast.KindConstructor {
@@ -192,6 +193,7 @@ func (reader *groupReader) declaration(node *shimast.Node) {
 	}
 
 	reader.bind(node.Name(), reader.groupOf(node.Initializer()))
+	reader.goesUnder(node.Type(), node.Initializer())
 }
 
 func (reader *groupReader) bindingElement(node *shimast.Node) {
@@ -247,6 +249,10 @@ func (reader *groupReader) returnedBy(function, returned *shimast.Node) {
 
 	joinGroups(reader.resultGroup(function), group)
 	reader.copied(group, reader.resultGroup(function))
+
+	if function != nil && function.Type() != nil {
+		reader.goesUnder(reader.analyzer.returnedType(function), returned)
+	}
 }
 
 // resultGroup is the group of what a nested function returns.
@@ -364,6 +370,7 @@ func (reader *groupReader) binary(node *shimast.Node) {
 	switch {
 	case operator == shimast.KindEqualsToken, isLogicalAssignment(operator):
 		reader.assign(expression.Left, reader.groupOf(expression.Right), expression.Right)
+		reader.assignedUnder(expression.Left, expression.Right)
 	case isAssignmentOperator(operator):
 		reader.write(expression.Left)
 	default:

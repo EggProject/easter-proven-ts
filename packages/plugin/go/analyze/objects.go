@@ -500,6 +500,8 @@ func (prover *prover) spreadFields(spread value) writtenFields {
 // a field of a known object, or from a part of split, without a default value
 // gets that value; every other name is an unanalysed value.
 func (prover *prover) bindPattern(pattern *shimast.Node, initial value) {
+	prover.givenByPattern(initial, pattern)
+
 	if pattern.Kind == shimast.KindObjectBindingPattern && initial.object != nil && !initial.mayBeAbsent() {
 		for _, element := range pattern.Elements() {
 			prover.bindObjectElement(element, initial.object)

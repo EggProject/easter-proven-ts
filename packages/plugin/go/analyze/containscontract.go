@@ -17,10 +17,14 @@ func (analyzer *Analyzer) containsContract(node *shimast.Node) bool {
 
 // reachesContract is containsContract, with the declarations already looked at.
 func (analyzer *Analyzer) reachesContract(node *shimast.Node, seen map[*shimast.Node]bool) bool {
-	// What a function in a declared type takes and returns is no part of a value.
-	if node == nil || len(seen) > settings.EmptyLength &&
-		(isFunctionSignature(node) || isFunctionExpression(node)) {
+	if node == nil {
 		return false
+	}
+
+	// What a function in a declared type takes and returns is no part of a value. The result of a
+	// call can be made of what the functions among its arguments return, as with map.
+	if len(seen) > settings.EmptyLength && isAnyFunction(node) {
+		return feedsCall(node) && analyzer.reachesContract(node.Type(), seen)
 	}
 
 	if class := analyzer.classOfThisType(node); class != nil {
@@ -33,6 +37,30 @@ func (analyzer *Analyzer) reachesContract(node *shimast.Node, seen map[*shimast.
 
 	return analyzer.referencesContract(node, seen) ||
 		node.ForEachChild(func(child *shimast.Node) bool { return analyzer.reachesContract(child, seen) })
+}
+
+func isAnyFunction(node *shimast.Node) bool {
+	return isFunctionSignature(node) || isFunctionExpression(node)
+}
+
+// feedsCall reports whether a function is written where a call can use it: it is called there, or
+// is an argument or a part of one.
+func feedsCall(function *shimast.Node) bool {
+	around := function.Parent
+	for around != nil {
+		switch around.Kind {
+		case shimast.KindCallExpression, shimast.KindNewExpression:
+			return true
+		case shimast.KindParenthesizedExpression, shimast.KindAsExpression, shimast.KindSatisfiesExpression,
+			shimast.KindConditionalExpression, shimast.KindPropertyAssignment,
+			shimast.KindObjectLiteralExpression, shimast.KindArrayLiteralExpression, shimast.KindSpreadElement:
+			around = around.Parent
+		default:
+			return false
+		}
+	}
+
+	return false
 }
 
 // referencesContract reports whether a written type is a library contract, or

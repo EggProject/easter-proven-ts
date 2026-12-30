@@ -1,0 +1,93 @@
+The programs of types that no annotation at the place shows: typeof a constant, a function with its type arguments, a callback.
+
+=== typeof the result of a callback
+want: Contract not proven for return value of wrong
+const sample = [1].map((): PositiveOrZeroNumber => 1);
+export function wrong(): typeof sample { return [-1]; }
+=== typeof the result of a generic call
+want: Contract violated: return value.price of wrong
+function same<Type>(value: Type): Type { return value; }
+declare const good: Good;
+const sample = same(good);
+export function wrong(): typeof sample { return { price: -1 }; }
+=== typeof a list without a condition
+const sample = [1].map((): number => 1);
+export function right(): typeof sample { return [-1]; }
+=== typeof a list of a callback that uses a condition only inside
+const sample = [1].map((value: number): string => { const one: PositiveOrZeroNumber = 1; return String(value + one); });
+export function right(): typeof sample { return ["a"]; }
+=== a function with its type arguments in a constant
+want: Contract violated: argument value.price of keepGood in wrong
+function keep<Type>(value: Type): Type { return value; }
+const keepGood = keep<Good>;
+export function wrong(): void { keepGood({ price: -1 }); }
+export function right(): void { keepGood({ price: 1 }); }
+=== a function with its type arguments under two names
+want: Contract violated: argument value.price of second in wrong
+function keep<Type>(value: Type): Type { return value; }
+const first = keep<Good>;
+const second = first;
+export function wrong(): void { second({ price: -1 }); }
+=== a function with its type arguments in a field
+want: Contract violated: argument value.price of tools.keepGood in wrong
+function keep<Type>(value: Type): Type { return value; }
+const tools = { keepGood: keep<Good> };
+export function wrong(): void { tools.keepGood({ price: -1 }); }
+=== a function with its type arguments in parentheses
+want: Contract violated: argument value.price of keep<Good> in wrong
+function keep<Type>(value: Type): Type { return value; }
+export function wrong(): void { (keep<Good>)({ price: -1 }); }
+=== a function with its type arguments in a list
+want: Contract violated: argument value.price of tools[0] in wrong
+function keep<Type>(value: Type): Type { return value; }
+const tools = [keep<Good>];
+export function wrong(): void { tools[0]?.({ price: -1 }); }
+=== one of two functions with other type arguments in a list
+want: Contract not proven for argument value of tools[0] in wrong
+function keep<Type>(value: Type): Type { return value; }
+const tools = [keep<Good>, keep<Item>];
+export function wrong(): void { tools[0]?.({ price: -1 }); }
+=== a function without a condition in its type arguments in a list
+function keep<Type>(value: Type): Type { return value; }
+const tools = [keep<Item>];
+export function right(): void { tools[0]?.({ price: -1 }); }
+=== a tag with its type arguments in a constant
+want: argument value.price of keepGood in wrong
+function keep<Type>(parts: TemplateStringsArray, value: Type): Type { void parts; return value; }
+const keepGood = keep<Good>;
+export function wrong(): void { void keepGood`price ${{ price: -1 }}`; }
+export function right(): void { void keepGood`price ${{ price: 1 }}`; }
+=== a function without a condition in its type arguments
+function keep<Type>(value: Type): Type { return value; }
+const keepItem = keep<Item>;
+export function right(): void { keepItem({ price: -1 }); }
+=== the element type that only a callback says
+want: Contract violated: argument items[0].price of run([], (item: Good): void => { void item; }).push in wrong
+declare function run<Type>(list: Type[], each: (value: Type) => void): Type[];
+export function wrong(): void { run([], (item: Good): void => { void item; }).push({ price: -1 }); }
+=== a write into the unknown result of a generic call
+want: Contract violated: argument items[0].price of all.push in wrong
+interface Visitor<Type> { visit(value: Type): void }
+declare function run<Type>(each: Visitor<Type>): Type[];
+export function wrong(visitor: Visitor<Good>): void { const all = run(visitor); all.push({ price: -1 }); }
+=== a type parameter that extends the returned one
+want: Contract violated: return value of wrong
+function pick<Type, Other extends Type>(first: Type, second: Other): Type { void first; return second; }
+export function wrong(): PositiveOrZeroNumber { return pick<number, number>(1, -1); }
+export function right(): PositiveOrZeroNumber { return pick<number, number>(1, 2); }
+=== a key from a function with overloads
+want: Contract violated: value assigned to prices[pick(1)] in wrong
+interface Prices { a: number; b: PositiveOrZeroNumber }
+function pick(of: 1): "a";
+function pick(of: number): "a" | "b";
+function pick(of: number): "a" | "b" { return of > 0 ? "b" : "a"; }
+export function wrong(prices: Prices): void { prices[pick(1)] = -1; }
+=== the element of a mapped list that a conditional type infers
+want: Contract not proven for return value of wrong
+type List<Type> = Type[];
+type Checked<Type> = { [Key in keyof Type]: PositiveOrZeroNumber };
+type Element<Type> = Type extends List<infer Value> ? Value : never;
+export function wrong(): Element<Checked<List<number>>> { return -1; }
+=== a class that extends a collection with its type arguments
+class Runner extends Set<() => void> { }
+export function right(run: () => void): void { void new Runner([run]); }

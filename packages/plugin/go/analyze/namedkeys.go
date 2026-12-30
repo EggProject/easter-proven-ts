@@ -117,11 +117,13 @@ func (analyzer *Analyzer) checksName(call *shimast.Node) bool {
 
 	return function != nil && function.Body() != nil && analyzer.isProjectFile(sourceFileOf(function)) &&
 		analyzer.isCheckedName(function.Type()) &&
-		(!analyzer.isOpen(function.Type()) || analyzer.listsAllNames(call, analyzer.shapeOf(function.Type())))
+		(!analyzer.isOpen(function.Type()) && len(function.Symbol().Declarations()) == singleDeclaration ||
+			analyzer.listsAllNames(call, analyzer.shapeOf(function.Type())))
 }
 
-// listsAllNames reports whether the type of a call has every name that the check of a generic
-// function lets through: that check is the one of the constraint, and same<"a">(key) says less.
+// listsAllNames reports whether the type of a call has every name that the check of the function
+// lets through. The check of a generic one is that of the constraint, and same<"a">(key) says
+// less. The check behind an overload is that of the body, and the overload can say less, too.
 func (analyzer *Analyzer) listsAllNames(call *shimast.Node, checked *shape) bool {
 	names, known := propertyNames(checked)
 	listed := map[string]bool{}

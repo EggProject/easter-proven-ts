@@ -2146,12 +2146,6 @@
       },
       {
         "code": "CP100",
-        "file": "src/lie-any.ts",
-        "line": 17,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP100",
         "file": "src/lie-field.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
@@ -4753,6 +4747,42 @@
         "contains": [
           "Contract violated: value assigned to second.price in change can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-enum-member.ts",
+        "line": 17,
+        "contains": ["Contract not proven for argument shared after lower in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-top-level-call.ts",
+        "line": 16,
+        "contains": ["Contract not proven for argument shared after lower in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-any.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-field.ts",
+        "line": 9,
+        "contains": ["Contract not proven for asserted value item as unknown as number in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-variable.ts",
+        "line": 9,
+        "contains": ["Contract not proven for asserted value item as unknown as number in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outside-foreign.ts",
+        "line": 14,
+        "contains": ["Contract not proven for argument item as unknown as Date after patch in use"]
       }
     ]
   }

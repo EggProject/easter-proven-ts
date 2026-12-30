@@ -1,0 +1,219 @@
+The programs of numbers that stand where an enum is asked for, and of values that are made of its members.
+
+=== a number at every place that asks for an enum
+want: Contract not proven for value in returned
+want: Contract not proven for value in arrow
+want: Contract not proven for { level: value } in inField
+want: Contract not proven for value in inField
+want: Contract not proven for { level } in shorthand
+want: Contract not proven for level in shorthand
+want: Contract not proven for value in inList
+want: Contract not proven for item in whole
+want: Contract not proven for values in list
+want: Contract not proven for ...values in spread
+want: Contract not proven for { ...item } in spreadObject
+want: Contract not proven for item in spreadObject
+want: Contract not proven for value in variable
+want: Contract not proven for value in assigned
+want: Contract not proven for item.level += 1 in added
+want: Contract not proven for item.level++ in stepped
+want: Contract not proven for --item.level in before
+want: Contract not proven for level + 1 in sum
+want: Contract not proven for value in asserted
+want: Contract not proven for value in chosen
+want: Contract not proven for value in either
+want: Contract not proven for value in given
+want: Contract not proven for value in pushed
+want: Contract not proven for values in loop
+want: Contract not proven for values in pattern
+want: Contract not proven for values in patternList
+want: Contract not proven for value in patternDefault
+want: Contract not proven for level in patternDefault
+want: Contract not proven for (level: Level): string => Level[level] ?? "" in callback
+want: Contract not proven for { a: value } in record
+want: Contract not proven for value in record
+want: Contract not proven for value in later
+want: Contract not proven for await value in awaited
+want: Contract not proven for value in promise
+want: Contract not proven for Holder in module top level
+want: Contract not proven for first | second in one
+want: Contract not proven for level << 1 in shifted
+want: Contract not proven for key | Level.Low in member
+want: Contract not proven for values in mapped
+want: Contract not proven for value in made
+want: Contract not proven for make in functionType
+want: Contract not proven for value in parameterDefault
+want: Contract not proven for values in iterated
+want: Contract not proven for item.level |= value in compound
+enum Level { Low = 1, High = 2 }
+interface Ranked { level: Level }
+class Holder { level: Level = Level.Low; items: Level[] = []; }
+declare function anything(): number;
+export function returned(value: number): Level { return value; }
+export const arrow = (value: number): Level => value;
+export function inField(value: number): Ranked { return { level: value }; }
+export function shorthand(level: number): Ranked { return { level }; }
+export function inList(value: number): Level[] { return [Level.Low, value]; }
+export function whole(item: { level: number }): Ranked { return item; }
+export function list(values: number[]): readonly Level[] { return values; }
+export function spread(values: number[]): Level[] { return [...values]; }
+export function spreadObject(item: { level: number }): Ranked { return { ...item }; }
+export function variable(value: number): void { const level: Level = value; void level; }
+export function assigned(item: Ranked, value: number): void { item.level = value; }
+export function added(item: Ranked): void { item.level += 1; }
+export function stepped(item: Ranked): void { item.level++; }
+export function before(item: Ranked): void { --item.level; }
+export function sum(level: Level): Level { return level + 1; }
+export function asserted(value: number): Level { return value as Level; }
+export function chosen(value: number, yes: boolean): Level { return yes ? Level.Low : value; }
+export function either(value: number | undefined): Level { return value ?? Level.Low; }
+export function given(value: number): void { returned(1); take(value); }
+function take(level: Level): void { void level; }
+export function pushed(holder: Holder, value: number): void { holder.items.push(value); }
+export function loop(values: number[]): void { let level: Level = Level.Low; for (level of values) { void level; } }
+export function pattern(values: { level: number }): Level { let level: Level; ({ level } = values); return level; }
+export function patternList(values: [number]): Level { let level: Level; [level] = values; return level; }
+export function patternDefault(item: { level?: Level }, value: number): Level { const { level = value } = item; return level; }
+export function callback(values: number[]): string[] { return values.map((level: Level): string => Level[level] ?? ""); }
+export function record(value: number): Record<string, Level> { return { a: value }; }
+export async function later(value: number): Promise<Level> { return value; }
+export async function awaited(value: Promise<number>): Promise<Level> { return await value; }
+export function promise(value: Promise<number>): Promise<Level> { return value; }
+export class Bad extends Holder { override level: number = 7; }
+export function one(first: Level, second: Level): Level.Low { return first | second; }
+export function shifted(level: Level): Level { return level << 1; }
+export function member(key: number): Level { return key | Level.Low; }
+export function mapped(values: Map<string, number>): ReadonlyMap<string, Level> { return values; }
+export function* made(value: number): Generator<Level> { yield value; }
+export function functionType(make: () => number): () => Level { return make; }
+export function parameterDefault(value: number, level: Level = value): Level { return level; }
+export function iterated(values: Set<number>): Iterable<Level> { return values; }
+export function compound(item: Ranked, value: number): void { item.level |= value; }
+
+=== a number behind a list, a class, a method or a type parameter
+want: Contract not proven for ...values in fromSet
+want: Contract not proven for ...values in fromMap
+want: Contract not proven for values in loop
+want: Contract not proven for ...values in callRest
+want: Contract not proven for value in deep
+want: Contract not proven for value in single
+want: Contract not proven for value in callConstrained
+want: Contract not proven for value in generic
+want: Contract not proven for value in Below.constructor
+want: Contract not proven for value in made
+want: Contract not proven for { level: value ?? 7 } in optional
+want: Contract not proven for value in optional
+want: Contract not proven for { ["level"]: value } in computedKey
+want: Contract not proven for value in computedKey
+want: Contract not proven for { level(): number { return 7; } } in method
+want: Contract not proven for level in level
+want: Contract not proven for { get level(): number { return 7; } } in getter
+want: Contract not proven for level in level
+want: Contract not proven for value in logical
+want: Contract not proven for text.length in length
+want: Contract not proven for values in asynchronous
+want: Contract not proven for values in delegated
+want: Contract not proven for Object.assign(item, { level: value }) in assign
+want: Contract not proven for { level: value } in assign
+want: Contract not proven for levels.map((level: Level): number => level + 1) in mapper
+want: Contract not proven for -level in negative
+want: Contract not proven for value in intersection
+want: Contract not proven for values in tupleRest
+want: Contract not proven for level in destructuredParameter
+want: Contract not proven for item in restParameter
+enum Level { Low = 1, High = 2 }
+enum Single { Only = 4 }
+interface Ranked { level: Level }
+interface Deep { items: { inner: readonly Ranked[] }[] }
+export function fromSet(values: Set<number>): Level[] { return [...values]; }
+export function fromMap(values: Map<string, number>): [string, Level][] { return [...values]; }
+export function loop(values: Set<number>): void { let level: Level = Level.Low; for (level of values) { void level; } }
+export function rest(...levels: Level[]): number { return levels.length; }
+export function callRest(values: number[]): number { return rest(...values); }
+export function deep(value: { items: { inner: { level: number }[] }[] }): Deep { return value; }
+export function single(value: number): Single { return value; }
+export function constrained<Value extends Level>(value: Value): Value { return value; }
+export function callConstrained(value: number): number { return constrained(value); }
+export function generic<Value extends number>(value: Value): Level { return value; }
+export class Base { protected level: Level; constructor(level: Level) { this.level = level; } }
+export class Below extends Base { constructor(value: number) { super(value); } }
+export function made(value: number): Base { return new Base(value); }
+export function optional(value?: number): Ranked { return { level: value ?? 7 }; }
+export function computedKey(value: number): Ranked { return { ["level"]: value }; }
+export function method(): { level(): Level } { return { level(): number { return 7; } }; }
+export function getter(): Ranked { return { get level(): number { return 7; } }; }
+export function logical(item: { level?: Level }, value: number): void { item.level ??= value; }
+export function length(text: string): Level { return text.length; }
+export async function* asynchronous(values: AsyncIterable<number>): AsyncGenerator<Level> { yield* values; }
+export function* delegated(values: number[]): Generator<Level> { yield* values; }
+export function assign(item: Ranked, value: number): Ranked { return Object.assign(item, { level: value }); }
+export function mapper(levels: Level[]): Level[] { return levels.map((level: Level): number => level + 1); }
+export function negative(level: Level): Level { return -level; }
+export function intersection(value: { level: number } & { name: string }): Ranked { return value; }
+export function tupleRest(values: [string, ...number[]]): [string, ...Level[]] { return values; }
+export function destructuredParameter({ level }: { level: number }): Level { return level; }
+export function restParameter({ ...item }: { level: number }): Ranked { return item; }
+
+=== a value of an enum that is a member, compared with one, or made of them
+enum Level { Low = 1, High = 2 }
+enum Text { A = "a", B = "b" }
+enum Computed { A = "abc".length, B = 2 }
+enum Mixed { A = 1, B = "b" }
+interface Ranked { level: Level; count: number }
+interface Tree { level: Level; children: Tree[] }
+class Holder implements Ranked { level: Level = Level.Low; count: number = 0; items: Level[] = []; set(level: Level): void { this.level = level; } }
+export function literal(): Level { return Level.Low; }
+export function combined(first: Level, second: Level): Level { return first | second; }
+export function removed(level: Level): Level { return level & ~Level.High; }
+export function toggled(level: Level): Level { return (level ^ Level.Low) & Level.High; }
+export function added(item: Ranked): void { item.level |= Level.High; item.level &= ~Level.Low; item.count += 1; item.count++; }
+export function narrowed(value: number): Level { if (value === Level.Low || value === Level.High) { return value; } return Level.Low; }
+export function switched(value: number): Level { switch (value) { case Level.Low: return value; case Level.High: return value; default: return Level.High; } }
+export function literalNumber(): Level { return 1; }
+export function item(level: Level, count: number): Ranked { return { level, count }; }
+export function same(item: Ranked): Ranked { const other: Ranked = { ...item, count: item.count + 1 }; return other; }
+export function asNumber(level: Level): number { return level; }
+export function numbers(levels: Level[]): readonly number[] { return levels; }
+export function computed(value: number): Computed { return value; }
+export function text(level: Text): Text { return level; }
+export function mixed(level: Mixed): Mixed { return level; }
+export function names(levels: readonly Level[]): string[] { return levels.map((level: Level): string => String(level)); }
+export function sorted(levels: Level[]): Level[] { return levels.filter((level: Level): boolean => level > 1).toSorted((a: Level, b: Level): number => a - b); }
+export function both(value: Level | number): Level | number { return value; }
+export function tree(level: Level): Tree { return { level, children: [{ level: Level.High, children: [] }] }; }
+export function holder(): Ranked { const made: Holder = new Holder(); made.set(Level.High); return made; }
+export function reduced(levels: readonly Level[]): number { return levels.reduce((sum: number, level: Level): number => sum + level, 0); }
+export function maximum(level: Level): number { return Math.max(level, 3); }
+export function table(level: Level): string { const names: Record<Level, string> = { [Level.Low]: "low", [Level.High]: "high" }; return names[level]; }
+export async function later(level: Promise<Level>): Promise<Level> { return await level; }
+export function toCallback(use: (value: number) => void): (level: Level) => void { return use; }
+export function set(levels: Set<Level>): ReadonlySet<number> { return levels; }
+
+=== flags, nested types and calls with values of an enum
+export enum Access { None = 0, Read = 1 << 0, Write = 1 << 1, Both = Read | Write }
+declare const enum Constant { A = 1, B = 2 }
+interface Tree { access: Access; children: Tree[]; parent?: Tree }
+interface Nest<Value> { value: Value; inner?: Nest<Value> }
+export function flags(read: boolean, write: boolean): Access { let access: Access = Access.None; if (read) { access |= Access.Read; } if (write) { access |= Access.Write; } return access; }
+export function has(access: Access, asked: Access): boolean { return (access & asked) === asked; }
+export function constant(yes: boolean): Constant { return yes ? Constant.A : Constant.B; }
+export function walk(tree: Tree): number { let count: number = 0; for (const child of tree.children) { count += walk(child); } return count + 1; }
+export function nested(access: Access): Nest<Access> { return { value: access, inner: { value: Access.Read } }; }
+export function keyOf(name: keyof typeof Access): Access { return Access[name]; }
+export function all(): Access[] { return [Access.None, Access.Read]; }
+export function names(): string[] { return Object.keys(Access); }
+export function generic<Value>(values: readonly Value[]): Value | undefined { return values[0]; }
+export function first(values: readonly Access[]): Access | undefined { return generic(values); }
+export function promise(access: Access): Promise<Access> { return Promise.resolve(access); }
+export function collected(values: readonly Access[]): Map<Access, number> { const map: Map<Access, number> = new Map(); for (const value of values) { map.set(value, (map.get(value) ?? 0) + 1); } return map; }
+export function max(values: readonly Access[]): number { return Math.max(...values); }
+export class Holder { private access: Access = Access.None; public grant(access: Access): void { this.access |= access; } public get(): Access { return this.access; } }
+export function assertAccess(value: number): Access { if (value !== Access.None && value !== Access.Read) { throw new RangeError("access"); } return value; }
+enum Level { Low = 1, High = 2 }
+interface Ranked { level: Level }
+export function assign(item: Ranked, level: Level): Ranked { return Object.assign(item, { level }); }
+export function method(): { level(): Level } { return { level(): Level { return Level.Low; } }; }
+export function getter(): Ranked { return { get level(): Level { return Level.High; } }; }
+function constrained<Value extends Level>(value: Value): Value { return value; }
+export function call(level: Level): Level { return constrained(level); }
+export function* delegated(values: Level[]): Generator<Level> { yield* values; }

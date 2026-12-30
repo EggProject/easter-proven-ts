@@ -63,21 +63,6 @@
       "returns": -1
     },
     {
-      "module": "weaker-second-name.js",
-      "expression": "module.changed()",
-      "returns": -1
-    },
-    {
-      "module": "weaker-second-name.js",
-      "expression": "module.changedElement()",
-      "returns": -1
-    },
-    {
-      "module": "weaker-second-name.js",
-      "expression": "module.changedByACall()",
-      "returns": -1
-    },
-    {
       "module": "captured-variable-write.js",
       "expression": "module.byAnArrowFunction()",
       "returns": -1
