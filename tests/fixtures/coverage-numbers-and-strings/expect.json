@@ -207,10 +207,10 @@
         "contains": ["Contract violated: return value of lastTwentyWrong"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/string-split-changed.ts",
         "line": 16,
-        "contains": ["Contract not proven for return value of poppedWrong"]
+        "contains": ["Contract violated: return value of poppedWrong"]
       },
       {
         "code": "CP100",

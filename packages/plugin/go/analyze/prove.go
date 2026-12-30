@@ -119,9 +119,8 @@ type prover struct {
 	borrowed []borrowedValue
 	// followed are the names whose values are not known.
 	followed []*followedName
-	// chainStops are the conditions under which the optional chain being
-	// evaluated stops at one of its ?.
-	chainStops []smt.Term
+	// chainStops are the ?. at which the optional chain being evaluated can stop.
+	chainStops []chainStop
 	fresh      int
 	// carryingLoops is the number of loops around the current place that need an invariant.
 	carryingLoops int

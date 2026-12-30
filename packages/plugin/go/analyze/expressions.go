@@ -218,6 +218,16 @@ func (prover *prover) deleteExpression(node *shimast.Node) value {
 		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
 
+	if isInChain(operand) {
+		prover.chain(operand, func(operand *shimast.Node) value {
+			prover.deleteUnknown(operand)
+
+			return unknownValue()
+		})
+
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+
 	defer prover.forgetTarget(prover.evaluateTarget(operand))
 
 	object := prover.value(operand.Expression())
@@ -229,6 +239,17 @@ func (prover *prover) deleteExpression(node *shimast.Node) value {
 		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
 
+	prover.deleteUnknown(operand)
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// deleteUnknown evaluates the deletion of a member that can show another field afterwards:
+// nothing is known of the object from now on.
+func (prover *prover) deleteUnknown(operand *shimast.Node) {
+	object := prover.value(operand.Expression())
+	prover.recordChainStart(operand, object)
+
 	if operand.Kind == shimast.KindElementAccessExpression {
 		key := operand.AsElementAccessExpression().ArgumentExpression
 		prover.value(key)
@@ -237,8 +258,6 @@ func (prover *prover) deleteExpression(node *shimast.Node) value {
 
 	prover.exposeValue(object)
 	prover.nextEpoch()
-
-	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
 func (prover *prover) numericLiteral(node *shimast.Node) value {

@@ -91,3 +91,24 @@ func TestObjectOfOneFunctionStaysTheSameInALoop(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "objects-of-one-function-in-a-loop.txt")
 }
+
+// TestWritesBehindAQuestionMark verifies that what the rest of a chain writes behind ?. is
+// written only when the value before it is there, wherever the write stands in the chain.
+func TestWritesBehindAQuestionMark(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "writes-behind-a-question-mark.txt")
+}
+
+// TestTextsBehindAQuestionMark verifies that a method of a text behind ?. gives what it gives
+// for a text that is there, and undefined for one that is not.
+func TestTextsBehindAQuestionMark(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "texts-behind-a-question-mark.txt")
+}
+
+// TestListsAfterAConversionToText verifies that the code which a template runs, to convert a
+// value or as its tag, changes a list only when it can get the list.
+func TestListsAfterAConversionToText(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "lists-after-a-conversion-to-text.txt")
+}

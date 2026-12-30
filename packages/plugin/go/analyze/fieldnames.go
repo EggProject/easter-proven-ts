@@ -106,13 +106,37 @@ func (analyzer *Analyzer) visitFieldNames(part string, visit func(name *shimast.
 // spelledName is node when it spells a name that can be the one of a field, or nil: an
 // identifier, a string literal or a template without a substitution. The name of a variable
 // and a text that is no key count too, although they are no field, so checkFieldNames also
-// rejects a correct program in which only such a text is the other spelling.
+// rejects a correct program in which only such a text is the other spelling. The value of a
+// variable that is declared as a string does not count.
 func spelledName(node *shimast.Node) *shimast.Node {
 	switch node.Kind {
-	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
+	case shimast.KindIdentifier:
+		return node
+	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
+		if isValueOfString(node) {
+			return nil
+		}
+
 		return node
 	default:
 		return nil
+	}
+}
+
+// isValueOfString reports whether a text is the initial value of a variable, a parameter or a
+// field that is declared as a string. The type of the variable is string then and not the text,
+// so TypeScript takes no name of a field from it, and nameOfKey joins its halves.
+func isValueOfString(text *shimast.Node) bool {
+	holder := text.Parent
+	for holder.Kind == shimast.KindParenthesizedExpression {
+		text, holder = holder, holder.Parent
+	}
+
+	switch holder.Kind {
+	case shimast.KindVariableDeclaration, shimast.KindParameter, shimast.KindPropertyDeclaration:
+		return holder.Initializer() == text && holder.Type() != nil && holder.Type().Kind == shimast.KindStringKeyword
+	default:
+		return false
 	}
 }
 

@@ -1555,6 +1555,36 @@
         ],
         "file": "src/write-into-a-spread-copy.ts",
         "line": 14
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: return value of argumentWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/write-behind-a-question-mark.ts",
+        "line": 10
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of keyWrong can break PositiveOrZeroNumber"],
+        "file": "src/write-behind-a-question-mark.ts",
+        "line": 16
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: return value of fieldWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/write-behind-a-question-mark.ts",
+        "line": 22
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: return value of deletedWrong can break PositiveOrZeroNumber"
+        ],
+        "file": "src/write-behind-a-question-mark.ts",
+        "line": 28
       }
     ]
   }
