@@ -278,12 +278,19 @@ func (found *structures) growthBy(mention *shimast.Node) *shimast.Node {
 	switch {
 	case access.Kind == shimast.KindElementAccessExpression && isWriteTarget(access) && !found.writesPrimitive(access):
 		return withOuter(access).Parent
-	case access.Kind == shimast.KindPropertyAccessExpression && call != nil &&
-		slices.Contains(growingListMethods(), access.Name().Text()):
+	case onlyGrows(access, call):
 		return call
 	default:
 		return nil
 	}
+}
+
+// onlyGrows reports whether a call puts values into the list in front of a name, and gives the list to
+// nobody. The result of fill is the list itself: what gets it can put more into it under another name.
+func onlyGrows(access, call *shimast.Node) bool {
+	return access.Kind == shimast.KindPropertyAccessExpression && call != nil &&
+		slices.Contains(growingListMethods(), access.Name().Text()) &&
+		(access.Name().Text() != fillMethod || isDiscarded(call))
 }
 
 // isMadeInEveryRound reports whether every loop around a place makes the variable again in

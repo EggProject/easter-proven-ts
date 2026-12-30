@@ -162,6 +162,54 @@
       },
       {
         "code": "CP200",
+        "file": "src/count-fill-alias-field.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-fill-alias-numbers.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over all in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-fill-alias-place.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over all in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-fill-alias-place.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of one.children in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-fill-alias-pop.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-fill-alias-pop.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of one.children in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-visited-fill-alias.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-visited-fill-alias.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of one.children in f."]
+      },
+      {
+        "code": "CP200",
         "file": "src/delete-in-round.ts",
         "line": 2,
         "contains": ["Contract not proven for end of the while loop in walk."]

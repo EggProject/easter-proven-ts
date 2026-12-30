@@ -236,7 +236,7 @@ func namesText(names []string) string {
 // writeLoopCheck counts the rounds of a loop. A variable goes down one way, which has no
 // more objects than can be checked. A list visits every way to an object, so the emitted code
 // counts the ways in front of the loop. An element that is no object has no way: its round gives
-// nothing further, so it does not count.
+// nothing further, so the list is empty after as many of these rounds in turn as it has elements.
 func (found *structures) writeLoopCheck(edits *fileEdits, loop *shimast.Node, walked loopStructure) {
 	name, rounds := walked.value.Text(), edits.stateName()
 	edits.countsWalks = true
@@ -247,8 +247,8 @@ func (found *structures) writeLoopCheck(edits *fileEdits, loop *shimast.Node, wa
 		found.countWays(edits, loop, walked, rounds)
 	}
 
-	round := roundOf(edits, loop, walked)
-	check := round.opening + "--" + rounds + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis +
+	round := found.roundOf(edits, loop, walked, rounds)
+	check := round.condition + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis +
 		javaScriptString(name) + argumentSeparator + javaScriptString(found.analyzer.location(edits.file, loop)) +
 		argumentSeparator + "\"the walk goes on for longer than the value was large\"); } "
 
@@ -259,34 +259,45 @@ func (found *structures) writeLoopCheck(edits *fileEdits, loop *shimast.Node, wa
 	}
 }
 
-// countedRound says where a round of a loop is counted, and how the check begins.
+// countedRound says where a round of a loop is counted, and what counts it. The loop goes on for too long
+// when the count is below zero.
 type countedRound struct {
-	opening string
-	place   int
+	condition string
+	place     int
 }
 
-// roundOf counts a round behind the place that takes its element, when this element is an object.
-func roundOf(edits *fileEdits, loop *shimast.Node, walked loopStructure) countedRound {
+// roundOf counts a round behind the place that takes its element.
+func (found *structures) roundOf(
+	edits *fileEdits, loop *shimast.Node, walked loopStructure, rounds string,
+) countedRound {
 	body := loop.Statement()
 	start := edits.startOf(body) + len("{")
 
+	every := " if (--" + rounds
+
 	if walked.taken == nil {
-		return countedRound{opening: " if (", place: start}
+		return countedRound{condition: every, place: start}
 	}
 
 	name := walked.taken.variable.Name()
-	opening := " if (((typeof " + name + " === \"object\" && " + name + " !== null) || typeof " + name +
-		" === \"function\") && "
-
-	switch {
-	case walked.taken.place != nil:
-		return countedRound{opening: ";" + opening, place: walked.taken.place.End()}
-	case body.Locals() != nil && body.Locals().Get(name) != nil:
-		return countedRound{opening: " if (", place: start}
-	default:
-		return countedRound{opening: opening, place: start}
+	if walked.taken.place == nil && body.Locals() != nil && body.Locals().Get(name) != nil {
+		return countedRound{condition: every, place: start}
 	}
+
+	others := rounds + othersState
+	condition := " if (((typeof " + name + " === \"object\" && " + name + " !== null) || typeof " + name +
+		" === \"function\" ? (" + others + assignment + notReset + ", --" + rounds + ") : (" + others + assignment +
+		others + " < 0 ? " + found.roundsLeft(loop, walked.value) + " + 1 : " + others + " - 1))"
+
+	if walked.taken.place != nil {
+		return countedRound{condition: ";" + condition, place: walked.taken.place.End()}
+	}
+
+	return countedRound{condition: condition, place: start}
 }
+
+// othersState ends the name of the count of the rounds in turn whose elements are no objects.
+const othersState = "_others"
 
 // countWays counts the ways to the parts of a list when the loop starts.
 func (found *structures) countWays(edits *fileEdits, loop *shimast.Node, walked loopStructure, rounds string) {
@@ -299,13 +310,16 @@ func (found *structures) countWays(edits *fileEdits, loop *shimast.Node, walked 
 	declaration := found.analyzer.valueSymbol(walked.value).ValueDeclaration()
 	start := declaration.Initializer()
 
+	states := rounds + othersState + assignment + notReset + argumentSeparator + rounds + assignment +
+		strconv.Itoa(settings.Zero)
+
 	if start == nil || !isInside(declaration, loop) {
-		edits.wrapLoop(loop, rounds+assignment+strconv.Itoa(settings.Zero)+statementEnd+call)
+		edits.wrapLoop(loop, states+statementEnd+call)
 
 		return
 	}
 
-	edits.wrapLoop(loop, rounds+assignment+strconv.Itoa(settings.Zero))
+	edits.wrapLoop(loop, states)
 
 	before := edits.prefix + walkedHelper + settings.OpenParenthesis
 	edits.wrap(start, before, strings.TrimPrefix(call, before+name))

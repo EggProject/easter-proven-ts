@@ -149,6 +149,9 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 		if closeError != nil {
 			test.Error(closeError)
 		}
+
+		// A test keeps its cleanups until its parent ends, and with them the program.
+		program = nil
 	})
 
 	return New(program, directory, configuration.Defaults(), nil)

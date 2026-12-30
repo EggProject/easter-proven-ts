@@ -87,6 +87,21 @@ interface Item { readonly name: string; readonly edges: readonly string[] }
 class Resolver { private readonly done = new Set<string>(); private readonly order: string[] = []; private readonly items: ReadonlyMap<string, Item>; public constructor(items: ReadonlyMap<string, Item>) { this.items = items; } public visit(name: string): void { if (this.done.has(name)) { return; } this.done.add(name); const item = this.items.get(name); if (item === undefined) { return; } for (const edge of item.edges) { this.visit(edge); } this.order.push(name); } public result(): number { return this.order.length; } }
 export function run(): number { const resolver = new Resolver(new Map<string, Item>([["a", { name: "a", edges: ["b"] }], ["b", { name: "b", edges: ["a"] }]])); resolver.visit("a"); return resolver.result(); }
 
+=== count-callback-rows
+export function f(rows: readonly (readonly number[])[], visit: (value: number) => void): void { for (const row of rows) { for (const cell of row) { visit(cell); } } }
+
+=== count-method
+interface Shape { area(): number }
+export function f(shapes: readonly Shape[]): number { let last = 0; for (const shape of shapes) { last = shape.area(); } return last; }
+
+=== count-nothing-beside-list
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function f(all: readonly Tree[], seen: () => void): number { let n = 0; const list: (Tree | undefined)[] = [undefined, undefined, ...all]; for (const one of list) { n++; if (one !== undefined) { list.push(undefined, ...one.children, undefined); } seen(); } return n; }
+
+=== count-nothing-beside-stack
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function f(all: readonly Tree[]): number { let n = 0; const stack: (Tree | undefined)[] = [...all]; while (stack.length > 0) { const one = stack.pop(); n++; if (one !== undefined) { stack.push(...one.children, undefined, undefined); } } return n; }
+
 === cycle-in-chain
 interface Link { readonly value: number; next?: Link }
 export function hasCycle(start: Link): boolean { const seen = new Set<Link>(); let current: Link | undefined = start; while (current !== undefined) { if (seen.has(current)) { return true; } seen.add(current); current = current.next; } return false; }

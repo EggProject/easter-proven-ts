@@ -296,6 +296,98 @@ interface Item { readonly name: string; edges: Item[] }
 export function walk(start: Item): number { const seen = new Set<Item>(); const open: Item[] = [start]; let sum = 0; while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); sum += 1; for (const next of item.edges) { open.push({ ...next }); } } return sum; }
 export function run(): number { const a: Item = { name: "a", edges: [] }; a.edges.push(a); return walk(a); }
 
+=== count-fill-alias-field
+interface Tree { readonly value: number; children: Tree[] }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const kids: Tree[] = [{ value: 3, children: [] }]; const same = kids.fill({ value: 2, children: [] }); const root: Tree = { value: 1, children: kids }; same.push(root); return walk(root); }
+
+=== count-fill-alias-numbers
+export function run(): number { const all = [1]; const same = all.fill(2); for (const value of all) { same.push(value); } return 1; }
+
+=== count-fill-alias-place
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function f(tree: Tree): number { const all: (Tree | undefined)[] = [undefined]; const same = all.fill(tree); let n = 0; for (const one of all) { n++; if (one !== undefined) { all.push(...one.children); } same.push(undefined); } return n; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== count-fill-alias-pop
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function f(tree: Tree): number { const all: (Tree | undefined)[] = [undefined]; const same = all.fill(tree); let n = 0; while (all.length > 0) { const one = all.pop(); n++; if (one !== undefined) { all.push(...one.children); } same.push(undefined); } return n; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== count-outside-nothing-index
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function f(all: (Tree | undefined)[], seen: () => void): number { let n = 0; for (let index = 0; index < all.length; index++) { const one = all[index]; n++; if (one !== undefined) { all.push(...one.children); } seen(); } return n; }
+
+=== count-outside-nothing-place
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function f(all: (Tree | undefined)[], seen: () => void): number { let n = 0; for (const one of all) { n++; if (one !== undefined) { all.push(...one.children); } seen(); } return n; }
+
+=== count-outside-nothing-pop
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function f(all: (Tree | undefined)[], seen: () => void): number { let n = 0; while (all.length > 0) { const one = all.pop(); n++; if (one !== undefined) { all.push(...one.children); } seen(); } return n; }
+
+=== count-outside-taken-T16
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function f(all: (Tree | undefined)[], seen: () => void): number { let n = 0; while (all.length > 0) { all.pop(); n++; seen(); } return n; }
+
+=== count-outside-taken-T4
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function f(all: (Tree)[], seen: () => void): number { let n = 0; while (all.length > 0) { all.pop(); n++; seen(); } return n; }
+
+=== count-outside-taken-module-T16
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export const all: (Tree | undefined)[] = [undefined];
+export function f(seen: () => void): number { let n = 0; while (all.length > 0) { const one = all.pop(); if (one === null) { return 1; } n++; seen(); } return n; }
+
+=== count-outside-taken-module-T4
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export const all: (Tree)[] = [{ value: 1, children: [{ value: 2, children: [] }] }];
+export function f(seen: () => void): number { let n = 0; while (all.length > 0) { const one = all.pop(); if (one === null) { return 1; } n++; seen(); } return n; }
+
+=== count-outside-taken-module-n6
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export const all: (number)[] = [1];
+export function f(seen: () => void): number { let n = 0; while (all.length > 0) { const one = all.pop(); if (one === null) { return 1; } n++; seen(); } return n; }
+
+=== count-outside-taken-n6
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function f(all: (number)[], seen: () => void): number { let n = 0; while (all.length > 0) { all.pop(); n++; seen(); } return n; }
+
+=== count-pop-copy-alias
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function f(tree: Tree): number { const all: Tree[] = [tree]; const same = all.copyWithin(0, 0); let n = 0; while (all.length > 0) { const one = all.pop(); if (one === undefined) { break; } n++; all.push(...one.children); same.push(tree); } return n; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== count-pop-fill-alias
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function f(tree: Tree): number { const all: Tree[] = [tree]; const same = all.fill(tree); let n = 0; while (all.length > 0) { const one = all.pop(); if (one === undefined) { break; } n++; all.push(...one.children); same.push(tree); } return n; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== count-pop-reve-alias
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function f(tree: Tree): number { const all: Tree[] = [tree]; const same = all.reverse(); let n = 0; while (all.length > 0) { const one = all.pop(); if (one === undefined) { break; } n++; all.push(...one.children); same.push(tree); } return n; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== count-pop-sort-alias
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function f(tree: Tree): number { const all: Tree[] = [tree]; const same = all.sort(); let n = 0; while (all.length > 0) { const one = all.pop(); if (one === undefined) { break; } n++; all.push(...one.children); same.push(tree); } return n; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== count-visited-fill-alias-back
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function f(tree: Tree): number { const seen = new Set<Tree>(); const all: Tree[] = [tree, tree]; const same = all.fill(tree); let n = 0; while (all.length > 0) { const one = all.pop(); if (one === undefined || seen.has(one)) { same.push(tree); continue; } seen.add(one); n++; all.push(...one.children); } return n; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [] }] }); }
+
+=== count-visited-fill-alias
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function f(tree: Tree): number { const seen = new Set<Tree>(); const all: Tree[] = [tree]; const same = all.fill(tree); let n = 0; while (all.length > 0) { const one = all.pop(); if (one === undefined || seen.has(one)) { continue; } seen.add(one); n++; all.push(...one.children); same.push({ value: 1, children: [] }); } return n; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }] }); }
+
+=== count-visited-reverse-alias-back
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function f(tree: Tree): number { const seen = new Set<Tree>(); const all: Tree[] = [tree, tree]; const same = all.reverse(); let n = 0; while (all.length > 0) { const one = all.pop(); if (one === undefined || seen.has(one)) { same.push(tree); continue; } seen.add(one); n++; all.push(...one.children); } return n; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }] }); }
+
 === define-property-has
 interface Item { readonly name: string; edges: Item[] }
 export function walk(start: Item): number { const seen = new Set<Item>(); Object.defineProperty(seen, "has", { value: (): boolean => false }); const open: Item[] = [start]; let sum = 0; while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); sum += 1; open.push(...item.edges); } return sum; }
