@@ -1267,6 +1267,18 @@
         "file": "src/weaker-name-of-a-shared-object.ts",
         "line": 57,
         "contains": ["End not proven for the call items.forEach(...) in inACallback."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/write-in-a-callee.ts",
+        "line": 12,
+        "contains": ["Contract violated: value assigned to item.price in wrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/write-in-a-decorator.ts",
+        "line": 11,
+        "contains": ["End not proven for @noted((last = -1)) in wrong."]
       }
     ]
   }

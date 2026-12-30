@@ -2024,6 +2024,18 @@
         "contains": [
           "Contract not proven for argument items[0] of prices.push in ofAnArrayOrANumber"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/call-in-a-callee.ts",
+        "line": 11,
+        "contains": ["Contract violated: argument price of need in calledWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/call-in-a-callee.ts",
+        "line": 18,
+        "contains": ["Contract violated: argument price of need in namedWrong"]
       }
     ]
   }

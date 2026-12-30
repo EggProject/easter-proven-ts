@@ -115,6 +115,19 @@ func analyzeModules(
 ) *analyze.Result {
 	test.Helper()
 
+	return analyzeModulesAs(test, commonJavaScriptModules, modules, solver, adjustments...)
+}
+
+// commonJavaScriptModules says that the modules of the virtual project are of CommonJS.
+const commonJavaScriptModules = `"module":"commonjs"`
+
+// analyzeModulesAs is analyzeModules with the options of the compiler
+// that say which modules it reads and makes.
+func analyzeModulesAs(
+	test *testing.T, moduleOptions string, modules []moduleFile, solver *smt.Solver, adjustments ...adjustment,
+) *analyze.Result {
+	test.Helper()
+
 	names := make([]string, settings.EmptyLength, len(modules))
 
 	directory := filepath.Join(testenvironment.RepositoryRoot(), "tests", "go-virtual-project")
@@ -129,7 +142,7 @@ func analyzeModules(
 	overlay.Set(
 		filepath.Join(directory, settings.ConfigurationFile),
 		`{"compilerOptions":{"strict":true,"skipDefaultLibCheck":true,"target":"ES2022","lib":["ESNext","DOM"],`+
-			`"module":"commonjs","jsx":"preserve","rootDir":"src"},`+
+			moduleOptions+`,"jsx":"preserve","rootDir":"src"},`+
 			`"files":[`+strings.Join(names, ",")+`]}`,
 	)
 
