@@ -62,7 +62,9 @@ type programFlow struct {
 	hidden map[hiddenName]*hiddenMember
 	ending map[string]endingFunction
 	// fields are the fields of a page whose write ends.
-	fields    map[string]pageFields
+	fields map[string]pageFields
+	// reacting are the functions of a page that run the methods of own elements.
+	reacting  map[string]reactingWay
 	bounds    map[*entity]*entity
 	callbacks map[*shimast.Node]*callbackRuns
 	// given follows where the values from outside come from. It is nil for the calls: they
@@ -150,6 +152,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		hidden:           map[hiddenName]*hiddenMember{},
 		ending:           followedFunctions(),
 		fields:           fieldsOfPage(),
+		reacting:         reactingFunctions(),
 		bounds:           map[*entity]*entity{},
 		callbacks:        map[*shimast.Node]*callbackRuns{},
 		given:            nil,
@@ -387,7 +390,14 @@ func (flow *programFlow) moveDeclared(node *shimast.Node, from, into *valueCell)
 	flow.eachOrGroup(from, func(held *entity) {
 		switch {
 		case held.kind == groupEntity && flow.graph.analyzer.isPrimitive(node):
-			filter := groupFilter{outside: false, library: false, packages: true, functions: false, methods: false}
+			filter := groupFilter{
+				outside:   false,
+				library:   false,
+				packages:  true,
+				functions: false,
+				classes:   false,
+				methods:   false,
+			}
 			flow.put(into, flow.without(held, filter))
 		case held.kind != packageEntity || !flow.graph.analyzer.isPrimitive(node):
 			flow.put(into, held)
@@ -471,6 +481,7 @@ func (flow *programFlow) metaProperty(node *shimast.Node, into *valueCell) {
 func (flow *programFlow) deletion(node *shimast.Node, _ *valueCell) {
 	if operand := skipOuter(node.Expression()); isMemberAccess(operand) {
 		flow.accessedName(operand)
+		flow.writeData(operand)
 		flow.each(flow.objectOf(operand), func(held *entity) { flow.move(held.parents, held.uncovered) })
 	}
 }

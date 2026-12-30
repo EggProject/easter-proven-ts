@@ -440,7 +440,7 @@ func (found *growth) inMember(access *shimast.Node) {
 	case !isDeclaredOutside(symbol):
 		found.inHidden(analyzer.accessorsNamed(name.Text(), accessOf(access), object))
 	case callOf(access) != nil:
-	case isWriteTarget(access) && analyzer.writesMarkup(access):
+	case analyzer.writesCode(access):
 		found.inPlace(access)
 	default:
 		found.unknown = found.unknown || analyzer.runsUnknown(access)

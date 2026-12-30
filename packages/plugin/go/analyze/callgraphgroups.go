@@ -24,7 +24,7 @@ import (
 // groupFilter says which entities of a cell a group leaves out, because the type of the
 // place that reads them excludes them (exclusionsOf).
 type groupFilter struct {
-	outside, library, packages, functions, methods bool
+	outside, library, packages, functions, classes, methods bool
 }
 
 // drops reports whether the filter leaves an entity out.
@@ -42,6 +42,8 @@ func (filter groupFilter) dropsKind(kind entityKind) bool {
 		return filter.packages
 	case functionEntity:
 		return filter.functions
+	case classEntity:
+		return filter.classes
 	default:
 		return false
 	}
@@ -49,7 +51,9 @@ func (filter groupFilter) dropsKind(kind entityKind) bool {
 
 // keepsEverything is the filter that keeps every entity.
 func keepsEverything() groupFilter {
-	return groupFilter{outside: false, library: false, packages: false, functions: false, methods: false}
+	return groupFilter{
+		outside: false, library: false, packages: false, functions: false, classes: false, methods: false,
+	}
 }
 
 // with is the filter that leaves out what one of two filters leaves out.
@@ -58,7 +62,7 @@ func (filter groupFilter) with(other groupFilter) groupFilter {
 		outside:  filter.outside || other.outside,
 		library:  filter.library || other.library,
 		packages: filter.packages || other.packages, functions: filter.functions || other.functions,
-		methods: filter.methods || other.methods,
+		classes: filter.classes || other.classes, methods: filter.methods || other.methods,
 	}
 }
 

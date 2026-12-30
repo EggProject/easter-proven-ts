@@ -23,6 +23,9 @@ const (
 	formTypeName    = "HTMLFormElement"
 	rangeTypeName   = "Range"
 	requestTypeName = "XMLHttpRequest"
+	registry        = settings.WebPagesAddress + "custom-elements.html#dom-customelementregistry-"
+	// registryTypeName is the interface of customElements.
+	registryTypeName = "CustomElementRegistry"
 	// focusEvents are raised when an element gets or loses the focus
 	// (https://html.spec.whatwg.org/multipage/interaction.html#focus-update-steps).
 	focusEvents = " blur change focus focusin focusout"
@@ -86,10 +89,9 @@ func treeReaders() []endingGroup {
 			"namedItem", finds,
 		},
 		{elementTypeName, pages + "dynamic-markup-insertion.html#dom-element-", "getHTML", reads},
-		{
-			"CustomElementRegistry", pages + "custom-elements.html#dom-customelementregistry-",
-			"get getName whenDefined", reads,
-		},
+		{registryTypeName, registry, "get getName initialize upgrade whenDefined", reads},
+		// An element that extends one of the standard is not followed.
+		{registryTypeName, registry, "define", reads.plainBehind(thirdArgument)},
 	}
 }
 
@@ -294,6 +296,7 @@ func objectConstructors() []endingGroup {
 		{"", pages + "form-elements.html#dom-option", "Option.new", reads},
 		{"", pages + "embedded-content.html#dom-image", "Image.new", reads},
 		{"", pages + "media.html#dom-audio", "Audio.new", reads},
+		{"", pages + "dom.html#html-element-constructors", "HTMLElement.new", reads},
 		{"", settings.FormDataAddress + "#dom-xmlhttprequest", "XMLHttpRequest.new", reads},
 		{"", settings.StyleAddress + "#dom-cssstylesheet-cssstylesheet", "CSSStyleSheet.new", reads},
 		// The constructor of every event does the same (https://dom.spec.whatwg.org/#constructing-events).

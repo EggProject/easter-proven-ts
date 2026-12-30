@@ -189,7 +189,33 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 		flow.readRunning(held, use)
 	}
 
-	flow.each(inherited, func(parent *entity) { flow.read(parent, use) })
+	flow.each(inherited, func(parent *entity) {
+		if !isClassEntity(held) || !flow.lacksMember(parent, use) {
+			flow.read(parent, use)
+		}
+	})
+}
+
+// isClassEntity reports whether an entity is a class of the project or one of its objects.
+func isClassEntity(held *entity) bool { return held.node != nil && isClass(held.node) }
+
+// lacksMember reports whether a class of the library, which a class of the project extends, has no member
+// with the name that a use reads: then the member is one of the project, such as an abstract method.
+func (flow *programFlow) lacksMember(library *entity, use *memberUse) bool {
+	if library.kind != libraryEntity || library.node.Kind != shimast.KindConstructSignature ||
+		library.node.Type() == nil || use.site == nil || use.site.Kind != shimast.KindPropertyAccessExpression ||
+		use.site.Name().Text() != use.name {
+		return false
+	}
+
+	checker := flow.graph.analyzer.checker
+
+	return all([]*shimast.Node{library.node.Type(), library.node.Parent}, func(declared *shimast.Node) bool {
+		known := checker.GetTypeAtLocation(declared)
+
+		return known != nil && known.Flags()&shimchecker.TypeFlagsObject != noFlags &&
+			checker.GetPropertyOfType(known, use.name) == nil
+	})
 }
 
 // accessorsNamed are the cells of the accessors that a use can run: those with its name and

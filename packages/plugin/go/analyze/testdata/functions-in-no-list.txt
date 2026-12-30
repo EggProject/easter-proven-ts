@@ -126,7 +126,6 @@ reason: It raises an event, and the listeners run before it returns.
 Navigation: navigate reload
 
 reason: It changes or copies a tree of elements, and the reactions of custom elements run before it returns ([CEReactions]).
-CustomElementRegistry: define initialize upgrade
 Document: close execCommand open write writeln
 Range: createContextualFragment
 XSLTProcessor: transformToDocument transformToFragment
@@ -366,7 +365,6 @@ HTMLDialogElement: new
 HTMLDirectoryElement: new
 HTMLDivElement: new
 HTMLDocument: new
-HTMLElement: new
 HTMLEmbedElement: new
 HTMLFieldSetElement: new
 HTMLFontElement: new

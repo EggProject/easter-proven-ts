@@ -245,7 +245,7 @@ class Listener { public constructor(private readonly target: EventTarget) {} pub
 export function f(target: EventTarget): void { target.addEventListener("one", new Listener(target)); target.dispatchEvent(new Event("one")); }
 
 === inner own element
-want: [CP200] End not proven for customElements.define("my-own", Own) in module top level
+want: [CP200] End not proven for the recursion Own.connectedCallback -> Own.connectedCallback
 class Own extends HTMLElement { public connectedCallback(): void { this.innerHTML = "<my-own></my-own>"; } }
 customElements.define("my-own", Own);
 

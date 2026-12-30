@@ -114,17 +114,47 @@ func fieldsOfPage() map[string]pageFields {
 func (flow *programFlow) writePage(symbol *shimast.Symbol, use *memberUse) {
 	switch {
 	case !isMemberAccess(use.site):
+	case flow.writesData(use.site):
+		flow.writeData(use.site)
 	case symbol == nil && !use.named:
 		flow.writeUnnamedField(use.site)
 	case symbol != nil && isFieldOfPage(symbol, flow.graph.analyzer.checker.GetTypeAtLocation(use.site.Expression())):
-		flow.writeField(use.site, symbol)
+		flow.writeField(use.site, use.site.Expression(), symbol)
 	default:
 	}
 }
 
+// writesData reports whether an access names a member of the data of an element
+// (https://html.spec.whatwg.org/multipage/dom.html#dom-dataset).
+func (flow *programFlow) writesData(access *shimast.Node) bool {
+	return slices.ContainsFunc(
+		presentMembers(flow.graph.analyzer.checker.GetTypeAtLocation(access.Expression())),
+		func(member *shimchecker.Type) bool {
+			return member.Symbol() != nil && isPlatformSymbol(member.Symbol()) &&
+				member.Symbol().Name() == "DOMStringMap"
+		},
+	)
+}
+
+// writeData runs what a write to such a member, or its removal, runs: it changes an attribute.
+func (flow *programFlow) writeData(access *shimast.Node) {
+	if !flow.writesData(access) {
+		return
+	}
+
+	name := anyAttribute
+	if member := accessedName(access); member != nil {
+		name = dataAttribute(member.Text())
+	}
+
+	flow.changeAttribute(access, elementBehind(flow.graph.analyzer, access.Expression()), name)
+}
+
 // writeField runs what a write to a field of a page runs. The written value of a handler, such as
 // onclick, is a listener (writeListener).
-func (flow *programFlow) writeField(site *shimast.Node, symbol *shimast.Symbol) {
+func (flow *programFlow) writeField(site, object *shimast.Node, symbol *shimast.Symbol) {
+	flow.reactToWrite(site, object, symbol.Name())
+
 	if isInertField(symbol) {
 		return
 	}
@@ -216,7 +246,7 @@ func (flow *programFlow) writeFieldsOf(site, object *shimast.Node, isNamed func(
 				return !isNamed(symbol.Name()) || !isFieldOfPage(symbol, member) || isReadonly(symbol)
 			},
 		) {
-			flow.writeField(site, field)
+			flow.writeField(site, object, field)
 		}
 	}
 }

@@ -15,9 +15,6 @@ import (
 // abort raise an event, and an element that comes into the page can load or run something at
 // once. Such a function ends by itself, and the listeners that it can run are edges of the call
 // graph: it is part of a recursion without an end only when a listener comes back to it.
-//
-// The page registers no class for elements here: customElements.define is in no list, so a
-// program that defines one has a message already.
 
 // raisedEvents are the listeners that a function of the page runs before it returns.
 type raisedEvents uint8
@@ -71,6 +68,8 @@ type pageEvents struct {
 	scripts *valueCell
 	// passed holds what other code got from the program: it can listen to every event.
 	passed *valueCell
+	// own are the elements that the program defines.
+	own *ownElements
 	// inserts are the calls that put nodes into a page, nodes is all that they put there, and
 	// holders are the entities to which nodes was given.
 	inserts map[*shimast.Node]bool
@@ -100,7 +99,7 @@ type listenerTexts struct {
 func newPageEvents() *pageEvents {
 	return &pageEvents{
 		heard: map[string]*valueCell{}, every: newCell(), inserted: newCell(), scripts: newCell(), makesScripts: false,
-		passed: newCell(), waiting: nil, isRaised: false,
+		passed: newCell(), waiting: nil, isRaised: false, own: newOwnElements(),
 		texts:     &listenerTexts{handlers: listenersInTexts(), sites: nil, isRead: false, isFound: false},
 		loadTexts: &listenerTexts{handlers: loadListenersInTexts(), sites: nil, isRead: false, isFound: false},
 		inserts:   map[*shimast.Node]bool{}, nodes: newCell(), holders: map[*entity]bool{}, objects: map[*entity]bool{},
@@ -236,8 +235,17 @@ func (flow *programFlow) isPageObject(held *entity) bool {
 // element held everything as often as there are calls.
 func (flow *programFlow) insert(call *callFlow, argument *valueCell) {
 	nodes := flow.events.nodes
-	flow.move(argument, nodes)
-	flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, nodes) })
+
+	// A function or a class is no node: the page takes its text.
+	filter := keepsEverything()
+	filter.functions, filter.classes = true, true
+	flow.moveFiltered(argument, nodes, filter)
+
+	// Behind a spread the argument is a list of nodes.
+	if call.spread {
+		flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, nodes) })
+	}
+
 	flow.eachOrGroup(call.receiver, func(held *entity) {
 		if flow.events.holders[held] {
 			return
@@ -574,7 +582,7 @@ func (flow *programFlow) makeForPage(run *libraryRun) {
 // as one that is not known.
 func (analyzer *Analyzer) isInertElement(site *shimast.Node, name string) bool {
 	name = strings.ToLower(name)
-	if strings.Contains(name, "-") {
+	if strings.Contains(name, nameHyphen) {
 		return true
 	}
 
@@ -756,7 +764,14 @@ func (flow *programFlow) onceFor(run *libraryRun) {
 // repeats reports whether a call can run its code without an end. One that raises an event once
 // for each object can do so only when the recursion makes such objects again and again, so the
 // code that makes them has to run in it. The code of a file runs once.
+//
+// A place that only takes elements out of the page runs what happens to them, which can take out others:
+// this ends with the last element, unless code of the recursion makes or moves some.
 func (graph *callGraph) repeats(run codeRun) bool {
+	if graph.leaving[run.code] && graph.removals[run.site] && graph.makes[run.site] == nil {
+		return graph.reaches(run.code, func(code *shimast.Node) bool { return graph.makers[code] })
+	}
+
 	maker, isOnce := graph.once[run.site]
 
 	return !isOnce || maker.Kind != shimast.KindSourceFile &&
@@ -765,7 +780,11 @@ func (graph *callGraph) repeats(run codeRun) bool {
 
 // repeated are the parts that are left of a part without the calls that cannot repeat.
 func (graph *callGraph) repeated(part *recursivePart) []*recursivePart {
-	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool { return !graph.repeats(run) })
+	isOrdered := graph.makesInOrder(part)
+
+	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool {
+		return isOrdered && graph.makes[run.site] != nil || !graph.repeats(run)
+	})
 	if len(runs) == len(part.runs) {
 		return []*recursivePart{part}
 	}

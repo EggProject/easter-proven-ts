@@ -124,7 +124,7 @@ func (analyzer *Analyzer) namesPrimitive(sides *shimast.BinaryExpression, symbol
 func (flow *programFlow) exclusionsOf(expression *shimast.Node) groupFilter {
 	return groupFilter{
 		outside: flow.isExcluded(expression, flow.outside), library: flow.isExcluded(expression, flow.anyLibrary),
-		packages: false, functions: false, methods: false,
+		packages: false, functions: false, classes: false, methods: false,
 	}
 }
 

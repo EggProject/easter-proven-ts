@@ -88,15 +88,19 @@ func callsBaseClass(call *shimast.Node) bool {
 // constructsPlainly reports whether the constructor of a class of the library that a
 // class of the project extends runs no code of the project. The one of a Set calls add
 // for each element, which the class can replace, and the one of a Promise calls what it
-// gets, so only an error with a text and its cause, and a list, a Set or a Map without
-// elements are known. An error reads the member cause of its second argument and converts
-// nothing else of it (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-installerrorcause).
-func (analyzer *Analyzer) constructsPlainly(base *shimast.Node, arguments []*shimast.Node) bool {
-	if base.Kind != shimast.KindIdentifier || !analyzer.isGlobalLibrary(base) {
-		return false
-	}
+// gets, so only an error with a text and its cause, a list, a Set or a Map without elements, and a
+// class that takes nothing are known. An error reads the member cause of its second argument and
+// converts nothing else of it (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-installerrorcause).
+func (analyzer *Analyzer) constructsPlainly(base, site *shimast.Node) bool {
+	isCall := site.Kind == shimast.KindCallExpression || site.Kind == shimast.KindNewExpression
 
-	switch name := base.Text(); {
+	return analyzer.takesNothing(base) || isCall && base.Kind == shimast.KindIdentifier &&
+		analyzer.isGlobalLibrary(base) && analyzer.takesPlainly(base.Text(), site.Arguments())
+}
+
+// takesPlainly is constructsPlainly for the name of the class and the arguments.
+func (analyzer *Analyzer) takesPlainly(name string, arguments []*shimast.Node) bool {
+	switch {
 	case slices.Contains(errorsWithCause(), name):
 		if len(arguments) > singleArgument && analyzer.givesPlainCause(arguments[settings.SecondArgument]) {
 			arguments = arguments[:settings.SecondArgument]
@@ -110,6 +114,14 @@ func (analyzer *Analyzer) constructsPlainly(base *shimast.Node, arguments []*shi
 	default:
 		return false
 	}
+}
+
+// takesNothing reports whether a class of the library has a constructor that reads no argument and runs
+// no code of the project (https://dom.spec.whatwg.org/#dom-eventtarget-eventtarget,
+// https://html.spec.whatwg.org/multipage/dom.html#html-element-constructors).
+func (analyzer *Analyzer) takesNothing(class *shimast.Node) bool {
+	return class.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(class) &&
+		slices.Contains([]string{"EventTarget", pageElementName}, class.Text())
 }
 
 // errorsWithCause are the classes of the errors whose constructor gets a message and its options
@@ -182,7 +194,7 @@ func (found *growth) inBaseClass(class, call *shimast.Node) {
 		found.unknown = true
 	} else if known != nil {
 		found.inClass(known, call)
-	} else if !found.analyzer.constructsPlainly(base, call.Arguments()) {
+	} else if !found.analyzer.constructsPlainly(base, call) {
 		found.unknown = true
 	}
 }
@@ -229,7 +241,7 @@ func (growth *growthSearch) inHiddenClass(class, site *shimast.Node) {
 			growth.inParameters(code.constructor)
 			growth.inCode(code.constructor.Body())
 		})
-	} else if base := extendedClass(class); isKnown && base != nil {
+	} else if base := extendedClass(class); isKnown && base != nil && !growth.analyzer.takesNothing(base) {
 		growth.inHiddenClass(growth.analyzer.endingClassNamed(base), site)
 	}
 
@@ -241,7 +253,7 @@ func (growth *growthSearch) inHiddenClass(class, site *shimast.Node) {
 func (analyzer *Analyzer) takesOwnArguments(class *shimast.Node) bool {
 	for class != nil && constructorOf(class) == nil {
 		base := extendedClass(class)
-		if base == nil {
+		if base == nil || analyzer.takesNothing(base) {
 			return true
 		}
 
@@ -289,7 +301,7 @@ func (growth *growthSearch) inBaseClass(class, call *shimast.Node) {
 		growth.inUnknown(call)
 	} else if known != nil {
 		growth.inClass(known, call)
-	} else if !growth.analyzer.constructsPlainly(base, call.Arguments()) {
+	} else if !growth.analyzer.constructsPlainly(base, call) {
 		growth.inUnknown(call)
 	}
 }

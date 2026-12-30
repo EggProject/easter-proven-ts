@@ -212,7 +212,7 @@ func (analyzer *Analyzer) takesNodeOf(held *shimast.Node) func(node *shimast.Nod
 
 // isInsertion reports whether a function puts nodes among the children of its object.
 func isInsertion(name string) bool {
-	return slices.Contains([]string{appendMethod, "appendChild", "insertBefore", "prepend"}, name)
+	return slices.Contains([]string{appendMethod, appendingChild, insertingBefore, "prepend"}, name)
 }
 
 // takesByCall is takesNodeOf for a call.
@@ -294,7 +294,7 @@ func assignedOperand(node *shimast.Node) *shimast.Node {
 func emptyingMethods() []string {
 	return []string{
 		clearMethod, "deleteCaption", "deleteCell", "deleteRow", "deleteTFoot", "deleteTHead", "extractContents",
-		removeMethod, "removeChild", "removeItem", "replaceChildren",
+		removeMethod, removingChild, "removeItem", "replaceChildren",
 	}
 }
 
@@ -304,7 +304,7 @@ func puttingMethods() []string {
 		"adoptNode",
 		"after",
 		appendMethod,
-		"appendChild",
+		appendingChild,
 		"before",
 		"insertAdjacentElement",
 		"insertBefore",

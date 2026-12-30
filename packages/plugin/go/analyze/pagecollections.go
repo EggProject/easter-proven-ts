@@ -155,7 +155,7 @@ func (*pageGrowth) takes(node *shimast.Node) bool {
 		"deleteRow",
 		deleteMethod,
 		removeMethod,
-		"removeChild",
+		removingChild,
 		"removeItem",
 		"replaceChild",
 		"replaceChildren",

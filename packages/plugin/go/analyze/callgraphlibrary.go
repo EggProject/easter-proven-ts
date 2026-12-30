@@ -101,6 +101,7 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 	flow.passLater(run)
 	flow.noteTrees(run)
 	flow.raise(run)
+	flow.react(run)
 	flow.makeForPage(run)
 
 	if listedName(run.name) == addingListener {
@@ -110,12 +111,28 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 	flow.writeUnlisted(run, owner)
 
 	switch {
-	case givesPrimitive(run.target):
+	case givesPrimitive(run.target) || run.name == elementConstructor:
 	case flow.givesNewError(owner):
 		flow.put(call.result, flow.madeBy(call.site))
+	case flow.givesNodes(run):
+		filter := keepsEverything()
+		filter.functions, filter.classes = true, true
+		flow.moveFiltered(run.contents, call.result, filter)
 	default:
 		flow.move(run.contents, call.result)
 	}
+}
+
+// givesNodes reports whether a function of a page gives an object that is no function and no class, such
+// as a node, by the type of its result.
+func (flow *programFlow) givesNodes(run *libraryRun) bool {
+	given := presentMembers(flow.graph.analyzer.checker.GetTypeAtLocation(run.call.site))
+
+	return isOfPage(run.target) && len(given) > settings.EmptyLength && all(given, func(member *shimchecker.Type) bool {
+		return member.Flags()&shimchecker.TypeFlagsObject != noFlags &&
+			flow.countSignatures(member, shimchecker.SignatureKindCall) == settings.EmptyLength &&
+			flow.countSignatures(member, shimchecker.SignatureKindConstruct) == settings.EmptyLength
+	})
 }
 
 // runEntries runs the method with which a constructor of a collection adds each entry: a class
@@ -433,7 +450,7 @@ func (flow *programFlow) gatherReceiver(run *libraryRun, into *valueCell) {
 	if flow.given == nil {
 		flow.gather(run.call.receiver, into, run.behaviour)
 		flow.moveFiltered(run.call.receiver, into, groupFilter{
-			outside: false, library: false, packages: false, functions: false, methods: true,
+			outside: false, library: false, packages: false, functions: false, classes: false, methods: true,
 		})
 
 		return
@@ -622,8 +639,16 @@ func (flow *programFlow) gatherArgument(run *libraryRun, position int, argument 
 	switch behaviour.callbacks {
 	case runsCallbacks, defersCallbacks:
 		flow.moveFiltered(
-			argument, run.read,
-			groupFilter{outside: false, library: false, packages: false, functions: true, methods: false},
+			argument,
+			run.read,
+			groupFilter{
+				outside:   false,
+				library:   false,
+				packages:  false,
+				functions: true,
+				classes:   false,
+				methods:   false,
+			},
 		)
 	default:
 		flow.move(argument, run.read)
@@ -648,7 +673,7 @@ func (flow *programFlow) gatherElements(run *libraryRun, list *valueCell) {
 	)
 
 	flow.moveFiltered(elements, run.read, groupFilter{
-		outside: isPlain, library: false, packages: false, functions: false, methods: false,
+		outside: isPlain, library: false, packages: false, functions: false, classes: false, methods: false,
 	})
 }
 
