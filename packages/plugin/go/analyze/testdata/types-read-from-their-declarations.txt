@@ -808,3 +808,43 @@ class Goods { price: PositiveOrZeroNumber = 1;
 class Money { get cents(): PositiveOrZeroNumber { return 1; } }
 export function typed(all: Set<Money>): boolean { return typeof all.add === "function"; }
 export function same(all: Set<Money>): boolean { return all.add === Set.prototype.add; }
+
+=== typeof a field that is written without its value
+const price: number = 1; const item = { price }; type Price = typeof item.price; const shop = { price: item.price };
+function base(value: number): new () => { readonly size: number } { return class { readonly size: number = value; }; }
+export function field(given: Price): Price { return given; }
+export function object(given: typeof shop): typeof shop { return given; }
+export class Lower extends base({ price }.price) {}
+
+=== a wrong value for typeof a field that is written without its value
+want: Contract not proven for return value of fieldWrong
+want: Contract not proven for return value of objectWrong
+const price: PositiveOrZeroNumber = 1; const item = { price }; type Price = typeof item.price; const shop = { price: item.price };
+export function fieldWrong(): Price { return -1; }
+export function objectWrong(): typeof shop { return { price: -1 }; }
+
+=== typeof what a function in a field without its value gives
+const make = (): number => 1; const item = { make }; const copy = { ...item };
+const box = { value: item.make(), other: copy.make() }; type Box = typeof box;
+export function field(given: Box): Box { return given; }
+
+=== a wrong value for typeof what a function in a field without its value gives
+want: Contract not proven for return value of fieldWrong
+const make = (): PositiveOrZeroNumber => 1; const item = { make }; const box = { value: item.make() };
+export function fieldWrong(): typeof box { return { value: -1 }; }
+
+=== typeof a field that is assigned to a function
+function make(): number { return 1; }
+make.price = 1; make.lowest = (): number => 1; const box = { price: make.price, lowest: make.lowest() };
+export function field(given: typeof box): typeof box { return given; }
+
+=== a wrong value for typeof a field that is assigned to a function
+want: Contract not proven for return value of priceWrong
+want: Contract not proven for return value of lowestWrong
+want: Contract not proven for return value of lateWrong
+function make(): number { return 1; }
+const price: PositiveOrZeroNumber = 1; make.price = price; make.lowest = (): PositiveOrZeroNumber => 1;
+const box = { value: make.lowest() }; for (const one of [1]) make.late = price;
+export function priceWrong(): typeof make.price { return -1; }
+export function lowestWrong(): typeof box { return { value: -1 }; }
+export function lateWrong(): typeof make.late { return -1; }
