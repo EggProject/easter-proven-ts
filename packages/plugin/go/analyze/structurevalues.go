@@ -199,7 +199,7 @@ func (search *valueSearch) from(place *shimast.Node, handed *handedParts) {
 			search.value(part.value)
 		case handsField:
 			search.field(place, part.value, part.name)
-		case handsResults:
+		case handsResults, handsSpreadResults:
 			search.results(part.value)
 		default:
 		}

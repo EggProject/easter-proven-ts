@@ -197,7 +197,7 @@ func (found *structures) arcInto(run codeRun, parameter *shimast.Node) *partArc 
 		},
 		// A callback that the call graph does not count as a code runs inside of its function.
 		passes: found.analyzer.isInlinedForEachCallback, isFilled: false, isInBranch: false,
-		isInList: false, followed: nil,
+		isInList: false, isSpread: false, followed: nil,
 	}
 
 	path := search.of(argument.value)
@@ -225,7 +225,7 @@ func (found *structures) keepsList(list *shimast.Node) bool {
 				!found.analyzer.isInlinedForEachCallback(symbol.ValueDeclaration().Parent)
 		},
 		passes: found.analyzer.isInlinedForEachCallback, isFilled: false, isInBranch: false,
-		isInList: false, followed: nil,
+		isInList: false, isSpread: false, followed: nil,
 	}
 
 	path := search.of(list)

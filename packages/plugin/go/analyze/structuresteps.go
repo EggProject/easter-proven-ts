@@ -60,6 +60,8 @@ type stepSearch struct {
 	// isInList says that the value stands in a new list. A list that holds only undefined is not
 	// higher than another one like it.
 	isInList bool
+	// isSpread says that only the elements of the value stand there: an empty list adds nothing.
+	isSpread bool
 }
 
 // of is the path to an expression, or nil when it is no part of a root.
@@ -85,25 +87,43 @@ func (search *stepSearch) ofSources(sources *handedParts) *structuralPath {
 		return nil
 	}
 
-	inBranch, inList := search.isInBranch, search.isInList
-	search.isInBranch, search.isInList = inBranch || sources.isChoice, inList || sources.isList
+	outer := *search
+	search.isInBranch, search.isInList = outer.isInBranch || sources.isChoice, outer.isInList || sources.isList
+	search.isSpread = outer.isSpread && !sources.isList
 
-	defer func() { search.isInBranch, search.isInList = inBranch, inList }()
+	defer func() { *search = outer }()
 
 	parts := slices.DeleteFunc(slices.Clone(sources.all), func(part handedPart) bool {
 		return part.kind == handsNothing
 	})
 
-	if !sources.isChoice {
-		return joined(parts, search.ofSource, (*structuralPath).and)
+	if sources.isChoice {
+		return search.orNothing(joined(parts, search.ofSource, (*structuralPath).or), sources)
 	}
 
-	path := joined(parts, search.ofSource, (*structuralPath).or)
-	if path == nil {
-		return nil
+	path := joined(parts, search.ofSource, (*structuralPath).and)
+	if sources.holdsNothing() {
+		return path.besideNothing()
 	}
 
-	return search.orNothing(path, sources)
+	return path
+}
+
+// holdsNothing reports whether a new list has an element without parts.
+func (sources *handedParts) holdsNothing() bool {
+	return sources.isList && slices.ContainsFunc(sources.all, func(part handedPart) bool {
+		return part.kind == handsNothing
+	})
+}
+
+// besideNothing is the path to parts that stand in a list beside undefined, null or an empty list. Such
+// an element is lower than an object, but not than another one like it.
+func (path *structuralPath) besideNothing() *structuralPath {
+	if path != nil {
+		path.isLower = path.isLower && path.isRead
+	}
+
+	return path
 }
 
 // joined is the path to several values, or nil when one of them has none.
@@ -130,8 +150,8 @@ func joined[Value any](
 
 // ofSource is the path to one of the values.
 func (search *stepSearch) ofSource(source handedPart) *structuralPath {
-	if source.kind == handsResults {
-		return search.ofResults(source.value)
+	if source.kind == handsResults || source.kind == handsSpreadResults {
+		return search.ofResults(source)
 	}
 
 	path := search.of(source.value)
@@ -152,25 +172,36 @@ func (search *stepSearch) ofSource(source handedPart) *structuralPath {
 // ofResults is the path to what a callback gives for the elements of a list. The parameter stands
 // for the element there, also in a callback that the call graph has as a code of its own: the
 // search follows the values and not the calls.
-func (search *stepSearch) ofResults(callback *shimast.Node) *structuralPath {
+func (search *stepSearch) ofResults(source handedPart) *structuralPath {
+	callback := source.value
 	if !search.found.givesResultsAtOnce(callback) || slices.Contains(search.followed, callback) {
 		return nil
 	}
 
-	followed, inList := search.followed, search.isInList
-	search.followed, search.isInList = append(slices.Clone(followed), callback), true
+	outer := *search
+	search.followed, search.isInList = append(slices.Clone(outer.followed), callback), true
+	search.isSpread = source.kind == handsSpreadResults && !outer.isInList
 
-	defer func() { search.followed, search.isInList = followed, inList }()
+	defer func() { *search = outer }()
 
-	results := slices.DeleteFunc(slices.Clone(resultsIn(callback)), search.found.hasNoParts)
+	results := slices.DeleteFunc(slices.Clone(resultsIn(callback)), search.addsNothing)
+	withParts := slices.DeleteFunc(slices.Clone(results), search.found.hasNoParts)
 
-	path := joined(results, search.of, (*structuralPath).or)
+	path := joined(withParts, search.of, (*structuralPath).or)
 	if path == nil {
 		return nil
 	}
 
-	// The callback does not run for an empty list, which is no higher than another empty one.
 	path.isRead = false
+	path.isLower = path.isLower && (len(withParts) == len(results) ||
+		search.isHigherThanNothing(path.root, withOuter(callback).Parent))
+
+	return search.byCallback(path, callback)
+}
+
+// byCallback is the path to what a method gives with the results of a callback.
+func (search *stepSearch) byCallback(path *structuralPath, callback *shimast.Node) *structuralPath {
+	// The callback does not run for an empty list, which is no higher than another empty one.
 	path.isLower = path.isLower && (search.isFilled || !search.mayBeList(path.root))
 
 	if !slices.ContainsFunc(path.through, func(variable *shimast.Node) bool { return variable.Parent == callback }) {
@@ -179,6 +210,18 @@ func (search *stepSearch) ofResults(callback *shimast.Node) *structuralPath {
 	}
 
 	return path
+}
+
+// addsNothing reports whether a result of a callback adds no element to a list.
+func (search *stepSearch) addsNothing(result *shimast.Node) bool {
+	return search.isSpread && skipOuter(result).Kind == shimast.KindArrayLiteralExpression &&
+		search.found.hasNoParts(result)
+}
+
+// isHigherThanNothing reports whether a root is an object when a call runs, and so higher than a list
+// that holds only undefined, null or empty lists. A list can be one of these itself.
+func (search *stepSearch) isHigherThanNothing(root *shimast.Symbol, call *shimast.Node) bool {
+	return !search.mayBeList(root) && search.found.isObjectAt(search.namingRoot(root, call, call))
 }
 
 func (search *stepSearch) mayBeList(root *shimast.Symbol) bool {
@@ -206,25 +249,30 @@ func resultsIn(function *shimast.Node) []*shimast.Node {
 // object that is no empty list itself. Null in the place of null goes no step down.
 func (search *stepSearch) orNothing(path *structuralPath, sources *handedParts) *structuralPath {
 	index := slices.IndexFunc(sources.all, func(source handedPart) bool { return source.kind == handsNothing })
-	if index < settings.FirstElement {
+	if path == nil || index < settings.FirstElement {
 		return path
 	}
 
-	nothing := sources.all[index].value
 	part := sources.all[len(sources.all)-singleMember-index].value
-	isEmpty := skipOuter(nothing).Kind == shimast.KindArrayLiteralExpression
-
-	var isHigher bool
-	if (isEmpty || search.isInList) && search.mayBeList(path.root) {
-		isHigher = isEmpty && !search.isInList && search.isFilled
-	} else {
-		isHigher = search.found.isObjectAt(search.namingRoot(path.root, sources.condition, part))
-	}
+	isHigher := search.isHigherThan(sources.all[index].value, path.root, sources.condition, part)
 
 	return &structuralPath{
 		root: path.root, names: path.names, isLower: path.isLower && (path.isRead || isHigher), isRead: path.isRead,
 		through: path.through, times: path.times,
 	}
+}
+
+// isHigherThan reports whether a root is higher than a value without parts that a condition chooses in
+// the place of a part.
+func (search *stepSearch) isHigherThan(
+	nothing *shimast.Node, root *shimast.Symbol, condition, part *shimast.Node,
+) bool {
+	isEmpty := skipOuter(nothing).Kind == shimast.KindArrayLiteralExpression
+	if (isEmpty || search.isInList) && search.mayBeList(root) {
+		return isEmpty && (search.isSpread || !search.isInList) && search.isFilled
+	}
+
+	return search.found.isObjectAt(search.namingRoot(root, condition, part))
 }
 
 // isObjectAt reports whether a variable holds an object at a place: neither undefined nor null, nor

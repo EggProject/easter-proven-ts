@@ -205,10 +205,10 @@ func (search *valueSearch) usesOf(symbol *shimast.Symbol, declaration *shimast.N
 	analyzer := search.found.analyzer
 	uses := &listUses{
 		symbol: symbol, declaration: declaration, growth: nil, places: nil, others: nil,
-		// The list of a parameter belongs to the caller. A variable of var is the same one in
-		// every round of a loop.
-		isFixed: declaration.Kind == shimast.KindVariableDeclaration && isBlockScoped(declaration) &&
-			!analyzer.isAssignedAnywhere(symbol),
+		// A variable of var is the same one in every round of a loop.
+		isFixed: !analyzer.isAssignedAnywhere(symbol) &&
+			(declaration.Kind == shimast.KindVariableDeclaration && isBlockScoped(declaration) ||
+				search.found.isGivenAlone(declaration)),
 	}
 
 	for _, mention := range search.placesOf(symbol) {
@@ -226,7 +226,8 @@ func (search *valueSearch) usesOf(symbol *shimast.Symbol, declaration *shimast.N
 
 // isBeforeOthers reports whether a list gets something only while nothing else holds it.
 func (uses *listUses) isBeforeOthers(growth *shimast.Node) bool {
-	if len(uses.places) == settings.EmptyLength && uses.declaration.Kind != shimast.KindParameter {
+	if len(uses.places) == settings.EmptyLength &&
+		(uses.declaration.Kind != shimast.KindParameter || uses.isFixed) {
 		return true
 	}
 
@@ -234,8 +235,21 @@ func (uses *listUses) isBeforeOthers(growth *shimast.Node) bool {
 
 	return uses.isFixed && outerFunction(growth) == home &&
 		!slices.ContainsFunc(uses.places, func(place *shimast.Node) bool {
-			return sourceFileOf(place) != sourceFileOf(growth) || growth.End() > place.Pos() ||
-				outerFunction(place) != home || !isMadeInEveryRound(uses.declaration, place)
+			return sourceFileOf(place) != sourceFileOf(growth) || outerFunction(place) != home ||
+				!isReturned(place, home) &&
+					(growth.End() > place.Pos() || !isMadeInEveryRound(uses.declaration, place))
+		})
+}
+
+// isGivenAlone reports whether every call of a function gives a parameter a new list that nothing else
+// holds. The parameter is then as a variable that is declared with this list.
+func (found *structures) isGivenAlone(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindParameter && declaration.Initializer() == nil &&
+		declaration.AsParameterDeclaration().DotDotDotToken == nil && !found.isVisible(declaration.Parent) &&
+		!slices.ContainsFunc(found.edges.callersOf(codeWith(declaration)), func(run codeRun) bool {
+			argument := found.argumentOf(run, declaration)
+
+			return !run.direct || argument.value == nil || !found.analyzer.makesValue(argument.value)
 		})
 }
 

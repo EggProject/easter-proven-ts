@@ -268,13 +268,13 @@ func roundOf(edits *fileEdits, loop *shimast.Node, walked loopStructure) counted
 		return countedRound{opening: " if (", place: start}
 	}
 
-	name := walked.taken.Name().Text()
+	name := walked.taken.variable.Name()
 	opening := " if (((typeof " + name + " === \"object\" && " + name + " !== null) || typeof " + name +
 		" === \"function\") && "
 
 	switch {
-	case isInside(walked.taken, body):
-		return countedRound{opening: ";" + opening, place: withOuter(walked.taken).Parent.Parent.End()}
+	case walked.taken.place != nil:
+		return countedRound{opening: ";" + opening, place: walked.taken.place.End()}
 	case body.Locals() != nil && body.Locals().Get(name) != nil:
 		return countedRound{opening: " if (", place: start}
 	default:

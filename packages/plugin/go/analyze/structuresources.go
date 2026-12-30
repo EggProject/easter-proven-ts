@@ -31,6 +31,8 @@ const (
 	handsField
 	// handsResults says that a method gives what its callback gives for the elements of a list.
 	handsResults
+	// handsSpreadResults says that a method gives the elements of the lists that its callback gives.
+	handsSpreadResults
 	// handsNothing says that the value has no parts: undefined, null, an empty list, or the
 	// left side of && where the right one does not run.
 	handsNothing
@@ -343,6 +345,10 @@ func (found *structures) resultsOf(call *shimast.Node) *handedParts {
 	callback := found.functionGiven(given.callback)
 	if callback == nil {
 		return unknownElements(call)
+	}
+
+	if accessedName(skipOuter(call.Expression())).Text() == flatMapMethod {
+		return allOf(partHanded(handsSpreadResults, callback))
 	}
 
 	return allOf(partHanded(handsResults, callback))

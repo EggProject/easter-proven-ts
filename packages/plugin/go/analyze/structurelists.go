@@ -498,9 +498,11 @@ func (search *listSearch) operator(list, operation *shimast.Node) {
 	expression := operation.AsBinaryExpression()
 
 	switch expression.OperatorToken.Kind {
-	case shimast.KindBarBarToken, shimast.KindQuestionQuestionToken, shimast.KindAmpersandAmpersandToken:
+	case shimast.KindBarBarToken, shimast.KindQuestionQuestionToken:
 		search.use(operation)
-	case shimast.KindCommaToken:
+	case shimast.KindCommaToken, shimast.KindAmpersandAmpersandToken:
+		// && gives its left side only when this is no object
+		// (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-binary-logical-operators).
 		if expression.Right == list {
 			search.use(operation)
 		}
