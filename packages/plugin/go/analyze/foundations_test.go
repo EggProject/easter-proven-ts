@@ -75,7 +75,7 @@ func runFolder(
 
 	program, parseDiagnostics, loadError := driver.LoadProgram(
 		directory,
-		filepath.Join(directory, configurationFile),
+		filepath.Join(directory, settings.ConfigurationFile),
 		loadOptions,
 	)
 	if loadError != nil {
@@ -92,6 +92,7 @@ func runFolder(
 	analyzer := analyze.New(program, directory, options, solver)
 	reported := analyzer.TypeScriptDiagnostics()
 	result := analyzer.Run()
+	reported = append(reported, analyzer.DeclarationErrors(reported)...)
 	reported = append(reported, result.Diagnostics...)
 
 	messages := make([]string, settings.EmptyLength, len(reported))
@@ -113,7 +114,7 @@ func writeProject(test *testing.T, project temporaryProject) string {
 		test.Fatal(resolveError)
 	}
 
-	writeFile(test, filepath.Join(directory, configurationFile), projectConfiguration(test, project))
+	writeFile(test, filepath.Join(directory, settings.ConfigurationFile), projectConfiguration(test, project))
 
 	for name, text := range project.files {
 		writeFile(test, filepath.Join(directory, filepath.FromSlash(name)), text)
@@ -208,14 +209,13 @@ func libraryFile(test *testing.T, name string) string {
 }
 
 const (
-	configurationFile = "tsconfig.json"
-	libraryIndex      = "index.d.ts"
-	moduleOption      = "module"
-	libraryInternal   = "internal.d.ts"
-	mainFile          = "src/main.ts"
-	shopFile          = "src/node_modules/shop/index.ts"
-	copiedIndex       = "copy/index.d.ts"
-	copiedInternal    = "copy/internal.d.ts"
+	libraryIndex    = "index.d.ts"
+	moduleOption    = "module"
+	libraryInternal = "internal.d.ts"
+	mainFile        = "src/main.ts"
+	shopFile        = "src/node_modules/shop/index.ts"
+	copiedIndex     = "copy/index.d.ts"
+	copiedInternal  = "copy/internal.d.ts"
 
 	// deepestModule is how far TypeScript follows imports into the JavaScript of
 	// installed packages in these tests: into the package itself.
@@ -698,7 +698,7 @@ process.stdin.on("data", (chunk) => {
 		},
 		links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
 	}
-	project.files[configurationFile] = projectConfigurationWith(test, project, map[string]any{
+	project.files[settings.ConfigurationFile] = projectConfigurationWith(test, project, map[string]any{
 		"contentMappers": []map[string]any{{"package": "./mapper", "extensions": []string{".shop"}}},
 	})
 

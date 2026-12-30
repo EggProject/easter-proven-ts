@@ -410,6 +410,8 @@ const (
 	// file that describes a package.
 	NodeModules = "node_modules"
 	PackageFile = "package.json"
+	// ConfigurationFile is the configuration of a TypeScript project.
+	ConfigurationFile = "tsconfig.json"
 )
 
 // LongestRepeatedText is the length in bytes up to which a part of a formula

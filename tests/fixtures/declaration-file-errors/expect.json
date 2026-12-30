@@ -1,0 +1,18 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS4094",
+        "file": "src/main.ts",
+        "line": 1,
+        "contains": [
+          "Property 'count' of exported anonymous class type may not be private or protected"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2
+  }
+}

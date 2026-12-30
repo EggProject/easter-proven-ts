@@ -46,12 +46,6 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 		}), unusedExpectations(shown)...)
 	}
 
-	leftOver := slices.ContainsFunc(reported, func(one driver.Diagnostic) bool { return containsError(found, &one) })
-
-	if !leftOver {
-		reported = append(reported, analyzer.withoutForeignDeclarations(analyzer.declarationErrors())...)
-	}
-
 	return reported
 }
 
@@ -169,18 +163,29 @@ func hasErrorIn(reported []driver.Diagnostic, file *shimast.SourceFile) bool {
 	})
 }
 
-// declarationErrors returns the errors of the declaration files that TypeScript
-// would write. With "noEmit" and "declaration" TypeScript looks for them only
-// when it has found no other error, so it has not looked when it found one that
-// stays hidden. Without "noEmit" a build fails anyway: its emit reports them, or
-// another error.
-func (analyzer *Analyzer) declarationErrors() []driver.Diagnostic {
-	options := analyzer.program.TSProgram.Options()
-	if !options.NoEmit.IsTrue() || !options.GetEmitDeclarations() {
+// DeclarationErrors returns the errors of the declaration files that TypeScript
+// would write and that are not among the known ones. TypeScript finds them only
+// while it writes, or with "noEmit" when it has found no other error, and then all
+// of them. So the place does not count: ttsc gives the known errors another one
+// when a plugin puts text before a file.
+func (analyzer *Analyzer) DeclarationErrors(known []driver.Diagnostic) []driver.Diagnostic {
+	program := analyzer.program.TSProgram
+	if !program.Options().GetEmitDeclarations() {
 		return nil
 	}
 
-	return typeScriptDiagnostics(analyzer.program.TSProgram.GetDeclarationDiagnostics(context.Background(), nil))
+	found := typeScriptDiagnostics(program.GetDeclarationDiagnostics(context.Background(), nil))
+
+	type errorOfFile struct{ file, message string }
+
+	reported := make(map[errorOfFile]bool, len(known))
+	for _, one := range known {
+		reported[errorOfFile{file: one.File, message: one.Message}] = true
+	}
+
+	return slices.DeleteFunc(analyzer.withoutForeignDeclarations(found), func(one driver.Diagnostic) bool {
+		return reported[errorOfFile{file: one.File, message: one.Message}]
+	})
 }
 
 // filesToAskAgain returns the files of the project that TypeScript is asked for
