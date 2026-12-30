@@ -42,6 +42,8 @@ const (
 	WebPagesAddress = "https://html.spec.whatwg.org/multipage/"
 	// DocumentAddress is the standard of the document and of its events.
 	DocumentAddress = "https://dom.spec.whatwg.org/"
+	// InterfacesAddress is the specification of the iterators and of forEach of all of them.
+	InterfacesAddress = "https://webidl.spec.whatwg.org/"
 	// UniformResourceLocatorAddress is the standard of URL and URLSearchParams.
 	UniformResourceLocatorAddress = "https://url.spec.whatwg.org/"
 	FetchAddress                  = "https://fetch.spec.whatwg.org/"

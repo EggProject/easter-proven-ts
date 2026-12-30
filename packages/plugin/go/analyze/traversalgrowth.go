@@ -485,6 +485,7 @@ func (analyzer *Analyzer) runsUnseenCode(node *shimast.Node) bool {
 func (analyzer *Analyzer) runsOwnIterator(node *shimast.Node) bool {
 	return analyzer.runsIterator(node) &&
 		!analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(iteratedPart(node))) &&
+		!analyzer.holdsPageCollection(analyzer.checker.GetTypeAtLocation(iteratedPart(node))) &&
 		analyzer.calledGenerator(skipOuter(iteratedPart(node))) == nil &&
 		!analyzer.givesListIterator(iteratedPart(node))
 }

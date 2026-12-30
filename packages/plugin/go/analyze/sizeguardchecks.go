@@ -24,9 +24,11 @@ import (
 const (
 	sizeHelper     = "_sizeOf"
 	grewHelper     = "_grew"
+	pairsHelper    = "_pairs"
 	stepsHelper    = "_steps"
 	callbackHelper = "_callback"
 	limitHelper    = "_limit"
+	walkHelper     = "_walk"
 	typedHelper    = "_typed"
 	placedHelper   = "_placed"
 	elementsHelper = "_elements"
@@ -98,6 +100,10 @@ func (analyzer *Analyzer) guardLoop(edits *fileEdits, node *shimast.Node) {
 		analyzer.guardLimits(edits, node, limits)
 	}
 
+	if found, isGuarded := guards.pageLoops[node]; isGuarded {
+		analyzer.guardPageLoop(edits, node, found)
+	}
+
 	if calls := guards.places[node]; calls != nil {
 		analyzer.guardPlaces(edits, node, calls)
 	}
@@ -143,6 +149,8 @@ func (analyzer *Analyzer) guardValue(edits *fileEdits, node *shimast.Node) {
 
 // guardedName renders the arguments that name a value and its place in a violation.
 func (analyzer *Analyzer) guardedName(edits *fileEdits, held *shimast.Node) string {
+	edits.countsPairs = edits.countsPairs || analyzer.hasNoSize(analyzer.checker.GetTypeAtLocation(held))
+
 	return javaScriptString(nodeText(edits.file, held)) + argumentSeparator +
 		javaScriptString(analyzer.location(edits.file, held)) + settings.CloseParenthesis
 }
@@ -431,6 +439,8 @@ func firstLimit(read *shimast.Node, direction limitGuard) string {
 		return missingValue
 	case direction == fallsAlways:
 		return strconv.Itoa(longestArray + nextElement)
+	case direction == risesAlways:
+		return "-" + strconv.Itoa(nextElement)
 	case read.Name().Text() == lengthProperty:
 		return strconv.Itoa(longestArray)
 	case direction == neverRises:

@@ -46,6 +46,8 @@ type sizeGuards struct {
 	// readers says for each generator whether every reader of it in the program is
 	// proven to end. It is true while the answer is searched.
 	readers map[*shimast.Node]bool
+	// pageLoops are the loops along the nodes of a page.
+	pageLoops map[*shimast.Node]pageLoop
 }
 
 func newSizeGuards() *sizeGuards {
@@ -55,7 +57,7 @@ func newSizeGuards() *sizeGuards {
 		comparisons: map[*shimast.Node]bool{},
 		callbacks:   map[*shimast.Node]bool{}, reads: map[*shimast.Node]map[*shimast.Node]limitGuard{},
 		types: map[*shimast.Node]typeGuard{}, places: map[*shimast.Node]map[*shimast.Node]bool{},
-		readers: map[*shimast.Node]bool{},
+		readers: map[*shimast.Node]bool{}, pageLoops: map[*shimast.Node]pageLoop{},
 	}
 }
 
@@ -73,6 +75,10 @@ const (
 	// isList is a list, a text or a typed array: its length is an integer that no code of the
 	// program or of another one can give (https://tc39.es/ecma262/#sec-lengthofarraylike).
 	isList
+	// isPageList is a collection of a page or a storage: its length is an integer that a list can
+	// have too, because the interface declares an unsigned long
+	// (https://webidl.spec.whatwg.org/#js-unsigned-long).
+	isPageList
 )
 
 // limitGuard is how a limit that a loop reads has to stay.
@@ -88,6 +94,8 @@ const (
 	neverFalls
 	// fallsAlways is the length of a list from which every round takes an element.
 	fallsAlways
+	// risesAlways is the length of a collection of a page to which every round adds.
+	risesAlways
 )
 
 // guardGrowth makes sure that code from outside of the program cannot make a traversal

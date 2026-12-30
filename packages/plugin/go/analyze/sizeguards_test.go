@@ -21,6 +21,7 @@ const (
 	countsCallback = "__callback(("
 	checksLimit    = "__limit("
 	checksType     = "__typed("
+	checksWalk     = "__walk("
 )
 
 // loudText is an object that adds to the list that a function reads, behind the type
@@ -438,5 +439,45 @@ export function copy(values: readonly number[], target: number[]): void {
   values = target;
   for (const value of values) { target.push(value); }
 }`,
+	})
+}
+
+// TestPagesAreMeasuredWhileALoopRuns verifies the check of each loop that goes through a collection
+// or along the nodes of a page, which other code can make longer.
+func TestPagesAreMeasuredWhileALoopRuns(test *testing.T) {
+	test.Parallel()
+
+	verifyGuards(test, map[string]guardedLoop{
+		"the elements of a class, which can grow": {`
+export function mark(node: Element): void {
+  for (const item of node.getElementsByClassName("a")) {
+    const made = document.createElement("li"); made.className = "a"; item.after(made);
+  }
+}`, countsRounds},
+		"a callback for each header": {`
+export function show(headers: Headers): void {
+  headers.forEach((value: string, name: string): void => { console.log(name, value); });
+}`, countsCallback},
+		"an index over the children": {`
+export function show(node: Element): void {
+  for (let index = 0; index < node.children.length; index += 1) { console.log(node.children[index]?.id); }
+}`, checksLimit},
+		"a storage": {`
+export function show(): void {
+  for (let index = 0; index < localStorage.length; index += 1) { console.log(localStorage.key(index)); }
+}`, checksLimit},
+		"the first child again and again": {`
+export function clear(node: Element): void { while (node.firstChild) { node.firstChild.remove(); } }`, checksLimit},
+		"the rows of a table": {`
+export function clear(table: HTMLTableElement): void { while (table.rows.length > 1) { table.deleteRow(1); } }`,
+			checksLimit},
+		"children up to a number": {`
+export function fill(node: Element): void { while (node.children.length < 5) { node.append(document.createElement("i")); } }`,
+			checksLimit},
+		"the parents of a node": {`
+export function climb(node: Element): void {
+  let current: Element | null = node;
+  while (current !== null) { console.log(current.id); current = current.parentElement; }
+}`, checksWalk},
 	})
 }

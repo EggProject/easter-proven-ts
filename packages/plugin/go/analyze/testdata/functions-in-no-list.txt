@@ -109,71 +109,13 @@ reason: It runs an iterator, which can be endless, and the rules for traversals 
 IteratorObject: chunks includes join
 
 reason: The rules for traversals do not know how long it runs: its object can grow meanwhile.
-AudioParamMap: forEach
-CSSKeyframesRule: [Symbol.iterator]
-CSSNumericArray: [Symbol.iterator] entries forEach keys values
-CSSRuleList: [Symbol.iterator]
-CSSStyleDeclaration: [Symbol.iterator]
-CSSTransformValue: [Symbol.iterator] entries forEach keys values
-CSSUnparsedValue: [Symbol.iterator] entries forEach keys values
 Cache: keys
 CacheStorage: keys
-CustomStateSet: forEach
-DOMRectList: [Symbol.iterator]
-DOMStringList: [Symbol.iterator]
-DOMTokenList: [Symbol.iterator] entries forEach keys values
-DataTransferItemList: [Symbol.iterator]
-EventCounts: forEach
-FileList: [Symbol.iterator]
 FileSystemDirectoryHandle: [Symbol.asyncIterator] entries keys values
 FileSystemDirectoryHandleAsyncIterator: [Symbol.asyncIterator]
-FontFaceSet: forEach
-FormData: [Symbol.iterator] entries forEach keys values
-FormDataIterator: [Symbol.iterator]
-GPUSupportedFeatures: forEach
-HTMLAllCollection: [Symbol.iterator]
-HTMLCollectionBase: [Symbol.iterator]
-HTMLCollectionOf: [Symbol.iterator]
-HTMLFormElement: [Symbol.iterator]
-HTMLSelectElement: [Symbol.iterator]
-Headers: [Symbol.iterator] entries forEach keys values
-HeadersIterator: [Symbol.iterator]
-Highlight: forEach
-HighlightRegistry: forEach
-ImageTrackList: [Symbol.iterator]
-MIDIInputMap: forEach
-MIDIOutputMap: forEach
-MediaKeyStatusMap: [Symbol.iterator] entries forEach keys values
-MediaKeyStatusMapIterator: [Symbol.iterator]
-MediaList: [Symbol.iterator]
-MimeTypeArray: [Symbol.iterator]
-NamedNodeMap: [Symbol.iterator]
 Navigation: entries
-NodeList: [Symbol.iterator] entries forEach keys values
-NodeListOf: [Symbol.iterator] entries forEach keys values
-Plugin: [Symbol.iterator]
-PluginArray: [Symbol.iterator]
-RTCStatsReport: forEach
 ReadableStream: [Symbol.asyncIterator] values
 ReadableStreamAsyncIterator: [Symbol.asyncIterator]
-SVGLengthList: [Symbol.iterator]
-SVGNumberList: [Symbol.iterator]
-SVGPointList: [Symbol.iterator]
-SVGStringList: [Symbol.iterator]
-SVGTransformList: [Symbol.iterator]
-SourceBufferList: [Symbol.iterator]
-SpeechRecognitionResult: [Symbol.iterator]
-SpeechRecognitionResultList: [Symbol.iterator]
-StylePropertyMapReadOnly: [Symbol.iterator] entries forEach keys values
-StylePropertyMapReadOnlyIterator: [Symbol.iterator]
-StyleSheetList: [Symbol.iterator]
-TextTrackCueList: [Symbol.iterator]
-TextTrackList: [Symbol.iterator]
-TouchList: [Symbol.iterator]
-URLSearchParams: [Symbol.iterator] entries forEach keys values
-URLSearchParamsIterator: [Symbol.iterator]
-ViewTransitionTypeSet: forEach
-WGSLLanguageFeatures: forEach
 
 reason: It waits for a person.
 -: alert confirm print prompt
@@ -205,10 +147,6 @@ Element: removeAttributeNode setAttributeNode setAttributeNodeNS setHTML setHTML
 HTMLDialogElement: close requestClose show showModal
 HTMLFormElement: reset
 HTMLOptionsCollection: add remove
-HTMLSelectElement: add remove
-HTMLTableElement: deleteCaption deleteRow deleteTFoot deleteTHead
-HTMLTableRowElement: deleteCell
-HTMLTableSectionElement: deleteRow
 NamedNodeMap: removeNamedItem removeNamedItemNS setNamedItem setNamedItemNS
 ParentNode: moveBefore
 Range: cloneContents createContextualFragment deleteContents extractContents insertNode surroundContents
@@ -902,7 +840,7 @@ XPathResult: new
 XSLTProcessor: new
 
 reason: Its specification has not been read for the list, so a call stays undecided.
--:  blur captureEvents close createImageBitmap focus getSelection moveBy moveTo open releaseEvents resizeBy resizeTo stop toString
+-: blur captureEvents close createImageBitmap focus getSelection moveBy moveTo open releaseEvents resizeBy resizeTo stop toString
 ANGLE_instanced_arrays: drawArraysInstancedANGLE drawElementsInstancedANGLE vertexAttribDivisorANGLE
 AbortSignal: throwIfAborted
 AnalyserNode: getByteFrequencyData getByteTimeDomainData getFloatFrequencyData getFloatTimeDomainData
@@ -1028,9 +966,6 @@ HTMLOutputElement: setCustomValidity
 HTMLScriptElement: supports
 HTMLSelectElement: item namedItem setCustomValidity showPicker
 HTMLSlotElement: assign assignedElements assignedNodes
-HTMLTableElement: createCaption createTBody createTFoot createTHead insertRow
-HTMLTableRowElement: insertCell
-HTMLTableSectionElement: insertRow
 HTMLTextAreaElement: select setCustomValidity setRangeText setSelectionRange
 HTMLVideoElement: cancelVideoFrameCallback getVideoPlaybackQuality requestPictureInPicture requestVideoFrameCallback
 HighlightRegistry: highlightsFromPoint

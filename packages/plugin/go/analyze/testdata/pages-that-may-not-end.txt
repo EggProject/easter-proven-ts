@@ -202,10 +202,6 @@ const list: string[] = ["a"];
 document.addEventListener("load", (): void => { list.push("b"); }, true);
 export function show(root: ShadowRoot): void { for (const name of list) { root.innerHTML = "<iframe></iframe>" + name; } }
 
-=== each append
-want: [CP200] End not proven for node.childNodes.forEach((child: ChildNode): void => { node.append(child.nodeName); }) in f
-export function f(node: Element): void { node.childNodes.forEach((child: ChildNode): void => { node.append(child.nodeName); }); }
-
 === focus blur
 want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
 export function f(one: HTMLInputElement): void { one.onblur = (): void => { one.focus(); one.blur(); }; one.focus(); one.blur(); }
@@ -338,3 +334,43 @@ export function again(root: HTMLElement): void { (globalThis as unknown as { aga
 === load text inner
 want: [CP200] End not proven for root.innerHTML in again
 export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; root.innerHTML = "<iframe onload=again()></iframe>"; }
+
+=== children grow
+want: [CP200] End not proven for the for...of over node.children in f
+export function f(node: Element): void { for (const child of node.children) { node.append(document.createElement(child.tagName === "A" ? "li" : "p")); } }
+
+=== child nodes spread
+want: [CP200] End not proven for the for...of over node.childNodes in f
+export function f(node: Element): void { for (const child of node.childNodes) { node.append(child.nodeName); } }
+
+=== form data grows
+want: [CP200] End not proven for the for...of over data in f
+export function f(data: FormData): void { for (const [name] of data) { data.append(name, "b"); } }
+
+=== index over children
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(node: Element): void { for (let index = 0; index < node.children.length; index += 1) { node.append(document.createElement("li")); } }
+
+=== child stays
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { while (node.firstChild) { console.log(node.firstChild.nodeName); } }
+
+=== child goes sometimes
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { while (node.firstChild) { if (node.childNodes.length > 3) { node.firstChild.remove(); } } }
+
+=== child replaced
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { while (node.firstChild) { node.firstChild.replaceWith(document.createElement("p")); } }
+
+=== walk without a step
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { let current: Element | null = node; while (current !== null) { console.log(current.id); } }
+
+=== walk with a step sometimes
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { let current: Element | null = node; while (current !== null) { if (current.id === "") { current = current.parentElement; } } }
+
+=== query in a while
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { while (node.querySelector("a") !== null) { console.log("a"); } }

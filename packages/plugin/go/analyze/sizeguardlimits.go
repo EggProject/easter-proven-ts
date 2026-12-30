@@ -33,6 +33,11 @@ func (found *growth) isSteadyRead(node *shimast.Node) bool {
 
 // isSteadyLength is isSteadyRead for a length.
 func (found *growth) isSteadyLength(node *shimast.Node) bool {
+	if found.analyzer.isPageLength(node) {
+		return found.analyzer.pageGrowthIn(found.loop, node.Expression()) == nil &&
+			found.checks(node, found.sideInCondition(node, found.sideOfLength))
+	}
+
 	return found.keepsSize(node.Expression()) &&
 		(!found.foreign || found.holdsLength(node.Expression()) || found.checksLength(node))
 }

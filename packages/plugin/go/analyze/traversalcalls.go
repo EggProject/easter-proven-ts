@@ -404,6 +404,18 @@ func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, call
 	receiver := callee.Expression()
 	name, isNameOrText := analyzer.accessedName(callee)
 	current := analyzer.checker.GetTypeAtLocation(receiver)
+
+	if analyzer.holdsPageCollection(current) {
+		if name != forEachMethod || analyzer.hasPlaces(current) {
+			return nil
+		}
+
+		read := traversalOf(receiver, receiver, callText(file, call))
+		read.whole, read.code = call, call.Arguments()
+
+		return []*traversal{read}
+	}
+
 	kind := analyzer.collectionOf(current)
 	isIterator := kind == noCollection && analyzer.isIterable(receiver) &&
 		(!isNameOrText || slices.Contains([]string{

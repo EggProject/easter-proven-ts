@@ -53,6 +53,7 @@ func (edits *fileEdits) guardHelpersSource() string {
 		{edits.elementsSource, edits.copiesSteps},
 		{edits.callbackSource, edits.checksCallbacks},
 		{edits.limitSource, edits.checksLimits},
+		{edits.walkSource, edits.checksWalks},
 	} {
 		if helper.isNeeded {
 			source.WriteString(helper.source())
@@ -65,7 +66,7 @@ func (edits *fileEdits) guardHelpersSource() string {
 // stopsLoops reports whether a check can stop a loop.
 func (edits *fileEdits) stopsLoops() bool {
 	return edits.asksSizes() || edits.checksTypes || edits.checksFound || edits.checksLimits ||
-		edits.checksPlaces || edits.countsWalks
+		edits.checksPlaces || edits.countsWalks || edits.checksWalks
 }
 
 // asksSizes reports whether a check asks for the size of a value.
@@ -103,10 +104,17 @@ func (edits *fileEdits) typedSource() string {
 	return functionKeyword + edits.prefix + typedHelper +
 		"(held: any, kind: number, " + violationPlace + resultStart +
 		"return typeof held === \"string\" || kind === " + strconv.Itoa(int(isList)) + " && " +
-		edits.prefix + isArrayHelper + "()(held) || kind !== " + strconv.Itoa(int(isText)) + " && " +
-		edits.prefix + isViewHelper + "()(held) || " +
+		edits.prefix + isArrayHelper + "()(held) || (kind === " + strconv.Itoa(int(isView)) + " || kind === " +
+		strconv.Itoa(int(isList)) + ") && " +
+		edits.prefix + isViewHelper + "()(held) || " + countedTest() +
 		edits.isMissing() + " ? held : " +
 		edits.prefix + grewHelper + "(name, location, \"the value is not what its type says\"); } "
+}
+
+// countedTest is the condition that a value has the length of a collection of a page.
+func countedTest() string {
+	return "kind === " + strconv.Itoa(int(isPageList)) + " && typeof held?.length === \"number\" && " +
+		"held.length % 1 === 0 && held.length >= 0 && held.length <= " + strconv.Itoa(longestArray) + " || "
 }
 
 // placedSource is the helper that checks the place that indexOf of a list gives: -1, or an integer
@@ -119,13 +127,32 @@ func (edits *fileEdits) placedSource() string {
 		edits.prefix + grewHelper + "(name, location, \"a search gives a place in front of its start\"); } "
 }
 
+// sizeSource is the helper that gives the size of a value. The lists of names and values of the
+// platform, such as Headers, have none: their names are counted.
 func (edits *fileEdits) sizeSource() string {
-	return functionKeyword + edits.prefix + sizeHelper + heldParameter + violationPlace + "): number { " +
+	counted := "held.length"
+	if edits.countsPairs {
+		counted = "held.length !== " + edits.missing() + " || typeof held.keys !== \"function\" ? held.length : " +
+			edits.prefix + pairsHelper + "(held)"
+	}
+
+	return edits.pairsSource() + functionKeyword + edits.prefix + sizeHelper + heldParameter + violationPlace + "): number { " +
 		"const isView = " + edits.prefix + isViewHelper + "()(held); const size: unknown = " +
 		"isView ? held.buffer.maxByteLength ?? held.byteLength : " + edits.prefix + isArrayHelper +
-		"()(held) || held.size === " + edits.missing() + " ? held.length : held.size; " +
+		"()(held) || held.size === " + edits.missing() + " ? " + counted + " : held.size; " +
 		"return typeof size === \"number\" && size <= (isView ? " + strconv.Itoa(longestBuffer) + " : " +
 		strconv.Itoa(longestArray) + ") ? size : " + edits.stops() + "} "
+}
+
+// pairsSource is the helper that counts the names of a value without a size. It stops where no list
+// can be longer.
+func (edits *fileEdits) pairsSource() string {
+	if !edits.countsPairs {
+		return ""
+	}
+
+	return functionKeyword + edits.prefix + pairsHelper + "(held: any): number { const names = held.keys(); let size = 0; " +
+		"while (size <= " + strconv.Itoa(longestArray) + " && !names.next().done) { size++; } return size; } "
 }
 
 func (edits *fileEdits) mappedSource() string {
@@ -191,6 +218,8 @@ func (edits *fileEdits) limitSource() string {
 		"(direction === " + strconv.Itoa(int(neverRises)) + " ? value > before : " +
 		"direction === " + strconv.Itoa(int(neverFalls)) + " ? value < before : " +
 		"direction === " + strconv.Itoa(int(fallsAlways)) + " ? !(value < before && value >= 0 && value % 1 === 0) : " +
+		"direction === " + strconv.Itoa(int(risesAlways)) + " ? !(value > before && value <= " +
+		strconv.Itoa(longestArray) + " && value % 1 === 0) : " +
 		"before === " + edits.missing() + " ? value > " + strconv.Itoa(longestArray) + " : value !== before)) { " +
 		edits.stops() + "} return value; } "
 }

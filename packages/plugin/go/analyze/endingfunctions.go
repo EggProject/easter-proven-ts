@@ -237,7 +237,7 @@ func endingFunctions() map[string]endingFunction {
 
 	for _, group := range slices.Concat(
 		constructingFunctions(), symbolFunctions(), plainFunctions(), platformFunctions(), webConstructors(),
-		pageConstructors(), nodeFunctions(),
+		pageConstructors(), nodeFunctions(), pageCollectionFunctions(),
 	) {
 		function := group.behaviour
 		function.clause = group.prefix

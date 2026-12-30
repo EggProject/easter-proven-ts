@@ -354,6 +354,8 @@ const (
 	// fixedCollection is a value that never gets a further element: a text or a
 	// typed array.
 	fixedCollection
+	// pageCollection is a collection that a page declares, such as the children of an element.
+	pageCollection
 )
 
 // collectionOf is the kind of value a type stands for. The names are the ones of
@@ -373,7 +375,11 @@ func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
 		return listCollection
 	}
 
-	return collectionOfLibrary(current.Symbol())
+	if kind := collectionOfLibrary(current.Symbol()); kind != noCollection {
+		return kind
+	}
+
+	return analyzer.collectionOfPage(current)
 }
 
 // collectionOfLibrary is collectionOf for the name of a type.
@@ -430,7 +436,7 @@ func (analyzer *Analyzer) isCollectionType(current *shimchecker.Type) bool {
 
 	return len(members) > settings.EmptyLength &&
 		!slices.ContainsFunc(members, func(member *shimchecker.Type) bool {
-			return analyzer.collectionOf(member) == noCollection
+			return slices.Contains([]collection{noCollection, pageCollection}, analyzer.collectionOf(member))
 		})
 }
 
@@ -554,6 +560,10 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 	if place != "" && len(kinds) > settings.EmptyLength {
 		return "the program can replace an operation of the built-in lists at " + place + ", so " +
 			nodeText(sourceFileOf(iterable), iterable) + " can have elements without an end"
+	}
+
+	if search.analyzer.holdsPageCollection(current) {
+		return search.growthOfPage(iterable)
 	}
 
 	if slices.ContainsFunc(kinds, func(kind collection) bool { return kind != fixedCollection }) {

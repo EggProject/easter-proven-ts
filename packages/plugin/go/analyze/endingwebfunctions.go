@@ -16,6 +16,7 @@ const (
 	formDataName    = "FormData"
 	headersName     = "Headers"
 	nodeName        = "Node"
+	storageName     = "Storage"
 	documentPart    = "document-"
 	elementPart     = "element-"
 	nodePart        = "node-"
@@ -58,7 +59,7 @@ func pageWriters() []endingGroup {
 	return slices.Concat(elementWriters(), eventRaisers(), []endingGroup{
 		{headersName, settings.FetchAddress + "#dom-headers-", "append delete set", texts},
 		{formDataName, settings.FormDataAddress + "#dom-formdata-", "append delete set", texts},
-		{"Storage", pages + "webstorage.html#dom-storage-", "clear removeItem setItem", texts},
+		{storageName, pages + "webstorage.html#dom-storage-", "clear removeItem setItem", texts},
 		{
 			elementTypeName,
 			settings.LayoutViewAddress + "#dom-element-",
@@ -107,6 +108,12 @@ func elementWriters() []endingGroup {
 		{elementTypeName, document + elementPart, "insertAdjacentText removeAttribute removeAttributeNS " +
 			"setAttribute setAttributeNS toggleAttribute", texts},
 		{"DOMTokenList", document + "domtokenlist-", "add remove replace toggle", texts},
+		{"HTMLSelectElement", settings.WebPagesAddress + "form-elements.html#dom-select-", "add", inserts},
+		{"HTMLSelectElement", settings.WebPagesAddress + "form-elements.html#dom-select-", "remove", texts},
+		{"HTMLTableElement", settings.WebPagesAddress + "tables.html#dom-table-", "createCaption createTBody " +
+			"createTFoot createTHead deleteCaption deleteRow deleteTFoot deleteTHead insertRow", texts},
+		{"HTMLTableRowElement", settings.WebPagesAddress + "tables.html#dom-tr-", "deleteCell insertCell", texts},
+		{"HTMLTableSectionElement", settings.WebPagesAddress + "tables.html#dom-tbody-", "deleteRow insertRow", texts},
 	}
 }
 
@@ -207,7 +214,7 @@ func exchangeFunctions() []endingGroup {
 		{"Crypto", settings.CryptographyAddress + "#Crypto-method-", "randomUUID", reads},
 		{"SubtleCrypto", settings.CryptographyAddress + "#SubtleCrypto-method-", "decrypt deriveBits deriveKey " +
 			"digest encrypt exportKey generateKey importKey sign unwrapKey verify wrapKey", reads},
-		{"Storage", pages + "webstorage.html#dom-storage-", "getItem key", reads},
+		{storageName, pages + "webstorage.html#dom-storage-", "getItem key", reads},
 		{"History", pages + "nav-history-apis.html#dom-history-", "back forward go", reads},
 		{
 			performanceTypeName,

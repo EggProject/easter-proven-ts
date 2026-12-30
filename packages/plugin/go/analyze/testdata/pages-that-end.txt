@@ -235,3 +235,66 @@ export function show(root: HTMLElement): void { root.innerHTML = '<button onclic
 
 === load as a word
 export function show(root: HTMLElement): void { root.insertAdjacentHTML("beforeend", "<p>the onload event</p>"); }
+
+=== each append
+export function f(node: Element): void { node.childNodes.forEach((child: ChildNode): void => { node.append(child.nodeName); }); }
+
+=== query all
+export function f(node: Element): void { for (const item of node.querySelectorAll("li")) { item.classList.add("a"); } }
+
+=== query all appended
+export function f(node: Element): void { for (const item of node.querySelectorAll("li")) { item.after(document.createElement("li")); } }
+
+=== children read
+export function f(node: Element): string[] { return [...node.children].map((child: Element): string => child.tagName); }
+
+=== files
+export function f(files: FileList): number { let sum = 0; for (const file of files) { sum += file.size; } return sum; }
+
+=== form data
+export function f(data: FormData): string[] { const all: string[] = []; for (const [name] of data) { all.push(name); } return all; }
+
+=== headers
+export function f(headers: Headers): string[] { return [...headers.keys()]; }
+
+=== parameters each
+export function f(parameters: URLSearchParams): void { parameters.forEach((value: string, name: string): void => { console.log(name, value); }); }
+
+=== index over a query
+export function f(node: Element): void { const items = node.querySelectorAll("li"); for (let index = 0; index < items.length; index += 1) { items[index]?.remove(); } }
+
+=== index over a storage
+export function f(): string[] { const all: string[] = []; for (let index = 0; index < localStorage.length; index += 1) { all.push(localStorage.key(index) ?? ""); } return all; }
+
+=== first child
+export function f(node: Element): void { while (node.firstChild) { node.firstChild.remove(); } }
+
+=== first child removed
+export function f(node: Element): void { while (node.firstChild !== null) { node.removeChild(node.firstChild); } }
+
+=== last child in a chain
+export function f(node: Element): void { while (node.hasChildNodes()) { node.lastChild?.remove(); } }
+
+=== children moved
+export function f(node: Element, target: Element): void { while (node.firstChild) { target.append(node.firstChild); } }
+
+=== children length
+export function f(node: Element): void { while (node.children.length > 0) { node.children[0]?.remove(); } }
+
+=== first child assigned
+export function f(node: Element): void { let child: ChildNode | null; while ((child = node.firstChild) !== null) { child.remove(); } }
+
+=== options
+export function f(select: HTMLSelectElement): void { while (select.options.length > 0) { select.remove(0); } }
+
+=== rows
+export function f(table: HTMLTableElement): void { while (table.rows.length > 1) { table.deleteRow(1); } }
+
+=== parents
+export function f(node: Element): string[] { const path: string[] = []; let current: Element | null = node; while (current !== null) { path.push(current.tagName); current = current.parentElement; } return path; }
+
+=== siblings
+export function f(node: Element): number { let count = 0; for (let current = node.nextElementSibling; current !== null; current = current.nextElementSibling) { count += 1; } return count; }
+
+=== siblings removed
+export function f(node: Element): void { let current = node.nextSibling; while (current) { const next = current.nextSibling; current.remove(); current = next; } }
