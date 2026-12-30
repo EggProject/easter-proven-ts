@@ -274,14 +274,20 @@ func (search *keySearch) keepsName(mention *shimast.Node) bool {
 		return false
 	}
 
+	return !search.analyzer.isGivenToPredicate(mention)
+}
+
+// isGivenToPredicate reports whether a mention is an argument of a function that can have a
+// type predicate, which gives a variable a type without a proof.
+func (analyzer *Analyzer) isGivenToPredicate(mention *shimast.Node) bool {
 	placed := outerParent(mention)
 	if placed.parent.Kind != shimast.KindCallExpression || placed.parent.Expression() == placed.child {
-		return true
+		return false
 	}
 
-	signature := search.analyzer.checker.GetResolvedSignature(placed.parent)
+	signature := analyzer.checker.GetResolvedSignature(placed.parent)
 
-	return signature != nil && signature.Declaration() != nil && predicateOf(signature.Declaration()) == nil
+	return signature == nil || signature.Declaration() == nil || predicateOf(signature.Declaration()) != nil
 }
 
 // holdsNames reports whether every value of a list or an object is named: of a

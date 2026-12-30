@@ -106,7 +106,7 @@ func (analyzer *Analyzer) isPureMethod(access *shimast.Node) bool {
 	name := access.AsPropertyAccessExpression().Name()
 
 	switch name.Text() {
-	case "exec", "test", formatMethod:
+	case matchMethod, "test", formatMethod:
 		return analyzer.isGlobalLibrary(name)
 	default:
 		return false

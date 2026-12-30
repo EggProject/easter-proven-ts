@@ -474,7 +474,7 @@ func absorbsIntersection(member *shape) bool {
 }
 
 func isNullish(current *shape) bool {
-	return current.kind == shapeLiteral && (current.literal == undefinedText || current.literal == "null")
+	return current.kind == shapeLiteral && (current.literal == undefinedText || current.literal == nullText)
 }
 
 // addsNothing reports whether every value of the shape member is one of part.

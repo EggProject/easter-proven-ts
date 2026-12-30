@@ -53,6 +53,9 @@ func (analyzer *Analyzer) collectGuard(call *shimast.Node) {
 // prototypeMember is the member of a class whose type is the type of its objects.
 const prototypeMember = "prototype"
 
+// nameMember is the name of a function or of an error.
+const nameMember = "name"
+
 // hasOnlyOwnObjects reports whether every object of the type of a class was made
 // by the class or a subclass, so that instanceof never says no of one: it has a
 // private or protected member, which no other object can have.

@@ -599,7 +599,7 @@ func (analyzer *Analyzer) collectDescriptorField(target writtenMember, property 
 // descriptorKinds are the fields of a property descriptor that hold a
 // function, and what runs it.
 func descriptorKinds() map[string]memberKind {
-	return map[string]memberKind{getMethod: getterMember, "set": setterMember, "value": calledMember}
+	return map[string]memberKind{getMethod: getterMember, "set": setterMember, valueName: calledMember}
 }
 
 // collectDescribed adds what one field of a property descriptor holds.

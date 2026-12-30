@@ -107,6 +107,7 @@ func (prover *prover) plainCall(
 		result = prover.withSplit(result, prover.resultSplit(node, callee, receiver))
 	} else {
 		result = prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
+		prover.awaitProvenByPackage(node, result)
 	}
 
 	if effects != nil {

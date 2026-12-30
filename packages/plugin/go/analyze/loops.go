@@ -183,6 +183,13 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 	specification.changes = prover.analyzer.canChange(specification.node)
 	loopsBefore, readByIndex := len(prover.loops), prover.readByIndex
 
+	if len(specification.carried) > settings.EmptyLength {
+		prover.assumeAllAwaited()
+
+		prover.carryingLoops++
+		defer func() { prover.carryingLoops-- }()
+	}
+
 	var (
 		current *loop
 		exit    loopExit

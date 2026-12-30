@@ -41,7 +41,7 @@ flowchart TD
 - The part that breaks is named by its path: `return value.items[].quantity of addItem` is the field `quantity` of any element, `argument prices[1] of count in countNegative` is the second listed element.
 - `hypotheses` lists what the plugin knows about the inputs. A fact you expect and do not find there is the fact to add, as a type or as a guard.
 - After `CP001` or `CP002` is repaired, new `CP100` and `CP200` errors can appear: a function is proven only when its types are complete.
-- The same code gives the same answer on every run. Running again changes nothing. Renaming a variable changes nothing either, except when its name is the other spelling in [the program also writes this name as ...](#the-reason-is-the-program-also-writes-this-name-as-).
+- The same code gives the same answer on every run, unless z3 stopped without an answer. When a message has the reason [`the solver failed`](#the-reason-is-the-solver-failed), run the check again before you repair any other message. A `CP200` about a loop can have this cause without such a message ([#223](https://github.com/EggProject/easter-proven-ts/issues/223)). Renaming a variable changes nothing either, except when its name is the other spelling in [the program also writes this name as ...](#the-reason-is-the-program-also-writes-this-name-as-).
 - No idea left: leave the build red. Report the code, the `file:line` and what you tried.
 
 Each example leaves out its `import type` line.
@@ -124,6 +124,8 @@ Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests
 ## CP100
 
 z3 found inputs that make a value break its condition. The values in `counterexample` satisfy every type in the signature, so a caller may pass them. Repair the function for exactly these values, and keep the result right for all others.
+
+When the message names a function `of the package`, and `at` a file in `node_modules`, the JavaScript of an installed package breaks the type that the package declares. Do not edit that file: [The JavaScript of a package](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#the-javascript-of-a-package) has the steps.
 
 Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper.
 
@@ -607,7 +609,7 @@ Source: [the check](https://github.com/EggProject/easter-proven-ts/blob/main/pac
 
 ### The reason is `the solver failed`
 
-The z3 binary did not run. Reinstall the plugin with its optional dependencies.
+The z3 binary did not run, or it stopped without an answer. Run the check again; when the message stays, reinstall the plugin with its optional dependencies.
 
 Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/report.go).
 

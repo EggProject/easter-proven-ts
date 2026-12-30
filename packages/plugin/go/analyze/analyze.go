@@ -23,7 +23,8 @@ import (
 
 // The lengths, positions and signs the analysis compares with and indexes by.
 const (
-	singleArgument = 1
+	singleArgument  = 1
+	singleStatement = 1
 	// A for...of declares one variable, and values.map is tracked for a
 	// callback of at most one parameter.
 	singleDeclaration = 1
@@ -72,6 +73,18 @@ const moduleTopLevel = "module top level"
 // Result is the outcome of analysing a Program.
 type Result struct {
 	Rewritten map[string]string
+	// PackageFiles are the SHA-256 digests of the files of installed packages that the
+	// proofs rest on, by their paths. A file that must stay absent has an empty digest.
+	PackageFiles map[string]string
+	// UnprovenPackages say for each function of an installed package that the project
+	// calls why its code does not prove the declared result, which stays believed. A
+	// function with several signatures, or whose result is no number, text or boolean, is
+	// not among them: its code is not read.
+	// SHORTCUT: no message says so; all of them are CP200 when issue 208 is done.
+	UnprovenPackages []string
+	// PackagesError is why the program of the packages could not be closed, or nil. No proof
+	// rests on it, because the program only reads files.
+	PackagesError error
 	// Files are the analysed files.
 	Files       []*shimast.SourceFile
 	Diagnostics []driver.Diagnostic
@@ -233,6 +246,8 @@ type Analyzer struct {
 	// nameUses remembers for each file what its names are used for (usesIn), and
 	// objectNames the answers of givesObject.
 	nameUses map[*shimast.SourceFile]*nameUses
+	// believedEnds has for each file what ends the code before it only by a type (endsByType).
+	believedEnds map[*shimast.SourceFile][]*shimast.Node
 	// symbols are the answers of valueSymbol.
 	symbols map[*shimast.Node]*shimast.Symbol
 	// noVariables is the empty set that the sets of written variables come from
@@ -251,6 +266,8 @@ type Analyzer struct {
 	constants *constantUses
 	// reportedPlaces remembers for a function what placesReported found.
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
+	// common is what was read of the CommonJS files of installed packages.
+	common *commonFiles
 	// mentions are the places of a file that write a name, by the variable it names.
 	mentions map[writtenName]map[*shimast.Symbol][]*shimast.Node
 	// namedVariables is what is known about the variables that keys come from.
@@ -258,6 +275,8 @@ type Analyzer struct {
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
+	// packages are the functions of installed packages that the project calls.
+	packages *packageCode
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
@@ -282,7 +301,7 @@ func New(
 	options configuration.Options,
 	solver *smt.Solver,
 ) *Analyzer {
-	return &Analyzer{
+	analyzer := &Analyzer{
 		strangerAnswers:   newStrangerAnswers(),
 		objectAnswers:     newObjectAnswers(),
 		concealedAnswers:  newConcealedAnswers(),
@@ -307,33 +326,36 @@ func New(
 		readonlyTypes:     map[*shimchecker.Type]bool{},
 		underKeys:         map[*shape]bool{},
 		reported:          map[string]bool{},
-		forms:             nil,
-		implicit:          nil,
-		effects:           newEffectsInference(),
-		mentions:          map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
-		namedVariables:    map[askedVariable]namedVariable{},
-		nameUses:          map[*shimast.SourceFile]*nameUses{},
-		symbols:           map[*shimast.Node]*shimast.Symbol{},
-		noVariables:       newSharedMap[*shimast.Symbol, bool](),
-		changeOwners:      newChangeOwners(),
-		objectNames:       map[objectName]bool{},
-		leavingBlocks:     map[*shimast.Node]bool{},
-		trusted:           map[*shimast.Symbol]bool{},
-		constants:         nil,
+		forms:             nil, implicit: nil,
+		effects:        newEffectsInference(),
+		mentions:       map[writtenName]map[*shimast.Symbol][]*shimast.Node{},
+		namedVariables: map[askedVariable]namedVariable{},
+		nameUses:       map[*shimast.SourceFile]*nameUses{},
+		believedEnds:   map[*shimast.SourceFile][]*shimast.Node{},
+		symbols:        map[*shimast.Node]*shimast.Symbol{},
+		noVariables:    newSharedMap[*shimast.Symbol, bool](),
+		changeOwners:   newChangeOwners(),
+		objectNames:    map[objectName]bool{},
+		leavingBlocks:  map[*shimast.Node]bool{},
+		trusted:        map[*shimast.Symbol]bool{},
+		constants:      nil, common: nil,
 		unchanged:         map[*shimast.Symbol]bool{},
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:         true,
 		runtimeChecks:     true,
 		library:           nil,
+		packages:          newPackageCode(),
 		diagnostics:       nil,
 		proved:            noneProved,
 		depth:             settings.EmptyLength,
 		assumedFrom:       nothingAssumed,
 		detachedReceivers: nil,
-		everyValue:        anythingShape(),
-		plainValue:        anythingShape(),
-		assignedIn:        map[*shimast.Node]map[string]bool{},
+		everyValue:        anythingShape(), plainValue: anythingShape(),
+		assignedIn: map[*shimast.Node]map[string]bool{},
 	}
+	analyzer.common = newCommonFiles(analyzer)
+
+	return analyzer
 }
 
 func newResolvedTypes() resolvedTypes {
@@ -409,7 +431,10 @@ func (analyzer *Analyzer) WithoutRuntimeChecks() *Analyzer {
 
 // Run analyses every project file.
 func (analyzer *Analyzer) Run() *Result {
-	result := &Result{Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved}
+	result := &Result{
+		Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved, PackageFiles: nil,
+		UnprovenPackages: nil, PackagesError: nil,
+	}
 
 	analyzer.checkSources()
 	analyzer.checkCompilerOptions()
@@ -419,6 +444,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 	analyzer.checkEncodings()
 	analyzer.checkFieldNames()
+	result.PackagesError = analyzer.provePackageCode()
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
@@ -444,6 +470,8 @@ func (analyzer *Analyzer) Run() *Result {
 
 	result.Diagnostics = analyzer.diagnostics
 	result.Proved = analyzer.proved
+	result.PackageFiles = analyzer.packages.digests
+	result.UnprovenPackages = analyzer.packages.unproven
 
 	return result
 }

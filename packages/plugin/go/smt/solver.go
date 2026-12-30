@@ -167,20 +167,35 @@ func (solver *Solver) Check(query *Query) (Result, error) {
 	return parseOutput(output, query)
 }
 
+// WithLimit is the same z3 with another limit of its steps.
+func (solver *Solver) WithLimit(limit uint64) *Solver {
+	return &Solver{open: solver.opened, Path: "", Rlimit: limit}
+}
+
 // run runs z3 on a script.
 func (solver *Solver) run(script string) (string, error) {
+	path, openError := solver.opened()
+	if openError != nil {
+		return "", &UnavailableError{Cause: openError}
+	}
+
+	return runScript(path, script)
+}
+
+// opened is the path of z3, which the first query asks for.
+func (solver *Solver) opened() (string, error) {
 	if open := solver.open; open != nil {
 		solver.open = nil
 
 		path, openError := open()
 		if openError != nil {
-			return "", &UnavailableError{Cause: openError}
+			return "", openError
 		}
 
 		solver.Path = path
 	}
 
-	return runScript(solver.Path, script)
+	return solver.Path, nil
 }
 
 // limits are the options that bound the work and the memory of z3.
