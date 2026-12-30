@@ -1,0 +1,1 @@
+export function run(): number { const list: number[] = [1, 2]; const at = { index: 0 }; while (at.index < list.length) { at.index += 1; Object.defineProperty(list, list.length, { value: 1 }); } return list.length; }

@@ -1,0 +1,701 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/abort-listener.ts",
+        "line": 1,
+        "contains": ["End not proven for controller.abort() in step."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/abstract-with-own.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion Worker.run -> One.go -> Worker.run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/apply-a-callback.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion run -> (anonymous function) -> run."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/apply-e-define.ts",
+        "line": 2,
+        "contains": ["[target, \"go\", { get: (): number => run() }] cannot be moved"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/apply-e-define.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion get -> run -> get."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-array-from-mapper.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-array-from-mapper.ts",
+        "line": 1,
+        "contains": ["End not proven for the call Array.from(...) in show."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/back-array-from.ts",
+        "line": 1,
+        "contains": ["Endless recursion: show -> show calls itself again with the same arguments."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-array-from.ts",
+        "line": 1,
+        "contains": ["End not proven for the call Array.from(...) in show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-clone-getter.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> a -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-console-format.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-console-getter.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> a -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-for-each.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the forEach loop in show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-for-each.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-from-async-then.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-from-async-then.ts",
+        "line": 1,
+        "contains": ["End not proven for the call Array.fromAsync(...) in show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-group-by-key.ts",
+        "line": 1,
+        "contains": [
+          "End not proven for the for...of over Map.groupBy([1], (): () => void => show).keys() in show."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-group-by-key.ts",
+        "line": 1,
+        "contains": ["End not proven for the call Map.groupBy(...) in show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-group-by-key.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-group-by.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-group-by.ts",
+        "line": 1,
+        "contains": ["End not proven for the call Map.groupBy(...) in show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-includes-convert.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/back-list-of.ts",
+        "line": 1,
+        "contains": ["Endless recursion: show -> show calls itself again with the same arguments."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-parse-reviver.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-promise-resolve.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> (anonymous function) -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-resolvers.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/back-resolvers.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> (anonymous function) -> show."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/back-weak-ref.ts",
+        "line": 1,
+        "contains": ["Endless recursion: show -> show calls itself again with the same arguments."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/compare-null-by-assertion.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion Path.toString -> Path.toString."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/compare-text.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion Path.toString -> Path.toString."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counter-define-list.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counter-define-list.ts",
+        "line": 1,
+        "contains": ["Contract not proven for value assigned to list[list.length] in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counter-reflect-set-length.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/custom-options.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion detail -> step -> detail."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/fact-reflect-set.ts",
+        "line": 2,
+        "contains": ["Contract not proven for return value of run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/failure-g-swap.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion Raising.go -> run -> Raising.go."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-define-key.ts",
+        "line": 4,
+        "contains": ["Contract not proven for value assigned to held[key] in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-define-key.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion get -> total -> get."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-define-properties.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion get -> total -> get."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-define.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion get -> total -> get."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-of-description.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion step -> value -> step."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-l-global.ts",
+        "line": 6,
+        "contains": ["End not proven for the for...of over list in f."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/global-v-declare-global.ts",
+        "line": 4,
+        "contains": ["Endless recursion: f -> go -> f calls itself again with the same arguments."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-v-declare-global.ts",
+        "line": 4,
+        "contains": ["End not proven for mine.go() in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/grow-search-self.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over object in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/headers-append.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion toString -> step -> toString."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/key-getter.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> total -> (anonymous function)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-of-reflect-set.ts",
+        "line": 1,
+        "contains": ["Contract not proven for value assigned to on[on.length] in grow."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-of-reflect-set.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-element.ts",
+        "line": 4,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-iterator.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for value assigned to list[Symbol.iterator] in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-iterator.ts",
+        "line": 4,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-prototype.ts",
+        "line": 3,
+        "contains": ["Contract not proven for value assigned to list[] in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-prototype.ts",
+        "line": 4,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-reflect-set-receiver.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> total -> (anonymous function)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/mixed-descriptor.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion size -> show -> size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/mixed-descriptor.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for (Object.getOwnPropertyDescriptor(own, \"size\")?.get as (() => number) | undefined)?.() in show."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/mixed-descriptor.ts",
+        "line": 2,
+        "contains": ["End not proven for Object.getOwnPropertyDescriptor(own, \"size\") in show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/mixed-element.ts",
+        "line": 1,
+        "contains": ["End not proven for the call Array.from(...) in show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/mixed-element.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-aug-callback.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion read -> read."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-x-class-callback.ts",
+        "line": 1,
+        "contains": ["End not proven for Item.prototype.fee() in read."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parent-create.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion size -> total -> size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parent-reflect-set-prototype-key.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion size -> total -> size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/prototype-w04.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the recursion new Raising -> run -> new Low -> new Raising."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/prototype-w06.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the recursion new Raising -> run -> new Low -> new Raising."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/prototype-w06.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for value assigned to Low[String(\"__proto__\")] in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/prototype-w06.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for value assigned to Low[String(\"__proto__\")] in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-array-of-pair.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/same-array-of-pair.ts",
+        "line": 1,
+        "contains": [
+          "list is used after it was moved into parameter this of Array.of at src/same-array-of-pair.ts:1"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-freeze-is-list.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-group-by.ts",
+        "line": 1,
+        "contains": ["End not proven for the call Map.groupBy(...) in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-group-by.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-reduce-start.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/setter-reflect.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion size -> step -> size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/share-define.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/super-constructor.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the recursion new Child -> new Other -> step -> new Child."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-of-the-project.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion run -> start -> run."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/this-of-the-project.ts",
+        "line": 3,
+        "contains": ["own cannot be moved"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/this-of-the-project.ts",
+        "line": 3,
+        "contains": ["own cannot be moved"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/this-of-the-project.ts",
+        "line": 4,
+        "contains": ["own cannot be moved"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/this-of-the-project.ts",
+        "line": 4,
+        "contains": ["own cannot be moved"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-here-define-properties.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-here-define-properties.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-assigned-inside.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion show -> (anonymous function) -> show."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/typeof-assigned-inside.ts",
+        "line": 3,
+        "contains": ["(mine as number) cannot be moved"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-or-true.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-other-name.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion show -> show."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-assertion.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to item as object[\"cost\"] in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-define-all.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to item.cost in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-define-getter.ts",
+        "line": 5,
+        "contains": ["Contract not proven for value assigned to item[\"cost\"] in run."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-define.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to item[\"cost\"] in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-delete.ts",
+        "line": 5,
+        "contains": ["Contract not proven for value assigned to item[\"cost\"] in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-helper-object.ts",
+        "line": 5,
+        "contains": ["Contract not proven for value assigned to on[\"cost\"] in put."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/value-helper-object.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into parameter on of put at src/value-helper-object.ts:6, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-list-length.ts",
+        "line": 5,
+        "contains": ["Contract not proven for value assigned to list[\"length\"] in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-list-length.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of run."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-list-set.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to list[0] in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-module-set.ts",
+        "line": 6,
+        "contains": [
+          "Contract violated: value assigned to item[\"cost\"] in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-parent.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to offer.discount in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-record-define.ts",
+        "line": 5,
+        "contains": ["Contract not proven for initial value of variable all in run."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-record-define.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to all[\"a\"] in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-set-key.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to item[key] in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-set-key.ts",
+        "line": 5,
+        "contains": ["Contract not proven for value assigned to item[key] in run."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-set-receiver.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to item[\"cost\"] in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-set.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: value assigned to item[\"cost\"] in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-symbol.ts",
+        "line": 6,
+        "contains": [
+          "Contract violated: value assigned to item[mark] in run can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-symbol.ts",
+        "line": 6,
+        "contains": ["Contract not proven for value assigned to item[mark] in run."]
+      }
+    ]
+  }
+}

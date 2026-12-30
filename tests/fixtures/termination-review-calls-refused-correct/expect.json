@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-resolve-function.ts",
+        "line": 2
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/response-parameter.ts",
+        "line": 1
+      }
+    ]
+  }
+}

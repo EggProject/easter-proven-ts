@@ -1,0 +1,1 @@
+export function run(): number { const list: number[] = [1, 2, 3]; const other: number[] = (Map.groupBy([list], (): number => 1).get(1)?.[0] ?? []); for (const one of list) { other.push(one); } return other.length; }
