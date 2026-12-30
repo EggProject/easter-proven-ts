@@ -55,8 +55,14 @@ func (found *structures) writeChecks(changes []*fileEdits) {
 	}
 
 	for _, loop := range found.inOrder(slices.Collect(maps.Keys(found.loops))) {
-		if walked := found.loops[loop]; walked.isEnded {
+		walked := found.loops[loop]
+
+		switch {
+		case walked.visited != nil:
+			found.writeVisitedCheck(byFile[sourceFileOf(loop)], loop, walked.visited)
+		case walked.isEnded:
 			found.writeLoopCheck(byFile[sourceFileOf(loop)], loop, walked)
+		default:
 		}
 	}
 }

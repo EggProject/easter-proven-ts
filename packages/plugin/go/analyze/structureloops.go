@@ -18,7 +18,9 @@ type loopStructure struct {
 	missing *obstacle
 	// taken is the element that a round takes from a walked list, or nil.
 	taken *takenElement
-	names []string
+	// visited is what a walk with a Set of the visited values counts, or nil for every other loop.
+	visited *visitedLoop
+	names   []string
 	// repeats is how often a round can put the same part into the walked list, or 0 when the
 	// walked variable is no list.
 	repeats int
@@ -27,7 +29,7 @@ type loopStructure struct {
 
 // ofLoop decides whether a loop ends because it walks a structure: a variable gets a part
 // of its own value in every round, or a list gives away an element in every round and
-// gets only parts of it.
+// gets only parts of it. A walk that notes in a Set what it has visited ends on every graph.
 func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 	if known, isKnown := found.loops[loop]; isKnown {
 		return known
@@ -35,10 +37,15 @@ func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 
 	judged := loopStructure{
 		value: nil, names: nil, missing: nil, taken: nil, isEnded: false, repeats: settings.EmptyLength,
+		visited: nil,
 	}
 
-	if loop.Kind == shimast.KindWhileStatement || loop.Kind == shimast.KindForStatement ||
-		loop.Kind == shimast.KindDoStatement {
+	if isLoop(loop) && loop.Kind != shimast.KindForInStatement {
+		judged.visited = found.endsVisited(loop)
+		judged.isEnded = judged.visited != nil
+	}
+
+	if !judged.isEnded && isLoop(loop) && loop.Kind != shimast.KindForInStatement {
 		if walked := found.walkIn(loop); walked != nil {
 			judged = found.judgeWalk(loop, walked)
 		}
@@ -51,6 +58,10 @@ func (found *structures) ofLoop(loop *shimast.Node) loopStructure {
 
 // walkIn finds the walk of a loop, or nil.
 func (found *structures) walkIn(loop *shimast.Node) *loopWalk {
+	if loop.Kind == shimast.KindForOfStatement {
+		return found.walkedList(loop)
+	}
+
 	for _, find := range []func(*shimast.Node) *loopWalk{found.walkedVariable, found.walkedList} {
 		if walked := find(loop); walked != nil {
 			return walked
@@ -73,11 +84,15 @@ type loopWalk struct {
 func (found *structures) judgeWalk(loop *shimast.Node, walked *loopWalk) loopStructure {
 	judged := loopStructure{
 		value: walked.variable, names: walked.names, missing: found.unchangedNames(walked.names), isEnded: false,
-		repeats: walked.repeats, taken: walked.taken,
+		repeats: walked.repeats, taken: walked.taken, visited: nil,
 	}
 
 	if judged.missing == nil && walked.repeats > settings.EmptyLength {
 		judged.missing = found.filledElsewhere(loop, walked.variable)
+	}
+
+	if judged.missing == nil && walked.repeats > settings.EmptyLength {
+		judged.missing = found.movedElsewhere(loop, walked)
 	}
 
 	if judged.missing == nil {

@@ -19,6 +19,8 @@ type takenElement struct {
 	place *shimast.Node
 	// paths lead to the parts of the element that a round puts into the list.
 	paths []*structuralPath
+	// isByPlace says that the element stays in the list (takenByPlace).
+	isByPlace bool
 }
 
 // repeats is how often the parts behind one field of the element can go into the list in one round.
@@ -50,9 +52,14 @@ func (search *stepSearch) repeats(paths []*structuralPath) int {
 // Dershowitz and Manna, which has no endless way down
 // (https://en.wikipedia.org/wiki/Dershowitz%E2%80%93Manna_ordering).
 func (found *structures) walkedList(loop *shimast.Node) *loopWalk {
-	for _, taken := range found.takenIn(loop) {
+	var taking []*takenElement
+	if loop.Kind != shimast.KindForOfStatement {
+		taking = found.takenIn(loop)
+	}
+
+	for _, taken := range slices.Concat(taking, found.takenByPlace(loop)) {
 		list := found.listVariable(taken.list)
-		if list == nil || !found.endsWithout(loop, taken, list) {
+		if list == nil || !found.endsWhenTaken(loop, taken, list) {
 			continue
 		}
 
@@ -62,6 +69,11 @@ func (found *structures) walkedList(loop *shimast.Node) *loopWalk {
 	}
 
 	return nil
+}
+
+// endsWhenTaken reports whether a loop ends when its list has no element that no round has had.
+func (found *structures) endsWhenTaken(loop *shimast.Node, taken *takenElement, list *shimast.Symbol) bool {
+	return taken.isByPlace || found.endsWithout(loop, taken, list)
 }
 
 // takenIn are the elements that every round of a loop takes from a list.
@@ -92,7 +104,7 @@ func (found *structures) takenByStep(loop *shimast.Node) *takenElement {
 		return nil
 	}
 
-	return &takenElement{list: poppedList(next), variable: symbol, place: nil, paths: nil}
+	return &takenElement{list: poppedList(next), variable: symbol, place: nil, paths: nil, isByPlace: false}
 }
 
 // assignmentWith is the plain assignment to a variable that is asked for among the parts of an
@@ -166,7 +178,7 @@ func (found *structures) takenByStatement(loop, statement *shimast.Node) []*take
 		if found.keepsTaken(declaration) {
 			all = append(all, &takenElement{
 				list: poppedList(declaration.Initializer()), variable: declaration.Symbol(),
-				place: statement, paths: nil,
+				place: statement, paths: nil, isByPlace: false,
 			})
 		}
 	}
@@ -191,6 +203,7 @@ func (found *structures) takenBy(loop, assignment, place *shimast.Node) *takenEl
 
 	return &takenElement{
 		list: poppedList(assignment.AsBinaryExpression().Right), variable: symbol, place: place, paths: nil,
+		isByPlace: false,
 	}
 }
 
@@ -381,7 +394,8 @@ func (found *structures) listVariable(list *shimast.Node) *shimast.Symbol {
 // keepsWalk judges one use of a list: it only looks at the list, puts parts into it, or gives it away
 // when the loop is over.
 func (search *stepSearch) keepsWalk(mention, loop *shimast.Node, walked *loopWalk) bool {
-	if !search.found.runsInPlace(mention, loop) || isWriteTarget(mention) {
+	if !search.found.runsInPlace(mention, loop) || isWriteTarget(mention) ||
+		walked.taken.isByPlace && isInside(mention, loop) && movesElements(mention) {
 		return false
 	}
 

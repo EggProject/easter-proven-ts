@@ -133,7 +133,7 @@ func (prover *prover) endOfRounds(current *loop, node *shimast.Node) loopEnd {
 		return end
 	}
 
-	isEnding := prover.hasMeasure(current, node)
+	isEnding := prover.hasMeasure(current, node) || prover.analyzer.structures.ofLoop(node).isEnded
 	prover.analyzer.noteEnd(node, isEnding)
 
 	if !isEnding {

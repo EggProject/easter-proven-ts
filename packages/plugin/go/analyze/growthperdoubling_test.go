@@ -271,6 +271,7 @@ func loopPrograms() []growingProgram {
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 	programs := slices.Concat(
 		repeatingPrograms(), chainedPrograms(), namesakePrograms(), lendingPrograms(), endingPrograms(), loopPrograms(),
+		graphPrograms(),
 	)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 

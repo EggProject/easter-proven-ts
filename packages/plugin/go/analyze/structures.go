@@ -22,6 +22,12 @@ type structures struct {
 	analyzer *Analyzer
 	// index are the places of the program that read or write parts.
 	index *partIndex
+	// stores are the places of the program that store values (storesIndex).
+	stores *storeIndex
+	// openSites remembers the calls that can run a function which the program does not show.
+	openSites map[*shimast.Node]bool
+	// codeParts remembers what a node runs (partOfCode).
+	codeParts map[*shimast.Node]*codePart
 	// unchanged remembers for a set of names which place can change a part.
 	unchanged map[string]*obstacle
 	// edges are the edges of the call graph that a proof has to look at.
@@ -62,7 +68,8 @@ type obstacle struct {
 
 func newStructures(analyzer *Analyzer) *structures {
 	found := &structures{
-		analyzer: analyzer, index: nil, unchanged: map[string]*obstacle{},
+		analyzer: analyzer, index: nil, stores: nil, openSites: nil,
+		codeParts: map[*shimast.Node]*codePart{}, unchanged: map[string]*obstacle{},
 		edges:  nil,
 		cycles: map[cycleQuestion]*obstacle{}, asked: nil, known: map[string]*structureObligation{},
 		settled: settings.EmptyLength, proven: nil, loops: map[*shimast.Node]loopStructure{},
