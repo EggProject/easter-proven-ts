@@ -279,10 +279,7 @@
         "code": "CP200",
         "file": "src/correct-text-of-element-getter.ts",
         "line": 6,
-        "contains": [
-          "End not proven for Object.defineProperty(made, 0, { get(): any { spoil(); return 1; } }) in make",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to made[0] in make"]
       },
       {
         "code": "CP100",

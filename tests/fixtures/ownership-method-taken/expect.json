@@ -13,8 +13,7 @@
         "file": "src/method-taken-from-object.ts",
         "line": 30,
         "contains": [
-          "End not proven for Object.defineProperty(Parcel.prototype, \"depth\", described()) in module top level",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
+          "Contract not proven for value assigned to Parcel.prototype[\"depth\"] in module top level"
         ]
       },
       {

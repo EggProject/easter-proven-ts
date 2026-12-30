@@ -624,7 +624,7 @@
         "code": "CP200",
         "file": "src/chosen.ts",
         "line": 3,
-        "contains": ["Contract not proven for end of the for...of loop in totalOwnFunctionWrong."]
+        "contains": ["End not proven for the for...of over values in totalOwnFunctionWrong."]
       },
       {
         "code": "CP403",
@@ -1903,10 +1903,12 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/recursion.ts",
         "line": 39,
-        "contains": ["Contract not proven for end of the while loop in fLoopConstantWrong."]
+        "contains": [
+          "Contract violated: end of the while loop in fLoopConstantWrong can break that every run of the loop ends"
+        ]
       },
       {
         "code": "CP200",

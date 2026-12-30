@@ -217,10 +217,10 @@
         "contains": ["Contract not proven for return value of changedWrong"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/reflect-set-borrowed.ts",
         "line": 8,
-        "contains": ["End not proven for Reflect.set(item, \"price\", -1) in spoil."]
+        "contains": ["Contract violated: value assigned to item[\"price\"] in spoil"]
       },
       {
         "code": "CP200",

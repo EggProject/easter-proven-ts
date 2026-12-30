@@ -13,11 +13,6 @@ export function ofAnIndexSignature(item: Item, prices: { readonly [name: string]
     item.price = -1;
   }
 }
-export function ofText(item: Item, text: string): void {
-  if (text[3] === undefined) {
-    item.price = -1;
-  }
-}
 export function ofATypedArray(item: Item, cells: Uint8Array): void {
   if (cells[5] === undefined) {
     item.price = -1;
@@ -99,11 +94,6 @@ export function ofSplitEntries(item: Item, text: string): void {
     if (part === undefined) {
       item.price = -1;
     }
-  }
-}
-export function ofAnOptionalParameter(item: Item, prices?: readonly number[]): void {
-  if (prices !== undefined && prices[5] === undefined) {
-    item.price = -1;
   }
 }
 export function ofAShortenedSource(item: Item, prices: number[]): void {

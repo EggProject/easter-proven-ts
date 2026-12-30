@@ -349,7 +349,7 @@
         "line": 13,
         "contains": [
           "End not proven for the for...of over inside[\"other\"](all) in readsThroughTheNamespace",
-          "the code that gives its elements is not known, so it may never say that it is done"
+          "the generator renamed may never end: all.push(value) at src/read-elsewhere.ts:14 can add an element to all during the traversal, and every added element is read too"
         ]
       },
       {

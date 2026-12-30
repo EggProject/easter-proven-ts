@@ -249,12 +249,6 @@
       {
         "code": "CP200",
         "file": "src/hidden-growth.ts",
-        "line": 61,
-        "contains": ["end of the for loop in onlyLength", "runForever of @easter-proven-ts/types"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/hidden-growth.ts",
         "line": 71,
         "contains": [
           "End not proven for the for...of over from in ownMember",

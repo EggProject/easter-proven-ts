@@ -75,6 +75,22 @@
       {
         "code": "CP403",
         "file": "src/given.ts",
+        "line": 47,
+        "contains": [
+          "readOnes is passed to readByPattern, which runs code that can change readOnes"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 48,
+        "contains": [
+          "readOnes is passed to readByPatternWithAnIndex, which runs code that can change readOnes"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
         "line": 49,
         "contains": ["readOnes is passed to readByAddition"]
       },
@@ -119,6 +135,32 @@
         "file": "src/given.ts",
         "line": 59,
         "contains": ["writtenOnes is passed to writtenByForOf"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 64,
+        "contains": ["names is passed to bySpread, which runs code that can change names"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 65,
+        "contains": [
+          "names is passed to bySpreadWithAnIndex, which runs code that can change names"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 66,
+        "contains": ["names is passed to byRest, which runs code that can change names"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/given.ts",
+        "line": 67,
+        "contains": ["names is passed to byRestWithAnIndex, which runs code that can change names"]
       },
       {
         "code": "CP403",

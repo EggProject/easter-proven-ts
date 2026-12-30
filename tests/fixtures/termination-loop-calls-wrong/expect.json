@@ -206,7 +206,7 @@
         "line": 3,
         "contains": [
           "End not proven for the for...of over items in consoleTable.",
-          "console.table(item) at src/console-table.ts:4 can add an element to items during the traversal, and every added element is read too"
+          "items.push(items[0]!) at src/console-table.ts:11 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -231,7 +231,7 @@
         "line": 3,
         "contains": [
           "End not proven for the for...of over items in dateValueOf.",
-          "new Date(item as unknown as number).getTime() at src/date-value-of.ts:4 can add an element to items during the traversal, and every added element is read too"
+          "items.push(items[0]!) at src/date-value-of.ts:12 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -256,7 +256,7 @@
         "line": 4,
         "contains": [
           "End not proven for the for...of over items in entriesGetter.",
-          "Object.entries(item) at src/entries-getter.ts:5 can add an element to items during the traversal, and every added element is read too"
+          "items.push(items[0]!) at src/entries-getter.ts:13 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -274,6 +274,12 @@
         "contains": [
           "items is used after it was captured by the function at src/entries-getter.ts:12, which can run after probe returns."
         ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/entries-getter.ts",
+        "line": 17,
+        "contains": ["items is passed to entriesGetter, which runs code that can change items"]
       },
       {
         "code": "CP200",
@@ -281,7 +287,7 @@
         "line": 4,
         "contains": [
           "End not proven for the for...of over items in errorCauseGetter.",
-          "new Error(\"x\", item) at src/error-cause-getter.ts:5 can add an element to items during the traversal, and every added element is read too"
+          "items.push(items[0]!) at src/error-cause-getter.ts:13 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -301,12 +307,18 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/error-cause-getter.ts",
+        "line": 17,
+        "contains": ["items is passed to errorCauseGetter, which runs code that can change items"]
+      },
+      {
         "code": "CP200",
         "file": "src/error-message-to-string.ts",
         "line": 3,
         "contains": [
           "End not proven for the for...of over items in errorMessageToString.",
-          "new Error(item as unknown as string) at src/error-message-to-string.ts:4 can add an element to items during the traversal, and every added element is read too"
+          "items.push(items[0]!) at src/error-message-to-string.ts:12 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -422,7 +434,7 @@
         "line": 3,
         "contains": [
           "End not proven for the for...of over items in groupByCallback.",
-          "Object.keys("
+          "items.push(text) at src/group-by-callback.ts:6 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -604,7 +616,7 @@
         "line": 3,
         "contains": [
           "End not proven for the for...of over items in maxValueOf.",
-          "Math.max(n, item as unknown as number) at src/max-value-of.ts:4 can add an element to items during the traversal, and every added element is read too"
+          "items.push(items[0]!) at src/max-value-of.ts:12 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -799,7 +811,7 @@
         "line": 4,
         "contains": [
           "End not proven for the for...of over items in proxyKeys.",
-          "Object.keys(item) at src/proxy-keys.ts:5 can add an element to items during the traversal, and every added element is read too"
+          "items.push(items[0]!) at src/proxy-keys.ts:16 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -875,26 +887,11 @@
       },
       {
         "code": "CP200",
-        "file": "src/recursive-method.ts",
-        "line": 5,
-        "contains": ["End not proven for the recursion Node1.walk -> get -> Node1.walk."]
-      },
-      {
-        "code": "CP200",
         "file": "src/reflect-apply.ts",
         "line": 3,
         "contains": [
           "End not proven for the for...of over items in reflectApply.",
           "Reflect.apply(items.push, items, [item]) at src/reflect-apply.ts:4 can add an element to items during the traversal, and every added element is read too"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-apply.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for Reflect.apply(items.push, items, [item]) in reflectApply.",
-          "the function that it calls is not known"
         ]
       },
       {
@@ -926,10 +923,7 @@
         "code": "CP200",
         "file": "src/reflect-set.ts",
         "line": 4,
-        "contains": [
-          "End not proven for Reflect.set(items, items.length, item) in reflectSet.",
-          "Reflect.set is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to items[items.length] in reflectSet."]
       },
       {
         "code": "CP200",
@@ -1067,7 +1061,7 @@
         "line": 3,
         "contains": [
           "End not proven for the for...of over items in stringToPrimitive.",
-          "String(item) at src/string-to-primitive.ts:4 can add an element to items during the traversal, and every added element is read too"
+          "items.push(items[0]!) at src/string-to-primitive.ts:12 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -1136,7 +1130,7 @@
         "line": 3,
         "contains": [
           "End not proven for the for...of over items in testToString.",
-          "/a/u.test(item as unknown as string) at src/test-to-string.ts:4 can add an element to items during the traversal, and every added element is read too"
+          "items.push(items[0]!) at src/test-to-string.ts:12 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -1267,16 +1261,7 @@
         "file": "src/values-getter-class.ts",
         "line": 3,
         "contains": [
-          "End not proven for Object.defineProperty(...) in new Item.",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/values-getter-class.ts",
-        "line": 3,
-        "contains": [
-          "this cannot be moved into parameter this of Object.defineProperty, which stores it at src/assign-setter.ts:4: this is the object the constructor makes, and the caller of the constructor gets it."
+          "Contract not proven for value assigned to this[\"price\"] in Item.constructor."
         ]
       },
       {
@@ -1299,7 +1284,7 @@
         "line": 14,
         "contains": [
           "End not proven for the for...of over items in valuesGetterClass.",
-          "Object.values(item) at src/values-getter-class.ts:15 can add an element to items during the traversal, and every added element is read too"
+          "all.push(this) at src/values-getter-class.ts:6 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -1307,7 +1292,7 @@
         "file": "src/values-getter-class.ts",
         "line": 21,
         "contains": [
-          "items is used after it was moved into parameter all of Item at src/values-getter-class.ts:21, which stores it at src/assign-setter.ts:4."
+          "items is used after it was moved into parameter all of Item at src/values-getter-class.ts:21, which stores it at src/values-getter-class.ts:2."
         ]
       },
       {
@@ -1315,14 +1300,8 @@
         "file": "src/values-getter-class.ts",
         "line": 22,
         "contains": [
-          "items is used after it was moved into parameter all of Item at src/values-getter-class.ts:21, which stores it at src/assign-setter.ts:4."
+          "items is used after it was moved into parameter all of Item at src/values-getter-class.ts:21, which stores it at src/values-getter-class.ts:2."
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/values-getter-class.ts",
-        "line": 3,
-        "contains": ["End not proven for the recursion new Item -> get -> new Item."]
       }
     ]
   }

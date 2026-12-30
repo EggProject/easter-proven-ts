@@ -163,7 +163,7 @@
         "line": 8,
         "contains": [
           "End not proven for Reflect.set(...) in probe.",
-          "Reflect.set is not in the list of the functions that end"
+          "it changes an object of the library or of a package"
         ]
       },
       {

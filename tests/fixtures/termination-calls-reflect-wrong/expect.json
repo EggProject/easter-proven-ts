@@ -89,7 +89,7 @@
         "line": 52,
         "contains": [
           "End not proven for Reflect.apply(Reflect.apply, undefined, [nested, undefined, []]) in nested.",
-          "the function that it calls is not known"
+          "Reflect.apply is not in the list of the functions that end"
         ]
       },
       {
@@ -115,7 +115,7 @@
         "line": 71,
         "contains": [
           "End not proven for the spread of own in spread.",
-          "the code that gives its elements is not known, so it may never say that it is done"
+          "the generator (anonymous function) may never end: nothing proves that its loop at src/reflect.ts:66 ends"
         ]
       },
       {

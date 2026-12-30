@@ -7,8 +7,7 @@
         "file": "src/hidden-setters.ts",
         "line": 9,
         "contains": [
-          "End not proven for Object.defineProperty(...) in module top level",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
+          "Contract not proven for value assigned to counter[\"count\"] in module top level"
         ]
       },
       {

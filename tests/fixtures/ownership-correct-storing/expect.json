@@ -9,15 +9,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/abort-controller-kept.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for controller.abort() in (anonymous function)",
-          "AbortController.abort is not in the list of the functions that end"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/abort-controller-kept.ts",
@@ -103,24 +94,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/element-kept.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for document.createElement(\"div\") in run",
-          "Document.createElement is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/element-kept.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for document.body.append(node) in run",
-          "ParentNode.append is not in the list of the functions that end"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/element-scrolled.ts",
         "line": 2,
@@ -139,15 +112,6 @@
         "contains": [
           "End not proven for the for...of over root.children in mark",
           "the code that gives its elements is not known, so it may never say that it is done"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/elements-of-page.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for child.classList.add(\"a\") in mark",
-          "DOMTokenList.add is not in the list of the functions that end"
         ]
       },
       {
@@ -179,15 +143,6 @@
         "contains": [
           "Not proven that load goes on after this await",
           "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/fetch-controller.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for controller.abort() in load",
-          "AbortController.abort is not in the list of the functions that end"
         ]
       },
       {
@@ -337,24 +292,6 @@
         "file": "src/map-set-then-use.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/map-set-then-use.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for document.createElement(\"div\") in show",
-          "Document.createElement is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/map-set-then-use.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for document.body.append(node) in show",
-          "ParentNode.append is not in the list of the functions that end"
-        ]
       },
       {
         "code": "CP100",

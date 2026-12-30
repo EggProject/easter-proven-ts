@@ -110,6 +110,12 @@
       {
         "code": "CP200",
         "file": "src/a-function-defines-the-getter.ts",
+        "line": 4,
+        "contains": ["Contract not proven for value assigned to target[\"price\"] in mark"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-function-defines-the-getter.ts",
         "line": 11,
         "contains": [
           "End not proven for the for...of over list in run.",

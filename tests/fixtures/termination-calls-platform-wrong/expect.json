@@ -5,8 +5,10 @@
       {
         "code": "CP200",
         "file": "src/dispatched.ts",
-        "line": 7,
-        "contains": ["End not proven for target.dispatchEvent(new Event(\"go\")) in send."]
+        "line": 5,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> send -> (anonymous function)."
+        ]
       },
       {
         "code": "CP200",

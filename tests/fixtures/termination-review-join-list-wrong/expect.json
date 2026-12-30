@@ -6,12 +6,6 @@
         "code": "CP200",
         "file": "src/assign-from-a-pair.ts",
         "line": 4,
-        "contains": ["End not proven for Object.assign(...pair) in run."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/assign-from-a-pair.ts",
-        "line": 4,
         "contains": ["End not proven for the spread of pair in run."]
       },
       {
@@ -29,12 +23,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/assign-from-a-pair.ts",
-        "line": 5,
-        "contains": ["End not proven for prices.length > 0 in run."]
-      },
-      {
         "code": "CP401",
         "file": "src/assign-from-a-pair.ts",
         "line": 6,
@@ -44,49 +32,9 @@
       },
       {
         "code": "CP200",
-        "file": "src/assign-from-a-pair.ts",
-        "line": 6,
-        "contains": ["End not proven for prices.pop() in run."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generator-without-end.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for Object.assign(one(), { price: 5, next(): IteratorResult<number, undefined> { return { done: false, value: 1 }; } }) in make."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generator-without-end.ts",
-        "line": 5,
-        "contains": ["End not proven for for (const one of items) { void one; } in run."]
-      },
-      {
-        "code": "CP200",
         "file": "src/generator-without-end.ts",
         "line": 5,
         "contains": ["End not proven for the for...of over items in run."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/iterator-without-end.ts",
-        "line": 3,
-        "contains": [
-          "End not proven for Object.assign(Object.create(Iterator.prototype), { price: 5, next(): IteratorResult<number, undefined> { return { done: false, value: 1 }; } }) in make."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/iterator-without-end.ts",
-        "line": 3,
-        "contains": ["End not proven for Object.create(Iterator.prototype) in make."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/iterator-without-end.ts",
-        "line": 4,
-        "contains": ["End not proven for for (const one of items) { void one; } in run."]
       },
       {
         "code": "CP200",
@@ -107,12 +55,6 @@
         "contains": ["Contract not proven for return value of counted."]
       },
       {
-        "code": "CP200",
-        "file": "src/length-of-own-list-in-generic.ts",
-        "line": 5,
-        "contains": ["Contract not proven for return value of counted."]
-      },
-      {
         "code": "CP100",
         "file": "src/length-of-own-list-in-generic.ts",
         "line": 7,
@@ -122,41 +64,9 @@
       },
       {
         "code": "CP200",
-        "file": "src/length-of-own-list-in-generic.ts",
-        "line": 7,
-        "contains": ["End not proven for counted([1, 2]) + counted(new Own()) in used."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/length-of-own-list-in-group.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for Map.groupBy(prices, (price: number): string => (price > 1 ? \"high\" : \"low\")) in counted."
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/length-of-own-list-in-group.ts",
         "line": 5,
         "contains": ["End not proven for the call Map.groupBy(...) in counted."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/length-of-own-list-in-group.ts",
-        "line": 5,
-        "contains": ["End not proven for price > 1 in (anonymous function)."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/length-of-own-list-in-group.ts",
-        "line": 6,
-        "contains": ["End not proven for groups.set(\"high\", new Own()) in counted."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/length-of-own-list-in-group.ts",
-        "line": 7,
-        "contains": ["End not proven for groups.get(\"high\") in counted."]
       },
       {
         "code": "CP200",
@@ -169,12 +79,6 @@
         "file": "src/method-by-key.ts",
         "line": 4,
         "contains": ["End not proven for the for...of over prices in run."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/method-by-key.ts",
-        "line": 5,
-        "contains": ["End not proven for prices[key](price) in run."]
       },
       {
         "code": "CP200",
@@ -191,38 +95,12 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/number-that-is-a-name.ts",
-        "line": 7,
-        "contains": ["End not proven for add.call(baskets, basket) in run."]
-      },
-      {
         "code": "CP401",
         "file": "src/number-that-is-a-name.ts",
         "line": 7,
         "contains": [
           "baskets is used after it was moved into parameter argument 2 of add.call at src/number-that-is-a-name.ts:7 in an earlier iteration of the loop, which can store it, because its body is not visible."
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/object-holds-itself.ts",
-        "line": 3,
-        "contains": [
-          "End not proven for Object.assign(Object.create(null), { count: 1 }) in module top level."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/object-holds-itself.ts",
-        "line": 3,
-        "contains": ["End not proven for Object.create(null) in module top level."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/object-holds-itself.ts",
-        "line": 4,
-        "contains": ["End not proven for shadow.count in module top level."]
       },
       {
         "code": "CP200",
@@ -241,6 +119,12 @@
       {
         "code": "CP200",
         "file": "src/prototype-with-own-step.ts",
+        "line": 3,
+        "contains": ["Contract not proven for value assigned to prices[] in run"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/prototype-with-own-step.ts",
         "line": 4,
         "contains": ["Contract not proven for end of the while loop in run."]
       },
@@ -253,24 +137,12 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/prototype-with-own-step.ts",
-        "line": 4,
-        "contains": ["End not proven for prices.length > 0 in run."]
-      },
-      {
         "code": "CP401",
         "file": "src/prototype-with-own-step.ts",
         "line": 5,
         "contains": [
           "prices is used after it was moved into parameter this of prices.length at src/prototype-with-own-step.ts:4, which can store it, because its body is not visible."
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/prototype-with-own-step.ts",
-        "line": 5,
-        "contains": ["End not proven for prices.pop() in run."]
       },
       {
         "code": "CP200",
@@ -288,26 +160,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/proxy-given-out.ts",
-        "line": 8,
-        "contains": ["End not proven for value * box.count in total."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/step-done-only-once.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for Object.assign(Object.create(Iterator.prototype), { price: 5, next(): IteratorResult<number, undefined> { calls = calls + 1; if (calls < 0) { return { done: true, value: undefined }; } return { done: false, value: 1 }; } }) in make."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/step-done-only-once.ts",
-        "line": 4,
-        "contains": ["End not proven for Object.create(Iterator.prototype) in make."]
-      },
-      {
-        "code": "CP200",
         "file": "src/step-done-only-once.ts",
         "line": 5,
         "contains": ["End not proven for Iterator<number, undefined> in module top level."]
@@ -316,13 +168,13 @@
         "code": "CP200",
         "file": "src/step-done-only-once.ts",
         "line": 8,
-        "contains": ["End not proven for for (const one of items) { void one; } in run."]
+        "contains": ["End not proven for the for...of over items in run."]
       },
       {
-        "code": "CP200",
+        "code": "CP403",
         "file": "src/step-done-only-once.ts",
-        "line": 8,
-        "contains": ["End not proven for the for...of over items in run."]
+        "line": 10,
+        "contains": ["hidden is passed to run, which runs code that can change shared"]
       },
       {
         "code": "CP200",
@@ -334,37 +186,19 @@
         "code": "CP200",
         "file": "src/step-of-class-replaced.ts",
         "line": 5,
-        "contains": ["End not proven for for (const one of items) { void one; } in run."]
+        "contains": ["End not proven for the for...of over items in run."]
       },
       {
-        "code": "CP200",
+        "code": "CP403",
         "file": "src/step-of-class-replaced.ts",
-        "line": 5,
-        "contains": ["End not proven for the for...of over items in run."]
+        "line": 6,
+        "contains": ["hidden is passed to run, which runs code that can change shared"]
       },
       {
         "code": "CP200",
         "file": "src/stringify-runs-list-length.ts",
         "line": 3,
         "contains": ["End not proven for the recursion Loud.length -> text -> Loud.length."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/stringify-runs-list-length.ts",
-        "line": 3,
-        "contains": ["End not proven for the recursion Loud.length -> Loud.length."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/stringify-runs-list-length.ts",
-        "line": 5,
-        "contains": ["End not proven for JSON.stringify(value) in text."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/stringify-runs-list-length.ts",
-        "line": 5,
-        "contains": ["End not proven for the recursion next -> next."]
       }
     ]
   }

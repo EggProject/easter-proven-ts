@@ -5,19 +5,19 @@
       {
         "code": "CP200",
         "file": "src/callers.ts",
-        "line": 9,
+        "line": 4,
         "contains": [
-          "not proven for argument one of countLate",
-          "later.push(one) at src/callers.ts:8 changes a list that already is a part of an object"
+          "End not proven for the recursion countLate -> countLate.",
+          "the calls walk along the parts of a value, but later.push at src/callers.ts:8 can put something into a list that a caller can also give as a part of the walked value"
         ]
       },
       {
         "code": "CP200",
         "file": "src/callers.ts",
-        "line": 18,
+        "line": 13,
         "contains": [
-          "not proven for argument one of countInner",
-          "inside.push(cyclic) at src/callers.ts:17 changes a list that already is a part of an object"
+          "End not proven for the recursion countInner -> countInner.",
+          "the calls walk along the parts of a value, but inside.push at src/callers.ts:17 can put something into a list that a caller can also give as a part of the walked value"
         ]
       },
       {
@@ -32,10 +32,10 @@
       {
         "code": "CP200",
         "file": "src/callers.ts",
-        "line": 35,
+        "line": 29,
         "contains": [
-          "not proven for argument one of countTaken",
-          "taken.push(one) at src/callers.ts:33 changes a list that already is a part of an object"
+          "End not proven for the recursion countTaken -> countTaken.",
+          "the calls walk along the parts of a value, but taken.push at src/callers.ts:33 can put something into a list that a caller can also give as a part of the walked value"
         ]
       },
       {
@@ -71,16 +71,16 @@
         "line": 70,
         "contains": [
           "not proven for argument one of startAt",
-          "usual.push(ring) at src/callers.ts:69 changes a list that already is a part of an object"
+          "usual at src/callers.ts:68 can be reached by another program, which can put a value into it that closes a cycle"
         ]
       },
       {
         "code": "CP200",
         "file": "src/callers.ts",
-        "line": 80,
+        "line": 74,
         "contains": [
-          "not proven for argument one of countSpread",
-          "countSpread(...all) at src/callers.ts:80 gives a value that is not proven to have no cycle"
+          "End not proven for the recursion countSpread -> countSpread.",
+          "the calls walk along the parts of a value, but spread.push at src/callers.ts:78 can put something into a list that a caller can also give as a part of the walked value"
         ]
       },
       {

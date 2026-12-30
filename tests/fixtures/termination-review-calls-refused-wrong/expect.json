@@ -6,7 +6,9 @@
         "code": "CP200",
         "file": "src/abort-listener.ts",
         "line": 1,
-        "contains": ["End not proven for controller.abort() in step."]
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> step -> (anonymous function)."
+        ]
       },
       {
         "code": "CP200",

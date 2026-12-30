@@ -126,7 +126,7 @@
         "line": 11,
         "contains": [
           "End not proven for the for...of over list in f",
-          "the code that gives its elements is not known, so it may never say that it is done"
+          "the program can replace an operation of the built-in lists at src/writer-alias.ts:15, so list can have elements without an end"
         ]
       },
       {
@@ -472,10 +472,10 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/asserted-object-literal.ts",
         "line": 20,
-        "contains": ["Contract not proven for return value of use"]
+        "contains": ["Contract violated: return value of use"]
       },
       {
         "code": "CP100",
@@ -1517,10 +1517,7 @@
         "code": "CP200",
         "file": "src/define-member.ts",
         "line": 15,
-        "contains": [
-          "End not proven for Object.defineProperty(t, \"step\", { value: lower }) in module top level",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
       },
       {
         "code": "CP401",
@@ -1558,10 +1555,7 @@
         "code": "CP200",
         "file": "src/descriptors-object.ts",
         "line": 16,
-        "contains": [
-          "End not proven for Object.defineProperties(t, all) in module top level",
-          "ObjectConstructor.defineProperties is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to t.step in module top level"]
       },
       {
         "code": "CP401",
@@ -1587,10 +1581,7 @@
         "code": "CP200",
         "file": "src/descriptors.ts",
         "line": 15,
-        "contains": [
-          "End not proven for Object.defineProperties(t, { step: { value: lower } }) in module top level",
-          "ObjectConstructor.defineProperties is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to t.step in module top level"]
       },
       {
         "code": "CP401",
@@ -3493,10 +3484,7 @@
         "code": "CP200",
         "file": "src/prototype-set.ts",
         "line": 17,
-        "contains": [
-          "End not proven for Object.setPrototypeOf(t, new L()) in module top level",
-          "ObjectConstructor.setPrototypeOf is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to t[] in module top level"]
       },
       {
         "code": "CP401",
@@ -3727,10 +3715,7 @@
         "code": "CP200",
         "file": "src/reflect-member.ts",
         "line": 15,
-        "contains": [
-          "End not proven for Reflect.set(t, \"step\", lower) in module top level",
-          "Reflect.set is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
       },
       {
         "code": "CP401",
@@ -4369,8 +4354,7 @@
         "file": "src/super-call.ts",
         "line": 20,
         "contains": [
-          "End not proven for Object.setPrototypeOf(Middle.prototype, { step: lower }) in module top level",
-          "ObjectConstructor.setPrototypeOf is not in the list of the functions that end"
+          "Contract not proven for value assigned to Middle.prototype.step in module top level"
         ]
       },
       {
@@ -5033,10 +5017,7 @@
         "code": "CP200",
         "file": "src/writer-alias.ts",
         "line": 16,
-        "contains": [
-          "End not proven for define(t, \"step\", { value: lower }) in module top level",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
       },
       {
         "code": "CP401",
@@ -5156,10 +5137,7 @@
         "code": "CP200",
         "file": "src/writer-brackets.ts",
         "line": 15,
-        "contains": [
-          "End not proven for Object[\"defineProperty\"](t, \"step\", { value: lower }) in module top level",
-          "ObjectConstructor.defineProperty is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
       },
       {
         "code": "CP401",
@@ -5199,9 +5177,7 @@
         "code": "CP200",
         "file": "src/writer-pattern.ts",
         "line": 16,
-        "contains": [
-          "End not proven for defineProperty(t, \"step\", { value: lower }) in module top level."
-        ]
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
       }
     ]
   }

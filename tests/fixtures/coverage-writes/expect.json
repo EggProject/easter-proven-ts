@@ -262,6 +262,24 @@
       },
       {
         "code": "CP200",
+        "file": "src/deleted-number-field.ts",
+        "line": 9,
+        "contains": ["Contract not proven for value assigned to item.price in byItsName"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/deleted-number-field.ts",
+        "line": 15,
+        "contains": ["Contract not proven for value assigned to item.price in byAQuotedName"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/deleted-number-field.ts",
+        "line": 22,
+        "contains": ["Contract not proven for value assigned to item.price in ofALocalObject"]
+      },
+      {
+        "code": "CP200",
         "file": "src/destructuring-assignment-default.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
@@ -338,7 +356,7 @@
         "code": "CP200",
         "file": "src/frozen-object-write.ts",
         "line": 5,
-        "contains": ["End not proven for Reflect.set(item, \"price\", -1) in changed."]
+        "contains": ["Contract not proven for value assigned to item[\"price\"] in changed"]
       },
       {
         "code": "CP200",

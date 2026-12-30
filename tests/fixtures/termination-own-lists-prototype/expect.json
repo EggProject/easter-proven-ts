@@ -5,15 +5,6 @@
       {
         "code": "CP200",
         "file": "src/another-base-class-for-a-traversal.ts",
-        "line": 10,
-        "contains": [
-          "runForever of @easter-proven-ts/types",
-          "End not proven for Object.setPrototypeOf(Line, Loud) in module top level."
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/another-base-class-for-a-traversal.ts",
         "line": 13,
         "contains": [
           "End not proven for the for...of over all in read",
@@ -26,15 +17,6 @@
         "line": 18,
         "contains": [
           "kept is passed to read, which runs code that can change kept, and parameter all of read has a readonly field"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/another-base-class-for-an-index.ts",
-        "line": 14,
-        "contains": [
-          "runForever of @easter-proven-ts/types",
-          "End not proven for Reflect.setPrototypeOf(Line, Loud) in module top level."
         ]
       },
       {

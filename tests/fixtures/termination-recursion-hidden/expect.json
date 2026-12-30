@@ -31,10 +31,10 @@
       {
         "code": "CP200",
         "file": "src/literal-around-cycle.ts",
-        "line": 5,
+        "line": 4,
         "contains": [
-          "not proven for argument tree of walk in f",
-          "children.push(inner) at src/literal-around-cycle.ts:5 changes a list that already is a part of an object"
+          "End not proven for the recursion walk -> (anonymous function) -> walk.",
+          "the calls walk along the parts of a value, but children.push at src/literal-around-cycle.ts:5 can put something into a list that a caller can also give as a part of the walked value"
         ]
       },
       {

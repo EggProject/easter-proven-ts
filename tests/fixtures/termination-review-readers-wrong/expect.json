@@ -81,10 +81,12 @@
         "contains": ["End not proven for the for...of over digits() in program."]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/con-05-while-past-outer-limit.ts",
         "line": 4,
-        "contains": ["Contract not proven for end of the while loop in program."]
+        "contains": [
+          "Contract violated: end of the while loop in program can break that every run of the loop ends"
+        ]
       },
       {
         "code": "CP200",

@@ -9,6 +9,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/callback-in-field.ts",
+        "line": 8,
+        "contains": ["End not proven for the recursion Entry.join -> Entry.join."]
+      },
+      {
         "code": "CP100",
         "file": "src/handler-by-name.ts",
         "line": 3,
@@ -93,7 +99,7 @@
         "code": "CP200",
         "file": "src/library-reads-object.ts",
         "line": 25,
-        "contains": ["End not proven for the recursion get -> set -> get."]
+        "contains": ["End not proven for the recursion get -> Counter.raise -> get."]
       },
       {
         "code": "CP100",
@@ -132,10 +138,7 @@
         "code": "CP200",
         "file": "src/proxy-forwards.ts",
         "line": 24,
-        "contains": [
-          "End not proven for Reflect.set(target, key, value, receiver) in set",
-          "it runs code that is not known; Reflect.set is not in the list of the functions that end"
-        ]
+        "contains": ["Contract not proven for value assigned to receiver[key] in set"]
       },
       {
         "code": "CP200",
@@ -159,13 +162,25 @@
         "code": "CP200",
         "file": "src/proxy-forwards.ts",
         "line": 12,
-        "contains": ["End not proven for the recursion Counter.raise -> get -> Counter.raise."]
+        "contains": ["End not proven for the recursion Counter.raise -> Counter.raise."]
       },
       {
         "code": "CP200",
         "file": "src/proxy-forwards.ts",
         "line": 24,
-        "contains": ["End not proven for the recursion set -> set."]
+        "contains": ["Contract not proven for value assigned to target[key] in set"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-forwards.ts",
+        "line": 24,
+        "contains": ["Contract not proven for value assigned to target[key] in set"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-forwards.ts",
+        "line": 24,
+        "contains": ["Contract not proven for value assigned to target[key] in set"]
       },
       {
         "code": "CP100",
