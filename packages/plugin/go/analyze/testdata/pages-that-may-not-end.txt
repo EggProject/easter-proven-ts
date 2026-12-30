@@ -310,3 +310,31 @@ want: [CP200] End not proven for the recursion add -> add
 function add(): void { document.body.innerHTML = "<iframe></iframe>"; }
 document.addEventListener("load", add, true);
 add();
+
+=== load text adjacent
+want: [CP200] End not proven for root.insertAdjacentHTML("beforeend", "<iframe onload=again()></iframe>") in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; root.insertAdjacentHTML("beforeend", "<iframe onload=again()></iframe>"); }
+
+=== load text template
+want: [CP200] End not proven for root.append(box.content) in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; const box = document.createElement("template"); box.innerHTML = "<iframe onload=again()></iframe>"; root.append(box.content); }
+
+=== load text drawing
+want: [CP200] End not proven for root.insertAdjacentHTML("beforeend", "<svg onload=again()></svg>") in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; root.insertAdjacentHTML("beforeend", "<svg onload=again()></svg>"); }
+
+=== load text apart
+want: [CP200] End not proven for root.insertAdjacentHTML("beforeend", "<iframe " + listener + "></iframe>") in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; const listener = "onload=again()"; root.insertAdjacentHTML("beforeend", "<iframe " + listener + "></iframe>"); }
+
+=== load attribute
+want: [CP200] End not proven for root.append(frame) in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; const frame = document.createElement("iframe"); frame.setAttribute("onload", "again()"); root.append(frame); }
+
+=== load attribute element
+want: [CP200] End not proven for root.append(frame) in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; const frame: Element = document.createElement("iframe"); frame.setAttribute("ONLOAD", "again()"); root.append(frame); }
+
+=== load text inner
+want: [CP200] End not proven for root.innerHTML in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; root.innerHTML = "<iframe onload=again()></iframe>"; }

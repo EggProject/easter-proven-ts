@@ -70,20 +70,32 @@ type pageEvents struct {
 	inserts map[*shimast.Node]bool
 	nodes   *valueCell
 	holders map[*entity]bool
+	// texts are the listeners of every event that only a text holds, and loadTexts those of load
+	// that an insertion can run.
+	texts, loadTexts *listenerTexts
 	// waiting are the values for passed as long as nothing raises an event.
 	waiting []*valueCell
-	// texts are the calls that raise an event for which an attribute can hold a listener.
-	texts []*shimast.Node
-	// isRaised says that a call raises an event, isRead that the texts of the program were searched
-	// for listeners, and hasTexts that one of them can be an attribute with one.
-	isRaised, isRead, hasTexts bool
+	// isRaised says that a call raises an event.
+	isRaised bool
+}
+
+// listenerTexts are the texts of a program that can be attributes with a listener of some events.
+type listenerTexts struct {
+	// holds reports whether a text of the program has such an attribute.
+	holds func(text string) bool
+	// sites are the places that raise one of the events.
+	sites []*shimast.Node
+	// isRead says that the texts of the program were searched, and isFound that there is one.
+	isRead, isFound bool
 }
 
 func newPageEvents() *pageEvents {
 	return &pageEvents{
 		heard: map[string]*valueCell{}, every: newCell(), inserted: newCell(), passed: newCell(), waiting: nil,
-		isRaised: false, texts: nil, hasTexts: false, isRead: false,
-		inserts: map[*shimast.Node]bool{}, nodes: newCell(), holders: map[*entity]bool{}, objects: map[*entity]bool{},
+		isRaised:  false,
+		texts:     &listenerTexts{holds: holdsListener, sites: nil, isRead: false, isFound: false},
+		loadTexts: &listenerTexts{holds: holdsLoadListener, sites: nil, isRead: false, isFound: false},
+		inserts:   map[*shimast.Node]bool{}, nodes: newCell(), holders: map[*entity]bool{}, objects: map[*entity]bool{},
 	}
 }
 
@@ -232,18 +244,18 @@ func (flow *programFlow) raise(run *libraryRun) {
 	case raisesNothing:
 		return
 	case insertsNodes:
-		flow.runListeners(call.site, events.inserted)
+		flow.runInserted(call.site)
 
 		return
 	case raisesAll:
 		flow.runListeners(call.site, events.every)
-		flow.askTexts(call.site)
+		flow.askTexts(call.site, events.texts)
 	case raisesFocus:
 		for _, name := range listedNames("blur change focus focusin focusout") {
 			flow.runListeners(call.site, events.listenersOf(name))
 		}
 
-		flow.askTexts(call.site)
+		flow.askTexts(call.site, events.texts)
 	case raisesAbort:
 		flow.runListeners(call.site, events.listenersOf(abortMethod))
 	case raisesGiven:
@@ -281,7 +293,7 @@ func (flow *programFlow) raiseGiven(call *callFlow) {
 	}
 
 	if name == anyEvent || flow.hasAttribute(call.site, name) {
-		flow.askTexts(call.site)
+		flow.askTexts(call.site, flow.events.texts)
 	}
 }
 
@@ -355,49 +367,70 @@ func (flow *programFlow) hasAttribute(site *shimast.Node, name string) bool {
 		checker.GetPropertyOfType(checker.GetDeclaredTypeOfSymbol(handlers), handlerPrefix+name) != nil
 }
 
-// askTexts leaves a call undecided when a text of the program can hold a listener: the plugin
-// does not see its code.
-func (flow *programFlow) askTexts(site *shimast.Node) {
-	flow.events.texts = append(flow.events.texts, site)
+// runInserted lets a place that puts nodes into a page run what is loaded there at once.
+func (flow *programFlow) runInserted(site *shimast.Node) {
+	flow.runListeners(site, flow.events.inserted)
+	flow.askTexts(site, flow.events.loadTexts)
+}
 
-	if !flow.events.isRead {
-		flow.events.isRead = true
-		if flow.graph.analyzer.writesListener() {
-			flow.findText()
+// askTexts leaves a place undecided when a text of the program can hold a listener that it runs:
+// the plugin does not see the code of the text.
+func (flow *programFlow) askTexts(site *shimast.Node, texts *listenerTexts) {
+	texts.sites = append(texts.sites, site)
+
+	if !texts.isRead {
+		texts.isRead = true
+		if flow.graph.analyzer.hasText(texts.holds) {
+			flow.findText(texts)
 		}
 	}
 
-	if flow.events.hasTexts {
+	if texts.isFound {
 		flow.undecideOnce(site, false, unseenListener)
 	}
 }
 
 // findText notes that a text of the program can hold a listener.
-func (flow *programFlow) findText() {
-	flow.events.hasTexts = true
-	for _, site := range flow.events.texts {
+func (flow *programFlow) findText(texts *listenerTexts) {
+	texts.isFound = true
+	for _, site := range texts.sites {
 		flow.undecideOnce(site, false, unseenListener)
 	}
 }
 
-// writesListener reports whether a text of the program has an attribute with a listener.
-func (analyzer *Analyzer) writesListener() bool {
-	written := regexp.MustCompile(`(?i)(^|[\s"'/])on[a-z]+\s*=`)
+// holdsListener reports whether a text has an attribute with a listener.
+func holdsListener(text string) bool {
+	return regexp.MustCompile(`(?i)(^|[\s"'/])on[a-z]+\s*=`).MatchString(text)
+}
 
-	var writes func(node *shimast.Node) bool
+// holdsLoadListener reports whether a text has an attribute with a listener of load that can run
+// while the element comes into the page. A picture, a script and a style raise load in a later task
+// (https://html.spec.whatwg.org/multipage/images.html#update-the-image-data), and every other
+// element, such as an iframe, counts as one that does so at once.
+func holdsLoadListener(text string) bool {
+	const attribute = `(?i)(^|[\s"'/])onload\s*=`
 
-	writes = func(node *shimast.Node) bool {
+	later := regexp.MustCompile(`(?i)<(img|link|script|style)\s[^<>]*`)
+
+	return regexp.MustCompile(attribute).MatchString(later.ReplaceAllString(text, ""))
+}
+
+// hasText reports whether one of the texts of the program is one that is asked for.
+func (analyzer *Analyzer) hasText(isMeant func(text string) bool) bool {
+	var has func(node *shimast.Node) bool
+
+	has = func(node *shimast.Node) bool {
 		switch node.Kind {
 		case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral, shimast.KindTemplateHead,
 			shimast.KindTemplateMiddle, shimast.KindTemplateTail:
-			return written.MatchString(node.Text())
+			return isMeant(node.Text())
 		default:
-			return node.ForEachChild(writes)
+			return node.ForEachChild(has)
 		}
 	}
 
 	return slices.ContainsFunc(analyzer.followedFiles(), func(file *shimast.SourceFile) bool {
-		return file.AsNode().ForEachChild(writes)
+		return file.AsNode().ForEachChild(has)
 	})
 }
 
@@ -411,7 +444,6 @@ func (flow *programFlow) makeForPage(run *libraryRun) {
 		position = settings.SecondArgument
 	}
 
-	isListener := func(name string) bool { return strings.HasPrefix(strings.ToLower(name), handlerPrefix) }
 	isScript := func(name string) bool {
 		return strings.ToLower(name[strings.LastIndex(name, ":")+singleMember:]) == scriptTag
 	}
@@ -421,11 +453,37 @@ func (flow *programFlow) makeForPage(run *libraryRun) {
 		flow.move(flow.events.every, flow.events.inserted)
 	case slices.Contains([]string{
 		"createAttribute", "createAttributeNS", "setAttribute", "setAttributeNS", "toggleAttribute",
-	}, method) &&
-		!flow.events.hasTexts && !flow.namesNo(run.call, position, isListener):
-		flow.findText()
+	}, method):
+		flow.makeAttribute(run, position)
 	default:
 	}
+}
+
+// makeAttribute is makeForPage for an attribute, whose name is the argument at a position.
+func (flow *programFlow) makeAttribute(run *libraryRun, position int) {
+	texts, loadTexts := flow.events.texts, flow.events.loadTexts
+	isListener := func(name string) bool { return strings.HasPrefix(strings.ToLower(name), handlerPrefix) }
+	isLoad := func(name string) bool { return strings.EqualFold(name, handlerPrefix+loadEvent) }
+
+	if !texts.isFound && !flow.namesNo(run.call, position, isListener) {
+		flow.findText(texts)
+	}
+
+	if !loadTexts.isFound && flow.canGetLoad(run) && !flow.namesNo(run.call, position, isLoad) {
+		flow.findText(loadTexts)
+	}
+}
+
+// canGetLoad reports whether the element that a call gives an attribute can be a frame. An
+// attribute that has no element yet can come to every one.
+func (flow *programFlow) canGetLoad(run *libraryRun) bool {
+	if run.call.site.Kind != shimast.KindCallExpression || !strings.HasPrefix(run.name, elementTypeName) {
+		return true
+	}
+
+	callee := skipOuter(run.call.site.Expression())
+
+	return !isMemberAccess(callee) || flow.canBeFrame(callee.Expression())
 }
 
 // namesNo reports whether an argument of a call is a text of which each value is written in the

@@ -581,7 +581,7 @@ func (flow *programFlow) writeDeclared(symbol *shimast.Symbol, use *memberUse) {
 		return isPlatformFile(sourceFileOf(declaration))
 	})
 	if isPlatform && slices.Contains(markupMembers(), symbol.Name()) {
-		flow.runListeners(use.site, flow.events.inserted)
+		flow.runInserted(use.site)
 	}
 
 	if isPlatform && isPrimitiveType(flow.graph.analyzer.checker.GetTypeOfSymbol(symbol)) {

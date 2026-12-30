@@ -223,3 +223,15 @@ window.addEventListener("load", (): void => { const item = document.createElemen
 
 === style again
 export function show(nodes: readonly HTMLElement[]): void { for (const node of nodes) { node.style.color = "red"; node.hidden = true; node.dataset["a"] = "b"; } }
+
+=== load text of a picture
+export function show(root: HTMLElement): void { root.innerHTML = '<img src="a.png" onload="done()">'; root.append("y"); }
+
+=== load attribute of a picture
+export function show(root: HTMLElement): void { const picture = document.createElement("img"); picture.setAttribute("onload", "done()"); root.append(picture); }
+
+=== click text and append
+export function show(root: HTMLElement): void { root.innerHTML = '<button onclick="run()">x</button>'; root.append("y"); }
+
+=== load as a word
+export function show(root: HTMLElement): void { root.insertAdjacentHTML("beforeend", "<p>the onload event</p>"); }
