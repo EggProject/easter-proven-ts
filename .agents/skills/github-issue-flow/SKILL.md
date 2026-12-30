@@ -94,7 +94,9 @@ flowchart TD
     Q -->|igen| H["Branch és draft PR, Closes #N, utána start: In progress, a szülő is"]
     H --> AE["Search the web, before the first edit"]
     AE --> T{"Módosult az issue?"}
-    T -->|igen| U["A függőség újbóli vizsgálata"]
+    T -->|igen| AH{"Does it change what the user asked for, without a decision of the user?"}
+    AH -->|yes| AC
+    AH -->|no| U["A függőség újbóli vizsgálata"]
     U --> I{"Elakadt az ágens?"}
     T -->|nem| I
     I -->|igen| AC["Search the web again, with other words, and run a trial where it can decide"]
