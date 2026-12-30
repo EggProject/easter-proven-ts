@@ -757,3 +757,52 @@ export function e(orders: readonly Order[]): void {
     for (let index: number = 0; index < order.lines.length; index += 1) { const seen: number = index; }
   }
 }
+
+=== shorter everyday
+export function stack(start: readonly number[]): number {
+  let rest: readonly number[] = start;
+  while (rest.length > 0) { rest = rest.slice(0, -1); }
+  return rest.length;
+}
+export function batches(start: readonly number[]): void {
+  let rest: readonly number[] = start;
+  while (rest.length > 0) { const batch: readonly number[] = rest.slice(0, 2); const next: readonly number[] = rest.slice(2); rest = next; }
+}
+export function trim(values: number[]): void { const most: number = 2; while (values.length > most) { values.length = most; } }
+export function both(o: { v: number[] }): void { while (o.v.length > 0) { if (o.v.length > 2) { o.v = []; } else { o.v = o.v.slice(1); } } }
+export class Queue {
+  #waiting: number[] = [1, 2];
+  public drain(): void { while (this.#waiting.length !== 0) { const [first, ...rest] = this.#waiting; this.#waiting = rest; } }
+}
+
+=== shorter 21 correct field slice
+export class Runner {
+  #waiting: number[] = [1];
+  public run(): void { while (this.#waiting.length > 0) { this.#waiting = this.#waiting.slice(1); } }
+}
+
+=== shorter 22 correct named rest
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { const rest: readonly number[] = queue.slice(1); queue = rest; }
+}
+export function empty(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { queue = []; }
+}
+
+=== shorter 23 correct splice
+export function run(queue: number[]): void {
+  while (queue.length > 0) { const batch: number[] = queue.splice(0, queue.length); }
+}
+export function last(queue: number[]): void { while (queue.length > 0) { queue.splice(-1, 1); } }
+export function end(queue: number[]): void { while (queue.length > 0) { queue.splice(queue.length - 1, 1); } }
+
+=== shorter 09 slice from end
+export function fromTheEnd(from: readonly string[]): number {
+  let rest = [...from];
+  while (rest.length > 0) {
+    rest = rest.slice(0, -1);
+  }
+  return rest.length;
+}

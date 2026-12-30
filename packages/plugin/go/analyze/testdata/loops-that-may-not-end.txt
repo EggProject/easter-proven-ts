@@ -1315,3 +1315,103 @@ export function run(): void {
   list.push(1);
   for (let index: number = 0; index < list.length; index += 1) { list.grow(); }
 }
+
+=== shorter emptied in branch
+want: [CP200]
+export function run(start: number[]): void { let queue: number[] = start; while (queue.length > 0) { if (queue.length > 3) { queue = []; } } }
+
+=== shorter emptied then filled
+want: [CP200]
+export function run(start: number[]): void { let queue: number[] = start; while (queue.length > 0) { queue = []; queue.push(1); } }
+
+=== shorter field alias
+want: [CP200]
+export function run(one: { v: number[] }, other: { v: number[] }): void { while (one.v.length > 0) { one.v = one.v.slice(1); other.v = [1]; } }
+
+=== shorter field called
+want: [CP200]
+export class Runner {
+  #waiting: number[] = [1];
+  #fill(): void { this.#waiting = [1]; }
+  public run(): void { while (this.#waiting.length > 0) { this.#waiting = this.#waiting.slice(1); this.#fill(); } }
+}
+
+=== shorter field other object
+want: [CP200]
+export function run(one: { v: number[] }, other: { v: number[] }): void { while (one.v.length > 0) { one.v = one.v.slice(1); other.v = [1]; one = other; } }
+
+=== shorter field rest pushed
+want: [CP200]
+export function run(o: { v: number[] }): void { while (o.v.length > 0) { const rest: number[] = o.v.slice(1); o.v = rest; rest.push(1); } }
+
+=== shorter length above limit
+want: [CP200]
+export function run(values: number[]): void { while (values.length > 2) { values.length = 3; } }
+
+=== shorter length to limit
+want: [CP200]
+export function run(values: number[]): void { while (values.length >= 2) { values.length = 2; } }
+
+=== shorter limit moves twin
+want: [CP200]
+export function run(values: number[]): void { let limit: number = 2; while (values.length > limit) { limit = 5 - limit; values.length = limit; if (limit === 3) { limit = 2; } } }
+
+=== shorter limit moves
+want: [CP200]
+export function run(values: number[], most: number): void { let limit: number = most; while (values.length > limit) { limit += 1; values.length = limit; values.length = values.length + 1; } }
+
+=== shorter rest alias grows
+want: [CP200]
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { const rest: number[] = queue.slice(1); const other: number[] = rest; other.push(1); queue = rest; }
+}
+
+=== shorter rest given away
+want: [CP200]
+function fill(list: number[]): void { list.push(1); }
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { const rest: number[] = queue.slice(1); fill(rest); queue = rest; }
+}
+
+=== shorter rest of another
+want: [CP200]
+export function run(start: readonly number[], other: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { const rest: readonly number[] = other.slice(1); queue = rest; }
+}
+
+=== shorter slice from end start
+want: [CP200]
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { queue = queue.slice(-1); }
+}
+
+=== shorter slice zero end
+want: [CP200]
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { queue = queue.slice(0, 1); }
+}
+
+=== shorter splice behind
+want: [CP200]
+export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(queue.length, 1); } }
+
+=== shorter splice other length
+want: [CP200]
+export function run(queue: number[], other: number[]): void { while (queue.length > 0) { queue.splice(0, other.length); } }
+
+=== shorter splice plus
+want: [CP200]
+export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(queue.length - 0, 1); } }
+
+=== shorter splice puts in
+want: [CP200]
+export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(-1, 1, 5); } }
+
+=== shorter splice zero count
+want: [CP200]
+export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(-1, 0); } }

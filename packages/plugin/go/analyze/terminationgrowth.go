@@ -566,7 +566,7 @@ func (found *growth) inLength(target *shimast.Node) {
 	case shimast.KindBinaryExpression:
 		isLess = lessensLength(assignment, func(expression *shimast.Node) bool {
 			return found.analyzer.isSamePath(expression, target)
-		})
+		}) || found.cutsToLimit(assignment)
 	default:
 	}
 
@@ -817,7 +817,9 @@ func (found *growth) inLibrary(call, callee *shimast.Node) {
 func (found *growth) inRuns(site *shimast.Node, place placeRun) {
 	if slices.ContainsFunc(place.library, movesLastIndex) {
 		found.written = append(found.written, writtenPlace{
-			object: nil, key: writtenKey{name: lastIndexField, isElement: false, isUnknown: false}, isNumber: false,
+			access: nil, object: nil,
+			key:      writtenKey{name: lastIndexField, isElement: false, isUnknown: false},
+			isNumber: false,
 		})
 	}
 
