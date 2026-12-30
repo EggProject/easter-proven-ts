@@ -43,3 +43,12 @@ export function changedNameWrong(): Money {
 export function missingWrong(all: Map<string, Money>): Money {
   return all.get("a")!;
 }
+
+export function takenWrong(all: Set<Money>, amount: Amount): void {
+  const add = all.add;
+  add.call(all, amount);
+}
+
+export function sharedWrong(all: Set<Money>, amount: Amount): void {
+  Set.prototype.add.call(all, amount);
+}

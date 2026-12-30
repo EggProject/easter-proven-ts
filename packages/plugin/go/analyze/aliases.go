@@ -353,7 +353,9 @@ func (prover *prover) exposeBehind(declared *shape, source *shimast.Node, name *
 	}
 
 	for _, choice := range name.value.object.choices() {
-		chosen := followedName{symbol: name.symbol, field: name.field, value: objectOf(choice)}
+		chosen := followedName{
+			symbol: name.symbol, field: name.field, value: objectOf(choice), isReceiver: name.isReceiver,
+		}
 		prover.exposeChosenBehind(declared, source, &chosen)
 	}
 }
@@ -697,6 +699,11 @@ func (prover *prover) exposeWrittenUnknown(written *shimast.Node) {
 	checked := prover.checkedTypes(declared, written)
 
 	prover.eachName(func(name *followedName) {
+		if name.isReceiver && isThisItself(written) {
+			// A write to this.price is proven against the type of this.
+			return
+		}
+
 		if prover.writtenBehind(declared, written, name) && !prover.allowsTheSame(declared, written, name) &&
 			all(checked, func(one *shape) bool { return prover.writtenBehind(one, written, name) }) {
 			prover.exposeValue(name.value)

@@ -1293,6 +1293,30 @@
         "file": "src/static-index-signature.ts",
         "line": 16,
         "contains": ["Contract violated: value assigned to Prices.second in namedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-under-another-type.ts",
+        "line": 20,
+        "contains": ["Contract not proven for this.price of Item.givenWrong when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-under-another-type.ts",
+        "line": 25,
+        "contains": ["Contract not proven for this.price of Item.namedWrong when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-under-another-type.ts",
+        "line": 29,
+        "contains": ["Contract not proven for this.price of Item.assertedWrong when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-under-another-type.ts",
+        "line": 33,
+        "contains": ["Contract not proven for this.price of Item.assignedWrong when it returns"]
       }
     ]
   }
