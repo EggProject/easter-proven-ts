@@ -1,0 +1,35 @@
+=== copy
+export function copy(node: Element, target: Element): void { for (const child of [...node.children]) { const made = document.createElement(child.tagName); made.className = child.className; target.append(made); copy(child, made); } }
+
+=== wrap
+export function link(node: Node): void { if (node.nodeType === Node.TEXT_NODE) { const mark = document.createElement("mark"); mark.textContent = node.textContent; node.parentNode?.replaceChild(mark, node); return; } for (const child of [...node.childNodes]) { link(child); } }
+
+=== short
+export const badge = (node: Element): void => node.childNodes.forEach((child: Node): void => { if (child instanceof Element) { child.append(document.createTextNode("!")); badge(child); } });
+
+=== generator
+export function* nodes(node: Node): Generator<Node> { yield node; for (const child of node.childNodes) { yield* nodes(child); } }
+export function count(node: Node): number { let sum = 0; for (const each of nodes(node)) { if (each instanceof Element) { sum += 1; } } return sum; }
+
+=== tree copy
+export function copy(node: Element, target: Element): void { const made = document.createElement(node.tagName); target.append(made); for (const child of node.children) { copy(child, made); } }
+
+=== wrong grow
+export function fill(node: Element): void { node.append(document.createElement("p")); for (const child of [...node.children]) { fill(child); } }
+
+=== wrong body
+export function fill(node: Element): void { node.innerHTML = "<p></p>"; const first = node.firstElementChild; if (first !== null) { fill(first); } }
+
+=== wrong lines
+export function write(node: HTMLElement): void { node.innerText = "a\nb"; for (const child of node.querySelectorAll<HTMLElement>("*")) { write(child); } }
+
+=== wrong after
+export function walk(node: Element): void { node.after(document.createElement("p")); const next = node.nextElementSibling; if (next !== null) { walk(next); } }
+
+=== wrong copy below
+export function copy(node: Element, target: Element): void { const made = document.createElement(node.tagName); target.append(made); for (const child of [...node.children]) { copy(child, made); } }
+export function twice(): void { copy(document.body, document.body); }
+
+=== wrong generator
+export function* nodes(node: Element): Generator<Element> { yield node; for (const child of [...node.children]) { yield* nodes(child); } }
+export function fill(node: Element): void { for (const each of nodes(node)) { each.append(document.createElement("p")); } }

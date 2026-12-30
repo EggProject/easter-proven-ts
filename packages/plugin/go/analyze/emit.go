@@ -92,6 +92,8 @@ type fileEdits struct {
 	// call can say that it gives a part of a checked value.
 	checksCycles bool
 	notesParts   bool
+	// countsLevels is set when a recursion along the nodes of a page is counted.
+	countsLevels bool
 	// countsWalks is set when a loop counts the objects that it walks.
 	countsWalks bool
 	// states is the number of variables that these checks declare.
@@ -130,6 +132,7 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 		checksComparisons: false,
 		checksCycles:      false,
 		notesParts:        false,
+		countsLevels:      false,
 		countsWalks:       false,
 		states:            settings.EmptyLength,
 	}

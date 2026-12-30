@@ -198,8 +198,8 @@ func (analyzer *Analyzer) endsAgain(function, call *shimast.Node) bool {
 }
 
 // keepsLoops reports whether a generator that gets an argument again can loop over it as over
-// the first one: it is the same value, a number or a text, a new list, or a part of the first
-// one that nothing in the program changes.
+// the first one: it is the same value, a number or a text, a new list, a node to which a walk goes on
+// from the first one, or a part of the first one that nothing in the program changes.
 func (analyzer *Analyzer) keepsLoops(run codeRun, parameter *shimast.Node, arguments []*shimast.Node) bool {
 	position := slices.Index(parametersOf(run.code), parameter)
 	if position >= len(arguments) || isRestParameter(parameter) {
@@ -208,6 +208,11 @@ func (analyzer *Analyzer) keepsLoops(run codeRun, parameter *shimast.Node, argum
 
 	argument := arguments[position]
 	if analyzer.arePrimitive([]*shimast.Node{argument}) || analyzer.isListMadeHere(argument) {
+		return true
+	}
+
+	// The emitted code counts the loops over the nodes of a page, whoever changes them.
+	if step := analyzer.structures.pageArc(run, parameter); step != nil && step.from == parameter {
 		return true
 	}
 

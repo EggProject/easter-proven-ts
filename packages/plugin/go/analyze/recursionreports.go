@@ -107,6 +107,10 @@ func (proof *recursionProof) ends(part *recursivePart) (bool, *obstacle) {
 		return true, nil
 	}
 
+	if proof.analyzer.structures.walksPage(part) {
+		return true, nil
+	}
+
 	return proof.analyzer.structures.provesPart(part)
 }
 
