@@ -252,3 +252,39 @@ flowchart TD
 - **`skip`** names the combinations that make no wrong program, **`silent`** the known holes, and **`refused`** the correct twins that get a diagnostic all the same. Each entry names values of some axes and stands for every program with them. An entry that is no longer true fails the test.
 - **A program that is read back from an unproven place shows nothing:** a value read under a computed key is always `CP200`, so a missed write under that key is no silent program here.
 - **A refused twin hides something:** the wrong program beside it gets the same diagnostic, so it does not show that the rule it was made for works.
+
+## Programs from the whole language
+
+[language-programs.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/language-programs.mjs) makes wrong programs and their correct twins for every element of TypeScript. The list of the elements comes from the installed compiler ([language-elements.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/language-elements.mjs)): every kind of node, and every place in a node where an expression, a statement or a type can stand, for example `ForStatement.incrementor`.
+
+```mermaid
+flowchart TD
+  A["The kinds and places of the installed compiler"] --> B{"Does a program contain the element?"}
+  B -->|no| C{"Does without-program.json have the reason?"}
+  C -->|no| D["The test fails"]
+  B -->|yes| E["Each program is compiled and run: the wrong one breaks its type, the twin does not"]
+  C -->|yes| E
+  E --> F["TestLanguagePrograms analyses each program as a project of its own"]
+  F --> G{"Is the result the one in known.json?"}
+  G -->|no| D
+  G -->|yes| H["The test passes"]
+```
+
+The forms stand in [tests/language-programs](https://github.com/EggProject/easter-proven-ts/tree/main/tests/language-programs), and a matrix puts one of them, or two, into a program:
+
+| Matrix                                                                 | What goes through the form                                            |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `returned`                                                             | a wrong value, which the function then returns                        |
+| `called`                                                               | the call of a function with a wrong argument; nothing uses its result |
+| `assigned`                                                             | an assignment to a variable, which the function then returns          |
+| `tested`                                                               | a comparison that is too weak and guards the returned parameter       |
+| `commented`                                                            | a type from a comment of a JavaScript file                            |
+| `stored`                                                               | a value of each form of type in each place that gives a value a type  |
+| `storedInPairs`                                                        | a value of each form of type inside each other form                   |
+| `assignedInPairs`, `calledInPairs`, `returnedInPairs`, `testedInPairs` | the same as without `InPairs`, through one form inside another        |
+
+- **When a form is missing,** because a new TypeScript has a new element, add it to the file of its kind. Then run `node tests/language-check.mjs` and `npm run format`, which write [known.json](https://github.com/EggProject/easter-proven-ts/blob/main/tests/language-programs/known.json) anew.
+- **`known.json` is exact.** It has the wrong programs that pass (`silent`), those on which the plugin stops with a panic (`crashed`) and the correct twins that get a diagnostic (`refused`). A change that catches one of them, or adds one, fails the test until the file says so.
+- **A program does not read its wrong value back.** The read of a value that the prover cannot follow is `CP200`, and hides that the write was not checked. A module `read.ts`, which the plugin does not see, shows that the value is wrong.
+- **The four matrices of pairs of expressions run by hand,** for example `node tests/language-check.mjs calledInPairs`, because they have 329,190 wrong programs together. The test runs all others. Some pairs do not compile, for example an `await` inside a function that is not asynchronous: the plugin does not get them, and the output names them under `unexpected`.
+- **The twins of `stored` and `storedInPairs` are checked by hand too:** they double the time of the test. `known.json` therefore has no `refused` for these two. `node tests/language-check.mjs stored` prints it: the plugin refuses more than half of the twins of `stored`, and the wrong program beside a refused twin does not show that the rule it was made for works.

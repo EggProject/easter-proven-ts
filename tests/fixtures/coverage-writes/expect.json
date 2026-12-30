@@ -779,10 +779,22 @@
         "line": 29
       },
       {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to item.price in inACallee"],
+        "file": "src/lost-write.ts",
+        "line": 38
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to item.price in inADecorator"],
+        "file": "src/lost-write.ts",
+        "line": 48
+      },
+      {
         "code": "CP200",
         "contains": ["Contract not proven for value assigned to item.price in writtenOver"],
         "file": "src/lost-write.ts",
-        "line": 41
+        "line": 60
       },
       {
         "code": "CP100",

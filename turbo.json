@@ -431,6 +431,33 @@
       ],
       "outputLogs": "new-only"
     },
+    "//#check:scripts:language-programs": {
+      "dependsOn": ["@easter-proven-ts/plugin#build:z3"],
+      "inputs": [
+        "packages/plugin/go/analyze/*.go",
+        "packages/plugin/go/configuration/*.go",
+        "packages/plugin/go/diagnostic/*.go",
+        "packages/plugin/go/internal/testenvironment/*.go",
+        "packages/plugin/go/predicate/*.go",
+        "packages/plugin/go/settings/*.go",
+        "packages/plugin/go/smt/*.go",
+        "packages/plugin/go/solvers/*.go",
+        "!packages/plugin/go/configuration/*_test.go",
+        "!packages/plugin/go/diagnostic/*_test.go",
+        "!packages/plugin/go/internal/testenvironment/*_test.go",
+        "!packages/plugin/go/predicate/*_test.go",
+        "!packages/plugin/go/settings/*_test.go",
+        "!packages/plugin/go/smt/*_test.go",
+        "!packages/plugin/go/solvers/*_test.go",
+        "packages/plugin/go/solvers/binaries.json",
+        "packages/types/*.{ts,tsx}",
+        "packages/types/package.json",
+        "tests/go-virtual-project/**",
+        "tests/language-*.mjs",
+        "tests/language-programs/**"
+      ],
+      "outputLogs": "new-only"
+    },
     "//#check:scripts:wrong-programs": {
       "inputs": [
         "packages/types/*.{ts,tsx}",
