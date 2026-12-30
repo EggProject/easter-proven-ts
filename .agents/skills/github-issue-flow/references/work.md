@@ -53,9 +53,9 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 
 ## PR, review és merge
 
-1. **A pull request gets its independent review while it is a draft:** a fresh run, not the one that wrote the code. It is left out only where "Review rounds" of the skill `pull-requests` says so. The defect it finds is repaired in the same pull request. Step 7 of [SKILL.md](../SKILL.md) says where the rules of the repair stand.
-2. When no review is missing any more, `gh pr ready` starts the CI, and the issue becomes In review. When the CI is red and a file has to change, `gh pr ready --undo` takes the pull request back to a draft, and the issue back to In progress, until it is repaired and no review is missing.
-3. **A merge-et az ágens végzi a szükséges review-k és a zöld CI után**, a repó saját merge-szabályai szerint, és nem vár a userre. Ha a user mást kér (például ő mergel), azt követed, és a `settings` paranccsal az issue-ba írod (`merge=user`); merge előtt a `settings` kiolvasásával nézed meg.
+1. **A pull request gets its one review while it is a draft:** a run of `code-review` with `--fix`, as "The review" of the skill `pull-requests` says. It repairs what it finds in the same pull request, and no second review follows.
+2. When every finding of the review is closed, `gh pr ready` starts the CI, and the issue becomes In review. When the CI is red and a file has to change, `gh pr ready --undo` takes the pull request back to a draft, and the issue back to In progress, until it is repaired and its tests are green.
+3. **A merge-et az ágens végzi a review és a zöld CI után**, a repó saját merge-szabályai szerint, és nem vár a userre. Ha a user mást kér (például ő mergel), azt követed, és a `settings` paranccsal az issue-ba írod (`merge=user`); merge előtt a `settings` kiolvasásával nézed meg.
 4. Egy kész PR nem áll órákig: ha a merge a usertől függ, a `needs-human` jelzi.
 
 ## Lezárás

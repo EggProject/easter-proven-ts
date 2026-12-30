@@ -48,7 +48,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 - After `git fetch origin`, `git merge-base --is-ancestor refs/remotes/origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
 - On 1, at one of the three occasions below, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. After a conflict, or when both sides changed the same part, first run the tests of that part by name; otherwise no test runs on the author's machine, because the CI runs on the result. `gh pr update-branch <n>` makes this merge on GitHub, for a pull request without a conflict whose branch is not checked out. Use it only when the CI follows on the new head, never before a review.
 - **Running work takes the base branch on three occasions, and on no other,** because every merge of it needs a push again, and starts the CI of a pull request that is ready once more:
-  1. right before a review starts, so that the review reads the state that is going to be merged;
+  1. right before the review starts, so that the review reads the state that is going to be merged;
   2. right before `gh pr ready`, and right before the merge when the base branch has moved again;
   3. as soon as you learn that the base branch changed the part the work touches: the same file, or something the work builds on, such as a function it calls or a rule it follows. After `git fetch origin`, this command lists the files that both sides changed; for the rest read `git diff --stat HEAD...refs/remotes/origin/<base>`:
 
@@ -75,7 +75,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 - **Every change goes through a branch and a pull request**; nothing is committed to the base branch directly. A unit that changes a script in the workspace's own repository, with its tests, goes through a draft pull request there, as in a project repository, and through CI there once that repository has one.
 - **A change to the rules of a project repository reaches its default branch at once and waits for nothing.** The rules are its agent instruction files and its `.agents/`, and the change is a rule, a command, a process step or a fact about a tool or API the repository is built on. It goes in a pull request of its own, typed `docs`, opened and reviewed at once and merged as soon as the checks below allow, never left on a branch beside other work. It waits for no other pull request and no plan step. Every session and every harness reads these files from the default branch, so a rule left on a branch is a rule nobody follows. Text that describes code a branch adds or changes, such as the layout entry of a new file or a new CI job's description, goes with that code in its pull request, because the rules on the default branch describe the code on the default branch.
-- **A pull request stays a draft until the reviews it needs have accepted it, where the CI skips drafts.** Then no commit of a repair starts the CI. `gh pr create --draft` opens it. During the work, the reviews and the repairs only the tests that "Checks" names run, on the author's machine. When no review is missing any more ("Review rounds"), bring in the base branch ("The base branch check"). When that brought a conflict, the resolved conflict needs a new review first. When it brought none, run `gh pr ready <n>` (or "Ready for review"): it starts the run of the CI on the current head within seconds; sometimes that run does not come, and step 2 of "Merge" says what to do then. The CI decides, and it too runs only what the change affects. The author's machine never runs a test that the change does not affect. When the CI is red, or a defect is found later, take the pull request back with `gh pr ready <n> --undo`, repair it, have the new head reviewed as "Review rounds" says, and mark it ready again. Where the CI runs on a draft too (its pull-request jobs carry no `if:` that skips a draft), a draft saves no CI time: open the pull request ready (`gh pr create` without `--draft`), and as a draft only while the work is not mergeable yet. How the CI treats a draft, a later push and `workflow_dispatch` stands in its workflow file. Merge only a ready pull request whose head has green CI; GitHub refuses to merge a draft. In a private repository on GitHub Free, branch protection, rulesets and required status checks are unavailable (the API answers 403, "Upgrade to GitHub Pro"): draft status is the only gate GitHub enforces, and a label or a job could block nothing. A workflow with a required check uses neither `paths` nor `paths-ignore`: a check that never starts stays pending and blocks the merge for ever. Every CI rule in this skill is binding, and together they keep CI from running where it adds nothing.
+- **A pull request stays a draft until its review has run and every finding is closed, where the CI skips drafts.** Then no commit of a repair starts the CI. `gh pr create --draft` opens it. During the work, the review and the repairs only the tests that "Checks" names run, on the author's machine. When the findings of the review are closed ("The review"), bring in the base branch ("The base branch check") and run `gh pr ready <n>` (or "Ready for review"): it starts the run of the CI on the current head within seconds; sometimes that run does not come, and step 2 of "Merge" says what to do then. The CI decides, and it too runs only what the change affects. The author's machine never runs a test that the change does not affect. When the CI is red, or a defect is found later, take the pull request back with `gh pr ready <n> --undo`, repair it, run the tests of the repair, and mark it ready again. Where the CI runs on a draft too (its pull-request jobs carry no `if:` that skips a draft), a draft saves no CI time: open the pull request ready (`gh pr create` without `--draft`), and as a draft only while the work is not mergeable yet. How the CI treats a draft, a later push and `workflow_dispatch` stands in its workflow file. Merge only a ready pull request whose head has green CI; GitHub refuses to merge a draft. In a private repository on GitHub Free, branch protection, rulesets and required status checks are unavailable (the API answers 403, "Upgrade to GitHub Pro"): draft status is the only gate GitHub enforces, and a label or a job could block nothing. A workflow with a required check uses neither `paths` nor `paths-ignore`: a check that never starts stays pending and blocks the merge for ever. Every CI rule in this skill is binding, and together they keep CI from running where it adds nothing.
 
 ### A big piece of work
 
@@ -83,25 +83,25 @@ A pull request is merged only when its branch contains the newest commit of the 
 flowchart TD
     A["The plan of the work has several parts"] --> B["A collecting branch, made from the default branch"]
     B --> C["The next part: a branch and a small pull request into the collecting branch"]
-    C --> D["Its reviews read only the part"]
+    C --> D["Its review reads only the part"]
     D --> E["Start the CI by hand on the branch of the part"]
     E --> F{"Is it green?"}
     F -->|no| G["Repair the part"]
-    G --> D
+    G --> E
     F -->|yes| H["Merge the part into the collecting branch"]
     H --> I{"Is a part missing?"}
     I -->|yes| J["Bring the default branch into the collecting branch"]
     J --> C
     I -->|no| N["Bring the default branch into the collecting branch"]
-    N --> K["A pull request of the collecting branch into the default branch: its reviews read the whole"]
+    N --> K["A pull request of the collecting branch into the default branch: its review reads the whole"]
     K --> L(["The CI, and Merge"])
 ```
 
 **A big piece of work goes into a collecting branch in small pull requests, and only the finished whole goes into the default branch,** because a review finds less in a big change, and the default branch never has a half of the work. The plan in the issue names the parts before the first one starts.
 
-- For a part, `<base>` is the collecting branch, so every range of a review in this skill reads only the part.
+- For a part, `<base>` is the collecting branch, so its review reads only the part.
 - Bring the default branch into the collecting branch before each new part and before the last pull request, with a merge commit (`git merge refs/remotes/origin/<default branch>`), which is pushed without a pull request. The review of the whole also reads how a conflict was resolved.
-- A pull request into another branch than `main` starts neither `ci.yml` nor `codeql.yml` nor `audit.yml`, because a result against another base branch must not count for `main`. So start the first two by hand on the branch of the part, after its reviews; the commands of step 2 of "Merge" then show their results. The audit runs on the last pull request.
+- A pull request into another branch than `main` starts neither `ci.yml` nor `codeql.yml` nor `audit.yml`, because a result against another base branch must not count for `main`. So start the first two by hand on the branch of the part, after its review; the commands of step 2 of "Merge" then show their results. The audit runs on the last pull request.
 
   ```bash
   gh workflow run ci.yml --ref <branch of the part>
@@ -128,9 +128,9 @@ flowchart TD
 ### Checks
 
 - **Before a push, the tests of what changed since the last green run, the linters and the check of the format are green on the author's machine. Before the merge, the CI is green on the final head.** The local run finds a defect sooner, and the CI is the proof that does not come from the author ([Anthropic, October 2026](https://claude.dev/blog/solving-code-review-at-anthropic/), [OpenAI, March 2026](https://developers.openai.com/blog/skills-agents-sdk), [David Tandoh, November 2026](https://davidtandoh.com/playbooks/ci-for-agentic-engineering/)). So commit each repair, and push when the run of the next rule is green; a commit with the same files as a green run needs no new run. The CI runs only on GitHub Actions. The local run uses the project's own commands, which select by the change; a changed workflow file gets `actionlint` (`https://github.com/rhysd/actionlint`, a static checker for workflow files). That run counts only by the harness's own record of it. A test whose tool is missing on the author's machine may be skipped there; in CI a missing tool fails the test. The cause of a red CI run is found and fixed before the next push; a test that fails only in CI is fixed at its cause, never skipped there.
-- **The selection of the whole change runs once on the author's machine, before the first review, and is not repeated there,** because the CI runs the same selection on the final head, and a change in a central file of the plugin selects nearly every test. While a repair is in work, only its own test runs, by name, red before it and green after it. In every later round the new and changed tests, the tests of the changed functions, the linters and the check of the format run, and nothing else. After a failure only the failed tests and those of the repaired function are repeated. The author never runs every test (`npm test -- --all`) for a change. The steps, and what makes a narrow run green without a test: [references/test-runs.md](references/test-runs.md).
-- **Before code that works is replaced, list what the old code does, and write the missing tests against the old code.** Read the code, its callers, its tests, its comments and the messages of its commits for the list. Every point of it needs a test that is green on the old code; the new tests go into a commit of their own, without a change of the code, and the rewrite starts only after that. The old and the new code give the same result for the same input, and no test is weakened to get there. The pull request says for each point which test shows it on the new code, or why it is given up. The first review starts only when the list is complete. The method is that of [Anthropic, September 2026](https://claude.com/resources/articles/how-to-prepare-for-ai-driven-code-modernization-projects) and of [Visual Studio Code, December 2026](https://code.visualstudio.com/docs/agents/guides/refactor-safely).
-- **Before every review of a change of the plugin, wrong programs run on the base branch and on the change,** in a repository that has the skill `prover`: its [references/wrong-programs.md](../prover/references/wrong-programs.md) has the steps. What the base branch reports and the change lets pass is repaired before the review starts, and so is correct code that the base branch accepts and the change refuses.
+- **The selection of the whole change runs once on the author's machine, before the review, and is not repeated there,** because the CI runs the same selection on the final head, and a change in a central file of the plugin selects nearly every test. While a repair is in work, only its own test runs, by name, red before it and green after it. After the review the new and changed tests, the tests of the changed functions, the linters and the check of the format run, and nothing else. After a failure only the failed tests and those of the repaired function are repeated. The author never runs every test (`npm test -- --all`) for a change. The steps, and what makes a narrow run green without a test: [references/test-runs.md](references/test-runs.md).
+- **Before code that works is replaced, list what the old code does, and write the missing tests against the old code.** Read the code, its callers, its tests, its comments and the messages of its commits for the list. Every point of it needs a test that is green on the old code; the new tests go into a commit of their own, without a change of the code, and the rewrite starts only after that. The old and the new code give the same result for the same input, and no test is weakened to get there. The pull request says for each point which test shows it on the new code, or why it is given up. The review starts only when the list is complete. The method is that of [Anthropic, September 2026](https://claude.com/resources/articles/how-to-prepare-for-ai-driven-code-modernization-projects) and of [Visual Studio Code, December 2026](https://code.visualstudio.com/docs/agents/guides/refactor-safely).
+- **Before the review of a change of the plugin, and again after its repairs, wrong programs run on the base branch and on the change,** in a repository that has the skill `prover`: its [references/wrong-programs.md](../prover/references/wrong-programs.md) has the steps. What the base branch reports and the change lets pass is repaired before the review starts, and so is correct code that the base branch accepts and the change refuses.
 - **A new CI job is required only after two changes,** and only a job that runs on every head of a pull request is made required: one that runs only on a comment, a review, an issue or a schedule would stop every pull request, because its check is missing on most heads. The two changes: its name stands in the `needs` of the job that reads the results of all others, where the workflow has one, and among the required checks in the ruleset of the base branch. After the merge, this command has to print the name: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'`.
 - **A path of a home folder in a commit is removed from the history, not by a further commit,** because every pushed commit stays readable. When the CI step "Check every commit for the path of a home folder" is red, or `node scripts/home-folder-check.mjs range refs/remotes/origin/<base> HEAD` ends with 3, in a repository that has this script:
   1. Correct the files the finding names: a folder is named by its role.
@@ -236,154 +236,48 @@ flowchart TD
   When none of this helps, for a vulnerability or for a lock file that stays `NOT CHECKED`, report the finding, what was tried and why it failed to the owner: only the owner allows an exception, and until then the check stays red.
 - **CI runs on the final head of a pull request.** The last commit sent to an open pull request carries no GitHub Actions skip marker and no skip-checks trailer in its message. A skip explicitly requested for intermediate work does not extend to the final verification, and a restriction on local CLI or model execution is no permission to skip CI. Keep the repository's normal CI enabled on the final head and report its actual results for that commit.
 
-### The author's own review
+### The review
 
 ```mermaid
 flowchart TD
-    A["What Checks asks for before a review is done"] --> B{"How many lines of code changed?"}
-    B -->|"0"| S
-    B -->|"1 or more"| L["/code-review with the command of the table: the plugin with more than 100 lines gets the review in parts when it has not had one, everything else one run on the whole change; from the fourth run on, first the common cause, as the text below says"]
-    L --> S{"Does the change, without its documents and tests, touch a sensitive part?"}
-    S -->|yes| T["/security-review, once"]
-    S -->|no| F
-    T --> F["Verify each finding"]
-    F --> X{"Is one of them the second failed repair of a defect that the base branch has too, and that this work does not have to repair?"}
-    X -->|yes| Y["Take both repairs out, and give the defect an issue"]
-    Y --> H{"Is a finding left that has to be repaired, after three runs or more, or after the closing run of a review in parts?"} -->|yes| I["Read the findings of all runs and name their common cause; when the same class came in three runs, or after a closing run, search the web and remove the cause everywhere at once"] -->|otherwise| R
-    X -->|no| H -->|no| R["Repair the true ones that are left and have to be repaired, with a failing test"]
-    I -->|"the plugin, after six rounds of repairs"| O["Ask the owner, and wait for the answer"] -->|"go on"| R
-    R --> U["Close every finding, and commit what changed; when code changed after three runs or more, or after a review in parts or its closing run, with the line Common cause"] --> G{"Is the number of lines above 0 now, and has /code-review not run, or did code change since its last run?"}
-    G -->|yes| K["Do what Checks asks for before a later review: the tests of what changed since, not the whole selection again"] --> P{"Which range does the rule below give?"}
-    P -->|"the whole change"| W["/code-review on the whole change; in parts, when the table asks for that and it has not run yet"]
-    P -->|"the repair: only in the plugin, from the third run on"| D["/code-review on the repair and on the other places with its class of defect"]
-    W & D --> F
-    G -->|no| V{"Did the last run read only a repair?"}
-    V -->|yes| W
-    V -->|no| Z(["Review rounds"])
+    A["The work is finished and committed, and the tests that Checks names are green; for the plugin also the wrong programs"] --> B["Bring in the base branch, and push"]
+    B --> C["One /code-review with --fix on the whole change"]
+    C --> S{"Does the change touch a sensitive part?"}
+    S -->|yes| T["Commit the repairs, then /security-review, once"]
+    S -->|no| D
+    T --> D["Close every finding: repaired, moved to an issue, or declined with its reason"]
+    D --> E["Run the tests of what the repairs changed, for the plugin the wrong programs again"]
+    E --> F{"Is it green?"}
+    F -->|no| G["Repair the cause"]
+    G --> E
+    F -->|yes| H["Commit, bring in the base branch, push and gh pr ready: the CI starts"]
+    H --> I(["Merge, without another review"])
 ```
 
-- **The author of a change of code runs the skill `code-review` of Claude Code.** It is the review of the code: no independent review of the code follows ("Review rounds"). So commit first, and write the full hash of the commit that the last run read into the pull request. With 0 changed lines it does not run. This command, run in the root of the repository, counts the added and the deleted lines without documents, tests and lock files:
+- **Every pull request gets exactly one review: one run of the skill `code-review` of Claude Code with `--fix`, on the whole change,** also when the change is only documents, rules or pages of the wiki. The run repairs what it finds, and the pull request goes in. No second run reads the repairs, no closing run and no review in parts follows, and nobody asks the user about the findings. The skill reads the change in [a context window of its own, and `--fix` writes the repairs into the working tree](https://code.claude.com/docs/en/code-review-local). This is a deliberate exception from the principle `proof-gives-authority-not-role` of the skill `engineering-principles`: nobody else reads the repairs, so the tests, the wrong programs and the CI have to carry their proof.
+- **The command,** run in the root of the repository on a commit, so that Git shows what the run changed. "The plugin" is `packages/` and what proves it: `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver`. `<range>` is the whole change, `refs/remotes/origin/<base>...HEAD`, to which the rules of `REVIEW.md` are added, as the next point says.
+
+  | The change touches | Lines of code | Command |
+  | --- | --- | --- |
+  | the plugin | more than 100 | `/code-review high --fix --max-findings all --include-nits --include-pre-existing <range>` |
+  | the plugin | at most 100 | `/code-review high --fix --max-findings default --include-nits --include-pre-existing <range>` |
+  | anything else | any number | `/code-review medium --fix --max-findings default --include-nits <range>` |
+
+  Write every option out each time: Claude Code [remembers the level and `--max-findings`](https://code.claude.com/docs/en/code-review-local) of the last run, and without the two `--include` options it hides the nits and the defects that were there before. This command counts the added and the deleted lines without documents, tests and lock files:
 
   ```bash
   git diff --numstat refs/remotes/origin/<base>...HEAD -- . ':(exclude)*.md' ':(exclude)*package-lock.json' ':(exclude)*go.sum' ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/testdata/**' ':(exclude)*_test.go' ':(exclude)*.test.*' | awk '{ lines += $1 + $2 } END { print lines + 0 }'
   ```
-
-  The kind of the change and this number decide the command. The first row that fits counts, `<range>` is the target, to which the author adds the rules of `REVIEW.md` ("The rules that `code-review` reads" below), and "the plugin" is the first row of the table in "Who repairs a finding":
-
-  | The change touches | Lines | Command |
-  | --- | --- | --- |
-  | the plugin | more than 100 | `/code-review medium --max-findings all --include-nits --include-pre-existing <range>`, the first time in parts, as the text below says |
-  | the plugin | 1 to 100 | `/code-review medium --max-findings default --include-nits --include-pre-existing <range>` |
-  | a sensitive part, the list of `security-review` below | 1 or more | `/code-review medium --max-findings default --include-nits <range>` |
-  | anything else | more than 100 | `/code-review medium --max-findings default --include-nits <range>` |
-  | anything else | 1 to 100 | `/code-review low --max-findings default --include-nits <range>` |
-
-  Write every option out each time: Claude Code [remembers the level and `--max-findings`](https://code.claude.com/docs/en/code-review-local) of the last run, and without the two `--include` options it hides the nits and the defects that were there before.
-
-  When code changed after a run, for example by the repair of a finding of this skill or of `security-review`, it runs again, within the limits of "Who repairs a finding". When code has to change after the third run or a later one, the author first reads the findings of all runs together and names the cause they share. When the same class of defect came in three runs, no single finding is repaired any more: search the web for the cause, and remove it in every place at once ("Review rounds"). Before the next run, the message of a commit made since the last one has the line `Common cause: <the cause>`, or `Common cause: none, <why the findings have nothing in common>`. The work ends with a run on the whole change after which no code changed.
-- **In the first row, the first run is a review in parts, because one run reads only a sample of a big change.** The files are divided into parts that belong together; each part gets a `code-review` of its own that reads all of it, one more reads the whole change, and all of them read the same commit. Nothing is repaired before the last one has ended. Then every finding is run as a program, the true ones stand in one list by cause, and each cause is repaired once, in every place, in commits with the line `Common cause:`. When code changed, one closing run on the whole change follows; when that finds something that has to be repaired, no single repair follows: search the web for the cause that the findings of both rounds share, and remove it everywhere. The runs on that one commit count together as one run. The steps, the command, the sources and what speaks against it: [references/review-in-parts.md](references/review-in-parts.md).
-- **The range is the whole change, `refs/remotes/origin/<base>...HEAD`, except in the plugin from the third run on.** There the range is `<commit>..HEAD`, where `<commit>` is the one that the last run read, and the text after it names the class of defect of the repair, so that the run also looks for it in other places: `<commit>..HEAD, and every other place with this defect: <class>`. Such a run still reads the whole change when the repair touches a folder that the change had not touched before, when it has more than 400 added and deleted lines, when the base branch came in since the last run, when it is the closing run of a review in parts, or when the next rule asks for it.
-- **The last run before the merge reads the whole change.** When a run on a repair leaves nothing to repair, one more run on the whole change follows. When code changes after that one, for example by the repair of a finding, the next run reads the whole change again.
-- **A finding does not always stop the merge.** A nit has to be repaired only when it is one of the grounds in "What rejects a change". A defect that the base branch has too stops nothing: it is repaired in the same pull request, or it gets an issue before the merge, with the reason that "Evidence in the texts" asks for. That part also says when its repair has to leave the pull request. The nits that are repaired go together into one commit. **Every finding is closed before the next run starts, and nothing is merged while one is open:** repaired, moved to an issue as the rule above allows, or declined with its reason in the section `## Reviews` of the pull request. This holds for every finding of every review, also for a nit, a remark and a false one ([Anthropic, October 2026](https://claude.dev/blog/solving-code-review-at-anthropic/)).
-- **The rules that `code-review` reads stand in two files in the root of the repository, and the author writes those of `REVIEW.md` into every command.** `CLAUDE.md` has one line, which imports the rules of the repository, because the skill [follows this file](https://code.claude.com/docs/en/code-review-local). `REVIEW.md` says which finding is Important. A session that did not start in the folder of the repository, such as a cloud thread of a project, does not follow it, and says so in the line `REVIEW.md wasn't followed`; to name the file in the command does not help, its text does. So print the file of the default branch with `git show refs/remotes/origin/<default branch>:REVIEW.md`, and add all its lines word for word, on one line, after the range and after a class of defect: `<range>, and these rules of the repository hold for the report: <lines>`. A change of the file works only after its merge.
-- **The author repairs the findings, without the option `--fix`,** because a repair by `--fix` can open a new hole while every test stays green, and because several runs of a review in parts would write the same files and repair their own examples, not the cause. The author verifies each finding, writes a test that fails, and then repairs it. A finding that is not true changes nothing; write down why.
-- **The skill `security-review` runs once, in the same place, when the change touches one of these sensitive parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes. The number of lines does not matter here, because a new dependency can change nothing but a lock file. When only documents or tests changed, it does not run.
-
-### Review rounds
-
-```mermaid
-flowchart TD
-    P["The pull request is a draft: bring in the base branch, resolve a conflict, and have ready what Checks asks for before a review"] --> S{"What does the change outside the wiki still need?"}
-    S -->|"code-review: the change has lines of code, and code changed since the last run or none has run"| CR["/code-review and its repairs, as in The author's own review"]
-    CR --> P
-    S -->|"an independent review: the change has no line of code, no accepted review is valid, and the next arrow does not fit"| A["Review everything outside the wiki, by the list of grounds; in the plugin from the third round on with the range of Who repairs a finding"]
-    S -->|"only a small difference after an accepted review of the whole change, in a change without a line of code"| I
-    A --> B{"Was a real defect found?"}
-    B -->|"no: decline each remark that is left, with its reason"| P
-    B -->|yes| C{"Do the repairs have to stop?"}
-    C -->|"yes, in the plugin: six rounds of repairs are done"| AO["Ask the owner before the seventh, with the common cause, and wait for the answer"] -->|"go on"| E
-    C -->|"yes, of a defect that the next arrow does not fit: the same class of defect in a third round, or outside the plugin a third run with a ground for a rejection"| E["Find the common cause in the findings of all rounds, search the web for it, and solve it in all places at once, with the line Common cause in the commit"]
-    E --> P
-    C -->|"yes, of one defect: its second repair failed, the base branch has it too, and this work does not have to repair it"| J["Take both repairs out"]
-    J --> M
-    C -->|"no, but it is a known defect without an issue, a remark whose repair cannot go into the same pull request, or a remark of the third run outside the plugin"| M["Each of these defects gets an issue with its proof, or goes into an open one that fits, with the reason why it is not repaired here"]
-    M --> P
-    C -->|no| R{"Which file does the repair change?"}
-    R -->|"one outside the plugin and the wiki"| H["The reviewer repairs it in the same run"]
-    R -->|"one of the plugin or of the wiki"| D["A new run repairs it"]
-    D --> K{"Was it a ground for a rejection?"}
-    K -->|"yes, or a file of the wiki"| P
-    K -->|"no, a remark"| I
-    H --> I["Another fresh run reads only the commits of the repair"]
-    I --> B
-    S -->|nothing| W{"Does the change of the wiki need its two reviews?"}
-    W -->|yes| X["The two reviews of the wiki"]
-    X --> Y{"Did both accept?"}
-    Y -->|no| C
-    Y -->|yes| P
-    W -->|no| G["gh pr ready"]
-    G --> N{"What comes out of the steps of Merge?"}
-    N -->|"the CI is green, and the head contains the newest base branch"| Z(["Merge"])
-    N -->|"a file has to change"| U["gh pr ready --undo"]
-    U --> Q["A run repairs it"]
-    Q --> O{"Which file did the repair change?"}
-    O -->|"one of the plugin or of the wiki, or there was no independent review"| P
-    O -->|"only others, after an independent review"| I
-    N -->|"the base branch moved and brings a conflict"| V["gh pr ready --undo"]
-    V --> P
-    N -->|"the base branch moved without a conflict"| T["Bring it in, and wait for the CI"]
-    T --> N
-```
-
-- **The review of a change of code is `code-review`, and no independent review of the code follows.** When code has changed since its last run, `code-review` runs again. The skill reads the change in [a subagent with a context window of its own](https://code.claude.com/docs/en/code-review-local), not in the run that wrote it, so a second review of the same code repeats the work. Code is here every file that is not a `*.md` file, also a test. The proof that no code has changed is that these two commands, run in the root of the repository, print nothing; `<commit>` is the commit that the last run read:
-
-  ```bash
-  git log --first-parent --no-merges --format= --name-only <commit>..HEAD -- . ':(exclude)*.md'
-  git log --first-parent --merges --format= --remerge-diff <commit>..HEAD
-  ```
-
-  A change without a changed line of code, by the command of "The author's own review", has no run of `code-review` and gets the independent review. The two reviews of the wiki always stay.
-- **A change also needs no review when an accepted one is still valid for it;** "Merge" says when that is so. After a resolved conflict none is valid any more. A pull request that changes only the wiki begins with the reviews of the wiki.
-- **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, search the web for it, and remove it at once in every place that has it. Then the next review starts. A defect whose repairs have to leave the work ("Evidence in the texts") does not count here: they leave it, also when their second failure shows only in the third round.
-- **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
-- **From the second round on, both reviews of the wiki read only the sentences that changed since the last round;** the review of the truth also reads the sentences about the same thing, on every page, and those about code that changed since then. Only a sentence that is false, that misleads or that hides the solution rejects. The skill `wiki` has the assignment of both.
-
-#### Who repairs a finding
-
-The table is about the independent review and the reviews of the wiki; a finding of `code-review` is repaired by the author, as "The author's own review" says. The two limits below hold for `code-review` and for the independent review alike, and the runs of both on one pull request count together.
-
-| Files | Who repairs | Who looks at the repair |
-| --- | --- | --- |
-| The plugin and what proves it: `packages/`, `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver` | a new run | a fresh review, from the third round on with the range that "The author's own review" gives for a run of `code-review`, so the last one reads the whole change, and only that one accepts it; for a remark, a fresh run that reads only the repair |
-| `docs/wiki/` | a new run | the two reviews of the wiki |
-| Everything else | the reviewer, in the same run | another fresh run, which reads only the commits of the repair |
-
-- **A pull request with files of several kinds gets one review for everything outside the wiki.** The reviewer repairs what stands outside the plugin and reports the rest. A repair that has to change both follows the rule of the plugin.
-- **The reviewer repairs the cause, not the single case,** and commits and pushes the repair to the branch of the pull request. A repair of code comes with a test that fails without it.
-- **Nobody accepts a repair of their own.** The run that reads a repair is the review that "Merge" asks for on the new head. When it finds something in a file outside the plugin, it repairs that too, and the next fresh run reads its commits; in the plugin it only reports.
-- **In the plugin a change gets at most six rounds of repairs; before the seventh, ask the owner,** with the findings of all rounds and the cause they share. A round is all repairs between two runs, and the runs of a review in parts on one commit are one run. A pull request that changes the plugin and other files has this limit. **Outside the plugin a change gets at most three runs:** the review, and two that read a repair. When the third still finds a ground for a rejection, the single repairs stop: before a fourth run, the common cause is found, written down in the line `Common cause:` of the commit ("The author's own review") and solved in every place, and every run after that needs the same again. A remark of the third run is not repaired any more: when it is a real defect, it gets an issue with its proof, and otherwise it is declined with its reason.
-- **A small difference after the acceptance does not count towards the limits.** When the independent review accepted the whole change and a few sentences or lines outside the wiki change after that, one fresh run reads only this difference. When it finds a ground for a rejection, the ordinary rules go on.
-
-#### What rejects a change
-
-These grounds hold for every review outside the wiki, also in the plugin. Only they reject:
-
-1. A wrong result. In the plugin this is every wrong program that passes without a message, however rare, and correct code that is refused. Elsewhere it is a case that the tools in use or an ordinary edit can produce.
-2. The change is worse than the base branch.
-3. An acceptance criterion of the issue is not met.
-4. A false statement that makes an agent decide wrongly.
-5. A broken rule of the repository, named by its text.
-6. Changed logic without a test that catches its failure.
-7. A known defect without an issue: a line that the change adds or alters, or the description of the pull request, names a defect that the change does not repair, and no open issue has it with its proof. A page of the wiki, a probe or a row in a list is no issue. The run that finds this opens the issue, or adds the defect to an open one that fits, and links it in the description of the pull request; this rejects the change only until the link stands there. A defect that was moved to an issue without a concrete reason why it is not repaired here, or with one that is not true, counts the same: the change is rejected until the reason stands in the issue and in the description, or the defect is repaired.
-
-Everything else is a remark. A remark that is a real defect is repaired too, but it rejects nothing and causes no new review of the whole change: only its repair is read. A defect that the base branch has too, and that the change neither claims to solve nor makes worse, is a remark, also in the plugin; so is a rare case outside the plugin. When the repair of a remark cannot go into the same pull request, it gets an issue with its proof before the merge.
-
-**The prompt of every review outside the wiki contains this list and the paragraph after it word for word, and adds no ground of its own.** From the second round on it also contains the findings of the earlier rounds and the range of commits since the last one.
+- **The rules that `code-review` reads stand in two files in the root of the repository, and the author writes those of `REVIEW.md` into every command.** `CLAUDE.md` has one line, which imports the rules of the repository, because the skill [follows this file](https://code.claude.com/docs/en/code-review-local). `REVIEW.md` says which finding is Important. A session that did not start in the folder of the repository, such as a cloud thread of a project, does not follow it, and says so in the line `REVIEW.md wasn't followed`; to name the file in the command does not help, its text does. So print the file of the default branch with `git show refs/remotes/origin/<default branch>:REVIEW.md`, and add all its lines word for word, on one line, after the range: `<range>, and these rules of the repository hold for the report: <lines>`. A change of the file works only after its merge.
+- **Every finding is closed before the merge.** What the run left open, the author closes in the same way: repaired at its cause with a test that fails without the repair, moved to an issue with the reason that "Evidence in the texts" asks for, or declined with its reason in the section `## Reviews` of the pull request. A repair of the run that is wrong is taken back. That section also has the full hash of the commit that the run read.
+- **After the repairs the tests run, not a review:** the tests of what changed, by name, the linters and the check of the format, and for a change of the plugin the wrong programs again. What the base branch reports and the repaired change lets pass is repaired before the merge, and so is correct code that the base branch accepts and the repaired change refuses.
+- **The skill `security-review` runs once, after `code-review`, when the change touches one of these sensitive parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes. Commit the repairs of `code-review` first, because `security-review` reads [the diff between the branch and the default branch](https://code.claude.com/docs/en/commands), and `--fix` leaves its repairs uncommitted in the working tree. It is no second review of the code. When only documents or tests changed, it does not run.
+- **What changes after the review needs no new one:** the repair of a red CI run, a base branch that came in, a resolved conflict. The tests of that part and the CI on the new head are the proof. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged.
 
 ### Merge
 
-- **Merge without asking when every check is green on the final head, the required reviews have accepted it and every finding is closed.** The one exception is the pull request of a person outside the organization: the maintainer merges it, as the repository's `CONTRIBUTING.md` says.
-- **When no independent review was needed, the agent that merges opens the links in the section `## Sources` before the merge,** and checks that they say what is claimed.
+- **Merge without asking when every check is green on the final head, the review has run and every finding is closed.** The one exception is the pull request of a person outside the organization: the maintainer merges it, as the repository's `CONTRIBUTING.md` says.
+- **The agent that merges opens the links in the section `## Sources` before the merge,** and checks that they say what is claimed. It also checks what `code-review` does not read, because that run gets only the diff: that the type in the title and the text of the squash are true for the change, as the skill `release` says, and that each reason below `## Defects moved to an issue` is true and its issue has the proof. What is false is corrected before the merge.
 - **Merge only a head that contains the newest commit of the base branch and has green CI on it, and only a pull request without the label `path-leak`.** Right before `gh pr merge <n>`:
   1. Require that the head contains the freshly fetched base branch: `git merge-base --is-ancestor refs/remotes/origin/<base> refs/remotes/origin/<branch>` exits 0 ("The base branch check").
   2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names. `gh pr checks` does not show all of them, because GitHub evaluates for a pull request only [the checks of some events](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). So list what is not green on the head, with its result, name and address. `<commit>` is the full hash that `gh pr view <n> --json headRefOid --jq .headRefOid` prints, never `HEAD`, which the API reads as the newest commit of the default branch:
@@ -419,7 +313,7 @@ Everything else is a remark. A remark that is a real defect is repaired too, but
          T -->|yes| U["Report it to the user as a blocker"]
          B -->|"another result"| F["Open the address and find the cause"]
          F --> G{"What does the repair change?"}
-         G -->|"a file"| H["gh pr ready --undo, repair, review and gh pr ready: the new head has its own lists"]
+         G -->|"a file"| H["gh pr ready --undo, repair, test and gh pr ready: the new head has its own lists"]
          G -->|"a text that came with the event of the run (a review, a comment)"| E["Repair the text, then push an empty commit: git commit --allow-empty"]
          G -->|"neither"| I["Remove the cause, then start the run again"]
          H --> A
@@ -437,14 +331,7 @@ Everything else is a remark. A remark that is a real defect is repaired too, but
 
      The label is needed beside the lists of step 2, because these show only the runs of this head: the run for a comment in the conversation of the pull request stands on the default branch, and the run for an earlier review can stand on an earlier head. When the command prints the label, first follow the section "A path that was sent" in `references/rules.md` of the skill `github-issue-flow`. Then begin again with step 1, because the edit of a review starts a new run on this head.
 
-  When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head. When it brings a conflict, run `gh pr ready <n> --undo` first, because the resolved conflict needs a new review.
-- **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review. For a change of code, that review is a new run of `code-review` ("Review rounds").
-- **An accepted review of the code also stays valid when only the wiki changed after it.** Then only the reviews of the wiki run again. The proof is that these two commands, run in the root of the repository, print nothing; `<commit>` is the commit whose code was accepted. The first lists the files of the own commits since then, and the second shows every merge since then that had a conflict or in which something was changed by hand:
-
-  ```bash
-  git log --first-parent --no-merges --format= --name-only <commit>..HEAD -- . ':(exclude)docs/wiki'
-  git log --first-parent --merges --format= --remerge-diff <commit>..HEAD
-  ```
+  When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head. When it brings a conflict, run `gh pr ready <n> --undo` first, and after the resolution the tests of that part.
 - **After a pull request merges, wait until every workflow run that the merge started has ended, and report the work as done only when all of them are green.** What runs only after a merge, such as the release or the publication of a wiki, does not show in the checks of the pull request, and an unstable test can end red although the same files were green before the merge. The commands of step 2 show what has not ended and what is not green, with the commit that `gh pr view <n> --json mergeCommit --jq .mergeCommit.oid` prints. A run for an issue or a comment (event `issues` or `issue_comment`) can stand on the same commit, but the merge did not start it. A red run is handled as "Checks" says. For a workflow that releases, the skill `release` has the steps, also for a failed run.
 - **Pull the base branch after every merge** into the local checkout before starting new work.
 - **Clean up a pull request's branch and worktrees once it has merged**, right after pulling the base branch, with [scripts/clean-merged.mjs](scripts/clean-merged.mjs). Run it in a checkout of the repository, outside of the worktree that goes:
@@ -498,7 +385,7 @@ Everything else is a remark. A remark that is a real defect is repaired too, but
 ## Ellenőrzés
 
 - A helyi alapbranch egyezik a frissen fetch-elt `origin/<base>`-zel, mielőtt a munkabranchet létrehozod.
-- Merge előtt a friss `git fetch origin` után a `git merge-base --is-ancestor refs/remotes/origin/<base> refs/remotes/origin/<branch>` 0-val lép ki, a fejen zöld a CI, és a szükséges review-k elfogadták, or no independent review is needed ("Review rounds").
+- Merge előtt a friss `git fetch origin` után a `git merge-base --is-ancestor refs/remotes/origin/<base> refs/remotes/origin/<branch>` 0-val lép ki, a fejen zöld a CI, the one review has run, and every finding is closed ("The review").
 - Before a merge, `gh pr view <n> --json labels --jq '.labels[].name'` does not print `path-leak`.
 - The script of the clean-up after a merge exits with 0, or its output stands in the report as a blocker.
 - After a change of the script its tests pass, from the folder of the skill: `node --test scripts/test/` ([scripts/test/clean-merged.test.mjs](scripts/test/clean-merged.test.mjs)).
