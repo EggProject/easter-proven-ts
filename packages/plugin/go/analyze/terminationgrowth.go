@@ -868,6 +868,7 @@ func (found *growth) inNew(node *shimast.Node) {
 	constructor := skipOuter(node.Expression())
 
 	switch {
+	case analyzer.choosesLibraryClass(node):
 	case analyzer.classNamed(constructor) != nil:
 		found.inConstruction(node)
 	case !analyzer.callsPlatform(node):
@@ -965,6 +966,15 @@ func (analyzer *Analyzer) isReplaced(name string) bool {
 // console.log of Node.js, that is in the list of the functions that end and gets
 // only numbers and texts: it runs only code of what it gets, and these have none.
 func (analyzer *Analyzer) runsNoCode(call *shimast.Node) bool {
+	if functions := choicesOf(skipOuter(call.Expression())); functions != nil {
+		return analyzer.arePrimitive(call.Arguments()) && all(functions, analyzer.isListedFunction)
+	}
+
+	return analyzer.runsListed(call)
+}
+
+// runsListed is runsNoCode for a call whose function is written there without a choice.
+func (analyzer *Analyzer) runsListed(call *shimast.Node) bool {
 	object := skipOuter(call.Expression())
 
 	if name := accessedName(object); name != nil {
@@ -987,9 +997,7 @@ func (analyzer *Analyzer) runsNoCode(call *shimast.Node) bool {
 		return false
 	}
 
-	_, isListed := analyzer.recursion.graph.ending()[listedName(libraryName(signature.Declaration()))]
-
-	return isListed
+	return analyzer.isListedDeclaration(signature.Declaration())
 }
 
 // isPlatformSymbol reports whether only the platform declares a name.

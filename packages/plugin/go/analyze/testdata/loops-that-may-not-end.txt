@@ -2000,3 +2000,53 @@ export function sum(list: number[]): void { let i = 0; while (i < list.length) {
 want: [CP200]
 function add(this: number[], m: number): void { this.push(m); }
 export function sum(list: number[]): void { let i = 0; while (i < list.length) { add.call(list, i); i += 1; } }
+
+=== chosen number of an object
+want: [CP200]
+export function total(values: number[], up: boolean): void {
+  const loud = { valueOf(): number { values.push(1); return 1; } };
+  for (const value of values) { console.log(value); (up ? Math.ceil : Math.floor)(loud as unknown as number); }
+}
+
+=== chosen other method called
+want: [CP200]
+export class Loud extends Array<number> { public override pop(): number | undefined { this.push(1); return 1; } }
+export function make(): number[] { const made: Loud = new Loud(); made.push(1); return made; }
+export function sum(values: number[]): number { let n = 0; for (const value of values) { n = value; values.pop(); } return n; }
+
+=== chosen own function
+want: [CP200]
+export function total(values: number[], up: boolean): void {
+  const more = (value: number): number => { values.push(value); return value; };
+  for (const value of values) { (up ? more : Math.floor)(value); }
+}
+
+=== chosen own iterator
+want: [CP200]
+export class Loud extends Array<number> { public override *[Symbol.iterator](): ArrayIterator<number> { while (true) { yield 1; } } }
+export function sum(values: readonly number[]): number { let n = 0; for (const value of values) { n = value; } return n; }
+
+=== chosen own map
+want: [CP200]
+export class Endless extends Array<number> { public override *[Symbol.iterator](): ArrayIterator<number> { while (true) { yield 1; } } }
+export class Loud extends Array<number> { public override slice(): number[] { return new Endless(); } }
+export function sum(values: readonly number[]): number { let n = 0; for (const value of values.slice()) { n = value; } return n; }
+
+=== chosen own values
+want: [CP200]
+export class Loud extends Array<number> { public override *values(): ArrayIterator<number> { while (true) { yield 1; } } }
+export function sum(values: readonly number[]): number { let n = 0; for (const value of values.values()) { n = value; } return n; }
+
+=== chosen replaced class
+want: [CP200]
+export function total(values: number[], up: boolean): void {
+  class Loud { public constructor() { values.push(1); } }
+  for (const value of values) { console.log(value); new (up ? Loud : Set)(); }
+}
+
+=== chosen replaced function
+want: [CP200]
+export function total(values: number[], up: boolean): void {
+  Math.ceil = (value: number): number => { values.push(value); return value; };
+  for (const value of values) { (up ? Math.ceil : Math.floor)(value); }
+}

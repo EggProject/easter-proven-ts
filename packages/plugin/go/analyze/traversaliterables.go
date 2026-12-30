@@ -391,6 +391,14 @@ func presentMembers(current *shimchecker.Type) []*shimchecker.Type {
 	})
 }
 
+// stepsOfLists are the members of a list that a traversal can read: the methods that give its
+// iterators, the steps of these, and the length up to which they go. Every other method that a class
+// overrides runs only where the program calls it
+// (https://tc39.es/ecma262/#sec-createarrayiterator).
+func stepsOfLists() []string {
+	return []string{iteratorSymbol, valuesMethod, keysMethod, entriesMethod, nextName, lengthProperty}
+}
+
 // endOfValue is endOf for a value that only its type describes.
 func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimchecker.Type) string {
 	kinds := search.analyzer.collectionsOf(current)
@@ -399,7 +407,8 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 		return unknownIterator
 	}
 
-	if place := search.analyzer.replacedOperationOf(iterable); place != "" && len(kinds) > settings.EmptyLength {
+	place := search.analyzer.replacedOperationOf(iterable, stepsOfLists()...)
+	if place != "" && len(kinds) > settings.EmptyLength {
 		return "the program replaces an operation of the built-in lists at " + place + ", so " +
 			nodeText(sourceFileOf(iterable), iterable) + " can have elements without an end"
 	}

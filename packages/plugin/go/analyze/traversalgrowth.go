@@ -537,6 +537,7 @@ func (growth *growthSearch) inNew(node *shimast.Node) {
 	analyzer := growth.analyzer
 
 	switch {
+	case analyzer.choosesLibraryClass(node):
 	case analyzer.classNamed(skipOuter(node.Expression())) != nil:
 		growth.inConstruction(node)
 	case !analyzer.callsPlatform(node):

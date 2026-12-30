@@ -1041,3 +1041,27 @@ export function sum(list: number[]): number { let n = 0; for (const x of list) {
 === handed on while call
 function add(n: number, m: number): number { return m + n * 0; }
 export function sum(list: number[]): number { let n = 0; let i = 0; while (i < list.length) { n = add.call(undefined, n, 1); n = Reflect.apply(add, undefined, [n, 1]); n = add.bind(undefined, n)(1); i += 1; } return n; }
+
+=== chosen classes
+export function total(values: readonly number[], weak: boolean): number {
+  let sum = 0;
+  for (const value of values) { new (weak ? WeakSet : Set)(); sum += 1; }
+  return sum;
+}
+
+=== chosen functions
+export function total(values: readonly number[], up: boolean): number {
+  let sum = 0;
+  for (const value of values) { sum += (up ? Math.ceil : Math.floor)(value); }
+  return sum;
+}
+
+=== chosen functions while
+export function total(values: readonly number[], up: boolean): void {
+  let at = 0;
+  while (at < values.length) { (up ? Math.ceil : Math.floor)(1.5); at += 1; }
+}
+
+=== chosen other method
+export class Loud extends Array<number> { public override pop(): number | undefined { return 1; } }
+export function sum(values: readonly number[]): number { let n = 0; for (const value of values) { n = value; } return n; }

@@ -554,6 +554,50 @@ func movesLastIndex(name string) bool {
 	return owner == regularExpressionName || owner == stringObject && slices.Contains(ofText, method)
 }
 
+// isListedFunction reports whether an expression names a function of the platform that is in the list
+// of the functions that end, such as Math.ceil, or chooses between such functions.
+func (analyzer *Analyzer) isListedFunction(function *shimast.Node) bool {
+	function = skipOuter(function)
+	if functions := choicesOf(function); functions != nil {
+		return all(functions, analyzer.isListedFunction)
+	}
+
+	object, name := function, function
+
+	if isMemberAccess(function) {
+		object, name = skipOuter(function.Expression()), accessedName(function)
+	}
+
+	if name == nil || object.Kind != shimast.KindIdentifier || analyzer.isReplaced(name.Text()) ||
+		!analyzer.isGlobalLibrary(object) {
+		return false
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength || !isPlatformSymbol(symbol) {
+		return false
+	}
+
+	return analyzer.isListedDeclaration(symbol.Declarations()[settings.FirstElement])
+}
+
+// isListedDeclaration reports whether a declaration of the platform is in the list of the functions
+// that end.
+func (analyzer *Analyzer) isListedDeclaration(declaration *shimast.Node) bool {
+	_, isListed := analyzer.recursion.graph.ending()[listedName(libraryName(declaration))]
+
+	return isListed
+}
+
+// choosesLibraryClass reports whether new makes an object of one of several classes of the library,
+// without arguments, as in new (isWeak ? WeakSet : Set)(): no code of the program runs then.
+func (analyzer *Analyzer) choosesLibraryClass(made *shimast.Node) bool {
+	classes := choicesOf(skipOuter(made.Expression()))
+
+	return classes != nil && len(made.Arguments()) == settings.EmptyLength &&
+		all(classes, func(class *shimast.Node) bool { return analyzer.isGlobalLibrary(skipOuter(class)) })
+}
+
 // codeCalled is the function of the project that a call always runs, itself or through a method
 // that hands its arguments on, or nil.
 func (analyzer *Analyzer) codeCalled(call, callee *shimast.Node) *shimast.Node {
