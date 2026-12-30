@@ -516,7 +516,7 @@
   },
   "callRest": {
     "value": "rest{number}({it})",
-    "before": "function rest{number}(...given: {kind}[]): {kind} { return given[0]!; }"
+    "before": "function rest{number}(...given: {kind}[]): {kind} { return given[0] ?? {start}; }"
   },
   "callOptional": {
     "value": "same{number}?.({it})",

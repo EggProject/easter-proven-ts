@@ -189,10 +189,7 @@
     "type": "Shape{number}",
     "make": "{ a: {it}, b: 1 }",
     "read": "{from}.a",
-    "module": [
-      "interface Shape{number} { b: number }",
-      "interface Shape{number} { a: {type} }"
-    ]
+    "module": ["interface Shape{number} { b: number }", "interface Shape{number} { a: {type} }"]
   },
   "interfaceGeneric": {
     "type": "Shape{number}<{type}>",
@@ -683,18 +680,14 @@
     "type": "import(\"./shapes{number}\").Shape",
     "make": "{ a: {it} }",
     "read": "{from}.a",
-    "file": [
-      "export interface Shape { a: {type} }"
-    ],
+    "file": ["export interface Shape { a: {type} }"],
     "without": "literalSymbol"
   },
   "importTypeAlias": {
     "type": "import(\"./shapes{number}\").Alias",
     "make": "{it}",
     "read": "{from}",
-    "file": [
-      "export type Alias = {type};"
-    ],
+    "file": ["export type Alias = {type};"],
     "without": "literalSymbol"
   },
   "importedInterface": {
@@ -702,9 +695,7 @@
     "make": "{ a: {it} }",
     "read": "{from}.a",
     "module": "import type { Shape as Shape{number} } from \"./shapes{number}\";",
-    "file": [
-      "export interface Shape { a: {type} }"
-    ],
+    "file": ["export interface Shape { a: {type} }"],
     "without": "literalSymbol"
   },
   "importedWithAttributes": {

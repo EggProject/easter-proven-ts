@@ -12,7 +12,6 @@
       "functionExpressionNamed",
       "functionDeclaration",
       "functionVariable",
-      "callRest",
       "callOptional",
       "callDefault",
       "callObjectDefault",
@@ -115,7 +114,7 @@
   "called": {
     "crashed": ["classStaticBlock", "classStaticBlockThis"],
     "issues": [34],
-    "refused": ["callRest"],
+    "refused": [],
     "silent": [
       "callReturned",
       "classMethodComputed",
@@ -348,15 +347,15 @@
   },
   "stored": {
     "crashed": [
-      "fieldStaticBlock: plain parenthesized array readonlyArray arrayReference readonlyArrayReference tuple tupleSecond tupleNamed tupleOptional tupleNamedOptional tupleRest tupleNamedRest tupleReadonly literal literalReadonly literalOptional literalText literalNumber literalComputed literalSymbol method methodArrow getter callSignature constructSignature functionType functionTypeBare functionGeneric constructorType constructorAbstract indexSignature indexSignatureNumber indexSignatureTemplate interface interfaceExtended interfaceMerged interfaceGeneric interfaceGenericExtended interfaceThis alias aliasObject aliasGeneric aliasGenericPlain aliasDefault aliasConstraint aliasRecursive aliasRecursiveDeep unionUndefined unionNull unionText unionObjects unionDiscriminated intersection intersectionInterface intersectionUnknown conditional conditionalPlain conditionalInfer conditionalInferConstraint conditionalFalse mapped mappedReadonly mappedOptional mappedKeyof mappedWriteable mappedNamed indexedAccess indexedAccessElement indexedAccessKeyof typeofQuery typeofFunction typeofGeneric keyofTable qualified qualifiedAlias class classField classAsShape classGeneric classInherited classStatic promise promiseLike map readonlyMap mapKey set readonlySet iterable generator weakReference partial required readonlyUtility pick omit record recordLiteral extract exclude nonNullable returnType parameters awaited noInfer instanceType constructorParameters thisParameter classTypeParameter methodParameter methodOptional callSignatureParameter constructSignatureParameter constructorTypeParameter indexSignatureReadonly variance constParameter setterType anyBeside bigintBeside recordOfObjects importTypeGeneric importType importTypeAlias importedInterface importedWithAttributes importTypeAttributes moduleAugmented ambientModule ambientModuleAttributes globalInterface"
+      "fieldStaticBlock: plain parenthesized array readonlyArray arrayReference readonlyArrayReference tuple tupleSecond tupleNamed tupleOptional tupleNamedOptional tupleRest tupleNamedRest tupleReadonly literal literalReadonly literalOptional literalText literalNumber literalComputed literalSymbol method methodArrow getter callSignature constructSignature functionType functionTypeBare functionGeneric constructorType constructorAbstract indexSignature indexSignatureNumber indexSignatureTemplate interface interfaceExtended interfaceMerged interfaceGeneric interfaceGenericExtended interfaceThis alias aliasObject aliasGeneric aliasGenericPlain aliasDefault aliasConstraint aliasRecursive aliasRecursiveDeep unionUndefined unionNull unionText unionObjects unionDiscriminated intersection intersectionInterface intersectionUnknown conditional conditionalPlain conditionalInfer conditionalInferConstraint conditionalFalse mapped mappedReadonly mappedOptional mappedKeyof mappedWriteable mappedNamed indexedAccess indexedAccessElement indexedAccessKeyof typeofQuery typeofFunction typeofGeneric keyofTable qualified qualifiedAlias class classField classAsShape classGeneric classInherited classStatic promise promiseLike map readonlyMap mapKey set readonlySet iterable generator weakReference partial required readonlyUtility pick omit record recordLiteral extract exclude nonNullable returnType parameters awaited noInfer instanceType constructorParameters thisParameter classTypeParameter methodParameter methodOptional callSignatureParameter constructSignatureParameter constructorTypeParameter indexSignatureReadonly variance constParameter setterType anyBeside bigintBeside recordOfObjects importTypeGeneric importType importTypeAlias importedInterface importedWithAttributes importTypeAttributes moduleAugmented ambientModule ambientModuleAttributes globalInterface namespaceExport"
     ],
-    "issues": [33, 34],
+    "issues": [34],
     "refused": [],
     "silent": []
   },
   "storedInPairs": {
     "crashed": [],
-    "issues": [33],
+    "issues": [],
     "refused": [],
     "silent": []
   },
