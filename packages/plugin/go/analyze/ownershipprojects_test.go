@@ -150,29 +150,39 @@ function use(): Condition {
 }
 
 // TestAKeyIsNamedInEachFile verifies that a wrong type predicate in one file counts there,
-// also when another file was asked for the names of the same key before.
+// also when another file, or another name that an import gives the key, was asked before.
 func TestAKeyIsNamedInEachFile(test *testing.T) {
 	test.Parallel()
 
-	modules := []moduleFile{
-		{name: "key.ts", text: libraryImport + `
+	declaring := moduleFile{name: "key.ts", text: libraryImport + `
 export interface Order { discount: number; price: PositiveOrZeroNumber }
 export const key: "discount" | "price" = "price";
 export function right(order: Order): void { order[key] = 1; }
-`},
-		{name: mainModule, text: `
+`}
+
+	for name, source := range map[string]string{
+		"another file": `
+import { key, right, type Order } from "./key";
+function isDiscount(name: string): name is "discount" { return name !== ""; }
+export function first(order: Order): void { right(order); }
+export function wrong(order: Order): void { if (isDiscount(key)) { order[key] = -1; } }
+`,
+		"another name": `
 import { key as asked, key as used, right, type Order } from "./key";
 function isDiscount(name: string): name is "discount" { return name !== ""; }
 export function first(order: Order): void { right(order); order[used] = 1; }
 export function wrong(order: Order): void { if (isDiscount(asked)) { order[asked] = -1; } }
-`},
-	}
+`,
+	} {
+		modules := []moduleFile{declaring, {name: mainModule, text: source}}
 
-	for range modules {
-		if !strings.Contains(strings.Join(projectMessages(test, modules), lineEnd), "value assigned to") {
-			test.Errorf("the write under the key passes when %s is analysed first", modules[settings.FirstElement].name)
+		for range modules {
+			if !strings.Contains(strings.Join(projectMessages(test, modules), lineEnd), "value assigned to") {
+				test.Errorf("%s: the write under the key passes when %s is analysed first",
+					name, modules[settings.FirstElement].name)
+			}
+
+			slices.Reverse(modules)
 		}
-
-		slices.Reverse(modules)
 	}
 }
