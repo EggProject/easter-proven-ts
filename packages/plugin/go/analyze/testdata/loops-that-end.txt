@@ -1065,3 +1065,19 @@ export function total(values: readonly number[], up: boolean): void {
 === chosen other method
 export class Loud extends Array<number> { public override pop(): number | undefined { return 1; } }
 export function sum(values: readonly number[]): number { let n = 0; for (const value of values) { n = value; } return n; }
+
+=== lengths a direct
+interface Goal { readonly steps: PositiveInteger }
+export function plain(goal: Goal): number { let index: number = 0; while (index < goal.steps) { index += 1; } return index; }
+
+=== lengths c length
+export function table(row: readonly number[]): void { const { length } = row; for (let at: number = 0; at < length; at += 1) { console.log(at); } }
+
+=== lengths ctl length
+export function table(row: readonly number[]): void { const length = row.length; for (let at: number = 0; at < length; at += 1) { console.log(at); } }
+
+=== lengths e length
+export function table(rows: readonly (readonly number[])[]): void { for (const row of rows) { const { length } = row; for (let at: number = 0; at < length; at += 1) { console.log(at); } } }
+
+=== lengths length renamed
+export function table(row: string): void { const { length: size } = row; for (let at: number = 0; at < size; at += 1) { console.log(at); } }

@@ -2050,3 +2050,19 @@ export function total(values: number[], up: boolean): void {
   Math.ceil = (value: number): number => { values.push(value); return value; };
   for (const value of values) { (up ? Math.ceil : Math.floor)(value); }
 }
+
+=== lengths length of an object
+want: [CP200]
+export function table(row: { readonly length: number }): void { const { length } = row; for (let at: number = 0; at < length; at += 1) { } }
+
+=== lengths length read later
+want: [CP200]
+export function table(row: number[]): number { row.push(2); const { length } = row; row.push(3); if (length === row.length) { return 1; } let at = 0; while (at !== length) { at += 2; } return at; }
+
+=== lengths length rises
+want: [CP200]
+export function table(row: readonly number[]): void { let { length } = row; for (let at: number = 0; at < length; at += 1) { length += 1; } }
+
+=== lengths length stands
+want: [CP200]
+export function table(row: readonly number[]): void { const { length } = row; for (let at: number = 0; at < length; ) { console.log(at); } }
