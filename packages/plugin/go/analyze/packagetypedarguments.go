@@ -83,6 +83,8 @@ func (values *typedValues) kindsOf(node *shimast.Node) valueKinds {
 		return textValues
 	case shimast.KindTrueKeyword, shimast.KindFalseKeyword:
 		return booleanValues
+	case shimast.KindNullKeyword:
+		return nullValues
 	case shimast.KindIdentifier:
 		return values.kindsOfName(node)
 	case shimast.KindCallExpression:
@@ -134,7 +136,9 @@ func (values *typedValues) kindsOfPrefix(operator shimast.Kind, operand *shimast
 	case shimast.KindPlusToken:
 		return numberValues
 	default:
-		return numberValues | values.kindsOf(operand)&otherValues
+		kinds := values.kindsOf(operand)
+
+		return numberKinds(kinds, kinds)
 	}
 }
 
@@ -302,7 +306,7 @@ func (values *typedValues) writtenKinds(mention *shimast.Node, before valueKinds
 		return combinedKinds(parent.AsBinaryExpression().OperatorToken.Kind, before, values.kindsOf(written))
 	case !isAssigned && (parent.Kind == shimast.KindPrefixUnaryExpression ||
 		parent.Kind == shimast.KindPostfixUnaryExpression):
-		return numberValues | before&otherValues
+		return numberKinds(before, before)
 	default:
 		return anyValues
 	}
@@ -313,7 +317,7 @@ func (values *typedValues) writtenKinds(mention *shimast.Node, before valueKinds
 // between, when a type predicate lies, and when the variable is compared with a value that has
 // another type than TypeScript says, so none is ruled out then.
 func (values *typedValues) excludedKinds(symbol *shimast.Symbol, name *shimast.Node) valueKinds {
-	excluded := values.analyzer.kindsOfType(values.analyzer.checker.GetTypeOfSymbol(symbol)) &^
+	excluded := values.analyzer.certainKindsOfType(values.analyzer.checker.GetTypeOfSymbol(symbol)) &^
 		values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(name))
 
 	if excluded == noValues {

@@ -97,6 +97,13 @@ func TestTypeWithoutProofGivesNoCondition(test *testing.T) {
 			}
 			export function total(price: number | Text): PositiveNumber {
 			return price instanceof Text ? 1 : magnitude(price); }`,
+		"a bigint behind a test for null": `export function total(price: any): PositiveNumber {
+			const sent = -price as number | null; return typeof sent === "object" ? 1 : magnitude(sent); }`,
+		"a function behind a test for an interface": `export function total(price: any): PositiveNumber {
+			const sent = price as number | { amount: number };
+			return typeof sent === "object" ? 1 : magnitude(sent); }`,
+		"a text behind a test for another text": `export function total(text: string): PositiveNumber {
+			const sent = text as unknown as number | "none"; return sent === "none" ? 1 : magnitude(sent); }`,
 		"an assertion function": `function check(isKnown: boolean): asserts isKnown {}
 			export function total(price: number | undefined): PositiveNumber {
 			check(price !== undefined); return magnitude(price); }`,
@@ -193,6 +200,8 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 			export function total(price: number | string, rate: number | string): PositiveNumber {
 			if (typeof price === "string" || typeof rate === "string") { return 1; }
 			return price === rate ? magnitude(price) : magnitude(rate); }`,
+		"a value that is not null": `export function total(price: number): PositiveNumber {
+			const sent = price as number | null; return sent === null ? 1 : magnitude(sent); }`,
 		"a tested value of any type": `export function total(text: string): PositiveNumber {
 			const read: unknown = JSON.parse(text); return typeof read === "number" ? magnitude(read) : 1; }`,
 		"a tested optional parameter": `export function total(price?: number): PositiveNumber {
