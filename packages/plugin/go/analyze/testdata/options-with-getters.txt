@@ -1,0 +1,142 @@
+=== clone
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; structuredClone(given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== clone
+want: [CP403] list is passed to look, which runs code that can change list
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; structuredClone(given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== compare
+interface Box { readonly numeric: boolean }
+const list: number[] = [1];
+const box: Box = { get numeric(): boolean { return true; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; "a".localeCompare("b", "en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== compare
+want: [CP403] list is passed to look, which runs code that can change list
+interface Box { readonly numeric: boolean }
+const list: number[] = [1];
+const box: Box = { get numeric(): boolean { list.push(-1); return true; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; "a".localeCompare("b", "en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== date format
+interface Box { readonly minute: "numeric" }
+const list: number[] = [1];
+const box: Box = { get minute(): "numeric" { return "numeric"; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Intl.DateTimeFormat("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== date format
+want: [CP403] list is passed to look, which runs code that can change list
+interface Box { readonly minute: "numeric" }
+const list: number[] = [1];
+const box: Box = { get minute(): "numeric" { list.push(-1); return "numeric"; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Intl.DateTimeFormat("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== date locale
+interface Box { readonly year: "numeric" }
+const list: number[] = [1];
+const box: Box = { get year(): "numeric" { return "numeric"; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Date(0).toLocaleDateString("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== date locale
+want: [CP403] list is passed to look, which runs code that can change list
+interface Box { readonly year: "numeric" }
+const list: number[] = [1];
+const box: Box = { get year(): "numeric" { list.push(-1); return "numeric"; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Date(0).toLocaleDateString("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== code that is not visible
+want: [CP403] list is passed to look, which runs code that can change list
+declare function read(value: unknown): void;
+interface Box { readonly a: number }
+const list: number[] = [1];
+const box: Box = { get a(): number { list.push(-1); return 1; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; read(given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== format call
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; Intl.NumberFormat("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== format call
+want: [CP403] list is passed to look, which runs code that can change list
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; Intl.NumberFormat("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== list locale
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; [1].toLocaleString("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== list locale
+want: [CP403] list is passed to look, which runs code that can change list
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; [1].toLocaleString("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== locale
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; (1).toLocaleString("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== locale
+want: [CP403] list is passed to look, which runs code that can change list
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; (1).toLocaleString("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== number format
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Intl.NumberFormat("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== number format
+want: [CP403] list is passed to look, which runs code that can change list
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Intl.NumberFormat("en", given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== set add
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Set<Box>().add(given); return before - values.length; }
+export function f(): PositiveOrZeroNumber { return look(list, box); }
+
+=== literal
+want: [CP200] Contract not proven for return value of f
+interface Box { readonly minimumFractionDigits: number }
+const held: number[] = [1];
+export const box: Box = { get minimumFractionDigits(): number { held.length = 0; return 0; } };
+export function f(given: Box): PositiveInteger { if (held.length === 0) { return 1; } new Intl.NumberFormat("en", { get minimumFractionDigits(): number { held.length = 0; return 0; } }); console.log(given); return held.length; }

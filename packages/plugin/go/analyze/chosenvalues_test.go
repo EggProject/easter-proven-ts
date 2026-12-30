@@ -416,6 +416,13 @@ func TestCallsThatOnlyRead(test *testing.T) {
 	expectPrograms(test, "calls-that-only-read.txt")
 }
 
+// TestOptionsWithGetters verifies that a function of the library which reads its options, a copy and
+// a function of a package run the getters of what they get.
+func TestOptionsWithGetters(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "options-with-getters.txt")
+}
+
 // TestConstantsOutsideOfAFunction verifies that a constant has the number or the text that the program
 // writes for it, and that no other name outside of a function has one.
 func TestConstantsOutsideOfAFunction(test *testing.T) {
