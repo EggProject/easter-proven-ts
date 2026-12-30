@@ -343,3 +343,11 @@ func TestConstructorBehindAnOverload(test *testing.T) {
 		}
 	}
 }
+
+// TestValuesThatFunctionsOfTheLibraryWrite verifies that a value that Reflect.set, a description,
+// a new prototype or a deletion gives to a field has the obligations of an assignment. Only the
+// message that the function is not known to end stopped these programs before.
+func TestValuesThatFunctionsOfTheLibraryWrite(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "fields-written-by-functions.txt")
+}

@@ -205,45 +205,56 @@ func (reading *mergedReading) fieldOfChoice(object *objectValue) value {
 
 // staleField is a field of an object that may have been changed through a
 // reference without its contract: an unknown number, string or boolean, or
-// an unknown object that is just as stale.
+// an unknown object that is just as stale. A field that can be absent is undefined, too.
 func (prover *prover) staleField(object *objectValue, name string, node *shimast.Node, label string) value {
-	if sort, scalar := staleFieldSort(prover.analyzer, object, name, node); scalar {
-		return prover.opaqueValue(sort, label+exposedReason)
+	common := staleFieldSort(prover.analyzer, object, name, node)
+
+	var result value
+
+	if common.isScalar {
+		result = prover.opaqueValue(common.sort, label+exposedReason)
+	} else {
+		inner := unknownObject(label)
+		inner.identity.exposedSince = object.identity.exposedSince
+
+		// Nothing is known about which object it is: any that the container can hold.
+		result = objectOf(inner)
+		result.source = node
 	}
 
-	inner := unknownObject(label)
-	inner.identity.exposedSince = object.identity.exposedSince
+	if !common.acceptsUndefined {
+		return result
+	}
 
-	// Nothing is known about which object it is: any that the container can hold.
-	result := objectOf(inner)
-	result.source = node
-
-	return result
+	return prover.perhapsAbsent(&result, label)
 }
 
-// staleFieldSort is the sort of a field that is a number, string or boolean,
-// and false otherwise: the type of the node read, or without a node (an
-// obligation reads it) the declared type of the field.
-func staleFieldSort(analyzer *Analyzer, object *objectValue, name string, node *shimast.Node) (smt.Sort, bool) {
+// staleFieldSort is the sort of a field that is a number, string or boolean, whether the field
+// can be undefined, and false for one that is something else: the type of the node read, or
+// without a node (an obligation reads it) the declared type of the field.
+func staleFieldSort(analyzer *Analyzer, object *objectValue, name string, node *shimast.Node) partSort {
 	if node != nil {
-		return analyzer.sortOfType(node)
+		return analyzer.sortOfParts(analyzer.checker.GetTypeAtLocation(node))
 	}
 
+	common := partSort{sort: smt.Float, acceptsUndefined: false, isScalar: false}
 	if object.shape == nil {
-		return smt.Float, false
+		return common
 	}
 
 	declared, found := object.shape.field(name)
 	if !found {
-		return smt.Float, false
+		return common
 	}
 
-	inner, _ := optionalInner(declared.shape)
-	if inner.kind != shapeScalar {
-		return smt.Float, false
+	inner, union := optionalInner(declared.shape)
+
+	common.acceptsUndefined = union || declared.optional
+	if inner.kind == shapeScalar {
+		common.sort, common.isScalar = sortOfPrimitive(inner.contract.Primitive), true
 	}
 
-	return sortOfPrimitive(inner.contract.Primitive), true
+	return common
 }
 
 // shapedField reads a field of a checked object, of the declared type

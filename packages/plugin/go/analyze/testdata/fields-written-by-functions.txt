@@ -1,0 +1,762 @@
+=== set wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, "price", -1);
+  return item.price;
+}
+
+=== set correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, "price", 2);
+  return item.price;
+}
+
+=== set key wrong
+want: Contract violated: value assigned to item[key] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+const key: string = String("price");
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, key, -1);
+  return item.price;
+}
+
+=== set receiver wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set({}, "price", -1, item);
+  return item.price;
+}
+
+=== set receiver correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set({}, "price", 2, item);
+  return item.price;
+}
+
+=== define wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "price", { value: -1 });
+  return item.price;
+}
+
+=== define correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "price", { value: 2 });
+  return item.price;
+}
+
+=== define getter wrong
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "price", { get: (): number => -1 });
+  return item.price;
+}
+
+=== define all wrong
+want: Contract violated: value assigned to item.price in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperties(item, { price: { value: -1 } });
+  return item.price;
+}
+
+=== define all correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperties(item, { price: { value: 2 } });
+  return item.price;
+}
+
+=== parent wrong
+want: Contract violated: value assigned to offer.discount in run
+interface Offer {
+  discount?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const offer: Offer = {};
+  Object.setPrototypeOf(offer, { discount: -1 });
+  return offer.discount ?? 0;
+}
+
+=== parent correct
+interface Offer {
+  discount?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const offer: Offer = {};
+  Object.setPrototypeOf(offer, { discount: 2 });
+  return offer.discount ?? 0;
+}
+
+=== set optional wrong
+want: Contract violated: value assigned to offer["discount"] in run
+interface Offer {
+  discount?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const offer: Offer = {};
+  Reflect.set(offer, "discount", -1);
+  return offer.discount ?? 0;
+}
+
+=== set optional correct
+interface Offer {
+  discount?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const offer: Offer = {};
+  Reflect.set(offer, "discount", 2);
+  return offer.discount ?? 0;
+}
+
+=== list set wrong
+want: Contract violated: value assigned to list[0] in run
+export function run(): number {
+  const list: PositiveOrZeroNumber[] = [1];
+  Reflect.set(list, 0, -1);
+  return list[0] ?? 0;
+}
+
+=== list set correct
+export function run(): number {
+  const list: PositiveOrZeroNumber[] = [1];
+  Reflect.set(list, 0, 2);
+  return list[0] ?? 0;
+}
+
+=== list length wrong
+want: Contract not proven for value assigned to list["length"] in run
+export function run(): number {
+  const list: PositiveOrZeroNumber[] = [1];
+  Reflect.set(list, "length", 3);
+  return list[2] === undefined ? -1 : list[2];
+}
+
+=== this define wrong
+want: Contract violated: value assigned to this["price"] in Shop.run
+class Shop {
+  public price: PositiveOrZeroNumber = 1;
+  public run(): number {
+    Object.defineProperty(this, "price", { value: -1 });
+    return this.price;
+  }
+}
+export function run(): number {
+  return new Shop().run();
+}
+
+=== this define correct
+class Shop {
+  public price: PositiveOrZeroNumber = 1;
+  public run(): number {
+    Object.defineProperty(this, "price", { value: 2 });
+    return this.price;
+  }
+}
+export function run(): number {
+  return new Shop().run();
+}
+
+=== module set wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+const item: Ware = { price: 1, name: "a" };
+export function run(): number {
+  Reflect.set(item, "price", -1);
+  return item.price;
+}
+
+=== module set correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+const item: Ware = { price: 1, name: "a" };
+export function run(): number {
+  Reflect.set(item, "price", 2);
+  return item.price;
+}
+
+=== record define wrong
+want: Contract violated: value assigned to all["a"] in run
+export function run(): number {
+  const all: Record<string, PositiveOrZeroNumber> = {};
+  Object.defineProperty(all, "a", { value: -1 });
+  return all["a"] ?? 0;
+}
+
+=== assertion wrong
+want: Contract violated: value assigned to item as object["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item as object, "price", -1);
+  return item.price;
+}
+
+=== assertion correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item as object, "price", 2);
+  return item.price;
+}
+
+=== second name wrong
+want: Contract violated: value assigned to other["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  const other: { price: number } = item;
+  Reflect.set(other, "price", -1);
+  return item.price;
+}
+
+=== second name correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  const other: { price: number } = item;
+  Reflect.set(other, "price", 2);
+  return item.price;
+}
+
+=== helper object wrong
+want: Contract not proven for value assigned to on["price"] in put
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+function put(on: object, value: number): void {
+  Reflect.set(on, "price", value);
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  put(item, -1);
+  return item.price;
+}
+
+=== delete wrong
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.deleteProperty(item, "price");
+  return item.price;
+}
+
+=== symbol wrong
+want: Contract violated: value assigned to item[mark] in run
+const mark = Symbol("mark");
+export function run(): number {
+  const item: { [mark]: PositiveOrZeroNumber } = { [mark]: 1 };
+  Reflect.set(item, mark, -1);
+  return item[mark];
+}
+
+=== symbol correct
+const mark = Symbol("mark");
+export function run(): number {
+  const item: { [mark]: PositiveOrZeroNumber } = { [mark]: 1 };
+  Reflect.set(item, mark, 2);
+  return item[mark];
+}
+
+=== taken wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  const put = Reflect.set;
+  put(item, "price", -1);
+  return item.price;
+}
+
+=== taken correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  const put = Reflect.set;
+  put(item, "price", 2);
+  return item.price;
+}
+
+=== type name wrong
+want: Contract not proven for value assigned to item["name"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, "name", 5);
+  return item.name.length;
+}
+
+=== type name correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, "name", "bc");
+  return item.name.length;
+}
+
+=== type name define wrong
+want: Contract not proven for value assigned to item["name"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "name", { value: 5 });
+  return item.name.length;
+}
+
+=== type name define correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "name", { value: "bc" });
+  return item.name.length;
+}
+
+=== type plain delete wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  Reflect.deleteProperty(box, "size");
+  return Math.min(Math.abs(box.size), 9);
+}
+
+=== type plain delete optional wrong
+want: Contract not proven for return value of run
+export function run(): PositiveOrZeroNumber {
+  const box: { size?: number } = { size: 1 };
+  Reflect.deleteProperty(box, "size");
+  return box.size === undefined ? -1 : 1;
+}
+
+=== type plain delete optional correct
+export function run(): PositiveOrZeroNumber {
+  const box: { size?: number } = { size: 1 };
+  Reflect.deleteProperty(box, "size");
+  return box.size === undefined ? 2 : 1;
+}
+
+=== describe chosen wrong
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1, name: "a" };
+  const how: PropertyDescriptor = Math.random() < 2 ? { value: -1 } : { value: 1 };
+  Object.defineProperty(item, "price", how);
+  return item.price;
+}
+
+=== describe widened wrong
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1, name: "a" };
+  const base = { value: -1, enumerable: true };
+  const how: { enumerable: boolean } = base;
+  Object.defineProperty(item, "price", how);
+  return item.price;
+}
+
+=== describe setter wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", {
+    set(value: number): void {
+      void value;
+    },
+  });
+  return box.size;
+}
+
+=== describe setter correct
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", { configurable: true });
+  return box.size;
+}
+
+=== describe writable getter wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = {
+    get size(): number {
+      return 1;
+    },
+  };
+  Object.defineProperty(box, "size", { writable: true });
+  return box.size;
+}
+
+=== describe writable getter correct
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", { writable: false });
+  return box.size;
+}
+
+=== describe writable accessor wrong
+want: Contract not proven for value assigned to shop["price"] in run
+class Shop {
+  public get price(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.defineProperty(shop, "price", { writable: true });
+  return shop.price;
+}
+
+=== describe writable accessor correct
+class Shop {
+  public price: number = 1;
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.defineProperty(shop, "price", { writable: true });
+  return shop.price;
+}
+
+=== describe getter before wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", { get: (): number => 1, configurable: true });
+  Object.defineProperty(box, "size", { writable: true });
+  return box.size;
+}
+
+=== describe inherited wrong
+want: Contract not proven for value assigned to shop["fee"] in run
+class Shop {
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.defineProperty(shop, "fee", { enumerable: false });
+  return shop.fee();
+}
+
+=== describe inherited correct
+class Shop {
+  public static fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  Object.defineProperty(Shop, "fee", { enumerable: true });
+  return Shop.fee();
+}
+
+=== describe typed wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+interface How {
+  value: string;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const how: How = { value: "x" };
+  Object.defineProperty(box, "size", how as { value: string });
+  return box.size;
+}
+
+=== describe typed correct
+interface Box {
+  size: number;
+}
+function how(): { value: number } {
+  return { value: 2 };
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", how());
+  return box.size;
+}
+
+=== describe keys wrong
+want: Contract not proven for value assigned to box[] in run
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperties(box, { [String("size")]: { value: "x" } });
+  return box.size;
+}
+
+=== describe keys correct
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperties(box, { [String("size")]: { value: 2 } });
+  return box.size;
+}
+
+=== describe parameter wrong
+want: Contract not proven for value assigned to box["size"] in hide
+interface Box {
+  size: number;
+}
+function hide(box: Box): void {
+  Object.defineProperty(box, "size", { enumerable: false });
+}
+class Own {
+  public get size(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const box: Box = new Own();
+  hide(box);
+  return box.size;
+}
+
+=== spread wrong
+want: Contract not proven for value assigned to
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(...([item, "price", -1] as const));
+  return item.price;
+}
+
+=== define method wrong
+want: Contract not proven for value assigned to shop["fee"] in run
+class Shop {
+  public fee(): PositiveOrZeroNumber {
+    return 1;
+  }
+}
+export function run(): PositiveOrZeroNumber {
+  const shop: Shop = new Shop();
+  Object.defineProperty(shop, "fee", { value: (): number => -1 });
+  return shop.fee();
+}
+
+=== define on prototype wrong
+want: Contract not proven for value assigned to Shop.prototype["fee"] in module top level
+class Shop {
+  public fee(): PositiveOrZeroNumber {
+    return 1;
+  }
+}
+Object.defineProperty(Shop.prototype, "fee", { value: (): number => -1 });
+export function run(): PositiveOrZeroNumber {
+  return new Shop().fee();
+}
+
+=== weaker target wrong
+want: Contract not proven for value assigned to on["price"] in put
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+function put(on: { name: string }, value: number): void {
+  Reflect.set(on, "price", value);
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1, name: "a" };
+  put(item, -1);
+  return item.price;
+}
+
+=== parent null wrong
+want: Contract not proven for value assigned to shop.fee in run
+class Shop {
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.setPrototypeOf(shop, null);
+  return shop.fee();
+}
+
+=== parent deleted before wrong
+want: Contract not proven for value assigned to offer.cost in run
+export function run(): number {
+  const offer: { cost?: number } = { cost: 1 };
+  Reflect.deleteProperty(offer, "cost");
+  Object.setPrototypeOf(offer, { cost: "x" });
+  return offer.cost ?? 0;
+}
+
+=== parent deleted before correct
+export function run(): number {
+  const offer: { cost?: number } = { cost: 1 };
+  Object.setPrototypeOf(offer, { cost: "x" });
+  return offer.cost ?? 0;
+}
+
+=== parent record type wrong
+want: Contract not proven for value assigned to all[] in run
+export function run(): number {
+  const all: Record<string, number> = {};
+  Object.setPrototypeOf(all, { a: "x" });
+  return all["a"] as number;
+}
+
+=== parent method wrong
+want: Contract not proven for value assigned to shop.fee in run
+class Shop {
+  public fee(): PositiveOrZeroNumber {
+    return 1;
+  }
+}
+export function run(): PositiveOrZeroNumber {
+  const shop: Shop = new Shop();
+  Object.setPrototypeOf(shop, { fee: (): number => -1 });
+  return shop.fee();
+}
+
+=== own description
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1 };
+  const how: PropertyDescriptor | undefined = Object.getOwnPropertyDescriptor(item, "price");
+  if (how !== undefined) {
+    how.value = -1;
+    Object.defineProperty(item, "price", how);
+  }
+  return item.price;
+}
+
+=== deleted by the operator
+want: Contract not proven for return value of run
+export function run(): PositiveOrZeroNumber {
+  const box: { size?: number } = { size: 1 };
+  delete box.size;
+  return box.size === undefined ? -1 : 1;
+}
+
+=== deleted by the operator and handled
+export function run(): PositiveOrZeroNumber {
+  const box: { size?: number } = { size: 1 };
+  delete box.size;
+  return box.size === undefined ? 2 : 1;
+}

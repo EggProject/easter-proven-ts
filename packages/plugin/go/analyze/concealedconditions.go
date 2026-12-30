@@ -19,6 +19,10 @@ type conditionSearch struct {
 	types   map[*shimchecker.Type]bool
 }
 
+func newConditionSearch() conditionSearch {
+	return conditionSearch{symbols: map[*shimast.Symbol]bool{}, types: map[*shimchecker.Type]bool{}}
+}
+
 // concealsCondition reports whether a type whose structure is not read can ask for a
 // condition.
 func (analyzer *Analyzer) concealsCondition(declared *shape) bool {
@@ -76,7 +80,7 @@ func (analyzer *Analyzer) valueOfClass(class *shimast.Node) *shape {
 // reachesCondition reports whether an annotation, or a declaration that it names, states a
 // condition of the library.
 func (analyzer *Analyzer) reachesCondition(annotation *shimast.Node) bool {
-	met := conditionSearch{symbols: map[*shimast.Symbol]bool{}, types: map[*shimchecker.Type]bool{}}
+	met := newConditionSearch()
 	if analyzer.searchCondition(annotation, met) {
 		return true
 	}

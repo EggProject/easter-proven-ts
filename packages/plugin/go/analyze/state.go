@@ -56,26 +56,49 @@ func (prover *prover) valueAfterChange(symbol *shimast.Symbol, before value, wha
 		return unknownValue()
 	}
 
-	acceptsUndefined := false
-
-	for _, part := range prover.analyzer.unionParts(prover.analyzer.checker.GetTypeOfSymbol(symbol)) {
-		sort, found := sortOf(part)
-
-		switch {
-		case part.Flags()&shimchecker.TypeFlagsUndefined != noFlags:
-			acceptsUndefined = true
-		case !found || sort != before.term.Sort:
-			return unknownValue()
-		default:
-		}
+	common := prover.analyzer.sortOfParts(prover.analyzer.checker.GetTypeOfSymbol(symbol))
+	if !common.isScalar || common.sort != before.term.Sort {
+		return unknownValue()
 	}
 
-	changed := prover.opaqueValue(before.term.Sort, what)
-	if !acceptsUndefined {
+	changed := prover.opaqueValue(common.sort, what)
+	if !common.acceptsUndefined {
 		return changed
 	}
 
+	return prover.perhapsAbsent(&changed, what)
+}
+
+// perhapsAbsent is a value that the prover does not know, or undefined.
+func (prover *prover) perhapsAbsent(changed *value, what string) value {
 	return changed.withAbsent(prover.opaqueValue(smt.Boolean, what+" is undefined").term)
+}
+
+// partSort is the sort that the members of a type have in common, without undefined. isScalar is
+// false when they have none, and acceptsUndefined says whether undefined is a member.
+type partSort struct {
+	sort             smt.Sort
+	acceptsUndefined bool
+	isScalar         bool
+}
+
+func (analyzer *Analyzer) sortOfParts(current *shimchecker.Type) partSort {
+	common := partSort{sort: smt.Float, acceptsUndefined: false, isScalar: false}
+	isFirst := true
+
+	for _, part := range analyzer.unionParts(current) {
+		if part.Flags()&shimchecker.TypeFlagsUndefined != noFlags {
+			common.acceptsUndefined = true
+
+			continue
+		}
+
+		sort, isScalar := sortOf(part)
+		common.isScalar = isScalar && (isFirst || common.isScalar && sort == common.sort)
+		common.sort, isFirst = sort, false
+	}
+
+	return common
 }
 
 // inDeclarationOrder returns the bindings of a map in the order of their

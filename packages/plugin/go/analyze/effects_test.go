@@ -580,12 +580,7 @@ export function use(box: { readonly price: number } | undefined): PositiveOrZero
 		want, ends       []string
 	}{
 		{program: mapped, ends: nil, between: `console.log("between");`, want: nil},
-		{
-			program: mapped,
-			between: `Reflect.set(boxes[0] ?? {}, "price", -1);`,
-			want:    broken,
-			ends:    []string{"for Reflect.set("},
-		},
+		{program: mapped, ends: nil, between: `Reflect.set(boxes[0] ?? {}, "price", -1);`, want: broken},
 		{
 			ends:    nil,
 			program: mapped, want: broken,
@@ -685,7 +680,6 @@ export function use(): number { const item: Item = { price: 1 }; store.save(item
 		expectMessages(
 			test, messages,
 			"[CP401] item is used after it was moved into parameter item of store.save",
-			"[CP200] End not proven for Object.defineProperty(store",
 		)
 	}
 }
