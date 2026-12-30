@@ -161,7 +161,7 @@ func (analyzer *Analyzer) ownNames(declaration *shimast.Node) []*field {
 		if named && member.ModifierFlags()&shimast.ModifierFlagsStatic == noFlags {
 			fields = replaceFields(fields, []*field{{
 				shape: nil, name: name, optional: false, readonly: false, private: isPrivate(member),
-				numeric: isNumericName(member.Name()), method: false,
+				numeric: isNumericName(member.Name()), method: false, computed: false, inferred: false,
 			}})
 		}
 	}

@@ -87,6 +87,21 @@ func growingPrograms() []growingProgram {
 			end:   "export function move(shape: Shape#): void { const point = shape.point; point.x = 5; }\n",
 		},
 		{
+			name: "fields without an annotation that hold the class before twice", steps: settings.ManyDoublingSteps,
+			start: "interface Shop0 { price: PositiveOrZeroNumber }\n" +
+				"function open0(): Shop0 { return { price: 1 }; }\n",
+			step: "class Shop# { left = open#-(); both = { one: open#-(), other: [open#-()] }; }\n" +
+				"function open#(): Shop# { return new Shop#(); }\n",
+			end: "export function kept(shop: Shop#): Shop# { return shop; }\n",
+		},
+		{
+			name: "an interface that extends the two before", steps: settings.ManyDoublingSteps,
+			start: "interface Left0 { price: PositiveOrZeroNumber }\ninterface Right0 { price: number }\n",
+			step: "interface Left# extends Left#-, Right#- { next?: this }\n" +
+				"interface Right# extends Right#-, Left#- { next?: this }\n",
+			end: "export function price(item: Left#): PositiveOrZeroNumber { return item.price; }\n",
+		},
+		{
 			name: "a value on both sides of a condition", steps: settings.FewDoublingSteps,
 			start: "interface Holder { next: unknown }\nexport function run(flag: boolean, held0: Holder): unknown {\n",
 			step:  "  const held# = { next: flag ? held#-.next : held#-.next };\n",

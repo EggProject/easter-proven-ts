@@ -21,6 +21,7 @@ const (
 	failureHelper  = "_failure"
 	describeHelper = "_describe"
 	isArrayHelper  = "_isArray"
+	hasOwnHelper   = "_hasOwn"
 	resolvedHelper = "_checkResolved"
 	patternHelper  = "_matches"
 	// These check one place of a template literal type.
@@ -123,7 +124,8 @@ func isSharedHelper(name string) bool {
 	class, isReader := strings.CutPrefix(name, readerPrefix)
 
 	return isReader && readersOfClasses()[class] != "" || slices.Contains([]string{
-		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, patternHelper, standsAtHelper,
+		checkHelper, failureHelper, describeHelper, isArrayHelper, hasOwnHelper, resolvedHelper, patternHelper,
+		standsAtHelper,
 		bigIntegerHelper, changeHelper, upperHelper, lowerHelper, readableHelper, applyHelper, newMapHelper,
 		mapGetHelper, mapSetHelper, startHelper,
 		laterHelper, findHelper, markHelper, fitsHelper, solveHelper,
@@ -328,6 +330,14 @@ func (edits *fileEdits) isArrayCondition() string {
 	return edits.prefix + isArrayHelper + "()(checked)"
 }
 
+// hasOwnCondition accepts an object that holds a value of its own under a name: Object.hasOwn
+// as the module captured it when it loaded.
+func (edits *fileEdits) hasOwnCondition(name string) string {
+	edits.readsOwn = true
+
+	return edits.prefix + hasOwnHelper + "()(checked, " + javaScriptString(name) + settings.CloseParenthesis
+}
+
 func (edits *fileEdits) shapeCheckBody(name string, current *shape) string {
 	if current.kind == shapeUnion && edits.recursionOf(current).reachesCycle {
 		return edits.recursiveUnionBody(current)
@@ -491,6 +501,10 @@ func (edits *fileEdits) objectStructure(current *shape) structure {
 
 		if member.optional {
 			check = "(" + valueText + " === undefined ? \"\" : " + check + ")"
+		}
+
+		if member.computed {
+			check = "(" + edits.hasOwnCondition(member.name) + " ? " + check + " : \"\")"
 		}
 
 		checks = append(checks, check)

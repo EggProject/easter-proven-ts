@@ -63,7 +63,7 @@ func (analyzer *Analyzer) namedValueShape(typeNode *shimast.Node) *shape {
 		return isTypeAlias(declaration) || declaration.Kind == shimast.KindInterfaceDeclaration
 	})
 	if len(declarations) != singleMember {
-		return analyzer.notStructural(typeNode)
+		return analyzer.inferredTypeShape(typeNode)
 	}
 
 	declaration := declarations[settings.FirstElement]
@@ -75,7 +75,7 @@ func (analyzer *Analyzer) namedValueShape(typeNode *shimast.Node) *shape {
 		shimast.KindPropertyDeclaration, shimast.KindBindingElement:
 		return analyzer.variableTypeShape(typeNode, declaration)
 	default:
-		return analyzer.notStructural(typeNode)
+		return analyzer.inferredTypeShape(typeNode)
 	}
 }
 
@@ -94,7 +94,7 @@ func (analyzer *Analyzer) variableTypeShape(typeNode, declaration *shimast.Node)
 		return analyzer.signatureShape(typeNode, initial)
 	}
 
-	return analyzer.notStructural(typeNode)
+	return analyzer.inferredTypeShape(typeNode)
 }
 
 // fieldOfValue resolves typeof box.value through the written type of box, which

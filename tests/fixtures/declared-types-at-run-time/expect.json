@@ -256,6 +256,28 @@
       "expression": "new module.Shape().isBiggerThan({ size: \"x\" })",
       "throws": "ContractViolation",
       "message": "violated at isBiggerThan parameter other.size"
+    },
+    {
+      "module": "fields-of-a-class.js",
+      "expression": "module.itemPrice(new module.Shop())",
+      "returns": 1
+    },
+    {
+      "module": "fields-of-a-class.js",
+      "expression": "module.itemPrice({ item: { price: -1 } })",
+      "throws": "ContractViolation",
+      "message": "violated at itemPrice parameter shop.item.price (src/fields-of-a-class.ts:25): got -1"
+    },
+    {
+      "module": "fields-of-a-class.js",
+      "expression": "module.readsOf(new module.Counted())",
+      "returns": 0
+    },
+    {
+      "module": "fields-of-a-class.js",
+      "expression": "module.readsOf({ price: -1 })",
+      "throws": "ContractViolation",
+      "message": "violated at readsOf parameter counted.price (src/fields-of-a-class.ts:29): got -1"
     }
   ]
 }

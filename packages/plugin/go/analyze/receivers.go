@@ -52,12 +52,12 @@ func (prover *prover) askedOfField(name *shimast.Node, symbol *shimast.Symbol, t
 	object := name.Parent.Expression()
 	if !prover.hasSeveralTypes(object, symbol) {
 		if asked := prover.askedByDeclarations(name, symbol); asked != nil {
-			return append(asked, prover.readAfterSet(object, symbol, text)...)
+			return prover.withAskedByType(append(asked, prover.readAfterSet(object, symbol, text)...), object, text)
 		}
 	}
 
 	if asked := prover.memberTypes(prover.objectType(object), text); asked != nil {
-		return asked
+		return prover.withAskedBySets(asked, name, symbol)
 	}
 
 	if copied := prover.spreadFieldType(object, text); copied != nil {
@@ -66,6 +66,50 @@ func (prover *prover) askedOfField(name *shimast.Node, symbol *shimast.Symbol, t
 
 	return []*shape{prover.openField(name)}
 }
+
+// withAskedByType adds what the whole type of an object asks of a field that it does not declare
+// itself: of two extended interfaces, TypeScript names only the field of the first one.
+func (prover *prover) withAskedByType(asked []*shape, object *shimast.Node, text string) []*shape {
+	declared := prover.objectType(object)
+	if declared == nil || declared.kind != shapeObject || declared.declaration == nil ||
+		declared.declaration.Kind != shimast.KindInterfaceDeclaration {
+		return asked
+	}
+
+	if held, found := prover.analyzer.valueUnder(declared, text); found && prover.analyzer.hasConditions(held) {
+		return prover.analyzer.appendAlike(asked, held)
+	}
+
+	return asked
+}
+
+// withAskedBySets adds the types that the sets of a field ask for, when the object can be one of
+// several types: a set can take another type than its get gives.
+func (prover *prover) withAskedBySets(asked []*shape, name *shimast.Node, symbol *shimast.Symbol) []*shape {
+	for _, declaration := range typedSets(symbol) {
+		if !prover.dependsOnObject(name, declaration) {
+			asked = prover.analyzer.appendAlike(asked, prover.analyzer.shapeOf(writtenAnnotation(declaration)))
+		} else if !slices.ContainsFunc(asked, isUnsupported) {
+			// One type that cannot be checked reports the write already.
+			asked = append(asked, prover.openField(name))
+		}
+	}
+
+	return asked
+}
+
+// typedSets are the sets of a field that state the type they take.
+func typedSets(symbol *shimast.Symbol) []*shimast.Node {
+	if symbol == nil {
+		return nil
+	}
+
+	return slices.DeleteFunc(slices.Clone(symbol.Declarations()), func(declaration *shimast.Node) bool {
+		return declaration.Kind != shimast.KindSetAccessor || writtenAnnotation(declaration) == nil
+	})
+}
+
+func isUnsupported(one *shape) bool { return one.kind == shapeUnsupported }
 
 // readAfterSet are the types that the get of a field gives when an object type declares both a
 // get and a set. The object can be a plain one, { price: 1 }, which gives back what was stored
@@ -688,18 +732,28 @@ func (prover *prover) typeOfReadField(name *shimast.Node) *shape {
 
 	if declared != nil && declared.kind == shapeAnything && symbol != nil &&
 		len(typedDeclarations(symbol, shimast.KindGetAccessor)) == settings.EmptyLength {
-		if given := prover.givenToField(symbol); given != nil {
-			return given
-		}
-
-		if made := prover.memberOf(prover.objectType(name.Parent.Expression()), name.Text()); made != nil {
-			return made
-		}
-
-		return unresolvedShape()
+		return prover.typeOfUntypedField(name, symbol)
 	}
 
 	return declared
+}
+
+// typeOfUntypedField is typeOfReadField for a field without a written type.
+func (prover *prover) typeOfUntypedField(name *shimast.Node, symbol *shimast.Symbol) *shape {
+	made := prover.memberOf(prover.objectType(name.Parent.Expression()), name.Text())
+	if made != nil && prover.analyzer.hasConditions(made) {
+		return made
+	}
+
+	if given := prover.givenToField(symbol); given != nil {
+		return given
+	}
+
+	if made != nil {
+		return made
+	}
+
+	return unresolvedShape()
 }
 
 // givenToField is the type of a field of a class that has only an initial value, or nil. That

@@ -129,21 +129,69 @@ func (analyzer *Analyzer) thisIn(typeNode *shimast.Node) *shimast.Node {
 // inheritedWithThis are the inherited fields of an interface or class in whose
 // type this stands, with resolved as this.
 func (analyzer *Analyzer) inheritedWithThis(resolved *shape, declaration *shimast.Node) []*field {
+	walk := &thisWalk{analyzer: analyzer, resolved: resolved, known: map[*shimast.Node][]*field{}}
+
+	return walk.inherited(declaration)
+}
+
+// thisWalk is one search of inheritedWithThis. It keeps the fields of each base without type
+// parameters, because two interfaces can extend the same ones at every level.
+type thisWalk struct {
+	analyzer *Analyzer
+	resolved *shape
+	known    map[*shimast.Node][]*field
+}
+
+func (walk *thisWalk) inherited(declaration *shimast.Node) []*field {
+	if known, found := walk.known[declaration]; found {
+		return known
+	}
+
+	extends := heritageOf(declaration)
+	if len(extends) == settings.EmptyLength {
+		return nil
+	}
+
 	var inherited []*field
 
-	for _, extended := range heritageOf(declaration) {
-		for _, base := range analyzer.extendedDeclarations(extended) {
-			scope := analyzer.scopeOfUse(extended, base)
-			scope.self = resolved
+	for _, extended := range extends {
+		inherited = walk.addInherited(inherited, extended)
+	}
 
-			analyzer.within(scope, func() {
-				inherited = replaceFields(inherited, analyzer.inheritedWithThis(resolved, base))
-				inherited = analyzer.replaceWithThis(inherited, base.Members())
-			})
-		}
+	if len(declaration.TypeParameters()) == settings.EmptyLength {
+		walk.known[declaration] = inherited
 	}
 
 	return inherited
+}
+
+// addInherited adds the fields of one extended type.
+func (walk *thisWalk) addInherited(inherited []*field, extended *shimast.Node) []*field {
+	analyzer := walk.analyzer
+	bases := analyzer.extendedDeclarations(extended)
+
+	// withBases runs a task for each declaration of the base, with resolved as this.
+	withBases := func(task func(base *shimast.Node)) {
+		for _, base := range bases {
+			scope := analyzer.scopeOfUse(extended, base)
+			scope.self = walk.resolved
+
+			analyzer.within(scope, func() { task(base) })
+		}
+	}
+
+	withBases(func(base *shimast.Node) {
+		inherited = replaceFields(inherited, walk.inherited(base))
+	})
+
+	var own []*field
+
+	withBases(func(base *shimast.Node) {
+		own = append(own, analyzer.fieldsWithThis(bases, base.Members())...)
+		inherited = analyzer.withoutDeclared(inherited, base.Members())
+	})
+
+	return append(inherited, analyzer.withOverloads(own)...)
 }
 
 // extendedDeclarations are the interfaces and classes of the project that a type
@@ -154,28 +202,68 @@ func (analyzer *Analyzer) extendedDeclarations(extended *shimast.Node) []*shimas
 		return nil
 	}
 
-	return slices.DeleteFunc(slices.Clone(symbol.Declarations()), func(base *shimast.Node) bool {
+	return slices.DeleteFunc(slices.Clone(analyzer.aliasedType(symbol).Declarations()), func(base *shimast.Node) bool {
 		return !declaresObjectType(base) || !analyzer.projectFiles.has(sourceFileOf(base)) ||
 			analyzer.scope.uses(base) >= settings.TypeRecursionLimit
 	})
 }
 
-// replaceWithThis are the inherited fields after a class or interface that has
-// members of its own: one without this ends the inherited one of its name.
-func (analyzer *Analyzer) replaceWithThis(inherited []*field, members []*shimast.Node) []*field {
-	var own []*shimast.Node
+// aliasedType is the class or interface behind the name of a type alias without type
+// parameters, or else the symbol itself.
+func (analyzer *Analyzer) aliasedType(symbol *shimast.Symbol) *shimast.Symbol {
+	if len(symbol.Declarations()) != singleMember {
+		return symbol
+	}
 
-	for _, member := range members {
-		if name, named := analyzer.fieldName(member); named {
-			inherited = slices.DeleteFunc(inherited, func(earlier *field) bool { return earlier.name == name })
-		}
+	alias := symbol.Declarations()[settings.FirstElement]
+	if !isTypeAlias(alias) || len(alias.TypeParameters()) > settings.EmptyLength {
+		return symbol
+	}
 
-		if analyzer.thisIn(member) != nil {
-			own = append(own, member)
+	body := alias.Type()
+	if body.Kind == shimast.KindTypeReference && len(body.TypeArguments()) == settings.EmptyLength {
+		if named := resolveTypeSymbol(analyzer.checker, body.AsTypeReferenceNode().TypeName); named != nil {
+			return analyzer.aliasedType(named)
 		}
 	}
 
-	return append(inherited, withOverloads(analyzer.memberFields(own))...)
+	return symbol
+}
+
+// withoutDeclared are the inherited fields that a class or interface does not declare again.
+func (analyzer *Analyzer) withoutDeclared(inherited []*field, members []*shimast.Node) []*field {
+	for _, member := range members {
+		if name, named := analyzer.fieldName(member); named && !isStatic(member) {
+			inherited = slices.DeleteFunc(inherited, func(earlier *field) bool { return earlier.name == name })
+		}
+	}
+
+	return inherited
+}
+
+// fieldsWithThis are the fields of a declaration in whose type this stands, with all overloads
+// of such a method, also those that other declarations of the same type have.
+func (analyzer *Analyzer) fieldsWithThis(declarations, members []*shimast.Node) []*field {
+	names := map[string]bool{}
+
+	for _, declaration := range declarations {
+		analyzer.addNamesWithThis(names, declaration.Members())
+	}
+
+	return analyzer.memberFields(slices.DeleteFunc(slices.Clone(members), func(member *shimast.Node) bool {
+		name, named := analyzer.fieldName(member)
+
+		return (!named || !names[name]) && analyzer.thisIn(member) == nil
+	}))
+}
+
+// addNamesWithThis adds the names of the fields in whose type this stands.
+func (analyzer *Analyzer) addNamesWithThis(names map[string]bool, members []*shimast.Node) {
+	for _, member := range members {
+		if name, named := analyzer.fieldName(member); named && !isStatic(member) && analyzer.thisIn(member) != nil {
+			names[name] = true
+		}
+	}
 }
 
 // withThisOf are the fields of an intersection, where this is the whole intersection in the

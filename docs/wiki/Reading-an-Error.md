@@ -478,18 +478,18 @@ A value is stored in an object, and nothing written says which type this object 
 
 ```ts
 export class Shelf {
-  box = new WeakRef(emptyBox()).deref()!;
+  box = new WeakRef(pricedBox()).deref()!;
 }
 
-export function lower(shelf: Shelf): void {
-  shelf.box.value = -1;
+export function raise(shelf: Shelf): void {
+  shelf.box.value = 2;
 }
 ```
 
 ```text
-[CP200] Contract not proven for value assigned to shelf.box.value in lower.
+[CP200] Contract not proven for value assigned to shelf.box.value in raise.
   at:          src/unknown-object.ts:16
-  function:    lower
+  function:    raise
   obligation:  value assigned to shelf.box.value
   condition:   the type of shelf.box.value
   hypotheses:  (none)
@@ -497,11 +497,11 @@ export function lower(shelf: Shelf): void {
   suggestion:  guard the value before using it, for example with a comparison that throws or falls back
 ```
 
-Correct: write the type at the field or the variable that holds the object, with the condition when the object has one:
+Correct: write the type at the field or the variable that holds the object, with the condition when the object has one, and store a value that the plugin can follow there. What `deref()` returns stays `CP200` as a `Box<PositiveOrZeroNumber>`:
 
 ```ts
 export class Shelf {
-  box: Box<number> = new WeakRef(emptyBox()).deref()!;
+  box: Box<PositiveOrZeroNumber> = pricedBox();
 }
 ```
 
