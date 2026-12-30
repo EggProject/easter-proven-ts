@@ -56,7 +56,7 @@
         "file": "src/chosen-object.ts",
         "line": 6,
         "contains": [
-          "[CP200] Contract not proven for return value of chosenItem.\n  at:          src/chosen-object.ts:6\n  function:    chosenItem\n  obligation:  return value\n  condition:   Item\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: takeFirst ? first : second (an object the prover does not analyse)\n  candidate:   takeFirst = false\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] Contract not proven for return value of chosenItem.\n  at:          src/chosen-object.ts:6\n  function:    chosenItem\n  obligation:  return value\n  condition:   Item\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: takeFirst ? first : { price: 1 } (an object the prover does not analyse)\n  candidate:   takeFirst = false\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {
@@ -389,7 +389,7 @@
         "file": "src/unknown-object.ts",
         "line": 16,
         "contains": [
-          "[CP200] Contract not proven for value assigned to shelf.box.value in lower.\n  at:          src/unknown-object.ts:16\n  function:    lower\n  obligation:  value assigned to shelf.box.value\n  condition:   the type of shelf.box.value\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: value assigned to shelf.box.value (the prover does not know the type of shelf.box.value; write the type of the variable that holds the object)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] Contract not proven for value assigned to shelf.box.value in raise.\n  at:          src/unknown-object.ts:16\n  function:    raise\n  obligation:  value assigned to shelf.box.value\n  condition:   the type of shelf.box.value\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: value assigned to shelf.box.value (the prover does not know the type of shelf.box.value; write the type of the variable that holds the object)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       }
     ]

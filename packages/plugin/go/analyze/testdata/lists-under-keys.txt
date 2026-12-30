@@ -40,3 +40,51 @@ export const f = (xs: Good[]): { a: Item[]; b: Good[] } => { const a: Item[] = [
 === one value of a weaker type
 want: [CP403]
 export const f = (r: Record<string, Item>, x: Good): Good => { r["a"] = x; return x; };
+
+=== a position that can also be the field of an object
+want: Contract violated: value assigned to prices[0] in field
+want: Contract violated: value assigned to prices[0] in member
+want: Contract violated: value assigned to prices[key] in chosen
+want: Contract violated: value assigned to prices[0] in mapped
+class Shelf { 0: PositiveOrZeroNumber = 1; }
+export function field(prices: number[] | { 0: PositiveOrZeroNumber }): void { prices[0] = -1; }
+export function member(prices: number[] | Shelf): void { prices[0] = -1; }
+export function chosen(prices: number[] | { 0: PositiveOrZeroNumber; 1: number }, key: 0 | 1): void { prices[key] = -1; }
+export function mapped(prices: number[] | { [Key in 0 | 1]: PositiveOrZeroNumber }): void { prices[0] = -1; }
+
+=== a position of a list or of an object without a condition
+export function field(prices: PositiveOrZeroNumber[] | { 0: number }): void { prices[0] = 1; }
+export function tuple(prices: number[] | [number, number]): void { prices[0] = -1; }
+
+=== a static index signature through this, a parameter and a list
+want: Contract violated: value assigned to this[1] in Numbers.stored
+want: Contract violated: value assigned to prices["first"] in given
+want: Contract violated: value assigned to prices.second in named
+want: Contract violated: value assigned to list[0]!["first"] in listed
+class Numbers { static [key: number]: PositiveOrZeroNumber; static stored(): void { this[1] = -1; } }
+class Prices { static [name: string]: PositiveOrZeroNumber; }
+export function given(prices: typeof Prices): void { prices["first"] = -1; }
+export function named(prices: typeof Prices): void { prices.second = -1; }
+export function listed(list: (typeof Prices)[]): void { list[0]!["first"] = -1; }
+
+=== a static index signature that keeps its condition
+class Numbers { static [key: number]: PositiveOrZeroNumber; static stored(): void { this[1] = 1; } }
+class Prices { static [name: string]: PositiveOrZeroNumber; }
+export function given(prices: typeof Prices): void { prices["first"] = 1; prices.second = 1; }
+
+=== a static index signature of one of several classes
+want: Contract violated: value assigned to prices["first"] in either
+want: Contract violated: value assigned to prices.first in other
+want: Contract violated: value assigned to prices["first"] in both
+class Prices { static [name: string]: PositiveOrZeroNumber; }
+class Numbers { static [name: string]: number; }
+export function either(prices: typeof Prices | typeof Numbers): void { prices["first"] = -1; }
+export function other(prices: typeof Numbers | typeof Prices): void { prices.first = -1; }
+export function both(prices: typeof Prices & { count: number }): void { prices["first"] = -1; }
+
+=== a static index signature of several classes that keeps its condition
+class Prices { static [name: string]: PositiveOrZeroNumber; }
+class Numbers { static [name: string]: number; }
+export function either(prices: typeof Prices | typeof Numbers): void { prices["first"] = 1; }
+export function both(prices: typeof Prices & { count: number }): void { prices["first"] = 1; prices.count = 1; }
+export function loose(prices: typeof Numbers & { count: number }): void { prices["first"] = -1; }

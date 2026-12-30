@@ -642,7 +642,7 @@ func (analyzer *Analyzer) privateClassShape(class *shimast.Node) *shape {
 		if isInstanceField(member) && member.Name().Kind == shimast.KindPrivateIdentifier {
 			resolved.fields = append(resolved.fields, &field{
 				name: member.Name().Text(), shape: analyzer.shapeOf(member.Type()), optional: false, readonly: false,
-				method: false, private: true, numeric: false,
+				method: false, private: true, numeric: false, computed: false, inferred: false,
 			})
 		}
 	}

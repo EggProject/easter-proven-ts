@@ -90,8 +90,16 @@ func (analyzer *Analyzer) mergedField(earlier, next *field) *field {
 	})
 	merged.optional = earlier.optional && next.optional
 	merged.readonly = earlier.readonly && next.readonly
+	merged.computed = analyzer.areChecked(earlier, next)
 
 	return &merged
+}
+
+// areChecked reports whether a value of two fields of one name has been checked by the get that
+// it comes from: both are a get, and both ask for the same. A get checks only what it states itself.
+func (analyzer *Analyzer) areChecked(first, second *field) bool {
+	return first.computed && second.computed &&
+		analyzer.identityOf(first.shape) == analyzer.identityOf(second.shape)
 }
 
 // undefinedIfOnly is the type of a field that another one is merged with. When only this
@@ -161,7 +169,7 @@ func (analyzer *Analyzer) ownNames(declaration *shimast.Node) []*field {
 		if named && member.ModifierFlags()&shimast.ModifierFlagsStatic == noFlags {
 			fields = replaceFields(fields, []*field{{
 				shape: nil, name: name, optional: false, readonly: false, private: isPrivate(member),
-				numeric: isNumericName(member.Name()), method: false,
+				numeric: isNumericName(member.Name()), method: false, computed: false, inferred: false,
 			}})
 		}
 	}

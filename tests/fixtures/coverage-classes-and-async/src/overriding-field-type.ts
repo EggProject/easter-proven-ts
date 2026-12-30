@@ -6,6 +6,12 @@ class Item {
 export class Tea extends Item {
   override readonly price: number = 1;
 }
+class Milk extends Item {
+  override readonly price: PositiveOrZeroNumber = 2;
+}
 export function read(): Item {
+  return new Milk();
+}
+export function readWrong(): Item {
   return new Tea();
 }

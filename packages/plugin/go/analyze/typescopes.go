@@ -405,14 +405,32 @@ func (analyzer *Analyzer) argumentWithin(scope *typeScope, stands *shape, parame
 		return stands
 	}
 
+	if len(analyzer.incomplete) == settings.EmptyLength {
+		return analyzer.listOfBoth(stands, demanded)
+	}
+
 	return analyzer.intersectionOf([]*shape{stands, demanded})
 }
 
-// hasReadonlyCondition reports whether a type has a readonly field with a condition, which
-// preserves leaves out: nothing is written through it, but it is read.
+// listOfBoth is the intersection of two types. That of two lists is one list of which each
+// element is of both types, and not two lists side by side.
+func (analyzer *Analyzer) listOfBoth(first, second *shape) *shape {
+	if first.kind != shapeArray || second.kind != shapeArray {
+		return analyzer.intersectionOf([]*shape{first, second})
+	}
+
+	joined := arrayShape(analyzer.intersectionOf([]*shape{first.element(), second.element()}))
+	joined.readonly = first.readonly && second.readonly
+	joined.name = first.name + intersectionSeparator + second.name
+
+	return joined
+}
+
+// hasReadonlyCondition reports whether a type has a readonly field, list or collection with a
+// condition, which preserves leaves out: nothing is written through it, but it is read.
 func (analyzer *Analyzer) hasReadonlyCondition(declared *shape) bool {
 	return findPart(declared, func(part *shape) bool {
-		return slices.ContainsFunc(part.fields, func(one *field) bool {
+		return part.readonly && analyzer.hasConditions(part) || slices.ContainsFunc(part.fields, func(one *field) bool {
 			return one.readonly && analyzer.hasConditions(one.shape)
 		})
 	}, map[*shape]bool{}) != nil

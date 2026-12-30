@@ -556,7 +556,7 @@ func (analyzer *Analyzer) fieldsOfText(target *shimast.Node) ([]*field, bool) {
 	contract, _ := primitiveCondition(shimast.KindNumberKeyword)
 	length := &field{
 		name: lengthProperty, shape: analyzer.scalarShape(contract), optional: false, readonly: true,
-		private: false, numeric: false, method: false,
+		private: false, numeric: false, method: false, computed: false, inferred: false,
 	}
 
 	return []*field{length}, all(target.Members(), func(member *shimast.Node) bool {

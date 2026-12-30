@@ -134,6 +134,7 @@ func (analyzer *Analyzer) addMade(made *shape, property *shimast.Node, value *sh
 
 	made.fields = append(made.fields, &field{
 		shape: value, name: name, optional: false, readonly: false, method: false, private: false, numeric: false,
+		computed: false, inferred: false,
 	})
 }
 

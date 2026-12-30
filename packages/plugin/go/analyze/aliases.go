@@ -639,7 +639,8 @@ func (prover *prover) askedByObject(written *shimast.Node, object value, names n
 	asked := prover.analyzer.fieldsAsked(own, names)
 	for _, under := range valuesUnder(own, names) {
 		asked = append(asked, &field{
-			shape: under, name: "", optional: false, readonly: false, private: false, numeric: false, method: false,
+			shape: under, name: "", optional: false, readonly: false, private: false, numeric: false,
+			method: false, computed: false, inferred: false,
 		})
 	}
 
@@ -1167,7 +1168,7 @@ func (analyzer *Analyzer) preservesElements(target, source *shape, assumed *[]sh
 	for index := range max(len(target.members), len(source.members)) {
 		element := &field{
 			shape: target.elementAt(index), name: "", optional: false, readonly: target.readonly,
-			private: false, numeric: false, method: false,
+			private: false, numeric: false, method: false, computed: false, inferred: false,
 		}
 
 		held := *element

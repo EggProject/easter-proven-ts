@@ -195,6 +195,7 @@ func (analyzer *Analyzer) withSameNames(fields, added []*field) []*field {
 
 		either := *earlier
 		either.shape = analyzer.unionOf([]*shape{earlier.shape, next.shape})
+		either.computed = analyzer.areChecked(earlier, next)
 		fields = replaceFields(fields, []*field{&either})
 	}
 
@@ -227,7 +228,8 @@ func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sourc
 	origin := fieldNamed(sources, name)
 	if origin == nil {
 		origin = &field{
-			shape: nil, name: name, optional: false, readonly: false, private: false, numeric: false, method: false,
+			shape: nil, name: name, optional: false, readonly: false, private: false, numeric: false,
+			method: false, computed: false, inferred: false,
 		}
 	}
 
@@ -239,12 +241,16 @@ func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sourc
 		private:  false,
 		numeric:  false,
 		// A mapped type makes a property, which is written like any other.
-		method: false,
+		method:   false,
+		computed: false, inferred: origin.inferred,
 	}
 
 	if result.optional || origin.optional {
 		result.shape = analyzer.withoutUndefined(result.shape)
 	}
+
+	// The get of the class has checked its value only when the mapped type asks for the same.
+	result.computed = origin.computed && analyzer.identityOf(result.shape) == analyzer.identityOf(origin.shape)
 
 	fields := make([]*field, settings.EmptyLength, len(names))
 
