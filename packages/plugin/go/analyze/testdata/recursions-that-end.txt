@@ -846,3 +846,6 @@ export function k(i: PositiveOrZeroInteger, limit: PositiveOrZeroInteger | undef
 
 === size divisor
 export function gcd(a: number, b: number): number { return b > 0 && Number.isInteger(a) && Number.isInteger(b) ? gcd(b, a % b) : a; }
+
+=== lengths group or empty
+export function f(groups: Readonly<Record<string, readonly number[]>>, key: string): PositiveOrZeroNumber { const items = groups[key] ?? []; return items.length; }

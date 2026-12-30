@@ -33,15 +33,45 @@ func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
 // checksHeldList makes the emitted code check that an expression is a list or a text, and reports
 // whether the place that it comes from has a type that is checked: a field, an element or a result.
 // The check at the entry of a function sees such a place once, and other code can write it later.
-// Without a value, reading the length throws, and nothing behind it runs.
+// Without a value, reading the length throws, and nothing behind it runs. A program that makes a list
+// with a length of its own, by a class, a Proxy or an assertion, is told so when it is built.
 func (analyzer *Analyzer) checksHeldList(expression *shimast.Node) bool {
-	if !analyzer.trustOf(expression).checked || analyzer.fixedKind(expression) != noGuard {
+	if !analyzer.trustOf(expression).checked || analyzer.fixedKind(expression) != noGuard ||
+		analyzer.declaresMember(lengthProperty) || analyzer.replacedOperationOf(expression, lengthProperty) != "" ||
+		!analyzer.isReadFromPlace(expression) {
 		return false
 	}
 
 	analyzer.guardType(expression, isList)
 
 	return true
+}
+
+// isReadFromPlace reports whether an expression, or the one that gives a constant its value, reads a
+// field, an element or a value of a Map, or is a list written in the code. A call can give a list
+// that the program shows to be none, and so can an assertion.
+func (analyzer *Analyzer) isReadFromPlace(expression *shimast.Node) bool {
+	if outerAssertion(expression) != nil {
+		return false
+	}
+
+	expression = skipOuter(expression)
+
+	if sides := choicesOf(expression); sides != nil {
+		return all(sides, analyzer.isReadFromPlace)
+	}
+
+	switch expression.Kind {
+	case shimast.KindIdentifier:
+		symbol := analyzer.variableOf(expression)
+
+		return symbol != nil && isNamedConstant(symbol.ValueDeclaration()) &&
+			analyzer.isReadFromPlace(symbol.ValueDeclaration().Initializer())
+	case shimast.KindCallExpression:
+		return analyzer.receiverOf(expression, getMethod) != nil
+	default:
+		return isMemberRead(expression) || isWrittenList(expression.Kind)
+	}
 }
 
 // checksView makes the emitted code check that an expression is a typed array, and reports whether

@@ -2323,3 +2323,9 @@ export function gcd(a: PositiveOrZeroInteger, b: PositiveOrZeroInteger): number 
 === size divisor swapped
 want: [CP200] End not proven for the recursion gcd
 export function gcd(a: number, b: number): number { return b === 0 ? a : gcd(a % b, b); }
+
+=== lengths cast behind a constant
+want: [CP200]
+class Own implements ReadonlyArray<number> { [n: number]: number; public length: number = -1; }
+interface Own extends ReadonlyArray<number> {}
+export function f(): PositiveOrZeroNumber { const items: readonly number[] = new Own(); return items.length; }
