@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -85,6 +86,40 @@ func TestHarmlessGlobalsStayProven(test *testing.T) {
 
 			expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
 				script+"\n"+rightClamp, usedClamp)))
+		})
+	}
+}
+
+// renamedPackage is the project with another name for the package pricing.
+func renamedPackage(project temporaryProject, name string) temporaryProject {
+	renamed := map[string]string{}
+
+	for file, text := range project.files {
+		file = strings.ReplaceAll(file, "/pricing/", "/"+name+"/")
+		renamed[file] = strings.ReplaceAll(text, strconv.Quote("pricing"), strconv.Quote(name))
+	}
+
+	project.files = renamed
+
+	return project
+}
+
+// TestNameOfAModuleOfARunnerIsNotProven holds that the file in node_modules proves nothing for
+// a name under which a runner has a module of its own, whether the file is right or wrong.
+func TestNameOfAModuleOfARunnerIsNotProven(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, analyzePackages(test,
+		renamedPackage(packageOfPrices(declaredClamp, rightClamp, usedClamp), "prices")))
+
+	for _, name := range []string{
+		"punycode", "util", "process", "_http_agent", "ffi", "ws", "@vercel/fetch", "electron",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectUndecided(test, renamedPackage(packageOfPrices(declaredClamp, rightClamp, usedClamp), name))
+			expectUndecided(test, renamedPackage(packageOfPrices(declaredClamp, wrongClamp, usedClamp), name))
 		})
 	}
 }

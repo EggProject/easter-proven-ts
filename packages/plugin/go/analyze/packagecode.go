@@ -488,9 +488,7 @@ func (analyzer *Analyzer) newPackageFunction(
 	}
 
 	folders := manifests.foldersOfPackage(imported.importing, imported.specifier)
-	if len(folders) != singleFolder || !module.isPlain() || namesFolder(module.name) {
-		function.unread = "not every runner finds the package in the same place"
-
+	if function.unread = whyRunnersDiffer(module, folders); function.unread != "" {
 		return function
 	}
 
@@ -503,6 +501,19 @@ func (analyzer *Analyzer) newPackageFunction(
 	}
 
 	return function
+}
+
+// whyRunnersDiffer says why not every runner takes a module from the one folder of its package
+// that the plugin reads, or is "".
+func whyRunnersDiffer(module *importedModule, folders []string) string {
+	switch {
+	case isModuleOfRunner(module.name):
+		return "a runner has a module of its own with this name"
+	case len(folders) != singleFolder || !module.isPlain() || namesFolder(module.name):
+		return "not every runner finds the package in the same place"
+	default:
+		return ""
+	}
 }
 
 // singleFolder is the number of folders of a package that every runner finds in one place.

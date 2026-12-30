@@ -97,6 +97,7 @@ func TestMembersThatAreHandedOnGiveNoCondition(test *testing.T) {
 		"another name of a function": `Prices.map(globalThis.String);`,
 		"this without a value":       `(function () { wrap(this?.String, "trim"); })();`,
 		"no use at all":              ``,
+		"a name without node:":       `import { inspect } from "util"; export { inspect };`,
 		"a member of a class":        `""[key] instanceof Prices.Price;`,
 		"the value of a member":      `wrap(""[key].valueOf(), "trim");`,
 		"a kept member":              `const all = {}; all.texts = ""[key]; wrap(all, "trim");`,

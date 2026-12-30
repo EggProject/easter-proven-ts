@@ -50,6 +50,27 @@ func otherModules() []string {
 	return strings.Fields("inspector inspector/promises module process repl sys timers v8 vm wasi")
 }
 
+// modulesOfOtherRunners are the names of packages under which Bun and Electron run a module of
+// their own, also when the package is installed
+// (https://bun.com/docs/runtime/module-resolution#built-in-replacements-for-npm-packages,
+// https://github.com/oven-sh/bun/blob/main/src/resolve_builtins/HardcodedModule.rs,
+// https://github.com/electron/electron/blob/main/lib/common/init.ts).
+func modulesOfOtherRunners() []string {
+	return strings.Fields(`
+		@vercel/fetch abort-controller abort-controller/polyfill bun ffi isomorphic-fetch next/dist/compiled/node-fetch
+		next/dist/compiled/undici next/dist/compiled/ws node-fetch undici utf-8-validate ws ws/lib/websocket
+
+		electron electron/common electron/main electron/renderer electron/utility original-fs`)
+}
+
+// isModuleOfRunner reports whether a runner has a module of its own under a name, and takes it
+// in place of the package in node_modules. Those of Node.js with _ at their start, such as
+// _http_agent, are no names of packages in the registry of npm.
+func isModuleOfRunner(name string) bool {
+	return strings.HasPrefix(name, "_") ||
+		slices.Contains(slices.Concat(harmlessModules(), otherModules(), modulesOfOtherRunners()), name)
+}
+
 // wayToUnseenCode is the first place of a file that can run code which no file of the package
 // shows, or nil.
 func (analyzer *Analyzer) wayToUnseenCode(file *shimast.SourceFile) *shimast.Node {
@@ -82,11 +103,13 @@ func modulesOf(file *shimast.SourceFile) []*shimast.Node {
 
 // loadsOtherPackage reports whether a file loads a module that is neither a file of its own
 // package nor a harmless one of Node.js. The paths out of the package, and the names of the
-// package itself, are refused before (whyOneFileIsNotKnown).
+// package itself, are refused before (whyOneFileIsNotKnown). Without node: before it, a bundler
+// for browsers can take the package of npm with the name, such as util.
 func loadsOtherPackage(file *shimast.SourceFile) bool {
 	return slices.ContainsFunc(modulesOf(file), func(specifier *shimast.Node) bool {
-		return !isRelative(specifier.Text()) &&
-			!slices.Contains(harmlessModules(), strings.TrimPrefix(specifier.Text(), "node:"))
+		name, isOfNode := strings.CutPrefix(specifier.Text(), "node:")
+
+		return !isRelative(specifier.Text()) && (!isOfNode || !slices.Contains(harmlessModules(), name))
 	})
 }
 
