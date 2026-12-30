@@ -314,6 +314,16 @@ interface Tree { readonly value: number; readonly children: readonly Tree[] }
 function f(tree: Tree): number { const all: (Tree | undefined)[] = [undefined]; const same = all.fill(tree); let n = 0; while (all.length > 0) { const one = all.pop(); n++; if (one !== undefined) { all.push(...one.children); } same.push(undefined); } return n; }
 export function run(): number { return f({ value: 1, children: [{ value: 2, children: [] }] }); }
 
+=== count-index-callback
+export function f(values: number[], visit: (value: number) => void): void { for (let index = 0; index < values.length; index++) { const value = values[index]; if (value !== undefined) { visit(value); } } }
+
+=== count-method
+interface Shape { area(): number }
+export function f(shapes: readonly Shape[]): number { let last = 0; for (const shape of shapes) { last = shape.area(); } return last; }
+
+=== count-numbers-callback
+export function f(values: readonly number[], visit: (value: number) => void): void { for (const value of values) { visit(value); } }
+
 === count-outside-nothing-index
 interface Tree { readonly value: number; readonly children: readonly Tree[] }
 export function f(all: (Tree | undefined)[], seen: () => void): number { let n = 0; for (let index = 0; index < all.length; index++) { const one = all[index]; n++; if (one !== undefined) { all.push(...one.children); } seen(); } return n; }

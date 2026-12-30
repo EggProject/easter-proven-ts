@@ -952,12 +952,6 @@
         "contains": ["Contract not proven for return value of use"]
       },
       {
-        "code": "CP200",
-        "file": "src/concatenated-array.ts",
-        "line": 9,
-        "contains": ["End not proven for the call ([] as Item[]).concat(...) in f."]
-      },
-      {
         "code": "CP100",
         "file": "src/const-named-member.ts",
         "line": 6,

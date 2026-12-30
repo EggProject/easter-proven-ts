@@ -198,6 +198,24 @@
       },
       {
         "code": "CP200",
+        "file": "src/count-index-callback.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-method.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over shapes in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/count-numbers-callback.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
         "file": "src/count-visited-fill-alias.ts",
         "line": 2,
         "contains": ["Contract not proven for end of the while loop in f."]

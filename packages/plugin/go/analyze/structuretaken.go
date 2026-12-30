@@ -71,6 +71,14 @@ func (found *structures) walkedList(loop *shimast.Node) *loopWalk {
 	return nil
 }
 
+// isWalkOver tells a walk from a traversal: a loop that reads a list by place and adds no part itself.
+// Unknown code counts as an addition there, so either each call makes the list anew, or no such code
+// runs.
+func (found *structures) isWalkOver(loop *shimast.Node, taken *takenElement, list *shimast.Symbol) bool {
+	return !taken.isByPlace || len(taken.paths) > settings.EmptyLength || found.isMadeFor(list, loop) ||
+		!waitsIn(loop) && !found.analyzer.growthIn(loop).unknown
+}
+
 // endsWhenTaken reports whether a loop ends when its list has no element that no round has had.
 func (found *structures) endsWhenTaken(loop *shimast.Node, taken *takenElement, list *shimast.Symbol) bool {
 	return taken.isByPlace || found.endsWithout(loop, taken, list)
@@ -357,6 +365,10 @@ func (found *structures) walkFrom(loop *shimast.Node, taken *takenElement, list 
 	if !found.analyzer.everyUse(list, func(mention *shimast.Node) bool {
 		return mention.Parent == list.ValueDeclaration() || search.keepsWalk(mention, loop, walked)
 	}) {
+		return nil
+	}
+
+	if !found.isWalkOver(loop, taken, list) {
 		return nil
 	}
 
