@@ -1,0 +1,73 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/fetch-error.ts",
+        "line": 4,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/fetch-error.ts",
+        "line": 5,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/fetch-headers.ts",
+        "line": 2,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/fetch-show.ts",
+        "line": 2,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/fetch-show.ts",
+        "line": 3,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/walk-async-all.ts",
+        "line": 2,
+        "contains": ["Not proven that show goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/walk-async.ts",
+        "line": 2,
+        "contains": ["Not proven that show goes on after this await."]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/walk-async.ts",
+        "line": 5,
+        "contains": ["Not proven that show goes on after this await."]
+      }
+    ]
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "stopped.js",
+      "expression": "(() => { const make = (...children) => { const node = { nodeType: 1, parentNode: null, childNodes: children, children, ownerDocument: { createTreeWalker: (top) => { const rest = [...top.children]; return { nextNode: () => { const next = rest.shift(); if (next === undefined) { return null; } rest.push(...next.children); return next; } }; } }, get firstChild() { return children[0] ?? null; }, append: (child) => { child.parentNode = node; children.push(child); }, removeChild: (child) => children.splice(children.indexOf(child), 1), cloneNode: () => make() }; for (const child of children) { child.parentNode = node; } return node; }; const tried = (run) => { try { return String(run()); } catch (error) { return `${error.name}: ${error.message}`; } }; const page = () => make(make(make()), make()); return [tried(() => module.depth(page())), tried(() => module.copyAll(page())), tried(() => module.fill(page())), tried(() => module.putBack(page()))].join('\\n'); })()",
+      "returns": "3\n2\nContractViolation: [easter-proven-ts] the loop that reads node (src/stopped.ts:6) was stopped: the walk goes on for longer than the page had nodes, so the loop may never end\nContractViolation: [easter-proven-ts] the loop that reads node (src/stopped.ts:11) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    }
+  ]
+}
