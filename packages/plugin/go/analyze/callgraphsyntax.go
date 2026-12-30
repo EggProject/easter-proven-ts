@@ -232,7 +232,6 @@ func (flow *programFlow) binary(node *shimast.Node, into *valueCell) {
 	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken, shimast.KindQuestionQuestionToken:
 		flow.move(flow.of(left), into)
 		flow.move(flow.of(right), into)
-	case shimast.KindEqualsEqualsEqualsToken, shimast.KindExclamationEqualsEqualsToken:
 	case shimast.KindInKeyword:
 		if left.Kind != shimast.KindPrivateIdentifier {
 			flow.convert(node, left)
@@ -240,7 +239,9 @@ func (flow *programFlow) binary(node *shimast.Node, into *valueCell) {
 	case shimast.KindInstanceOfKeyword:
 		flow.runMember(node, flow.of(right), symbolMember("hasInstance"), []*valueCell{flow.of(left)}, flow.ignored)
 	default:
-		flow.calculate(node, expression)
+		if flow.graph.analyzer.convertsOperands(expression) {
+			flow.calculate(node, expression)
+		}
 	}
 }
 
@@ -256,8 +257,7 @@ func (flow *programFlow) calculate(node *shimast.Node, expression *shimast.Binar
 }
 
 func (flow *programFlow) unary(node *shimast.Node, _ *valueCell) {
-	if node.Kind == shimast.KindPrefixUnaryExpression &&
-		node.AsPrefixUnaryExpression().Operator == shimast.KindExclamationToken {
+	if isNegation(node) {
 		return
 	}
 
@@ -266,6 +266,12 @@ func (flow *programFlow) unary(node *shimast.Node, _ *valueCell) {
 	if isIncrement(node) {
 		flow.assign(unaryOperand(node), newCell())
 	}
+}
+
+// isNegation reports whether an expression is the operator !, which converts nothing.
+func isNegation(node *shimast.Node) bool {
+	return node.Kind == shimast.KindPrefixUnaryExpression &&
+		node.AsPrefixUnaryExpression().Operator == shimast.KindExclamationToken
 }
 
 func (flow *programFlow) template(node *shimast.Node, _ *valueCell) {
@@ -712,22 +718,7 @@ func (flow *programFlow) function(node *shimast.Node) *functionCells {
 	flow.put(made.passed, flow.givenAt(node))
 
 	for _, parameter := range node.Parameters() {
-		cell := flow.singleValue(flow.givenAt(parameter))
-		made.parameters = append(made.parameters, cell)
-		flow.put(made.passed, flow.givenAt(parameter))
-
-		value := newCell()
-		if parameter.AsParameterDeclaration().DotDotDotToken != nil {
-			flow.put(value, flow.listOf(parameter, made.passed))
-		} else {
-			flow.move(cell, value)
-		}
-
-		if parameter.Initializer() != nil {
-			flow.move(flow.of(parameter.Initializer()), value)
-		}
-
-		flow.bind(parameter.Name(), value)
+		flow.parameter(made, parameter)
 	}
 
 	if body := node.Body(); body.Kind != shimast.KindBlock {
@@ -735,6 +726,31 @@ func (flow *programFlow) function(node *shimast.Node) *functionCells {
 	}
 
 	return made
+}
+
+// parameter connects a parameter of a function with the names that it declares. Other code gives
+// it a value too, and with a parameter named this the object of the call.
+func (flow *programFlow) parameter(made *functionCells, parameter *shimast.Node) {
+	cell := flow.singleValue(flow.givenAt(parameter))
+	made.parameters = append(made.parameters, cell)
+	flow.put(made.passed, flow.givenAt(parameter))
+
+	if isThisParameter(parameter) {
+		flow.move(cell, made.this)
+	}
+
+	value := newCell()
+	if parameter.AsParameterDeclaration().DotDotDotToken != nil {
+		flow.put(value, flow.listOf(parameter, made.passed))
+	} else {
+		flow.move(cell, value)
+	}
+
+	if parameter.Initializer() != nil {
+		flow.move(flow.of(parameter.Initializer()), value)
+	}
+
+	flow.bind(parameter.Name(), value)
 }
 
 // leadingThisParameters is how many parameters named this stand before the first one that

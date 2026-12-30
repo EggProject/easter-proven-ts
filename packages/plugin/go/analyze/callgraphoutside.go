@@ -32,6 +32,74 @@ func (flow *programFlow) isCheckedPrimitive(expression *shimast.Node) bool {
 	return flow.graph.analyzer.isPrimitive(expression) && flow.isChecked(expression)
 }
 
+// isTestedPrimitive reports whether a condition around a name that gets no other value shows
+// that it holds no object: typeof value === "number". Whatever its type says, no value that
+// passed the test has code
+// (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-typeof-operator).
+func (analyzer *Analyzer) isTestedPrimitive(name *shimast.Node) bool {
+	if name.Kind != shimast.KindIdentifier || !analyzer.isPrimitive(name) {
+		return false
+	}
+
+	symbol := analyzer.valueSymbol(name)
+	shows := func(shown shownCondition) bool { return analyzer.testsPrimitive(shown, symbol) }
+
+	for node := name; symbol != nil && node.Parent != nil; node = node.Parent {
+		if slices.ContainsFunc(conditionsBefore(node), shows) {
+			return !analyzer.isAssignedAnywhere(symbol)
+		}
+	}
+
+	return false
+}
+
+// testsPrimitive reports whether a condition that was true, or false, shows that a name holds
+// a number, a text or another value that is no object.
+func (analyzer *Analyzer) testsPrimitive(shown shownCondition, symbol *shimast.Symbol) bool {
+	condition := skipOuter(shown.expression)
+
+	if isNegation(condition) {
+		return analyzer.testsPrimitive(shownCondition{
+			expression: condition.AsPrefixUnaryExpression().Operand, isTrue: !shown.isTrue,
+		}, symbol)
+	}
+
+	if condition.Kind != shimast.KindBinaryExpression {
+		return false
+	}
+
+	sides := condition.AsBinaryExpression()
+
+	switch operator := sides.OperatorToken.Kind; operator {
+	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken:
+		return shown.isTrue == (operator == shimast.KindAmpersandAmpersandToken) &&
+			slices.ContainsFunc([]*shimast.Node{sides.Left, sides.Right}, func(side *shimast.Node) bool {
+				return analyzer.testsPrimitive(shownCondition{expression: side, isTrue: shown.isTrue}, symbol)
+			})
+	case shimast.KindEqualsEqualsEqualsToken, shimast.KindEqualsEqualsToken:
+		return shown.isTrue && analyzer.namesPrimitive(sides, symbol)
+	default:
+		return !shown.isTrue && analyzer.namesPrimitive(sides, symbol) &&
+			slices.Contains([]shimast.Kind{
+				shimast.KindExclamationEqualsEqualsToken, shimast.KindExclamationEqualsToken,
+			}, operator)
+	}
+}
+
+// namesPrimitive reports whether an operator stands between typeof of a name and the text of a
+// type without objects.
+func (analyzer *Analyzer) namesPrimitive(sides *shimast.BinaryExpression, symbol *shimast.Symbol) bool {
+	tested, name := skipOuter(sides.Left), skipOuter(sides.Right)
+	if tested.Kind != shimast.KindTypeOfExpression {
+		return false
+	}
+
+	value := skipOuter(tested.Expression())
+
+	return value.Kind == shimast.KindIdentifier && analyzer.valueSymbol(value) == symbol && isWrittenText(name) &&
+		slices.Contains([]string{"bigint", "boolean", "number", "string", "symbol"}, name.Text())
+}
+
 // exclusionsOf are the entities of a group that the type of an expression excludes.
 func (flow *programFlow) exclusionsOf(expression *shimast.Node) groupFilter {
 	return groupFilter{

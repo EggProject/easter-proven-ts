@@ -31,6 +31,8 @@ type memberUse struct {
 	// platform says that ECMAScript or the platform declares the member, so a value
 	// from outside or from a package has the function of the library.
 	platform bool
+	// method says that this declaration is a method in the list of the functions that end.
+	method bool
 	// hidden says that the language or the library reads the member.
 	hidden bool
 }
@@ -38,7 +40,7 @@ type memberUse struct {
 func (*programFlow) newUse(site *shimast.Node, receivers, into *valueCell) *memberUse {
 	return &memberUse{
 		site: site, receivers: receivers, into: into, written: nil, name: "", named: false, platform: false,
-		hidden: false, found: nil, seen: map[*entity]bool{}, inherited: map[*entity]bool{}, objects: nil,
+		method: false, hidden: false, found: nil, seen: map[*entity]bool{}, inherited: map[*entity]bool{}, objects: nil,
 	}
 }
 
@@ -526,11 +528,26 @@ func (flow *programFlow) declaredMember(symbol *shimast.Symbol, use *memberUse) 
 	for _, declaration := range symbol.Declarations() {
 		isPlatform := isPlatformFile(sourceFileOf(declaration))
 		use.platform = use.platform || isPlatform
+		use.method = use.method || flow.isListedMethod(declaration)
 
 		if use.written == nil {
 			flow.readDeclared(symbol, declaration, use)
 		}
 	}
+}
+
+// isListedMethod reports whether a declaration of the library is a method, which stands on a
+// prototype, of a function that ends. A member such as resolve of Promise.withResolvers is a
+// value of its object.
+func (flow *programFlow) isListedMethod(declaration *shimast.Node) bool {
+	isMethod := declaration.Kind == shimast.KindMethodSignature || declaration.Kind == shimast.KindMethodDeclaration
+	if !isMethod || !isPlatformFile(sourceFileOf(declaration)) {
+		return false
+	}
+
+	_, isListed := flow.ending[listedName(libraryName(declaration))]
+
+	return isListed
 }
 
 // writeDeclared gives a write to the variable of a module, or to a member that the platform

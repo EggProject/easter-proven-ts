@@ -245,6 +245,10 @@ func (flow *programFlow) of(node *shimast.Node) *valueCell {
 	cell, all := typedCell(node), newCell()
 	flow.expressions[node] = cell
 
+	if flow.graph.analyzer.isTestedPrimitive(node) {
+		return cell
+	}
+
 	flow.eachOrGroup(all, func(held *entity) {
 		switch {
 		case held.kind == groupEntity:
