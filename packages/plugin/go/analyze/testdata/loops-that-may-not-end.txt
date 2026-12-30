@@ -2066,3 +2066,31 @@ export function table(row: readonly number[]): void { let { length } = row; for 
 === lengths length stands
 want: [CP200]
 export function table(row: readonly number[]): void { const { length } = row; for (let at: number = 0; at < length; ) { console.log(at); } }
+
+=== objects parameter twice index
+want: [CP200]
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(other: Basket): void { for (let index: number = 0; index < other.#items.length; index += 1) { (other).#items.push(index); } }
+}
+
+=== objects parameter twice of
+want: [CP200]
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(other: Basket): void { for (const item of other.#items) { other.#items.push(item); } }
+}
+
+=== objects this twice index
+want: [CP200]
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(): void { for (let index: number = 0; index < this.#items.length; index += 1) { this.#items.push(index); } }
+}
+
+=== objects this twice of
+want: [CP200]
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(): void { for (const item of this.#items) { this.#items.push(item); } }
+}

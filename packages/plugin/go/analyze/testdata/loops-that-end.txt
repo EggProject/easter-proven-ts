@@ -1081,3 +1081,9 @@ export function table(rows: readonly (readonly number[])[]): void { for (const r
 
 === lengths length renamed
 export function table(row: string): void { const { length: size } = row; for (let at: number = 0; at < size; at += 1) { console.log(at); } }
+
+=== objects this twice copy
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(): void { for (const item of [...this.#items]) { this.#items.push(item); } }
+}

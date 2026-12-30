@@ -25,8 +25,13 @@ func (analyzer *Analyzer) areListsOfTwoObjects(one, other *shimast.Node) bool {
 func objectRead(access *shimast.Node) *shimast.Node { return skipOuter(skipOuter(access).Expression()) }
 
 // areTwoObjects reports whether every call of a function shows that two of its values, which are this or
-// parameters, are different objects.
+// parameters, are different objects. The same value twice is one object, also in a function that no
+// call in the program runs.
 func (analyzer *Analyzer) areTwoObjects(function, one, other *shimast.Node) bool {
+	if one.Kind == other.Kind && analyzer.variableOf(one) == analyzer.variableOf(other) {
+		return false
+	}
+
 	first, second := analyzer.givenBy(function, one), analyzer.givenBy(function, other)
 
 	return first != nil && second != nil && !mentionsArguments(function) &&
